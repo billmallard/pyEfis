@@ -171,10 +171,17 @@ def render_one(instrument_type, state, out_path):
         if state == "missing":
             lookup = fix.db.get_item
 
-            def get_item(key, *args, **kwargs):
-                if key in keys:
-                    raise KeyError(key)
-                return lookup(key, *args, **kwargs)
+            def get_item(key, create=False, *args, **kwargs):
+                # get_item(key, True) asks pyavtools to create a missing
+                # key, as a fresh DB_Item: the widget gets that, not a raise.
+                if key in keys and key not in created:
+                    if not create:
+                        raise KeyError(key)
+                    created[key] = fix.DB_Item(key)
+                if key in created:
+                    return created[key]
+                return lookup(key, create, *args, **kwargs)
+            created = {}
             fix.db.get_item = get_item
 
     def after_build():
