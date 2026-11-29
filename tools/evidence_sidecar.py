@@ -44,6 +44,7 @@ import json
 import os
 import pathlib
 import platform
+import re
 import subprocess
 import sys
 
@@ -128,10 +129,10 @@ def _vcgencmd(argv):
 
 
 def describe_platform(root="/", *, pid="self", firmware=None):
-    """The CPU state a timing was taken at: SoC or CPU model, online cores, cpufreq
-    policy (driver, governor, min/max frequency), this process's affinity, throttle
-    state and SoC temperature. Two timings from one board compare only when these
-    match.
+    """The CPU state a timing was taken at: SoC or CPU model and stepping, online cores,
+    cpufreq policy (driver, governor, min/max frequency), this process's affinity,
+    throttle state, SoC temperature and the kernel command line. Two timings from one
+    board compare only when these match.
 
     Every key is optional: one the kernel does not expose, or this user cannot read,
     is absent -- never filled with a default. ``root`` is where ``/proc`` and ``/sys``
@@ -159,6 +160,9 @@ def describe_platform(root="/", *, pid="self", firmware=None):
         compatible = []
     if compatible:
         out["soc"] = compatible[-1]
+        variant = _soc_variant(r / "proc/device-tree", compatible[-1])
+        if variant:
+            out["soc_variant"] = variant
     cpuinfo = {}
     try:
         for line in (r / "proc/cpuinfo").read_text(errors="replace").splitlines():
@@ -286,7 +290,50 @@ def describe_platform(root="/", *, pid="self", firmware=None):
             if kind in temps:
                 out["soc_temp_c"] = temps[kind]
                 break
+
+    # Boot parameters.
+    cmdline = _read_first(r / "proc/cmdline")
+    if cmdline:
+        out["kernel_cmdline"] = _redact_cmdline(cmdline)
     return out
+
+
+def _soc_variant(dt, soc):
+    """The SoC stepping a device-tree node names, e.g. ``bcm2712d0`` from a
+    ``brcm,bcm2712d0-pinctrl`` node under a ``brcm,bcm2712`` root. The Pi kernel keeps
+    the root ``compatible`` the same for every stepping and names it only on child
+    nodes. None when no node names one, or when two nodes name different ones."""
+    vendor, sep, chip = soc.partition(",")
+    if not sep or not chip:
+        return None
+    pattern = re.compile(re.escape(soc) + r"([a-z][0-9]+)(?:-|$)")
+    found = set()
+    for top, _dirs, files in os.walk(dt):
+        if "compatible" not in files:
+            continue
+        try:
+            data = pathlib.Path(top, "compatible").read_bytes()
+        except OSError:
+            continue
+        for entry in data.split(b"\x00"):
+            m = pattern.match(entry.decode("ascii", "replace"))
+            if m:
+                found.add(chip + m.group(1))
+    return found.pop() if len(found) == 1 else None
+
+
+#: Boot parameters whose value names this one unit: a MAC address, a serial number, a
+#: filesystem UUID, a cloud-init instance id. The key stays, so the record still says
+#: the parameter was set.
+_CMDLINE_PRIVATE = re.compile(r"(?:macaddr|serial)[^=]*=|^(?:root|resume)=(?:PART)?UUID=|^ds=")
+
+
+def _redact_cmdline(text):
+    words = []
+    for word in text.split():
+        m = _CMDLINE_PRIVATE.search(word)
+        words.append(word[:m.end()] + "<redacted>" if m else word)
+    return " ".join(words)
 
 
 def describe_run(argv=None, environ=None):
