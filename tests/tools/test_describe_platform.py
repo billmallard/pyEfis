@@ -140,6 +140,84 @@ for _n in range(4):
     })
 
 
+# The bench Pi 5's /proc/cmdline on 2026-11-29, with its MAC address, root PARTUUID and
+# imager instance id replaced by fakes.
+_PI5_CMDLINE = (
+    "reboot=w coherent_pool=1M 8250.nr_uarts=1 pci=pcie_bus_safe cgroup_disable=memory "
+    "numa_policy=interleave nvme.max_host_mem_size_mb=32  numa=fake=8 system_heap.max_order=0 "
+    "iommu_dma_numa_policy=interleave smsc95xx.macaddr=02:00:00:AA:BB:CC "
+    "vc_mem.mem_base=0x3fc00000 vc_mem.mem_size=0x40000000  console=ttyAMA10,115200 "
+    "console=tty1 root=PARTUUID=deadbeef-02 rootfstype=ext4 fsck.repair=yes rootwait quiet "
+    "splash plymouth.ignore-serial-consoles cfg80211.ieee80211_regdom=US "
+    "ds=nocloud;i=rpi-imager-0000000000000\n")
+
+# A D0 board names its stepping only on child nodes (the bench Pi 5, 2026-11-29: the
+# two pinctrl nodes); a C1 board's children carry the plain SoC name.
+PI5_D0 = dict(PI5, **{
+    "proc/device-tree/soc@107c000000/pinctrl@7d504100/compatible":
+        b"brcm,bcm2712d0-pinctrl\x00",
+    "proc/device-tree/soc@107c000000/pinctrl@7d510700/compatible":
+        b"brcm,bcm2712d0-aon-pinctrl\x00",
+    "proc/device-tree/soc@107c000000/dma@7d401000/compatible": b"brcm,bcm2712-dma\x00",
+    "proc/device-tree/soc@107c000000/v3d@2000000/compatible": b"brcm,2712-v3d\x00",
+    "proc/cmdline": _PI5_CMDLINE,
+})
+PI5_C1 = dict(PI5, **{
+    "proc/device-tree/soc@107c000000/pinctrl@7d504100/compatible": b"brcm,bcm2712-pinctrl\x00",
+    "proc/device-tree/soc@107c000000/gpu/compatible":
+        b"brcm,bcm2712-vc6\x00brcm,bcm2711-vc5\x00",
+    "proc/cmdline": _PI5_CMDLINE,
+})
+
+
+def test_pi5_d0_names_its_stepping(tmp_path):
+    got = es.describe_platform(_tree(tmp_path, PI5_D0), firmware=_pi_firmware)
+    assert got["soc_variant"] == "bcm2712d0"
+    assert got["soc"] == "brcm,bcm2712"  # unchanged, so older records still compare
+
+
+def test_pi5_d0_from_a_vc6_node(tmp_path):
+    files = dict(PI5, **{"proc/device-tree/soc/gpu/compatible":
+                         b"brcm,bcm2712d0-vc6\x00brcm,bcm2712-vc6\x00"})
+    assert es.describe_platform(_tree(tmp_path, files), firmware=_pi_firmware)["soc_variant"] == "bcm2712d0"
+
+
+def test_pi5_c1_gives_no_stepping(tmp_path):
+    got = es.describe_platform(_tree(tmp_path, PI5_C1), firmware=_pi_firmware)
+    assert got["soc"] == "brcm,bcm2712"
+    assert "soc_variant" not in got
+
+
+def test_two_different_steppings_named_gives_none(tmp_path):
+    files = dict(PI5_D0, **{"proc/device-tree/soc/x/compatible": b"brcm,bcm2712c1-pinctrl\x00"})
+    assert "soc_variant" not in es.describe_platform(_tree(tmp_path, files), firmware=_pi_firmware)
+
+
+def test_kernel_cmdline_is_recorded_as_read(tmp_path):
+    got = es.describe_platform(_tree(tmp_path, PI5_D0), firmware=_pi_firmware)
+    cmdline = got["kernel_cmdline"]
+    # Every parameter is kept, in order; only whitespace runs collapse.
+    assert cmdline.split()[:3] == ["reboot=w", "coherent_pool=1M", "8250.nr_uarts=1"]
+    assert len(cmdline.split()) == len(_PI5_CMDLINE.split())
+    assert "numa=fake=8" in cmdline and "plymouth.ignore-serial-consoles" in cmdline
+
+
+def test_kernel_cmdline_keeps_the_key_and_drops_unit_identifiers(tmp_path):
+    files = dict(PI5_D0)
+    files["proc/cmdline"] = _PI5_CMDLINE.strip() + " bcm2708.serial=0x1234567890abcdef resume=UUID=cafe\n"
+    cmdline = es.describe_platform(_tree(tmp_path, files), firmware=_pi_firmware)["kernel_cmdline"]
+    for kept in ("smsc95xx.macaddr=<redacted>", "root=PARTUUID=<redacted>", "ds=<redacted>",
+                 "bcm2708.serial=<redacted>", "resume=UUID=<redacted>"):
+        assert kept in cmdline.split()
+    for gone in ("02:00:00:AA:BB:CC", "deadbeef", "rpi-imager", "1234567890abcdef", "cafe"):
+        assert gone not in cmdline
+
+
+def test_no_cmdline_gives_no_kernel_cmdline(tmp_path):
+    got = es.describe_platform(_tree(tmp_path, PI5), firmware=_pi_firmware)
+    assert "kernel_cmdline" not in got and "soc_variant" not in got
+
+
 def test_x86_intel_pstate_layout(tmp_path):
     got = es.describe_platform(_tree(tmp_path, X86), firmware=lambda argv: "")
     assert got["board"] == "AZW MINI S"
