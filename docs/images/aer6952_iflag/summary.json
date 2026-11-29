@@ -1,0 +1,2026 @@
+{
+ "about": {
+  "keys": [],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "airspeed_box": {
+  "keys": [
+   "IAS",
+   "GS",
+   "TAS"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 1179,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 1179,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 1772,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 1772,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('TAS')"
+   },
+   "never": {
+    "diff_vs_zero": 559,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 1216,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 1216,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 1051,
+    "kind": "render"
+   }
+  }
+ },
+ "airspeed_dial": {
+  "keys": [
+   "IAS"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 5935,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 5935,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 2142,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 2142,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('IAS')"
+   },
+   "never": {
+    "diff_vs_zero": 2251,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 2142,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 2142,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 1661,
+    "kind": "render"
+   }
+  }
+ },
+ "airspeed_tape": {
+  "keys": [
+   "IAS"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 5674,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 5674,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 43550,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 43550,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('IAS')"
+   },
+   "never": {
+    "diff_vs_zero": 42302,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 43550,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 43550,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 13496,
+    "kind": "render"
+   }
+  }
+ },
+ "airspeed_trend_tape": {
+  "keys": [
+   "IAS"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('IAS')"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "altimeter_dial": {
+  "keys": [
+   "ALT"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 7895,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 7895,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 3486,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 3486,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('ALT')"
+   },
+   "never": {
+    "diff_vs_zero": 2808,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 3486,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 3486,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 3712,
+    "kind": "render"
+   }
+  }
+ },
+ "altimeter_tape": {
+  "keys": [
+   "ALT"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 6543,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 6543,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 46760,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 46760,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('ALT')"
+   },
+   "never": {
+    "diff_vs_zero": 46746,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 46760,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 46760,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 3661,
+    "kind": "render"
+   }
+  }
+ },
+ "altimeter_trend_tape": {
+  "keys": [
+   "VS"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 2656,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 2627,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 6426,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 6426,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('VS')"
+   },
+   "never": {
+    "diff_vs_zero": 6183,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 6426,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 6426,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 454,
+    "kind": "render"
+   }
+  }
+ },
+ "annunciator": {
+  "keys": [
+   "DEMOANN1",
+   "DEMOANN2",
+   "DEMOANN3",
+   "DEMOANN4",
+   "DEMOANN5",
+   "DEMOANN6"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 16367,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 15695,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 16367,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 15695,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 15695,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 14640,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 16367,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 15695,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 4653,
+    "kind": "render"
+   }
+  }
+ },
+ "ap_annunciator": {
+  "keys": [
+   "APENG",
+   "YDENG",
+   "APLAT",
+   "APLATARM",
+   "APVERT",
+   "APVERTARM",
+   "APALTCAP",
+   "APALTREF",
+   "APDISC",
+   "VSSEL",
+   "IASSEL"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 5820,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 5820,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 5820,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "arc_gauge": {
+  "keys": [
+   "DEMOGAUGE"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 14457,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 14457,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 17370,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 17370,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('DEMOGAUGE')"
+   },
+   "never": {
+    "diff_vs_zero": 13875,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 14457,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 14457,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 5920,
+    "kind": "render"
+   }
+  }
+ },
+ "atitude_indicator": {
+  "keys": [
+   "PITCH",
+   "ROLL",
+   "ALAT",
+   "TAS"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 100770,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 100770,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 101135,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('PITCH')"
+   },
+   "never": {
+    "diff_vs_zero": 100770,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 100770,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 100770,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 101524,
+    "kind": "render"
+   }
+  }
+ },
+ "autopilot_panel": {
+  "keys": [
+   "APCMD",
+   "APCMDSEQ",
+   "APENG",
+   "FDENG",
+   "YDENG",
+   "APLAT",
+   "APLATARM",
+   "APVERT",
+   "APVERTARM",
+   "APALTCAP",
+   "APCAPS",
+   "APMSG",
+   "HEADBUG",
+   "VSSEL",
+   "IASSEL",
+   "ALTSEL",
+   "HEAD",
+   "VS",
+   "IAS",
+   "ALT"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 2262,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 2262,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 2289,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 2289,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 2557,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 2262,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 2262,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 2262,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "button": {
+  "keys": [
+   "DEMOGAUGE"
+  ],
+  "offscreen_renderable": false,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "placeholder"
+   },
+   "normal": {
+    "kind": "placeholder"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   }
+  }
+ },
+ "cas_marker": {
+  "keys": [
+   "CASMSG1",
+   "CASMSG2",
+   "CASMSG3",
+   "CASMSG4",
+   "CASMSG5",
+   "CASMSG6",
+   "CASMSG7",
+   "CASMSG8",
+   "CASMSG9",
+   "CASMSG10",
+   "CASMSG11",
+   "CASMSG12",
+   "CASCNT",
+   "CASTOP",
+   "CASSEQ",
+   "CASACK"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 10800,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 12356,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 10800,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 12356,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 12356,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 12356,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 12356,
+    "kind": "render"
+   }
+  }
+ },
+ "cas_window": {
+  "keys": [
+   "CASMSG1",
+   "CASMSG2",
+   "CASMSG3",
+   "CASMSG4",
+   "CASMSG5",
+   "CASMSG6",
+   "CASMSG7",
+   "CASMSG8",
+   "CASMSG9",
+   "CASMSG10",
+   "CASMSG11",
+   "CASMSG12",
+   "CASCNT",
+   "CASTOP",
+   "CASSEQ",
+   "CASACK"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 32584,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 14476,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 14476,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 14476,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 32584,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 14476,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 14476,
+    "kind": "render"
+   }
+  }
+ },
+ "checklist": {
+  "keys": [],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "data_annunciation": {
+  "keys": [],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "data_status": {
+  "keys": [],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "flight_plan": {
+  "keys": [
+   "FPLCOUNT",
+   "FPLNAME",
+   "FPLSEQ",
+   "FPLSTATE",
+   "FPLACTLEG",
+   "FPLAPR",
+   "FPLINTEG"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 4895,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "heading_display": {
+  "keys": [
+   "HEAD"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 2379,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 2379,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 3610,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 3610,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('HEAD')"
+   },
+   "never": {
+    "diff_vs_zero": 2819,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 2379,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 2379,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 1405,
+    "kind": "render"
+   }
+  }
+ },
+ "heading_tape": {
+  "keys": [
+   "HEAD"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 32000,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 32000,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 2433,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 2433,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 3700,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 31998,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 32000,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 32000,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 2056,
+    "kind": "render"
+   }
+  }
+ },
+ "horizontal_bar_gauge": {
+  "keys": [
+   "DEMOGAUGE"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 5523,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 5523,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 5818,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 5818,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('DEMOGAUGE')"
+   },
+   "never": {
+    "diff_vs_zero": 5483,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 5523,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 5523,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 965,
+    "kind": "render"
+   }
+  }
+ },
+ "horizontal_situation_indicator": {
+  "keys": [
+   "COURSE",
+   "CDI",
+   "GSI",
+   "HEAD",
+   "BRG1",
+   "BRG2",
+   "BRG1SRC",
+   "BRG2SRC"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 3750,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 3750,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 3871,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 3871,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('COURSE')"
+   },
+   "never": {
+    "diff_vs_zero": 3159,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 3109,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 3109,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 7073,
+    "kind": "render"
+   }
+  }
+ },
+ "listbox": {
+  "keys": [],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "placeholder"
+   },
+   "normal": {
+    "kind": "placeholder"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   }
+  }
+ },
+ "moving_map": {
+  "keys": [
+   "LAT",
+   "LONG",
+   "TRACKM",
+   "TRACK"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 335,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 335,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 335,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 335,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 603,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 335,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 335,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 335,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 300,
+    "kind": "render"
+   }
+  }
+ },
+ "nav_status": {
+  "keys": [
+   "FPLSTATE",
+   "FPLPHASE",
+   "WPFROM",
+   "WPNAME",
+   "WPNEXT",
+   "WPDIS",
+   "WPETE",
+   "FPLAPRTYPE",
+   "FPLDBCYC",
+   "FPLTURN"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 60,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 60,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 60,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "numeric_display": {
+  "keys": [
+   "DEMOGAUGE"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 4011,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 4011,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 7280,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 7280,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('DEMOGAUGE')"
+   },
+   "never": {
+    "diff_vs_zero": 4190,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 4011,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 4011,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 7032,
+    "kind": "render"
+   }
+  }
+ },
+ "static_text": {
+  "keys": [],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "tab_section": {
+  "keys": [],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   }
+  }
+ },
+ "turn_coordinator": {
+  "keys": [
+   "ROT",
+   "ALAT"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 2412,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 2412,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 3378,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 3378,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('ALAT')"
+   },
+   "never": {
+    "diff_vs_zero": 2332,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 2412,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 2412,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 4079,
+    "kind": "render"
+   }
+  }
+ },
+ "value_text": {
+  "keys": [
+   "DEMOGAUGE"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 2508,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 2508,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 4076,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 4076,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('DEMOGAUGE')"
+   },
+   "never": {
+    "diff_vs_zero": 2049,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 2508,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 2508,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 3651,
+    "kind": "render"
+   }
+  }
+ },
+ "vertical_bar_gauge": {
+  "keys": [
+   "DEMOGAUGE"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 4788,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 4788,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 5119,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 5119,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('DEMOGAUGE')"
+   },
+   "never": {
+    "diff_vs_zero": 4758,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 4788,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 4788,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 904,
+    "kind": "render"
+   }
+  }
+ },
+ "virtual_vfr": {
+  "keys": [
+   "PITCH",
+   "LAT",
+   "LONG",
+   "TALT",
+   "ROLL",
+   "ALAT",
+   "TAS"
+  ],
+  "offscreen_renderable": false,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "placeholder"
+   },
+   "normal": {
+    "kind": "placeholder"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   }
+  }
+ },
+ "vsi_dial": {
+  "keys": [
+   "VS"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 952,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 952,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 2196,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 2196,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('VS')"
+   },
+   "never": {
+    "diff_vs_zero": 928,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 952,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 952,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 1569,
+    "kind": "render"
+   }
+  }
+ },
+ "vsi_pfd": {
+  "keys": [
+   "VS"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 4636,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 4636,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 8062,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 8062,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": null,
+    "kind": "raises: KeyError('VS')"
+   },
+   "never": {
+    "diff_vs_zero": 8175,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 8062,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 8062,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 1804,
+    "kind": "render"
+   }
+  }
+ },
+ "weston": {
+  "keys": [],
+  "offscreen_renderable": false,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "fail": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "missing": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "placeholder"
+   },
+   "normal": {
+    "kind": "placeholder"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "old": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "old_boot": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   },
+   "zero": {
+    "diff_vs_normal": 0,
+    "kind": "placeholder"
+   }
+  }
+ },
+ "wind_display": {
+  "keys": [
+   "HWIND",
+   "XWIND"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 723,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 723,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 813,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 813,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 813,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 804,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 723,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 723,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 487,
+    "kind": "render"
+   }
+  }
+ }
+}
