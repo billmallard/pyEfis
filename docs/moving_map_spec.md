@@ -516,12 +516,13 @@ not change.
 - **One detent per `range_ladder` rung**, evenly spaced, smallest range at
   the top (up = zoom in). The caps call `range_up` / `range_down` and the
   track sets `range_nm`, so every rail change goes through the single
-  range-write path (#202) and lands the rung index on a bound `range_key`.
+  range-write path (#202) and lands the range in NM on a bound `range_key`.
   The caps step from the range on screen, so after a free pinch to 13.7 NM,
   + goes to 10 and - to 20, the same as a range button.
 - **The thumb follows the range from anywhere.** It sits on a rung's detent,
   and between two detents (log-interpolated) for a free pinch or wheel
-  range. A `MAPRANGE` write from a button or knob moves it on the next frame.
+  range. A `MAPRANGE` write from outside (a kiosk reset, a second map) lands
+  on the nearest rung and moves it on the next frame.
 - **Touch zone.** A column `ZOOM_RAIL_TOUCH_MM` (20 mm) wide at the bezel,
   with 20 mm caps, sized from the panel's physical DPI
   (`pyefis.display_metrics`: the configured `screenDiagonalInches`, then
