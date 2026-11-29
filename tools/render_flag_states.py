@@ -269,6 +269,22 @@ SHEET_STATES = (("normal", "normal"), ("old", "old"), ("bad", "bad"),
                 ("never", "never written"), ("missing", "missing key"))
 
 
+# What drew the renders: always the offscreen platform over the mock FIX db,
+# so the machine's own CPU state says nothing about them.
+SHEET_DEVICE = "Qt offscreen platform, render_instrument mock FIX db"
+
+
+def _drawing_commit():
+    """HEAD, unless a tracked file differs from it. The sheets themselves are
+    untracked until committed, so they must not mark the commit dirty."""
+    def git(*a):
+        return subprocess.run(["git", "-C", _REPO_ROOT, *a], capture_output=True,
+                              text=True).stdout.strip()
+    head = git("rev-parse", "--short", "HEAD")
+    return head if not git("status", "--porcelain", "--untracked-files=no") \
+        else head + "-dirty"
+
+
 def compose_sheets(out_dir, sheet_dir, types=None):
     """One contact sheet per type: every SHEET_STATES render side by side
     under its label, at 1:1. A state that raised or did not render shows its
@@ -311,7 +327,7 @@ def compose_sheets(out_dir, sheet_dir, types=None):
         p.end()
         out = os.path.join(sheet_dir, f"{instrument_type}.png")
         sheet.save(out)
-        write_sidecar(out)
+        write_sidecar(out, commit=_drawing_commit(), device=SHEET_DEVICE)
 
 
 def main(argv=None):
