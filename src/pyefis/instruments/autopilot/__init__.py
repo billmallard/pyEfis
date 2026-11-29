@@ -101,6 +101,15 @@ STATE_KEYS = ("APENG", "FDENG", "YDENG", "APLAT", "APLATARM", "APVERT",
 NAV_LATERAL = ("GPS", "VOR", "LOC", "BC")
 #: Vertical approach guidance an APR press produces.
 APPROACH_VERTICAL = ("GS", "GP")
+#: Reported modes that light no key: the autopilot holding the attitude it
+#: was given, with no mode selected. The mode annunciation still names them.
+#: Every other name fix-gateway declares (``fixgw/autopilot_names.py``)
+#: lights a key (tests/instruments/autopilot/test_mode_enums.py, ENUM1).
+NO_KEY_LATERAL = ("ROL",)
+NO_KEY_VERTICAL = ("PIT",)
+#: Requests no key here sends. ``DISC`` is the mode annunciation's tap, to
+#: disconnect or acknowledge (fma.py).
+NO_KEY_REQUESTS = ("DISC",)
 
 OFF = "off"
 ARMED = "armed"
