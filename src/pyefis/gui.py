@@ -668,6 +668,12 @@ def initialize(config, config_path, preferences):
     global log
     log = logging.getLogger(__name__)
     log.info("Initializing Graphics")
+    # Third-party instrument descriptions, before any screen is built so a
+    # screen can place their user.* types (INS9).
+    try:
+        instrument_table.load_descriptions(config_path)
+    except Exception as e:
+        log.error("instrument descriptions: not loaded (%s)", e)
     # Load the Screens
     for each in config['screens']:
         module = config['screens'][each]["module"]

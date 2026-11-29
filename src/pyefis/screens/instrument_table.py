@@ -30,6 +30,7 @@ Nothing outside this module calls ``importlib.import_module``;
 
 import importlib
 import logging
+import os
 
 log = logging.getLogger(__name__)
 
@@ -80,7 +81,17 @@ INSTRUMENTS = {
     "CASNotShownCue": "pyefis.instruments.cas",
     "TonePlayer": "pyefis.instruments.cas.aural",
     "AboutSystem": "pyefis.instruments.about",
+    # Described types (INS9): the interpreter for user.* description files,
+    # and the placeholder a refused one builds.
+    "DescribedInstrument": "pyefis.instruments.described.widget",
+    "InvalidInstrument": "pyefis.instruments.described.widget",
 }
+
+# Where the installation's instrument description files live, relative to the
+# config directory, and the module that loads them. Not core: it is imported
+# only when that folder holds a file, so a panel with none never loads it.
+DESCRIPTIONS_DIR = "instruments"
+DESCRIPTION_LOADER = "pyefis.instruments.described.loader"
 
 
 # Background renderers the attitude widget can host (CERT12b, brief R2b):
@@ -96,6 +107,21 @@ def instrument(name):
     screen has needed it yet. An unknown name raises ``KeyError``: a builder
     asking for a class the table does not list is a coding error."""
     return getattr(importlib.import_module(INSTRUMENTS[name]), name)
+
+
+def load_descriptions(config_path):
+    """Register the ``user.*`` instrument descriptions in the config
+    directory's ``instruments/`` folder (INS9). Returns the type names; a
+    folder with no ``*.yaml`` imports nothing and returns []."""
+    folder = os.path.join(config_path or "", DESCRIPTIONS_DIR)
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return []
+    if not any(n.endswith(".yaml") for n in names):
+        return []
+    log.info("loading instrument descriptions from %s", folder)
+    return importlib.import_module(DESCRIPTION_LOADER).register_dir(folder)
 
 
 def renderer(kind):
