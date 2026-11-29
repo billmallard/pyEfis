@@ -168,19 +168,40 @@ _client = None
 _client_lock = threading.Lock()
 
 
-def configure(main_config):
-    """Point the shared client at the gateway named in the ``main`` config
-    section (``FixServer``/``FixPort``, the same gateway as the FIX client).
-    ``WeatherTimeout`` is optional, in seconds."""
+def _fix_gateway():
+    """(host, port) of the gateway the FIX client was started on.
+
+    main.py is primary-flight core and may not import this module (rule R1),
+    so nothing hands it the config.  fix.initialize built its client from
+    the same main.FixServer/FixPort; read them back from there, or use the
+    shipped defaults if the FIX client is not up.
+    """
+    try:
+        import pyavtools.fix
+        thread = pyavtools.fix.db.clientthread
+        return thread.host, int(thread.port)
+    except Exception as e:
+        log.warning("weather client: no FIX client to take the gateway from (%s), "
+                    "using %s:%d", e, DEFAULT_HOST, DEFAULT_PORT)
+        return DEFAULT_HOST, DEFAULT_PORT
+
+
+def configure(host, port, timeout=DEFAULT_TIMEOUT):
+    """Point the shared client at a gateway.  Without a call, the first
+    request uses the FIX client's gateway."""
     global _client
-    main_config = main_config or {}
-    new = WeatherClient(
-        main_config.get("FixServer", DEFAULT_HOST),
-        main_config.get("FixPort", DEFAULT_PORT),
-        main_config.get("WeatherTimeout", DEFAULT_TIMEOUT),
-    )
+    new = WeatherClient(host, port, timeout)
     with _client_lock:
         old, _client = _client, new
+    if old is not None:
+        old.close()
+
+
+def reset():
+    """Forget the shared client, closing its connection."""
+    global _client
+    with _client_lock:
+        old, _client = _client, None
     if old is not None:
         old.close()
 
@@ -191,6 +212,6 @@ def request(station):
     global _client
     with _client_lock:
         if _client is None:
-            _client = WeatherClient()
+            _client = WeatherClient(*_fix_gateway())
         client = _client
     return client.request(station)

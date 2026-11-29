@@ -9,6 +9,7 @@ import json
 import socket
 import threading
 import time
+import types
 
 import pytest
 
@@ -275,15 +276,33 @@ def test_concurrent_requests_each_get_their_own_answer(gateway):
     assert results["KNONE"].reply["station"] == "KNONE"
 
 
-def test_shared_module_uses_the_main_config_gateway(gateway):
+def test_shared_module_uses_a_configured_gateway(gateway):
     g = gateway(_current)
-    wc.configure({"FixServer": "127.0.0.1", "FixPort": g.port, "WeatherTimeout": 1})
+    wc.configure("127.0.0.1", g.port, 1.0)
     try:
         r = wc.request("KSBA")
         assert r.ok and r.reply == REPLY
         assert g.lines == ["@xweather;KSBA"]
     finally:
-        wc.configure(None)
+        wc.reset()
+
+
+def test_shared_module_defaults_to_the_fix_clients_gateway(gateway, monkeypatch):
+    # main.py may not import this module (rule R1), so the first request
+    # takes the gateway the FIX client was started on.
+    import pyavtools.fix
+
+    g = gateway(_current)
+    thread = types.SimpleNamespace(host="127.0.0.1", port=g.port)
+    monkeypatch.setattr(pyavtools.fix, "db", types.SimpleNamespace(clientthread=thread),
+                        raising=False)
+    wc.reset()
+    try:
+        r = wc.request("KSBA")
+        assert r.ok and r.reply == REPLY
+        assert g.connections == 1
+    finally:
+        wc.reset()
 
 
 def test_a_line_that_is_not_this_answer_is_skipped(gateway):
