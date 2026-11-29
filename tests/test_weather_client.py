@@ -1,0 +1,313 @@
+"""
+The FIS-B weather request client (WXD1, AER-6934).
+
+Every test goes over a real TCP socket to a fake gateway that speaks the
+netfix @xweather reply forms fix-gateway sends (AER-5936), including the
+unended unknown-command error of a gateway from before it.
+"""
+import json
+import socket
+import threading
+import time
+import types
+
+import pytest
+
+from pyefis import weather_client as wc
+
+
+class FakeGateway:
+    """A netfix server on 127.0.0.1.  ``answer(line)`` returns the bytes to
+    send for one request line, None to stay silent, or "close"."""
+
+    def __init__(self, answer):
+        self.answer = answer
+        self.lines = []
+        self.connections = 0
+        self.srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(4)
+        self.port = self.srv.getsockname()[1]
+        self._conns = []
+        self.clients = []
+        self._stop = False
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        while not self._stop:
+            try:
+                conn, _ = self.srv.accept()
+            except OSError:
+                return
+            self.connections += 1
+            self._conns.append(conn)
+            threading.Thread(target=self._serve, args=(conn,), daemon=True).start()
+
+    def _serve(self, conn):
+        buf = b""
+        while True:
+            try:
+                chunk = conn.recv(4096)
+            except OSError:
+                return
+            if not chunk:
+                return
+            buf += chunk
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                line = line.decode()
+                self.lines.append(line)
+                out = self.answer(line)
+                if out == "close":
+                    conn.close()
+                    return
+                if out is not None:
+                    conn.sendall(out)
+
+    def stop(self):
+        self._stop = True
+        for c in self.clients:
+            c.close()
+        self.srv.close()
+        for c in self._conns:
+            try:
+                c.close()
+            except OSError:
+                pass
+
+
+@pytest.fixture
+def gateway():
+    made = []
+
+    def make(answer):
+        g = FakeGateway(answer)
+        made.append(g)
+        return g
+
+    yield make
+    for g in made:
+        g.stop()
+
+
+def _client(g, timeout=1.0):
+    c = wc.WeatherClient("127.0.0.1", g.port, timeout)
+    g.clients.append(c)
+    return c
+
+
+# A reply shaped like fix-gateway's station_reply: a TAF's line breaks and a
+# ';' inside the text, both carried inside the JSON.
+REPLY = {
+    "station": "KSBA",
+    "now": "2026-11-29T18:00:00Z",
+    "products": [
+        {
+            "kind": "TAF",
+            "station": "KSBA",
+            "text": "TAF KSBA 291720Z 2918/3018 27008KT P6SM;\n     FM292200 SKC",
+            "issued": "2026-11-29T17:20:00Z",
+            "valid_from": "2026-11-29T18:00:00Z",
+            "old_at": "2026-11-30T18:00:00Z",
+            "first_received": "2026-11-29T17:21:04Z",
+            "last_received": "2026-11-29T17:51:04Z",
+            "state": "stale",
+        }
+    ],
+}
+
+
+def _current(line):
+    """A current gateway's answers, keyed on the station requested."""
+    station = line[len("@xweather;"):]
+    if station == "KSBA":
+        return ("@xweather;KSBA;%s\n" % json.dumps(REPLY, separators=(",", ":"))).encode()
+    if station == "KNONE":
+        return b'@xweather;KNONE;{"station":"KNONE","now":"2026-11-29T18:00:00Z","products":[]}\n'
+    return ("@xweather;%s!003\n" % station).encode()
+
+
+def test_reply_is_parsed_and_passed_through_unchanged(gateway):
+    g = gateway(_current)
+    r = _client(g).request("KSBA")
+    assert g.lines == ["@xweather;KSBA"]
+    assert r.status == wc.OK and r.ok
+    assert r.station == "KSBA"
+    # The gateway's state and clock reach the caller as sent: nothing aged.
+    assert r.reply == REPLY
+    assert r.reply["products"][0]["state"] == "stale"
+
+
+def test_station_is_normalised_before_sending(gateway):
+    g = gateway(_current)
+    r = _client(g).request(" ksba ")
+    assert g.lines == ["@xweather;KSBA"]
+    assert r.ok
+
+
+def test_empty_product_list_is_ok_not_no_store(gateway):
+    g = gateway(_current)
+    r = _client(g).request("KNONE")
+    assert r.status == wc.OK
+    assert r.reply["products"] == []
+
+
+def test_no_store(gateway):
+    g = gateway(lambda line: (line + "!005\n").encode())
+    r = _client(g).request("KSBA")
+    assert r.status == wc.NO_STORE
+    assert r.reply is None
+
+
+def test_unknown_command_with_line_end(gateway):
+    # fix-gateway since AER-5936 ends the unknown-command error's line.
+    g = gateway(lambda line: (line + "!001\n").encode())
+    r = _client(g).request("KSBA")
+    assert r.status == wc.UNKNOWN_COMMAND
+
+
+def test_unknown_command_from_an_older_gateway_does_not_wait(gateway):
+    # Before AER-5936 the error went out with no line break.
+    g = gateway(lambda line: (line + "!001").encode())
+    t0 = time.monotonic()
+    r = _client(g, timeout=3.0).request("KSBA")
+    assert r.status == wc.UNKNOWN_COMMAND
+    assert time.monotonic() - t0 < 1.0
+
+
+def test_no_store_and_unknown_command_are_distinct(gateway):
+    store = _client(gateway(lambda line: (line + "!005\n").encode())).request("KSBA")
+    old = _client(gateway(lambda line: (line + "!001").encode())).request("KSBA")
+    assert store.status != old.status
+    assert {store.status, old.status} == {wc.NO_STORE, wc.UNKNOWN_COMMAND}
+
+
+def test_gateway_refuses_the_station(gateway):
+    g = gateway(_current)
+    r = _client(g).request("KSBAXX")
+    assert r.status == wc.BAD_STATION
+
+
+@pytest.mark.parametrize("station", ["", "KSBA;KLAX", "KSBA\n@xkill", "@xkill"])
+def test_a_station_that_would_break_the_line_is_never_sent(gateway, station):
+    g = gateway(_current)
+    r = _client(g).request(station)
+    assert r.status == wc.BAD_STATION
+    time.sleep(0.05)
+    assert g.lines == []
+
+
+def test_unexpected_error_code_is_a_protocol_error(gateway):
+    g = gateway(lambda line: (line + "!002\n").encode())
+    assert _client(g).request("KSBA").status == wc.PROTOCOL_ERROR
+
+
+def test_bad_json_is_a_protocol_error(gateway):
+    g = gateway(lambda line: (line + ";{not json\n").encode())
+    assert _client(g).request("KSBA").status == wc.PROTOCOL_ERROR
+
+
+def test_no_gateway_listening():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    r = wc.WeatherClient("127.0.0.1", port, 1.0).request("KSBA")
+    assert r.status == wc.NO_GATEWAY
+
+
+def test_silent_gateway_times_out_and_the_late_answer_is_never_read(gateway):
+    calls = []
+
+    def answer(line):
+        calls.append(line)
+        if len(calls) == 1:
+            return None  # first request: no answer within the timeout
+        return _current(line)
+
+    g = gateway(answer)
+    c = _client(g, timeout=0.3)
+    assert c.request("KSBA").status == wc.NO_GATEWAY
+    # The next request opens a fresh connection, so nothing owed to the
+    # first can arrive on it.
+    r = c.request("KSBA")
+    assert r.ok and r.reply == REPLY
+    assert g.connections == 2
+
+
+def test_reconnects_after_the_gateway_closes(gateway):
+    calls = []
+
+    def answer(line):
+        calls.append(line)
+        return "close" if len(calls) == 1 else _current(line)
+
+    g = gateway(answer)
+    c = _client(g)
+    assert c.request("KSBA").status == wc.NO_GATEWAY
+    assert c.request("KSBA").ok
+    assert g.connections == 2
+
+
+def test_one_connection_serves_many_requests(gateway):
+    g = gateway(_current)
+    c = _client(g)
+    for _ in range(3):
+        assert c.request("KSBA").ok
+    assert c.request("KNONE").ok
+    assert g.connections == 1
+
+
+def test_concurrent_requests_each_get_their_own_answer(gateway):
+    g = gateway(_current)
+    c = _client(g)
+    results = {}
+
+    def ask(st):
+        results[st] = c.request(st)
+
+    ts = [threading.Thread(target=ask, args=(st,)) for st in ("KSBA", "KNONE") * 3]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert results["KSBA"].reply == REPLY
+    assert results["KNONE"].reply["station"] == "KNONE"
+
+
+def test_shared_module_uses_a_configured_gateway(gateway):
+    g = gateway(_current)
+    wc.configure("127.0.0.1", g.port, 1.0)
+    try:
+        r = wc.request("KSBA")
+        assert r.ok and r.reply == REPLY
+        assert g.lines == ["@xweather;KSBA"]
+    finally:
+        wc.reset()
+
+
+def test_shared_module_defaults_to_the_fix_clients_gateway(gateway, monkeypatch):
+    # main.py may not import this module (rule R1), so the first request
+    # takes the gateway the FIX client was started on.
+    import pyavtools.fix
+
+    g = gateway(_current)
+    thread = types.SimpleNamespace(host="127.0.0.1", port=g.port)
+    monkeypatch.setattr(pyavtools.fix, "db", types.SimpleNamespace(clientthread=thread),
+                        raising=False)
+    wc.reset()
+    try:
+        r = wc.request("KSBA")
+        assert r.ok and r.reply == REPLY
+        assert g.connections == 1
+    finally:
+        wc.reset()
+
+
+def test_a_line_that_is_not_this_answer_is_skipped(gateway):
+    # A value sentence, or another station's answer, ahead of ours.
+    ahead = b"ALT;1000.0;00000\n@xweather;KNONE;{}\n@xweather;KSBAX;{}\n"
+    g = gateway(lambda line: ahead + _current(line))
+    r = _client(g).request("KSBA")
+    assert r.ok and r.reply == REPLY
