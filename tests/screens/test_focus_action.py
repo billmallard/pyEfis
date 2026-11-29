@@ -70,9 +70,9 @@ def keys(fix, monkeypatch):
              for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39]]
     for key, dtype, lo, hi in [("ENC1", "int", -32768, 32767),
                                ("BTN1", "bool", None, None),
-                               ("MAPRANGE", "int", 0, 7)] + panel:
+                               ("MAPRANGE", "float", 0.0, 5000.0)] + panel:
         fix.db.define_item(key, key, dtype, lo, hi, "", 0, "")
-        fix.db.set_value(key, 0 if dtype == "int" else False)
+        fix.db.set_value(key, {"int": 0, "float": 10.0}.get(dtype, False))
         it = fix.db.get_item(key)
         it.old = it.bad = it.fail = False
     sent = []
@@ -374,7 +374,7 @@ MAP_CFG = {"type": "moving_map", "row": 0, "column": 10,
 
 
 def _map_screen(qtbot, cfg=MAP_CFG):
-    data.fix.db.set_value("MAPRANGE", 1)        # 10 NM on this ladder
+    data.fix.db.set_value("MAPRANGE", 10.0)     # fix-gateway's initial, NM
     screen = _screen(qtbot, [cfg])
     m = _of(screen, MovingMap)
     # The map wires its range_key after its first paint.
@@ -434,12 +434,78 @@ def test_the_push_snaps_to_the_nearest_rung_and_keeps_the_knob(keys, qtbot):
     assert screen.encoder_controller.focused_instrument() is m
 
 
-def test_a_knob_zoom_publishes_the_nearest_rung(keys, qtbot):
-    # So RANGE + and - step from the range on the glass.
+def test_a_knob_zoom_publishes_its_free_range(keys, qtbot):
+    # MAPNM1 (AER-6954): MAPRANGE is the range in NM, so the panel's MAP
+    # RANGE key reads what the glass shows, between rungs included.
     screen, m = _map_screen(qtbot)
     _pulse("TSBTN139")
     _turn(keys, 8)                               # 10 x 1.25^8 = 59.6 NM
-    assert keys.db.get_item("MAPRANGE").value == 2   # 50 NM
+    assert keys.db.get_item("MAPRANGE").value == pytest.approx(10 * 1.25 ** 8)
+    assert m.range_nm == pytest.approx(10 * 1.25 ** 8)
+
+
+# --- RANGE - and + step the showing map's ladder (MAPNM1, AER-6954) --------
+
+def test_the_gateway_initial_boots_a_non_default_ladder_at_10_nm(keys, qtbot):
+    # The Beelink, AER-6622: with MAPRANGE a rung index, the gateway's
+    # initial 2 put this ladder (2,10,50,...) at 50 NM once the map was
+    # bound. In NM it is 10 on any ladder that has a 10.
+    screen, m = _map_screen(qtbot)
+    keys.db.set_value("MAPRANGE", 5.0)
+    keys.db.set_value("MAPRANGE", 10.0)          # the initial, arriving late
+    assert m.range_nm == pytest.approx(10.0)
+
+
+def test_range_keys_step_the_showing_maps_rungs(keys, qtbot):
+    # A fixed delta on the key cannot step 10 -> 50 -> 200; the map can.
+    screen, m = _map_screen(qtbot)
+    item = keys.db.get_item("MAPRANGE")
+    seen = []
+    for _ in range(5):
+        _pulse("TSBTN138")                       # RANGE +
+        seen.append((m.range_nm, item.value))
+    assert seen == [(50, 50), (200, 200), (500, 500), (2000, 2000),
+                    (2000, 2000)]               # stops at the end
+    for _ in range(6):
+        _pulse("TSBTN137")                       # RANGE -
+    assert (m.range_nm, item.value) == (2, 2)
+
+
+def test_range_keys_step_from_a_free_knob_range(keys, qtbot):
+    screen, m = _map_screen(qtbot)
+    _pulse("TSBTN139")
+    _turn(keys, 1)                               # 12.5, between rungs
+    _pulse("TSBTN138")
+    assert m.range_nm == pytest.approx(50.0)
+    _pulse("TSBTN137")
+    _pulse("TSBTN137")
+    assert m.range_nm == pytest.approx(2.0)
+
+
+def test_a_write_from_outside_lands_on_the_maps_rung(keys, qtbot):
+    # A kiosk reset or a second map on the key: this map shows a rung.
+    screen, m = _map_screen(qtbot)
+    keys.db.set_value("MAPRANGE", 40.0)
+    assert m.range_nm == pytest.approx(50.0)
+    keys.db.set_value("MAPRANGE", 4000.0)
+    assert m.range_nm == pytest.approx(2000.0)
+
+
+def test_range_keys_do_nothing_with_no_map_showing(keys, qtbot):
+    screen, m = _map_screen(qtbot)
+    screen.hide()
+    _pulse("TSBTN138")
+    assert m.range_nm == pytest.approx(10.0)
+    assert keys.db.get_item("MAPRANGE").value == pytest.approx(10.0)
+
+
+def test_a_map_bound_to_another_key_does_not_step_for_maprange(keys, qtbot):
+    cfg = dict(MAP_CFG, options=dict(MAP_CFG["options"], range_key="OTHER"))
+    screen = _screen(qtbot, [cfg])
+    m = _of(screen, MovingMap)
+    before = m.range_nm
+    hmi.actions.trigger("step value", "MAPRANGE, 1")
+    assert m.range_nm == before
 
 
 def test_the_map_knob_times_out_like_a_touch(keys, qtbot):

@@ -1298,13 +1298,14 @@ _register(InstrumentSpec(
              label="Range (NM)",
              help="distance from the ownship anchor to the top edge (to "
                   "the compass arc in ND mode)",
-             bindable=Binding("index_ladder", key_option="range_key",
-                              ladder_option="range_ladder")),
+             bindable=Binding("scalar", key_option="range_key",
+                              step="step value")),
         Prop("range_key", "fixkey", default="",
              label="Range control key",
-             help="optional FIX key that cycles the range at runtime (a button "
-                  "'change value wrap' / the knob steps the ladder index). "
-                  "Empty = fixed range"),
+             help="optional FIX key that carries the range in NM at runtime "
+                  "(MAPRANGE): the map publishes its range there, lands a "
+                  "write on its nearest rung, and RANGE -/+ ('step value') "
+                  "step its ladder. Empty = fixed range"),
         Prop("range_ladder", "string", default="2,5,10,20,40,80,160",
              label="Range ladder",
              help="comma list of ranges the range buttons step through"),

@@ -224,6 +224,8 @@ def _prop_to_field(p):
                              "key_option": b.key_option}
         if b.ladder_option:
             field["bindable"]["ladder_option"] = b.ladder_option
+        if b.step:
+            field["bindable"]["step"] = b.step
     return field
 
 
@@ -330,6 +332,11 @@ _ACTIONS = [
      "arg": {"kind": "fixkey"},
      "help": "give the knob to the value on the showing screen that edits "
              "this key, as a touch on it would (nothing if none shows)"},
+    {"verb": "step value", "label": "Step on the value's scale", "group": "value",
+     "arg": {"kind": "fixkey_number", "number_label": "Steps"},
+     "help": "step the value on the showing screen that edits this key along "
+             "its own scale: a moving map's range moves one rung of its ladder "
+             "a step (nothing if none shows)"},
     # --- screen navigation ---
     {"verb": "show screen", "label": "Show screen", "group": "screen",
      "arg": {"kind": "screen"}, "help": "jump to a named screen"},

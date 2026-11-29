@@ -14,11 +14,8 @@ import pytest
 from PyQt6.QtCore import QEvent, QPointF, Qt
 from PyQt6.QtWidgets import QPinchGesture
 
-import pyefis.hmi.functions as functions
 from pyefis.instruments import map as moving_map
 from pyefis.instruments.map.layers import format_range_nm
-
-_LADDER = [2.0, 5.0, 10.0, 20.0, 40.0, 80.0, 160.0]
 
 
 class _FakePinch:
@@ -179,9 +176,9 @@ def test_pinch_release_does_not_snap_range_stays_where_fingers_left_it(fix, qtbo
     -- with the default 4-5x-spaced ladder a snap sprang most zooms back to
     the start and jumped the rest 5x. A real 'RNG+' press afterward must
     still step from the range actually on screen (the one-range-write-path
-    requirement, #202 requirement 3), not a stale pre-pinch index."""
-    fix.db.define_item("MAPRANGE", "MAPRANGE", "int", 0, 7, "", 50000, "")
-    fix.db.set_value("MAPRANGE", 0)
+    requirement, #202 requirement 3), not a stale pre-pinch range."""
+    fix.db.define_item("MAPRANGE", "MAPRANGE", "float", 0.0, 5000.0, "", 50000, "")
+    fix.db.set_value("MAPRANGE", 2.0)
     item = fix.db.get_item("MAPRANGE")
     item.bad = False
     item.fail = False
@@ -198,10 +195,10 @@ def test_pinch_release_does_not_snap_range_stays_where_fingers_left_it(fix, qtbo
     _send(w, state=GS.GestureFinished)
 
     assert w.range_nm == pytest.approx(16.0)      # exactly where fingers left it
-    assert item.value == _LADDER.index(20.0)      # nearest rung to 16, for RNG+
+    assert item.value == pytest.approx(16.0)      # the range on screen, in NM
 
-    functions.changeValueWrap("MAPRANGE,1")       # a real RNG+ button press
-    assert w.range_nm == 40.0                     # steps from the landed range
+    w.edit_step_key("MAPRANGE", 1)                # a RANGE + press
+    assert w.range_nm == 20.0                     # steps from the landed range
 
 
 def test_bound_range_key_pinch_stays_continuous_across_linear_midpoint(fix, qtbot):
@@ -215,8 +212,8 @@ def test_bound_range_key_pinch_stays_continuous_across_linear_midpoint(fix, qtbo
     whose linear midpoint is 15: drive a pinch through it and require the
     bound widget to track a reference (unbound) widget seeing the identical
     event stream, step for step."""
-    fix.db.define_item("MAPRANGE", "MAPRANGE", "int", 0, 7, "", 50000, "")
-    fix.db.set_value("MAPRANGE", 0)
+    fix.db.define_item("MAPRANGE", "MAPRANGE", "float", 0.0, 5000.0, "", 50000, "")
+    fix.db.set_value("MAPRANGE", 2.0)
     item = fix.db.get_item("MAPRANGE")
     item.bad = False
     item.fail = False
@@ -249,7 +246,7 @@ def test_bound_range_key_pinch_stays_continuous_across_linear_midpoint(fix, qtbo
     _send(bound, state=GS.GestureFinished)
     _send(ref, state=GS.GestureFinished)
     assert bound.range_nm == pytest.approx(ref.range_nm)
-    assert item.value == _LADDER.index(20.0)   # write-back still landed once settled
+    assert item.value == pytest.approx(18.0)   # write-back still landed once settled
 
 
 def test_pinch_dead_band_composes_with_continuous_zoom(fix, qtbot):
