@@ -1,0 +1,318 @@
+{
+ "format": "makerplane.conformance_case/1",
+ "description": "valid/oil_pressure_dial.yaml",
+ "why": "value null: value-bound elements not drawn",
+ "span": [
+  300,
+  300
+ ],
+ "font_family": "DejaVu Sans Condensed",
+ "theme": {},
+ "options": {},
+ "state": {
+  "value": {
+   "value": null,
+   "old": false,
+   "bad": false,
+   "fail": false,
+   "annunciate": false,
+   "aux": {
+    "Min": 0,
+    "Max": 100,
+    "lowAlarm": 10,
+    "lowWarn": 25,
+    "highWarn": 80,
+    "highAlarm": 90
+   }
+  }
+ },
+ "expect": {
+  "format": "makerplane.display_list/1",
+  "width": 300.0,
+  "height": 300.0,
+  "ops": [
+   {
+    "circle": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 145.5,
+     "fill": "#000000",
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[0]"
+    }
+   },
+   {
+    "arc": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 129.0,
+     "start": -135.0,
+     "sweep": 27.0,
+     "stroke": "#ff0000",
+     "width": 13.5,
+     "from": "draw[1]"
+    }
+   },
+   {
+    "arc": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 129.0,
+     "start": -108.0,
+     "sweep": 40.5,
+     "stroke": "#ffaa00",
+     "width": 13.5,
+     "from": "draw[1]"
+    }
+   },
+   {
+    "arc": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 129.0,
+     "start": -67.5,
+     "sweep": 148.5,
+     "stroke": "#00ff00",
+     "width": 13.5,
+     "from": "draw[1]"
+    }
+   },
+   {
+    "arc": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 129.0,
+     "start": 81.0,
+     "sweep": 27.0,
+     "stroke": "#ffaa00",
+     "width": 13.5,
+     "from": "draw[1]"
+    }
+   },
+   {
+    "arc": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 129.0,
+     "start": 108.0,
+     "sweep": 27.0,
+     "stroke": "#ff0000",
+     "width": 13.5,
+     "from": "draw[1]"
+    }
+   },
+   {
+    "line": {
+     "x1": 50.3,
+     "y1": 249.7,
+     "x2": 57.72,
+     "y2": 242.28,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 15.9,
+     "y1": 193.57,
+     "x2": 25.89,
+     "y2": 190.33,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 10.74,
+     "y1": 127.94,
+     "x2": 21.11,
+     "y2": 129.59,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 35.93,
+     "y1": 67.12,
+     "x2": 44.42,
+     "y2": 73.29,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 85.99,
+     "y1": 24.37,
+     "x2": 90.75,
+     "y2": 33.72,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 150.0,
+     "y1": 9.0,
+     "x2": 150.0,
+     "y2": 19.5,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 214.01,
+     "y1": 24.37,
+     "x2": 209.25,
+     "y2": 33.72,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 264.07,
+     "y1": 67.12,
+     "x2": 255.58,
+     "y2": 73.29,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 289.26,
+     "y1": 127.94,
+     "x2": 278.89,
+     "y2": 129.59,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 284.1,
+     "y1": 193.57,
+     "x2": 274.11,
+     "y2": 190.33,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 249.7,
+     "y1": 249.7,
+     "x2": 242.28,
+     "y2": 242.28,
+     "stroke": "#ffffff",
+     "width": 2.25,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 50.3,
+     "y1": 249.7,
+     "x2": 65.15,
+     "y2": 234.85,
+     "stroke": "#ffffff",
+     "width": 4.5,
+     "from": "draw[3]"
+    }
+   },
+   {
+    "line": {
+     "x1": 150.0,
+     "y1": 9.0,
+     "x2": 150.0,
+     "y2": 30.0,
+     "stroke": "#ffffff",
+     "width": 4.5,
+     "from": "draw[3]"
+    }
+   },
+   {
+    "line": {
+     "x1": 249.7,
+     "y1": 249.7,
+     "x2": 234.85,
+     "y2": 234.85,
+     "stroke": "#ffffff",
+     "width": 4.5,
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 82.12,
+     "y": 225.76,
+     "text": "0",
+     "font": "DejaVu Sans Condensed",
+     "size": 22.5,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[4]"
+    }
+   },
+   {
+    "text": {
+     "x": 150.0,
+     "y": 61.88,
+     "text": "50",
+     "font": "DejaVu Sans Condensed",
+     "size": 22.5,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[4]"
+    }
+   },
+   {
+    "text": {
+     "x": 217.88,
+     "y": 225.76,
+     "text": "100",
+     "font": "DejaVu Sans Condensed",
+     "size": 22.5,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[4]"
+    }
+   },
+   {
+    "text": {
+     "x": 150.0,
+     "y": 204.0,
+     "text": "OIL PSI",
+     "font": "DejaVu Sans Condensed",
+     "size": 18.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[5]"
+    }
+   },
+   {
+    "circle": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 10.5,
+     "fill": "#ffffff",
+     "from": "draw[7]"
+    }
+   }
+  ]
+ }
+}

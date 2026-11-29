@@ -1,0 +1,234 @@
+{
+ "format": "makerplane.conformance_case/1",
+ "description": "valid/horizontal_bar.yaml",
+ "why": "a boolean option hides the ticks",
+ "span": [
+  240,
+  60
+ ],
+ "font_family": "DejaVu Sans Condensed",
+ "theme": {},
+ "options": {
+  "show_ticks": false
+ },
+ "state": {
+  "qty": {
+   "value": 22,
+   "old": false,
+   "bad": false,
+   "fail": false,
+   "annunciate": false,
+   "aux": {
+    "Min": 0,
+    "Max": 30,
+    "lowAlarm": 3,
+    "lowWarn": 6
+   }
+  }
+ },
+ "expect": {
+  "format": "makerplane.display_list/1",
+  "width": 240.0,
+  "height": 60.0,
+  "ops": [
+   {
+    "rect": {
+     "x": 0.0,
+     "y": 0.0,
+     "w": 240.0,
+     "h": 60.0,
+     "fill": "#101418",
+     "from": "draw[0]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       20.0,
+       40.0
+      ],
+      [
+       40.0,
+       40.0
+      ],
+      [
+       40.0,
+       44.0
+      ],
+      [
+       20.0,
+       44.0
+      ]
+     ],
+     "fill": "#ff0000",
+     "from": "draw[1]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       40.0,
+       40.0
+      ],
+      [
+       60.0,
+       40.0
+      ],
+      [
+       60.0,
+       44.0
+      ],
+      [
+       40.0,
+       44.0
+      ]
+     ],
+     "fill": "#ffaa00",
+     "from": "draw[1]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       60.0,
+       40.0
+      ],
+      [
+       220.0,
+       40.0
+      ],
+      [
+       220.0,
+       44.0
+      ],
+      [
+       60.0,
+       44.0
+      ]
+     ],
+     "fill": "#00ff00",
+     "from": "draw[1]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       20.0,
+       23.0
+      ],
+      [
+       166.67,
+       23.0
+      ],
+      [
+       166.67,
+       37.0
+      ],
+      [
+       20.0,
+       37.0
+      ]
+     ],
+     "fill": "#ffffff",
+     "from": "draw[2]"
+    }
+   },
+   {
+    "text": {
+     "x": 20.0,
+     "y": 13.5,
+     "text": "0",
+     "font": "DejaVu Sans Condensed",
+     "size": 10.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[4]"
+    }
+   },
+   {
+    "text": {
+     "x": 86.67,
+     "y": 13.5,
+     "text": "10",
+     "font": "DejaVu Sans Condensed",
+     "size": 10.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[4]"
+    }
+   },
+   {
+    "text": {
+     "x": 153.33,
+     "y": 13.5,
+     "text": "20",
+     "font": "DejaVu Sans Condensed",
+     "size": 10.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[4]"
+    }
+   },
+   {
+    "text": {
+     "x": 220.0,
+     "y": 13.5,
+     "text": "30",
+     "font": "DejaVu Sans Condensed",
+     "size": 10.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[4]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       162.67,
+       18.0
+      ],
+      [
+       170.67,
+       18.0
+      ],
+      [
+       166.67,
+       26.0
+      ]
+     ],
+     "fill": "#ffffff",
+     "from": "draw[5]"
+    }
+   },
+   {
+    "text": {
+     "x": 236.0,
+     "y": 54.0,
+     "text": "22.0",
+     "font": "DejaVu Sans Condensed",
+     "size": 12.0,
+     "fill": "#ffffff",
+     "anchor": "end",
+     "from": "draw[6]"
+    }
+   },
+   {
+    "text": {
+     "x": 4.0,
+     "y": 54.0,
+     "text": "FUEL GAL",
+     "font": "DejaVu Sans Condensed",
+     "size": 10.0,
+     "fill": "#ffffff",
+     "anchor": "start",
+     "from": "draw[7]"
+    }
+   }
+  ]
+ }
+}
