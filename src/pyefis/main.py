@@ -51,6 +51,7 @@ import pyavtools.fix as fix
 
 import pyefis.hooks as hooks
 import pyefis.fix_watchdog as fix_watchdog
+import pyefis.weather_client as weather_client
 import pyefis.hmi as hmi
 import pyefis.gui as gui
 import pyefis.kiosk as kiosk
@@ -248,6 +249,8 @@ def main():
     fix_watchdog.use_spec_flag_order()
     fix.initialize(config)
     pyefis_ver = fix.db.get_item('PYEFIS_VERSION')
+    # WXD1: weather requests go to the same gateway on their own connection.
+    weather_client.configure(config.get("main"))
 
     # CERT1: a gateway that hangs with the socket open must not leave the
     # last values on the glass as good.  start() never raises, so it cannot
