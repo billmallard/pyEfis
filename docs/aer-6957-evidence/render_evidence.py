@@ -3,6 +3,10 @@
 Run from the repo root:
 
     QT_QPA_PLATFORM=offscreen PYTHONPATH=src python docs/aer-6957-evidence/render_evidence.py [out_dir] [WxH]
+    ... render_evidence.py <out_dir> <WxH> --live <host:port> <STATION>
+
+The second form renders one frame from a running gateway through the real
+pyefis.weather_client, nothing substituted (the Pi 5 bench frame).
 
 Each frame is the real WeatherPage widget, painted offscreen, with its replies
 taken from tests/instruments/weather/data (fix-gateway's own @xweather replies
@@ -88,7 +92,31 @@ def main(out, size):
     del app
 
 
+def live(out, size, gateway, station):
+    os.makedirs(out, exist_ok=True)
+    app = QApplication.instance() or QApplication([])
+    host, port = gateway.split(":")
+    weather_client.configure(host, int(port))
+    page = weather.WeatherPage(None)
+    page.resize(*size)
+    page.station_source = weather.TYPED
+    page.station = station
+    page.fetch_once()
+    view = page.snapshot()
+    img = QImage(size[0], size[1], QImage.Format.Format_RGB32)
+    page._paint(img)
+    path = os.path.join(out, "live_%s_%dx%d.png" % (station, size[0], size[1]))
+    img.save(path)
+    print("wrote", path, "status", view[4].status, view[4].detail)
+    del app
+
+
 if __name__ == "__main__":
+    if "--live" in sys.argv:
+        i = sys.argv.index("--live")
+        size = tuple(int(v) for v in sys.argv[2].split("x"))
+        live(sys.argv[1], size, sys.argv[i + 1], sys.argv[i + 2])
+        sys.exit(0)
     out = sys.argv[1] if len(sys.argv) > 1 else "docs/aer-6957-evidence"
     size = tuple(int(v) for v in (sys.argv[2] if len(sys.argv) > 2 else "800x480").split("x"))
     main(out, size)
