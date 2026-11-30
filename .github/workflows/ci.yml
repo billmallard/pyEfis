@@ -27,7 +27,11 @@ jobs:
       uses: actions/checkout@v6
       with:
         repository: billmallard/fix-gateway
-        ref: dev
+        # The same tier as this run (AER-7042): a PR into or push to master reads
+        # fix-gateway master, qa reads qa, anything else dev. Tiers promote in
+        # lockstep, so this is the engine that flies with this tree; reading dev
+        # from master reds it on every code dev adds before the next release.
+        ref: ${{ contains(fromJSON('["master", "qa"]'), github.base_ref || github.ref_name) && (github.base_ref || github.ref_name) || 'dev' }}
         path: _fixgw
         sparse-checkout: src/fixgw/plugins/flightplan/engine.py
         sparse-checkout-cone-mode: false
