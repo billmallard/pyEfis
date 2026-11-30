@@ -1,0 +1,55 @@
+# Every static primitive and the evaluator's less common paths, for the
+# evaluation cases (INS9): a rounded rect, a dashed line, a polyline, an
+# outlined polygon, an arc, a boxed end-anchored text, groups with translate
+# and rotate (a rotated rect becomes a polygon), a reversed range with
+# decimal tick labels, and a second input read by its own readout.
+
+format: makerplane.instrument/1
+type: user.primitives_test
+label: Primitives test
+family: scale_gauge
+
+options:
+  - {name: dbkey, kind: fixkey, default: TEST}
+  - {name: aux_key, kind: fixkey, default: NUMOK}
+  - {name: show_group, kind: boolean, default: true}
+  - {name: trim_color, kind: color, default: "#00ffff", token: accent}
+
+inputs:
+  value: {option: dbkey}
+  second: {option: aux_key}
+
+canvas: {width: 160, height: 100}
+
+scale:
+  input: value
+  range: {from: 10, to: 0}
+  angle: {start: -90, sweep: 180, center: {x: 80, y: 70}}
+
+draw:
+  - rect: {x: 2, y: 2, w: 156, h: 96, rx: 6, fill: surface.raised, stroke: line.border, width: 1.5}
+  - line: {x1: 10, y1: 90, x2: 150, y2: 90, stroke: ink.muted, dash: [4, 2]}
+  - polyline: {points: [[10, 80], [20, 75], [30, 80]], stroke: trim_color, width: 2}
+  - polygon: {points: [[140, 75], [150, 80], [140, 85]], stroke: ink.secondary}
+  - arc: {cx: 80, cy: 70, r: 60, start: -90, sweep: 180, stroke: line.border, width: 1}
+  - ticks: {r: 58, every: 2.5, length: 5, stroke: ink.primary}
+  - tick_labels: {r: 45, every: 2.5, decimals: 1, size: 7, font: DejaVu Sans Mono}
+  - group:
+      translate: [80, 70]
+      rotate: 30
+      visible_if: show_group
+      draw:
+        - rect: {x: -4, y: -30, w: 8, h: 10, fill: trim_color}
+        - circle: {cx: 0, cy: 0, r: 3, stroke: ink.primary}
+        - group:
+            translate: [0, -20]
+            rotate: -30
+            draw:
+              - text: {x: 0, y: 0, text: G, size: 6, anchor: middle}
+              - arc: {cx: 0, cy: 0, r: 4, start: 0, sweep: 90, stroke: ink.muted}
+  - pointer: {pivot: {x: 80, y: 70}, shape: [[-2, 4], [0, -50], [2, 4]], fill: band, stroke: line.border}
+  - readout: {x: 154, y: 20, mask: "0.00", size: 10, anchor: end, input: second}
+  - text: {x: 6, y: 14, text: PRIM, size: 9, fill: ink.secondary, box: true, role: label}
+
+on_fail:
+  - line: {x1: 10, y1: 10, x2: 150, y2: 90, stroke: "#ff0000", width: 2}

@@ -179,6 +179,10 @@ STAGING_PROMPT_DEFAULT = {"title": "PLAN RECEIVED", "note": STAGED_NOTE, "source
 # same sheet; a route string carries no altitudes or speeds either.
 ROUTE_TITLE = "ROUTE"
 ROUTE_NOTE = "ALTITUDES AND SPEEDS ARE NOT IN A ROUTE"
+# A route string pasted on fix-gateway fpl_exchange's page (FPLRTE, RTE2):
+# a tablet's, so it is named as an EFB plan is. Review expands it as a typed
+# route is, and the same sheet offers the result.
+ROUTE_FROM_EFB_TITLE = "ROUTE FROM EFB"
 
 
 def _no_op():
@@ -367,6 +371,8 @@ class FlightPlan(QWidget):
         # whatever its source: a dict -- "key" (what identifies this offer),
         # "plan" (the model.FlightPlan Accept commits), "title", "note",
         # "staged" (True when it came from a staging block on the bus),
+        # "route_text" (a route string from the bus not yet expanded, RTE2,
+        # whose "plan" is None until Review expands it),
         # "valid" (a callable: is it still exactly what the pilot reviewed?)
         # and "answer" (a callable taking accepted, run after Accept's commit
         # or on Reject) -- or None. _offer_open is True while the sheet is up.
@@ -375,8 +381,9 @@ class FlightPlan(QWidget):
         # Route-string entry (RTE1b, AER-6785): the route being expanded --
         # "text" as entered, "runways" (airport -> runway, for a SID or STAR
         # that needs one), "picks" (ident -> the place chosen where it names
-        # two) and "ident" (the one the DUPLICATE FOUND chooser is answering)
-        # -- or None. _route_runway is the RunwayNeededError the runway
+        # two), "ident" (the one the DUPLICATE FOUND chooser is answering)
+        # and "bus_seq" (the FPLRTESEQ of a route from the bus, RTE2, or None
+        # for one typed here) -- or None. _route_runway is the RunwayNeededError the runway
         # chooser is answering, or None.
         self._route = None
         self._route_runway = None
@@ -915,6 +922,12 @@ class FlightPlan(QWidget):
             if offer is not None:
                 self._set_offer(offer)
                 return
+        staged = self._bridge.staged_route()
+        if staged is not None:
+            if current is not None and current["key"] == (fp_fixbridge.FPLRTE.text, staged[0]):
+                return
+            self._set_offer(self._staged_route_offer(*staged))
+            return
         if current is not None and current["staged"]:
             self._set_offer(None)
 
@@ -936,6 +949,18 @@ class FlightPlan(QWidget):
                 "valid": lambda: bridge.read_staged(block) == staged,
                 "answer": lambda accepted: bridge.answer_staged(block, staged.seq)}
 
+    def _staged_route_offer(self, seq, text):
+        """A route string on the bus (RTE2), offered before it is expanded:
+        "plan" is None and "route_text" is the text, so the banner shows the
+        text and Review runs the route entry's expansion (_route_review).
+        Expanding it here would load the packs, and could ask for a runway,
+        on a page the pilot has not opened."""
+        bridge = self._bridge
+        return {"key": (fp_fixbridge.FPLRTE.text, seq), "plan": None, "route_text": text,
+                "staged": True, "title": ROUTE_FROM_EFB_TITLE, "note": ROUTE_NOTE,
+                "valid": lambda: bridge.staged_route() == (seq, text),
+                "answer": lambda accepted: bridge.answer_staged_route(seq)}
+
     def _set_offer(self, offer):
         # A newer offer replaces the one under review: the sheet closes, so
         # the pilot never accepts a list that changed under their finger.
@@ -944,9 +969,14 @@ class FlightPlan(QWidget):
         self._menu_scroll.pop("offer", None)
 
     def _open_offer(self):
-        if self._offer is not None:
-            self._offer_open = True
-            self.update()
+        offer = self._offer
+        if offer is None:
+            return
+        if offer["plan"] is None:
+            self._route_review(offer)
+            return
+        self._offer_open = True
+        self.update()
 
     def _close_offer(self):
         """Later: the sheet closes and the plan stays offered."""
@@ -985,23 +1015,35 @@ class FlightPlan(QWidget):
         self.update()
 
     # -- a route typed or pasted (RTE1b) ------------------------------------
-    def _menu_route(self, text="", message=""):
+    def _menu_route(self, text="", message="", bus_seq=None):
         """Menu Route: enter an ATC route string. It is expanded from the
         page's own navdata and offered on the Accept/Reject sheet; it never
-        becomes the route by itself."""
+        becomes the route by itself. *bus_seq* is the FPLRTESEQ of a route
+        from the bus being fixed here (RTE2): the plan offered answers it."""
         if kiosk.locked():
             return
         self._menu_open = False
-        self._modal_open("ENTER ROUTE", text, False, ROUTE_MAX_LEN, self._route_entered,
+        self._modal_open("ENTER ROUTE", text, False, ROUTE_MAX_LEN,
+                         lambda value: self._route_entered(value, bus_seq),
                          rows=KEYPAD_ROUTE_ROWS, message=message)
 
-    def _route_entered(self, text):
+    def _route_entered(self, text, bus_seq=None):
         if not text.strip():
             self._route = None
             self.update()
             return
-        self._route = {"text": text, "runways": {}, "picks": {}, "ident": None}
+        self._route = {"text": text, "runways": {}, "picks": {}, "ident": None,
+                       "bus_seq": bus_seq}
         self._route_expand()
+
+    def _route_review(self, offer):
+        """Review on a route string from the bus (RTE2): expanded exactly as
+        a typed one, runway and DUPLICATE FOUND choosers included, and a
+        refusal reopens the entry with the text. Backing out of any of them
+        leaves it offered, as Later does."""
+        if kiosk.locked():
+            return
+        self._route_entered(offer["route_text"], offer["key"][1])
 
     def _route_expand(self):
         """Expand the route as entered, with every runway and place the
@@ -1039,12 +1081,23 @@ class FlightPlan(QWidget):
                 self.update()
                 return
             self._route = None
-            self._menu_route(r["text"], str(e))
+            self._menu_route(r["text"], str(e), r["bus_seq"])
             return
         self._route = None
-        self._set_offer({"key": ("route", r["text"]), "plan": plan, "staged": False,
-                         "title": f"{ROUTE_TITLE}: {plan.name}", "note": ROUTE_NOTE,
-                         "valid": lambda: True, "answer": lambda accepted: None})
+        seq = r["bus_seq"]
+        if seq is None:
+            self._set_offer({"key": ("route", r["text"]), "plan": plan, "staged": False,
+                             "title": f"{ROUTE_TITLE}: {plan.name}", "note": ROUTE_NOTE,
+                             "valid": lambda: True, "answer": lambda accepted: None})
+        else:
+            # Still the bus's offer: answered on the bus, and withdrawn when
+            # another display answers it or a newer route replaces it.
+            bridge = self._bridge
+            self._set_offer({"key": (fp_fixbridge.FPLRTE.text, seq), "plan": plan,
+                             "staged": True, "title": f"{ROUTE_FROM_EFB_TITLE}: {plan.name}",
+                             "note": ROUTE_NOTE,
+                             "valid": lambda: (bridge.staged_route() or (None,))[0] == seq,
+                             "answer": lambda accepted: bridge.answer_staged_route(seq)})
         # The pilot just asked for it: the sheet opens on it.
         self._open_offer()
 
@@ -1062,7 +1115,7 @@ class FlightPlan(QWidget):
         r = self._route
         self._route_runway = None
         self._route = None
-        self._menu_route(r["text"] if r else "")
+        self._menu_route(r["text"] if r else "", bus_seq=r["bus_seq"] if r else None)
 
     def _route_choose_place(self, wp):
         r = self._route
@@ -1073,7 +1126,7 @@ class FlightPlan(QWidget):
     def _route_cancel_place(self):
         r = self._route
         self._route = None
-        self._menu_route(r["text"], "TWO PLACES NAMED: " + r["ident"])
+        self._menu_route(r["text"], "TWO PLACES NAMED: " + r["ident"], r["bus_seq"])
 
     def _engine_value(self, key, default=None):
         if self._engine_stale:
@@ -4288,11 +4341,18 @@ class FlightPlan(QWidget):
         f = QFont(self.font_family)
         f.setPixelSize(self._px(int(banner_h * 0.34), 9))
         p.setFont(f)
-        n = offer["plan"].count
-        p.drawText(QRectF(8, top, w * 0.64 - 8, banner_h),
+        text_w = w * 0.64 - 8
+        if offer["plan"] is None:
+            # A route string not yet expanded (RTE2): the text, cut to the line.
+            detail = QFontMetrics(f).elidedText(offer["route_text"], Qt.TextElideMode.ElideRight,
+                                                int(text_w))
+        else:
+            n = offer["plan"].count
+            detail = f"{n} WAYPOINT{'S' if n != 1 else ''}"
+        p.drawText(QRectF(8, top, text_w, banner_h),
                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
                    | Qt.TextFlag.TextWordWrap,
-                   f"{offer['title']}\n{n} WAYPOINT{'S' if n != 1 else ''}")
+                   f"{offer['title']}\n{detail}")
         btn = (w * 0.66, top + banner_h * 0.12, w * 0.34 - 6, banner_h * 0.76)
         p.setBrush(QBrush(QColor("#00ffff")))
         p.drawRect(QRectF(*btn))

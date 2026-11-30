@@ -61,6 +61,11 @@ def apply_preferences(config, preferences):
                 if pref is not None:
                     config["options"] = config.get("options", dict()) | pref
 
+    # A generated cylinder bar's own key and name, over its template's block
+    # (screenbuilder_cylinders).
+    if "cylinder" in config:
+        config["options"] = config.get("options", dict()) | config["cylinder"]
+
     # Colour tokens resolve LAST, on whatever value the cascade picked, so an
     # override can itself be a token (style contract section 7).
     from pyefis.screens import screenbuilder_factory

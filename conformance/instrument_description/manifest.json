@@ -27,6 +27,11 @@
       "why": "exactly 256 elements"
     },
     {
+      "file": "valid/primitives.yaml",
+      "expect": "valid",
+      "why": "every static primitive, groups with rotate, a reversed range, a second input (evaluation cases)"
+    },
+    {
       "file": "invalid/s1_missing_scale.yaml",
       "expect": "S1",
       "why": "the required scale mapping is absent"
@@ -237,6 +242,108 @@
       "file": "display_list/invalid/upper_case_hex.json",
       "expect": "invalid",
       "why": "colours are canonical lower-case hex"
+    }
+  ],
+  "cases": [
+    {
+      "file": "cases/oil_live.json",
+      "why": "the worked example, live, inside the green"
+    },
+    {
+      "file": "cases/oil_fail.json",
+      "why": "fail: no pointer, red XXX, bands dimmed, OFF flag"
+    },
+    {
+      "file": "cases/oil_old.json",
+      "why": "old draws as fail"
+    },
+    {
+      "file": "cases/oil_bad.json",
+      "why": "bad: last value, pointer and readout amber"
+    },
+    {
+      "file": "cases/oil_annunciate.json",
+      "why": "annunciate: readout and label red"
+    },
+    {
+      "file": "cases/oil_high_alarm.json",
+      "why": "past highAlarm: the band colour is red"
+    },
+    {
+      "file": "cases/oil_low_warn.json",
+      "why": "below lowWarn: the band colour is amber"
+    },
+    {
+      "file": "cases/oil_clamped.json",
+      "why": "past Max with clamp: the pointer pins at the end stop, the readout shows the value"
+    },
+    {
+      "file": "cases/oil_no_limits.json",
+      "why": "a key with no limits draws no bands"
+    },
+    {
+      "file": "cases/oil_high_only.json",
+      "why": "only high limits: green from the range start"
+    },
+    {
+      "file": "cases/oil_no_range.json",
+      "why": "aux.Min missing: nothing scale-bound is drawn, the readout still is"
+    },
+    {
+      "file": "cases/oil_missing_input.json",
+      "why": "an input absent from the state is failed"
+    },
+    {
+      "file": "cases/oil_never_written.json",
+      "why": "value null: value-bound elements not drawn"
+    },
+    {
+      "file": "cases/oil_options.json",
+      "why": "instance options: readout and bands off, a marking colour, and a red face refused (B6, default used)"
+    },
+    {
+      "file": "cases/oil_theme.json",
+      "why": "a theme colour is used; a theme that makes a token red falls back to the built-in value"
+    },
+    {
+      "file": "cases/oil_wide_span.json",
+      "why": "a wide span: the canvas is centred, aspect kept"
+    },
+    {
+      "file": "cases/bar_live.json",
+      "why": "an axis scale: fill bar, offset bands, ticks, pointer"
+    },
+    {
+      "file": "cases/bar_low_alarm.json",
+      "why": "below lowAlarm: fill bar and readout red"
+    },
+    {
+      "file": "cases/bar_fail.json",
+      "why": "fail on an axis scale"
+    },
+    {
+      "file": "cases/bar_ticks_off.json",
+      "why": "a boolean option hides the ticks"
+    },
+    {
+      "file": "cases/prim_live.json",
+      "why": "every static primitive, groups, a reversed range, a second input"
+    },
+    {
+      "file": "cases/prim_second_fail.json",
+      "why": "one input failed: on_fail drawn, the other input still drawn, label not red"
+    },
+    {
+      "file": "cases/prim_second_bad.json",
+      "why": "bad on an input whose readout has no band fill: the readout still turns amber"
+    },
+    {
+      "file": "cases/prim_group_hidden.json",
+      "why": "visible_if on a group hides its children"
+    },
+    {
+      "file": "cases/minimal_mid.json",
+      "why": "closed form: value 50 points at 12 o'clock"
     }
   ]
 }
