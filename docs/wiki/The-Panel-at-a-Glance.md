@@ -171,7 +171,7 @@ The wind readout shows two components, as whole knots:
 - `RX` crosswind from the right or `LX` from the left, from `XWIND`.
 
 A grey `---` means the wind has failed or is not published; an orange `X` means
-it is flagged bad.
+it is flagged bad or has stopped updating (old).
 
 ## When a value is flagged
 

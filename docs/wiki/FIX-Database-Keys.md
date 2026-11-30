@@ -48,7 +48,7 @@ airspeed bands; see
 | `LAT`, `LONG` | deg | Position | synthetic vision, the moving map, the flight plan page, listbox Nearest sort | |
 | `TALT` | ft | GPS altitude, MSL | synthetic vision (camera height), the moving map's caution mode | |
 | `HEADBUG` | deg | Selected heading | HSI, `autopilot_panel` | the HSI's HDG edit, the heading-bug buttons, the autopilot panel's HDG box |
-| `NAVSRC` | | Selected nav source: `0` NAV1, `1` NAV2, `2` GPS | HSI | the HSI's source tab |
+| `NAVSRC` | | Selected nav source: `0` NAV1, `1` NAV2, `2` GPS, `3` GPS2 | HSI | the HSI's source tab |
 | `COURSE` | deg | Course of the selected source | HSI | |
 | `CDI` | -1 to 1 | Lateral deviation of the selected source | HSI | |
 | `CDIV` | | Lateral deviation valid | HSI | |
@@ -68,9 +68,9 @@ airspeed bands; see
 source `NAVSRC` selects. The per-source keys (`NAV1CRS`, `NAV1CDI`, `GPSCRS`
 and so on) live in fix-gateway, whose `compute` plugin routes the selected one
 into the canonical keys. See [The HSI](The-HSI#nav-sources) and
-[The HSI: feeding it](The-HSI#feeding-it). `NAVSRC` is 0 NAV1, 1 NAV2, 2 GPS.
-The HSI's source tab and the shipped `cdi-source` button both cycle it in that
-order and colour it the same way: green for a NAV source, magenta for GPS.
+[The HSI: feeding it](The-HSI#feeding-it). `NAVSRC` is 0 NAV1, 1 NAV2, 2 GPS, 3 GPS2.
+The HSI's source tab and the shipped `cdi-source` button both cycle it through
+0 to 2 in that order and colour it the same way: green for a NAV source, magenta for GPS.
 
 ## Flight plan
 

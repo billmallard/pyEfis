@@ -398,6 +398,6 @@ No options in the configurator beyond the ones every instrument takes.
 | Bottom, from `XWIND` | `RX`, from the right | `LX`, from the left |
 
 Values are whole knots without a sign. The label changes only past +/-0.5 kt, so
-noise around zero does not flicker it. An orange `X` means bad; a grey `---`
+noise around zero does not flicker it. An orange `X` means bad or old; a grey `---`
 means failed or not published. To make it optional, give the entry
 `disabled: WIND_DISPLAY` and set that preference.
