@@ -123,6 +123,10 @@ items:
     condition: True
     action: focus
     args: MAPRANGE
+  - key: TSBTN{id}40    # buttons/release-focus.yaml
+    condition: True
+    action: release focus
+    args: ""
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.

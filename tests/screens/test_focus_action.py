@@ -67,7 +67,7 @@ def keys(fix, monkeypatch):
     fix.db.set_value("COURSE", 45.0)
     # Every key a stock binding names, so the bindings load.
     panel = [("TSBTN1%d" % n, "bool", None, None)
-             for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39]]
+             for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39, 40]]
     for key, dtype, lo, hi in [("ENC1", "int", -32768, 32767),
                                ("BTN1", "bool", None, None),
                                ("MAPRANGE", "float", 0.0, 5000.0)] + panel:
@@ -561,6 +561,61 @@ def test_focus_times_out_like_a_touch(keys, qtbot):
         lambda: screen.encoder_controller.focused_instrument() is None,
         timeout=2000)
     assert _of(screen, HSI)._edit_field is None
+
+
+# ---- release focus (TESS7, AER-7035) -------------------------------------
+# The Tessera flight plan page scrolls its plan with the knob's own key, and
+# pulses TSBTN{id}40 as it opens, so the knob stops turning a value here.
+
+
+def test_a_tsbtn140_pulse_releases_the_knob(keys, qtbot):
+    screen = _screen(qtbot, [HSI_CFG])
+    hsi = _of(screen, HSI)
+    _pulse("TSBTN132")
+    assert edit_focus.owner() is screen.encoder_controller
+    _pulse("TSBTN140")
+    assert edit_focus.owner() is None
+    assert screen.encoder_controller.focused_instrument() is None
+    assert hsi._edit_field is None
+    before = len(_sent(keys, "HEADBUG"))
+    _turn(keys, 3)
+    assert len(_sent(keys, "HEADBUG")) == before
+
+
+def test_a_release_with_nothing_focused_does_nothing(keys, qtbot):
+    screen = _screen(qtbot, [HSI_CFG])
+    _pulse("TSBTN140")
+    assert edit_focus.owner() is None
+    # And the next focus still works.
+    _pulse("TSBTN132")
+    assert screen.encoder_controller.focused_instrument() is _of(screen, HSI)
+
+
+def test_a_release_from_the_fix_client_thread_runs_on_the_gui_thread(
+        keys, qtbot, monkeypatch):
+    screen = _screen(qtbot, [HSI_CFG])
+    _pulse("TSBTN132")
+    ran_on = []
+    real = type(screen.encoder_controller).release_focus
+
+    def recording(ctl):
+        ran_on.append(QThread.currentThread())
+        return real(ctl)
+
+    monkeypatch.setattr(type(screen.encoder_controller), "release_focus", recording)
+    t = threading.Thread(target=_pulse, args=("TSBTN140",))
+    t.start()
+    t.join()
+    qtbot.waitUntil(lambda: edit_focus.owner() is None, timeout=2000)
+    assert ran_on and set(ran_on) == {QApplication.instance().thread()}
+
+
+def test_the_release_button_file_runs_the_same_action():
+    with open("src/pyefis/config/buttons/release-focus.yaml") as f:
+        cfg = yaml.safe_load(f)
+    assert cfg["dbkey"] == "TSBTN{id}40"
+    (cond,) = cfg["conditions"]
+    assert cond["actions"] == [{"release focus": ""}]
 
 
 @pytest.mark.parametrize("name, dbkey, key", [

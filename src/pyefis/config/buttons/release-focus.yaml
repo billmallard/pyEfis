@@ -1,0 +1,13 @@
+type: simple
+text: "KNOB\nFREE"
+dbkey: TSBTN{id}40
+bg_color: "#101418"
+fg_color: "#00ffff"
+# Momentary: the value holding the knob lets go of it, as a touch elsewhere
+# on the glass makes it (TESS7). A panel page that takes the knob for itself,
+# the Tessera flight plan page, pulses this key as it opens, so a turn there
+# does not also turn a value here. Nothing happens when nothing holds focus.
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - release focus: ""
