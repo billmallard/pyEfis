@@ -64,7 +64,7 @@ def _pulse(key):
 
 @pytest.fixture
 def panel_keys(fix):
-    for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39, 41, 42, 43]:
+    for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39, 40, 41, 42, 43]:
         for node in (1, 2):
             key = f"TSBTN{node}{n}"
             fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
@@ -152,7 +152,7 @@ def test_each_binding_is_its_button_files_command():
         if cmd and cmd[0].startswith("TSBTN{id}"):
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
-    assert len(bindings) == 25
+    assert len(bindings) == 26
     for b in bindings:
         dbkey, action, args, (delay, interval) = commands[b["key"]]
         assert (b["action"], b["args"]) == (action, args), b["key"]
@@ -162,10 +162,11 @@ def test_each_binding_is_its_button_files_command():
         else:
             assert (b["repeat_delay"], b["repeat_interval"]) == (delay, interval)
     # Every invisible command button and the heading-bug, CDI-source,
-    # baro-focus, map-range and autopilot target-focus buttons have a binding.
+    # baro-focus, map-range, autopilot target-focus and release-focus
+    # buttons have a binding.
     names = ("*-invisible.yaml", "heading-bug-*.yaml", "cdi-source.yaml",
              "baro-focus.yaml", "map-range-*.yaml", "altsel-focus.yaml",
-             "*-target-focus.yaml")
+             "*-target-focus.yaml", "release-focus.yaml")
     expected = {
         _button_command(p)[0]
         for name in names
