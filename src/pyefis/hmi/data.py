@@ -166,6 +166,16 @@ def initialize(config, node_id=1):
     _bound_keys.clear()
     if config is None: return
     for x in config:
+        # A key the gateway does not define is skipped, not fatal: a binding
+        # added for newer gateway keys (TSBTN{id}41, TESS5) must not stop the
+        # display on an older gateway.  Every other bad binding still raises.
+        key = str(x['key']).replace('{id}', str(node_id))
+        try:
+            fix.db.get_item(key)
+        except KeyError:
+            log.error("Data binding on {} skipped: the gateway does not "
+                      "define the key".format(key))
+            continue
         try:
             d = DataBinding(x, node_id)
         except:
