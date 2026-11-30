@@ -14,6 +14,7 @@
 #  along with this program; if not, write to the Free Software
 #  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
+import logging
 import os
 
 from PyQt6.QtCore import qRound
@@ -26,6 +27,8 @@ from pyefis.screens.instrument_table import instrument
 from pyefis.screens.instrument_spec import (
     ENCODER_ORDER, Binding, ContainerSlot, EncoderSupport, InstrumentSpec, Prop,
     FixValue)
+
+log = logging.getLogger(__name__)
 
 
 def build_weston(screen, config, font_percent=None, font_family=None, replace=None):
@@ -248,6 +251,13 @@ def build_nav_status(screen, config, font_percent=None, font_family=None, replac
     # same reading build_flight_plan gives it.
     return instrument("NavStatus")(screen, font_family=font_family,
                                    font_percent=font_percent)
+
+def build_weather_page(screen, config, font_percent=None, font_family=None,
+                       replace=None):
+    # font_percent is a multiplier on the page's height-derived text sizes,
+    # the reading build_nav_status gives it.
+    return instrument("WeatherPage")(screen, font_family=font_family,
+                                     font_percent=font_percent)
 
 def build_autopilot_panel(screen, config, font_percent=None, font_family=None,
                           replace=None):
@@ -651,6 +661,8 @@ def _tank_prop():
 # unless the preferences ``units:`` block names the other.
 _UNIT_SWITCH_LABELS = {
     "temperature": ("Switch temperature units", "deg F and deg C"),
+    "temperature_difference": ("Switch temperature-difference units",
+                               "deg F and deg C, as a difference (a span)"),
     "pressure": ("Switch pressure units", "inHg and hPa"),
     "altitude": ("Switch altitude units", "feet and metres"),
 }
@@ -1094,6 +1106,7 @@ def _bar_gauge_props():
         Prop("segments", "integer", default=0, label="Segments",
              help="0 = solid bar; >0 draws a segmented (LED-style) bar"),
         _unit_switch_prop("temperature"),
+        _unit_switch_prop("temperature_difference"),
         _unit_switch_prop("pressure"),
         _tank_prop(),
         *_gauge_encoder_props(),
@@ -1775,6 +1788,39 @@ _register(InstrumentSpec(
              "waypoints": [{"id": "KSBA"}, {"id": "GVO"}, {"id": "KSMX"}]},
 ))
 
+# `weather_page` (WXD2, CAP-402, billmallard/pyEfis#655): one station's
+# FIS-B text weather by kind, read from the gateway through
+# pyefis.weather_client (the @xweather request, not FIX keys). Spec:
+# docs/weather_page_spec.md. The constructor starts nothing; the request
+# worker starts when the page is shown, so it builds in isolation.
+_register(InstrumentSpec(
+    type="weather_page",
+    label="Weather (FIS-B)",
+    category="navigation",
+    builder=build_weather_page,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["LAT", "LONG", "FPLCOUNT", "FPLSEQ"],
+    properties=[
+        Prop("station_source", "enum", default="nearest",
+             enum=["nearest", "destination", "typed"], label="Station",
+             help="station shown first: the nearest airport, the active "
+                  "flight plan's destination airport, or the typed station "
+                  "below; the pilot can change it on the page"),
+        Prop("station", "string", default="", label="Typed station",
+             help="station identifier used when Station is typed (KSBA)"),
+        Prop("nasr_db_path", "string", default="", label="Airport db path",
+             help="NASR airports.sqlite for the nearest airport (same path "
+                  "as the flight plan's nasr_db_path); blank: NRST shows no "
+                  "station"),
+        Prop("refresh_s", "number", default=30.0, minimum=5.0, maximum=300.0,
+             step=5.0, label="Refresh (s)",
+             help="how often the page asks the gateway again; the page is "
+                  "drawn old after three periods with no answer"),
+    ],
+    preview={"station": "KCVG"},
+))
+
 # `nav_status` (FP7, billmallard/pyEfis#189): the GNX 375 from-to-next field
 # (guide 3-41/3-42) as a one-line chip -- WPFROM > WPNAME > WPNEXT, the
 # FPLSTATE badge, optional WPDIS/WPETE and FPLPHASE, the loaded procedure's
@@ -2272,10 +2318,40 @@ for _t, _spec in REGISTRY.items():
         INSTRUMENT_DEFAULTS[_t] = list(_spec.dbkeys)
 
 
+# Described types (INS9): ``user.*`` instruments loaded at startup from the
+# config directory's description files by pyefis.instruments.described.loader.
+# They join the registry under their own namespace only, so they can never
+# replace a shipped type.
+USER_PREFIX = "user."
+
+
+def register_described(spec: InstrumentSpec) -> InstrumentSpec:
+    if not spec.type.startswith(USER_PREFIX):
+        raise ValueError(f"a described type is named user.*, not {spec.type!r}")
+    REGISTRY[spec.type] = spec
+    INSTRUMENT_FACTORIES[spec.type] = spec.builder
+    if spec.dbkeys:
+        INSTRUMENT_DEFAULTS[spec.type] = list(spec.dbkeys)
+    return spec
+
+
+def unregister_described():
+    """Drop every described type (tests, and a reload)."""
+    for table in (REGISTRY, INSTRUMENT_FACTORIES, INSTRUMENT_DEFAULTS):
+        for t in [t for t in table if t.startswith(USER_PREFIX)]:
+            del table[t]
+
+
 def create_instrument(
     screen, config, font_percent=None, font_family=None, replace=None
 ):
     factory = INSTRUMENT_FACTORIES.get(config["type"])
+    if factory is None and str(config["type"]).startswith(USER_PREFIX):
+        # A screen names a described type no description file provides: the
+        # placeholder, not a screen that fails to build.
+        log.error("instrument type '%s': no description file provides it; "
+                  "showing INVALID INSTRUMENT", config["type"])
+        return instrument("InvalidInstrument")(screen, config["type"], "")
     if factory is None:
         raise ValueError(f"Unknown instrument type '{config['type']}'")
     return factory(

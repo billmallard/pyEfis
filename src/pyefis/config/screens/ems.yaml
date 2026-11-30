@@ -59,13 +59,13 @@ EMS:
     - type: include,includes/bars/vertical/six_wide_preferences_BAR1-6.yaml
       row: 70
       column: 155
-    - type: include,includes/bars/vertical/4_CHT.yaml
+    - type: include,includes/bars/vertical/cylinders_CHT.yaml
       row: 70
       column: 123
       span:
         rows: 40
         columns: 30
-    - type: include,includes/bars/vertical/4_EGT.yaml
+    - type: include,includes/bars/vertical/cylinders_EGT.yaml
       row: 70
       column: 91
       span:

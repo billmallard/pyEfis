@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel flight plan</title>
+<style>body{font-family:-apple-system,sans-serif;margin:1.2em;font-size:1.1em}
+a.b,label.b{display:block;padding:.9em;margin:.6em 0;border:2px solid #246;border-radius:.4em;
+text-align:center;text-decoration:none;color:#246;font-weight:600}input{display:none}
+button.b{width:100%;background:none;font-size:1em}
+textarea{width:100%;box-sizing:border-box;font-size:1em;font-family:monospace}</style>
+</head><body>
+<h2>Panel flight plan</h2>
+<p>Supplemental only. A plan sent to the panel is not flown until you accept it on the FPL page.</p>
+<p>Loaded: KSBA FLOUT VTU HENER OHIGH TTE WRING AMONT LOPES PAIDD JEFFY LHS WAYVE DARTS MOVVE MIPTE RW21 CAPOB SADDE KSMO</p><a class="b" href="/plan.fpl">Open in ForeFlight (download .fpl)</a>
+<form method="post" action="/upload" enctype="multipart/form-data" id="f">
+<label class="b">Send a .fpl file to the panel
+<input type="file" name="fpl" onchange="document.getElementById('f').submit()">
+</label></form>
+<form method="post" action="/route">
+<p>Or paste a route, as cleared or as ForeFlight shows it:</p>
+<textarea name="route" rows="3" maxlength="400" autocapitalize="characters" autocorrect="off"
+spellcheck="false" placeholder="KSBA FLOUT5.VTU V485 OHIGH KPMD"></textarea>
+<button class="b" type="submit">Send the route to the panel</button>
+</form>
+</body></html>
