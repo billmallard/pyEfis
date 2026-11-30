@@ -7,7 +7,8 @@ All frames are the real `WeatherPage` widget, painted offscreen at 800x480.
 `1_*` to `9_*` in this directory (sandbox, Qt offscreen) and in `pi5/` (the same
 script run on the Pi 5 bench, its own Qt 6.8.2 and fonts). Replies are the goldens in
 `tests/instruments/weather/data/`: fix-gateway's own `@xweather` replies, built by its
-weather store from fisb-decode's tg30 capture (963 real FIS-B uplinks, 2020-10-30).
+weather store from fisb-decode's tg30 capture (963 real FIS-B uplinks, 2020-10-30), at
+fix-gateway `643591a8`, which sends the `fisb` and `area` fields.
 KCVG is the typed station; its PIREPs and winds aloft come from the CVG form.
 
 | Frame | Shows |
@@ -17,10 +18,14 @@ KCVG is the typed station; its PIREPs and winds aloft come from the CVG form.
 | `3_pirep_old_and_current` | A current and an old PIREP from the capture, side by side |
 | `4_winds_current_and_future` | Winds aloft for the current and the next for-use period (`future`) |
 | `5_notam` | The first of 36 NOTAMs, each with its effective period |
-| `6_airsig_stationless_note` | AIRMET/SIGMET/CWA: the note that they have no station, never "none" |
+| `6_airsig_stationless_note` | AIR/SIG: the capture's 62 AIRMETs from the reply's `area`, under "All received, not filtered by location" |
 | `7_no_fisb_no_store` | The gateway has no FIS-B receiver running |
 | `8_not_updated_stale` | No reply for three refresh periods: everything grey, `NOT UPDATED` |
 | `9_keypad` | `ENTER`: the station keypad |
+| `10_lost_receiver_plus80min` | 80 minutes after the last uplink the gateway says `fisb.receiving` false: `NO FIS-B: last uplink 300900Z`, products still listed |
+| `11_tfrs_with_station_notams` | The capture's 4 TFRs from `area` with KCVG's NOTAMs, under the not-filtered note |
+| `12_older_gateway_airsig` | A gateway from before the `fisb`/`area` fields: AIR/SIG says not available |
+| `13_older_gateway_footer` | The same gateway: `FIS-B reception: not available` in the footer |
 
 ```
 QT_QPA_PLATFORM=offscreen PYTHONPATH=src python docs/aer-6957-evidence/render_evidence.py docs/aer-6957-evidence 800x480
