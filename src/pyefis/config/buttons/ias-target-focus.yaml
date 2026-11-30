@@ -1,0 +1,13 @@
+type: simple
+text: "IAS\nSEL"
+dbkey: TSBTN{id}42
+bg_color: "#101418"
+fg_color: "#00ffff"
+# Momentary: give the knob to the IAS target, as a touch on the autopilot
+# panel's IAS box does (TESS5, the Tessera autopilot page). Nothing happens if
+# no value on the showing screen edits IASSEL. TSBTN{id}42 needs a fix-gateway
+# with 42 touchscreen buttons a node (variables.yaml `s`).
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - focus: IASSEL
