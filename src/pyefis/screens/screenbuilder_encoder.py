@@ -79,6 +79,7 @@ class EncoderController:
         self._long_timer.timeout.connect(self._long_press_fired)
 
     def configure_inputs(self, fix_module):
+        self._connect_step_action()
         touch = self._touch_instruments()
         if len(self.screen.encoder_list) == 0 and not touch:
             return
@@ -119,6 +120,11 @@ class EncoderController:
         from pyefis import hmi
         if hmi.actions is not None:
             hmi.actions.focusValue.connect(self.focus_key)
+
+    def _connect_step_action(self):
+        from pyefis import hmi
+        if hmi.actions is not None:
+            hmi.actions.stepValue.connect(self.step_key)
 
     def _connect_timer(self):
         if not self._timer_connected:
@@ -353,6 +359,34 @@ class EncoderController:
                 return True
         logger.info("focus %s: no value on screen %s edits it", key,
                     getattr(self.screen, "screenName", "?"))
+        return False
+
+    def step_key(self, arg):
+        """The ``step value`` action, ``"KEY, steps"``: the value on this
+        screen that edits FIX key KEY takes the steps on its own scale, as
+        the map's RANGE -/+ step its ladder (MAPNM1, AER-6954). Only the
+        visible screen answers, and the first showing instrument in the
+        screen's file wins, as for ``focus``. Returns True when one took
+        them; a screen with none showing does nothing."""
+        key, _, steps = str(arg or "").partition(",")
+        key = key.strip()
+        try:
+            steps = int(steps.strip() or 1)
+        except ValueError:
+            logger.warning("step value %r: steps must be a whole number", arg)
+            return False
+        if not key or not steps:
+            return False
+        insts = getattr(self.screen, "instruments", None) or {}
+        for inst in insts.values():
+            step = getattr(inst, "edit_step_key", None)
+            try:
+                if not callable(step) or not inst.isVisible():
+                    continue
+            except RuntimeError:   # the screen's Qt objects are gone
+                return False
+            if step(key, steps):
+                return True
         return False
 
     def release_focus(self):

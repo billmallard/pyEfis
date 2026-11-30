@@ -413,7 +413,7 @@ def test_live_bindings_match_the_record(fix, qtbot, hmi_actions):
 
 
 @pytest.mark.parametrize("change", [
-    {"semantics": "scalar"},
+    {"semantics": "bool"},
     {"key_option": "range_ctl_key"},
     {"ladder_option": "range_steps"},
     {"enum": ("north_up", "track_up")},

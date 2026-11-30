@@ -67,6 +67,11 @@ class ActionClass(QWidget):
     # FIX key; the visible screen gives knob control to the value that edits
     # it, as a touch on that value would (EncoderController.focus_key).
     focusValue = pyqtSignal(object)
+    # A step on the showing value's own scale (MAPNM1, AER-6954). The argument
+    # is "KEY, steps"; the visible screen's value that edits KEY takes the
+    # steps (EncoderController.step_key), as the map's RANGE -/+ step its
+    # own ladder.
+    stepValue = pyqtSignal(object)
 
     def __init__(self):
         super(ActionClass, self).__init__()
@@ -96,6 +101,7 @@ class ActionClass(QWidget):
             "flightplan page": self.flightplanPage,
             "flightplan direct to": self.flightplanDirectTo,
             "focus": self.focusValue,
+            "step value": self.stepValue,
             "exit": self.doExit,
             "evaluate": eval,
         }

@@ -52,7 +52,7 @@ Config, a top-level ``kiosk:`` block in the pyEfis config::
         NAVSRC: 2        # GPS
         BARO: 29.92
         ALTSEL: 3000
-        MAPRANGE: 2      # ladder index (10 NM on the default ladder)
+        MAPRANGE: 10     # NM; a bound map lands on its nearest rung
 
 Absent or ``enabled: false`` is today's panel, unchanged except for the
 marking. No ``defaults`` is no visitor reset. Like every FIX consumer here, a missing key is logged and the piece
