@@ -127,6 +127,10 @@ That means the knob now changes it.
 - **Touching anywhere else** also clears it, and that touch still acts on
   whatever it lands on. Changing screens clears it too.
 - Only one value is selected at a time. Touching another value moves the ring.
+- A panel key can select a value as a touch would: the stock **HDG BUG**,
+  **BARO** and **MAP RNG** buttons (`TSBTN{id}32`, `TSBTN{id}36`,
+  `TSBTN{id}39`) select the heading bug, the altimeter setting and the map
+  range. See [the `focus` action](Widgets-Text-and-Interactive#actions).
 
 | Value | Inner knob | Outer ring | Push |
 |---|---|---|---|

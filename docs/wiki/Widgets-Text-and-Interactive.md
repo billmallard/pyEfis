@@ -174,10 +174,12 @@ external YAML) or inline fields including 'dbkey:'`.
 
 A button acts on its `dbkey` only while its screen shows. The stock panel
 commands are therefore also data bindings, in `databindings/default.yaml`: baro
-+/-, dimmer +/-, the nine trim buttons, heading bug -/sync/+ and CDI source.
-Each runs its button file's command on that button's key (`TSBTN{id}1` to
-`TSBTN{id}11` and `TSBTN{id}27` to `TSBTN{id}33`), on every screen, and a key
-held true repeats with the button's `repeat_delay` and `repeat_interval`. So a
++/-, dimmer +/-, the nine trim buttons, heading bug -/sync/+, CDI source, the
+HDG BUG, BARO and MAP RNG focus keys, and map range -/+. Each runs its button
+file's command on that button's key (`TSBTN{id}1` to `TSBTN{id}11`,
+`TSBTN{id}27` to `TSBTN{id}33` and `TSBTN{id}36` to `TSBTN{id}39`), on every
+screen, and a key held true on a repeating command repeats with the button's
+`repeat_delay` and `repeat_interval`. So a
 panel key or a GPIO button that writes the key works whatever screen is up. A
 `simple` or `repeat` button on a bound key leaves the key to the binding, so a
 press acts once while the button shows; touching the button still acts, as
@@ -242,7 +244,7 @@ case-sensitive.
 | `change value wrap` | `KEY,delta[,period]` | Add to a FIX value, wrapping through its range (max - min). A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Without it, `HEADBUG` (0..359.9 on the bus) lands on 358.9. |
 | `sync value` | `DEST,SOURCE` | Copy one FIX value to another: `HEADBUG,HEAD`. |
 | `toggle bit` | `KEY` | Invert a boolean FIX value. |
-| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). Nothing happens, and any focus stays, if no showing value edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. |
+| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). Nothing happens, and any focus stays, if no showing value edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. |
 | `step value` | `KEY,steps` | Step the value on the showing screen that edits `KEY` along its own scale, `steps` at a time (negative for down). `MAPRANGE` steps a moving map whose `range_key` is `MAPRANGE` (or which has none) one rung of its own ladder a step, and stops at the ends: on `2,10,50,200` a + from 10 goes to 50. A fixed `change value` cannot do this, since `MAPRANGE` is the range in NM. Nothing happens if no showing value edits the key. `buttons/map-range-down.yaml` (`TSBTN{id}37`) and `buttons/map-range-up.yaml` (`TSBTN{id}38`) run `step value: MAPRANGE, -1` and `MAPRANGE, 1`, and so do the stock bindings on those keys. |
 | `set instrument units` | `NAMES:command` | `NAMES` is a comma list of FIX keys, unit groups (`Temperature`, `Pressure`, `Altitude`) or `*`; `command` is `toggle` or a unit name (`Pressure:hPa`). |
 | `set egt mode` | `normalize`, `peak`, `lean`, `reset peak` or `normal` | Drive the EGT bars set up for it. See [Engine Monitoring](Engine-Monitoring#leaning-egt-modes). |
