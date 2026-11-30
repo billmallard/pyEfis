@@ -161,7 +161,9 @@ def get_ganged_geometries(config, x, y, width, height, ratio=False):
     inst_count = 0
     groups = 0
     for group in config["groups"]:
-        inst_count += len(group["instruments"])
+        # A capped cylinder group lays out its slots, not every cylinder
+        # (screenbuilder_cylinders).
+        inst_count += group.get("slots", len(group["instruments"]))
         groups += 1
 
     if "horizontal" in config["gang_type"]:
@@ -191,9 +193,10 @@ def get_ganged_geometries(config, x, y, width, height, ratio=False):
             vgap = group.get("gap", 0) / 100 * group_height
             hgap = 0
 
-        for _child in group["instruments"]:
-            g_width = group_width - (hgap * (len(group["instruments"]) - 1))
-            g_height = group_height - (vgap * (len(group["instruments"]) - 1))
+        members = group.get("slots", len(group["instruments"]))
+        for _child in range(members):
+            g_width = group_width - (hgap * (members - 1))
+            g_height = group_height - (vgap * (members - 1))
             g_x = group_x
             g_y = group_y
             if ratio:

@@ -658,6 +658,8 @@ def _tank_prop():
 # unless the preferences ``units:`` block names the other.
 _UNIT_SWITCH_LABELS = {
     "temperature": ("Switch temperature units", "deg F and deg C"),
+    "temperature_difference": ("Switch temperature-difference units",
+                               "deg F and deg C, as a difference (a span)"),
     "pressure": ("Switch pressure units", "inHg and hPa"),
     "altitude": ("Switch altitude units", "feet and metres"),
 }
@@ -1101,6 +1103,7 @@ def _bar_gauge_props():
         Prop("segments", "integer", default=0, label="Segments",
              help="0 = solid bar; >0 draws a segmented (LED-style) bar"),
         _unit_switch_prop("temperature"),
+        _unit_switch_prop("temperature_difference"),
         _unit_switch_prop("pressure"),
         _tank_prop(),
         *_gauge_encoder_props(),

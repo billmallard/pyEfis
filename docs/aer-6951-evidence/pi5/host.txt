@@ -1,0 +1,4 @@
+Linux pyefis 6.18.29+rpt-rpi-2712 #1 SMP PREEMPT Debian 1:6.18.29-1+rpt1 (2026-05-12) aarch64 GNU/Linux
+Qt 6.8.2
+ed62732ff56246c027c7025aff29e8f2b9d14b07
+ca96305ab1862344762d42e7cdbaf418d53d034d
