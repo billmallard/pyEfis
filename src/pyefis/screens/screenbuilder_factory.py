@@ -1045,20 +1045,40 @@ _register(InstrumentSpec(
         Prop("bearing1_enabled", "boolean", default=False,
              label="Bearing pointer 1",
              help="make the single-bar RMI bearing needle (BRG1) available. "
-                  "It points at VOR1 only (BRG1SRC). It starts Off; the BRG "
-                  "tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on "
-                  "the CDI's own source"),
+                  "It points at its one source, VOR1 or the ADF (Bearing "
+                  "pointer 1 source). It starts Off; the BRG tab steps NONE, "
+                  "BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own "
+                  "source"),
+        Prop("bearing1_source", "enum", default="vor1",
+             enum=["vor1", "adf1"], label="Bearing pointer 1 source",
+             help="what the single-bar pointer points at, fixed for this "
+                  "installation: VOR1 (NAV1), or ADF1 for an aircraft with an "
+                  "ADF. An ADF pointer's readout shows ADF, the tuned "
+                  "frequency and the NDB ident looked up from the navaid db "
+                  "(not decoded); ANT mode shows ANT and no needle"),
         Prop("bearing2_enabled", "boolean", default=False,
              label="Bearing pointer 2",
              help="make the double-bar RMI bearing needle (BRG2) available. "
-                  "It points at VOR2 only (BRG2SRC). It starts Off; the BRG "
-                  "tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on "
-                  "the CDI's own source"),
+                  "It points at its one source, VOR2 or the ADF (Bearing "
+                  "pointer 2 source). It starts Off; the BRG tab steps NONE, "
+                  "BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own "
+                  "source"),
+        Prop("bearing2_source", "enum", default="vor2",
+             enum=["vor2", "adf1"], label="Bearing pointer 2 source",
+             help="what the double-bar pointer points at, fixed for this "
+                  "installation: VOR2 (NAV2), or ADF1 -- the usual choice for "
+                  "a panel with one NAV and one ADF"),
         Prop("bearing_color", "color", default="#00ffff",
              label="Bearing pointer color",
              help="colour of both bearing needles, their labels and the BRG "
                   "tab, whatever the source (source colour is the CDI's)",
              token="nav.reference"),
+        Prop("navaid_db_path", "string", default="", label="Navaid db path",
+             help="navaids.sqlite (tools/build_navaid_db.py; on the Pi "
+                  "/data/makerplane-data/navaids/current/navaids.sqlite), for "
+                  "the ident of the NDB an ADF pointer is tuned to: the "
+                  "nearest NDB on that frequency within 75 NM. Empty: no "
+                  "ident is shown"),
     ],
     encoder=EncoderSupport(editable=True, outer_ring=True),
     preview={"heading": 87, "course": 110, "track": 78, "gs": 120,

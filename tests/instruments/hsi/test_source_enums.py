@@ -112,10 +112,11 @@ def test_gps2_is_labelled_as_a_gps():
 
 
 def test_adf1_is_bearing_source_4_and_not_a_nav_source():
-    """Roadmap 9.1's ADF block (ratified 2026-11-27): BRGnSRC 4 is ADF1. An
-    ADF has no course or deviation, so it is never a NAVSRC value."""
+    """Roadmap 9.1's ADF block (ratified 2026-11-27): BRGnSRC 4 is ADF1,
+    named "ADF" on the glass (ADF2). An ADF has no course or deviation, so it
+    is never a NAVSRC value."""
     source = _HSI.read_text()
-    assert int_dict(source, "BRGSRC_LABELS")[4] == "ADF1"
+    assert int_dict(source, "BRGSRC_LABELS")[4] == "ADF"
     assert 4 not in int_dict(source, "NAVSRC_NAV_SLOTS")
     assert 4 not in int_dict(source, "NAVSRC_GPS_LABELS")
 
