@@ -167,7 +167,7 @@ def initialize(config, node_id=1):
     if config is None: return
     for x in config:
         # A key the gateway does not define is skipped, not fatal: a binding
-        # added for newer gateway keys (TSBTN{id}41, TESS5) must not stop the
+        # added for newer gateway keys (TSBTN{id}41-43, TESS5) must not stop the
         # display on an older gateway.  Every other bad binding still raises.
         key = str(x['key']).replace('{id}', str(node_id))
         try:

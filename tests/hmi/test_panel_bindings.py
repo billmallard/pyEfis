@@ -64,7 +64,7 @@ def _pulse(key):
 
 @pytest.fixture
 def panel_keys(fix):
-    for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39, 40, 41, 42]:
+    for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39, 41, 42, 43]:
         for node in (1, 2):
             key = f"TSBTN{node}{n}"
             fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
