@@ -158,6 +158,7 @@ the tapes treat it as failed.
 | Airspeed or altitude tape | An amber frame round the tape; the scale stays. The readout digits and drum stay, in amber | A red X across the whole tape, with the scale, bands, bug and trend arrow removed. The readout is a grey box with a red `XXX` |
 | TAS box | `---` | `---`. It also reads `---` while `IAS` is old or failed |
 | VSI | An amber frame round the scale; the bar stays, the number stays in amber | The scale and bar removed, a red X across the scale, a red `XXX` |
+| Round airspeed or altimeter dial | Needle(s) and markings in amber | A red `XXX`, no needle |
 
 | Instrument | Old or bad | Failed |
 |---|---|---|
