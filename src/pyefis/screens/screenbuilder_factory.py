@@ -252,6 +252,13 @@ def build_nav_status(screen, config, font_percent=None, font_family=None, replac
     return instrument("NavStatus")(screen, font_family=font_family,
                                    font_percent=font_percent)
 
+def build_weather_page(screen, config, font_percent=None, font_family=None,
+                       replace=None):
+    # font_percent is a multiplier on the page's height-derived text sizes,
+    # the reading build_nav_status gives it.
+    return instrument("WeatherPage")(screen, font_family=font_family,
+                                     font_percent=font_percent)
+
 def build_autopilot_panel(screen, config, font_percent=None, font_family=None,
                           replace=None):
     # font_percent is a multiplier on the panel's box-derived text sizes, the
@@ -654,6 +661,8 @@ def _tank_prop():
 # unless the preferences ``units:`` block names the other.
 _UNIT_SWITCH_LABELS = {
     "temperature": ("Switch temperature units", "deg F and deg C"),
+    "temperature_difference": ("Switch temperature-difference units",
+                               "deg F and deg C, as a difference (a span)"),
     "pressure": ("Switch pressure units", "inHg and hPa"),
     "altitude": ("Switch altitude units", "feet and metres"),
 }
@@ -1097,6 +1106,7 @@ def _bar_gauge_props():
         Prop("segments", "integer", default=0, label="Segments",
              help="0 = solid bar; >0 draws a segmented (LED-style) bar"),
         _unit_switch_prop("temperature"),
+        _unit_switch_prop("temperature_difference"),
         _unit_switch_prop("pressure"),
         _tank_prop(),
         *_gauge_encoder_props(),
@@ -1775,6 +1785,39 @@ _register(InstrumentSpec(
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
     preview={"name": "KSBA-GVO-KSMX",
              "waypoints": [{"id": "KSBA"}, {"id": "GVO"}, {"id": "KSMX"}]},
+))
+
+# `weather_page` (WXD2, CAP-402, billmallard/pyEfis#655): one station's
+# FIS-B text weather by kind, read from the gateway through
+# pyefis.weather_client (the @xweather request, not FIX keys). Spec:
+# docs/weather_page_spec.md. The constructor starts nothing; the request
+# worker starts when the page is shown, so it builds in isolation.
+_register(InstrumentSpec(
+    type="weather_page",
+    label="Weather (FIS-B)",
+    category="navigation",
+    builder=build_weather_page,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["LAT", "LONG", "FPLCOUNT", "FPLSEQ"],
+    properties=[
+        Prop("station_source", "enum", default="nearest",
+             enum=["nearest", "destination", "typed"], label="Station",
+             help="station shown first: the nearest airport, the active "
+                  "flight plan's destination airport, or the typed station "
+                  "below; the pilot can change it on the page"),
+        Prop("station", "string", default="", label="Typed station",
+             help="station identifier used when Station is typed (KSBA)"),
+        Prop("nasr_db_path", "string", default="", label="Airport db path",
+             help="NASR airports.sqlite for the nearest airport (same path "
+                  "as the flight plan's nasr_db_path); blank: NRST shows no "
+                  "station"),
+        Prop("refresh_s", "number", default=30.0, minimum=5.0, maximum=300.0,
+             step=5.0, label="Refresh (s)",
+             help="how often the page asks the gateway again; the page is "
+                  "drawn old after three periods with no answer"),
+    ],
+    preview={"station": "KCVG"},
 ))
 
 # `nav_status` (FP7, billmallard/pyEfis#189): the GNX 375 from-to-next field

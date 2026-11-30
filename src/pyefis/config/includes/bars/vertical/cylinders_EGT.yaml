@@ -1,0 +1,24 @@
+# One EGT bar per cylinder, sized to the FIX database's EGT1c keys
+# (fix-gateway's `c`). Past six cylinders: the six hottest, plus EGT SPAN.
+# See screenbuilder_cylinders (CYL2, #635).
+instruments:
+  - type: ganged_vertical_bar_gauge
+    gang_type: horizontal
+    ratio: 0.2
+    groups:
+      - name: EGT
+        gap: 0
+        cylinders:
+          dbkey: EGT1{c}
+          preferences: [BAR11, BAR12, BAR13, BAR14]
+          template: BAR11
+          disabled: CYLINDER_{c}
+          cap: 6
+          summary:
+            dbkey: EGTSPAN1
+            name: SPAN
+            highlight_key: null
+            normalize_range: 0
+            egt_mode_switching: false
+            temperature: false
+            temperature_difference: true

@@ -866,3 +866,58 @@ extraction, AER-6416): AC 23.1311-1C md5 `7d7f6f430e00857c18cef792d60b018e`, AC 
 `7f5714f71b0ff9199fc8aaf9b354e398`. **PASS.**
 
 Spec: [`cas_widget_spec.md`](cas_widget_spec.md).
+
+## 15. FIS-B weather text page (WXD2) -- source material
+
+What a page of uplinked text weather must show, from the FAA corpus
+(`reference/faa_text/` in the AeroCommons workspace). Page numbers are PDF pages of the
+corpus copy.
+
+### 15.1 What the products are for
+
+- **Strategic, not tactical.** "FIS aviation weather products ... are not appropriate for
+  tactical (typical timeframe of less than 3 minutes) avoidance of severe weather ... FIS
+  supports strategic (typical timeframe of 20 minutes or more) weather decision-making"
+  (**AIM 7-1-9 d.4, p.540**).
+- **Information only, and possibly old.** "The weather products provided by FIS-B are for
+  information only ... some of the data that is rendered can be up to 20 or 30 minutes old
+  and not current" (**FAA-H-8083-25C p.13-23, PDF p.333**). So the page shows every
+  product's own time (WX-PAGE-002) and never draws an old product as current
+  (WX-PAGE-004), and nothing on it claims more than information (WX-PAGE-013).
+- **The pilot must be able to see a failure.** "Users of FIS-B should familiarize themselves
+  with the operational characteristics and limitations of the system, including: ...
+  product lifecycles; modes of operation; and indications of system failure" (**AIM 7-1-9
+  e.3, p.541**). Hence the gateway's state on every product (WX-PAGE-003) and `NO FIS-B`
+  with its reason (WX-PAGE-009).
+- **NOTAM coverage.** "Except for TFRs, NOTAMs older than 30 days are not provided"
+  (**AIM 7-1-9 e.3 NOTE, p.541**). The page lists what the uplink carries; it is not a
+  complete NOTAM search, and the pilot in command still reviews all necessary information
+  (same note).
+
+### 15.2 Misleading information
+
+- "The display is not to provide any misleading information" (**AC 23.1311-1C §18.1,
+  p.45**), and adding weather to a display "may affect the hazards associated with the loss
+  of, or misleading information from, the display" (**§10.3, p.30**). The hazard rows are
+  WX-1 and WX-2 (`docs/safety/fha_avionics_stack.md`).
+- A section that cannot be filled must not read as empty: AIRMET, SIGMET, CWA and TFRs
+  carry no station in FIS-B, so a station page says so (WX-PAGE-011).
+
+### 15.3 Corpus silent, or outside it
+
+- **No FAA maximum display age** for FIS-B text was found in the AIM 7-1-9 and table 7-1-3,
+  AC 23.1311-1C, AC 25-11B, FAA-H-8083-15B, -16B or -25C (the CAP-402 spec's search, read
+  again here for the text products). The age limits are the gateway's, ruled by the project
+  owner (fix-gateway `doc/plugins/stratux.md`, FIS-B text weather).
+- **AC 00-63B** (Use of Cockpit Displays of Digital Weather and Aeronautical Information,
+  6/3/24), para 8.2.1, asks for each product's time stamp to be shown. It is not in the
+  corpus: it was fetched from faa.gov for the CAP-402 spec, and the quotation is not
+  reproduced here. Flagged as uncorpused.
+- The colours (white live, grey old, amber annunciation) are not set by any FAA source
+  read; they follow the pyEfis old-data convention and are the project owner's to judge.
+
+**Citation self-check.** Each quotation above was found by text search in the corpus
+files `AIM_2026-07-09.txt`, `faa-h-8083-25c.txt` and `AC_23_1311-1C.txt` on the PDF page
+cited. **PASS.**
+
+Spec: [`weather_page_spec.md`](weather_page_spec.md).
