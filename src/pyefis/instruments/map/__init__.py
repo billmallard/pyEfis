@@ -513,12 +513,12 @@ class MovingMap(LiveBindingMixin, QWidget):
     def range_nm(self, nm):
         """The single range-write path: zoom_by, range_up/range_down and the
         future zoom rail (#205) all set range through this setter, which
-        also pushes the nearest ladder index to range_key (MAPRANGE) when
-        one is bound -- so a button/knob pressed after a free pinch always
-        steps from the range actually on screen instead of a stale
-        pre-gesture index. range_nm itself stays exactly what the caller
-        set (Bill, AER-1216 2026-09-15: a pinch must feel continuous, so a
-        bound range_key must not write itself back onto range_nm -- see
+        also publishes the range in NM to range_key (MAPRANGE) when one is
+        bound (MAPNM1, AER-6954), a free value after a pinch, wheel or knob
+        zoom included -- so the panel shows the range on screen. range_nm
+        itself stays exactly what the caller set (Bill, AER-1216
+        2026-09-15: a pinch must feel continuous, so a bound range_key must
+        not write itself back onto range_nm -- see
         LiveBindingMixin._live_writeback)."""
         try:
             self._range_nm = float(nm)
@@ -527,10 +527,19 @@ class MovingMap(LiveBindingMixin, QWidget):
         b, item = self._live_bind_and_item("range_nm")
         if item is None:
             return
-        idx = self._current_index(b)
-        if idx is None:
+        self._live_writeback("range_nm", item, self._range_nm)
+
+    def _apply_range_key(self, nm):
+        """A range_key write (MAPNM1, AER-6954): MAPRANGE is the range in NM,
+        and a write from outside -- a kiosk reset, another map on the key --
+        lands on this map's nearest rung. A value equal to the range on
+        screen is this map's own publish coming back, and is left alone, so
+        a free zoom is not snapped. Runs on the FIX thread: a plain
+        attribute only, which the frame timer polls."""
+        if abs(nm - self._range_nm) <= 1e-6 * max(1.0, abs(nm)):
             return
-        self._live_writeback("range_nm", item, idx)
+        lad = self._ladder()
+        self._range_nm = min(lad, key=lambda v: abs(v - nm))
 
     def _set_gesture_active(self, active):
         """(De)activate the gesture phase and switch the frame clock
@@ -724,6 +733,21 @@ class MovingMap(LiveBindingMixin, QWidget):
                               if v < self.range_nm), lad[0])
         self.update()
 
+    def edit_step_key(self, key, steps):
+        """The ``step value`` action (EncoderController.step_key): RANGE - and
+        + step one rung of this map's own ladder a step, stopping at its
+        ends, for the range key (``range_key``, else MAPRANGE). The rung
+        belongs to the map, so a fixed delta on MAPRANGE cannot do it
+        (MAPNM1, AER-6954)."""
+        if key != (self.range_key or "MAPRANGE"):
+            return False
+        for _ in range(abs(int(steps))):
+            if steps > 0:
+                self.range_up()
+            else:
+                self.range_down()
+        return True
+
     # --- the knob (TESS2, AER-6622) ----------------------------------------
     #: One inner-knob detent zooms by this factor, a mouse-wheel notch's.
     KNOB_ZOOM_STEP = 1.25
@@ -789,16 +813,16 @@ class MovingMap(LiveBindingMixin, QWidget):
     def _live_binding_specs(self):
         """Runtime control bindings (control_bindings.md). Each fires only if its
         ``<x>_key`` option names a FIX key; otherwise the setting stays static.
-        range = index over the ladder, orientation = enum index -- both plain
-        attributes the frame timer already polls, so applying them from the
-        (non-GUI) FIX thread is safe.
+        range = NM, snapped to the ladder (MAPNM1), orientation = enum index --
+        both plain attributes the frame timer already polls, so applying them
+        from the (non-GUI) FIX thread is safe.
 
         Layer bindings (e.g. terrain via set_layer) are DEFERRED: toggling a live
         layer is a Qt call that must run on the GUI thread, which needs marshaling
         the FIX callback across threads. See control_bindings.md / #96."""
         return [
-            LiveBind("range_nm", "index_ladder", "range_key",
-                     ladder_option="range_ladder"),
+            LiveBind("range_nm", "scalar", "range_key",
+                     apply=lambda w, nm: w._apply_range_key(nm)),
             LiveBind("orientation", "enum", "orientation_key",
                      enum=("track_up", "north_up")),
             LiveBind("nd_mode", "enum", "nd_mode_key", enum=map_nd.ND_MODES),
@@ -986,7 +1010,7 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     def _rail_set_rung(self, g, i):
         """Jump to rung *i* through the one range-write path (#202), which
-        also publishes the rung index to a bound range_key."""
+        also publishes the range in NM to a bound range_key."""
         target = g["ladder"][i]
         if float(self.range_nm) != target:
             self.range_nm = target

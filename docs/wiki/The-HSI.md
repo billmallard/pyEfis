@@ -19,7 +19,7 @@ fix-gateway, for scenes that flight did not fly. The
 
 | Element | What it shows |
 |---|---|
-| **Source tab** (left of the readouts) | The selected nav source: `GPS` (magenta) or `VLOC1` / `VLOC2` (green). Tap it to change source. |
+| **Source tab** (left of the readouts) | The selected nav source: `GPS` or `GPS2` (magenta) or `VLOC1` / `VLOC2` (green). Tap it to change source. |
 | **HDG** (cyan) | The selected heading, the heading bug's value (`HEADBUG`). |
 | **MAG** (white) | Your magnetic heading (`HEAD`). A red `XXX` under a red label when the heading is old or failed; blank under an orange label when it is bad. See [When data is missing](#when-data-is-missing). |
 | **CRS** (source colour) | The selected course of the selected source (`COURSE`). |
@@ -44,6 +44,11 @@ The tap writes `NAVSRC` (`0` NAV1, `1` NAV2, `2` GPS). fix-gateway's
 `compute` plugin then routes that source's course, deviation, TO/FROM and
 glideslope into the keys the HSI draws (`COURSE`, `CDI`, `TOFROM`, `GSI`,
 `GSV`, `CDIV`).
+
+`NAVSRC` `3` is a second GPS. The HSI shows it as `GPS2`, in the GPS colour,
+but nothing in pyEFIS selects it: the tap cycles 0 to 2, and a tap on `GPS2`
+goes to VLOC1. CRS cannot be edited on `GPS2`, and [GPS OBS](#gps-obs) works
+only on `GPS`.
 
 ![VOR1 selected, flying TO the station with the course 2 dots to the right; both bearing pointers off, so the green course pointer is the only needle](../images/hsi/vor1_to.png)
 
@@ -232,8 +237,10 @@ The HSI never shows a needle it cannot trust.
 - Treat a `NAV` flag as no guidance, whatever the course pointer shows.
 - A bearing pointer whose source is invalid is hidden, and its label turns
   orange with an `X`: `2 VOR2 X`.
-- The track diamond hides when the track is invalid or you are below the
-  speed gate.
+- The track diamond hides when the track or the groundspeed (`GS`) is old,
+  bad or failed, or you are below the speed gate.
+- An old or bad selected heading (`HEADBUG`) draws the bug and the HDG readout
+  grey; a failed one removes the bug and the readout reads `---°`.
 - The turn-rate arc and its marks hide when `ROT` is old, failed or bad, or
   nothing publishes it. No flag is raised: the turn coordinator owns that
   annunciation. A failed heading does not hide the arc, because it hangs off

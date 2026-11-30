@@ -93,6 +93,7 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `show_units` | Show units | on | on / off | append the FIX key's engineering units to the readout |
 | `segments` | Segments | `0` |  | 0 = solid bar; >0 draws a segmented (LED-style) bar |
 | `temperature` | Switch temperature units | off | on / off | the Units button switches the readout between deg F and deg C |
+| `temperature_difference` | Switch temperature-difference units | off | on / off | the Units button switches the readout between deg F and deg C, as a difference (a span) |
 | `pressure` | Switch pressure units | off | on / off | the Units button switches the readout between inHg and hPa |
 | `tank` | Tank | unset |  | Bind to a tank from the aircraft page |
 | `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
@@ -154,6 +155,7 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `show_units` | Show units | on | on / off | append the FIX key's engineering units to the readout |
 | `segments` | Segments | `0` |  | 0 = solid bar; >0 draws a segmented (LED-style) bar |
 | `temperature` | Switch temperature units | off | on / off | the Units button switches the readout between deg F and deg C |
+| `temperature_difference` | Switch temperature-difference units | off | on / off | the Units button switches the readout between deg F and deg C, as a difference (a span) |
 | `pressure` | Switch pressure units | off | on / off | the Units button switches the readout between inHg and hPa |
 | `tank` | Tank | unset |  | Bind to a tank from the aircraft page |
 | `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
@@ -250,8 +252,10 @@ applies them and logs that they are undeclared.
 | `clipping` | off | Hold the value, and any edit, inside the item's range. |
 
 The unit switches are in each gauge's table above: `temperature` and
-`pressure` on all four, `altitude` on `numeric_display` only. Each works only
-on the types that list it.
+`pressure` on all four, `temperature_difference` on the two bars (for a span
+such as `EGTSPAN1`: it converts the difference without the 32° offset),
+`altitude` on `numeric_display` only. Each works only on the types that list
+it.
 
 The knob options (`encoder_order`, `encoder_set_key`, `encoder_multiplier`,
 `touch_edit` and the rest) are in the configurator; each gauge's table above

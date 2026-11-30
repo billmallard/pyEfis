@@ -148,8 +148,24 @@ STAGING_POINT_FIELDS = (("ID", "str", ""), ("LAT", "float", 0.0), ("LON", "float
 # it is placed by its position, so its ident is a label: it loads cut to 6,
 # with the whole identifier kept as the waypoint's name (ARCH1, AER-6402).
 ROUTE_ID_MAX_LEN = 6
-# The keys whose write can start, replace or withdraw a staged plan.
-STAGING_WATCH_KEYS = frozenset(k for b in STAGING_BLOCKS for k in (b.seq, b.done))
+
+
+# A route string staged on the bus (RTE2, AER-6956): fix-gateway
+# fpl_exchange's FPLRTE, the text pasted on its page, then FPLRTESEQ; DONE
+# is the SEQ the pilot answered, the one key the editor writes (fix-gateway
+# doc/flightplan_keys.md, "Pending route text"). Text only: the page expands
+# it from its own navdata, as a route typed on the FPL menu (RTE1b).
+@dataclass(frozen=True)
+class RouteTextBlock:
+    text: str
+    seq: str
+    done: str
+
+
+FPLRTE = RouteTextBlock(text="FPLRTE", seq="FPLRTESEQ", done="FPLRTEDONE")
+# The keys whose write can start, replace or withdraw a staged plan or route.
+STAGING_WATCH_KEYS = frozenset([k for b in STAGING_BLOCKS for k in (b.seq, b.done)]
+                               + [FPLRTE.seq, FPLRTE.done])
 
 # The FPLfFLAGS bits that are not the role (fly-over, from a coded
 # procedure): carried on Waypoint.flags.
@@ -204,6 +220,12 @@ def staging_key_specs(block=FPLIMP):
             yield f"{block.prefix}{n}{name}", dtype, blank
     yield from ((block.count, "int", 0), (block.name, "str", ""),
                 (block.seq, "int", 0), (block.done, "int", 0))
+
+
+def route_text_key_specs():
+    """``(key, dtype, blank)`` for the staged route string (RTE2), which a
+    gateway from before it does not have."""
+    yield from ((FPLRTE.text, "str", ""), (FPLRTE.seq, "int", 0), (FPLRTE.done, "int", 0))
 
 
 def _probe_keys():
@@ -322,6 +344,8 @@ class FixBridge:
         # The staging blocks this gateway has.
         self.staging = tuple(b for b in STAGING_BLOCKS
                              if self.available and self._probe_staging(b))
+        # Whether this gateway has the staged route string (RTE2).
+        self.route_text = self.available and self._probe_route_text()
         if self.available:
             self._published_count = int(self._get("FPLCOUNT").value)
             self._published_segcnt = int(self._get("FPLSEGCNT").value)
@@ -342,6 +366,14 @@ class FixBridge:
             keys.extend(f"{block.prefix}{n}{name}" for name, _, _ in STAGING_POINT_FIELDS)
         try:
             for key in keys:
+                self._fix.db.get_item(key)
+            return True
+        except KeyError:
+            return False
+
+    def _probe_route_text(self) -> bool:
+        try:
+            for key, _dtype, _blank in route_text_key_specs():
                 self._fix.db.get_item(key)
             return True
         except KeyError:
@@ -548,6 +580,9 @@ class FixBridge:
             # display's editor, so an answer on one display clears them all.
             for key in (block.seq, block.done):
                 self._watch(key, self._get(key))
+        if self.route_text:
+            for key in (FPLRTE.seq, FPLRTE.done):
+                self._watch(key, self._get(key))
         for n in range(1, MAX_SLOTS + 1):
             key = _slot_key(n, TURN_FIELD)
             try:
@@ -694,6 +729,27 @@ class FixBridge:
         :meth:`publish`; this only says it has been dealt with."""
         if block in self.staging:
             self._set(block.done, int(seq))  # writes: FPLIMPDONE
+
+    def staged_route(self) -> tuple[int, str] | None:
+        """``(seq, text)`` of the route string waiting on the bus (RTE2):
+        set while FPLRTESEQ > 0 and FPLRTEDONE differs from it, and the
+        text is not blank. None otherwise, or when the gateway has no
+        such keys."""
+        if not self.route_text:
+            return None
+        try:
+            seq = int(self._get(FPLRTE.seq).value)
+            done = int(self._get(FPLRTE.done).value)
+        except (TypeError, ValueError):
+            return None
+        text = str(self._get(FPLRTE.text).value or "").strip()
+        return (seq, text) if seq > 0 and done != seq and text else None
+
+    def answer_staged_route(self, seq: int) -> None:
+        """Answer the route string *seq*, accepted or rejected
+        (FPLRTEDONE = seq), after any commit, as :meth:`answer_staged`."""
+        if self.route_text:
+            self._set(FPLRTE.done, int(seq))  # writes: FPLRTEDONE
 
     def read_direct_to(self) -> DirectTo | None:
         """The staged direct-to point (``DTO*``, Appendix A) -- consumed by

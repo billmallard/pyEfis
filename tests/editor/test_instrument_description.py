@@ -53,7 +53,8 @@ def test_manifest_lists_every_corpus_file():
                for p in CORPUS.rglob("*") if p.suffix in (".yaml", ".json")
                and p.name != "manifest.json"}
     listed = {c["file"] for c in CASES} | {
-        c["file"] for c in MANIFEST["display_lists"]}
+        c["file"] for c in MANIFEST["display_lists"]} | {
+        c["file"] for c in MANIFEST["cases"]}
     assert on_disk == listed
     assert CASES[0]["file"] == "valid/oil_pressure_dial.yaml"
 

@@ -24,7 +24,7 @@ that way.
 
 How it reads and flies: [Attitude and Synthetic Vision](Attitude-and-Synthetic-Vision).
 
-FIX keys it reads by default: `PITCH`, `LAT`, `LONG`, `ALT`, `ROLL`, `ALAT`, `TAS`.
+FIX keys it reads by default: `PITCH`, `LAT`, `LONG`, `TALT`, `ROLL`, `ALAT`, `TAS`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
@@ -111,7 +111,7 @@ configurator's list and can only be set in the `svs:` block:
 | `nasr_db_path` | empty | The airports pack: runways, PAPI and airport flags. |
 | `airport_provider_dir` | empty | A directory of extra airport packs, found automatically. |
 | `paved_only` | `true` | Draw only paved runways. |
-| `airport_proximity_nm` | `5` | Within this distance of an airport, low terrain is drawn green; 0 turns this off. |
+| `airport_proximity_nm` | `5` | Within this distance of an airport, low terrain gets no amber or red band; 0 turns this off. |
 | `airport_gate_agl_ft` | `400` | How far above field elevation that rule reaches. |
 | `obstacle_min_agl_ft` | `200` | Shortest obstacle drawn. |
 | `detail_distance_nm` | `3` | Runways closer than this get their markings. |
@@ -165,10 +165,7 @@ The bench panel's attitude display, trimmed:
       airport_provider_dir: /data/makerplane-data/airports
 ```
 
-One terrain option in the configurator's list has no effect on the device
-today: **Terrain palette**
-([#394](https://github.com/billmallard/pyEfis/issues/394)). Terrain is always
-drawn filled; the old **Fill terrain** option was removed because no wireframe
+Terrain is always drawn filled; the old **Fill terrain** option was removed because no wireframe
 mode exists ([#395](https://github.com/billmallard/pyEfis/issues/395)). A saved
 screen that still carries `svs_terrain_fill` loads normally and the key is
 ignored.
@@ -180,8 +177,8 @@ ignored.
 | `PITCH`, `ROLL` | Attitude (pitch held to +/-90, roll to +/-180). |
 | `ALAT` | The slip indicator (held to +/-0.3 g). |
 | `TAS` | The standard-rate marks. |
-| `LAT`, `LONG`, `ALT` | Where the terrain is drawn from. Old, bad, failed or missing: no terrain, and `SVS UNAVAIL`. |
-| `HEAD`, `MAGVAR` | Which way the terrain faces, and the horizon heading marks. |
+| `LAT`, `LONG`, `TALT` | Where the terrain is drawn from; `TALT` is the GPS altitude, never the altimeter, so the baro setting does not move the terrain. Old, bad, failed or missing: no terrain, and `SVS UNAVAIL`. |
+| `HEAD`, `MAGVAR` | Which way the terrain faces, and the horizon heading marks. A bad or failed `MAGVAR` removes the terrain and shows `SVS UNAVAIL`; an old one is still used. |
 | `VS`, `GS`, `TRACK`, `VPATH` | The flight path marker. `VPATH` is used only while it is current; otherwise the angle comes from `VS` against `GS`. |
 | `AOA` and its `Warn` aux | The pitch-limit indicator, drawn `Warn` minus `AOA` degrees above the aircraft symbol when that is 8 or less. Old, bad, failed, missing, or no `Warn`: not drawn. |
 | `FDENG`, `FDPITCH`, `FDROLL` | The [flight director](Attitude-and-Synthetic-Vision#flight-director), drawn only while `FDENG` is on and all three are current. |

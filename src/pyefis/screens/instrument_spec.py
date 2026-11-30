@@ -104,12 +104,16 @@ class Binding:
       * ``scalar``        -- the float value directly.
     ``key_option`` is the option that names the FIX key (defaults to
     ``<prop>_key``). ``ladder_option`` (index_ladder only) names the comma-list
-    option the index steps through.
+    option the index steps through. ``step`` names the HMI action a control
+    steps the setting with, when a fixed delta on the key cannot: the map's
+    range is NM on the key and a rung of its own ladder a step, so
+    ``step value`` (MAPNM1). The configurator writes ``{step: "KEY, 1"}``.
     """
 
     semantics: str
     key_option: str = ""
     ladder_option: str = ""
+    step: str = ""
 
     def __post_init__(self):
         if self.semantics not in BINDING_SEMANTICS:

@@ -14,6 +14,7 @@
 #  along with this program; if not, write to the Free Software
 #  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
+import logging
 import os
 
 from PyQt6.QtCore import qRound
@@ -26,6 +27,8 @@ from pyefis.screens.instrument_table import instrument
 from pyefis.screens.instrument_spec import (
     ENCODER_ORDER, Binding, ContainerSlot, EncoderSupport, InstrumentSpec, Prop,
     FixValue)
+
+log = logging.getLogger(__name__)
 
 
 def build_weston(screen, config, font_percent=None, font_family=None, replace=None):
@@ -1308,13 +1311,14 @@ _register(InstrumentSpec(
              label="Range (NM)",
              help="distance from the ownship anchor to the top edge (to "
                   "the compass arc in ND mode)",
-             bindable=Binding("index_ladder", key_option="range_key",
-                              ladder_option="range_ladder")),
+             bindable=Binding("scalar", key_option="range_key",
+                              step="step value")),
         Prop("range_key", "fixkey", default="",
              label="Range control key",
-             help="optional FIX key that cycles the range at runtime (a button "
-                  "'change value wrap' / the knob steps the ladder index). "
-                  "Empty = fixed range"),
+             help="optional FIX key that carries the range in NM at runtime "
+                  "(MAPRANGE): the map publishes its range there, lands a "
+                  "write on its nearest rung, and RANGE -/+ ('step value') "
+                  "step its ladder. Empty = fixed range"),
         Prop("range_ladder", "string", default="2,5,10,20,40,80,160",
              label="Range ladder",
              help="comma list of ranges the range buttons step through"),
@@ -2314,10 +2318,40 @@ for _t, _spec in REGISTRY.items():
         INSTRUMENT_DEFAULTS[_t] = list(_spec.dbkeys)
 
 
+# Described types (INS9): ``user.*`` instruments loaded at startup from the
+# config directory's description files by pyefis.instruments.described.loader.
+# They join the registry under their own namespace only, so they can never
+# replace a shipped type.
+USER_PREFIX = "user."
+
+
+def register_described(spec: InstrumentSpec) -> InstrumentSpec:
+    if not spec.type.startswith(USER_PREFIX):
+        raise ValueError(f"a described type is named user.*, not {spec.type!r}")
+    REGISTRY[spec.type] = spec
+    INSTRUMENT_FACTORIES[spec.type] = spec.builder
+    if spec.dbkeys:
+        INSTRUMENT_DEFAULTS[spec.type] = list(spec.dbkeys)
+    return spec
+
+
+def unregister_described():
+    """Drop every described type (tests, and a reload)."""
+    for table in (REGISTRY, INSTRUMENT_FACTORIES, INSTRUMENT_DEFAULTS):
+        for t in [t for t in table if t.startswith(USER_PREFIX)]:
+            del table[t]
+
+
 def create_instrument(
     screen, config, font_percent=None, font_family=None, replace=None
 ):
     factory = INSTRUMENT_FACTORIES.get(config["type"])
+    if factory is None and str(config["type"]).startswith(USER_PREFIX):
+        # A screen names a described type no description file provides: the
+        # placeholder, not a screen that fails to build.
+        log.error("instrument type '%s': no description file provides it; "
+                  "showing INVALID INSTRUMENT", config["type"])
+        return instrument("InvalidInstrument")(screen, config["type"], "")
     if factory is None:
         raise ValueError(f"Unknown instrument type '{config['type']}'")
     return factory(

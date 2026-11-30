@@ -70,6 +70,10 @@ starts the missed approach.
    The **Recent** tab remembers the place you picked, not just its ident.
    `<ident> IS ALREADY THE PREVIOUS FIX` (or `NEXT FIX`) means that fix is
    already right beside the place it would go.
+   An airport goes by its ICAO ident (`PANC`, `KSBA`), and its FAA ident
+   (`ANC`) finds it too. An airport with no ICAO ident keeps its FAA ident. An
+   airports pack built before ICAO idents were added names every three-letter
+   airport K plus the ident.
 4. Repeat. Touch **X** to leave the entry page without adding anything.
 
 There is no separate step to activate a plan: each change is sent as you make
@@ -89,11 +93,21 @@ A plan sent from ForeFlight (*Send To*, then the panel's upload page or the
 soft keys reads `PLAN FROM EFB:` with its name and number of waypoints. Touch
 **Review** to see every fix, then **Accept** to make it your route, **Reject**
 to drop it, or **Later** to keep it waiting. Altitudes and speeds do not come
-across from ForeFlight, and airways and procedures arrive as plain fixes; the
-sheet says so. A user waypoint with a name longer than 6 characters loads with
+across from ForeFlight, as the sheet says (`ALTITUDES AND SPEEDS DID NOT COME
+ACROSS`), and airways and procedures arrive as plain fixes. A user waypoint with a name longer than 6 characters loads with
 the first 6, and the sheet shows the full name beside it. If a newer plan
 arrives while you are reviewing, the sheet closes and the strip shows the new
-one.
+one. If the plan changed after you reviewed it, **Accept** does not load it and
+says `PLAN CHANGED - REVIEW AGAIN`.
+
+A route typed or pasted into the route box on the same page arrives the same
+way: the strip reads `ROUTE FROM EFB` and the route's text. **Review** builds it
+from the navigation data on the display, as the menu's **Route** does: it asks
+for a runway or a **DUPLICATE FOUND** pick there, and a route that cannot be
+built opens the route entry with your text and the reason. The sheet then reads
+`ROUTE FROM EFB: <name>`, and **Accept**, **Reject** and **Later** work as for a
+plan. Accepting or rejecting on one display clears the offer on every display.
+This needs a fix-gateway that publishes `FPLRTE`.
 
 Other messages, such as `STORED`, `ROUTE FULL`, an OBS refusal, a refused
 Activate (`ALREADY TURNED TOWARD FIX: USE DIRECT-TO`) or a change that left no
@@ -108,7 +122,7 @@ strip itself only clears it.
 |---|---|
 | Insert Before / Insert After | Open the entry page to add a waypoint there. |
 | Load Airway | Pick an airway through this waypoint, then its exit fix. The whole airway is inserted. |
-| Activate Leg | Fly the leg to this waypoint now. If the leg starts more than 500 NM from you, it asks first: `FROM <ident> <n> NM`, `ACTIVATE LEG?`. |
+| Activate Leg | Fly the leg to this waypoint now. If the leg starts more than 500 NM from you, it asks first: `FROM <ident> <n> NM`, `ACTIVATE LEG?`. If the engine refuses, the message strip says why, or `LEG NOT ACTIVATED`. |
 | Direct To | Fly direct to this waypoint. |
 | Hold... | Build a hold here the way ATC gives it: the side of the fix, the radial or inbound course, the turns and the leg in minutes or miles. It is inserted right after the fix as a **HOLD** row. When the fix has a published hold, **PUBLISHED** at the top fills it in for you; with several, pick one from the list. A published hold with no leg time gets the standard time (1 minute at or below 14,000 ft, 1.5 above), marked **STD TIME** in amber: check the chart. See [Building a hold](#building-a-hold). |
 | WPT Info | Its details: position, elevation, frequency, bearing and distance from you. |
@@ -386,7 +400,8 @@ The page needs fix-gateway's flight-plan engine. It writes the whole route
 (`FPL1ID`..., `FPLCOUNT`, `FPLNAME`, then `FPLSEQ` last) on every edit, the
 Direct-To target (`DTOID`, `DTOLAT`, `DTOLON`, `DTOTYPE`), and commands to
 `FPLCMD`: `ACT`, `DTO`, `DTOX`, `SUSP`, `RESUME`, `SCALE` and `OBS` (`OBS
-<course>` to enter GPS OBS, `OBS OFF` to leave it). It reads the
+<course>` to enter GPS OBS, `OBS OFF` to leave it). It answers a plan or
+route offered from an EFB with `FPLIMPDONE` or `FPLRTEDONE`. It reads the
 engine's state back (`FPLSTATE`, `FPLACTLEG`, `FPLAPR`, `FPLINTEG`, `FPLCRS`,
 `FPLREMDIS`, `FPLREMETE`, `WPETE`, `FPLSUSPMAP`, `FPLLDSEQ`, `FPLMSG`). Without the engine's keys the
 page shows the plan read-only, with `FPL: GATEWAY KEYS MISSING` in red. See

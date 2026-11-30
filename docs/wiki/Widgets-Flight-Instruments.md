@@ -69,7 +69,8 @@ The green band starts at Vs, or at Vs0 when Vs is not set.
 ## `airspeed_dial`
 
 A round airspeed dial, 0 to 140 kt, with its arcs drawn from the same V-speeds
-as the tape. `XXX` on failure; a grey needle when old or bad.
+as the tape. A red `XXX` and no needle when failed or old; the needle and
+scale markings turn amber when bad, and the arcs keep their colours.
 
 ![Airspeed dial](../images/airspeed_dial.png)
 
@@ -178,7 +179,8 @@ unless set.
 
 ## `altimeter_dial`
 
-A round three-pointer altimeter.
+A round three-pointer altimeter. A red `XXX` and no pointers when failed or
+old; the pointers and markings turn amber when bad.
 
 ![Altimeter dial](../images/altimeter_dial.png)
 
@@ -398,6 +400,6 @@ No options in the configurator beyond the ones every instrument takes.
 | Bottom, from `XWIND` | `RX`, from the right | `LX`, from the left |
 
 Values are whole knots without a sign. The label changes only past +/-0.5 kt, so
-noise around zero does not flicker it. An orange `X` means bad; a grey `---`
+noise around zero does not flicker it. An orange `X` means bad or old; a grey `---`
 means failed or not published. To make it optional, give the entry
 `disabled: WIND_DISPLAY` and set that preference.

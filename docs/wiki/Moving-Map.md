@@ -10,8 +10,8 @@ right-hand tab column. The instrument type is `moving_map`.
 
 | Element | What it shows |
 |---|---|
-| **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale. |
-| **Ownship** | An arrow pointing along your ground track, yellow by default. It turns grey when the position is stale. |
+| **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale, and `TERR UNAVAIL` when `terrain_mode` is `caution` and there is no usable GPS altitude (`TALT`). |
+| **Ownship** | An arrow pointing along your ground track, yellow by default. It turns grey when the position or the ground track is old, bad or failed. |
 | **Range rings** | Rings at half and full range by default, labelled with their distance in nm. |
 | **Terrain** | Shaded relief coloured by elevation, from green at sea level to white at 14,000 ft, lit from the north-west. Water is blue. |
 | **Roads** | Grey, wider and bolder for bigger roads. |
@@ -99,7 +99,7 @@ arc instead of the top edge.
 | Element | What it shows |
 |---|---|
 | **Compass arc** | At the selected range, ticks every 5°, a numeral every 30° in tens (`6` is 060). Labelled magnetic: the map turns by true track, and the arc is offset by `MAGVAR`, so the bearing under the pointer is the TRK box's. With no `MAGVAR` published the arc reads true. |
-| **TRK box** | `TRK`, the magnetic track and `MAG` over the top of the arc, with a pointer under it. Grey when `TRACKM` is stale. |
+| **TRK box** | `TRK`, the magnetic track and `MAG` over the top of the arc, with a pointer under it. Grey when `TRACKM`, or `TRACK` where the gateway publishes it, is old, bad or failed. |
 | **Top left** | `GS` and `TAS`, then the wind as direction°/speed with an arrow pointing the way it blows. |
 | **Top right** | The active waypoint in magenta, its ETA in UTC (`HHMM.Mz`, now plus `WPETE`) and its distance in NM. Only while a plan is active (`FPLSTATE` not 0); ETA and distance are left out in the `VECTORS` phase. |
 | **Bottom left** | The map layers that are on, in cyan: `ARPT` (airports), `WPT` (waypoints), `STA` (navaids). |
@@ -120,8 +120,16 @@ panel under the TRK box, clear of the deviation scale.
 ## Using it
 
 - **Zoom:** pinch, or the mouse wheel on a desktop. Zoom is continuous between
-  the smallest and largest range on the **range ladder**. Buttons or a knob
-  bound to the map step through the ladder's ranges instead.
+  the smallest and largest range on the **range ladder**. The RANGE - and +
+  buttons step through the ladder's ranges instead. With the map's range on
+  the knob (a `focus: MAPRANGE` button), the inner knob zooms smoothly, 1.25x
+  a detent and clockwise wider; the outer ring steps the ladder; a push snaps
+  to the nearest rung.
+- **Range on the knob:** a `focus: MAPRANGE` button (stock
+  `buttons/map-range-focus.yaml`, **MAP RNG**) gives the knob to the map. The
+  range text in the status chip gets the cyan ring. A touch on the range text
+  keeps the knob; a touch anywhere else on the map pans and releases it.
+  Touching the map never takes the knob.
 - **Pan and rotate:** drag to pan; twist two fingers to rotate. Shift- or
   Ctrl-drag rotates with a mouse.
 - **Back to your position:** double-tap, or tap the amber **CTR** chip in the
@@ -144,7 +152,7 @@ position.
 | Key | What it does |
 |---|---|
 | **DIRECT TO** | Fly direct to it. A toast says `DIRECT TO <ident>`, or `REJECTED:` and the reason. |
-| **INSERT** | Insert it into the flight plan, in the nearest leg. |
+| **INSERT** | Insert it into the flight plan, in the nearest leg. A toast says `INSERTED <ident>`. After the engine refuses a change, the route on the bus is not the one being flown: nothing is inserted, the banner stays, and the toast reads `ROUTE NOT LOADED: SEE FPL`; the [Flight Plan](Flight-Plan) page shows why. Needs an engine that publishes `FPLLDSEQ`. |
 | **CREATE WPT** | Make a user waypoint here, on the Flight Plan tab. |
 | **INFO** | Open its details on the Flight Plan tab. |
 | **X** | Close the banner. |
@@ -155,8 +163,11 @@ See [Flight Plan](Flight-Plan).
 
 ## When data is missing
 
-- **`NO POS`** and a grey ownship: `LAT` or `LONG` is stale. The map stays at
-  the last position it had.
+- **`NO POS`** and a grey ownship: `LAT` or `LONG` is old, bad or failed. The
+  map stays at the last position it had.
+- **`TERR UNAVAIL`** in the status chip: `terrain_mode` is `caution` but the GPS
+  altitude `TALT` is old, bad, failed or missing. The hazard bands are not
+  drawn; the plain relief stays.
 - **A layer is empty:** its navdata pack is not installed, or its path is not
   set. The map does not say which; check
   [Data Status](Data-Status-Updates-and-Notices).
@@ -172,7 +183,7 @@ used, with defaults and the bench panel's value where it differs:
 |---|---|---|---|
 | Range (`range_nm`) | 10 nm | | Distance from the ownship to the top edge at start; to the compass arc in ND mode. |
 | Range ladder (`range_ladder`) | `2,5,10,20,40,80,160` | `2,10,50,200,500,2000` | The ranges the buttons step through; also the zoom limits. |
-| Range control key (`range_key`) | | | A FIX key that steps the range. |
+| Range control key (`range_key`) | | | A FIX key that carries the range in NM, normally `MAPRANGE`. The map publishes its range there, and a write lands on its nearest rung. RANGE - and + (`step value`) step this map's ladder. |
 | Zoom rail (`zoom_rail`) | off | | A one-finger zoom strip down one edge. |
 | Orientation (`orientation`) | `track_up` | `north_up` | |
 | Orientation control key (`orientation_key`) | | | A FIX key: 0 track up, 1 north up. |
@@ -215,13 +226,13 @@ Trimmed from the bench panel:
 
 ### Feeding it
 
-The map reads `LAT`, `LONG`, `TRACK`, `TRACKM`, `ALT` and `MAGVAR`, and the flight-plan
+The map reads `LAT`, `LONG`, `TRACK`, `TRACKM`, `TALT` (caution mode's height) and `MAGVAR`, and the flight-plan
 keys fix-gateway's flight-plan engine publishes. ND mode also reads `GS`, `TAS`,
 `WINDDIR`, `WINDSPD`, `WPDIS`, `WPETE`, `GSI` and `GSV`. The traffic layer
 reads fix-gateway's traffic block (`TFCCOUNT` and the `TFCn...` slot keys) and
 `PALT`; the fly-by arcs come from `FPLfTA`. The map writes `DTOID`, `DTOLAT`,
 `DTOLON`, `DTOTYPE` and `FPLCMD` for a Direct-To, the route block for an
-insert, and the range index to `range_key` when one is set. See
+insert, and its range in NM to `range_key` when one is set. See
 [FIX Database Keys](FIX-Database-Keys).
 
 ## See also

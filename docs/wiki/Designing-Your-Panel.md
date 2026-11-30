@@ -117,14 +117,18 @@ The full CAS window does not have to be in your primary field of view. It can
 sit on its own screen: the marker shows the highest active level, flashes
 until you acknowledge, and a touch on it opens the list.
 
-**Why.** pyEFIS has no alert tone yet. Warnings and cautions are visual only,
-so the flashing marker, window or lamp is the only thing that draws your eye to
-a new alert. Outside your primary field of view, a new caution can flash
+**Why.** Warnings and cautions also sound a tone
+([alert tones](Customizing-Beyond-the-Configurator#alert-tones)), but only on a
+display with an audio output, and pyEFIS cannot tell when nothing is heard: a
+muted mixer, a pulled audio cable or an intercom input turned down. Reading the
+message always takes the visual cue, and with no tone the flashing marker or
+window (or a lamp set to flash on change) is the only thing that draws your eye
+to a new alert. Outside your primary field of view, a new caution can flash
 unnoticed until your scan happens to reach it. AC 23.1311-1C Table 3 Note 4
 accepts warnings and cautions out to 35 degrees only with a unique aural tone,
-or a master warning or caution light within 15 degrees. This installation has
-neither, so the 15-degree figure applies. The requirement will be reviewed when
-pyEFIS gains an alert tone.
+or a master warning or caution light within 15 degrees. Because the tone's loss
+is not detected, this installation does not count on it, so the 15-degree
+figure applies.
 
 **How to check it.** Sit in your normal flying position with your eyes on the
 attitude indicator. Without turning your head, you must be able to see the
@@ -142,8 +146,8 @@ is acknowledged, for up to 10 minutes after it starts.
 If your panel runs no crew alerting and no warning or caution lamps, this
 requirement does not apply. Each instrument still shows its own failure flags.
 
-The hazard assessment cites this section as the mitigation for crew alerting
-being visual only (FHA rows CAS-1 and O11, in pyEFIS
+The hazard assessment cites this section as the mitigation for crew alerts
+placed outside your primary field of view (FHA rows CAS-1 and O11, in pyEFIS
 `docs/safety/fha_avionics_stack.md`).
 
 ## Getting the design to the aircraft

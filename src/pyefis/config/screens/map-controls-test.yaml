@@ -32,7 +32,8 @@ MAP_CTL_TEST:
         range_ladder: "2,5,10,20,40,80,160"
         # tile_path: /data/makerplane-data/terrain/tiles   # set to see terrain
 
-    # Range: cycle up through the ladder, wrapping 160 -> 2.
+    # Range: one rung of the map's ladder out, stopping at 160 (MAPRANGE is
+    # the range in NM, so a fixed delta cannot step the ladder).
     - type: button
       row: 4
       column: 172
@@ -48,7 +49,7 @@ MAP_CTL_TEST:
         conditions:
           - when: "CLICKED eq true"
             actions:
-              - change value wrap: "MAPRANGE,1"
+              - step value: "MAPRANGE, 1"
 
     # Orientation: toggle track-up / north-up (two-entry enum, wraps).
     - type: button

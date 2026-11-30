@@ -15,7 +15,7 @@ values work is on
 | `IAS` | kt | Indicated airspeed; carries the V-speed aux values | airspeed tape and dial, `airspeed_box` | |
 | `TAS` | kt | True airspeed | the airspeed tape's TAS box, `airspeed_box`, the attitude display (standard-rate marks) | |
 | `GS` | kt | Groundspeed | `airspeed_box`, the HSI (track diamond), the flight path marker | |
-| `ALT` | ft | Indicated altitude | altitude tape and dial, synthetic vision, the moving map | |
+| `ALT` | ft | Indicated altitude | altitude tape and dial | |
 | `VS` | ft/min | Vertical speed | VSI instruments, the flight path marker | |
 | `BARO` | inHg | Altimeter setting, always in inHg on the bus | altitude tape | the altitude tape's box, the baro buttons |
 | `ALTSEL` | ft | Selected altitude | altitude tape, `autopilot_panel` | the altitude tape's box, the autopilot panel's ALT SEL box |
@@ -46,8 +46,9 @@ airspeed bands; see
 | `TRACK` | deg | GPS ground track, true | flight path marker, the moving map | |
 | `TRACKM` | deg | GPS ground track, magnetic | HSI (track diamond), the moving map | |
 | `LAT`, `LONG` | deg | Position | synthetic vision, the moving map, the flight plan page, listbox Nearest sort | |
+| `TALT` | ft | GPS altitude, MSL | synthetic vision (camera height), the moving map's caution mode | |
 | `HEADBUG` | deg | Selected heading | HSI, `autopilot_panel` | the HSI's HDG edit, the heading-bug buttons, the autopilot panel's HDG box |
-| `NAVSRC` | | Selected nav source: `0` NAV1, `1` NAV2, `2` GPS | HSI | the HSI's source tab |
+| `NAVSRC` | | Selected nav source: `0` NAV1, `1` NAV2, `2` GPS, `3` GPS2 | HSI | the HSI's source tab |
 | `COURSE` | deg | Course of the selected source | HSI | |
 | `CDI` | -1 to 1 | Lateral deviation of the selected source | HSI | |
 | `CDIV` | | Lateral deviation valid | HSI | |
@@ -67,9 +68,9 @@ airspeed bands; see
 source `NAVSRC` selects. The per-source keys (`NAV1CRS`, `NAV1CDI`, `GPSCRS`
 and so on) live in fix-gateway, whose `compute` plugin routes the selected one
 into the canonical keys. See [The HSI](The-HSI#nav-sources) and
-[The HSI: feeding it](The-HSI#feeding-it). `NAVSRC` is 0 NAV1, 1 NAV2, 2 GPS.
-The HSI's source tab and the shipped `cdi-source` button both cycle it in that
-order and colour it the same way: green for a NAV source, magenta for GPS.
+[The HSI: feeding it](The-HSI#feeding-it). `NAVSRC` is 0 NAV1, 1 NAV2, 2 GPS, 3 GPS2.
+The HSI's source tab and the shipped `cdi-source` button both cycle it through
+0 to 2 in that order and colour it the same way: green for a NAV source, magenta for GPS.
 
 ## Flight plan
 
@@ -87,6 +88,10 @@ what pyEFIS touches.
 | `FPLfALT` / `FPLfSPD` | / kt | Altitude constraint (`"+7000"`; an airway leg's MEA) / speed constraint | pyEFIS |
 | `FPLfCTRLAT` / `FPLfCTRLON` / `FPLfTURN` | deg / deg / | Arc centre / turn direction (RF, AF and holds) | pyEFIS |
 | `FPLfSGI` | | The segment row this slot belongs to | pyEFIS |
+| `FPLIMPfID` / `FPLIMPfLAT` / `FPLIMPfLON` / `FPLIMPfTYPE`, `FPLIMPCOUNT`, `FPLIMPNAME`, `FPLIMPSEQ` | | A plan uploaded from an EFB, waiting to be accepted; offered while `FPLIMPSEQ` is above 0 and differs from `FPLIMPDONE` | fix-gateway `fpl_exchange` |
+| `FPLIMPDONE` | | The `FPLIMPSEQ` the pilot accepted or rejected | pyEFIS |
+| `FPLRTE` / `FPLRTESEQ` | | A route string pasted on the gateway's page, waiting to be reviewed; offered while `FPLRTESEQ` is above 0 and differs from `FPLRTEDONE` | fix-gateway `fpl_exchange` |
+| `FPLRTEDONE` | | The `FPLRTESEQ` the pilot accepted or rejected | pyEFIS |
 | `FPLSfKIND` / `FPLSfID` | | Segment kind (0 waypoint, 1 airway, 2 departure, 3 arrival, 4 approach, 5 missed) / ident (`V27`) | pyEFIS |
 | `FPLSfENT` / `FPLSfEXT` / `FPLSfFIRST` / `FPLSfLAST` | | Segment entry and exit idents, first and last slot | pyEFIS |
 | `FPLSEGCNT`, `FPLCOUNT` | | Segment rows / slots in use | pyEFIS |
@@ -131,7 +136,7 @@ reads its state and sends it requests.
 | `APLATARM`, `APVERTARM` | The armed lateral and vertical modes, a comma list (`GS,ALT`) | `autopilot_panel`, `ap_annunciator` | the autopilot |
 | `APALTCAP` | Capturing the selected altitude | `autopilot_panel`, `ap_annunciator`, the altitude tape (ALTSEL box border) | the autopilot |
 | `APALTREF` | The altitude ALT hold is holding | `ap_annunciator` | the autopilot |
-| `APDISC` | Disconnect alert, held by the autopilot until acknowledged | `ap_annunciator` | the autopilot |
+| `APDISC` | Disconnect alert, held by the autopilot until acknowledged | `ap_annunciator`; the alert tones (the disconnect tone) | the autopilot |
 | `APCAPS` | The modes the autopilot can fly, a comma list | `autopilot_panel` | the autopilot |
 | `APMSG` | The autopilot's message | `autopilot_panel` | the autopilot |
 | `FDPITCH`, `FDROLL` | Flight director commanded pitch and bank | the attitude displays | the autopilot |
@@ -145,6 +150,20 @@ The airspeed tape, the altitude tape and `vsi_pfd` also check that `APENG`,
 are current before they draw an autopilot cue. `HEADBUG` and `ALTSEL`, which
 the panel also sets, are in the tables above.
 
+## Crew alerting
+
+fix-gateway's `cas` plugin decides every crew alert and publishes the sorted
+list; pyEFIS draws it in `cas_window` and `cas_marker`
+([System & Containers](Widgets-System#cas_window)).
+
+| Key | Meaning | Read by | Written by |
+|---|---|---|---|
+| `CASMSG1` to `CASMSG12` | One alert each, `LEVEL\|ACK\|ID\|TEXT\|DETAIL` (level 3 warning, 2 caution, 1 advisory; ack 0 or 1), or empty | `cas_window`, `cas_marker` | the `cas` plugin |
+| `CASCNT` | Active alerts, including any beyond slot 12 | `cas_window`, `cas_marker` | the `cas` plugin |
+| `CASTOP` | Highest unacknowledged level | `cas_window`, `cas_marker`, the alert tones | the `cas` plugin |
+| `CASSEQ` | Changes on every list change, written after the slots | `cas_window`, `cas_marker` | the `cas` plugin |
+| `CASACK` | The `CASSEQ` a display acknowledged | the `cas` plugin | `cas_window` and the full list, on a touch |
+
 ## Engine
 
 Gauges take any key through `dbkey`; the stock screens bind these through
@@ -157,8 +176,8 @@ gauge slots (`ARC1`, `BAR15`; see
 | `MAP1` | Manifold pressure |
 | `OILP1` / `OILT1` | Oil pressure / temperature |
 | `H2OT1` | Coolant temperature |
-| `EGT11` to `EGT14` | Exhaust gas temperature per cylinder; `EGTMAX1` is the hottest |
-| `CHT11` to `CHT14` | Cylinder head temperature per cylinder; `CHTMAX1` is the hottest |
+| `EGT11` to `EGT1c` | Exhaust gas temperature per cylinder, one per cylinder in fix-gateway's `c` (shipped as 6); `EGTMAX1` is the hottest, `EGTSPAN1` the spread |
+| `CHT11` to `CHT1c` | Cylinder head temperature per cylinder (same count); `CHTMAX1` is the hottest |
 | `FUELP1` / `FUELF1` | Fuel pressure / flow |
 | `FUELQT`, `FUELQ1` to `FUELQ3` | Fuel quantity, total and per tank |
 | `VOLT` / `CURRNT` | Bus voltage / current |
@@ -180,7 +199,8 @@ Each key's range and limits are its aux values (`Min`, `Max`, `lowWarn`,
 | `SYSMENU` | Opens the [system menu](The-Panel-at-a-Glance#the-system-menu) when it changes from `false` to `true`. A momentary command, like a button: write `true` on the press and `false` on the release. A key held `true` does not reopen the menu once it is closed, and a press while the menu is open does nothing. pyEFIS only reads it. Without `SYSMENU` in the database this route is off, with a warning in the log; the corner swipe still works | a control head or knob binding |
 | `DIM` | Display brightness step | the dimmer buttons |
 | `TRIMP`, `TRIMR`, `TRIMY` | Trim position | the trim buttons |
-| `MAPRANGE`, `MAPORIENT`, `MAPTERRAIN`, `MAPNDMODE` | Map range, orientation, terrain layer and ND mode, when a panel binds them | map buttons |
+| `MAPRANGE` | Map range in NM, when a map's `range_key` names it. The map publishes its range, a free one after a pinch, wheel or knob zoom included, and lands a write from elsewhere on its nearest rung. RANGE - and + step the showing map's ladder (`step value`) | the bound map, the RANGE buttons through it, the kiosk reset |
+| `MAPORIENT`, `MAPTERRAIN`, `MAPNDMODE` | Map orientation, terrain layer and ND mode, when a panel binds them | map buttons |
 | `MAVSTATE`, `MAVMODE`, `MAVMSG`, `MAVADJ`, `MAVWPVALID` | Autopilot state, mode, message, adjustment, waypoint valid | |
 | `MAVREQADJ`, `MAVREQTRIM`, `MAVREQGUIDED`, `MAVREQCRUISE` | Autopilot requests | autopilot buttons |
 | `COM*{radio_id}` | Radio frequencies and status for the MGL radio screens (`COMACTFREQ1`) | radio controls |

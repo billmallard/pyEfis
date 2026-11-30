@@ -77,6 +77,8 @@ How each key reads the reported state:
 - `ALT` also shows armed while the autopilot is capturing the selected
   altitude (`APALTCAP`).
 - `LVL` is active while `LVL` is the lateral or the vertical mode.
+- `ROL` and `PIT`, the autopilot holding the attitude it was given with no
+  mode selected, light no key. The mode annunciator still names them.
 
 ### The message line
 
