@@ -1,0 +1,18 @@
+# AER-7014 (ADF3): tune X-Plane's ADF from pyEfis's map, to a real NDB.
+# The route of ADF1's session (AER-6955, 96b118bae7d7, flew as planned):
+# PRB, Hunter Liggett NDB (HGT, 209 kHz; NASR 2613: 35.96117 -121.18917),
+# SNS, from 15 nm before HGT at 7,500 ft, so HGT is in reception range and
+# on the map from the start. The bench hook drives only the sim's ADF1; the
+# driver keeps flying GPS. The hook's steps take about 3 minutes.
+name: aer7014-adf3-tune-hgt
+description: >
+  PRB, HGT (NDB), SNS from 15 nm before HGT at 7,500 ft. Ends on max_s:
+  the hook needs about 3 minutes; 600 s leaves room for a late start.
+destination: KSNS
+aircraft: {tas_kt: 110}
+start: {fix: HGT, before_nm: 15.0, alt_ft: 7500, heading: on_course}
+route:
+  - waypoint: PRB
+  - waypoint: HGT
+  - waypoint: SNS
+end: {after_fix: SNS, max_s: 600}
