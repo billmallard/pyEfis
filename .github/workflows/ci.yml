@@ -42,6 +42,9 @@ jobs:
     # a colour default, which types draw a live preview). Its checker reads the real
     # editor.html; makerplane-data docs/schema_twin_check.md is the contract. dev,
     # not main: main lags dev and lacks twins for types pyEfis dev declares.
+    # INS10: the configurator's instrument-description interpreter (validator,
+    # evaluator) and its copies of the two instrument schemas, run against this
+    # checkout's conformance corpus below. package-lock.json is for js-yaml.
     - name: Check out the configurator's twins
       uses: actions/checkout@v6
       with:
@@ -50,9 +53,14 @@ jobs:
         path: _mpd
         sparse-checkout: |
           configurator/package.json
+          configurator/package-lock.json
           configurator/tools/schema_twin_check.mjs
+          configurator/tools/instrument_conformance.mjs
           configurator/public/aircraft_refs.js
           configurator/public/editor.html
+          configurator/public/instrument_draw.js
+          configurator/public/instrument_description.schema.json
+          configurator/public/instrument_display_list.schema.json
           configurator/test/support/extract.mjs
         sparse-checkout-cone-mode: false
     - uses: actions/setup-node@v5
@@ -103,6 +111,15 @@ jobs:
       run: |
         python -m pyefis.editor.schema -o "$RUNNER_TEMP/schema.json"
         node _mpd/configurator/tools/schema_twin_check.mjs "$RUNNER_TEMP/schema.json" --strict
+    - name: The configurator evaluates this corpus's instrument descriptions as pyEfis does
+      # INS10. conformance/instrument_description/: the schema copies match, every
+      # description is accepted or refused under its listed rule, and every evaluation
+      # case gives its expected display list. makerplane-data's CI runs the same check
+      # against pyEfis dev, so whichever side lags goes red. The schema just built
+      # supplies the shipped types.
+      run: |
+        npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix _mpd/configurator
+        node _mpd/configurator/tools/instrument_conformance.mjs . --shipped-types-from "$RUNNER_TEMP/schema.json"
     - name: Every FIX key pyEfis writes is declared in fix-gateway's writer register; no new route-concept class
       # ARCHG2. Fetches fix-gateway's scanner and writers.yaml at the commit in
       # tests/arch/fix_gateway.pin (the cache the pytest cases reuse); docs/key_writers.md
