@@ -3,13 +3,24 @@
 
 name: CI
 
+# CIFAST (Bill, 2026-11-30): a PR runs the tests in parallel without coverage. The
+# full suite with coverage (and the CERT9 hazard-path report, which needs per-test
+# coverage contexts) runs on a push to qa or master and nightly on dev (nightly.yml
+# dispatches this workflow there); that nightly run is dev's test record and deploys
+# the production evidence page. A merge to dev no longer re-runs CI: the PR run
+# already tested it, and the nightly catches what two green PRs break together.
 on:
   push:
-    branches: [ "master", "dev", "qa" ]
+    branches: [ "master", "qa" ]
   pull_request:
-  # weekly.yml dispatches this on dev (see there).
+  # nightly.yml dispatches this on dev (see there).
   workflow_dispatch:
 
+# A new commit on a PR cancels the run for the one it replaced. Pushes and
+# dispatches each get their own group, so a promotion's run is never cancelled.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -82,7 +93,7 @@ jobs:
         # under CI when it is missing).
         sudo apt install -y libegl1 libasound2t64
         python -m pip install --upgrade pip
-        pip install flake8 pytest pytest-qt pytest-env pytest-cov
+        pip install flake8 pytest pytest-qt pytest-env pytest-cov pytest-xdist
         pip install -e .[qt,svs,watertools]
         # CERT7: the environment the tests ran in, so a promotion's lock file can be
         # checked against it.
@@ -136,10 +147,14 @@ jobs:
       env:
         FIXGW_FLIGHTPLAN_ENGINE: _fixgw/src/fixgw/plugins/flightplan/engine.py
         FIXGW_AHRS_DB: _fixgw/src/fixgw/config/database/ahrs.yaml
+        EVENT: ${{ github.event_name }}
       run: |
         # JUnit (xunit1 keeps each case's file and line) is the record the job summary
         # and the test-evidence page are built from (TV11).
-        pytest --junitxml=reports/junit.xml -o junit_family=xunit1
+        # CIFAST: one worker per core (-n auto, 4 on a hosted runner); no coverage on a PR.
+        args="-n auto"
+        [ "$EVENT" = pull_request ] && args="$args --no-cov"
+        pytest $args --junitxml=reports/junit.xml -o junit_family=xunit1
 
     - name: Test evidence record and job summary
       if: always() && steps.pytest.outcome != 'skipped'
@@ -156,8 +171,9 @@ jobs:
       # CERT9: statement and branch coverage on the modules docs/safety/hazard_paths.yaml
       # lists, from the tests that cite a requirement ID, read from this run's per-test
       # coverage contexts. continue-on-error: it gates nothing until the project owner
-      # decides that it should (report_only_until in the YAML).
-      if: always() && steps.pytest.outcome != 'skipped'
+      # decides that it should (report_only_until in the YAML). CIFAST: not on a PR,
+      # which collects no coverage.
+      if: always() && steps.pytest.outcome != 'skipped' && github.event_name != 'pull_request'
       continue-on-error: true
       run: |
         python tools/hazard_coverage.py report --paths docs/safety/hazard_paths.yaml \
@@ -176,10 +192,19 @@ jobs:
           reports/tested-env.txt
         retention-days: 90
 
+    - name: Keep the coverage report
+      if: always() && steps.pytest.outcome != 'skipped' && github.event_name != 'pull_request'
+      uses: actions/upload-artifact@v6
+      with:
+        name: coverage-html
+        path: htmlcov/
+        retention-days: 30
+
     - name: Coverage comment
       id: coverage_comment
-      # A dispatched run has no PR to comment on and is not the badge source.
-      if: github.event_name != 'workflow_dispatch'
+      # CIFAST: PRs collect no coverage, so this runs only on a promotion push (the
+      # badge source). The nightly's numbers are in its log and coverage-html artifact.
+      if: github.event_name == 'push'
       uses: py-cov-action/python-coverage-comment-action@v3
       with:
         GITHUB_TOKEN: ${{ github.token }}
@@ -194,8 +219,8 @@ jobs:
         path: python-coverage-comment-action.txt
 
   # TV11: render the test-evidence page from this run's record plus fix-gateway's latest
-  # dev record, and deploy it to Cloudflare Pages. dev is the production branch; every
-  # other branch gets its own preview URL. A separate job so a Pages outage can never
+  # dev record, and deploy it to Cloudflare Pages. dev is the production branch, deployed
+  # by the nightly run on dev (CIFAST); every other branch gets its own preview URL. A separate job so a Pages outage can never
   # fail the required `build` check.
   evidence-page:
     needs: build
@@ -269,7 +294,7 @@ jobs:
         npx --yes wrangler@4 pages deploy site --project-name "$PAGES_PROJECT" \
           --branch "$BRANCH" --commit-hash "${{ github.event.pull_request.head.sha || github.sha }}"
     - name: Attach the custom domain (dev only, idempotent)
-      if: env.CLOUDFLARE_API_TOKEN != '' && github.event_name == 'push' && env.BRANCH == 'dev'
+      if: env.CLOUDFLARE_API_TOKEN != '' && github.event_name != 'pull_request' && env.BRANCH == 'dev'
       shell: bash # -eo pipefail, so a failed curl in a pipe fails the step
       env:
         DOMAIN: testing.aerocommons.org

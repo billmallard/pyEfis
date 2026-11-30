@@ -504,6 +504,10 @@ def test_insert_when_the_bridge_reads_no_plan_is_a_message_not_a_crash(
 def test_fpl_instrument_follows_a_map_insert(fix, qtbot):
     """The FPL page re-reads the bus on FPLSEQ: a map Insert shows there."""
     _define_all_fp1_keys(fix)
+    # Its own actions, as its neighbours make: without this it used whatever
+    # hmi.actions an earlier test left, already deleted when a test from another
+    # file ran in between (pytest-xdist, CIFAST).
+    hmi.initialize({})
     fpl = FlightPlan(None)
     qtbot.addWidget(fpl)
     fpl._plan = _three_leg_plan()
