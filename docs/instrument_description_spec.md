@@ -1,10 +1,9 @@
 # Instrument description -- `makerplane.instrument/1`
 
 Status: **contract, version 1.** INS8 (AER-6685), from the study
-`briefs/instrument_description_study.md` (maos-workspace, INS7). Nothing in pyEfis or the
-configurator draws a description yet: the evaluators and painters are INS9 (pyEfis) and
-INS10 (makerplane-data). This document, the two schemas and the corpus are what both build
-to.
+`briefs/instrument_description_study.md` (maos-workspace, INS7). pyEfis evaluates and paints a
+description (INS9, AER-6958, sections 7 and 12); the configurator's evaluator is INS10
+(makerplane-data). This document, the two schemas and the corpus are what both build to.
 
 A description is one YAML file that draws one instrument. It is **draw-only**: no field takes an
 expression, and nothing in it can write a key, take input or fetch a resource. Every rule below
@@ -16,7 +15,9 @@ is checked without running the file.
 | Display-list schema | `src/pyefis/editor/instrument_display_list.schema.json` |
 | Validator and CLI | `src/pyefis/editor/instrument_description.py` |
 | Conformance corpus | `conformance/instrument_description/` (`manifest.json` lists every case) |
-| Tests | `tests/editor/test_instrument_description.py` |
+| Evaluator (Qt-free) and painter | `src/pyefis/instruments/described/evaluate.py`, `paint.py` |
+| Loader, widget and placeholder | `src/pyefis/instruments/described/loader.py`, `widget.py` |
+| Tests | `tests/editor/test_instrument_description.py`, `tests/instruments/described/` |
 
 The first valid case is the study's worked example,
 `conformance/instrument_description/valid/oil_pressure_dial.yaml`, commented line by line.
@@ -195,30 +196,85 @@ The `band` colour, in order: fail or old -- not drawn; annunciate -- `state.warn
 below `lowAlarm` and above `highAlarm`, `state.caution` between alarm and warn, `state.valid`
 between `lowWarn` and `highWarn`. A limit the key does not carry draws no region.
 
-The exact dim is fixed by INS9's first corpus cases, not here: it is a look Bill sees on the
-bench before it lands (section 10).
+The dim is the band colour at alpha `66` (40 percent): `#ff000066`, `#ffaa0066`,
+`#00ff0066` (INS9's corpus cases). It is a look the project owner sees on the bench before it
+lands (section 10).
+
+Which input decides: `bands` read the scale's input. A value-bound element reads its own
+input. `on_fail` is drawn when any input is failed or old. A `role: label` text turns red when
+any input annunciates and that input is neither failed nor old. An input missing from the
+state is failed.
 
 ## 7. Evaluation (INS9 and INS10)
 
 Evaluation is `(description, options, state, span) -> display list`, pure and deterministic,
 with no Qt and no DOM. Both evaluators must give the same display list for every corpus case,
-coordinates rounded to 0.01 px.
+each number within 0.01 of the expected (section 9). The pyEfis evaluator,
+`src/pyefis/instruments/described/evaluate.py`, is the reference; where this section and it
+disagree, that is a defect in one of them.
 
 - **State**, one entry per input:
   `{value, old, bad, fail, annunciate, aux: {Min, Max, lowWarn, lowAlarm, highWarn, highAlarm}}`,
-  `value` and each aux a number or null, the flags booleans.
-- **Options**: the file's defaults, overlaid with the instance's options; colour tokens resolved
-  with `color_tokens.resolve` (the theme can change mutable tokens, never `state.*`).
-- **Span**: the canvas is scaled uniformly to fit the instrument's span and centred, keeping the
-  aspect ratio. Text `size` is in canvas units and scales with it.
-- **Angles** are degrees clockwise from 12 o'clock. A value maps linearly from `range` to the
-  sweep or the axis. The pointer's `shape` is in its own frame, pivot at the origin and
-  pointing at 12 o'clock; it is rotated about `pivot` (angle scale) or moved along the axis.
-- **Ticks and labels** fall on multiples of `every` within the range, ends included. An
-  evaluator draws at most 128 per element, whatever the key's range, so a bad aux range cannot
-  make a paint unbounded (B5 at run time).
+  `value` and each aux a number or null, the flags booleans. pyEfis fills `Min` and `Max` from
+  the key's aux values, else from its `min` and `max`, as `AbstractGauge` does.
+- **Options**: the file's defaults, overlaid with the instance's options. A boolean option takes
+  the instance value only when it is a boolean.
+- **Colours** resolve to lower-case `#rrggbb`. A token takes the theme's value
+  (`color_tokens.resolve`; the theme cannot change `state.*`). Outside `on_fail`, B6 also holds
+  at run time: an instance colour option that is red or amber, or is not a token or `#rrggbb`,
+  is replaced by the file's default, and a theme value that makes a token red or amber is
+  replaced by the token's built-in value. pyEfis logs the instance cases.
+- **Span**: the canvas is scaled uniformly by `s = min(W / cw, H / ch)` and centred, offset
+  `((W - cw s) / 2, (H - ch s) / 2)`. Lengths, widths, radii, dashes and text sizes scale by `s`.
+- **Rounding**: every coordinate and length is `floor(x * 100 + 0.5) / 100`, with no negative
+  zero.
+- **Groups**: a group maps its children by `translate`, then `rotate` degrees clockwise about
+  that point, inside its parent's frame. A circle stays a circle and an arc adds the rotation
+  to its `start`. A rect in a rotated group becomes a 4-point polygon and drops `rx`. Text
+  positions rotate; the glyphs stay upright.
+- **Angles** are degrees clockwise from 12 o'clock: the point at angle `a`, radius `r` about
+  `(cx, cy)` is `(cx + r sin a, cy - r cos a)`.
+- **The mapping**: `t = (v - from) / (to - from)`, clamped to `[0, 1]` when `clamp` is true. An
+  angle scale gives `start + t * sweep`; an axis gives `P1 + t (P2 - P1)`. `from` and `to`
+  resolve from the scale input's aux; when either is missing, or they are equal, no `bands`,
+  `ticks`, `tick_labels`, `pointer` or `fill_bar` is drawn (a `readout` still is).
+- **The axis normal** is the axis direction turned 90 degrees clockwise, `(-dy, dx) / |d|`: a
+  positive `offset` on a left-to-right axis is below it.
+- **Ticks and labels** fall on the multiples of `every` within the range, ends included,
+  ascending: `k * every` for `k` from `ceil(lo / every - 1e-9)` to `floor(hi / every + 1e-9)`.
+  At most 128 per element, the lowest first. A tick on a round scale runs from `r` inward to
+  `r - length`. On an axis it runs from `offset` toward the axis by `length`; at offset 0 it runs
+  to the negative side. A label is centred on its placement point, moved down `0.35 size` in the
+  element's frame, with `decimals` (default 0).
+- **Bands**: one per limit region, ascending: `state.warning` from the range start to
+  `lowAlarm`; `state.caution` from `lowAlarm` (or the range start) to `lowWarn`; `state.valid`
+  from the innermost low limit present to the innermost high limit present (each defaulting to
+  the range end); `state.caution` from `highWarn` to `highAlarm` (or the range end);
+  `state.warning` from `highAlarm` to the range end. A key that carries none of the four draws
+  no bands. Each region is clipped to the range and dropped when empty. On a round scale a
+  band is an `arc` at `r` with stroke `width`; on an axis, a 4-point `polygon` from `offset -
+  width / 2` to `offset + width / 2`.
+- **Pointer**: the shape is in its own frame, pivot at the origin and pointing at 12 o'clock.
+  On a round scale it is rotated clockwise by the value's angle and moved to `pivot`; on an axis
+  it is moved to the value's point on the axis, not rotated. A `polygon` op.
+- **Fill bar**: a 4-point `polygon` from the range start's point to the value's point, `width`
+  across, centred on the axis.
+- **Readout**: the value formatted with `decimals` when given, else the mask's digits after the
+  point, the integer part zero-padded to the mask's digits before it. A minus sign counts in
+  the width (`-05` for `000`). Rounding is JavaScript's `toFixed`: the exact binary value, to
+  the nearest, ties away from zero (`62.55` is `62.5`, because the stored value is below the
+  tie; `2.5` is `3`). A value that rounds to zero has no sign (where `toFixed` gives `-0.00`, the sign is dropped).
+  Fill, in order: `state.warning` on annunciate, `state.caution` on bad, then the element's
+  `fill` (`band` included), else `ink.primary`.
+- **Text**: `y` is the baseline. A text with no fill is drawn `ink.primary`. A boxed text adds a
+  `rect` before it, from an estimated width `0.6 size` per character: `x` is the anchor point
+  less that width's share (none, half, all) less `0.2 size`; `y` is the baseline less
+  `0.9 size`; the frame is `width + 0.4 size` by `1.2 size`, stroked in the text's colour, width
+  1. In a rotated group the frame is a 4-point polygon.
 - **Defaults**: no `fill` -- no fill; no `stroke` -- no outline; `width` 1; `anchor` start;
-  `decimals` 0.
+  `decimals` 0. An op with neither fill nor stroke is left out.
+- **Bounds at run time** (B5): past 4096 ops the evaluation stops with an error, and pyEfis
+  draws the `INVALID INSTRUMENT` placeholder with rule B5, never a partial drawing.
 
 ## 8. The display list
 
@@ -244,7 +300,13 @@ That last test strips a rule's semantic check, its schema keywords, its closure 
 its parse checks, then requires every case pinned to it to come out wrong. A case still refused
 under the removed rule names a check the test does not know about.
 
-INS9 adds `cases/`: a description, options, state and span, with the expected display list.
+- `cases`: the evaluation cases (INS9), one JSON file each under `cases/`:
+  `{format: makerplane.conformance_case/1, description, why, span, font_family, theme, options,
+  state, expect}`, `expect` the display list. `tools/described_cases.py --check` regenerates
+  them and reports drift; `--write` rewrites them from the pyEfis evaluator, and its diff is
+  read like a code change. The geometry is also pinned in closed form, independently of these
+  files (`tests/instruments/described/test_evaluate.py`).
+
 INS10's evaluator runs against this corpus on pyEfis `dev`, and pyEfis CI runs the
 configurator's evaluator against it, as `test_refusal.py` does today (AER-6212). A new rule
 lands in the corpus first, so the side that lags goes red.
@@ -256,15 +318,16 @@ inside version 1 (a new optional field, a new primitive) lands in the schema and
 together. An older interpreter then refuses a file that uses it, under the closure (B1), which is
 the safe direction.
 
-Not decided here:
-- **An installer's colour override.** B6 checks the file. An instance can still set a colour
-  option to a literal red at screen level, as it can for any shipped widget ("it is their
-  airplane", `color_tokens`). Whether INS9 refuses, ignores or allows that is open.
-- **The dim**: section 6.
-- **A gauge with no readout.** On fail it loses its pointer and its bands dim; the family draws
-  no `XXX` of its own. Whether it should is a look question for INS9's bench check.
-- **Distribution.** How a `user.*` file reaches a device (study section 10). INS9 and INS10
-  confirm the path before building.
+Settled by INS9:
+- **An installer's colour override** is ignored outside `on_fail` when it is red or amber, and
+  logged (section 7, Colours). B6 then holds on the glass, not only in the file.
+
+Open:
+- **The dim** (section 6) and **a gauge with no readout** (on fail it loses its pointer and its
+  bands dim, with no `XXX` of its own) are looks the project owner rules on from the bench
+  captures.
+- **Distribution** (section 12): pyEfis reads `instruments/*.yaml` from its config directory.
+  The configurator's config pull does not deliver one yet.
 - **Families beyond `scale_gauge`** (a tape, lamps, readouts) and static bezel art: version 2
   at the earliest.
 
@@ -279,3 +342,35 @@ Not decided here:
 - **INSD-SCH-002:** Where the jsonschema package is installed, both schemas are valid JSON Schema 2020-12 and agree with the schema pass on every corpus file.
 - **INSD-DL-001:** The display-list schema accepts and refuses its corpus samples.
 - **INSD-CLI-001:** The CLI exits 0 on valid files and 1 on a refused file, naming the rule.
+- **INSD-EVAL-001:** The pyEfis evaluator gives every corpus case's display list, each number within 0.01 of the expected, and its output is a valid display list.
+- **INSD-EVAL-002:** On fail or old, a described gauge draws no pointer and no fill bar, shows `XXX` in `state.warning` in each readout's place, dims its bands and draws its `on_fail` layer; on bad it keeps the last value with its readout and pointer in `state.caution`.
+- **INSD-EVAL-003:** Outside `on_fail`, red and amber reach the glass only from the key: an instance colour option or a theme value that is red or amber is replaced by the file's default or the token's built-in value.
+- **INSD-EVAL-004:** Evaluation is bounded: at most 128 ticks or labels per element and 4096 ops; past that the placeholder is drawn, never part of the instrument.
+- **INSD-LOAD-001:** A description that fails validation registers its `user.*` type as the `INVALID INSTRUMENT` placeholder and logs every refusal with its rule id; a screen naming a `user.*` type that no file provides gets the same placeholder.
+- **INSD-LOAD-002:** A described type is registered only under `user.`: a refused file never takes a shipped type's name, and two files declaring one type are both refused.
+- **INSD-RO-001:** The interpreter writes no FIX key.
+- **INSD-PAR-001:** A described horizontal bar and `HorizontalBar` on the same key draw the same bar regions and indicator position while the value is live; every difference between them is pinned per state (`docs/instrument_description_parity.md`).
+
+## 12. On the device (INS9)
+
+- **Where the files live.** `<config dir>/instruments/*.yaml`, the config directory pyEfis
+  reads (`~/makerplane/pyefis/config` on an installed unit). `gui.initialize` calls
+  `instrument_table.load_descriptions` before any screen is built. A folder with no `*.yaml`
+  imports nothing, so a panel without descriptions is unchanged, and the interpreter is not in
+  the primary-flight core (`docs/safety/core_modules.yaml`).
+- **How a file gets there.** Traced 2026-11-29 on makerplane-data `dev` (`51d5cbd`):
+  `pyefis_data/config_pull.py` installs screens (`screens/managed*.yaml`), the `preferences:`,
+  `main:` and `fixgw:` blocks, and nothing else. No path delivers a description file today. A
+  builder copies one into `instruments/` by hand; delivery with the panel is the configurator's
+  side (INS10, or a config-pull change), on the same served config so nothing new is published.
+- **Registration.** Each file is validated with B9 checked against the shipped types. A valid
+  file becomes an `InstrumentSpec` (its options are the properties, its fixkey defaults the
+  default keys) whose builder is `DescribedInstrument`. A refused file, or one of two files
+  declaring the same type, registers the placeholder under its `user.*` type, or under
+  `user.<file name>` when it names no `user.` type. Every refusal is logged with its rule.
+- **On the glass.** `DescribedInstrument` subscribes to each input's key (a missing key is drawn
+  failed and logged), evaluates on every paint and paints the list. It writes no key. An option
+  the screen sets is kept with the instance's options, so a file option named like a widget
+  method cannot replace it.
+- **Preview and check by hand:** `tools/render_description.py FILE --value 55 --flags fail -o
+  out.png` runs the same evaluator and painter offscreen.

@@ -1,0 +1,56 @@
+{
+ "format": "makerplane.conformance_case/1",
+ "description": "valid/minimal.yaml",
+ "why": "closed form: value 50 points at 12 o'clock",
+ "span": [
+  200,
+  200
+ ],
+ "font_family": "DejaVu Sans Condensed",
+ "theme": {},
+ "options": {},
+ "state": {
+  "value": {
+   "value": 50,
+   "old": false,
+   "bad": false,
+   "fail": false,
+   "annunciate": false,
+   "aux": {
+    "Min": 0,
+    "Max": 100,
+    "lowAlarm": 10,
+    "lowWarn": 25,
+    "highWarn": 80,
+    "highAlarm": 90
+   }
+  }
+ },
+ "expect": {
+  "format": "makerplane.display_list/1",
+  "width": 200.0,
+  "height": 200.0,
+  "ops": [
+   {
+    "polygon": {
+     "points": [
+      [
+       96.0,
+       110.0
+      ],
+      [
+       100.0,
+       20.0
+      ],
+      [
+       104.0,
+       110.0
+      ]
+     ],
+     "fill": "#ffffff",
+     "from": "draw[0]"
+    }
+   }
+  ]
+ }
+}
