@@ -25,7 +25,7 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
 | `range_nm` | Range (NM) | `10` | 1 to 500 | distance from the ownship anchor to the top edge (to the compass arc in ND mode) |
-| `range_key` | Range control key | empty | FIX key | optional FIX key that cycles the range at runtime (a button 'change value wrap' / the knob steps the ladder index). Empty = fixed range |
+| `range_key` | Range control key | empty | FIX key | optional FIX key that carries the range in NM at runtime (`MAPRANGE`): the map publishes its range there, lands a write on its nearest rung, and RANGE -/+ (`step value`) step its ladder. Empty = fixed range |
 | `range_ladder` | Range ladder | `2,5,10,20,40,80,160` |  | comma list of ranges the range buttons step through |
 | `zoom_rail` | Zoom rail | off | on / off | one-finger range control under the status chip: a vertical rail with one detent per range ladder rung, zoom in at the top. Tap +/- to step one rung, tap the rail to jump to a rung, or drag the thumb. Its touch zone is 20 mm wide and claims every touch inside it |
 | `zoom_rail_side` | Zoom rail side | `left` | `left`, `right` | map edge the zoom rail sits on |

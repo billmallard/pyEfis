@@ -113,11 +113,11 @@ items:
     args: BARO
   - key: TSBTN{id}37    # buttons/map-range-down.yaml
     condition: True
-    action: change value
+    action: step value
     args: "MAPRANGE, -1"
   - key: TSBTN{id}38    # buttons/map-range-up.yaml
     condition: True
-    action: change value
+    action: step value
     args: "MAPRANGE, 1"
   - key: TSBTN{id}39    # buttons/map-range-focus.yaml
     condition: True

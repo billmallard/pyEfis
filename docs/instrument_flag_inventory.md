@@ -1,0 +1,206 @@
+# Instrument flag inventory (IFLAG1)
+
+What every instrument type in `screenbuilder_factory.REGISTRY` draws when the FIX keys it
+reads were never written, go old, go bad, fail, or do not exist on the gateway. It is the
+first item of the IFLAG epic (pyEfis #632): every instrument annunciates its own bad data,
+CAS or not. Each later IFLAG item is sized from the gaps listed here.
+
+Written 2026-11-29 against pyEfis `dev` `ed62732f` and fix-gateway `dev` `42a9719`
+(AER-6952, pyEfis #633). `tests/safety/test_instrument_flag_inventory.py` holds this table
+to the registry and to the renders, so a new instrument type, or a render that changes
+whether a state draws anything, fails CI until the table is updated.
+
+## The reference
+
+The rule each cell is judged against is the one the tapes set and the FHA records
+(`docs/safety/fha_avionics_stack.md`, A8 and section 4 note 3):
+
+- **fail or old: the value is removed.** Red XXX (or red X), no number. A value the source
+  stopped updating is as suspect as one it failed (INS5, AER-6588).
+- **bad: a suspect display.** The value stays, in amber, with an amber frame where the
+  instrument has one (AS-ANN-001, AL-ANN-001, VSI-ANN-001).
+- **The HSI** flags per function: a red HDG flag for heading, NAV for the course deviation,
+  GS for the glideslope (HSI-ANN-001..003).
+
+Some instrument specs set a different look on purpose: the turn coordinator and heading
+widgets grey on old (TC-ANN-001, HDG-ANN-001), the attitude indicator greys its sky and
+ground (AI-FAIL-001), and the wind display draws an amber X (EFIS-WIND-009). Those cells
+are marked as following their spec; the difference from the reference is gap IFLAG7.
+
+## What each state is on the bus
+
+| State | What the display receives | Source |
+|---|---|---|
+| never written, `tol` > 0 | The initial value (usually 0) with **old set**, once the key's `tol` has run out (about 2 s for the flight keys). The gateway's `update()` expires every item older than its `tol` whether or not anyone wrote it; it keeps `written = False` internally and does not send it. | fix-gateway `database.py:612-616`, `:390-394`; checked on `42a9719`: a never-written `tol: 2000` key reads `old` after 2.2 s, `written` still False |
+| never written, `tol` 0 | The initial value with **clean flags, forever**. Nothing expires it. | as above, `tol != 0` guard |
+| old | `old` set: the writer stopped (expiry) or flagged it | `db_item.old` |
+| bad / fail | the writer's quality flags | `db_item.bad`, `.fail` |
+| missing | `fix.db.get_item(key)` raises `KeyError`: the gateway's database does not define the key | pyavtools |
+| built from a missing input | A compute output (`FUELQT`) sums only the inputs written so far, with **clean flags**: a fitted tank whose sender never reports leaves a total that reads low and valid | fix-gateway `plugins/compute.py:288-333`; FHA GW-4; `briefs/crew_alerting.md` 9.1-9.2 |
+
+So "never written" is not one state on the glass. For a key with a `tol` it is the old
+state with a value of 0; the display cannot tell it from a source that stopped. For a
+`tol` 0 key it is a healthy-looking 0. The `tol` 0 keys pyEfis instruments read are pilot
+or engine settings: `COURSE`, `BRG1SRC`, `BRG2SRC`, `HEADBUG`, `ALTSEL`, `BARO`, `VSSEL`,
+`IASSEL`, `FPLCOUNT`, `FPLNAME`, `FPLSEQ`, `FPLAPRTYPE`, `FPLDBCYC`, `APCMD`, `APCMDSEQ`
+(fix-gateway `database/*.yaml` on `42a9719`), plus the compute outputs `EGTAVGe` and
+`EGTSPANe`. On the Beelink's running gateway (fix-gateway `3210e06`) a raw netfix read
+returned `FUELQ1..3` as `01000` (old) and `HEADBUG` as `00000` (clean).
+
+## How the evidence was made
+
+`tools/render_flag_states.py` renders each type through `tools/render_instrument.py` (the
+real widget, offscreen, over the in-memory mock FIX db), once per state, in its own
+subprocess, and counts the pixels that differ from the state's baseline. The state is
+forced on **every key the instrument reads at once**, a dead source:
+
+- the record's `dbkeys`, or for the generic types the demo key `render_instrument` binds
+  them to (`DEMOGAUGE`, with warning and alarm bands; the demo annunciator block; the demo
+  CAS list);
+- `old` / `bad` / `fail` set after the screen is built (a source that dies in flight), and
+  again before it is built (`*_boot`, a source already dead when the screen comes up);
+- `zero` (every key at 0, flags clean: a never-written `tol` 0 key) and `never` (`zero`
+  plus old, set before the build: a never-written key whose `tol` ran out), compared with
+  each other;
+- `missing`: `get_item` raises `KeyError` for the keys (a `get_item(key, True)` call gets a
+  freshly created item, as pyavtools gives it).
+
+Commands, and what the harness cannot show, are in
+[`images/aer6952_iflag/README.md`](images/aer6952_iflag/README.md). Per type, the contact
+sheet shows normal, old, bad, fail, zero, never written and missing key side by side;
+`summary.json` beside them holds every state's pixel count, including the boot variants.
+A cell starting **none** means the render is pixel-identical to its baseline: no cue. A
+cell starting **n/a** means the state cannot be shown that way (no FIX value read, a GL
+or config-driven widget, a cue that needs motion or time); the cell then says what the
+code does, with the line. **screen lost** means the widget's constructor raises: on the
+flight screen the process stops, on any other screen that screen is dropped
+(`gui.py:150-173`, AER-6106).
+
+Limits: GL widgets (`virtual_vfr`) and `weston` do not render offscreen, and `button` /
+`listbox`-style config-driven widgets render a placeholder; those rows are from the code.
+A static render cannot show a trend (no rate), a flash, or a time-based alert (the CAS
+window's 5 s boot grace). Values were the demo pose (`IAS` 110, `ALT` 3500, `VS` -350,
+`HEAD` 75, roll 4); the cells describe the look, not the pose.
+
+## The table
+
+<!-- iflag-table:start -->
+| Type | Keys forced | Never written | Old | Bad | Fail | Missing | Gap | Sheet |
+|---|---|---|---|---|---|---|---|---|
+| `about` | none (reads no FIX value) | n/a | n/a | n/a | n/a | n/a | no | [sheet](images/aer6952_iflag/about.png) |
+| `airspeed_box` | IAS, GS, TAS | `---` | `---` (TAS mode: IAS old); in IAS/GS mode the value is blanked (`airspeed/__init__.py:935`) | value blanked, no amber (`:935-936`) | white `XXX` (`:928-929`) | screen lost | yes: IFLAG5, IFLAG7 | [sheet](images/aer6952_iflag/airspeed_box.png) |
+| `airspeed_dial` | IAS | red XXX, no needle (as old) | red XXX, no needle (`airspeed/__init__.py:102`, `:177-185`) | amber needle and marks (`:103-104`) | red XXX, no needle | screen lost | yes: IFLAG5 | [sheet](images/aer6952_iflag/airspeed_dial.png) |
+| `airspeed_tape` | IAS | red X, readout XXX, TAS `---` (as old) | red X, readout XXX, TAS `---`, no scale (`airspeed/__init__.py:498-520`, `:819-822`) | amber frame, amber readout, scale kept (`:517-518`, `:824-826`) | as old (`:828-831`) | screen lost | yes: IFLAG5 | [sheet](images/aer6952_iflag/airspeed_tape.png) |
+| `airspeed_trend_tape` | IAS | none in a static render | none in a static render (no rate, no bar in any state); code: bar removed, no annunciation of its own (`vsi/__init__.py:428-429`); the airspeed tape beside it carries the cue | none in a static render; code as old | none in a static render; code as old | screen lost | yes: IFLAG5 | [sheet](images/aer6952_iflag/airspeed_trend_tape.png) |
+| `altimeter_dial` | ALT | red XXX, no needles (as old) | red XXX, no needles (`altimeter/__init__.py:100`, `:144-151`) | amber marks and needles (`:101-102`) | red XXX, no needles | screen lost | yes: IFLAG5 | [sheet](images/aer6952_iflag/altimeter_dial.png) |
+| `altimeter_tape` | ALT | red X, readout XXX (as old) | red X, readout XXX, no scale, bug or trend (`altimeter/__init__.py:526-546`, `:910-914`) | amber frame and readout (`:548-550`, `:916-919`) | as old (`:921-925`) | screen lost | yes: IFLAG5 | [sheet](images/aer6952_iflag/altimeter_tape.png) |
+| `altimeter_trend_tape` | VS | red X, header XXX (as old) | red X, header XXX, scale and bar removed (`vsi/__init__.py:613-616`, `:633-635`, `:707-708`) | amber value and frame, bar stays white (`:636-639`, `:709-710`) | as old | screen lost | yes: IFLAG5 | [sheet](images/aer6952_iflag/altimeter_trend_tape.png) |
+| `annunciator` | DEMOANN1..6 | nothing drawn: a tile never fresh is empty (ANN-EMPTY-001, `annunciator/__init__.py:282-283`) | every tile grey with a dashed outline, never the last state (ANN-STALE-001, `tile.py:123-125`, `:163-164`); at boot, nothing drawn | as old | as old | nothing drawn (ANN-EMPTY-001, `:353-357`) | no (per spec; the never-written ambiguity is IFLAG4) | [sheet](images/aer6952_iflag/annunciator.png) |
+| `ap_annunciator` | APENG, YDENG, APLAT, APLATARM, APVERT, APVERTARM, APALTCAP, APALTREF, APDISC, VSSEL, IASSEL | nothing drawn: no fresh reading yet (AP-STALE-003, `fma.py:180-181`) | grey `NO AP DATA` (amber if the AP was engaged at the last fresh reading) (`fma.py:182-183`, `:330-339`); **at boot, nothing drawn** | as old | as old | nothing drawn (`fma.py:177-178`) | yes: IFLAG4 (a dead AP at boot looks like no AP) | [sheet](images/aer6952_iflag/ap_annunciator.png) |
+| `arc_gauge` | DEMOGAUGE | grey arc and pointer, value `0.0` in dark red: reads as an alarm value | grey arc and pointer, the number kept in grey (`gauges/abstract.py:370-378`, `:418`) | the same grey as old (`:414`) | grey arc, pointer at 0, dark red `xxx` (`:406-409`) | screen lost (`abstract.py:242`) | yes: IFLAG2, IFLAG5 | [sheet](images/aer6952_iflag/arc_gauge.png) |
+| `atitude_indicator` | PITCH, ROLL, ALAT, TAS | sky and ground grey, attitude still drawn (as old) | sky and ground grey, attitude still drawn (AI-FAIL-001, `ai_widget.py:2247-2259`, `:1237`) | as old (`:2276-2288`) | red XXX over a grey scene, bank scale and slip ball still drawn (`:700-706`, `:2213-2221`); **at boot: none, the healthy attitude is drawn** (`:726`, `:745`, `:2214`) | screen lost | yes: IFLAG5, IFLAG6, IFLAG7 | [sheet](images/aer6952_iflag/atitude_indicator.png) |
+| `autopilot_panel` | APCMD, APCMDSEQ, APENG, FDENG, YDENG, APLAT, APLATARM, APVERT, APVERTARM, APALTCAP, APCAPS, APMSG, HEADBUG, VSSEL, IASSEL, ALTSEL, HEAD, VS, IAS, ALT | as old | amber `NO AUTOPILOT DATA`, key faces muted, box values grey (`autopilot/__init__.py:443-447`, `:664-665`, `bugs.py:143-149`) | as old | as old, box values `---` (`:733-747`) | as fail | no | [sheet](images/aer6952_iflag/autopilot_panel.png) |
+| `button` | n/a (config-driven placeholder) | n/a | n/a in a render; code: old IGNORED on the dbkey (`button/__init__.py:180-182`) | n/a in a render; code: a bad dbkey stops value updates, no look change | n/a in a render; code: IGNORED | n/a in a render; code: `KeyError` unguarded at `:71`, `:131`, screen lost | yes: IFLAG10 | [sheet](images/aer6952_iflag/button.png) |
+| `cas_marker` | CASMSG1..12, CASCNT, CASTOP, CASSEQ, CASACK | nothing drawn (an empty list) | n/a in a render (inside the 5 s boot grace); code: the local `CAS FAIL` caution after the grace, the gateway list cleared (CASW-LOC-002, `cas/model.py:199-212`, `:281-288`) | as old (the render shows the flash phase changing, not a quality cue) | as old | code: `CAS FAIL` (`model.py:189-195`) | no (CAS is out of IFLAG's scope) | [sheet](images/aer6952_iflag/cas_marker.png) |
+| `cas_window` | CASMSG1..12, CASCNT, CASTOP, CASSEQ, CASACK | nothing drawn (an empty list) | as `cas_marker` (the render shows the flash phase changing, not a quality cue) | as `cas_marker` | n/a in a render (5 s boot grace); code as `cas_marker` | code: `CAS FAIL` | no (CAS is out of IFLAG's scope) | [sheet](images/aer6952_iflag/cas_window.png) |
+| `checklist` | none (reads no FIX value) | n/a | n/a | n/a | n/a | n/a | no | [sheet](images/aer6952_iflag/checklist.png) |
+| `data_annunciation` | none (reads updater status.json) | n/a | n/a | n/a | n/a | n/a | no | [sheet](images/aer6952_iflag/data_annunciation.png) |
+| `data_status` | none (reads updater status.json) | n/a | n/a | n/a | n/a | n/a | no | [sheet](images/aer6952_iflag/data_status.png) |
+| `flight_plan` | FPLCOUNT, FPLNAME, FPLSEQ, FPLSTATE, FPLACTLEG, FPLAPR, FPLINTEG | none | none: the engine outputs' flags are never read (`_engine_value`, `flight_plan/__init__.py:1078-1083`) | none (as old) | none (as old) | red `FPL: GATEWAY KEYS MISSING`, page read-only (`:4440-4444`) | yes: IFLAG8 | [sheet](images/aer6952_iflag/flight_plan.png) |
+| `heading_display` | HEAD | blank box (as old) | blank box: no number and no cue colour; the amber pen is set but draws nothing (`hsi/__init__.py:3171-3174`) | blank box (`:3167-3170`) | red XXX (`:3163-3166`) | screen lost | yes: IFLAG5, IFLAG7 | [sheet](images/aer6952_iflag/heading_display.png) |
+| `heading_tape` | HEAD | grey wash and an amber boxed `HDG` (as old) | grey wash and an amber boxed `HDG` (HDG-ANN-001, `hsi/__init__.py:3342-3345`) | as old | red XXX box (`:3339-3341`) | red XXX: `get_item("HEAD", True)` creates the key, born bad and failed (`:3227`) | yes: IFLAG7 | [sheet](images/aer6952_iflag/heading_tape.png) |
+| `horizontal_bar_gauge` | DEMOGAUGE | grey bar, value `0.0` in **dark red**: reads as an empty tank at its alarm limit | grey bar and pointer, the number kept in grey (`gauges/abstract.py:370-378`, `:418`) | the same grey as old (`:414`) | grey bar, pointer at 0, dark red `xxx` (`:406-409`, `:180-184`) | screen lost (`abstract.py:242`) | yes: IFLAG2, IFLAG5 | [sheet](images/aer6952_iflag/horizontal_bar_gauge.png) |
+| `horizontal_situation_indicator` | COURSE, CDI, GSI, HEAD, BRG1, BRG2, BRG1SRC, BRG2SRC | red HDG and NAV flags, card numerals, bearings and bug hidden, MAG `XXX` (as old) | red HDG flag, card items hidden, MAG red `XXX`; NAV flag, CDI removed (HSI-ANN-001/002, `hsi/__init__.py:2022`, `:1373-1375`, `:1507-1508`, `:2028-2030`); COURSE old IGNORED (`:2002`, `:3017-3018`) | HDG and NAV flags, MAG blank with an amber label, CRS `---` (`:1509-1510`, `:2719`) | as old, plus CRS `---` | screen lost | yes: IFLAG5, IFLAG9 | [sheet](images/aer6952_iflag/horizontal_situation_indicator.png) |
+| `listbox` | none forced (reads LAT, LONG) | n/a | n/a in a render; code: old, bad or fail on LAT/LONG drops the "Sort by: Nearest" row, but a nearest sort already chosen keeps using the flagged position (`listbox/__init__.py:82-83`, `:212`, `:250-251`) | n/a in a render; code as old | n/a in a render; code as old | n/a in a render; code: `KeyError` unguarded (`:58-59`), screen lost | yes: IFLAG10 | [sheet](images/aer6952_iflag/listbox.png) |
+| `moving_map` | LAT, LONG, TRACKM, TRACK | ownship grey, `NO POS` in the status chip (as old) | ownship grey, `NO POS`; the map keeps drawing at the last position (INS5, `map/__init__.py:452-462`, `:1586-1588`, `:1559-1560`) | as old | as old | ownship grey, `NO POS` (a missing key is permanently stale, `:446-450`) | no (INS5's rule) | [sheet](images/aer6952_iflag/moving_map.png) |
+| `nav_status` | FPLSTATE, FPLPHASE, WPFROM, WPNAME, WPNEXT, WPDIS, WPETE, FPLAPRTYPE, FPLDBCYC, FPLTURN | whole chip grey (as old) | whole chip grey on FPLSTATE old (`nav_status/__init__.py:145-146`, `:303`); WPDIS, WPETE and the idents IGNORED | none: FPLSTATE bad IGNORED; WPDIS grey, WPETE `--:--` only when set alone (`:176`, `:181-182`) | none: FPLSTATE fail IGNORED; WPDIS/WPETE red `XXX` only when set alone (`:173-180`) | none: idents `____`, no distance (`:113-116`) | yes: IFLAG8 | [sheet](images/aer6952_iflag/nav_status.png) |
+| `numeric_display` | DEMOGAUGE | value `0.0` in dark red, reads as an alarm value | the number kept in grey (`gauges/abstract.py:370-378`) | the same grey as old | dark red `xxx` | screen lost | yes: IFLAG2, IFLAG5 | [sheet](images/aer6952_iflag/numeric_display.png) |
+| `static_text` | none (reads no FIX value) | n/a | n/a | n/a | n/a | n/a | no | [sheet](images/aer6952_iflag/static_text.png) |
+| `tab_section` | none (hosts child screens) | n/a | n/a | n/a | n/a | n/a | no | [sheet](images/aer6952_iflag/tab_section.png) |
+| `turn_coordinator` | ROT, ALAT | airplane and ball grey (as old) | airplane and ball grey (TC-ANN-001, `tc/__init__.py:160-165`, `:195-200`) | as old | red XXX in the ball box and in place of the airplane (`:182-188`, `:209-215`) | screen lost | yes: IFLAG5, IFLAG7 | [sheet](images/aer6952_iflag/turn_coordinator.png) |
+| `value_text` | DEMOGAUGE | value `0.0` in grey | the number kept in grey; the prefix is not greyed (`misc/__init__.py:358-361`, `:262`) | the same grey as old | grey `xxx` (`:287-288`) | screen lost (`:316`) | yes: IFLAG2, IFLAG5 | [sheet](images/aer6952_iflag/value_text.png) |
+| `vertical_bar_gauge` | DEMOGAUGE | grey bar, value `0.0` in dark red: reads as an empty tank at its alarm limit | grey bar and pointer, the number kept in grey (`gauges/abstract.py:370-378`) | the same grey as old | grey bar, pointer at 0, dark red `xxx`; in peak mode a magenta delta can replace it (`verticalBar.py:194-200`) | screen lost | yes: IFLAG2, IFLAG5 | [sheet](images/aer6952_iflag/vertical_bar_gauge.png) |
+| `virtual_vfr` | n/a (GL, not offscreen-renderable) | n/a in a render; code: as `atitude_indicator`, plus LAT/LONG/TALT old, bad, fail or missing: terrain removed, amber `SVS UNAVAIL` (AI-SVS-001, `ai_widget.py:1080-1092`) | n/a in a render; code as never written | n/a in a render; code as never written | n/a in a render; code: as `atitude_indicator`, including the fail-at-boot miss | n/a in a render; code: PITCH/ROLL missing raises (screen lost), LAT/LONG/TALT missing gives SVS UNAVAIL | yes: IFLAG5, IFLAG6 | [sheet](images/aer6952_iflag/virtual_vfr.png) |
+| `vsi_dial` | VS | needle grey (as old) | needle grey, ticks white (`vsi/__init__.py:142-145`) | as old | red XXX, no needle (`:154-161`) | screen lost | yes: IFLAG5, IFLAG7 | [sheet](images/aer6952_iflag/vsi_dial.png) |
+| `vsi_pfd` | VS | red X (as old) | red X, no scale, dot or bug (`vsi/__init__.py:303-305`) | amber frame and amber dot (`:309-313`) | red X | screen lost | yes: IFLAG5 | [sheet](images/aer6952_iflag/vsi_pfd.png) |
+| `weather_page` | LAT, LONG, FPLCOUNT, FPLSEQ | none in a render (offscreen the page only waits on the gateway's `@xweather` answer, in every state); code: NRST shows `NO POSITION`, as old | none in a render; code: NRST shows `NO POSITION` when LAT or LONG is old (`weather/__init__.py:210-213`, `:489-497`); a stale page is drawn old by its own rule (WX-PAGE-014) | none in a render; code: bad LAT/LONG IGNORED, the nearest station is still looked up from the flagged position (`:496`) | none in a render; code: `NO POSITION`, as old | none in a render; code: `KeyError` caught, `NO POSITION` (`:494-495`) | yes: IFLAG10 | [sheet](images/aer6952_iflag/weather_page.png) |
+| `weston` | n/a (compositor, not offscreen-renderable) | n/a | n/a | n/a | n/a | n/a | no | [sheet](images/aer6952_iflag/weston.png) |
+| `wind_display` | HWIND, XWIND | amber label and amber `X` per row (as old) | amber label and amber `X` (EFIS-WIND-009, INS5, `wind/__init__.py:98-104`, `:136-137`) | as old | grey `---`, label forced to HW/RX (`:82-88`, `:134-135`) | grey `---` (EFIS-WIND-011, `:45-50`) | no | [sheet](images/aer6952_iflag/wind_display.png) |
+<!-- iflag-table:end -->
+
+Where the state was also forced before the screen was built (`*_boot` in `summary.json`),
+the render matched the live one except in these rows, which the test holds to the
+renders:
+
+<!-- iflag-boot:start -->
+| Type | States | At boot |
+|---|---|---|
+| `annunciator` | old, bad, fail | nothing drawn (never fresh), by ANN-EMPTY-001 |
+| `ap_annunciator` | old, bad, fail | nothing drawn (never fresh), by AP-STALE-003 |
+| `atitude_indicator` | fail | the healthy attitude: a fail already set when the screen is built is never drawn (IFLAG6) |
+| `altimeter_trend_tape` | bad | the same amber look; the bar moved by the value re-delivery, not a different cue |
+| `cas_marker` | old, bad, fail | the boot-grace and polling timing differs; not a quality cue |
+| `cas_window` | old, bad, fail | as `cas_marker` |
+<!-- iflag-boot:end -->
+
+## Per-key findings the whole-source renders do not separate
+
+The renders fail every key of an instrument at once. Reading the code per key adds these
+(each in the gap it belongs to):
+
+- **Attitude indicator.** ALAT or TAS failing alone puts the whole display into the XXX
+  scene; ALAT or TAS old or bad alone greys it (`ai_widget.py:2198`, `:2232`, `:2261`). The
+  slip ball ignores ALAT's own flags (`:1863-1878`). Clearing old while bad is still set
+  (or the reverse) turns the sky blue again (`:2252-2256`, `:2281-2285`). The flight path
+  marker, flight director and pitch-limit cue follow their own inputs correctly (INS5).
+- **HSI.** `setGsiFail` never calls `update()` (`hsi/__init__.py:3086-3091`), so the GS
+  flag waits for the next repaint. A missing `HEADBUG` draws a cyan bug at 000 and a `000°`
+  HDG readout (`:271-273`, `:717-721`). `NAVSRC`, `NAVTYPE`, `GSV`, `CDIV`, `TOFROM` and
+  `BRGnSRC` are read for their value only.
+- **Moving map ND overlay.** `WPETE` old, `FPLSTATE` bad/fail, `WPNAME`, `FPLPHASE` and
+  `GSV` flags are not drawn (`map/nd.py:357-372`).
+- **Altimeter tape.** `BARO` old or bad greys the baro box; fail shows red XXX
+  (`altimeter/__init__.py:621-625`). It reconnects its ALT signals on every resize
+  (`:479-482`): no look change, noted for whoever touches it.
+- **Autopilot panel.** The sync keys (HEAD, VS, IAS, ALT) are never drawn; fail or bad
+  disables push-sync, old is ignored (`autopilot/__init__.py:610-616`).
+
+## The CAS cross-check
+
+The configurator's per-layout advisory (makerplane-data #248, `layout_advisory.js`
+`CAS_ALERTS`) lists the alerts fix-gateway ships and the instruments that give each its
+own cue. Checked against the renders:
+
+| CAS alert | Instrument cue the advisory credits | What the renders show | Row here |
+|---|---|---|---|
+| `AP LINK LOST` | `autopilot_panel`, `ap_annunciator` | `NO AUTOPILOT DATA` / `NO AP DATA` when the keys go old in flight; the annunciator strip is **blank** if the AP keys were already old when the screen came up | `ap_annunciator` (IFLAG4) |
+| `HDG FAIL` | `horizontal_situation_indicator`, `heading_display`, `heading_tape` | HSI red HDG flag; heading tape amber `HDG` box or red XXX; heading display red XXX on fail but a **blank box** on old or bad | `heading_display` (IFLAG7) |
+| `NAV FAIL` | `horizontal_situation_indicator` | NAV flag, CDI removed | none |
+| `FUEL QTY <n> NO DATA` | **none** | a never-reporting tank's gauge greys and shows `0.0` in dark red, reading as an empty tank at its alarm limit; `FUELQT` reads low with clean flags | IFLAG2, IFLAG3 |
+
+## INS5 (AER-6588) state
+
+INS5 (pyEfis #592, merged 2026-11-25) made the wind display, the HSI, the attitude
+indicator and the moving map honour their inputs' quality flags under one rule: old,
+bad, fail or absent is not current (`map/__init__.py:452-456`, `wind/__init__.py:15-25`).
+Its rows here (`wind_display`, `moving_map`, the HSI's HDG/NAV/GS flags and bearing
+pointers, the AI's flight path marker, flight director and SVS) show that rule working and
+are not reopened. The AI fail-at-boot miss (IFLAG6) and the HSI repaint misses (IFLAG9)
+are outside what INS5 changed.
+
+## Gaps, and the BACKLOG drafts that carry them
+
+Each is drafted `needs-Bill` in `makerplane/BACKLOG.md` (maos-workspace), fuel quantity
+first. None is built here.
+
+| Item | Gap | Size |
+|---|---|---|
+| IFLAG2 | Fuel quantity first: the generic gauges (`arc_gauge`, `horizontal_bar_gauge`, `vertical_bar_gauge`, `numeric_display`) and `value_text` draw old the same as bad, a grey palette with the number kept; a never-reporting tank shows `0.0` in dark red, like an empty tank at alarm. The reference removes the value on old. | S |
+| IFLAG3 | `FUELQT` built from a missing input: the sum publishes the tanks written so far with clean flags (crew_alerting 9.2 option B, FHA GW-4). fix-gateway. | M |
+| IFLAG4 | The bus half: a "never written" signal a display can see, as a roadmap 9.1 record (drafted, not built). Covers a never-written `tol` 0 key (a healthy-looking 0) and the blank-at-boot strips (`ap_annunciator`, `annunciator`). | S |
+| IFLAG5 | A missing FIX key loses the whole screen for 21 types: 18 by render (every dial, tape and generic gauge, `value_text`, the airspeed box, the HSI, TC, AI and heading display), and `button`, `listbox` and `virtual_vfr` by the code. The graceful-init pattern (`wind_display`, `annunciator`) draws the fail look instead. | M |
+| IFLAG6 | Attitude indicator: a fail already set when the screen is built is never drawn (the healthy attitude shows), and the per-key misses above (sky colour, slip ball). | S |
+| IFLAG7 | One look for old across the primary instruments: the AI, TC, VSI dial and heading tape grey on old, the heading display and airspeed box blank, where the tapes remove the value. The specs (AI-FAIL-001, TC-ANN-001, HDG-ANN-001) and the FHA reference disagree, so this is Bill's ruling. | M |
+| IFLAG8 | Navigation text ignores quality flags: `flight_plan` never reads the engine outputs' flags; `nav_status` ignores FPLSTATE bad/fail and the idents' flags; the ND overlay's WPETE old and WPNAME/FPLPHASE/GSV. | M |
+| IFLAG9 | HSI: COURSE old ignored and not repainted, `setGsiFail` not repainted, a missing HEADBUG draws a live bug at 000. | S |
+| IFLAG10 | `button` ignores old and fail on its key; `listbox` keeps sorting by a flagged position; `weather_page` finds the nearest station from a bad position. | S |

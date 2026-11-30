@@ -15,14 +15,12 @@
 #  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
 """The control-bindings read side (docs/control_bindings.md, Phase 1), proven on
-the moving map: a control writes a FIX key, the widget derives the setting. The
-range case uses the real ``changeValueWrap`` the button's "change value wrap"
-action calls, so this is the end-to-end "cycle the map range with a button" path
-minus the button widget itself."""
+the moving map: a control writes a FIX key, the widget derives the setting.
+MAPRANGE is the range in NM (MAPNM1, AER-6954): the map publishes its range
+there and lands a write from outside on its nearest rung."""
 
 import pytest
 
-import pyefis.hmi.functions as functions
 from pyefis.instruments.map import MovingMap
 
 
@@ -37,9 +35,8 @@ def _define(fix, key, dtype, mn, mx, value):
 
 @pytest.fixture
 def bound_map(fix, qtbot):
-    # range_ladder has 7 steps, so the index key spans 0..7 (max = len): the
-    # changeValueWrap span (max-min) is then 7 and wrap cycles all 7 indices.
-    _define(fix, "MAPRANGE", "int", 0, 7, 0)
+    # fix-gateway database/custom.yaml: MAPRANGE, NM, float.
+    _define(fix, "MAPRANGE", "float", 0.0, 5000.0, 10.0)
     _define(fix, "MAPORIENT", "int", 0, 2, 0)
     fix.db.define_item("MAPTERRAIN", "MAPTERRAIN", "bool",
                        None, None, "", 50000, "")
@@ -57,33 +54,44 @@ def bound_map(fix, qtbot):
 
 
 def test_seed_writes_config_default_to_key(bound_map):
-    """Phase 1 startup policy: the config default seeds the key. range_nm=10 is
-    ladder index 2, so the key reads 2 and the setting stays 10."""
+    """Phase 1 startup policy: the config default seeds the key, in NM."""
     m, fix = bound_map
-    assert fix.db.get_item("MAPRANGE").value == 2
+    assert fix.db.get_item("MAPRANGE").value == 10.0
     assert m.range_nm == 10.0
 
 
-def test_range_follows_key_and_clamps(bound_map):
+@pytest.mark.parametrize("nm, rung", [
+    (2.0, 2), (40.0, 40), (35.0, 40), (99.0, 80),
+    (1000.0, 160),     # past the ladder -> the last rung
+    (0.0, 2),          # short of it -> the first
+])
+def test_a_write_from_outside_lands_on_the_nearest_rung(bound_map, nm, rung):
     m, fix = bound_map
-    fix.db.set_value("MAPRANGE", 0)
-    assert m.range_nm == 2
-    fix.db.set_value("MAPRANGE", 4)
-    assert m.range_nm == 40
-    fix.db.set_value("MAPRANGE", 99)   # out of range -> clamp to last step
-    assert m.range_nm == 160
+    fix.db.set_value("MAPRANGE", nm)
+    assert m.range_nm == rung
 
 
-def test_change_value_wrap_cycles_all_steps(bound_map):
-    """The button's 'change value wrap' verb -> functions.changeValueWrap. It must
-    step the range through every ladder entry and wrap 160 -> 2."""
+def test_the_map_publishes_a_free_range_and_keeps_it(bound_map):
+    # A knob or pinch zoom between rungs: the key carries it, and the
+    # write coming back does not snap the map.
     m, fix = bound_map
-    fix.db.set_value("MAPRANGE", 0)
+    m.range_nm = 13.0
+    assert fix.db.get_item("MAPRANGE").value == 13.0
+    fix.db.set_value("MAPRANGE", 13.0)
+    assert m.range_nm == 13.0
+
+
+def test_a_step_walks_every_rung_and_stops_at_the_ends(bound_map):
+    m, fix = bound_map
+    fix.db.set_value("MAPRANGE", 2.0)
     seen = []
     for _ in range(8):
         seen.append(m.range_nm)
-        functions.changeValueWrap("MAPRANGE,1")
-    assert seen == [2, 5, 10, 20, 40, 80, 160, 2]
+        assert m.edit_step_key("MAPRANGE", 1)
+    assert seen == [2, 5, 10, 20, 40, 80, 160, 160]
+    assert fix.db.get_item("MAPRANGE").value == 160.0
+    m.edit_step_key("MAPRANGE", -9)
+    assert m.range_nm == 2
 
 
 def test_orientation_enum_binding(bound_map):
