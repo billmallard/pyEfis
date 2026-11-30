@@ -91,11 +91,12 @@ OBS_CENTRE_KEY = "GPSBRG"
 #: fails when a value in the gateway's range is in neither table.
 NAVSRC_NAV_SLOTS = {0: 1, 1: 2}
 NAVSRC_GPS_LABELS = {2: "GPS", 3: "GPS2"}
-#: BRG1SRC / BRG2SRC values (same database, range 0..3) as the bearing-source
-#: annunciation names; the two selectors share NAVSRC's numbering. Only VOR1
-#: and VOR2 are drawn as needles on this display (HSIBRG4), but every value in
-#: range has a name (ENUM2).
-BRGSRC_LABELS = {0: "VOR1", 1: "VOR2", 2: "GPS", 3: "GPS2"}
+#: BRG1SRC / BRG2SRC values (same database, range 0..4) as the bearing-source
+#: annunciation names; the two selectors share NAVSRC's numbering for 0..3,
+#: and 4 is ADF1 (roadmap 9.1's ADF block). Only VOR1 and VOR2 are drawn as
+#: needles on this display (HSIBRG4; ADF on a pointer is ADF2), but every
+#: value in range has a name (ENUM2).
+BRGSRC_LABELS = {0: "VOR1", 1: "VOR2", 2: "GPS", 3: "GPS2", 4: "ADF1"}
 
 
 class HSI(QGraphicsView):
