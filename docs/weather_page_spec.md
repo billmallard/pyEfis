@@ -39,7 +39,9 @@ gateway's word for its age.
 - **Body:** the section's products, newest first as the gateway orders them. Each is a
   heading line, `KIND  time  state`, then its text as sent. `UP` and `DN` (and the
   wheel) scroll by product.
-- **Footer:** `FIS-B` while replies arrive, or the annunciation (`NO FIS-B`).
+- **Footer:** `FIS-B` while the gateway says FIS-B is received; `NO FIS-B: last uplink
+  DDHHMMZ` when it says it is not; `FIS-B reception: not available` from a gateway that
+  does not report reception; or the annunciation when there is no reply (`NO FIS-B`).
 - `ENTER` replaces the body with a keypad (A-Z, 0-9, `BKSP`, `CLR`, `CANCEL`, `ENT`).
 
 The page refreshes every `refresh_s` and at once when the station changes. Requests run
@@ -54,6 +56,8 @@ weather, and the page writes no FIX key.
 | Input | Source | Use |
 |---|---|---|
 | Products, their times and states, the gateway clock | `@xweather` JSON reply | Everything in the body |
+| `fisb.receiving`, `fisb.last_uplink` | `@xweather` JSON reply (fix-gateway #339) | `NO FIS-B` and the last uplink time; the gateway decides "receiving" (30 s with no uplink) |
+| `area` | `@xweather` JSON reply (fix-gateway #339) | AIRMET, SIGMET, CWA and TFR products, every one held, not filtered by location |
 | `LAT`, `LONG` | FIX | `NRST`: the reference position; none when either is old or failed |
 | The route (`FPL*` slot keys) | FIX, through `flightplan.fixbridge.FixBridge.read_plan()` | `DEST` |
 | Airports | `nasr_db_path` (`flightplan.waypoints.WaypointIndex`) | `NRST` |
@@ -76,8 +80,8 @@ reply (WX-PAGE-014), which is the display's own link state, not a product's age.
 | **WX-PAGE-007** | The station is the nearest airport to `LAT`/`LONG` (`NRST`), the active flight plan's destination airport (`DEST`: the last airport among its plain waypoints, never the departure fix), or a typed identifier (`ENTER`). With no valid position, no plan or no destination airport, the page says which, and asks for nothing. The station is always shown. | CAP-402 §4.1 | shipped |
 | **WX-PAGE-008** | For a station, the page asks for each form FIS-B files under: an ICAO K or P identifier and its three-letter form (PIREPs and winds aloft use three letters), or a three-letter FAA identifier and its K form. | fix-gateway `doc/plugins/netfix.rst`, FIS-B weather request | shipped |
 | **WX-PAGE-009** | When no form gets a reply, the page shows `NO FIS-B` and the reason (no receiver running, a gateway too old for the request, no answer, an unreadable answer), and no product from an earlier reply. An empty reply is not a failure: the section says none was received for the station. | CAP-402 §9 ("A lost receiver shows no FIS-B"); AIM 7-1-9 e.3 (PDF p.541, "indications of system failure") | shipped |
-| **WX-PAGE-010** | A receiver that has stopped receiving shows `NO FIS-B` and the time of the last uplink. | CAP-402 §9 | gap: the gateway reports no uplink time or reception state; xfail `test_lost_receiver_shows_the_last_uplink` |
-| **WX-PAGE-011** | AIRMET, SIGMET, CWA and TFRs carry no station in FIS-B, so a station request never returns them. Their sections say so, and never say none were received. | fix-gateway `doc/plugins/netfix.rst`; AC 23.1311-1C §18.1 (PDF p.45) | shipped (the note). Listing them is a gap: the gateway does not send them; xfail `test_area_advisories_are_listed` |
+| **WX-PAGE-010** | When the gateway says FIS-B is not being received (`fisb.receiving` false), the page shows `NO FIS-B` and the time of the last uplink, in the body and the footer, and the stored products stay listed with their own states. The page takes reception from that flag alone. A gateway that sends no `fisb` gets `FIS-B reception: not available`, never `NO FIS-B`. | CAP-402 §9; fix-gateway `doc/plugins/netfix.rst` (AER-6962 addition) | shipped |
+| **WX-PAGE-011** | AIRMET, SIGMET, CWA and TFRs carry no station in FIS-B. The gateway lists every one it holds in the reply's `area`; the page lists them under AIR/SIG and NOTAM with the note that they are all received and not filtered by location. From a gateway that sends no `area`, those sections say they are not available, and never say none were received. | fix-gateway `doc/plugins/netfix.rst`; AC 23.1311-1C §18.1 (PDF p.45) | shipped |
 | **WX-PAGE-012** | Requests run off the GUI thread, and the page writes no FIX key. Weather that is missing or old is annunciated on this page only: it hides no other data and locks out no function. | CAP-402 §9, "Annunciate, never restrict" | shipped |
 | **WX-PAGE-013** | Nothing on the page says or implies that it is certified, approved or compliant. | CAP-402 §8; FAA-H-8083-25C p.13-23 (PDF p.333, "for information only") | shipped |
 | **WX-PAGE-014** | With no reply for three refresh periods, every product is drawn old, the page says `NOT UPDATED` with the last reply's gateway time, and `as of` is drawn old. | AC 23.1311-1C §18.1 (PDF p.45) | shipped |
@@ -99,8 +103,8 @@ recording, 963 uplinks, 2020-10-30). `data/make_goldens.py` regenerates them.
 | WX-PAGE-007 | `test_destination_is_the_last_airport_never_the_departure`, `test_nearest_is_the_nearest_airport_to_the_position`, `test_nearest_with_no_valid_position_asks_nothing`, `test_destination_comes_from_the_plan_on_the_bus`, `test_typed_station_from_the_keypad`, `test_a_tap_on_dest_selects_the_destination` |
 | WX-PAGE-008 | `test_station_forms`, `test_three_letter_form_brings_the_pireps_and_winds`, `test_goldens_through_the_real_client` |
 | WX-PAGE-009 | `test_a_failed_refresh_lists_nothing`, `test_one_form_answering_is_enough`, `test_an_empty_reply_is_not_a_failure`, `test_no_fisb_replaces_every_product` |
-| WX-PAGE-010 | `test_lost_receiver_shows_the_last_uplink` (xfail, strict) |
-| WX-PAGE-011 | `test_stationless_kinds_never_read_none`; `test_area_advisories_are_listed` (xfail, strict) |
+| WX-PAGE-010 | `test_lost_receiver_shows_the_last_uplink`, `test_a_lost_receiver_hides_no_product`, `test_reception_follows_the_gateway_flag_alone`, `test_an_older_gateway_reports_reception_not_available`, `test_lost_and_area_come_from_the_reply` |
+| WX-PAGE-011 | `test_golden_area_advisories_are_listed`, `test_golden_tfrs_are_listed_with_the_station_notams`, `test_area_advisories_are_listed`, `test_stationless_kinds_from_an_older_gateway_never_read_none`, `test_every_golden_product_is_listed_under_its_kind`, `test_lost_and_area_come_from_the_reply` |
 | WX-PAGE-012 | `test_requests_run_on_the_worker_thread`, `test_the_page_writes_no_fix_key` |
 | WX-PAGE-013 | `test_nothing_on_the_page_claims_certification` |
 | WX-PAGE-014 | `test_a_page_with_no_answer_for_three_periods_is_drawn_old` |
@@ -116,10 +120,9 @@ recording, 963 uplinks, 2020-10-30). `data/make_goldens.py` regenerates them.
 
 ## 7. Open items
 
-1. WX-PAGE-010 and the listing half of WX-PAGE-011 need two additions to the gateway's
-   `@xweather` reply: the last uplink time with a reception state the gateway computes,
-   and the stationless products. They are a netfix format change and the project
-   owner's decision, pending on the board.
+1. The AIR/SIG list is every AIRMET, SIGMET and CWA the receiver holds, not those near
+   the station: the gateway decodes no geometry (fix-gateway `doc/plugins/stratux.md`).
+   In the capture that was 62 AIRMETs. Filtering by location waits on geometry decoding.
 2. `NRST` is the nearest airport, which may not report weather. A nearest reporting
    station needs the gateway's station list (WXD5).
 3. `DEST` cannot name an airport the plan reaches only through an approach procedure

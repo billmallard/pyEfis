@@ -407,13 +407,29 @@ class WeatherPage(QWidget):
             for text_line in (prod.get("text") or "").split("\n"):
                 lines.append((text_line, colour, False))
             lines.append(("", colour, False))
-        note = model.STATIONLESS.get(self._section)
-        # A section the gateway never fills for a station must not read as
-        # "none received" (WX-PAGE-011): it carries its note instead.
-        if not products and self._section != "advisory":
-            lines.append(("No %s received for %s" % (title, state.station), LIVE_COLOR, False))
-        if note and self._scroll >= max(len(products) - 1, 0):
-            lines.append((note, ALERT_COLOR, False))
+        if state.has_area:
+            # The gateway lists every stationless product it holds, for any
+            # station, unfiltered by location: say so above them (WX-PAGE-011).
+            note = model.AREA_NOTE.get(self._section)
+            if note and self._scroll == 0:
+                lines.insert(0, (note, ALERT_COLOR, False))
+            if not products:
+                lines.append(("No %s received" % title if note else
+                              "No %s received for %s" % (title, state.station),
+                              LIVE_COLOR, False))
+        else:
+            # An older gateway sends no stationless products, so those
+            # sections are not available, never "none received".
+            note = model.STATIONLESS.get(self._section)
+            if not products and self._section != "advisory":
+                lines.append(("No %s received for %s" % (title, state.station),
+                              LIVE_COLOR, False))
+            if note and self._scroll >= max(len(products) - 1, 0):
+                lines.append((note, ALERT_COLOR, False))
+        if state.lost:
+            # Annunciate, never restrict: the stored products stay listed,
+            # each with its own age (WX-PAGE-010).
+            lines.insert(0, (lost_text(state), ALERT_COLOR, True))
         if stale:
             lines.insert(0, ("NOT UPDATED: last answer %s" % model._ddhhmm(state.gateway_now),
                              ALERT_COLOR, True))
@@ -443,10 +459,15 @@ class WeatherPage(QWidget):
             text, colour = "", LIVE_COLOR
         elif self._stale(self._view):
             text, colour = "NOT UPDATED", ALERT_COLOR
-        elif state.ok:
-            text, colour = "FIS-B", LIVE_COLOR
-        else:
+        elif not state.ok:
             text, colour = model.status_text(state.status)[0], ALERT_COLOR
+        elif state.lost:
+            text, colour = lost_text(state), ALERT_COLOR
+        elif state.fisb is None:
+            # An older gateway: reception is not reported (WX-PAGE-010).
+            text, colour = "FIS-B reception: not available", LIVE_COLOR
+        else:
+            text, colour = "FIS-B", LIVE_COLOR
         p.setPen(colour)
         p.setFont(self._font(px, bold=True))
         p.drawText(rect.adjusted(6, 0, 0, 0),
@@ -484,6 +505,15 @@ class WeatherPage(QWidget):
     def _entry_cancel(self):
         self._entry = None
         self.update()
+
+
+def lost_text(state):
+    """The lost-receiver annunciation, with the gateway's last uplink time
+    (WX-PAGE-010)."""
+    last = (state.fisb or {}).get("last_uplink")
+    if not last:
+        return "NO FIS-B: no uplink since the gateway started"
+    return "NO FIS-B: last uplink %s" % model._ddhhmm(last)
 
 
 def _valid_position():

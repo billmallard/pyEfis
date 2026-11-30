@@ -33,13 +33,18 @@ SECTIONS = (
 )
 SECTION_KEYS = tuple(s[0] for s in SECTIONS)
 
-# Kinds the gateway stores with no station (FIS-B gives them none), so a
-# station request never returns them (fix-gateway doc/plugins/netfix.rst).
-# Their sections say so instead of reading "none".  WX-PAGE-011.
+# Kinds FIS-B sends with no station.  A gateway since AER-6962 lists every
+# one it holds in the reply's ``area``, the same whatever station was asked
+# for and not filtered by location (no geometry is decoded); an older
+# gateway sends no ``area``, and then their sections say so instead of
+# reading "none".  WX-PAGE-011.
 STATIONLESS = {
-    "notam": "TFRs have no station in FIS-B; none are listed here",
-    "advisory": "AIRMET, SIGMET and CWA have no station in FIS-B; "
-                "the gateway does not send them on this page",
+    "notam": "TFRs: not available from this gateway",
+    "advisory": "AIRMET, SIGMET and CWA: not available from this gateway",
+}
+AREA_NOTE = {
+    "notam": "TFRs: all received, not filtered by location",
+    "advisory": "All received, not filtered by location",
 }
 
 CURRENT, FUTURE, OLD = "current", "future", "old"
@@ -133,6 +138,18 @@ class PageState:
     gateway_now: str = ""
     sections: dict = field(default_factory=lambda: {k: [] for k in SECTION_KEYS})
     detail: str = ""
+    # The reply's ``fisb`` object (``last_uplink``, ``receiving``), or None
+    # from a gateway that does not send it: then reception is not available,
+    # never "not receiving" (WX-PAGE-010).
+    fisb: dict | None = None
+    # Whether the reply carried ``area``.  False from an older gateway: the
+    # stationless sections are then not available, not empty (WX-PAGE-011).
+    has_area: bool = False
+
+    @property
+    def lost(self):
+        """The gateway says FIS-B is not being received."""
+        return self.fisb is not None and self.fisb.get("receiving") is False
 
     @property
     def ok(self):
@@ -142,8 +159,9 @@ class PageState:
 def merge(station, results):
     """A PageState from the WeatherResults of one station's forms.
 
-    Products from every form that answered are listed, each once, in the
-    gateway's order within a section.  When no form answered with JSON the
+    Products from every form that answered, and the stationless ``area``
+    products, are listed, each once, in the gateway's order within a
+    section.  ``fisb`` is taken from the newest reply.  When no form answered with JSON the
     state carries the first form's failure and no products: a failed refresh
     never leaves an earlier reply's products on the page (WX-PAGE-009).
     """
@@ -155,10 +173,19 @@ def merge(station, results):
         state.status, state.detail = first.status, first.detail
         return state
     state.status = weather_client.OK
-    state.gateway_now = max((r.reply.get("now") or "") for r in answered)
-    seen = set()
+    newest = max(answered, key=lambda r: r.reply.get("now") or "")
+    state.gateway_now = newest.reply.get("now") or ""
+    fisb = newest.reply.get("fisb")
+    state.fisb = fisb if isinstance(fisb, dict) else None
+    lists = []
     for r in answered:
-        products = r.reply.get("products")
+        lists.append(r.reply.get("products"))
+        area = r.reply.get("area")
+        if isinstance(area, list):
+            state.has_area = True
+            lists.append(area)
+    seen = set()
+    for products in lists:
         if not isinstance(products, list):
             continue
         for p in products:
