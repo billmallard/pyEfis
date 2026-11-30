@@ -272,6 +272,11 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.navaid_db_path = ""               # navaids.sqlite (Phase D)
         self.layer_flight_plan = True          # route/active-leg/direct-to (FP6)
         self.layer_traffic = True              # ADS-B TFC block (P3b, #53)
+        # FIS-B NEXRAD radar (WXD4, #656): off unless a screen turns it on;
+        # nexrad_control puts the pilot's RADAR toggle on the map.
+        self.layer_nexrad = False
+        self.nexrad_control = False
+        self.nexrad_refresh_s = 15.0
         # Control-binding keys (control_bindings.md): when an <x>_key option
         # names a FIX key, a control (button/knob) drives that setting at
         # runtime. Empty = the setting stays a static config option.
@@ -682,6 +687,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         from pyefis.instruments.map.layers import airports  # noqa: F401
         from pyefis.instruments.map.layers import flight_plan  # noqa: F401
         from pyefis.instruments.map.layers import navaids  # noqa: F401
+        from pyefis.instruments.map.layers import nexrad  # noqa: F401
         from pyefis.instruments.map.layers import rivers  # noqa: F401
         from pyefis.instruments.map.layers import roads  # noqa: F401
         from pyefis.instruments.map.layers import terrain  # noqa: F401
@@ -1646,6 +1652,11 @@ class MovingMap(LiveBindingMixin, QWidget):
                                        bounds=QRectF(self.rect()))
 
         self._paint_zoom_rail(p)
+
+        # Screen-space parts a layer draws over the map every frame, enabled
+        # or not (the radar legend and its toggle, WXD4).
+        for layer in self._layers:
+            layer.paint_overlay(p, x, self._ui_targets)
 
         # Revert indicator (decision A): while the view is manually offset a
         # small top-RIGHT chip (distinct from the top-left range chip) signals
