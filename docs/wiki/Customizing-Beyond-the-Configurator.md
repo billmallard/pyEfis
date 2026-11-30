@@ -208,7 +208,42 @@ cylinder rows this way.
 - `gap` spaces the instruments **within** a group, as a percent of one
   instrument's cell. The space **between** groups is fixed.
 - The group `name` is a label for you; pyEFIS does not use it.
-- A child hidden with `options: {disabled: ...}` keeps its slot.
+- A child hidden with `options: {disabled: ...}` keeps its slot, except in a
+  `cylinders:` group past its `cap`, where it simply drops out of the
+  hottest-cylinder choice.
+
+A group can carry a `cylinders:` block instead of an `instruments:` list. pyEFIS
+then builds one bar per cylinder the FIX database defines, counting
+`CHT11`, `CHT12`, ... until one is missing (up to 28). The stock
+`includes/bars/vertical/cylinders_CHT.yaml` and `cylinders_EGT.yaml` are built
+this way:
+
+```yaml
+groups:
+  - name: CHT
+    cylinders:
+      dbkey: CHT1{c}                    # {c} is the cylinder number
+      preferences: [BAR15, BAR16, BAR17, BAR18]   # cylinder n uses the n-th
+      template: BAR15                   # past the list: this, with its own key
+      disabled: CYLINDER_{c}            # used only where the flag exists
+      cap: 6
+      summary: {dbkey: CHTMAX1, name: MAX}
+```
+
+| Key | Means |
+|---|---|
+| `dbkey` | The key for cylinder `{c}`; also how the count is found. |
+| `preferences` | Gauge slots for cylinders 1, 2, ... in order. |
+| `template` | The slot a cylinder past the list uses, with its own `dbkey` and a `name` of `{c}`. |
+| `name` | Name of a cylinder past the list (default `{c}`). |
+| `disabled` | A feature flag per cylinder; ignored for a cylinder whose flag is not in `enabled:`. |
+| `cap` | At most this many bars (default 6). Past it the row shows the `cap` hottest cylinders, in cylinder order. |
+| `summary` | Options for one more bar after them, shown only past `cap`. |
+| `hysteresis` | How much hotter, in the key's units, a hidden cylinder must be to take a shown one's place (default 5). |
+
+A cylinder whose key is failed, bad or old counts as hotter than any good
+one, so a lost probe stays in view. If the database defines none of the keys,
+one bar is built per `preferences` entry.
 
 ## Preferences
 
@@ -294,8 +329,9 @@ enabled:
 
 The stock engine screens draw one CHT and one EGT bar per cylinder that
 fix-gateway defines (the `c` variable in its `database/variables.yaml`,
-shipped as 6). Past six cylinders they show the six hottest, plus CHT MAX and
-EGT SPAN. So for a two-cylinder engine set `c: 2` there; the `CYLINDER_n`
+shipped as 6). Past six cylinders each row shows its six hottest cylinders, in
+cylinder order, plus one more bar: `MAX` (`CHTMAX1`) on the CHT row and `SPAN`
+(`EGTSPAN1`) on the EGT row. So for a two-cylinder engine set `c: 2` there; the `CYLINDER_n`
 flags only hide one of cylinders 1 to 4.
 
 ### Units: `units`
@@ -553,7 +589,7 @@ handled specially:
 - any option whose name contains `dbkey` binds the instrument to that key;
 - `encoder_order` puts it in the knob's order;
 - `egt_mode_switching: true` on a vertical bar connects the EGT buttons;
-- `temperature`, `pressure` and `altitude: true` turn on unit switching, on
+- `temperature`, `temperature_difference`, `pressure` and `altitude: true` turn on unit switching, on
   the types whose [reference](Widget-Reference) tables list them;
 - `font_percent` as a whole number is read as a percent.
 

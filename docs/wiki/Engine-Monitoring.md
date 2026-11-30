@@ -3,7 +3,9 @@
 Engine readings are drawn by four gauge instruments: vertical bars, horizontal
 bars, arcs and plain numbers. On the bench panel the **Engine** tab holds a
 row of four CHT bars over a row of four EGT bars. The stock EMS screens use
-the same gauges. The instrument types are `vertical_bar_gauge`,
+the same gauges, with one CHT and one EGT bar per cylinder; past six cylinders
+each row shows the six hottest and a MAX or SPAN bar, and a bar can change place
+as cylinders heat ([Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#ganged-instruments)). The instrument types are `vertical_bar_gauge`,
 `horizontal_bar_gauge`, `arc_gauge` and `numeric_display`.
 
 ![The bench's Engine tab: four CHT bars over four EGT bars, numbered 1 to 4. The bench sends no engine data, so every reading is 0.0 °C, below its low alarm, and the bars are drawn in their dimmed, stale-data colours](../images/engine/bench_engine_tab_no_data.png)

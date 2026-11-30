@@ -162,8 +162,8 @@ gauge slots (`ARC1`, `BAR15`; see
 | `MAP1` | Manifold pressure |
 | `OILP1` / `OILT1` | Oil pressure / temperature |
 | `H2OT1` | Coolant temperature |
-| `EGT11` to `EGT14` | Exhaust gas temperature per cylinder; `EGTMAX1` is the hottest |
-| `CHT11` to `CHT14` | Cylinder head temperature per cylinder; `CHTMAX1` is the hottest |
+| `EGT11` to `EGT1c` | Exhaust gas temperature per cylinder, one per cylinder in fix-gateway's `c` (shipped as 6); `EGTMAX1` is the hottest, `EGTSPAN1` the spread |
+| `CHT11` to `CHT1c` | Cylinder head temperature per cylinder (same count); `CHTMAX1` is the hottest |
 | `FUELP1` / `FUELF1` | Fuel pressure / flow |
 | `FUELQT`, `FUELQ1` to `FUELQ3` | Fuel quantity, total and per tank |
 | `VOLT` / `CURRNT` | Bus voltage / current |
