@@ -42,6 +42,8 @@ def golden(name):
 def answer(files):
     def request(station):
         v = files.get(station, "ksba_end.json")
+        if isinstance(v, dict):
+            return weather_client.WeatherResult(weather_client.OK, station, reply=v)
         if v.endswith(".json"):
             return weather_client.WeatherResult(weather_client.OK, station, reply=golden(v))
         return weather_client.WeatherResult(v, station)
@@ -49,6 +51,17 @@ def answer(files):
 
 
 CVG = {"KCVG": "kcvg_end.json", "CVG": "cvg_end.json"}
+
+
+def older_gateway(name):
+    # The reply as a fix-gateway from before the fisb and area fields sends it.
+    reply = golden(name)
+    reply.pop("fisb", None)
+    reply.pop("area", None)
+    return reply
+
+
+OLD = {"KCVG": older_gateway("kcvg_end.json"), "CVG": older_gateway("cvg_end.json")}
 FRAMES = [
     ("1_metar_current", CVG, "metar", None),
     ("2_metar_old_plus80min", dict(CVG, KCVG="kcvg_plus80.json"), "metar", None),
@@ -59,6 +72,10 @@ FRAMES = [
     ("7_no_fisb_no_store", {"KCVG": weather_client.NO_STORE, "CVG": weather_client.NO_STORE}, "metar", None),
     ("8_not_updated_stale", CVG, "metar", "stale"),
     ("9_keypad", CVG, "metar", "keypad"),
+    ("10_lost_receiver_plus80min", dict(CVG, KCVG="kcvg_plus80.json"), "metar", None),
+    ("11_tfrs_with_station_notams", CVG, "notam", None),
+    ("12_older_gateway_airsig", OLD, "advisory", None),
+    ("13_older_gateway_footer", OLD, "metar", None),
 ]
 
 

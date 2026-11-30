@@ -32,14 +32,18 @@ def cvg_state(kcvg="kcvg_end.json", cvg="cvg_end.json"):
 
 
 def test_every_golden_product_is_listed_under_its_kind():
-    """WX-PAGE-001: KCVG and CVG from the capture list by kind, and no
-    product is dropped."""
+    """WX-PAGE-001, WX-PAGE-011: KCVG and CVG from the capture list by kind,
+    with the stationless area products, and no product is dropped."""
     state = cvg_state()
     counts = {k: len(v) for k, v in state.sections.items()}
-    assert counts == {"metar": 1, "taf": 1, "pirep": 2, "winds": 2, "notam": 36,
-                      "advisory": 0, "other": 0}
-    total = len(golden("kcvg_end.json")["products"]) + len(golden("cvg_end.json")["products"])
+    assert counts == {"metar": 1, "taf": 1, "pirep": 2, "winds": 2, "notam": 40,
+                      "advisory": 62, "other": 0}
+    # Each form's reply carries the same area list; it is listed once.
+    total = (len(golden("kcvg_end.json")["products"]) + len(golden("cvg_end.json")["products"])
+             + len(golden("kcvg_end.json")["area"]))
     assert sum(counts.values()) == total
+    assert state.has_area and state.fisb == {"last_uplink": "2020-10-30T09:00:17Z",
+                                             "receiving": True}
 
 
 @pytest.mark.parametrize("kind,section", [
@@ -142,7 +146,9 @@ def test_one_form_answering_is_enough():
 def test_an_empty_reply_is_not_a_failure():
     """WX-PAGE-009: the store answered and holds nothing for KSBA."""
     state = model.merge("KSBA", [ok("KSBA", golden("ksba_end.json"))])
-    assert state.ok and all(not v for v in state.sections.values())
+    assert state.ok
+    assert all(not v for k, v in state.sections.items() if k not in ("advisory", "notam"))
+    assert len(state.sections["notam"]) == 4  # the capture's TFRs, from area
     assert state.gateway_now == "2020-10-30T09:00:17Z"
 
 
@@ -165,3 +171,17 @@ def test_destination_is_the_last_airport_never_the_departure(fixes, dest):
     never offered as the destination."""
     assert model.destination(_plan(*fixes)) == dest
     assert model.destination(None) is None
+
+
+def test_lost_and_area_come_from_the_reply():
+    """WX-PAGE-010, WX-PAGE-011: "lost" is the gateway's fisb.receiving false;
+    a reply without fisb or area is not lost and has no area."""
+    later = cvg_state(kcvg="kcvg_plus80.json")
+    assert later.lost and later.fisb["last_uplink"] == "2020-10-30T09:00:17Z"
+    assert not cvg_state().lost
+    old = golden("kcvg_end.json")
+    old.pop("fisb")
+    old.pop("area")
+    state = model.merge("KCVG", [ok("KCVG", old)])
+    assert state.fisb is None and not state.lost and not state.has_area
+    assert not state.sections["advisory"]

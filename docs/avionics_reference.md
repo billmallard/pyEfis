@@ -901,7 +901,12 @@ corpus copy.
   of, or misleading information from, the display" (**§10.3, p.30**). The hazard rows are
   WX-1 and WX-2 (`docs/safety/fha_avionics_stack.md`).
 - A section that cannot be filled must not read as empty: AIRMET, SIGMET, CWA and TFRs
-  carry no station in FIS-B, so a station page says so (WX-PAGE-011).
+  carry no station in FIS-B. The gateway lists them apart from the station's products,
+  unfiltered by location, and the page says so; from a gateway that does not send them,
+  the page says they are not available (WX-PAGE-011).
+- A lost receiver is an "indication of system failure" (AIM 7-1-9 e.3, above): the page
+  shows `NO FIS-B` and the last uplink time when the gateway says FIS-B is not received
+  (WX-PAGE-010).
 
 ### 15.3 Corpus silent, or outside it
 

@@ -12,7 +12,8 @@ Run from a fix-gateway checkout:
     python <pyEfis>/tests/instruments/weather/data/make_goldens.py \
         <fix-gateway checkout> <pyEfis>/tests/instruments/weather/data
 
-Generated at fix-gateway dev 42a971990b88fa69a74f2b9f886c94aecbbd6c8f.
+Generated at fix-gateway dev 643591a8ff23123a7a0c9dd42293e50d59e963fc, which
+adds the ``fisb`` and ``area`` fields (fix-gateway #339).
 """
 
 import gzip
@@ -30,7 +31,8 @@ GOLDENS = [
     # CVG: two PIREPs (one current, one already old) and two winds aloft
     # forecasts (one current, one future).
     ("cvg_end.json", "CVG", 0),
-    # 80 minutes on: the METAR is old (75 min), the rest unchanged.
+    # 80 minutes on: the METAR is old (75 min), and with no uplink for 80
+    # minutes the gateway says fisb.receiving false.
     ("kcvg_plus80.json", "KCVG", 80 * 60),
     # A station the store holds nothing for.
     ("ksba_end.json", "KSBA", 0),
