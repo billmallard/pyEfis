@@ -71,6 +71,8 @@ def _warn_undeclared_option(inst_type, option):
 
 funcTempF = lambda x: x * (9.0 / 5.0) + 32.0
 funcTempC = lambda x: x
+# A temperature difference (EGT span) scales but does not shift.
+funcTempDiffF = lambda x: x * (9.0 / 5.0)
 
 funcPressHpa = lambda x: x * 33.863889532610884
 funcPressInHg = lambda x: x
@@ -85,6 +87,8 @@ funcAltitudeFeet = lambda x: x
 UNIT_SWITCHES = {
     "temperature": ("Temperature", "\N{DEGREE SIGN}F", "\N{DEGREE SIGN}C",
                     funcTempF, funcTempC),
+    "temperature_difference": ("Temperature", "\N{DEGREE SIGN}F",
+                               "\N{DEGREE SIGN}C", funcTempDiffF, funcTempC),
     "pressure": ("Pressure", "inHg", "hPa", funcPressInHg, funcPressHpa),
     "altitude": ("Altitude", "Ft", "M", funcAltitudeFeet,
                  funcAltitudeMeters),

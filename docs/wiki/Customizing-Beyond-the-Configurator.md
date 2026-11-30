@@ -289,8 +289,14 @@ A flag that is not in `enabled:` stops the screen loading.
 ```yaml
 enabled:
   CYLINDER_3: false
-  CYLINDER_4: false      # a two-cylinder engine
+  CYLINDER_4: false      # hide cylinders 3 and 4
 ```
+
+The stock engine screens draw one CHT and one EGT bar per cylinder that
+fix-gateway defines (the `c` variable in its `database/variables.yaml`,
+shipped as 6). Past six cylinders they show the six hottest, plus CHT MAX and
+EGT SPAN. So for a two-cylinder engine set `c: 2` there; the `CYLINDER_n`
+flags only hide one of cylinders 1 to 4.
 
 ### Units: `units`
 

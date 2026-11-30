@@ -27,6 +27,7 @@ references resolved the way ``screenbuilder`` resolves them:
 4. Every stock fuel-quantity bar, on a screen or in an include, is labelled
    "Tank N" for its ``FUELQN`` ("Total" for ``FUELQT``).
 """
+import copy
 import glob
 import os
 import re
@@ -35,12 +36,18 @@ import pytest
 import yaml
 
 from pyefis.screens import screenbuilder_config
+from pyefis.screens import screenbuilder_cylinders
 
 
 CONFIG_DIR = os.path.normpath(os.path.join(
     os.path.dirname(__file__), "..", "..", "src", "pyefis", "config"))
 
 FUEL_TANK_KEY = re.compile(r"^FUELQ(\d+)$")
+
+# Cylinder groups (``cylinders:``) are checked at a count past the six-bar
+# cap, so the per-cylinder blocks, the template and the summary bar are all
+# generated (CYL2, #635).
+CYLINDERS = 9
 
 
 def _preferences():
@@ -55,6 +62,7 @@ def _resolve_bar(entry, common, prefs):
     options = dict(common or {}) | dict(entry.get("options") or {})
     if "preferences" in entry:
         options |= prefs["gauges"].get(entry["preferences"], {})
+    options |= entry.get("cylinder") or {}
     return options.get("name"), options.get("dbkey")
 
 
@@ -71,6 +79,8 @@ def _gauge_blocks(instruments, prefs, depth=0):
             yield from _gauge_blocks(included.get("instruments"), prefs,
                                      depth + 1)
         elif "ganged" in inst["type"]:
+            inst = screenbuilder_cylinders.expand_ganged(
+                copy.deepcopy(inst), lambda _key: CYLINDERS, prefs)
             bars = []
             for group in inst.get("groups", []):
                 for entry in group.get("instruments", []):

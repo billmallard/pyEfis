@@ -1,0 +1,20 @@
+# One CHT bar per cylinder, sized to the FIX database's CHT1c keys
+# (fix-gateway's `c`). Past six cylinders: the six hottest, plus CHT MAX.
+# See screenbuilder_cylinders (CYL2, #635).
+instruments:
+  - type: ganged_vertical_bar_gauge
+    gang_type: horizontal
+    ratio: 0.2
+    groups:
+      - name: CHT
+        gap: 0
+        cylinders:
+          dbkey: CHT1{c}
+          preferences: [BAR15, BAR16, BAR17, BAR18]
+          template: BAR15
+          disabled: CYLINDER_{c}
+          cap: 6
+          summary:
+            dbkey: CHTMAX1
+            name: MAX
+            highlight_key: null
