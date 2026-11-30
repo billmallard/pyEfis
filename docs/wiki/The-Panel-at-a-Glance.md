@@ -193,8 +193,9 @@ Every value carries fix-gateway's quality flags, and each instrument shows them.
 | An amber **SVS HGT** | The GPS altitude put the synthetic-vision view more than 30 ft under the terrain or runway drawn there; the view is lifted above it. See [Attitude and Synthetic Vision](Attitude-and-Synthetic-Vision#when-data-is-missing). |
 | A red value on a gauge | That item is annunciating. See [Engine Monitoring](Engine-Monitoring). |
 | An amber **LINK MON OFF** box at the top centre of every screen | The FIX link watchdog is not running, so pyEFIS would not flag the values if fix-gateway stopped answering. It stays until pyEFIS restarts with the watchdog running, and touches pass through it. See the [link watchdog](Customizing-Beyond-the-Configurator#the-data). |
+| A white **CAS NOT SHOWN** box at the bottom centre of every screen | fix-gateway is publishing crew alerts but no screen carries a CAS window or marker, so no alert can show. Touches pass through it. See [System & Containers](Widgets-System#cas_window). |
 
-Apart from **LINK MON OFF**, these come from the data, not from the display:
+Apart from **LINK MON OFF** and **CAS NOT SHOWN**, these come from the data, not from the display:
 check the sensor or its fix-gateway plugin. If every value fails at once, pyEFIS has heard nothing from
 fix-gateway for 2 s (the default); see the
 [link watchdog](Customizing-Beyond-the-Configurator#the-data).

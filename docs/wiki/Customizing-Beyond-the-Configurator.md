@@ -368,7 +368,7 @@ A colour option takes a Qt colour name (`green`, `darkRed`), `#rrggbb`,
 | `nav.course`, `nav.reference`, `nav.ownship` | Active course and track; bugs and selected values; own-ship symbol. |
 | `map.road`, `map.water`, `map.terrain` | Map layers. |
 
-`line.major`, `line.minor`, `line.fine`, `state.warning` and `map.terrain` have
+`line.major`, `line.minor`, `line.fine` and `map.terrain` have
 no value yet; an option naming one is dropped with a warning and the instrument
 keeps its default.
 
@@ -460,7 +460,9 @@ or a speaker. There are three tones:
 - **Caution**: a two-note chime every 5 seconds until acknowledged.
 
 Advisories have no tone. One tone plays at a time: a warning cuts a caution
-off, and a caution waits for every warning to be acknowledged. Acknowledging
+off, and a caution waits for every warning to be acknowledged. The disconnect
+tone counts as a warning: with both active, the disconnect and warning tones
+take turns, the disconnect first. Acknowledging
 on any display silences every display, because the tones follow the alert
 state fix-gateway publishes (`CASTOP`, `APDISC`). The display's own alerts,
 `GATEWAY LINK LOST` and `CAS FAIL`, sound from the display itself.

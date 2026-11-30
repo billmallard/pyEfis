@@ -136,7 +136,7 @@ reads its state and sends it requests.
 | `APLATARM`, `APVERTARM` | The armed lateral and vertical modes, a comma list (`GS,ALT`) | `autopilot_panel`, `ap_annunciator` | the autopilot |
 | `APALTCAP` | Capturing the selected altitude | `autopilot_panel`, `ap_annunciator`, the altitude tape (ALTSEL box border) | the autopilot |
 | `APALTREF` | The altitude ALT hold is holding | `ap_annunciator` | the autopilot |
-| `APDISC` | Disconnect alert, held by the autopilot until acknowledged | `ap_annunciator` | the autopilot |
+| `APDISC` | Disconnect alert, held by the autopilot until acknowledged | `ap_annunciator`; the alert tones (the disconnect tone) | the autopilot |
 | `APCAPS` | The modes the autopilot can fly, a comma list | `autopilot_panel` | the autopilot |
 | `APMSG` | The autopilot's message | `autopilot_panel` | the autopilot |
 | `FDPITCH`, `FDROLL` | Flight director commanded pitch and bank | the attitude displays | the autopilot |
@@ -149,6 +149,20 @@ The airspeed tape, the altitude tape and `vsi_pfd` also check that `APENG`,
 `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP` and `APDISC`
 are current before they draw an autopilot cue. `HEADBUG` and `ALTSEL`, which
 the panel also sets, are in the tables above.
+
+## Crew alerting
+
+fix-gateway's `cas` plugin decides every crew alert and publishes the sorted
+list; pyEFIS draws it in `cas_window` and `cas_marker`
+([System & Containers](Widgets-System#cas_window)).
+
+| Key | Meaning | Read by | Written by |
+|---|---|---|---|
+| `CASMSG1` to `CASMSG12` | One alert each, `LEVEL\|ACK\|ID\|TEXT\|DETAIL` (level 3 warning, 2 caution, 1 advisory; ack 0 or 1), or empty | `cas_window`, `cas_marker` | the `cas` plugin |
+| `CASCNT` | Active alerts, including any beyond slot 12 | `cas_window`, `cas_marker` | the `cas` plugin |
+| `CASTOP` | Highest unacknowledged level | `cas_window`, `cas_marker`, the alert tones | the `cas` plugin |
+| `CASSEQ` | Changes on every list change, written after the slots | `cas_window`, `cas_marker` | the `cas` plugin |
+| `CASACK` | The `CASSEQ` a display acknowledged | the `cas` plugin | `cas_window` and the full list, on a touch |
 
 ## Engine
 
