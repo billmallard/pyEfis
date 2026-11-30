@@ -47,6 +47,29 @@ _SETTLE_MS = 150
 HIT_TOL_PX = 12.0
 #: ident and type of a bare map point sent direct-to or inserted (guide 3-46).
 MAPWPT_ID = "MAPWPT"
+
+# ADF3 (CAP-216): the map's TUNE ADF writes the tapped NDB's frequency to the
+# ADF key of roadmap 9.1's ADF block (kHz, 190.0-1799.5, 0.5 kHz steps).
+ADF_FREQ_KEY = "ADF1FREQ"
+ADF_KHZ_MIN = 190.0
+ADF_KHZ_MAX = 1799.5
+ADF_KHZ_STEP = 0.5
+
+
+def adf_khz(freq):
+    """A navaid's frequency (the pack's text, e.g. ``"209"``) as an ADF
+    tuning in kHz, or None when it is missing, not a number, outside
+    190.0-1799.5 kHz, or not on a 0.5 kHz step. Nothing is rounded: a
+    frequency the ADF cannot tune exactly is not offered."""
+    try:
+        khz = float(str(freq).strip())
+    except (TypeError, ValueError):
+        return None
+    if not (ADF_KHZ_MIN <= khz <= ADF_KHZ_MAX):
+        return None
+    if abs(khz / ADF_KHZ_STEP - round(khz / ADF_KHZ_STEP)) > 1e-6:
+        return None
+    return khz
 #: stacked-object chooser shows at most this many rows.
 _CHOOSER_MAX = 6
 #: how long a banner result ("DIRECT TO RZS", a rejection) stays on screen.
@@ -1319,6 +1342,39 @@ class MovingMap(LiveBindingMixin, QWidget):
             hmi.actions.flightplanWptInfo.emit(wp)
         self.clear_pointer()
 
+    def pointer_adf_khz(self):
+        """The ADF frequency the banner's TUNE ADF would set: the tapped
+        NDB's frequency in kHz, or None when the target is not an NDB, the
+        bus has no ``ADF1FREQ`` (ADF1), or the frequency is not one an ADF
+        can tune (:func:`adf_khz`)."""
+        wp = self.pointer_waypoint()
+        if wp is None or wp.type != "ndb":
+            return None
+        khz = adf_khz(wp.freq)
+        if khz is None:
+            return None
+        try:
+            fix.db.get_item(ADF_FREQ_KEY)
+        except KeyError:
+            return None
+        return khz
+
+    def banner_tune_adf(self):
+        """Write the tapped NDB's frequency to ``ADF1FREQ`` (ADF3). The
+        receiver tunes from the bus and echoes its own active frequency
+        back (roadmap 9.1's ADF block), so the toast says what was sent."""
+        if kiosk.locked():
+            return
+        wp = self.pointer_waypoint()
+        khz = self.pointer_adf_khz()
+        if khz is None:
+            return
+        item = fix.db.get_item(ADF_FREQ_KEY)
+        item.value = khz
+        item.output_value()
+        self.clear_pointer()
+        self.show_toast("ADF %s %.1f KHZ" % (wp.id, khz))
+
     def _on_tap(self, x, y):
         """A tap (press/release under ``_TAP_PX`` of travel): a banner,
         chooser or CTR-chip control under the finger runs; otherwise a live
@@ -1945,6 +2001,9 @@ class MovingMap(LiveBindingMixin, QWidget):
                 ("CREATE WPT", self.banner_create_wpt, True, 1.25),
                 ("INFO", self.banner_info, True, 0.85),
                 ("X", self.clear_pointer, True, 0.6))
+        if self.pointer_adf_khz() is not None:
+            # ADF3: an NDB the ADF can tune offers TUNE ADF.
+            keys = keys[:-2] + (("TUNE ADF", self.banner_tune_adf, True, 1.25),) + keys[-2:]
         if kiosk.locked():
             # DEMO4: a demo kiosk keeps the read-only keys only (brief 6.2).
             keys = tuple(k for k in keys if k[0] in ("INFO", "X"))

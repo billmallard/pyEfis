@@ -481,6 +481,13 @@ water), and a navaid's frequency. Soft keys, touch-sized (36-64 px tall):
   (Entry page, User tab) with LAT/LON prefilled from the pointer.
 - **INFO** — opens WPT Info for the object or point on the `flight_plan`
   instrument.
+- **TUNE ADF** (ADF3, CAP-216) — NDB targets only. Writes the NDB's
+  frequency to `ADF1FREQ` (roadmap 9.1's ADF block, kHz) and toasts
+  `ADF <ident> <kHz> KHZ`. The receiver tunes from the bus and echoes its own
+  active frequency, so the toast reports the request. Offered only when the
+  bus has `ADF1FREQ` and the navaid pack's frequency is one an ADF can tune
+  exactly (190.0-1799.5 kHz, a 0.5 kHz step; nothing is rounded), and never
+  under the demo kiosk.
 
 DIRECT TO and INSERT draw disabled when the flight plan keys are not on the
 bus (no gateway `flightplan` plugin); the banner still shows. CREATE WPT
