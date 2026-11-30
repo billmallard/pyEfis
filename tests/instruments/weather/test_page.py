@@ -181,41 +181,108 @@ def test_no_fisb_replaces_every_product(page, monkeypatch, status, why):
     assert texts.count("NO FIS-B") == 2  # the body and the footer
 
 
-def test_stationless_kinds_never_read_none(page, monkeypatch):
-    """WX-PAGE-011: the gateway cannot send AIRMET, SIGMET, CWA or TFRs for a
-    station, so those sections say so; they never say none were received."""
-    log = paint(page, monkeypatch, section="advisory")
+def _old_gateway(name):
+    """A golden as a gateway from before the fisb and area fields sends it."""
+    reply = golden(name)
+    reply.pop("fisb", None)
+    reply.pop("area", None)
+    return reply
+
+
+OLD_GATEWAY = {"KCVG": _old_gateway("kcvg_end.json"), "CVG": _old_gateway("cvg_end.json")}
+
+
+def test_stationless_kinds_from_an_older_gateway_never_read_none(page, monkeypatch):
+    """WX-PAGE-011: a gateway that sends no ``area`` cannot send AIRMET, SIGMET,
+    CWA or TFRs, so those sections say they are not available; they never
+    say none were received."""
+    log = paint(page, monkeypatch, files=OLD_GATEWAY, section="advisory")
     texts = [t for t, _c in log]
     assert not any(t.startswith("No AIRMET") for t in texts)
-    assert any(t.startswith("AIRMET, SIGMET and CWA have no station") for t in texts)
+    assert "AIRMET, SIGMET and CWA: not available from this gateway" in texts
     page.select_section("notam")
     page._scroll = 99
     log = paint(page, None, files=None)
-    assert any(t.startswith("TFRs have no station in FIS-B") for t, _c in log)
+    assert "TFRs: not available from this gateway" in [t for t, _c in log]
 
 
-@pytest.mark.xfail(strict=True, reason="WX-PAGE-011 gap: the gateway sends no "
-                   "stationless products; awaiting the reply addition")
+def test_golden_area_advisories_are_listed(page, monkeypatch):
+    """WX-PAGE-011: the capture's 62 AIRMETs reach the AIR/SIG section from the
+    reply's ``area``, under a note that they are every one received and are
+    not filtered by location; old ones are drawn old."""
+    log = paint(page, monkeypatch, section="advisory")
+    texts = [t for t, _c in log]
+    assert texts.index("All received, not filtered by location") < \
+        next(n for n, t in enumerate(texts) if t.startswith("AIRMET  "))
+    assert "AIR/SIG 62" in texts
+    area = golden("kcvg_end.json")["area"]
+    first = next(p for p in area if p["kind"] == "AIRMET")
+    head = "AIRMET  %s  %s" % (model.time_text(first), first["state"])
+    expect = OLD if model.drawn_old(first["state"]) else LIVE
+    assert colour_of(log, head)[0] == expect
+    assert not any(t.endswith("not available from this gateway") for t in texts)
+
+
+def test_golden_tfrs_are_listed_with_the_station_notams(page, monkeypatch):
+    """WX-PAGE-011: the capture's 4 TFRs from ``area`` join KCVG's 36 NOTAMs,
+    with the note that TFRs are not filtered by location."""
+    log = paint(page, monkeypatch, section="notam")
+    texts = [t for t, _c in log]
+    assert "NOTAM 40" in texts
+    assert texts[texts.index("NOTAM 40") + 2] == "TFRs: all received, not filtered by location"
+
+
 def test_area_advisories_are_listed(page, monkeypatch):
-    """WX-PAGE-011 (gap): AIRMET, SIGMET and CWA the receiver holds are listed."""
+    """WX-PAGE-011: an AIRMET the gateway holds is listed under AIR/SIG, its
+    text as sent."""
     reply = golden("kcvg_end.json")
     reply["area"] = [{"kind": "AIRMET", "station": "", "text": "AIRMET TANGO",
                       "issued": "2020-10-30T08:45:00Z", "valid_from": None,
                       "old_at": "2020-10-30T15:00:00Z", "first_received": None,
                       "last_received": None, "state": "current"}]
-    log = paint(page, monkeypatch, files=dict(GOLDENS, KCVG=reply), section="advisory")
-    assert any(t == "AIRMET TANGO" for t, _c in log)
+    log = paint(page, monkeypatch, files={"KCVG": reply, "CVG": reply}, section="advisory")
+    assert ("AIRMET TANGO", LIVE) in log
 
 
-@pytest.mark.xfail(strict=True, reason="WX-PAGE-010 gap: the gateway reports no "
-                   "uplink time; awaiting the reply addition")
 def test_lost_receiver_shows_the_last_uplink(page, monkeypatch):
-    """WX-PAGE-010 (gap): a lost receiver shows NO FIS-B and its last uplink."""
-    reply = golden("kcvg_end.json")
-    reply["fisb"] = {"receiving": False, "last_uplink": "2020-10-30T09:00:17Z"}
-    log = paint(page, monkeypatch, files=dict(GOLDENS, KCVG=reply))
+    """WX-PAGE-010: 80 minutes after the capture's last uplink the gateway
+    says fisb.receiving false; the page shows NO FIS-B with the last uplink
+    time, in the body and the footer."""
+    log = paint(page, monkeypatch, files=dict(GOLDENS, KCVG="kcvg_plus80.json"))
     texts = [t for t, _c in log]
-    assert any("NO FIS-B" in t and "300900Z" in t for t in texts)
+    assert texts.count("NO FIS-B: last uplink 300900Z") == 2
+    assert colour_of(log, "NO FIS-B: last uplink 300900Z") == [weather.ALERT_COLOR.name()] * 2
+
+
+def test_a_lost_receiver_hides_no_product(page, monkeypatch):
+    """WX-PAGE-010, WX-PAGE-012: annunciate, never restrict: with FIS-B lost
+    the stored products stay listed, each drawn by its own state."""
+    log = paint(page, monkeypatch, files=dict(GOLDENS, KCVG="kcvg_plus80.json"))
+    texts = [t for t, _c in log]
+    assert "METAR 1" in texts and colour_of(log, "METAR  obs 300852Z  old") == [OLD]
+    log = paint(page, None, files=None, section="taf")
+    assert colour_of(log, "TAF.AMD  issued 300857Z  until 311200Z  current") == [LIVE]
+
+
+def test_reception_follows_the_gateway_flag_alone(page, monkeypatch):
+    """WX-PAGE-010: the page takes "lost" from fisb.receiving only. An old
+    last_uplink with receiving true is not lost; a null last_uplink with
+    receiving false is, and says no uplink has arrived."""
+    reply = golden("kcvg_end.json")
+    reply["fisb"] = {"receiving": True, "last_uplink": "2000-01-01T00:00:00Z"}
+    texts = [t for t, _c in paint(page, monkeypatch, files=dict(GOLDENS, KCVG=reply, CVG=reply))]
+    assert "FIS-B" in texts and not any(t.startswith("NO FIS-B") for t in texts)
+    reply["fisb"] = {"receiving": False, "last_uplink": None}
+    texts = [t for t, _c in paint(page, monkeypatch, files=dict(GOLDENS, KCVG=reply, CVG=reply))]
+    assert "NO FIS-B: no uplink since the gateway started" in texts
+
+
+def test_an_older_gateway_reports_reception_not_available(page, monkeypatch):
+    """WX-PAGE-010: with no ``fisb`` field, reception is not available; the
+    page says so and never says NO FIS-B for it."""
+    texts = [t for t, _c in paint(page, monkeypatch, files=OLD_GATEWAY)]
+    assert "FIS-B reception: not available" in texts
+    assert not any(t.startswith("NO FIS-B") for t in texts)
 
 
 def test_requests_run_on_the_worker_thread(page, monkeypatch, qtbot):
@@ -401,5 +468,6 @@ def test_goldens_through_the_real_client(page, monkeypatch):
     finally:
         weather_client.reset()
     assert state.ok
-    assert {k: len(v) for k, v in state.sections.items()}["notam"] == 36
+    assert {k: len(v) for k, v in state.sections.items()}["notam"] == 40
+    assert len(state.sections["advisory"]) == 62 and state.fisb["receiving"] is True
     assert len(state.sections["pirep"]) == 2
