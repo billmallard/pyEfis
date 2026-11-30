@@ -15,7 +15,7 @@ values work is on
 | `IAS` | kt | Indicated airspeed; carries the V-speed aux values | airspeed tape and dial, `airspeed_box` | |
 | `TAS` | kt | True airspeed | the airspeed tape's TAS box, `airspeed_box`, the attitude display (standard-rate marks) | |
 | `GS` | kt | Groundspeed | `airspeed_box`, the HSI (track diamond), the flight path marker | |
-| `ALT` | ft | Indicated altitude | altitude tape and dial, synthetic vision, the moving map | |
+| `ALT` | ft | Indicated altitude | altitude tape and dial | |
 | `VS` | ft/min | Vertical speed | VSI instruments, the flight path marker | |
 | `BARO` | inHg | Altimeter setting, always in inHg on the bus | altitude tape | the altitude tape's box, the baro buttons |
 | `ALTSEL` | ft | Selected altitude | altitude tape, `autopilot_panel` | the altitude tape's box, the autopilot panel's ALT SEL box |
@@ -46,6 +46,7 @@ airspeed bands; see
 | `TRACK` | deg | GPS ground track, true | flight path marker, the moving map | |
 | `TRACKM` | deg | GPS ground track, magnetic | HSI (track diamond), the moving map | |
 | `LAT`, `LONG` | deg | Position | synthetic vision, the moving map, the flight plan page, listbox Nearest sort | |
+| `TALT` | ft | GPS altitude, MSL | synthetic vision (camera height), the moving map's caution mode | |
 | `HEADBUG` | deg | Selected heading | HSI, `autopilot_panel` | the HSI's HDG edit, the heading-bug buttons, the autopilot panel's HDG box |
 | `NAVSRC` | | Selected nav source: `0` NAV1, `1` NAV2, `2` GPS | HSI | the HSI's source tab |
 | `COURSE` | deg | Course of the selected source | HSI | |
@@ -184,7 +185,7 @@ Each key's range and limits are its aux values (`Min`, `Max`, `lowWarn`,
 | `SYSMENU` | Opens the [system menu](The-Panel-at-a-Glance#the-system-menu) when it changes from `false` to `true`. A momentary command, like a button: write `true` on the press and `false` on the release. A key held `true` does not reopen the menu once it is closed, and a press while the menu is open does nothing. pyEFIS only reads it. Without `SYSMENU` in the database this route is off, with a warning in the log; the corner swipe still works | a control head or knob binding |
 | `DIM` | Display brightness step | the dimmer buttons |
 | `TRIMP`, `TRIMR`, `TRIMY` | Trim position | the trim buttons |
-| `MAPRANGE` | Map range in NM, when a map's `range_key` names it. The map publishes its range, a free one after a pinch, wheel or knob zoom included, and lands a write from elsewhere on its nearest rung. RANGE - and + step the showing map's ladder (`step value`). Before MAPNM1 it was a rung index | the bound map, the RANGE buttons through it, the kiosk reset |
+| `MAPRANGE` | Map range in NM, when a map's `range_key` names it. The map publishes its range, a free one after a pinch, wheel or knob zoom included, and lands a write from elsewhere on its nearest rung. RANGE - and + step the showing map's ladder (`step value`) | the bound map, the RANGE buttons through it, the kiosk reset |
 | `MAPORIENT`, `MAPTERRAIN`, `MAPNDMODE` | Map orientation, terrain layer and ND mode, when a panel binds them | map buttons |
 | `MAVSTATE`, `MAVMODE`, `MAVMSG`, `MAVADJ`, `MAVWPVALID` | Autopilot state, mode, message, adjustment, waypoint valid | |
 | `MAVREQADJ`, `MAVREQTRIM`, `MAVREQGUIDED`, `MAVREQCRUISE` | Autopilot requests | autopilot buttons |
