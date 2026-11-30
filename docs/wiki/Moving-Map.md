@@ -172,7 +172,7 @@ used, with defaults and the bench panel's value where it differs:
 |---|---|---|---|
 | Range (`range_nm`) | 10 nm | | Distance from the ownship to the top edge at start; to the compass arc in ND mode. |
 | Range ladder (`range_ladder`) | `2,5,10,20,40,80,160` | `2,10,50,200,500,2000` | The ranges the buttons step through; also the zoom limits. |
-| Range control key (`range_key`) | | | A FIX key that steps the range. |
+| Range control key (`range_key`) | | | A FIX key that carries the range in NM, normally `MAPRANGE`. The map publishes its range there, and a write lands on its nearest rung. RANGE - and + (`step value`) step this map's ladder. |
 | Zoom rail (`zoom_rail`) | off | | A one-finger zoom strip down one edge. |
 | Orientation (`orientation`) | `track_up` | `north_up` | |
 | Orientation control key (`orientation_key`) | | | A FIX key: 0 track up, 1 north up. |
@@ -221,7 +221,7 @@ keys fix-gateway's flight-plan engine publishes. ND mode also reads `GS`, `TAS`,
 reads fix-gateway's traffic block (`TFCCOUNT` and the `TFCn...` slot keys) and
 `PALT`; the fly-by arcs come from `FPLfTA`. The map writes `DTOID`, `DTOLAT`,
 `DTOLON`, `DTOTYPE` and `FPLCMD` for a Direct-To, the route block for an
-insert, and the range index to `range_key` when one is set. See
+insert, and its range in NM to `range_key` when one is set. See
 [FIX Database Keys](FIX-Database-Keys).
 
 ## See also

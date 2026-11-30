@@ -165,6 +165,27 @@ def test_action_catalogue_is_well_formed():
             f"action {a['verb']!r}: unknown arg kind {a['arg'].get('kind')!r}"
 
 
+def test_a_bindable_step_names_a_verb_in_the_catalogue():
+    """MAPNM1 (AER-6954): MAPRANGE is the map's range in NM, so a control
+    the configurator binds to it must step the map's ladder, not add 1 NM.
+    The record says which action does that, and the action must exist both
+    in the catalogue and in pyEfis's own action map."""
+    from pyefis.hmi.actionclass import ActionClass
+    s = eschema.build_schema()
+    verbs = {a["verb"] for a in s["actions"]}
+    steps = {}
+    for itype, entry in s["instruments"].items():
+        for name, field in entry.get("options", {}).items():
+            b = field.get("bindable") or {}
+            if b.get("step"):
+                steps[(itype, name)] = b
+    assert steps[("moving_map", "range_nm")] == {
+        "semantics": "scalar", "key_option": "range_key", "step": "step value"}
+    for b in steps.values():
+        assert b["step"] in verbs
+        assert ActionClass().findAction(b["step"]) is not None
+
+
 def _git(cwd, *args):
     subprocess.run(["git", "-C", str(cwd), *args], check=True,
                    capture_output=True, text=True)

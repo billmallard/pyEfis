@@ -13,12 +13,10 @@ import pytest
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QColor, QImage
 
-import pyefis.hmi.functions as functions
 from pyefis.instruments import map as moving_map
 from pyefis.screens import screenbuilder_factory as factory
 
 LAT0, LON0 = 34.5, -120.0
-_LADDER = [2.0, 5.0, 10.0, 20.0, 40.0, 80.0, 160.0]
 
 
 class _Ev:
@@ -52,8 +50,8 @@ def _map(qtbot, rail=True, w=400, h=480):
 
 
 def _bind_maprange(fix, m):
-    fix.db.define_item("MAPRANGE", "MAPRANGE", "int", 0, 7, "", 50000, "")
-    fix.db.set_value("MAPRANGE", _LADDER.index(10.0))
+    fix.db.define_item("MAPRANGE", "MAPRANGE", "float", 0.0, 5000.0, "", 50000, "")
+    fix.db.set_value("MAPRANGE", 10.0)
     item = fix.db.get_item("MAPRANGE")
     item.bad = False
     item.fail = False
@@ -180,19 +178,19 @@ def test_cap_steps_from_a_free_pinch_range_to_the_next_rung(fix, qtbot):
 
 # --- the range key ------------------------------------------------------------
 
-def test_range_key_holds_the_rung_index_after_a_rail_change(fix, qtbot):
+def test_range_key_holds_the_range_after_a_rail_change(fix, qtbot):
     m = _map(qtbot)
     item = _bind_maprange(fix, m)
     g = m.zoom_rail_geometry()
 
     _tap(m, _rung_point(m, g, 5))           # jump to 80 NM
     assert m.range_nm == 80.0
-    assert item.value == _LADDER.index(80.0)
+    assert item.value == 80.0
 
     _tap(m, g["plus"].center())             # step in to 40 NM
-    assert item.value == _LADDER.index(40.0)
+    assert item.value == 40.0
 
-    functions.changeValueWrap("MAPRANGE,1")  # then a real RNG+ button press
+    m.edit_step_key("MAPRANGE", 1)          # then a RANGE + press
     assert m.range_nm == 80.0               # steps from where the rail left it
 
 
@@ -202,7 +200,7 @@ def test_external_maprange_write_moves_the_thumb(fix, qtbot):
     g = m.zoom_rail_geometry()
     assert m._rail_thumb_y(g) == pytest.approx(m._rail_rung_y(g, 2))
 
-    fix.db.set_value("MAPRANGE", _LADDER.index(40.0))   # a button or knob
+    fix.db.set_value("MAPRANGE", 40.0)      # a kiosk reset, another map
     assert m.range_nm == 40.0
     assert m._rail_thumb_y(g) == pytest.approx(m._rail_rung_y(g, 4))
 

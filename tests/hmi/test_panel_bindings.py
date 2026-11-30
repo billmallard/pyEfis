@@ -23,7 +23,9 @@ CONFIG = "src/pyefis/config"
 BINDINGS = os.path.join(CONFIG, "databindings/default.yaml")
 
 # The keys fix-gateway's TESS1 spike page pulses (config/tessera/page.yaml,
-# keys 2, 3, 5, 6, 7 and 9), with the key each press must change.
+# keys 2, 3, 5, 6, 7 and 9), with the key each press must change.  RANGE -
+# and + (keys 11 and 12) step the showing map's ladder, so they act only with
+# a map on screen (tests/screens/test_focus_action.py).
 SPIKE_PAGE = {
     "TSBTN11": "BARO",
     "TSBTN12": "BARO",
@@ -31,8 +33,6 @@ SPIKE_PAGE = {
     "TSBTN131": "HEADBUG",
     "TSBTN130": "HEADBUG",
     "TSBTN133": "NAVSRC",
-    "TSBTN137": "MAPRANGE",
-    "TSBTN138": "MAPRANGE",
 }
 
 
@@ -83,9 +83,9 @@ def panel_keys(fix):
         fix.db.set_value(key, val)
         fix.db.get_item(key).bad = False
         fix.db.get_item(key).fail = False
-    # fix-gateway database/custom.yaml: the map's range ladder index.
-    fix.db.define_item("MAPRANGE", "MAPRANGE", "int", 0, 7, "index", 0, "")
-    fix.db.set_value("MAPRANGE", 2)
+    # fix-gateway database/custom.yaml: the map's range, NM.
+    fix.db.define_item("MAPRANGE", "MAPRANGE", "float", 0.0, 5000.0, "NM", 0, "")
+    fix.db.set_value("MAPRANGE", 10.0)
     fix.db.get_item("MAPRANGE").bad = False
     fix.db.get_item("MAPRANGE").fail = False
     fix.db.set_value("HEAD", 123.0)
@@ -121,20 +121,16 @@ def test_baro_pulse_changes_baro_with_the_pfd_hidden(panel_keys, qtbot):
     assert panel_keys.db.get_item("BARO").value == pytest.approx(29.91)
 
 
-def test_map_range_keys_step_the_ladder_index_and_stop_at_its_ends(panel_keys):
-    # TESS2 (AER-6622): RNG - and RNG + on the panel step MAPRANGE once a
-    # press and do not wrap, so a pilot at the shortest range who presses
-    # RNG - is not thrown out to the longest.
+def test_map_range_keys_leave_maprange_alone_with_no_map_showing(panel_keys):
+    # MAPNM1 (AER-6954): MAPRANGE is NM and the rung is the showing map's,
+    # so RANGE - and + are the map's step, not a delta on the key.  With no
+    # map they do nothing, where a delta would have put 9 or 11 NM on it.
     _start()
     item = panel_keys.db.get_item("MAPRANGE")
     _pulse("TSBTN137")
-    assert item.value == 1
-    for _ in range(3):
-        _pulse("TSBTN137")
-    assert item.value == 0
-    for _ in range(9):
-        _pulse("TSBTN138")
-    assert item.value == 7
+    _pulse("TSBTN138")
+    _pulse("TSBTN138")
+    assert item.value == 10.0
 
 
 @pytest.mark.parametrize("key, target", sorted(SPIKE_PAGE.items()))

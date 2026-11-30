@@ -510,7 +510,7 @@ kiosk:
     NAVSRC: 2        # GPS
     BARO: 29.92
     ALTSEL: 3000
-    MAPRANGE: 2      # ladder index: 10 NM on the default ladder
+    MAPRANGE: 10     # NM; a map bound to it lands on its nearest rung
 ```
 
 With the kiosk on:
