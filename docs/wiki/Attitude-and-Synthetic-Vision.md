@@ -128,24 +128,31 @@ an unusual attitude with the other declutter.
 
 ## Synthetic vision
 
-The terrain ahead is coloured by how far it is below you.
+The terrain ahead is drawn in the moving map's elevation colours, from green at
+sea level to white at 14,000 ft, with a hazard colour only where it comes close
+to you.
 
 ![The bench on the RNAV 30 approach to KSMX at about 2,130 ft: most of the terrain ahead is red, because the bench panel sets its warning band to 1,500 ft of clearance. Airport flags for L52 and SMX stand on the horizon](../images/attitude/bench_terrain_clearance.png)
 
 | Colour | Terrain is |
 |---|---|
-| **Green** | At least the **Safe clearance** below you (1,000 ft by default). With **Safe-band gradient** on, it shades from olive to deep green over the next 2,500 ft, so rising ground warms before it turns amber. |
+| **Elevation colours** | At least the **Safe clearance** below you (1,000 ft by default). |
 | **Amber** | Between the **Caution clearance** (500 ft) and the safe clearance below you. |
 | **Red** | Less than the caution clearance below you. |
 | **Magenta** | At or above your altitude. |
 | **Blue** | Water. |
 
+With **Terrain shading** (`svs_terrain_shading`) set to `clearance`, all terrain
+is coloured by its clearance instead, with terrain clear by the safe clearance
+drawn green. With **Safe-band gradient** on, it shades from olive to deep green
+over the next 2,500 ft, so rising ground warms before it turns amber.
+
 The bench panel raises the two clearances to 1,500 ft (caution) and 2,500 ft
-(safe), so it shows red where a default panel would show amber or green.
+(safe), so it shows red where a default panel would show amber or plain elevation colours.
 
 **Near an airport** the bands relax for the runway environment. Within 5 nm of
 an airport, terrain lower than 400 ft above the nearest airport's field
-elevation is drawn green, so a normal approach does not paint the whole pattern
+elevation gets no amber or red band, so a normal approach does not paint the whole pattern
 red. Terrain higher than that keeps its amber and red, and magenta always
 shows.
 
@@ -196,7 +203,8 @@ what its data holds, in the arc ahead.
 |---|---|
 | A grey sky and dark grey ground | An attitude input (`PITCH`, `ROLL`, `ALAT` or `TAS`) is old or bad. Terrain still draws over the ground. |
 | A dark grey display with a red **XXX** | An attitude input has failed. |
-| An amber **SVS UNAVAIL** and no terrain | Synthetic vision is on, but `LAT` or `LONG` is old, bad or failed, or the graphics could not start. |
+| An amber **SVS UNAVAIL** and no terrain | Synthetic vision is on, but `LAT`, `LONG` or the GPS altitude `TALT` is old, bad, failed or missing, `MAGVAR` is bad or failed, or the graphics could not start. |
+| An amber **SVS HGT**, terrain still drawn | The GPS altitude put the view more than 30 ft under the terrain or the runway drawn there. The view is lifted to 5 ft above that surface, so the picture's height is not the input's. Check the height source. The message clears once the error is back under 25 ft. Below 30 ft the view is lifted without a message. |
 | No terrain and no message | No terrain tiles were found at the **Terrain tile path**. |
 
 ![SVS UNAVAIL on the bench with the position aged out: no terrain, and the map shows NO POS. The sky and ground are grey because the attitude inputs had aged out too, and the airspeed, altitude and vertical-speed tapes show a red X for the same reason](../images/aer4243_svs_no_pos/2_after_lat_old.png)
@@ -251,10 +259,11 @@ The full list, including the tick sizes and opacities, is on
 | Range (`svs_range_nm`) | 50 nm | | How far ahead terrain is drawn. |
 | Auto range by altitude (`svs_auto_range`) | on | | |
 | Min auto range (`svs_min_range_nm`) | 8 nm | | |
-| Safe clearance (`svs_clearance_green_ft`) | 1000 | 2500 | Green at and above this clearance. |
+| Safe clearance (`svs_clearance_green_ft`) | 1000 | 2500 | Amber below this clearance; green at and above it with `clearance` shading. |
 | Caution clearance (`svs_clearance_yellow_ft`) | 500 | 1500 | Amber above this; red below. |
 | Terrain palette (`svs_palette`) | `clearance` | | The clearance-band colours: `clearance` (the stock scheme), `subdued` or `high_contrast`. |
-| Safe-band gradient (`svs_safe_gradient`) | on | | |
+| Terrain shading (`svs_terrain_shading`) | `relief` | | `relief`: the map's elevation colours with amber, red and magenta only where clearance is low. `clearance`: every patch coloured by its clearance. |
+| Safe-band gradient (`svs_safe_gradient`) | on | | Applies only with `clearance` shading. |
 | Terrain grid (`svs_terrain_grid`) | 0.35 | | 0 turns the grid off. |
 | Terrain texture (`svs_terrain_texture`) | 0.35 | | 0 turns the texture off. |
 | Earth curvature (`svs_earth_curvature`) | on | off | Drops distant terrain below the horizon as the earth does. |
@@ -311,7 +320,7 @@ data paths are where `pyefis-data` installs each pack; see
 | `PITCH`, `ROLL` | Attitude |
 | `ALAT` | Slip/skid; also one of the four attitude inputs whose flags grey the sky |
 | `TAS` | Standard-rate marks; also one of the four attitude inputs |
-| `LAT`, `LONG`, `ALT` | Where the terrain is drawn from |
+| `LAT`, `LONG`, `TALT` | Where the terrain is drawn from |
 | `HEAD`, `MAGVAR` | Which way the terrain faces, and the horizon heading marks |
 | `VS`, `GS`, `TRACK`, `VPATH` | Flight path marker |
 | `AOA` and its `Warn` aux | Pitch-limit indicator |

@@ -1,12 +1,12 @@
 # Navigation
 
-The moving map, the flight plan page and the nav status line. What each shows
+The moving map, the flight plan page, the nav status line and the FIS-B weather page. What each shows
 and how a pilot uses it is on its own page, linked under each heading; this
 page is the full option list. Each table is generated from pyEFIS's instrument
 registry; see [Widget Reference](Widget-Reference#how-to-read-these-pages). The
 HSI is on [Flight Instruments](Widgets-Flight-Instruments#horizontal_situation_indicator).
 
-All three work with fix-gateway's flight-plan engine, which flies the plan; see
+The first three work with fix-gateway's flight-plan engine, which flies the plan; see
 [Flight Plan Engine](https://github.com/billmallard/fix-gateway/wiki/Flight-Plan-Engine)
 in the fix-gateway wiki.
 
@@ -145,3 +145,65 @@ FIX keys it reads by default: `FPLSTATE`, `FPLPHASE`, `WPFROM`, `WPNAME`, `WPNEX
 | `text_color` | Text colour | `#ffffff` | colour | colour of the FROM/NEXT idents, separators and data |
 
 <!-- /generated -->
+
+---
+
+## `weather_page`
+
+<!-- generated:weather_page -->
+
+**Weather (FIS-B)** · palette category `navigation`
+
+FIX keys it reads by default: `LAT`, `LONG`, `FPLCOUNT`, `FPLSEQ`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `station_source` | Station | `nearest` | `nearest`, `destination`, `typed` | station shown first: the nearest airport, the active flight plan's destination airport, or the typed station below; the pilot can change it on the page |
+| `station` | Typed station | empty |  | station identifier used when Station is typed (KSBA) |
+| `nasr_db_path` | Airport db path | empty |  | NASR airports.sqlite for the nearest airport (same path as the flight plan's nasr_db_path); blank: NRST shows no station |
+| `refresh_s` | Refresh (s) | `30` | 5 to 300, step 5 | how often the page asks the gateway again; the page is drawn old after three periods with no answer |
+
+<!-- /generated -->
+
+One station's FIS-B text weather, as fix-gateway's weather store holds it: METAR
+and SPECI, TAF, PIREP, winds aloft, NOTAM and AIRMET/SIGMET/CWA. The page asks
+the same fix-gateway the display is connected to (`FixServer`, `FixPort`) for
+the station over netfix; the weather itself is not carried in FIX keys. The
+gateway needs a FIS-B source running for there to be anything to show. The page
+writes no FIX key.
+
+**Header.** `NRST`, `DEST` and `ENTER` choose the station; the selected one is
+drawn in cyan. `NRST` is the nearest airport to `LAT`/`LONG` (it needs
+`nasr_db_path` and a position that is not old or failed). `DEST` is the last
+airport in the active flight plan (a plan whose only airport is its departure
+has none). `ENTER` opens a keypad: `A` to `Z`, `0` to `9`, `BKSP`, `CLR`,
+`CANCEL` and `ENT`, up to five characters. Beside them is the station and, on
+the right, `as of` the gateway's time for its answer (DDHHMMZ).
+
+**Tabs.** `METAR`, `TAF`, `PIREP`, `WINDS`, `NOTAM`, `AIR/SIG`, each with the
+number of products in it. An `OTHER` tab appears only when the gateway sends a
+kind the page does not know; nothing is dropped.
+
+**Body.** Each product's kind, its own time (`obs` for a METAR, `issued`,
+`valid ... - ...` or `until ...`) and the state the gateway gave it, then the
+text exactly as sent, wrapped to the width. `current` and `future` products
+are white; `old` ones, and any state the page does not know, are grey. For a
+station the page asks for both forms of its name (`KCVG` and `CVG`), because
+FIS-B files METARs, TAFs and NOTAMs under the first and PIREPs and winds aloft
+under the second. An empty section other than `AIR/SIG` reads `No ... received
+for` the station. NOTAM carries a note that TFRs have no station, and AIR/SIG
+one that AIRMET, SIGMET and CWA have no station and are not sent on this page.
+`UP` and `DN` in the footer, or the mouse wheel, scroll one product at a time.
+
+**When there is nothing to show.**
+
+| On the page | Means |
+|---|---|
+| `NO FIS-B` and a reason | The gateway has no FIS-B receiver running, is too old to send weather, did not answer, or sent an answer the page could not read. |
+| `NO STATION` | The gateway refused the identifier. |
+| `NO POSITION`, `NO AIRPORT DATABASE`, `NO AIRPORT NEARBY` | `NRST` could not pick a station. |
+| `NO FLIGHT PLAN`, `NO DESTINATION AIRPORT IN THE PLAN` | `DEST` could not pick a station. |
+| `NOT UPDATED: last answer ...`, everything grey | No answer for three refresh periods. The footer reads `NOT UPDATED` instead of `FIS-B`. |
+
+A failed refresh never leaves the previous answer's products on the page. The
+page asks the gateway only once it has been shown.

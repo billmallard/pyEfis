@@ -127,6 +127,10 @@ That means the knob now changes it.
 - **Touching anywhere else** also clears it, and that touch still acts on
   whatever it lands on. Changing screens clears it too.
 - Only one value is selected at a time. Touching another value moves the ring.
+- A panel key can select a value as a touch would: the stock **HDG BUG**,
+  **BARO** and **MAP RNG** buttons (`TSBTN{id}32`, `TSBTN{id}36`,
+  `TSBTN{id}39`) select the heading bug, the altimeter setting and the map
+  range. See [the `focus` action](Widgets-Text-and-Interactive#actions).
 
 | Value | Inner knob | Outer ring | Push |
 |---|---|---|---|
@@ -171,7 +175,7 @@ The wind readout shows two components, as whole knots:
 - `RX` crosswind from the right or `LX` from the left, from `XWIND`.
 
 A grey `---` means the wind has failed or is not published; an orange `X` means
-it is flagged bad.
+it is flagged bad or has stopped updating (old).
 
 ## When a value is flagged
 
@@ -186,10 +190,12 @@ Every value carries fix-gateway's quality flags, and each instrument shows them.
 | A red **XXX** in a readout | That value has failed. |
 | A grey selected altitude, altimeter setting or bug | That value is old or bad. |
 | An amber **SVS UNAVAIL** | Synthetic vision is on but has no usable position, so the ground is drawn plain brown. |
+| An amber **SVS HGT** | The GPS altitude put the synthetic-vision view more than 30 ft under the terrain or runway drawn there; the view is lifted above it. See [Attitude and Synthetic Vision](Attitude-and-Synthetic-Vision#when-data-is-missing). |
 | A red value on a gauge | That item is annunciating. See [Engine Monitoring](Engine-Monitoring). |
 | An amber **LINK MON OFF** box at the top centre of every screen | The FIX link watchdog is not running, so pyEFIS would not flag the values if fix-gateway stopped answering. It stays until pyEFIS restarts with the watchdog running, and touches pass through it. See the [link watchdog](Customizing-Beyond-the-Configurator#the-data). |
+| A white **CAS NOT SHOWN** box at the bottom centre of every screen | fix-gateway is publishing crew alerts but no screen carries a CAS window or marker, so no alert can show. Touches pass through it. See [System & Containers](Widgets-System#cas_window). |
 
-Apart from **LINK MON OFF**, these come from the data, not from the display:
+Apart from **LINK MON OFF** and **CAS NOT SHOWN**, these come from the data, not from the display:
 check the sensor or its fix-gateway plugin. If every value fails at once, pyEFIS has heard nothing from
 fix-gateway for 2 s (the default); see the
 [link watchdog](Customizing-Beyond-the-Configurator#the-data).
