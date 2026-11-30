@@ -332,6 +332,10 @@ _ACTIONS = [
      "arg": {"kind": "fixkey"},
      "help": "give the knob to the value on the showing screen that edits "
              "this key, as a touch on it would (nothing if none shows)"},
+    {"verb": "release focus", "label": "Release the knob", "group": "value",
+     "arg": {"kind": "none"},
+     "help": "the value holding the knob lets go of it, as a touch elsewhere "
+             "on the glass makes it (nothing if none holds it)"},
     {"verb": "step value", "label": "Step on the value's scale", "group": "value",
      "arg": {"kind": "fixkey_number", "number_label": "Steps"},
      "help": "step the value on the showing screen that edits this key along "
