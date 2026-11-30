@@ -67,7 +67,8 @@ def keys(fix, monkeypatch):
     fix.db.set_value("COURSE", 45.0)
     # Every key a stock binding names, so the bindings load.
     panel = [("TSBTN1%d" % n, "bool", None, None)
-             for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39]]
+             for n in list(range(1, 12)) + list(range(27, 34))
+             + [36, 37, 38, 39, 41, 42, 43]]
     for key, dtype, lo, hi in [("ENC1", "int", -32768, 32767),
                                ("BTN1", "bool", None, None),
                                ("MAPRANGE", "float", 0.0, 5000.0)] + panel:
@@ -281,6 +282,27 @@ def test_the_autopilot_answers_for_each_box_by_its_key(keys, qtbot):
     assert ap._edit_box == "hdg"
 
 
+def test_the_tessera_target_keys_focus_the_autopilot_boxes(keys, qtbot):
+    """TESS5: the Tessera autopilot page's ALT SEL, VS and IAS keys pulse
+    TSBTN141 to 143, and the autopilot panel's box for each takes the knob."""
+    for key, lo, hi, val in (("ALTSEL", -1000, 60000, 5000),
+                             ("VSSEL", -30000, 30000, 0)):
+        keys.db.define_item(key, key, "int", lo, hi, "", 0, "")
+        keys.db.set_value(key, val)
+    keys.db.define_item("IASSEL", "IASSEL", "float", 0.0, 999.9, "", 0, "")
+    keys.db.set_value("IASSEL", 100.0)
+    for key in ("ALTSEL", "VSSEL", "IASSEL"):
+        it = keys.db.get_item(key)
+        it.old = it.bad = it.fail = False
+    screen = _screen(qtbot, [AP_CFG])
+    ap = _of(screen, AutopilotPanel)
+    for pulse, box in (("TSBTN141", "altsel"), ("TSBTN142", "vs"),
+                       ("TSBTN143", "ias"), ("TSBTN132", "hdg")):
+        _pulse(pulse)
+        assert ap._edit_box == box, pulse
+        assert screen.encoder_controller.focused_instrument() is ap
+
+
 def test_a_hidden_screen_does_not_take_focus(keys, qtbot):
     screen = _screen(qtbot, [HSI_CFG], show=False)
     _pulse("TSBTN132")
@@ -348,6 +370,16 @@ def test_the_altimeter_answers_for_each_box_by_its_key(baro, qtbot):
     assert tape._edit_box == "altsel"
     _pulse("TSBTN136")                          # the other box: focus moves
     assert tape._edit_box == "baro"
+    assert screen.encoder_controller.focused_instrument() is tape
+
+
+def test_a_tsbtn141_pulse_gives_the_knob_to_the_altsel_box(baro, qtbot):
+    # TESS5: the Tessera autopilot page's ALT SEL key, with no autopilot
+    # panel on the screen.
+    screen = _screen(qtbot, [ALT_CFG])
+    tape = _of(screen, Altimeter_Tape)
+    _pulse("TSBTN141")
+    assert tape._edit_box == "altsel"
     assert screen.encoder_controller.focused_instrument() is tape
 
 
@@ -567,6 +599,9 @@ def test_focus_times_out_like_a_touch(keys, qtbot):
     ("heading-bug-focus.yaml", "TSBTN{id}32", "HEADBUG"),
     ("baro-focus.yaml", "TSBTN{id}36", "BARO"),
     ("map-range-focus.yaml", "TSBTN{id}39", "MAPRANGE"),
+    ("altsel-focus.yaml", "TSBTN{id}41", "ALTSEL"),
+    ("vs-target-focus.yaml", "TSBTN{id}42", "VSSEL"),
+    ("ias-target-focus.yaml", "TSBTN{id}43", "IASSEL"),
 ])
 def test_the_button_file_runs_the_same_action(name, dbkey, key):
     path = os.path.join("src/pyefis/config/buttons", name)

@@ -123,6 +123,21 @@ items:
     condition: True
     action: focus
     args: MAPRANGE
+  # The Tessera autopilot page's target keys (TESS5).  41 to 43 need a
+  # fix-gateway with 43 touchscreen buttons a node; an older one lacks them,
+  # and these three bindings are then skipped.
+  - key: TSBTN{id}41    # buttons/altsel-focus.yaml
+    condition: True
+    action: focus
+    args: ALTSEL
+  - key: TSBTN{id}42    # buttons/vs-target-focus.yaml
+    condition: True
+    action: focus
+    args: VSSEL
+  - key: TSBTN{id}43    # buttons/ias-target-focus.yaml
+    condition: True
+    action: focus
+    args: IASSEL
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.
