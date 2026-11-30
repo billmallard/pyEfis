@@ -54,6 +54,11 @@ jobs:
           configurator/public/aircraft_refs.js
           configurator/public/editor.html
           configurator/test/support/extract.mjs
+          configurator/package-lock.json
+          configurator/public/instrument_draw.js
+          configurator/public/instrument_description.schema.json
+          configurator/public/instrument_display_list.schema.json
+          configurator/tools/instrument_conformance.mjs
         sparse-checkout-cone-mode: false
     - uses: actions/setup-node@v5
       with:
@@ -103,6 +108,14 @@ jobs:
       run: |
         python -m pyefis.editor.schema -o "$RUNNER_TEMP/schema.json"
         node _mpd/configurator/tools/schema_twin_check.mjs "$RUNNER_TEMP/schema.json" --strict
+    - name: The configurator's instrument-description evaluator agrees with this corpus
+      # INS9/INS10 lockstep. The JavaScript evaluator on makerplane-data dev must give
+      # every case in conformance/instrument_description/ the display list pyEfis's
+      # evaluator records; it exits 1 on any disagreement. js-yaml is its one runtime
+      # dependency, so the install skips the configurator's dev tooling.
+      run: |
+        npm ci --prefix _mpd/configurator --omit=dev --ignore-scripts --no-audit --no-fund
+        node _mpd/configurator/tools/instrument_conformance.mjs .
     - name: Every FIX key pyEfis writes is declared in fix-gateway's writer register; no new route-concept class
       # ARCHG2. Fetches fix-gateway's scanner and writers.yaml at the commit in
       # tests/arch/fix_gateway.pin (the cache the pytest cases reuse); docs/key_writers.md
