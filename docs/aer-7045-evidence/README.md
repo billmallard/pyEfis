@@ -39,3 +39,21 @@ Provenance: run 2026-11-30T21:56:55Z on the Pi 5 from a `git archive` of this br
 the commit that added `render_evidence.py` (`src/`, `tools/`, `tests/mock_db`, the
 goldens), unpacked in `~/bench-scratch/aer7045` with the bench's venv and deleted
 afterwards. The live display, the gateway and the checkout were not touched or restarted.
+
+## Cost on the Pi 5
+
+The layer's worker, timed on the same bench (best of 5, 2026-11-30T21:59Z, load 0.16), over
+the same golden reply (680 kB gzipped JSON, 2,274 blocks):
+
+| Step | When | Time |
+|---|---|---|
+| `json.loads` of the reply | every refresh (15 s) | 8.0 ms (worst 13.2) |
+| `blocks_signature` | every refresh | 3.6 ms |
+| `rasterize`, 1024 px window, 10 NM (4 blocks drawn) | on a window or block change only | 19.0 ms |
+| the same, 40 NM (20 blocks) | | 22.5 ms |
+| the same, 160 NM (545 blocks) | | 32.1 ms |
+| the same, 300 NM (1,283 blocks) | | 39.3 ms |
+| `levels_image` (QImage from the grid) | with each render | 6.6 ms |
+
+All of it runs on the worker thread; `paint()` only blits. A still mosaic costs the refresh
+row and no render and no repaint (WX-RADAR-009).
