@@ -115,7 +115,9 @@ jobs:
       # dependency, so the install skips the configurator's dev tooling.
       run: |
         npm ci --prefix _mpd/configurator --omit=dev --ignore-scripts --no-audit --no-fund
-        node _mpd/configurator/tools/instrument_conformance.mjs .
+        # B9's shipped type names come from this checkout's own schema, exported
+        # by the twin-check step above, not from a makerplane-data fixture.
+        node _mpd/configurator/tools/instrument_conformance.mjs . --shipped-types-from "$RUNNER_TEMP/schema.json"
     - name: Every FIX key pyEfis writes is declared in fix-gateway's writer register; no new route-concept class
       # ARCHG2. Fetches fix-gateway's scanner and writers.yaml at the commit in
       # tests/arch/fix_gateway.pin (the cache the pytest cases reuse); docs/key_writers.md
