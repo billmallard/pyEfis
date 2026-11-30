@@ -186,6 +186,7 @@ Every value carries fix-gateway's quality flags, and each instrument shows them.
 | A red **XXX** in a readout | That value has failed. |
 | A grey selected altitude, altimeter setting or bug | That value is old or bad. |
 | An amber **SVS UNAVAIL** | Synthetic vision is on but has no usable position, so the ground is drawn plain brown. |
+| An amber **SVS HGT** | The GPS altitude put the synthetic-vision view more than 30 ft under the terrain or runway drawn there; the view is lifted above it. See [Attitude and Synthetic Vision](Attitude-and-Synthetic-Vision#when-data-is-missing). |
 | A red value on a gauge | That item is annunciating. See [Engine Monitoring](Engine-Monitoring). |
 | An amber **LINK MON OFF** box at the top centre of every screen | The FIX link watchdog is not running, so pyEFIS would not flag the values if fix-gateway stopped answering. It stays until pyEFIS restarts with the watchdog running, and touches pass through it. See the [link watchdog](Customizing-Beyond-the-Configurator#the-data). |
 
