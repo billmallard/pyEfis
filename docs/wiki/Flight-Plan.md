@@ -55,7 +55,7 @@ starts the missed approach.
 
 ## Building a plan
 
-![An empty plan: NO FLT PLAN, NO WAYPOINTS, and the soft keys ADD WPT, DIRECT TO, CATALOG and MENU](../images/flightplan/bench_fpl_empty.png) ![ADD WPT: the ident field, the Recent / Nearest / FPL / User tabs with bearing and distance to each, and the keypad](../images/flightplan/bench_add_wpt.png)
+![A plan suspended at the missed approach point: VXV-PENCE, SUSP and LNAV in the header, the RNAV 10 approach with RW10 MAP active in magenta, the missed approach below, the SUSP AT MAP strip with Fly the missed, and the soft keys ADD WPT, DIRECT TO, PROC, CATALOG and MENU](../images/flightplan/bench_fpl_susp_map.png) ![ADD WPT: the ident field, the Recent / Nearest / FPL / User tabs with bearing and distance to each, and the keypad](../images/flightplan/bench_add_wpt.png)
 
 1. Touch **ADD WPT**. The entry page opens.
 2. Type the ident on the keypad, or pick it from a tab: **Recent**, **Nearest**,
@@ -263,7 +263,7 @@ long push goes from a chart to the list, then to the flight plan page.
 
 ## The menu
 
-![MENU: Invert, Store, Clear, Suspend, CDI Scale (AUTO), Delete and Cancel](../images/flightplan/bench_fpl_menu.png)
+![MENU, with the plan suspended at the missed approach point: Route, Invert, Store, Clear, Hold at PPOS, Fly the missed, OBS, CDI Scale (AUTO), Delete and Cancel](../images/flightplan/bench_fpl_menu.png)
 
 | Item | What it does |
 |---|---|

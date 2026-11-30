@@ -15,6 +15,8 @@ because you pressed it.
 
 ## The autopilot panel
 
+![The autopilot panel, layout full: HDG 271, VS +500 with a green label and border, IAS 110 and ALT SEL 6500 in the boxes; AP, FD, YD, NAV and VS keys with solid green bars, ALT with a white outline bar, and LVL in blue](../images/autopilot/autopilot_panel.png)
+
 ### Layout
 
 The keys come in three groups:
@@ -128,6 +130,8 @@ These are the same keys the HSI, the airspeed tape and the altitude tape set,
 so a change on one shows on the others.
 
 ## The mode annunciator
+
+![The mode strip for the same state: AP and YD, GPS, and VS +500 in green, with ALT armed in white. Drawn alone here; on the screen it sits over the attitude display](../images/autopilot/ap_annunciator.png)
 
 `ap_annunciator` is a strip of three groups. With `ap_position: left` (the
 default) the order is AP and YD, then lateral, then vertical. With

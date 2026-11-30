@@ -76,7 +76,7 @@ The attitude bundle, narrower, with two arc columns and the engine strips along
 the bottom: EGT and CHT bars, a fuel strip, a power group, and the EGT mode
 buttons ([Engine Monitoring](Engine-Monitoring#leaning-egt-modes)).
 
-![The stock EMS with sample data](../images/screen_ems.png)
+![The stock EMS with sample data and four cylinders, one EGT and one CHT bar each. The attitude bundle at the top left is not drawn in this offscreen render](../images/legacy/screen_ems.png)
 
 ### EMS2
 
