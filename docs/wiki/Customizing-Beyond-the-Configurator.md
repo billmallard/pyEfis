@@ -29,6 +29,7 @@ then, and `preferences.yaml` must sit beside it.
 | `buttons/` | Button definitions. |
 | `lists/` | Listbox lists. |
 | `hmi/`, `keybindings/`, `databindings/`, `outputs/`, `logging/` | Knob inputs, keyboard keys, data bindings, outputs and logging. |
+| `instruments/` | Instrument description files (`*.yaml`) for your own `user.*` instrument types; see [Described instruments](#described-instruments). |
 
 ## What the configurator owns
 
@@ -244,6 +245,58 @@ groups:
 A cylinder whose key is failed, bad or old counts as hotter than any good
 one, so a lost probe stays in view. If the database defines none of the keys,
 one bar is built per `preferences` entry.
+
+## Described instruments
+
+You can add an instrument type of your own without code: a description file
+that says what to draw, and from which FIX keys. pyEFIS draws it.
+
+Put the file in `instruments/` in the configuration directory, with a `.yaml`
+extension. pyEFIS reads every file there once at start-up, before it builds
+any screen. Each file declares one type, named `user.` and then your name for
+it, and a screen places it like any other type:
+
+```yaml
+- type: user.fuel_bar
+  row: 10
+  column: 0
+  span: {rows: 4, columns: 20}
+  options:
+    dbkey: FUELQ2          # an option the description declares
+```
+
+A description has `format: makerplane.instrument/1`, a `type`, a `label`, an
+optional `category`, `family: scale_gauge` (the one family so far), the
+`options` it takes, its `inputs` (each one a `fixkey` option), a `canvas`, a
+`scale`, a `draw` list, and an optional `on_fail` list. The format, with every
+element and rule, is `docs/instrument_description_spec.md` in the pyEFIS
+repository, and `conformance/instrument_description/valid/` has working
+examples. Each option you declare is set from the screen's `options:`, with its
+`default` when the screen leaves it out; the `fixkey` defaults are the keys the
+instrument reads.
+
+What a description cannot do is fixed. It draws only: it writes no FIX key and
+has no buttons or knob. It reads no file, image, font or URL. Red and amber
+come only from the key's limits, never from the file. A failed or old input is
+always drawn the same way: no pointer or bar, the readout as a red `XXX`, the
+limit bands dimmed, plus whatever the file's `on_fail` list adds.
+
+Check a file before you copy it to the device:
+
+```bash
+python -m pyefis.editor.instrument_description instruments/fuel_bar.yaml
+```
+
+**When a file is refused.** pyEFIS never draws part of a refused description.
+The instrument shows `INVALID INSTRUMENT` in a grey dashed box, with its type
+and the rule it broke, and the log names every refusal. The rest of the screen
+loads. The same happens when:
+
+- a screen names a `user.` type that no file provides;
+- the file's `type` does not start with `user.`, or names a type pyEFIS
+  already ships (it is then registered as `user.` plus the file name);
+- two files declare the same type (both are refused);
+- the description cannot be drawn at run time.
 
 ## Preferences
 

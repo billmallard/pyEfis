@@ -104,4 +104,7 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 **Hidden** types are not in the configurator's palette but still load, so
 panels that use them keep working.
 
+Types named `user.` come from your own description files; see
+[Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#described-instruments).
+
 The FIX keys themselves are described on [FIX Database Keys](FIX-Database-Keys).
