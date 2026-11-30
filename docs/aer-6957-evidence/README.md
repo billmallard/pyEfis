@@ -34,7 +34,7 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=src python docs/aer-6957-evidence/render_ev
 ## The live frame on the Pi 5
 
 `pi5/live_KSBA_800x480.png`: nothing substituted. The page asked the Pi bench's running
-fix-gateway (`127.0.0.1:3490`, fix-gateway `fe39ba6`) for KSBA and SBA through
+fix-gateway (`127.0.0.1:3490`, fix-gateway `27719f3`, a staged branch from before the `fisb`/`area` fields) for KSBA and SBA through
 `pyefis.weather_client`. The gateway answered `@xweather;KSBA!005`: no `stratux` plugin
 with FIS-B is running on that bench, and the page shows `NO FIS-B` with that reason.
 
@@ -43,8 +43,8 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=src ~/pyEfis/.venv/bin/python \
     docs/aer-6957-evidence/render_evidence.py out 800x480 --live 127.0.0.1:3490 KSBA
 ```
 
-Provenance: run 2026-11-29T22:04:59Z on `pyefis` (Pi 5, Linux 6.18.29+rpt-rpi-2712) from
+Provenance: run 2026-11-30T01:43:09Z on `pyefis` (Pi 5, Linux 6.18.29+rpt-rpi-2712) from
 a scratch copy of this branch (`git archive` of `src/`, `tests/mock_db` and the goldens)
-in `~/bench-scratch/aer6957`, with the bench's own venv. The live display and its checkout
-(`~/pyEfis` at `f903d018`) were not touched or restarted: the Pi 5 has no screenshot of the
+in `~/bench-scratch/aer6957b`, with the bench's own venv. The live display and its checkout
+(`~/pyEfis` at `198f1380`, another staged branch) were not touched or restarted: the Pi 5 has no screenshot of the
 glass (bench_deploy.md), so these are offscreen renders, not grabs of the panel.
