@@ -87,6 +87,10 @@ what pyEFIS touches.
 | `FPLfALT` / `FPLfSPD` | / kt | Altitude constraint (`"+7000"`; an airway leg's MEA) / speed constraint | pyEFIS |
 | `FPLfCTRLAT` / `FPLfCTRLON` / `FPLfTURN` | deg / deg / | Arc centre / turn direction (RF, AF and holds) | pyEFIS |
 | `FPLfSGI` | | The segment row this slot belongs to | pyEFIS |
+| `FPLIMPfID` / `FPLIMPfLAT` / `FPLIMPfLON` / `FPLIMPfTYPE`, `FPLIMPCOUNT`, `FPLIMPNAME`, `FPLIMPSEQ` | | A plan uploaded from an EFB, waiting to be accepted; offered while `FPLIMPSEQ` is above 0 and differs from `FPLIMPDONE` | fix-gateway `fpl_exchange` |
+| `FPLIMPDONE` | | The `FPLIMPSEQ` the pilot accepted or rejected | pyEFIS |
+| `FPLRTE` / `FPLRTESEQ` | | A route string pasted on the gateway's page, waiting to be reviewed; offered while `FPLRTESEQ` is above 0 and differs from `FPLRTEDONE` | fix-gateway `fpl_exchange` |
+| `FPLRTEDONE` | | The `FPLRTESEQ` the pilot accepted or rejected | pyEFIS |
 | `FPLSfKIND` / `FPLSfID` | | Segment kind (0 waypoint, 1 airway, 2 departure, 3 arrival, 4 approach, 5 missed) / ident (`V27`) | pyEFIS |
 | `FPLSfENT` / `FPLSfEXT` / `FPLSfFIRST` / `FPLSfLAST` | | Segment entry and exit idents, first and last slot | pyEFIS |
 | `FPLSEGCNT`, `FPLCOUNT` | | Segment rows / slots in use | pyEFIS |
