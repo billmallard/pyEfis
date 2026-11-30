@@ -21,6 +21,14 @@
 #             @xweather;<STATION>!005\n   no weather store is running
 #             @xweather;<STATION>!001     an older gateway: unknown command
 #
+# and the NEXRAD radar blocks in a box the same way (WXD3, fix-gateway
+# AER-7012; ``doc/plugins/netfix.rst``, *FIS-B NEXRAD box request*):
+#
+#   request   @xnexrad;<south>,<west>,<north>,<east>\n
+#   answer    @xnexrad;<box>;<json>\n       the box echoed as it was sent
+#   errors    !003 a box the gateway refused, !005 no mosaic, !001 an
+#             older gateway
+#
 # Every weather instrument asks through ``request`` here, so there is one
 # reading of that protocol in pyEfis.  The client holds its own netfix
 # connection, separate from pyavtools' FIX client, which is not changed
@@ -63,6 +71,7 @@ _ERRORS = {"001": UNKNOWN_COMMAND, "003": BAD_STATION, "005": NO_STORE}
 @dataclass(frozen=True)
 class WeatherResult:
     status: str
+    # The request's argument: the station, or the box for a NEXRAD request.
     station: str
     # The parsed JSON reply, unchanged, when status is OK; otherwise None.
     reply: Optional[dict] = None
@@ -90,14 +99,28 @@ class WeatherClient:
         # into two netfix sentences; never send one.
         if not station or any(c in station for c in ";!@\r\n"):
             return WeatherResult(BAD_STATION, station, detail="not sent")
+        return self._request("weather", station)
+
+    def request_nexrad(self, south, west, north, east):
+        """The NEXRAD blocks in a box, in decimal degrees.  The box is
+        sent to four decimal places (about 11 m); the gateway checks it."""
+        try:
+            box = ",".join("%.4f" % float(v) for v in (south, west, north, east))
+        except (TypeError, ValueError):
+            return WeatherResult(BAD_STATION, "", detail="not sent")
+        if any(c in box for c in ";!@\r\n") or "nan" in box or "inf" in box:
+            return WeatherResult(BAD_STATION, box, detail="not sent")
+        return self._request("nexrad", box)
+
+    def _request(self, command, arg):
         with self._lock:
             try:
-                return self._ask(station)
+                return self._ask(command, arg)
             except (OSError, socket.timeout) as e:
                 # Close, so an answer that arrives late can never be read
                 # as the answer to the next request.
                 self._close()
-                return WeatherResult(NO_GATEWAY, station, detail=str(e) or type(e).__name__)
+                return WeatherResult(NO_GATEWAY, arg, detail=str(e) or type(e).__name__)
 
     def close(self):
         with self._lock:
@@ -112,12 +135,12 @@ class WeatherClient:
         self._sock = None
         self._buf = b""
 
-    def _ask(self, station):
+    def _ask(self, command, station):
         if self._sock is None:
             self._sock = socket.create_connection((self.host, self.port), self.timeout)
             self._sock.settimeout(self.timeout)
-        self._sock.sendall("@xweather;{}\n".format(station).encode())
-        prefix = "@xweather;{}".format(station).encode()
+        self._sock.sendall("@x{};{}\n".format(command, station).encode())
+        prefix = "@x{};{}".format(command, station).encode()
         # An older gateway sends its unknown-command error with no line
         # break (fix-gateway before AER-5936), so look for it in the unended
         # buffer too, or a line reader would wait out the timeout.
@@ -129,7 +152,7 @@ class WeatherClient:
                     self._close()  # its framing is gone for the next request
                     return WeatherResult(UNKNOWN_COMMAND, station,
                                          detail="older gateway, no line end")
-                chunk = self._sock.recv(65536)
+                chunk = self._sock.recv(262144)
                 if not chunk:
                     raise ConnectionError("gateway closed the connection")
                 self._buf += chunk
@@ -209,9 +232,19 @@ def reset():
 def request(station):
     """Ask the gateway for one station's FIS-B text weather.  Returns a
     WeatherResult.  Never raises; blocks up to the timeout."""
+    return _shared().request(station)
+
+
+def _shared():
     global _client
     with _client_lock:
         if _client is None:
             _client = WeatherClient(*_fix_gateway())
-        client = _client
-    return client.request(station)
+        return _client
+
+
+def request_nexrad(south, west, north, east):
+    """Ask the gateway for the FIS-B NEXRAD blocks in a box (degrees).
+    Returns a WeatherResult whose ``station`` is the box as sent.  Never
+    raises; blocks up to the timeout."""
+    return _shared().request_nexrad(south, west, north, east)
