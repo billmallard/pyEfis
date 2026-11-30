@@ -1,6 +1,6 @@
 # Text & Interactive
 
-Text readouts, buttons, lists and checklists. Each option table below is
+Text readouts, buttons, lists, checklists and annunciator lamps. Each option table below is
 generated from pyEFIS's instrument registry, the same records the
 configurator's Properties panel shows; see
 [Widget Reference](Widget-Reference#how-to-read-these-pages). The flight plan
@@ -13,6 +13,7 @@ page is on [Navigation](Widgets-Navigation#flight_plan).
 | `button` | A pushbutton that shows data, changes with conditions and fires actions. | touch and knob |
 | `listbox` | A table of your own lists; selecting a row writes FIX keys. | touch and knob |
 | `checklist` | A scrolling challenge-and-response checklist. | knob and buttons |
+| `annunciator` | A block of lamps, each following one FIX key. | no |
 
 For a number that turns yellow or red at its own limits, use
 [`numeric_display`](Widgets-Engine-Gauges#numeric_display) instead of
@@ -405,6 +406,80 @@ The checklists are written inline under `checklists:`, as a list or as
 With the knob, turning moves the cursor and a push acknowledges the item and
 moves to the next one not yet done. Buttons drive it with the `checklist ...`
 actions above.
+
+---
+
+## `annunciator`
+
+<!-- generated:annunciator -->
+
+**Annunciator** · palette category `text`
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `tiles` | Tiles | unset |  | list of lamps: label, key, and at most one of when (a Button-grammar condition), flag (annunciate, old, bad, fail) or enum (value -> text); plus on_text, off_text, level and flash_on_change seconds. Red/amber levels only with flag: annunciate |
+| `rows` | Rows | `1` | 1 to 12, step 1 | rows of tiles |
+| `cols` | Columns | `0` | 0 to 12, step 1 | columns of tiles; 0 = as many as the tiles need |
+| `gap_px` | Tile gap (px) | `4` | 0 to 40, step 1 | space between and around tiles |
+| `border_width` | Tile outline (px) | `2` | 1 to 20, step 1 | tile outline thickness; doubled while a change flashes |
+| `corner_radius` | Corner radius (px) | `4` | 0 to 40, step 1 | tile corner rounding; 0 = square |
+| `bg_color` | Background colour | `#000000` | colour | the block's fill |
+| `bg_opacity` | Background opacity (%) | `75` | 0 to 100, step 1 | 0 = transparent (show what's behind), 100 = solid |
+| `status_color` | Status colour | `#00ff00` | colour | level status: on, normal |
+| `advisory_color` | Advisory colour | `#ffffff` | colour | level advisory |
+| `info_color` | Info colour | `#00ffff` | colour | level info |
+| `off_color` | Off colour | `#aaaaaa` | colour | a tile that is off |
+| `caution_color` | Caution colour | `#ffaa00` | colour | level caution (flag: annunciate only) |
+| `warning_color` | Warning colour | `#ff0000` | colour | level warning (flag: annunciate only) |
+
+<!-- /generated -->
+
+A block of lamps laid out in a grid of `rows` by `cols`. Each lamp follows one
+FIX key. The instrument only reads: it writes no key and does not respond to
+touch. Each entry of `tiles` is one lamp:
+
+| Field | Default | Means |
+|---|---|---|
+| `key` | required | The FIX key the lamp follows. |
+| `label` | the key | The caption. |
+| `when` | | Lit while this condition is true, in the [Button grammar](#conditions). |
+| `flag` | | Lit while the key's own flag is set: `annunciate`, `old`, `bad` or `fail`. |
+| `enum` | | A map of value to text; the lamp is always lit and shows the text for the current value. A value not in the map shows itself. |
+| `condition_keys` | none | Other keys a `when` reads. |
+| `on_text` | the label | Text while lit. |
+| `off_text` | the label | Text while off, drawn dim. |
+| `level` | `advisory` | `warning`, `caution`, `status`, `advisory`, `info` or `off`: the colour while lit. |
+| `flash_on_change` | `0` | Seconds a change is boxed and flashes; `0` never flashes. |
+
+Give at most one of `when`, `flag` and `enum`. With none, the lamp is lit
+while the key's value is true or non-zero.
+
+- `warning` (red) and `caution` (amber) need `flag: annunciate`, so the colour
+  comes from fix-gateway's own limit. Any other lamp asking for them is drawn
+  at `advisory`, and pyEFIS logs a warning. Lit, they are drawn in reverse
+  video.
+- A lamp is empty until its keys have once been current, so an aircraft
+  without that system shows no permanent caption.
+- While any key it reads is old, bad or failed, the lamp shows its label in
+  grey with a dashed outline, never its last state. A lamp bound to
+  `flag: old`, `bad` or `fail` shows that flag instead.
+- An entry with no `key`, more than one binding, an unknown `flag`, or an
+  `enum` that is not a map is not drawn, and pyEFIS logs a warning. So is a
+  lamp whose key is not in the FIX database. A lamp past the grid is not
+  drawn.
+
+```yaml
+- type: annunciator
+  row: 2
+  column: 2
+  span: {rows: 8, columns: 60}
+  options:
+    rows: 1
+    tiles:
+      - {label: AP, key: APENG}
+      - {label: OIL P, key: OILP1, flag: annunciate, level: warning}
+      - {label: NAV, key: NAVSRC, enum: {0: VLOC1, 1: VLOC2, 2: GPS, 3: GPS2}}
+```
 
 ---
 
