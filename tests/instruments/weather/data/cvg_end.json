@@ -1,0 +1,50 @@
+{
+ "now": "2020-10-30T09:00:17Z",
+ "products": [
+  {
+   "first_received": "2020-10-30T08:58:51Z",
+   "issued": "2020-10-30T07:31:00Z",
+   "kind": "PIREP",
+   "last_received": "2020-10-30T08:58:51Z",
+   "old_at": "2020-10-30T09:01:00Z",
+   "state": "current",
+   "station": "CVG",
+   "text": "PIREP CVG 300731Z CVG UA /OV 4 W CVG/TM 0731/FLDURD/TP B763/SK B020 OVC T040",
+   "valid_from": null
+  },
+  {
+   "first_received": "2020-10-30T08:59:01Z",
+   "issued": "2020-10-30T06:36:00Z",
+   "kind": "PIREP",
+   "last_received": "2020-10-30T08:59:01Z",
+   "old_at": "2020-10-30T08:06:00Z",
+   "state": "old",
+   "station": "CVG",
+   "text": "PIREP CVG 300636Z CVG UA /OV 15 N CVG/TM 0636/FLDURD/TP B763/SK B020 OVC T060",
+   "valid_from": null
+  },
+  {
+   "first_received": "2020-10-30T08:58:24Z",
+   "issued": "2020-10-30T08:00:00Z",
+   "kind": "WINDS",
+   "last_received": "2020-10-30T08:58:24Z",
+   "old_at": "2020-10-30T15:00:00Z",
+   "state": "current",
+   "station": "CVG",
+   "text": "WINDS CVG 301200Z  FT 3000 6000      9000   12000       18000   24000   30000    34000  39000\n   3517 3320-02 3138+00 3044-06 3090-12 8002-23 800840 800949 299254",
+   "valid_from": "2020-10-30T08:00:00Z"
+  },
+  {
+   "first_received": "2020-10-30T08:56:47Z",
+   "issued": "2020-10-30T08:00:00Z",
+   "kind": "WINDS",
+   "last_received": "2020-10-30T08:56:47Z",
+   "old_at": "2020-10-31T00:00:00Z",
+   "state": "future",
+   "station": "CVG",
+   "text": "WINDS CVG 301800Z  FT 3000 6000      9000   12000       18000   24000   30000    34000  39000\n   3209 3221-04 3132-02 3047-05 3075-11 2981-23 298638 298647 288557",
+   "valid_from": "2020-10-30T15:00:00Z"
+  }
+ ],
+ "station": "CVG"
+}
