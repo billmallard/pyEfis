@@ -88,16 +88,19 @@ Turning it on writes `4` (ADF1) to its `BRGnSRC`, so fix-gateway routes
 - The label reads `2 ADF 338`: the source and the tuned frequency in kHz
   (`ADF1FREQ`), so you know what to identify by ear. `---` when the frequency
   is unknown.
-- After it, in a lighter cyan, is the ident of the nearest NDB on that
+- After it, in a dimmer mid cyan, is the ident of the nearest NDB on that
   frequency within 75 NM (the class HH service volume, AIM table 1-1-2),
   looked up from the navaid pack (`navaid_db_path`). It is a lookup, not a
   decode: the receiver does not read the Morse ident, so the label never says
   the station was identified. Listening to it is still yours. No pack, or no
   position: no ident.
-- No station heard (`ADF1BRG` bad) or the receiver off: the needle goes and the
-  label turns amber with an `X`, keeping the frequency.
+- No station heard (`ADF1BRG` bad): the needle goes and the label turns amber
+  with an `X`, keeping the frequency.
 - ANT mode measures no bearing: the label reads `2 ANT 338`, in cyan, and there
   is no needle.
+- The receiver switched off: the label reads `2 ADF OFF`, in cyan, with no
+  frequency, no ident and no needle. Off is your selection, not a fault, so it
+  does not look like the amber no-station label.
 
 ## How far off course: CDI scaling
 
