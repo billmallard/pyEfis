@@ -77,7 +77,7 @@ LEVEL_ARGB = _level_lut()
 #: drawn and the legend says NOT UPDATED (the weather page's WX-PAGE-014).
 STALE_PERIODS = 3
 
-CAVEAT = "Radar is older than its time"
+CAVEAT = "Echoes may be older than shown"
 LEGEND_COLOR = QColor(255, 255, 255)
 ALERT_COLOR = QColor(255, 191, 0)
 
