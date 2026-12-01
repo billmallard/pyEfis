@@ -230,6 +230,7 @@ class NexradLayer(MapLayer):
     label = "Radar"
     z = 12                      # over terrain, rivers and roads; under the nav layers
     default_on = False
+    declutter_level = 0         # DCLTR1: weather is a threat, never hidden
 
     def __init__(self):
         super().__init__()
