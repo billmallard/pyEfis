@@ -154,8 +154,11 @@ def test_declutter_levels_override_moves_a_layer(fix, qtbot):
     assert "roads" in drawn                 # moved to never
     assert "rivers" not in drawn            # untouched row keeps its level
     # A YAML mapping works the same, and a level is clamped.
-    m.declutter_levels = {"navaids": 9}
-    assert m.declutter_levels == {"navaids": 3}
+    m.declutter_levels = {"navaids": 9, "roads": "x"}
+    navaids, = [la for la in m._layers if la.id == "navaids"]
+    roads, = [la for la in m._layers if la.id == "roads"]
+    assert m.layer_declutter_level(navaids) == 3
+    assert m.layer_declutter_level(roads) == 1      # bad entry: class default
 
 
 def test_a_hidden_layer_returns_nothing_from_hit(stub_map):

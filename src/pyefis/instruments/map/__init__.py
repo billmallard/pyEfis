@@ -288,7 +288,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         # ("roads:2,fixes:1" or a YAML mapping) moves a layer in the table.
         self._declutter = 0
         self.declutter_key = ""
-        self._declutter_levels = {}
+        self._declutter_levels = ""            # the option, as set
+        self._declutter_table = {}             # parsed: layer id -> level
         # One-finger zoom rail (#205): a vertical detent control under the
         # status chip. Off by default so existing screens are unchanged.
         self.zoom_rail = False
@@ -761,7 +762,7 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     @property
     def declutter_levels(self):
-        return dict(self._declutter_levels)
+        return self._declutter_levels
 
     @declutter_levels.setter
     def declutter_levels(self, spec):
@@ -776,7 +777,8 @@ class MovingMap(LiveBindingMixin, QWidget):
             level = self._clamp_declutter(level)
             if level is not None and str(lid).strip():
                 out[str(lid).strip()] = level
-        self._declutter_levels = out
+        self._declutter_levels = spec
+        self._declutter_table = out
 
     def layer_declutter_level(self, layer):
         """The level that hides *layer* (0 = never): its class default, or
@@ -784,7 +786,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         whatever the override says (MAP-DCL-001)."""
         if layer.declutter_essential:
             return 0
-        return self._declutter_levels.get(layer.id, layer.declutter_level)
+        return self._declutter_table.get(layer.id, layer.declutter_level)
 
     def layer_visible(self, layer):
         """The layer is drawn, settled and tappable: the pilot has it on AND
