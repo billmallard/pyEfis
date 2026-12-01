@@ -295,6 +295,19 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.layer_airways = False
         self.navaid_db_path = ""               # navaids.sqlite (Phase D)
         self.layer_flight_plan = True          # route/active-leg/direct-to (FP6)
+        # Range gates (DCLTR5, CAP-217): each layer reads its own in
+        # configure(); the defaults are the constants they replaced.
+        self.airports_ident_max_nm = 40.0
+        self.airports_max_nm = 80.0
+        self.navaids_max_nm = 160.0
+        self.navaids_freq_max_nm = 40.0
+        self.fixes_max_nm = 20.0
+        self.airways_max_nm = 160.0
+        self.airways_label_max_nm = 80.0
+        self.flight_plan_ident_max_nm = 80.0
+        self.flight_plan_max_nm = 160.0
+        self.roads_max_nm = 80.0
+        self.rivers_max_nm = 60.0
         self.layer_traffic = True              # ADS-B TFC block (P3b, #53)
         # FIS-B NEXRAD radar (WXD4, #656): off unless a screen turns it on;
         # nexrad_control puts the pilot's RADAR toggle on the map.

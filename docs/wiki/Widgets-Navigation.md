@@ -55,20 +55,31 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `range_ring_label_size` | Range ring label size (px) | `0` | 0 to 48, step 1 | ring label font pixel size; 0 = auto (2.5% of the map width, at least 8 px) |
 | `layer_terrain` | Layer: terrain | on | on / off | hillshaded hypsometric terrain relief |
 | `tile_path` | Terrain tile path | empty |  | GLO-30/SRTM HGT tree (the SVS tile_path; on the Pi /data/makerplane-data/terrain/tiles) |
-| `layer_roads` | Layer: roads | on | on / off | roads from the highways pack, LOD by range: interstates when zoomed out (<=80 NM), arterials added as you zoom in (primary <=20 NM, secondary <=5 NM) |
+| `layer_roads` | Layer: roads | on | on / off | roads from the highways pack, LOD by range: interstates when zoomed out (<= roads_max_nm), arterials added as you zoom in (trunk <=40 NM, primary <=20 NM, secondary <=5 NM) |
+| `roads_max_nm` | Roads: max range (NM) | `80` | 0 to 320, step 5 | roads hidden above this range; interstates alone draw from 40 NM out to it. The closer-in class bands do not move |
 | `highway_db_path` | Roads db path | empty |  | highways.sqlite (the SVS highway_db_path; on the Pi /data/makerplane-data/highways/current/highways.sqlite) |
 | `road_color` | Road colour | `#c0c0c0` | colour | road line colour (arterial classes draw thinner and slightly transparent) |
 | `road_casing_color` | Road casing colour | `#5a5a5a` | colour | outline drawn under a road once zoomed in far enough that it draws at its true width (a few NM and in) |
 | `layer_rivers` | Layer: rivers | on | on / off | rivers/waterways as lines from the rivers pack, LOD by range: major rivers when zoomed out, canals and streams added close in |
+| `rivers_max_nm` | Rivers: max range (NM) | `60` | 0 to 320, step 5 | rivers hidden above this range; major rivers alone draw from 25 NM out to it. The closer-in class bands do not move |
 | `river_db_path` | Rivers db path | empty |  | rivers.sqlite (shares the highways schema; on the Pi /data/makerplane-data/rivers/current/rivers.sqlite) |
 | `river_color` | River colour | `#4a6d8c` | colour | waterway line colour (smaller waterways draw thinner and slightly transparent) |
 | `layer_airports` | Layer: airports | on | on / off | FAA sectional airport symbols with ident labels (declutters by zoom) |
+| `airports_max_nm` | Airports: max range (NM) | `80` | 0 to 320, step 5 | airport symbols hidden above this range |
+| `airports_ident_max_nm` | Airports: ident range (NM) | `40` | 0 to 320, step 5 | airport ident labels shown at/below this range; symbols alone above it |
 | `nasr_db_path` | Airport db path | empty |  | NASR airports.sqlite (the SVS nasr_db_path; on the Pi /data/makerplane-data/navdata/current/airports.sqlite) |
 | `layer_navaids` | Layer: navaids | on | on / off | VOR/NDB symbols with ident and frequency |
-| `layer_fixes` | Layer: waypoints | off | on / off | named fixes as open triangles (shown at/below 20 NM) |
+| `navaids_max_nm` | Navaids: max range (NM) | `160` | 0 to 320, step 5 | navaid symbols hidden above this range |
+| `navaids_freq_max_nm` | Navaids: frequency range (NM) | `40` | 0 to 320, step 5 | navaid frequencies shown beside the ident at/below this range; ident alone above it |
+| `layer_fixes` | Layer: waypoints | off | on / off | named fixes as open triangles (shown at/below fixes_max_nm) |
+| `fixes_max_nm` | Waypoints: max range (NM) | `20` | 0 to 320, step 5 | named fixes hidden above this range (at most 400 drawn at any range) |
 | `layer_airways` | Layer: airways | off | on / off | victor/T-route segments with idents |
+| `airways_max_nm` | Airways: max range (NM) | `160` | 0 to 320, step 5 | airway lines hidden above this range |
+| `airways_label_max_nm` | Airways: ident range (NM) | `80` | 0 to 320, step 5 | airway idents shown at/below this range; lines alone above it |
 | `navaid_db_path` | Navaid db path | empty |  | navaids.sqlite (tools/build_navaid_db.py; on the Pi /data/makerplane-data/navaids/current/navaids.sqlite) |
 | `layer_flight_plan` | Layer: flight plan | on | on / off | active route: past/active/future legs, waypoint symbols, direct-to and the suspended-at-MAP extended final course (no database, reads the FIX flight-plan bus) |
+| `flight_plan_max_nm` | Flight plan: symbol range (NM) | `160` | 0 to 320, step 5 | waypoint symbols hidden above this range; the legs always draw |
+| `flight_plan_ident_max_nm` | Flight plan: ident range (NM) | `80` | 0 to 320, step 5 | waypoint idents shown at/below this range; symbols alone above it |
 | `layer_traffic` | Layer: traffic | on | on / off | ADS-B traffic from the FIX TFC block: relative altitude (needs PALT), trend arrow, alerted targets flash yellow, degraded targets drawn open, stale ones grey; TFC FAIL when a working receiver stops (no database) |
 | `layer_nexrad` | Layer: radar | off | on / off | FIS-B NEXRAD radar from the gateway's @xnexrad request (needs a stratux plugin with fisb: true): green, yellow, red, magenta from 20 dBZ, a legend with the oldest block's time; whether the map starts with it on |
 | `nexrad_control` | Radar toggle on the map | off | on / off | a RADAR key at the bottom right: tap the legend to turn the radar off, RADAR OFF to turn it on (pilot declutter) |

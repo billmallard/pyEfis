@@ -45,7 +45,8 @@ from pyefis.instruments.ai.camera import M_PER_DEG_LAT
 from pyefis.instruments.ai.road_ribbon import DEFAULT_WIDTH_M, width_for_class
 from pyefis.instruments.map.layers import (MapLayer, RenderHistory,
                                            paint_window_images, palette,
-                                           range_bucket, register_layer)
+                                           range_bucket, range_gate,
+                                           register_layer)
 
 #: per-window vertex budget (worker-side; metro windows are dense)
 _MAX_VERTICES = 150000
@@ -208,6 +209,10 @@ class RoadsLayer(MapLayer):
     #: roads carry _link ramps; waterway subclasses (rivers) do not.
     _EXPAND_LINKS = True
 
+    #: DCLTR5: the screen option that moves the outer edge of the last
+    #: band (default: that band's own edge); the inner bands are fixed.
+    _MAX_OPTION = "roads_max_nm"
+
     #: metres of travel before the window re-anchors (hysteresis)
     _SNAP_FRAC = 0.15
 
@@ -222,9 +227,12 @@ class RoadsLayer(MapLayer):
         self._job = None
         self._worker = None
         self._lock = threading.Lock()
+        self._max_nm = self._BAND_BASE[-1][0]
 
     def configure(self, owner):
         self._owner = owner
+        self._max_nm = range_gate(owner, self._MAX_OPTION,
+                                  self._BAND_BASE[-1][0])
         self._color = str(getattr(owner, self._COLOR_OPTION, "")
                           or self._DEFAULT_COLOR)
         # A map_style swaps the DEFAULT colour only; a colour the screen
@@ -252,11 +260,18 @@ class RoadsLayer(MapLayer):
     # --- LOD ---------------------------------------------------------------
     def _classes_for_range(self, range_nm):
         """fclass set to draw at ``range_nm`` (with _link ramps), or None
-        when the layer is hidden (zoomed out past the coarsest band)."""
-        for max_r, bases in self._BAND_BASE:
+        when the layer is hidden (zoomed out past the coarsest band). The
+        coarsest band reaches out to ``_max_nm`` (DCLTR5), whatever its own
+        edge says; a ``_max_nm`` inside an inner band hides the layer past
+        it and leaves the bands inside it alone."""
+        if range_nm > self._max_nm:
+            return None
+        bases = self._BAND_BASE[-1][1]
+        for max_r, band in self._BAND_BASE:
             if range_nm <= max_r:
-                return _with_links(bases) if self._EXPAND_LINKS else tuple(bases)
-        return None
+                bases = band
+                break
+        return _with_links(bases) if self._EXPAND_LINKS else tuple(bases)
 
     def _tier_for(self, fclass):
         base = (fclass or "")
