@@ -402,11 +402,28 @@ fills from GDL90 (`layers/traffic.py`). The contract is
   the audible alert, `TFCDROP` display, call-sign labels, hit-test.
 - Prop `layer_traffic` (default on).
 
+### 5.9 FIS-B NEXRAD radar (`nexrad`, WXD4, #656)
+
+The radar mosaic from the gateway's `@xnexrad` box request (fix-gateway WXD3), drawn
+between the roads (z 10) and the range rings (z 20) as a north-up window image on a worker,
+blitted by `paint()` like the roads layer. Green, yellow, red and magenta from 20 dBZ; a
+legend at the bottom right names the dBZ bands and the oldest drawn block's time, and says
+radar is older than its time. Old blocks are never drawn; the gateway owns the age. The
+full requirement set, WX-RADAR-001 to -012, is in [`weather_radar_spec.md`](weather_radar_spec.md).
+
+- Props `layer_nexrad` (default **off**), `nexrad_control` (the pilot's RADAR toggle on
+  the map, default off), `nexrad_refresh_s` (default 15).
+- No FIX key and no database: it needs a fix-gateway with `@xnexrad` and a `stratux`
+  plugin with `fisb: true`, and says so in the legend when either is missing.
+- `MapLayer.paint_overlay(p, x, targets)`, new with this layer, draws screen-space parts
+  over every layer on each frame whether or not the layer is enabled (the legend, the
+  toggle key) and registers tap targets.
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
-section 5.8, over FIX keys), `metar_flags` / `fisb_weather` (Stratux FIS-B: NEXRAD raster as a
-tile layer — raster layers must be first-class), `lightning`,
+section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `metar_flags` (Stratux FIS-B
+flight category on airports, WXD6), `lightning`,
 `airspace` (NASR CLS_ARSP/SUA — high value, data build like 5.3),
 `obstacles` (DOF, already on-device), `sectional_raster` (FAA VFR
 chart tiles; mine pyAvMap), and graphical editing on the map (FP10:
@@ -549,7 +566,7 @@ not change.
 - Factory registration + Props: `range_nm`, `orientation`,
   `ownship_position`, `layers` (per-layer default-on booleans:
   `layer_terrain`, `layer_airports`, `layer_navaids`,
-  `layer_airways`, `layer_flight_plan`, `layer_traffic`, `layer_range_rings`,
+  `layer_airways`, `layer_flight_plan`, `layer_traffic`, `layer_nexrad`, `layer_range_rings`,
   `layer_water`), `map_style` (section 5.6),
   `terrain_mode`, symbol options, `db paths` (default to
   /data/makerplane-data locations).

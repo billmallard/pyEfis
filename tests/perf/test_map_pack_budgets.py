@@ -72,6 +72,7 @@ import json
 import math
 import os
 import sqlite3
+import sys
 import threading
 import time
 import warnings
@@ -1262,13 +1263,19 @@ def test_gui_probe_reports_gaps_when_the_gil_is_held(bench, qapp,
     stop = threading.Event()
 
     def hog():
-        # A pure-Python loop holds the GIL in 100-bytecode slices; the
-        # GUI thread cannot run its timer while this is scheduled.
+        # A pure-Python loop holding the GIL. CPython hands the GIL over
+        # every switch interval (5 ms by default) whatever the loop does,
+        # so at the default the GUI thread gets in often enough that the
+        # gaps land near 25-45 ms, and this falsifier failed on dev and in
+        # CI (AER-7045). The switch interval is raised while the hog runs,
+        # which is what a worker in a long GIL-holding call looks like.
         while not stop.is_set():
             n = 0
             for _ in range(400000):
                 n += 1
 
+    old_switch = sys.getswitchinterval()
+    sys.setswitchinterval(0.2)
     t = threading.Thread(target=hog, daemon=True)
     t.start()
     try:
@@ -1276,6 +1283,7 @@ def test_gui_probe_reports_gaps_when_the_gil_is_held(bench, qapp,
     finally:
         stop.set()
         t.join(timeout=5.0)
+        sys.setswitchinterval(old_switch)
     stats = widget.perf.snapshot()["probe"]
     widget.hide()
     qapp.processEvents()

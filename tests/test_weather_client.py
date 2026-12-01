@@ -5,7 +5,9 @@ Every test goes over a real TCP socket to a fake gateway that speaks the
 netfix @xweather reply forms fix-gateway sends (AER-5936), including the
 unended unknown-command error of a gateway from before it.
 """
+import gzip
 import json
+import os
 import socket
 import threading
 import time
@@ -311,3 +313,74 @@ def test_a_line_that_is_not_this_answer_is_skipped(gateway):
     g = gateway(lambda line: ahead + _current(line))
     r = _client(g).request("KSBA")
     assert r.ok and r.reply == REPLY
+
+
+# --- @xnexrad (WXD3's box request, read by the map's radar layer, WXD4) ---
+
+NEXRAD_GZ = os.path.join(os.path.dirname(__file__), "instruments", "weather",
+                         "data", "nexrad_reply_tg30.json.gz")
+
+
+def _nexrad_reply():
+    with gzip.open(NEXRAD_GZ, "rt") as f:
+        return json.load(f)
+
+
+def test_nexrad_box_is_sent_and_a_large_reply_is_parsed(gateway):
+    """A real gateway reply (2,274 blocks, about 800 kB on one line) comes
+    back whole, the box echoed as sent."""
+    reply = _nexrad_reply()
+    body = json.dumps(reply, separators=(",", ":"))
+
+    def answer(line):
+        box = line[len("@xnexrad;"):]
+        return ("@xnexrad;%s;%s\n" % (box, body)).encode()
+
+    g = gateway(answer)
+    r = _client(g, timeout=5.0).request_nexrad(37.0, -122.5, 38.5, -120.0)
+    assert g.lines == ["@xnexrad;37.0000,-122.5000,38.5000,-120.0000"]
+    assert r.status == wc.OK and r.station == "37.0000,-122.5000,38.5000,-120.0000"
+    assert r.reply == reply and len(r.reply["blocks"]) == 2274
+
+
+@pytest.mark.parametrize("answer,status", [
+    ("!005\n", wc.NO_STORE),
+    ("!003\n", wc.BAD_STATION),
+    ("!001\n", wc.UNKNOWN_COMMAND),
+    ("!001", wc.UNKNOWN_COMMAND),          # an older gateway, no line end
+])
+def test_nexrad_errors(gateway, answer, status):
+    g = gateway(lambda line: (line + answer).encode())
+    r = _client(g, timeout=3.0).request_nexrad(37, -122.5, 38.5, -120)
+    assert r.status == status
+
+
+def test_nexrad_answer_for_another_box_is_not_taken(gateway):
+    def answer(line):
+        return ('@xnexrad;37.0000,-122.5000,38.5000,-120.00001;{"blocks":[]}\n'
+                + line + ';{"blocks":[1]}\n').encode()
+
+    r = _client(gateway(answer)).request_nexrad(37, -122.5, 38.5, -120)
+    assert r.reply == {"blocks": [1]}
+
+
+@pytest.mark.parametrize("box", [(float("nan"), 0, 1, 2), ("a", 0, 1, 2),
+                                 (float("inf"), 0, 1, 2)])
+def test_a_box_that_is_not_numbers_is_never_sent(gateway, box):
+    g = gateway(lambda line: None)
+    r = _client(g).request_nexrad(*box)
+    assert r.status == wc.BAD_STATION and g.lines == []
+
+
+def test_weather_and_nexrad_share_one_connection(gateway):
+    def answer(line):
+        if line.startswith("@xweather;"):
+            return _current(line)
+        return (line + ';{"blocks":[]}\n').encode()
+
+    g = gateway(answer)
+    c = _client(g)
+    assert c.request("KSBA").ok
+    assert c.request_nexrad(37, -122.5, 38.5, -120).ok
+    assert c.request("KSBA").ok
+    assert g.connections == 1

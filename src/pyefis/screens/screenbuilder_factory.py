@@ -1530,6 +1530,21 @@ _register(InstrumentSpec(
                   "(needs PALT), trend arrow, alerted targets flash yellow, "
                   "degraded targets drawn open, stale ones grey; TFC FAIL "
                   "when a working receiver stops (no database)"),
+        Prop("layer_nexrad", "boolean", default=False,
+             label="Layer: radar",
+             help="FIS-B NEXRAD radar from the gateway's @xnexrad request "
+                  "(needs a stratux plugin with fisb: true): green, yellow, "
+                  "red, magenta from 20 dBZ, a legend with the oldest "
+                  "block's time; whether the map starts with it on"),
+        Prop("nexrad_control", "boolean", default=False,
+             label="Radar toggle on the map",
+             help="a RADAR key at the bottom right: tap the legend to turn "
+                  "the radar off, RADAR OFF to turn it on (pilot declutter)"),
+        Prop("nexrad_refresh_s", "number", default=15,
+             label="Radar refresh (s)",
+             help="how often the map asks the gateway for the radar; with "
+                  "no answer for three periods the radar is taken off and "
+                  "the legend says NOT UPDATED"),
         Prop("terrain_mode", "enum", default="relief",
              enum=["relief", "caution"], label="Terrain mode",
              help="relief = sectional-style hypsometric; caution = the "
