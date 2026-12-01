@@ -613,6 +613,19 @@ class FlightPlan(QWidget):
             self._close_entry()
             self._page = "fpl"
             self.update()
+        elif page == "entry":
+            # The footer's ADD over a clean FPL page (TESS7: the Tessera
+            # head's ADD WPT key).
+            self._show_fpl_base()
+            self._footer_add()
+            self.update()
+        elif page == "menu":
+            # Opens, never toggles: a second press of the head's MENU key
+            # must not close what the first opened (TESS7).
+            self._show_fpl_base()
+            self._menu_open = True
+            self._confirm = None
+            self.update()
         elif page == "dto":
             self._open_dto_page()
         elif page == "catalog":
@@ -621,6 +634,25 @@ class FlightPlan(QWidget):
             self._open_proc_page()
         elif page == "charts":
             self._open_charts_page()
+        else:
+            return
+        self._take_knob()
+
+    def _take_knob(self):
+        """Take the screen's knob, as a touch on this instrument would, so a
+        turn after the verb works the page it opened (TESS7: a Tessera
+        launcher key shows this screen and opens a page; without this the
+        first turns walk the screen's instrument highlight)."""
+        if kiosk.locked() or not self.isVisible():
+            return
+        # self.parent is the config parent, not the Qt one.
+        w = self.parentWidget()
+        while w is not None:
+            ctl = getattr(w, "encoder_controller", None)
+            if ctl is not None:
+                ctl.touch_focus(self)
+                return
+            w = w.parentWidget()
 
     def _show_fpl_base(self):
         """Close every menu, overlay and entry surface and show the FPL
