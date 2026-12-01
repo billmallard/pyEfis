@@ -1477,8 +1477,13 @@ _register(InstrumentSpec(
         Prop("layer_roads", "boolean", default=True,
              label="Layer: roads",
              help="roads from the highways pack, LOD by range: interstates "
-                  "when zoomed out (<=80 NM), arterials added as you zoom "
-                  "in (primary <=20 NM, secondary <=5 NM)"),
+                  "when zoomed out (<= roads_max_nm), arterials added as "
+                  "you zoom in (trunk <=40 NM, primary <=20 NM, secondary "
+                  "<=5 NM)"),
+        Prop("roads_max_nm", "number", default=80.0, minimum=0,
+             maximum=320, step=5, label="Roads: max range (NM)",
+             help="roads hidden above this range; interstates alone draw from "
+                  "40 NM out to it. The closer-in class bands do not move"),
         Prop("highway_db_path", "string", default="",
              label="Roads db path",
              help="highways.sqlite (the SVS highway_db_path; on the Pi "
@@ -1498,6 +1503,11 @@ _register(InstrumentSpec(
              help="rivers/waterways as lines from the rivers pack (#92), "
                   "LOD by range: major rivers when zoomed out, canals and "
                   "streams added close in"),
+        Prop("rivers_max_nm", "number", default=60.0, minimum=0,
+             maximum=320, step=5, label="Rivers: max range (NM)",
+             help="rivers hidden above this range; major rivers alone draw "
+                  "from 25 NM out to it. The closer-in class bands do not "
+                  "move"),
         Prop("river_db_path", "string", default="",
              label="Rivers db path",
              help="rivers.sqlite (shares the highways schema; on the Pi "
@@ -1511,6 +1521,13 @@ _register(InstrumentSpec(
              label="Layer: airports",
              help="FAA sectional airport symbols with ident labels "
                   "(declutters by zoom)"),
+        Prop("airports_max_nm", "number", default=80.0, minimum=0,
+             maximum=320, step=5, label="Airports: max range (NM)",
+             help="airport symbols hidden above this range"),
+        Prop("airports_ident_max_nm", "number", default=40.0, minimum=0,
+             maximum=320, step=5, label="Airports: ident range (NM)",
+             help="airport ident labels shown at/below this range; symbols "
+                  "alone above it"),
         Prop("nasr_db_path", "string", default="",
              label="Airport db path",
              help="NASR airports.sqlite (the SVS nasr_db_path; on the "
@@ -1519,12 +1536,31 @@ _register(InstrumentSpec(
         Prop("layer_navaids", "boolean", default=True,
              label="Layer: navaids",
              help="VOR/NDB symbols with ident and frequency"),
+        Prop("navaids_max_nm", "number", default=160.0, minimum=0,
+             maximum=320, step=5, label="Navaids: max range (NM)",
+             help="navaid symbols hidden above this range"),
+        Prop("navaids_freq_max_nm", "number", default=40.0, minimum=0,
+             maximum=320, step=5, label="Navaids: frequency range (NM)",
+             help="navaid frequencies shown beside the ident at/below this "
+                  "range; ident alone above it"),
         Prop("layer_fixes", "boolean", default=False,
              label="Layer: waypoints",
-             help="named fixes as open triangles (shown at/below 20 NM)"),
+             help="named fixes as open triangles (shown at/below "
+                  "fixes_max_nm)"),
+        Prop("fixes_max_nm", "number", default=20.0, minimum=0,
+             maximum=320, step=5, label="Waypoints: max range (NM)",
+             help="named fixes hidden above this range (at most 400 drawn at "
+                  "any range)"),
         Prop("layer_airways", "boolean", default=False,
              label="Layer: airways",
              help="victor/T-route segments with idents"),
+        Prop("airways_max_nm", "number", default=160.0, minimum=0,
+             maximum=320, step=5, label="Airways: max range (NM)",
+             help="airway lines hidden above this range"),
+        Prop("airways_label_max_nm", "number", default=80.0, minimum=0,
+             maximum=320, step=5, label="Airways: ident range (NM)",
+             help="airway idents shown at/below this range; lines alone above "
+                  "it"),
         Prop("navaid_db_path", "string", default="",
              label="Navaid db path",
              help="navaids.sqlite (tools/build_navaid_db.py; on the Pi "
@@ -1534,6 +1570,14 @@ _register(InstrumentSpec(
              help="active route: past/active/future legs, waypoint symbols, "
                   "direct-to and the suspended-at-MAP extended final course "
                   "(FP6; no database, reads the FIX flight-plan bus)"),
+        Prop("flight_plan_max_nm", "number", default=160.0, minimum=0,
+             maximum=320, step=5, label="Flight plan: symbol range (NM)",
+             help="waypoint symbols hidden above this range; the legs always "
+                  "draw"),
+        Prop("flight_plan_ident_max_nm", "number", default=80.0, minimum=0,
+             maximum=320, step=5, label="Flight plan: ident range (NM)",
+             help="waypoint idents shown at/below this range; symbols alone "
+                  "above it"),
         Prop("layer_traffic", "boolean", default=True,
              label="Layer: traffic",
              help="ADS-B traffic from the FIX TFC block: relative altitude "

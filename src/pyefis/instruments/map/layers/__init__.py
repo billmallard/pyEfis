@@ -31,6 +31,20 @@ def range_bucket(range_nm):
     return round(math.log(max(1e-6, float(range_nm))) / math.log(_RANGE_BUCKET_BASE))
 
 
+def range_gate(owner, name, default):
+    """DCLTR5 (CAP-217): a layer's range gate in NM from the screen option
+    *name*, or *default* (the layer's old constant) when the option is
+    absent or unreadable. Never below 0; 0 means the gated part never
+    draws."""
+    value = getattr(owner, name, None)
+    if value is None or value == "":
+        return float(default)
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        return float(default)
+
+
 def format_range_nm(nm):
     """Round a continuous NM value to something readable for DISPLAY only
     (the range chip, ring labels) -- "14 NM" instead of "13.7234" (#202).

@@ -21,7 +21,8 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QPen, QPolygonF
 from pyefis.flightplan.waypoints import Waypoint
 from pyefis.instruments.map.layers import (STANDARD_PALETTE, MapLayer,
                                            hit_distance, mark_drawn, qcolor,
-                                           range_bucket, register_layer)
+                                           range_bucket, range_gate,
+                                           register_layer)
 
 BLUE = qcolor(STANDARD_PALETTE["navaid"])
 DARKBLUE = qcolor(STANDARD_PALETTE["fix"])
@@ -31,10 +32,13 @@ class _DbLayer(MapLayer):
     """Shared windowed-sqlite snapshot machinery."""
 
     _SNAP_FRAC = 0.25
+    #: DCLTR5: the screen option that overrides ``_MAX_RANGE`` (NM)
+    _MAX_OPTION = None
 
     def __init__(self):
         super(_DbLayer, self).__init__()
         self._path = ""
+        self._max_range = self._MAX_RANGE
         self._snap = None
         self._job = None
         self._worker = None
@@ -43,6 +47,7 @@ class _DbLayer(MapLayer):
     def configure(self, owner):
         self._owner = owner
         self._path = str(getattr(owner, "navaid_db_path", "") or "")
+        self._max_range = range_gate(owner, self._MAX_OPTION, self._MAX_RANGE)
 
     def _key(self, x):
         snap = max(1.0, x.range_nm * self._SNAP_FRAC)
@@ -50,7 +55,7 @@ class _DbLayer(MapLayer):
                 range_bucket(x.range_nm))
 
     def is_settled(self, x):
-        if not self._path or x.range_nm > self._MAX_RANGE:
+        if not self._path or x.range_nm > self._max_range:
             return True
         key = self._key(x)
         with self._lock:
@@ -86,7 +91,7 @@ class _DbLayer(MapLayer):
     def _painted_rows(self, x):
         """FP10 hit-test: the rows the last ``paint()`` drew from, under
         the same range gate -- never a new query."""
-        if not self._path or x.range_nm > self._MAX_RANGE:
+        if not self._path or x.range_nm > self._max_range:
             return []
         with self._lock:
             snap = self._snap
@@ -168,6 +173,16 @@ class NavaidsLayer(_DbLayer):
     default_on = True
     declutter_level = 3         # DCLTR1
     _MAX_RANGE = 160.0
+    _MAX_OPTION = "navaids_max_nm"
+    #: frequencies label the idents at/below this range (NM); default for
+    #: the screen option ``navaids_freq_max_nm`` (DCLTR5)
+    _FREQ_RANGE = 40.0
+    _freq_max_nm = _FREQ_RANGE
+
+    def configure(self, owner):
+        super(NavaidsLayer, self).configure(owner)
+        self._freq_max_nm = range_gate(owner, "navaids_freq_max_nm",
+                                       self._FREQ_RANGE)
 
     def _query(self, con, lat0, lon0, range_nm):
         a, b, c, d = self._bbox(lat0, lon0, range_nm)
@@ -188,14 +203,14 @@ class NavaidsLayer(_DbLayer):
         return out
 
     def paint(self, p, x):
-        rows = self._snapshot(x, self._MAX_RANGE)
+        rows = self._snapshot(x, self._max_range)
         if not rows:
             return
         r = max(5.0, min(12.0, x.w * 0.014))
         f = QFont(x.font_family)
         f.setPixelSize(max(8, int(x.w * 0.022)))
         p.setFont(f)
-        show_freq = x.range_nm <= 40
+        show_freq = x.range_nm <= self._freq_max_nm
         blue = qcolor(getattr(x, "palette", STANDARD_PALETTE)["navaid"])
         for nid, ntype, freq, lat, lon in rows:
             c = x.to_screen(lat, lon)
@@ -242,6 +257,7 @@ class FixesLayer(_DbLayer):
     default_on = False
     declutter_level = 2         # DCLTR1: dense nav detail
     _MAX_RANGE = 20.0           # range-gated: fixes are dense
+    _MAX_OPTION = "fixes_max_nm"
 
     def _query(self, con, lat0, lon0, range_nm):
         a, b, c, d = self._bbox(lat0, lon0, range_nm)
@@ -259,7 +275,7 @@ class FixesLayer(_DbLayer):
         return out
 
     def paint(self, p, x):
-        rows = self._snapshot(x, self._MAX_RANGE)
+        rows = self._snapshot(x, self._max_range)
         if not rows:
             return
         s = max(3.0, x.w * 0.008)
@@ -295,6 +311,16 @@ class AirwaysLayer(_DbLayer):
     default_on = False
     declutter_level = 2         # DCLTR1: dense nav detail
     _MAX_RANGE = 160.0
+    _MAX_OPTION = "airways_max_nm"
+    #: airway idents label the segments at/below this range (NM); default
+    #: for the screen option ``airways_label_max_nm`` (DCLTR5)
+    _LABEL_RANGE = 80.0
+    _label_max_nm = _LABEL_RANGE
+
+    def configure(self, owner):
+        super(AirwaysLayer, self).configure(owner)
+        self._label_max_nm = range_gate(owner, "airways_label_max_nm",
+                                        self._LABEL_RANGE)
 
     def _query(self, con, lat0, lon0, range_nm):
         a, b, c, d = self._bbox(lat0, lon0, range_nm)
@@ -305,7 +331,7 @@ class AirwaysLayer(_DbLayer):
             (a, b, c, d, a, b, c, d)).fetchall()
 
     def paint(self, p, x):
-        rows = self._snapshot(x, self._MAX_RANGE)
+        rows = self._snapshot(x, self._max_range)
         if not rows:
             return
         pen = QPen(qcolor(getattr(x, "palette", STANDARD_PALETTE)["airway"]))
@@ -323,7 +349,8 @@ class AirwaysLayer(_DbLayer):
         m = pen.widthF() + 2.0
         off = (((x1 < -m) & (x2 < -m)) | ((x1 > x.w + m) & (x2 > x.w + m))
                | ((y1 < -m) & (y2 < -m)) | ((y1 > x.h + m) & (y2 > x.h + m)))
-        first = self._first_rows(rows) if x.range_nm <= 80 else ()
+        first = self._first_rows(rows) if x.range_nm <= self._label_max_nm \
+            else ()
         p.setPen(pen)
         for i in np.flatnonzero(~off).tolist():
             a, b, c, d = x1[i], y1[i], x2[i], y2[i]

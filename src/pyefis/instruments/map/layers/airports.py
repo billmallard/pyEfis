@@ -29,11 +29,14 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen, QPolygonF
 from pyefis.flightplan.waypoints import Waypoint
 from pyefis.instruments.map.layers import (STANDARD_PALETTE, MapLayer,
                                            hit_distance, mark_drawn, qcolor,
-                                           range_bucket, register_layer)
+                                           range_bucket, range_gate,
+                                           register_layer)
 
 MAGENTA = qcolor(STANDARD_PALETTE["airport"])
 
-#: ranges (NM): idents shown at/below the first, symbols at/below the second
+#: ranges (NM): idents shown at/below the first, symbols at/below the second.
+#: Defaults for the screen options ``airports_ident_max_nm`` and
+#: ``airports_max_nm`` (DCLTR5).
 _IDENT_RANGE = 40.0
 _SYMBOL_RANGE = 80.0
 
@@ -77,9 +80,14 @@ class AirportsLayer(MapLayer):
         self._job = None
         self._worker = None
         self._lock = threading.Lock()
+        self._ident_max_nm = _IDENT_RANGE
+        self._max_nm = _SYMBOL_RANGE
 
     def configure(self, owner):
         self._owner = owner
+        self._ident_max_nm = range_gate(owner, "airports_ident_max_nm",
+                                        _IDENT_RANGE)
+        self._max_nm = range_gate(owner, "airports_max_nm", _SYMBOL_RANGE)
         path = str(getattr(owner, "nasr_db_path", "") or "")
         if path:
             from pyefis.instruments.ai.airport_db import NASRAirportDB
@@ -93,7 +101,7 @@ class AirportsLayer(MapLayer):
 
     def is_settled(self, x):
         if self._db_all is None or not self._db_all.ready \
-                or x.range_nm > _SYMBOL_RANGE:
+                or x.range_nm > self._max_nm:
             return True
         key = self._key(x)
         with self._lock:
@@ -102,7 +110,7 @@ class AirportsLayer(MapLayer):
 
     def paint(self, p, x):
         if self._db_all is None or not self._db_all.ready \
-                or x.range_nm > _SYMBOL_RANGE:
+                or x.range_nm > self._max_nm:
             return
         key = self._key(x)
         with self._lock:
@@ -126,7 +134,7 @@ class AirportsLayer(MapLayer):
                     self._worker.start()
         if snap is None:
             return
-        show_ident = x.range_nm <= _IDENT_RANGE
+        show_ident = x.range_nm <= self._ident_max_nm
         # Symbol radius: ~9 px at 500 px width, clamped sane.
         r = max(6.0, min(14.0, x.w * 0.018))
         f = QFont(x.font_family)
@@ -192,7 +200,7 @@ class AirportsLayer(MapLayer):
         """FP10: airports whose symbol centre is within *tol_px* -- the
         snapshot ``paint()`` draws from, under the same range gate."""
         if self._db_all is None or not self._db_all.ready \
-                or x.range_nm > _SYMBOL_RANGE:
+                or x.range_nm > self._max_nm:
             return []
         with self._lock:
             snap = self._snap
