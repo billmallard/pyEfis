@@ -443,8 +443,11 @@ class Reader:
 
 
 def enabled_layers(widget):
+    """The ids of the layers the map draws: on, and not hidden by the
+    declutter level (DCLTR1), so the option list names what is shown."""
+    visible = getattr(widget, "layer_visible", lambda layer: layer.enabled)
     return {layer.id for layer in getattr(widget, "_layers", [])
-            if layer.enabled}
+            if visible(layer)}
 
 
 def signature(widget, read):

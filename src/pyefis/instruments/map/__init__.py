@@ -282,6 +282,13 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.nd_mode = "off"
         self.nd_mode_key = ""
         self._nd_read = map_nd.Reader()
+        # Declutter (DCLTR1, CAP-217): 0 = the map as configured, 1-3 hide
+        # each layer whose declutter_level is at or below it. Bound to a FIX
+        # key by declutter_key, the nd_mode_key precedent. declutter_levels
+        # ("roads:2,fixes:1" or a YAML mapping) moves a layer in the table.
+        self._declutter = 0
+        self.declutter_key = ""
+        self._declutter_levels = {}
         # One-finger zoom rail (#205): a vertical detent control under the
         # status chip. Off by default so existing screens are unchanged.
         self.zoom_rail = False
@@ -675,7 +682,7 @@ class MovingMap(LiveBindingMixin, QWidget):
                 self.view_orientation(), float(self.range_nm),
                 round(self._pan_e), round(self._pan_n),
                 round(self._rot_offset * 4.0),
-                map_nd.normalize_mode(self.nd_mode))
+                map_nd.normalize_mode(self.nd_mode), self._declutter)
 
     # --- layer plumbing ---------------------------------------------------
     def _build_layers(self):
@@ -713,6 +720,87 @@ class MovingMap(LiveBindingMixin, QWidget):
                 self.update()
                 return True
         return False
+
+    # --- declutter (DCLTR1, CAP-217) ---------------------------------------
+    #: Levels 0 (the map as configured) to DECLUTTER_MAX.
+    DECLUTTER_MAX = 3
+
+    @staticmethod
+    def _clamp_declutter(level):
+        """*level* as an int in 0..DECLUTTER_MAX, or None if not a number."""
+        try:
+            level = int(round(float(level)))
+        except (TypeError, ValueError):
+            return None
+        return max(0, min(MovingMap.DECLUTTER_MAX, level))
+
+    @property
+    def declutter(self):
+        return self._declutter
+
+    @declutter.setter
+    def declutter(self, level):
+        """The declutter level, clamped to 0-3; a non-number is ignored. A
+        plain attribute: the frame clock's pose carries it, so the layers
+        repaint on the next tick. Publishes the level to a bound
+        declutter_key, as range_nm does to range_key."""
+        level = self._clamp_declutter(level)
+        if level is None:
+            return
+        self._declutter = level
+        _b, item = self._live_bind_and_item("declutter")
+        if item is not None:
+            self._live_writeback("declutter", item, level)
+
+    def _apply_declutter_key(self, level):
+        """A declutter_key write. Runs on the FIX thread: a plain attribute
+        only, which the frame clock polls (live_binding.py)."""
+        level = self._clamp_declutter(level)
+        if level is not None:
+            self._declutter = level
+
+    @property
+    def declutter_levels(self):
+        return dict(self._declutter_levels)
+
+    @declutter_levels.setter
+    def declutter_levels(self, spec):
+        """Screen override of the level table: a mapping or a comma list of
+        ``layer_id:level``. A malformed entry is skipped, the rest kept; a
+        level is clamped to 0-3."""
+        items = spec.items() if isinstance(spec, dict) else (
+            part.split(":", 1) for part in str(spec or "").split(",")
+            if ":" in part)
+        out = {}
+        for lid, level in items:
+            level = self._clamp_declutter(level)
+            if level is not None and str(lid).strip():
+                out[str(lid).strip()] = level
+        self._declutter_levels = out
+
+    def layer_declutter_level(self, layer):
+        """The level that hides *layer* (0 = never): its class default, or
+        the screen's declutter_levels entry. An essential layer stays at 0
+        whatever the override says (MAP-DCL-001)."""
+        if layer.declutter_essential:
+            return 0
+        return self._declutter_levels.get(layer.id, layer.declutter_level)
+
+    def layer_visible(self, layer):
+        """The layer is drawn, settled and tappable: the pilot has it on AND
+        the declutter level does not hide it. Declutter only ever removes a
+        layer; it never changes ``layer.enabled`` (MAP-DCL-002)."""
+        if not layer.enabled:
+            return False
+        hide_at = self.layer_declutter_level(layer)
+        return hide_at == 0 or self._declutter < hide_at
+
+    def declutter_step(self, n=1):
+        """HMI hook: step the declutter level by *n*, wrapping 0-3 (a later
+        DCLTR button cycles ALL, -1, -2, -3, ALL)."""
+        span = self.DECLUTTER_MAX + 1
+        self.declutter = (self._declutter + int(n)) % span
+        self.update()
 
     # --- HMI hooks (bound to buttons/encoder in screen YAML later) --------
     def _ladder(self):
@@ -813,9 +901,9 @@ class MovingMap(LiveBindingMixin, QWidget):
     def _live_binding_specs(self):
         """Runtime control bindings (control_bindings.md). Each fires only if its
         ``<x>_key`` option names a FIX key; otherwise the setting stays static.
-        range = NM, snapped to the ladder (MAPNM1), orientation = enum index --
-        both plain attributes the frame timer already polls, so applying them
-        from the (non-GUI) FIX thread is safe.
+        range = NM, snapped to the ladder (MAPNM1), orientation, ND mode and
+        declutter = enum index -- all plain attributes the frame timer already
+        polls, so applying them from the (non-GUI) FIX thread is safe.
 
         Layer bindings (e.g. terrain via set_layer) are DEFERRED: toggling a live
         layer is a Qt call that must run on the GUI thread, which needs marshaling
@@ -826,6 +914,9 @@ class MovingMap(LiveBindingMixin, QWidget):
             LiveBind("orientation", "enum", "orientation_key",
                      enum=("track_up", "north_up")),
             LiveBind("nd_mode", "enum", "nd_mode_key", enum=map_nd.ND_MODES),
+            LiveBind("declutter", "enum", "declutter_key",
+                     enum=tuple(range(self.DECLUTTER_MAX + 1)),
+                     apply=lambda w, level: w._apply_declutter_key(level)),
         ]
 
     # --- ND mode (G11a, billmallard/pyEfis#134) ------------------------------
@@ -1135,14 +1226,15 @@ class MovingMap(LiveBindingMixin, QWidget):
     def hit_test(self, x, y, tol_px=HIT_TOL_PX):
         """Every painted object within *tol_px* of screen ``(x, y)``, nearest
         first, one entry per ``(ident, type)`` (an airport the flight_plan
-        layer also draws is listed once). Only enabled layers answer, and
-        each answers only for what it paints."""
+        layer also draws is listed once). Only visible layers answer, and
+        each answers only for what it paints. A layer the declutter level
+        hides answers nothing (DCLTR1)."""
         if not self._layers_built:
             return []
         xf = self._transform()
         found = {}
         for layer in self._layers:
-            if not layer.enabled:
+            if not self.layer_visible(layer):
                 continue
             try:
                 hits = layer.hit(xf, x, y, tol_px)
@@ -1679,7 +1771,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         # --- MP6 perf accounting -------------------------------------------
         self.perf.record_paint_ms((time.perf_counter() - _perf_t0) * 1000.0)
         if self._perf_settle_pending and self._perf_last_gesture_ns is not None:
-            if all(not layer.enabled or layer.is_settled(x)
+            if all(not self.layer_visible(layer) or layer.is_settled(x)
                    for layer in self._layers):
                 self.perf.settle_latency_ms = (
                     (time.perf_counter_ns() - self._perf_last_gesture_ns)
@@ -1700,7 +1792,7 @@ class MovingMap(LiveBindingMixin, QWidget):
                 self.defer_render, self.devicePixelRatioF())
 
     def _paint_layers(self, p):
-        """The background and every enabled layer, drawn into the layer
+        """The background and every visible layer (layer_visible), drawn into the layer
         image and blitted; returns the transform the frame is drawn in.
 
         A repaint the frame clock asks for only for the overlay (an ND
@@ -1735,7 +1827,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         lp.setRenderHint(QPainter.RenderHint.Antialiasing)
         lp.fillRect(self.rect(), map_layers.qcolor(x.palette["background"]))
         for layer in self._layers:
-            if layer.enabled:
+            if self.layer_visible(layer):
                 lp.save()
                 layer.paint(lp, x)
                 lp.restore()

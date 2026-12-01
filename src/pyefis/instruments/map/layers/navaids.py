@@ -166,6 +166,7 @@ class NavaidsLayer(_DbLayer):
     label = "Navaids"
     z = 40
     default_on = True
+    declutter_level = 3         # DCLTR1
     _MAX_RANGE = 160.0
 
     def _query(self, con, lat0, lon0, range_nm):
@@ -239,6 +240,7 @@ class FixesLayer(_DbLayer):
     label = "Waypoints"
     z = 38
     default_on = False
+    declutter_level = 2         # DCLTR1: dense nav detail
     _MAX_RANGE = 20.0           # range-gated: fixes are dense
 
     def _query(self, con, lat0, lon0, range_nm):
@@ -291,6 +293,7 @@ class AirwaysLayer(_DbLayer):
     label = "Airways"
     z = 25
     default_on = False
+    declutter_level = 2         # DCLTR1: dense nav detail
     _MAX_RANGE = 160.0
 
     def _query(self, con, lat0, lon0, range_nm):

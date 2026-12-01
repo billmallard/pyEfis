@@ -356,6 +356,13 @@ class MapLayer:
     label = "Layer"
     z = 0
     default_on = True
+    #: DCLTR1 (CAP-217 section 4): the lowest map declutter level that hides
+    #: this layer; 0 = never hidden. A screen's ``declutter_levels`` option
+    #: may move it (MovingMap.layer_visible).
+    declutter_level = 0
+    #: MAP-DCL-001: the route, traffic and the terrain caution are never
+    #: hidden by declutter, and ``declutter_levels`` cannot move them.
+    declutter_essential = False
 
     def __init__(self):
         self.enabled = self.default_on

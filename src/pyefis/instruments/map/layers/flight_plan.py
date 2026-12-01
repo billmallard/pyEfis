@@ -761,6 +761,7 @@ class FlightPlanLayer(MapLayer):
     label = "Flight plan"
     z = 45
     default_on = True
+    declutter_essential = True  # MAP-DCL-001: never decluttered
 
     def __init__(self):
         super().__init__()

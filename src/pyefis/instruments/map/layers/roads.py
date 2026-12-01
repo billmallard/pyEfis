@@ -171,6 +171,7 @@ class RoadsLayer(MapLayer):
     label = "Roads"
     z = 10
     default_on = True
+    declutter_level = 1         # DCLTR1: land data goes first
 
     # --- config option names (subclasses point these elsewhere) ----------
     _DB_OPTION = "highway_db_path"

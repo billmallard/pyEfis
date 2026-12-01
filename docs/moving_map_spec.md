@@ -402,6 +402,38 @@ fills from GDL90 (`layers/traffic.py`). The contract is
   the audible alert, `TFCDROP` display, call-sign labels, hit-test.
 - Prop `layer_traffic` (default on).
 
+### 5.9 Declutter (DCLTR1, CAP-217, billmallard/pyEfis#684)
+
+Four levels thin the picture without touching any layer's own switch or
+range gates. Each layer class declares `declutter_level`, the lowest level
+that hides it (0 = never hidden); the table is cumulative:
+
+| Level | Hides | Layers |
+|---|---|---|
+| 0 | nothing: the map as configured | -- |
+| 1 | land data | `roads`, `rivers` |
+| 2 | + dense nav detail | `fixes`, `airways` |
+| 3 | + everything but the route and threats | `navaids`, `airports` |
+| never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `range_rings` |
+
+- `declutter` (0-3, default 0) is the level; a value outside 0-3 is clamped.
+  `declutter_key` optionally binds it to a FIX key (`enum`), the
+  `nd_mode_key` precedent: the binding sets a plain attribute on the FIX
+  thread and the frame clock repaints. No FIX key is minted here, and no
+  shipped screen sets either option (DCLTR2/DCLTR3).
+- `declutter_levels` (`roads:2,airports:2`, or a YAML mapping) moves a
+  layer in the table for one screen.
+- `MovingMap.layer_visible(layer)` is the one rule: the layer is on AND the
+  level does not hide it. `_paint_layers`, the settle check and
+  `hit_test` use it, so a hidden layer is neither drawn, waited on, nor
+  tappable; its render cache is kept. The ND option list follows it too.
+- `declutter_step(n)` is the HMI hook: step by *n*, wrapping 0-3.
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden` |
+| **MAP-DCL-002** | Declutter never enables a layer: a layer that is off stays off at every level, and declutter never writes `layer.enabled`. | `tests/instruments/test_map_declutter.py::test_map_dcl_002_declutter_never_enables_a_layer` |
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
