@@ -2299,6 +2299,9 @@ class HSI(QGraphicsView):
         frequency and ~1 NM of position, so a paint does no pack work."""
         if not self._bearing_is_adf(n) or not self._bearing_selected(n):
             return ""
+        # A receiver that is off has no station to name (Bill, 2026-12-01).
+        if self._adf_mode() == ADFMODE_OFF:
+            return ""
         f = self._adf_freq_khz()
         lat = self._position_value(self._latdb)
         lon = self._position_value(self._londb)
@@ -2330,7 +2333,9 @@ class HSI(QGraphicsView):
         """Bearing-source annunciation text for pointer n: "1 GPS" / "2 VOR1"
         etc. The leading digit ties the label to its needle (single/double bar).
         An ADF carries its tuned frequency, "2 ADF 352", and "2 ANT 352" in
-        ANT mode, which has no needle. Empty when the source is unknown."""
+        ANT mode, which has no needle. An ADF switched OFF reads "2 ADF OFF":
+        no frequency, since the receiver is not tuned to anything it reports
+        (Bill, 2026-12-01). Empty when the source is unknown."""
         src = self._brgSrc[n]
         if src is None:
             return ""
@@ -2339,6 +2344,8 @@ class HSI(QGraphicsView):
         if not name:
             return ""
         if s == BRGSRC_ADF:
+            if self._adf_mode() == ADFMODE_OFF:
+                return "%d %s OFF" % (n, name)
             if self._adf_mode() == ADFMODE_ANT:
                 name = "ANT"
             return "%d %s %s" % (n, name, self._adf_freq_text())
@@ -2347,9 +2354,10 @@ class HSI(QGraphicsView):
     def _bearing_corner_label(self, n):
         """(text, invalid) for pointer n's bottom-corner label, or ("", False)
         when none is drawn. A pointer that is on carries its source ("1 VOR1",
-        "2 ADF 352"), with a trailing "X" when its BRGn is invalid, or its
-        ADF is OFF. ANT is the pilot's choice, not a failure: "2 ANT 352",
-        no X and no needle. An Off pointer that can be turned on shows "1 OFF"
+        "2 ADF 352"), with a trailing "X" when its BRGn is invalid. ANT and
+        OFF are the pilot's choice, not a failure: "2 ANT 352" and "2 ADF
+        OFF", no X and no needle (Bill, 2026-12-01: OFF in amber with an X
+        read as the no-station fault). An Off pointer that can be turned on shows "1 OFF"
         as a tap target only where there is no BRG tab; under `top_panel` the
         tab carries the state and the corner stays clear."""
         if not self._bearing_selected(n):
@@ -2363,15 +2371,15 @@ class HSI(QGraphicsView):
         invalid = (self.brgdb[n] is None or self._brgOld[n]
                    or self._brgBad[n] or self._brgFail[n])
         if self._bearing_is_adf(n):
-            if self._bearing_in_ant(n):
+            if self._adf_mode() in (ADFMODE_ANT, ADFMODE_OFF):
                 invalid = False
-            elif self._adf_mode() == ADFMODE_OFF:
-                invalid = True
         return (txt + " X" if invalid else txt), invalid
 
-    #: Opacity of the looked-up NDB ident beside an ADF readout: lighter than
-    #: the readout, so it never reads as part of what the receiver reports.
-    _IDENT_ALPHA = 150
+    #: Opacity of the looked-up NDB ident beside an ADF readout: dimmer than
+    #: the readout, so it never reads as part of what the receiver reports,
+    #: but readable at a glance. 150 drew a dark teal that was the hardest
+    #: thing on the HSI to read (Bill, 2026-12-01); 205 is a mid cyan.
+    _IDENT_ALPHA = 205
 
     def _draw_bearing_corner_label(self, c, n, txt, invalid):
         """Draw pointer n's corner label at its corner (1 bottom-left, 2
