@@ -23,6 +23,7 @@ from pyefis.hmi import data
 from pyefis.instruments import edit_focus
 from pyefis.instruments.altimeter import Altimeter_Tape
 from pyefis.instruments.autopilot import AutopilotPanel
+from pyefis.instruments.flight_plan import FlightPlan
 from pyefis.instruments.hsi import HSI
 from pyefis.instruments.map import MovingMap
 from pyefis.screens.screenbuilder import Screen
@@ -68,7 +69,7 @@ def keys(fix, monkeypatch):
     # Every key a stock binding names, so the bindings load.
     panel = [("TSBTN1%d" % n, "bool", None, None)
              for n in list(range(1, 12)) + list(range(27, 34))
-             + [36, 37, 38, 39, 40, 41, 42, 43]]
+             + list(range(36, 50))]
     for key, dtype, lo, hi in [("ENC1", "int", -32768, 32767),
                                ("BTN1", "bool", None, None),
                                ("MAPRANGE", "float", 0.0, 5000.0)] + panel:
@@ -640,6 +641,59 @@ def test_a_release_from_the_fix_client_thread_runs_on_the_gui_thread(
     t.join()
     qtbot.waitUntil(lambda: edit_focus.owner() is None, timeout=2000)
     assert ran_on and set(ran_on) == {QApplication.instance().thread()}
+
+
+FPL_CFG = {"type": "flight_plan", "row": 0, "column": 10,
+           "span": {"rows": 10, "columns": 10}}
+
+
+@pytest.mark.parametrize("pulse, page, menu", [
+    ("TSBTN144", "fpl", False), ("TSBTN145", "dto", False),
+    ("TSBTN146", "proc", False), ("TSBTN147", "catalog", False),
+    ("TSBTN148", "entry", False), ("TSBTN149", "menu", True),
+])
+def test_a_flight_plan_launcher_key_opens_its_page_and_takes_the_knob(
+        keys, qtbot, pulse, page, menu):
+    """TESS7: the Tessera flight plan page's keys pulse TSBTN144 to 149. The
+    stock bindings open that page of the flight plan instrument, and the knob
+    then works the page: the heading bug that held it before is not turned."""
+    from tests.instruments.flight_plan.test_flight_plan import _define_all_fp1_keys
+    _define_all_fp1_keys(keys)
+    screen = _screen(qtbot, [HSI_CFG, FPL_CFG])
+    fpl = _of(screen, FlightPlan)
+    _pulse("TSBTN132")
+    assert screen.encoder_controller.focused_instrument() is _of(screen, HSI)
+    _pulse(pulse)
+    assert fpl._page == ("fpl" if menu else page)
+    assert fpl._menu_open is menu
+    assert screen.encoder_controller.focused_instrument() is fpl
+    # The turn works the page: it moves the page's focus, or, where the page
+    # opens on an ident field (DIRECT TO, ADD WPT), spells its first letter.
+    before = (fpl._enc_focus, fpl._entry_field)
+    _turn(keys, 1)
+    assert (fpl._enc_focus, fpl._entry_field) != before
+    assert _sent(keys, "HEADBUG") == []
+
+
+@pytest.mark.parametrize("name, dbkey, page", [
+    ("fpl-launch-fpl.yaml", "TSBTN{id}44", "fpl"),
+    ("fpl-launch-dto.yaml", "TSBTN{id}45", "dto"),
+    ("fpl-launch-proc.yaml", "TSBTN{id}46", "proc"),
+    ("fpl-launch-catalog.yaml", "TSBTN{id}47", "catalog"),
+    ("fpl-launch-entry.yaml", "TSBTN{id}48", "entry"),
+    ("fpl-launch-menu.yaml", "TSBTN{id}49", "menu"),
+])
+def test_the_launcher_button_file_runs_the_same_actions(name, dbkey, page):
+    with open(os.path.join("src/pyefis/config/buttons", name)) as f:
+        cfg = yaml.safe_load(f)
+    assert cfg["dbkey"] == dbkey
+    (cond,) = cfg["conditions"]
+    assert cond["actions"] == [{"show screen": "FLIGHTPLAN"},
+                               {"flightplan page": page}]
+    with open(BINDINGS) as f:
+        bound = [(b["action"], b["args"]) for b in yaml.safe_load(f)["items"]
+                 if b["key"] == dbkey]
+    assert bound == [("show screen", "FLIGHTPLAN"), ("flightplan page", page)]
 
 
 def test_the_release_button_file_runs_the_same_action():

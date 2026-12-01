@@ -142,6 +142,59 @@ items:
     condition: True
     action: release focus
     args: ""
+  # The Tessera flight plan page's launcher keys (TESS7).  Each shows the
+  # FLIGHTPLAN screen, then opens a page of the flight_plan instrument there,
+  # which takes the knob.  Two bindings on one key run in this order.  44 to
+  # 49 need a fix-gateway with 49 touchscreen buttons a node; an older one
+  # lacks them, and these bindings are then skipped.
+  - key: TSBTN{id}44    # buttons/fpl-launch-fpl.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}44
+    condition: True
+    action: flightplan page
+    args: fpl
+  - key: TSBTN{id}45    # buttons/fpl-launch-dto.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}45
+    condition: True
+    action: flightplan page
+    args: dto
+  - key: TSBTN{id}46    # buttons/fpl-launch-proc.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}46
+    condition: True
+    action: flightplan page
+    args: proc
+  - key: TSBTN{id}47    # buttons/fpl-launch-catalog.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}47
+    condition: True
+    action: flightplan page
+    args: catalog
+  - key: TSBTN{id}48    # buttons/fpl-launch-entry.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}48
+    condition: True
+    action: flightplan page
+    args: entry
+  - key: TSBTN{id}49    # buttons/fpl-launch-menu.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}49
+    condition: True
+    action: flightplan page
+    args: menu
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.

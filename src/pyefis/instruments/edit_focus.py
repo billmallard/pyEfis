@@ -312,9 +312,8 @@ def claim(controller):
 def release_owner(_arg=None):
     """The ``release focus`` HMI action (TESS7, AER-7035): the value holding
     the knob lets go of it, as a touch elsewhere on the glass makes it. A
-    panel page that takes the knob for itself (the Tessera flight plan page,
-    which scrolls its plan with the knob's own key) pulses it as it opens, so
-    a turn there does not also turn a value here. No-op when nothing holds
+    panel page that takes the knob for itself pulses it as it opens, so a
+    turn there does not also turn a value here. No-op when nothing holds
     focus."""
     owner = _owner
     if owner is None:

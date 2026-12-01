@@ -42,16 +42,18 @@ def _stock_bindings():
 
 
 def _button_command(path):
-    """The (dbkey, action, args, delay, interval) a button file runs on a click."""
+    """The (dbkey, [(action, args), ...], (delay, interval)) a button file runs
+    on a click, its actions in order."""
     with open(path) as f:
         cfg = yaml.safe_load(f)
     for cond in cfg.get("conditions", []):
         if cond.get("when") == "CLICKED eq true":
-            ((action, args),) = cond["actions"][0].items()
+            steps = [(action, str(args)) for a in cond["actions"]
+                     for action, args in a.items()]
             timing = (None, None)
             if cfg.get("type") == "repeat":
                 timing = (cfg.get("repeat_delay", 300), cfg.get("repeat_interval", 300))
-            return cfg["dbkey"], action, str(args), timing
+            return cfg["dbkey"], steps, timing
     return None
 
 
@@ -152,21 +154,27 @@ def test_each_binding_is_its_button_files_command():
         if cmd and cmd[0].startswith("TSBTN{id}"):
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
-    assert len(bindings) == 26
+    # 26 one-action buttons, and the six two-action flight plan launchers
+    # (TESS7): one binding per action, in the file's order.
+    assert len(bindings) == 26 + 6 * 2
+    by_key = {}
     for b in bindings:
-        dbkey, action, args, (delay, interval) = commands[b["key"]]
-        assert (b["action"], b["args"]) == (action, args), b["key"]
-        assert b["condition"] is True
-        if b["action"] == "set value" or interval is None:
-            assert "repeat_interval" not in b, b["key"]
-        else:
-            assert (b["repeat_delay"], b["repeat_interval"]) == (delay, interval)
+        by_key.setdefault(b["key"], []).append(b)
+    for key, bs in by_key.items():
+        dbkey, steps, (delay, interval) = commands[key]
+        assert [(b["action"], b["args"]) for b in bs] == steps, key
+        for b in bs:
+            assert b["condition"] is True
+            if b["action"] == "set value" or interval is None:
+                assert "repeat_interval" not in b, b["key"]
+            else:
+                assert (b["repeat_delay"], b["repeat_interval"]) == (delay, interval)
     # Every invisible command button and the heading-bug, CDI-source,
-    # baro-focus, map-range, autopilot target-focus and release-focus
-    # buttons have a binding.
+    # baro-focus, map-range, autopilot target-focus, release-focus and
+    # flight plan launcher buttons have a binding.
     names = ("*-invisible.yaml", "heading-bug-*.yaml", "cdi-source.yaml",
              "baro-focus.yaml", "map-range-*.yaml", "altsel-focus.yaml",
-             "*-target-focus.yaml", "release-focus.yaml")
+             "*-target-focus.yaml", "release-focus.yaml", "fpl-launch-*.yaml")
     expected = {
         _button_command(p)[0]
         for name in names

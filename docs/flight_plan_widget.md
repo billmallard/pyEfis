@@ -565,7 +565,7 @@ screen, the `checklist` broadcast precedent).
 
 | Verb | Payload |
 |------|---------|
-| `flightplan page` | `fpl` returns to the FPL page (closing any open menu/entry); `dto`/`catalog`/`proc`/`charts` open those pages |
+| `flightplan page` | `fpl` returns to the FPL page (closing any open menu/entry); `entry` opens the Entry page to append, as the footer's ADD; `menu` opens the FPL page's menu (a repeat keeps it open); `dto`/`catalog`/`proc`/`charts` open those pages. The instrument then takes the screen's knob, as a touch on it would |
 | `flightplan direct to` | blank opens the DTO page; an ident stages and activates direct-to that waypoint immediately (the guide's knob shortcut); an ident that names more than one place opens the DTO page on the duplicate chooser (FPA5) |
 
 ### From the moving map (FP10)
