@@ -155,6 +155,7 @@ position.
 | **INSERT** | Insert it into the flight plan, in the nearest leg. A toast says `INSERTED <ident>`. After the engine refuses a change, the route on the bus is not the one being flown: nothing is inserted, the banner stays, and the toast reads `ROUTE NOT LOADED: SEE FPL`; the [Flight Plan](Flight-Plan) page shows why. Needs an engine that publishes `FPLLDSEQ`. |
 | **CREATE WPT** | Make a user waypoint here, on the Flight Plan tab. |
 | **INFO** | Open its details on the Flight Plan tab. |
+| **TUNE ADF** | NDBs only: tune the ADF to its frequency. A toast says `ADF <ident> <kHz> KHZ`. The key shows only when the gateway has the ADF keys and the frequency is one an ADF can tune (190.0 to 1799.5 kHz, in 0.5 kHz steps). |
 | **X** | Close the banner. |
 
 **DIRECT TO** and **INSERT** need fix-gateway's flight-plan engine; without it
