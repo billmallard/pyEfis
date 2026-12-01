@@ -1045,20 +1045,40 @@ _register(InstrumentSpec(
         Prop("bearing1_enabled", "boolean", default=False,
              label="Bearing pointer 1",
              help="make the single-bar RMI bearing needle (BRG1) available. "
-                  "It points at VOR1 only (BRG1SRC). It starts Off; the BRG "
-                  "tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on "
-                  "the CDI's own source"),
+                  "It points at its one source, VOR1 or the ADF (Bearing "
+                  "pointer 1 source). It starts Off; the BRG tab steps NONE, "
+                  "BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own "
+                  "source"),
+        Prop("bearing1_source", "enum", default="vor1",
+             enum=["vor1", "adf1"], label="Bearing pointer 1 source",
+             help="what the single-bar pointer points at, fixed for this "
+                  "installation: VOR1 (NAV1), or ADF1 for an aircraft with an "
+                  "ADF. An ADF pointer's readout shows ADF, the tuned "
+                  "frequency and the NDB ident looked up from the navaid db "
+                  "(not decoded); ANT mode shows ANT and no needle"),
         Prop("bearing2_enabled", "boolean", default=False,
              label="Bearing pointer 2",
              help="make the double-bar RMI bearing needle (BRG2) available. "
-                  "It points at VOR2 only (BRG2SRC). It starts Off; the BRG "
-                  "tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on "
-                  "the CDI's own source"),
+                  "It points at its one source, VOR2 or the ADF (Bearing "
+                  "pointer 2 source). It starts Off; the BRG tab steps NONE, "
+                  "BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own "
+                  "source"),
+        Prop("bearing2_source", "enum", default="vor2",
+             enum=["vor2", "adf1"], label="Bearing pointer 2 source",
+             help="what the double-bar pointer points at, fixed for this "
+                  "installation: VOR2 (NAV2), or ADF1 -- the usual choice for "
+                  "a panel with one NAV and one ADF"),
         Prop("bearing_color", "color", default="#00ffff",
              label="Bearing pointer color",
              help="colour of both bearing needles, their labels and the BRG "
                   "tab, whatever the source (source colour is the CDI's)",
              token="nav.reference"),
+        Prop("navaid_db_path", "string", default="", label="Navaid db path",
+             help="navaids.sqlite (tools/build_navaid_db.py; on the Pi "
+                  "/data/makerplane-data/navaids/current/navaids.sqlite), for "
+                  "the ident of the NDB an ADF pointer is tuned to: the "
+                  "nearest NDB on that frequency within 75 NM. Empty: no "
+                  "ident is shown"),
     ],
     encoder=EncoderSupport(editable=True, outer_ring=True),
     preview={"heading": 87, "course": 110, "track": 78, "gs": 120,
@@ -1359,8 +1379,8 @@ _register(InstrumentSpec(
              label="Declutter level",
              help="0 = the map as configured; 1 hides roads and rivers; "
                   "2 also fixes and airways; 3 also navaids and airports. "
-                  "The route, traffic, terrain and range rings stay. A "
-                  "layer that is off stays off at every level",
+                  "The route, traffic, terrain, radar and range rings "
+                  "stay. A layer that is off stays off at every level",
              bindable=Binding("enum", key_option="declutter_key")),
         Prop("declutter_key", "fixkey", default="",
              label="Declutter control key",
@@ -1527,6 +1547,21 @@ _register(InstrumentSpec(
                   "(needs PALT), trend arrow, alerted targets flash yellow, "
                   "degraded targets drawn open, stale ones grey; TFC FAIL "
                   "when a working receiver stops (no database)"),
+        Prop("layer_nexrad", "boolean", default=False,
+             label="Layer: radar",
+             help="FIS-B NEXRAD radar from the gateway's @xnexrad request "
+                  "(needs a stratux plugin with fisb: true): green, yellow, "
+                  "red, magenta from 20 dBZ, a legend with the oldest "
+                  "block's time; whether the map starts with it on"),
+        Prop("nexrad_control", "boolean", default=False,
+             label="Radar toggle on the map",
+             help="a RADAR key at the bottom right: tap the legend to turn "
+                  "the radar off, RADAR OFF to turn it on (pilot declutter)"),
+        Prop("nexrad_refresh_s", "number", default=15,
+             label="Radar refresh (s)",
+             help="how often the map asks the gateway for the radar; with "
+                  "no answer for three periods the radar is taken off and "
+                  "the legend says NOT UPDATED"),
         Prop("terrain_mode", "enum", default="relief",
              enum=["relief", "caution"], label="Terrain mode",
              help="relief = sectional-style hypsometric; caution = the "

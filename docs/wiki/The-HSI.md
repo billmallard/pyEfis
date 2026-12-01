@@ -32,9 +32,9 @@ fix-gateway, for scenes that flight did not fly. The
 | **Heading bug** (cyan) | On the rim, at the selected heading. |
 | **Track diamond** (magenta) | On the rim, at your GPS ground track. Shown at or above `track_min_speed` (20 kt on the bench panel, 5 kt by default). |
 | **Turn-rate trend** (magenta arc, white marks) | Just outside the rim, from the lubber mark to the heading you will reach in 6 seconds at your present rate of turn (`ROT`). The short white marks are half rate (9 degrees) and the long ones standard rate (18 degrees), each side. See [Turn rate](#turn-rate). |
-| **Bearing pointers** (cyan) | Pointer 1 is a single bar and points at VOR1 (NAV 1); pointer 2 is a double bar and points at VOR2 (NAV 2). GPS is never a bearing pointer: it shows as the course pointer when the source tab selects it. Both are cyan: magenta and green belong to the course pointer. Each is off until you turn it on, and never on the course pointer's own source. |
+| **Bearing pointers** (cyan) | Pointer 1 is a single bar and points at VOR1 (NAV 1); pointer 2 is a double bar and points at VOR2 (NAV 2). Either can point at the ADF instead, fixed for the aircraft by `bearing1_source` / `bearing2_source` (see [ADF](#adf)). GPS is never a bearing pointer: it shows as the course pointer when the source tab selects it. Both are cyan: magenta and green belong to the course pointer. Each is off until you turn it on, and never on the course pointer's own source (an ADF pointer never is: an ADF has no course). |
 | **BRG tab** (right of the HDG / MAG / CRS panel) | The left source tab's mirror image, same size. It reads the pointers that are on: `NONE`, `BRG 1`, `BRG 2` or `BOTH`. Tap it to step NONE, BRG 1, BRG 2, BOTH, NONE. It skips a pointer on the course pointer's source: with VLOC1 selected the tab offers only NONE and BRG 2; with VLOC2, NONE and BRG 1. If you switch the source onto a pointer's VOR, that pointer turns off (BOTH becomes the other one). Filled cyan while a needle is on. |
-| **Bearing labels** (bottom corners) | `1 VOR1` and `2 VOR2`, in cyan, while a pointer is on. Without the top panel, an off pointer that can be turned on reads `1 OFF` (a pointer on the course pointer's source shows no label); tapping either label steps the same cycle as the BRG tab. |
+| **Bearing labels** (bottom corners) | `1 VOR1` and `2 VOR2`, in cyan, while a pointer is on; an ADF pointer reads `2 ADF 338` and the looked-up NDB ident (see [ADF](#adf)). Without the top panel, an off pointer that can be turned on reads `1 OFF` (a pointer on the course pointer's source shows no label); tapping either label steps the same cycle as the BRG tab. |
 | **Glideslope scale** (right of centre) | Shown only when the source has vertical guidance. The diamond is your glidepath. |
 
 ## Nav sources
@@ -72,6 +72,32 @@ only on `GPS`.
   [GPS OBS](#gps-obs).
 
 ![VOR1 selected, outbound: the triangle points to the tail of the course pointer (FROM)](../images/hsi/vor1_from.png)
+
+### ADF
+
+An aircraft with an ADF puts it on a bearing pointer in the panel's
+configuration, not with a tap: `bearing2_source: adf1` (the usual panel with
+one NAV and one ADF) or `bearing1_source: adf1`. That pointer then points at the
+ADF all the time, and the BRG tab steps NONE, BRG 1, BRG 2, BOTH as before.
+Turning it on writes `4` (ADF1) to its `BRGnSRC`, so fix-gateway routes
+`ADF1BRG` into it.
+
+- The needle is the magnetic bearing to the station, your heading plus the
+  receiver's relative bearing (FAA-H-8083-15B ch. 9: MH + RB = MB). On the card
+  it sits where a fixed-card ADF needle would, in every orientation.
+- The label reads `2 ADF 338`: the source and the tuned frequency in kHz
+  (`ADF1FREQ`), so you know what to identify by ear. `---` when the frequency
+  is unknown.
+- After it, in a lighter cyan, is the ident of the nearest NDB on that
+  frequency within 75 NM (the class HH service volume, AIM table 1-1-2),
+  looked up from the navaid pack (`navaid_db_path`). It is a lookup, not a
+  decode: the receiver does not read the Morse ident, so the label never says
+  the station was identified. Listening to it is still yours. No pack, or no
+  position: no ident.
+- No station heard (`ADF1BRG` bad) or the receiver off: the needle goes and the
+  label turns amber with an `X`, keeping the frequency.
+- ANT mode measures no bearing: the label reads `2 ANT 338`, in cyan, and there
+  is no needle.
 
 ## How far off course: CDI scaling
 
@@ -333,8 +359,9 @@ The HSI needs fix-gateway's `compute` plugin to turn the per-source keys into
 the ones it draws. The shipped `connections/compute.yaml` already does this:
 `GPSSRC` picks the GPS source, `NAVSRC` picks the source the HSI shows, and
 `BRG1SRC` / `BRG2SRC` pick what each bearing pointer points at (the HSI's BRG
-tab writes VOR1 to `BRG1SRC` and VOR2 to `BRG2SRC`; any other value turns that
-pointer off on the HSI). A sensor or
+tab writes each pointer's own source: VOR1 to `BRG1SRC` and VOR2 to `BRG2SRC`,
+or ADF1, `4`, for a pointer set to the ADF; any other value turns that pointer
+off on the HSI). A sensor or
 radio plugin only has to write the per-source keys:
 
 | To show | Write |
@@ -343,6 +370,7 @@ radio plugin only has to write the per-source keys:
 | Track diamond | `TRACK` (true) and `MAGVAR`; `compute` makes `TRACKM`. `GS` for the speed gate. |
 | NAV1 / NAV2 | `NAV1CRS`, `NAV1CDI`, `NAV1TF`, `NAV1DH` (localizer or VOR received), `NAV1GSI`, `NAV1GSF` (glideslope flag), and the same for `NAV2` |
 | VOR bearing (pointers, push-to-centre) | `VOR1BRG`, `VOR2BRG` (magnetic, to the station) |
+| ADF pointer | `ADF1RB` (relative bearing; `compute` makes `ADF1BRG` from `HEAD`), `ADF1FREQ` (kHz), `ADF1MODE` (0 OFF, 1 ANT, 2 ADF, 3 BFO). `LAT` / `LONG` for the ident lookup. |
 | External GPS navigator | `EXTCRS`, `EXTCDI`, `EXTTF`, with `GPSSRC` 1 |
 | Selected heading | `HEADBUG` |
 | Turn-rate trend | `ROT` (degrees a second, positive for a right turn), from the AHRS |

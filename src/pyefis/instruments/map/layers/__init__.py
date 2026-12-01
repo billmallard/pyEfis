@@ -379,6 +379,12 @@ class MapLayer:
     def on_toggle(self, on):
         self.enabled = on
 
+    def paint_overlay(self, painter, xform, targets):
+        """Screen-space parts drawn over every layer on each frame, whether
+        or not this layer is enabled (a legend, a toggle key). *targets* is
+        the frame's list of ``(QRectF, callback)`` tap targets. Default:
+        nothing."""
+
     def is_settled(self, xform):
         """MP6 (settle latency, brief section 4): True once this layer's
         cached render matches *xform*'s key, so it would blit exact

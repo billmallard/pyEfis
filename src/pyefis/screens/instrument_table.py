@@ -102,6 +102,14 @@ RENDERERS = {
     "svs": "pyefis.instruments.ai.svs:create_background_renderer",
 }
 
+# Navigation-data lookups a core instrument can use for presentation only:
+# kind -> "module:class", the class taking the pack path. Not core (they read
+# SQLite), so a core instrument resolves one only when its config names a
+# pack. ndb_ident: the HSI's ADF readout ident (ADF2).
+LOOKUPS = {
+    "ndb_ident": "pyefis.flightplan.ndb_ident:NdbIdentLookup",
+}
+
 
 def instrument(name):
     """Return the instrument class ``name``, importing its package now if no
@@ -130,6 +138,14 @@ def renderer(kind):
     its module now if no screen has needed it yet. An AI that never asks for
     one never loads it."""
     module, _, attr = RENDERERS[kind].partition(":")
+    return getattr(importlib.import_module(module), attr)
+
+
+def lookup(kind):
+    """Return the navigation-data lookup class ``kind``, importing its module
+    now if nothing has needed it yet. An instrument with no pack configured
+    never asks, so it never loads it."""
+    module, _, attr = LOOKUPS[kind].partition(":")
     return getattr(importlib.import_module(module), attr)
 
 

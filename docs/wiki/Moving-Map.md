@@ -189,7 +189,7 @@ used, with defaults and the bench panel's value where it differs:
 | Orientation control key (`orientation_key`) | | | A FIX key: 0 track up, 1 north up. |
 | ND mode (`nd_mode`) | `off` | | `expanded` draws the [ND EXPANDED MAP](#nd-mode-expanded-map); `ctr` draws [CTR MAP](#ctr-map). |
 | ND mode control key (`nd_mode_key`) | | | A FIX key: 0 off, 1 expanded, 2 ctr. |
-| Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also fixes and airways, 3 also navaids and airports. The route, traffic and terrain always stay. |
+| Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also fixes and airways, 3 also navaids and airports. The route, traffic, terrain and radar always stay. |
 | Declutter control key (`declutter_key`) | | | A FIX key: the level, 0 to 3. |
 | Declutter table override (`declutter_levels`) | | | Moves a layer in that table, e.g. `airports:2`. |
 | Touch gestures (`touch_gestures`) | on | | Off ignores every touch and the wheel. |

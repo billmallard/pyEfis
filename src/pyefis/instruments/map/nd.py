@@ -370,8 +370,9 @@ def top_right(read, now=None):
 
 
 #: (map layer id, 737 option label) for the bottom-left option list. WXR
-#: has no layer on this map; it is not listed.
-OPTION_LABELS = (("airports", "ARPT"), ("fixes", "WPT"), ("navaids", "STA"))
+#: is the FIS-B radar layer (WXD4).
+OPTION_LABELS = (("airports", "ARPT"), ("fixes", "WPT"), ("navaids", "STA"),
+                 ("nexrad", "WXR"))
 
 
 def bottom_left(enabled_layers):

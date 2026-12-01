@@ -306,9 +306,12 @@ FIX keys it reads by default: `COURSE`, `CDI`, `GSI`, `HEAD`, `BRG1`, `BRG2`, `B
 | `depth_rings` | Depth rings | off | on / off | faint concentric rings inside the rose (a light structural cue; real depth comes from the translucent face over the map, so these are off by default) |
 | `shadow_enabled` | Drop shadow | off | on / off | soft drop shadow on the static elements -- the rose disc and the readout panel -- for a raised, layered look; off by default |
 | `orientation` | Orientation | `heading_up` | `heading_up`, `north_up`, `track_up`, `arc` | compass presentation. heading_up/north_up/track_up show the full 360 rotating rose (today's look); arc shows an expanded forward ~120 sector (finer resolution on the tracked heading, decluttered of the rear rose) |
-| `bearing1_enabled` | Bearing pointer 1 | off | on / off | make the single-bar RMI bearing needle (BRG1) available. It points at VOR1 only (BRG1SRC). It starts Off; the BRG tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own source |
-| `bearing2_enabled` | Bearing pointer 2 | off | on / off | make the double-bar RMI bearing needle (BRG2) available. It points at VOR2 only (BRG2SRC). It starts Off; the BRG tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own source |
+| `bearing1_enabled` | Bearing pointer 1 | off | on / off | make the single-bar RMI bearing needle (BRG1) available. It points at its one source, VOR1 or the ADF (Bearing pointer 1 source). It starts Off; the BRG tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own source |
+| `bearing1_source` | Bearing pointer 1 source | `vor1` | `vor1`, `adf1` | what the single-bar pointer points at, fixed for this installation: VOR1 (NAV1), or ADF1 for an aircraft with an ADF. An ADF pointer's readout shows ADF, the tuned frequency and the NDB ident looked up from the navaid db (not decoded); ANT mode shows ANT and no needle |
+| `bearing2_enabled` | Bearing pointer 2 | off | on / off | make the double-bar RMI bearing needle (BRG2) available. It points at its one source, VOR2 or the ADF (Bearing pointer 2 source). It starts Off; the BRG tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own source |
+| `bearing2_source` | Bearing pointer 2 source | `vor2` | `vor2`, `adf1` | what the double-bar pointer points at, fixed for this installation: VOR2 (NAV2), or ADF1 -- the usual choice for a panel with one NAV and one ADF |
 | `bearing_color` | Bearing pointer color | `#00ffff` | colour | colour of both bearing needles, their labels and the BRG tab, whatever the source (source colour is the CDI's) |
+| `navaid_db_path` | Navaid db path | empty |  | navaids.sqlite (tools/build_navaid_db.py; on the Pi /data/makerplane-data/navaids/current/navaids.sqlite), for the ident of the NDB an ADF pointer is tuned to: the nearest NDB on that frequency within 75 NM. Empty: no ident is shown |
 
 <!-- /generated -->
 

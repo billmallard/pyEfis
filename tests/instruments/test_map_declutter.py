@@ -40,9 +40,9 @@ HIDDEN = {
     2: {"roads", "rivers", "fixes", "airways"},
     3: {"roads", "rivers", "fixes", "airways", "navaids", "airports"},
 }
-ALL_IDS = {"terrain", "rivers", "roads", "range_rings", "airways",
+ALL_IDS = {"terrain", "rivers", "roads", "nexrad", "range_rings", "airways",
            "airports", "fixes", "navaids", "flight_plan", "traffic"}
-NEVER = {"flight_plan", "traffic", "terrain", "range_rings"}
+NEVER = {"flight_plan", "traffic", "terrain", "nexrad", "range_rings"}
 
 
 class _Wp:
@@ -57,6 +57,7 @@ def _new_map(qtbot, **opts):
     m.resize(W, H)
     m.layer_fixes = True          # off by default; on so every row is tested
     m.layer_airways = True
+    m.layer_nexrad = True         # off by default too
     for k, v in opts.items():
         setattr(m, k, v)
     m._build_layers()
