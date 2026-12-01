@@ -408,8 +408,9 @@ The radar mosaic from the gateway's `@xnexrad` box request (fix-gateway WXD3), d
 between the roads (z 10) and the range rings (z 20) as a north-up window image on a worker,
 blitted by `paint()` like the roads layer. Green, yellow, red and magenta from 20 dBZ; a
 legend at the bottom right names the dBZ bands and the oldest drawn block's time, and says
-echoes may be older than shown. Old blocks are never drawn; the gateway owns the age. The
-full requirement set, WX-RADAR-001 to -012, is in [`weather_radar_spec.md`](weather_radar_spec.md).
+echoes may be older than shown. Old blocks are never drawn; the gateway owns the age. While
+it is on, ownship carries a dark ring outside its arrow so it stands out on the radar. The
+full requirement set, WX-RADAR-001 to -013, is in [`weather_radar_spec.md`](weather_radar_spec.md).
 
 - Props `layer_nexrad` (default **off**), `nexrad_control` (the pilot's RADAR toggle on
   the map, default off), `nexrad_refresh_s` (default 15).
