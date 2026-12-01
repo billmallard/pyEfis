@@ -26,7 +26,9 @@ from pyefis import common
 import pyavtools.fix as fix
 from pyefis import common
 from pyefis.instruments import helpers
+from pyefis.instruments import conditions
 from pyefis.instruments import edit_focus
+from pyefis.screens import instrument_table
 from pyefis import display_metrics
 
 # TODO: Add CDI and Glide Slope indicators and tick marks but make them
@@ -93,10 +95,17 @@ NAVSRC_NAV_SLOTS = {0: 1, 1: 2}
 NAVSRC_GPS_LABELS = {2: "GPS", 3: "GPS2"}
 #: BRG1SRC / BRG2SRC values (same database, range 0..4) as the bearing-source
 #: annunciation names; the two selectors share NAVSRC's numbering for 0..3,
-#: and 4 is ADF1 (roadmap 9.1's ADF block). Only VOR1 and VOR2 are drawn as
-#: needles on this display (HSIBRG4; ADF on a pointer is ADF2), but every
-#: value in range has a name (ENUM2).
-BRGSRC_LABELS = {0: "VOR1", 1: "VOR2", 2: "GPS", 3: "GPS2", 4: "ADF1"}
+#: and 4 is ADF1 (roadmap 9.1's ADF block), named "ADF" on the glass (ADF2).
+#: VOR1, VOR2 and ADF are drawn as needles on this display (HSIBRG4, and the
+#: bearing#_source installation option), but every value in range has a
+#: name (ENUM2).
+BRGSRC_LABELS = {0: "VOR1", 1: "VOR2", 2: "GPS", 3: "GPS2", 4: "ADF"}
+#: BRGnSRC value of the ADF (ADF1BRG). Never a NAVSRC value: an ADF has no
+#: course and no deviation, so it never drives the CDI.
+BRGSRC_ADF = 4
+#: ADF1MODE values (roadmap 9.1): 0 OFF, 1 ANT, 2 ADF, 3 BFO. ANT and OFF
+#: measure no bearing.
+ADFMODE_OFF, ADFMODE_ANT = 0, 1
 
 
 class HSI(QGraphicsView):
@@ -189,6 +198,15 @@ class HSI(QGraphicsView):
         self.bearing1_enabled = False
         self.bearing2_enabled = False
         self.bearing_color = "#00ffff"
+        # Each pointer's one source is an installation option (ADF2, Bill
+        # 2026-11-27): pointer 1 is vor1 or adf1, pointer 2 is vor2 or adf1.
+        # The common legacy panel, one NAV and one ADF, sets
+        # bearing2_source: adf1. The tab cycle is unchanged (HSIBRG4).
+        self.bearing1_source = "vor1"
+        self.bearing2_source = "vor2"
+        # navaids.sqlite, for the ident of the NDB an ADF pointer is tuned to
+        # (ndb_ident.py). Empty: the ADF readout shows no ident.
+        self.navaid_db_path = ""
         # List for tick mark visibility, Top, Bottom, Right, Left
         self.visiblePointers = [True, True, True, True]
 
@@ -495,6 +513,28 @@ class HSI(QGraphicsView):
                     lambda v, n=_n: self._setBrgSrc(n, v))
             except Exception:
                 self.brgsrcdb[_n] = None
+        # The ADF receiver's tuned frequency and mode (roadmap 9.1's ADF
+        # block), for an ADF pointer's readout, and the position the NDB
+        # ident is looked up from. Defensive: absent keys leave the readout
+        # with dashes for the frequency and no ident.
+        self.adffreqdb = self.adfmodedb = None
+        self._latdb = self._londb = None
+        for _attr, _key, _watch in (("adffreqdb", "ADF1FREQ", True),
+                                    ("adfmodedb", "ADF1MODE", True),
+                                    ("_latdb", "LAT", False),
+                                    ("_londb", "LONG", False)):
+            try:
+                _it = fix.db.get_item(_key)
+            except Exception:
+                continue
+            setattr(self, _attr, _it)
+            if _watch:
+                # Value and flags, through the shared helper (ARCHG4): a
+                # frequency or mode change, or its loss, repaints the readout.
+                conditions.connect_item(_it, self._adf_changed)
+        self._ndb_lookup = None
+        self._ndb_lookup_path = None
+        self._ndb_ident_cache = (None, "")
 
         self._showCDI = not self.isOld()
         self._showGSI = not self.isOld()
@@ -1348,23 +1388,7 @@ class HSI(QGraphicsView):
             txt, invalid = self._bearing_corner_label(_n)
             if not txt:
                 continue
-            lf = QFont(self.font_family)
-            lf.setPixelSize(int(self.fontSize * 0.85))
-            c.setFont(lf)
-            fm = c.fontMetrics()
-            tw = fm.horizontalAdvance(txt)
-            th = fm.height()
-            _bc = QColor(255, 150, 0) if invalid else self._bearing_color(_n)
-            c.setPen(QPen(_bc))
-            ly = self._bearing_label_baseline(fm)
-            if _n == 1:
-                lx = qRound(self.width() * 0.03)
-            else:
-                lx = qRound(self.width() * 0.97 - tw)
-            c.drawText(lx, ly, txt)
-            pad = int(self.fontSize * 0.5)
-            self._brg_label_rect[_n] = (lx - pad, ly - fm.ascent() - pad,
-                                        tw + 2 * pad, th + 2 * pad)
+            self._draw_bearing_corner_label(c, _n, txt, invalid)
 
         # Warning flags (AC 25-11B: warnings red). A flag positively annunciates
         # an invalid signal, distinct from merely hiding an element -- see
@@ -2078,6 +2102,12 @@ class HSI(QGraphicsView):
             if self.isVisible():
                 self.update()
 
+    def _adf_changed(self, *_args):
+        """ADF1FREQ or ADF1MODE moved (value or flag): repaint an ADF
+        pointer's readout."""
+        if self.isVisible():
+            self.update()
+
     def _bearing_angle_deg(self, n):
         """On-screen needle angle for pointer n on the heading-up card:
         (BRGn - heading), normalised to [0, 360). 0 = straight up (lubber)."""
@@ -2103,15 +2133,33 @@ class HSI(QGraphicsView):
     def _cdi_src_index(self):
         """NAVSRC as the matching BRGnSRC index: NAV1 = VOR1 (0), NAV2 = VOR2
         (1), GPS = GPS (2), GPS2 = GPS2 (3) -- the two selectors share their
-        numbering."""
+        numbering for the sources NAVSRC can name. BRGnSRC's ADF (4) has no
+        NAVSRC twin, so it is never returned."""
         s = self._navsrc_index()
-        return s if s in BRGSRC_LABELS else None
+        return s if s in NAVSRC_NAV_SLOTS or s in NAVSRC_GPS_LABELS else None
 
     #: Each pointer's one source as its BRGnSRC value (HSIBRG4, Bill
-    #: 2026-11-16): pointer 1 pairs only with NAV1 (VOR1), pointer 2 only with
-    #: NAV2 (VOR2). GPS is never a bearing source on this display; it shows
-    #: as the CDI when the source tab selects it.
+    #: 2026-11-16), by the bearing#_source installation option (ADF2, Bill
+    #: 2026-11-27): pointer 1 pairs with NAV1 (VOR1) or the ADF, pointer 2
+    #: with NAV2 (VOR2) or the ADF. GPS is never a bearing source on this
+    #: display; it shows as the CDI when the source tab selects it.
+    _BEARING_SOURCE_OPTIONS = {1: {"vor1": 0, "adf1": BRGSRC_ADF},
+                               2: {"vor2": 1, "adf1": BRGSRC_ADF}}
     _BEARING_SOURCE = {1: 0, 2: 1}
+
+    def _bearing_source(self, n):
+        """Pointer n's fixed source as a BRGnSRC value: its bearing#_source
+        option, or the VOR of its own NAV (the default) when the option is
+        unset or not one this pointer takes."""
+        opt = str(getattr(self, "bearing%d_source" % n, "") or "").strip().lower()
+        return self._BEARING_SOURCE_OPTIONS[n].get(opt, self._BEARING_SOURCE[n])
+
+    def _bearing_is_adf(self, n):
+        return self._bearing_source(n) == BRGSRC_ADF
+
+    def _bearing_in_ant(self, n):
+        """Pointer n is an ADF in ANT mode: a readout, never a needle."""
+        return self._bearing_is_adf(n) and self._adf_mode() == ADFMODE_ANT
 
     def _bearing_selectable(self, n):
         """Pointer n can be stepped on at run time: the layout enables it and
@@ -2122,9 +2170,12 @@ class HSI(QGraphicsView):
     def _bearing_offered(self, n):
         """Pointer n can be turned on now: selectable, and its fixed source is
         not the CDI's. A pointer on the CDI's own source would repeat the
-        course pointer (Bill, 2026-11-12, HSIBRG1)."""
-        return self._bearing_selectable(n) \
-            and self._BEARING_SOURCE[n] != self._cdi_src_index()
+        course pointer (Bill, 2026-11-12, HSIBRG1). An ADF pointer never
+        repeats it: an ADF never drives the CDI."""
+        if not self._bearing_selectable(n):
+            return False
+        src = self._bearing_source(n)
+        return src == BRGSRC_ADF or src != self._cdi_src_index()
 
     def _bearing_selected(self, n):
         """The pilot has pointer n on, BRGnSRC holds its fixed source, and
@@ -2133,7 +2184,7 @@ class HSI(QGraphicsView):
         Off here (HSIBRG4)."""
         if not self._bearing_offered(n) or not self._brgOn[n]:
             return False
-        return self._brg_src_index(n) == self._BEARING_SOURCE[n]
+        return self._brg_src_index(n) == self._bearing_source(n)
 
     def _bearing_on_pointers(self):
         """The pointers whose needles are on, as a tuple: (), (1,), (2,) or
@@ -2171,6 +2222,11 @@ class HSI(QGraphicsView):
             return False
         if self._brgOld[n] or self._brgBad[n] or self._brgFail[n]:
             return False
+        # An ADF in ANT or OFF measures no bearing (roadmap 9.1): no needle,
+        # whatever ADF1BRG's flags say.
+        if self._bearing_is_adf(n) and self._adf_mode() in (ADFMODE_OFF,
+                                                             ADFMODE_ANT):
+            return False
         return True
 
     def _draw_bearing_needle(self, c, n):
@@ -2203,25 +2259,99 @@ class HSI(QGraphicsView):
         c.drawPolygon(QPolygonF([_p(0.0, -ho), _p(arr * 0.55, -ho + arr),
                                  _p(-arr * 0.55, -ho + arr)]))
 
+    def _adf_mode(self):
+        """ADF1MODE as an int (0 OFF, 1 ANT, 2 ADF, 3 BFO), or None when the
+        key is absent or failed: then the pointer follows ADF1BRG's flags
+        alone."""
+        it = self.adfmodedb
+        if it is None or it.fail:
+            return None
+        try:
+            return int(round(it.value))
+        except (TypeError, ValueError):
+            return None
+
+    def _adf_freq_khz(self):
+        """ADF1FREQ in kHz, or None when absent, bad or failed."""
+        it = self.adffreqdb
+        if it is None or it.bad or it.fail:
+            return None
+        try:
+            return float(it.value)
+        except (TypeError, ValueError):
+            return None
+
+    def _adf_freq_text(self):
+        """The tuned frequency as the pilot reads it: "352", "1592.5", or
+        "---" when it is not known. The pilot identifies the station aurally
+        on it, so it stays up whenever an ADF pointer's readout does."""
+        f = self._adf_freq_khz()
+        if f is None:
+            return "---"
+        f = round(f * 2.0) / 2.0          # the 0.5 kHz tuning step
+        return "%d" % f if f == int(f) else "%.1f" % f
+
+    def _bearing_ident(self, n):
+        """The ident of the NDB an ADF pointer is tuned to, LOOKED UP from the
+        navaids pack (the nearest NDB on ADF1FREQ within 75 NM), or "". Never
+        decoded from the signal: the readout draws it in a lighter style with
+        no verified mark (ADF decision 3, Bill 2026-11-27). Cached per
+        frequency and ~1 NM of position, so a paint does no pack work."""
+        if not self._bearing_is_adf(n) or not self._bearing_selected(n):
+            return ""
+        f = self._adf_freq_khz()
+        lat = self._position_value(self._latdb)
+        lon = self._position_value(self._londb)
+        path = str(getattr(self, "navaid_db_path", "") or "")
+        if f is None or lat is None or lon is None or not path:
+            return ""
+        key = (path, f, round(lat, 2), round(lon, 2))
+        if self._ndb_ident_cache[0] == key:
+            return self._ndb_ident_cache[1]
+        # The lookup reads SQLite, so it is not core: resolved by name, and
+        # only here, where a panel has configured a pack.
+        if self._ndb_lookup is None or self._ndb_lookup_path != path:
+            self._ndb_lookup = instrument_table.lookup("ndb_ident")(path)
+            self._ndb_lookup_path = path
+        ident = self._ndb_lookup.ident(f, lat, lon)
+        self._ndb_ident_cache = (key, ident)
+        return ident
+
+    @staticmethod
+    def _position_value(item):
+        if item is None or item.old or item.bad or item.fail:
+            return None
+        try:
+            return float(item.value)
+        except (TypeError, ValueError):
+            return None
+
     def _bearing_src_label(self, n):
         """Bearing-source annunciation text for pointer n: "1 GPS" / "2 VOR1"
         etc. The leading digit ties the label to its needle (single/double bar).
-        Empty when the source is unknown."""
+        An ADF carries its tuned frequency, "2 ADF 352", and "2 ANT 352" in
+        ANT mode, which has no needle. Empty when the source is unknown."""
         src = self._brgSrc[n]
         if src is None:
             return ""
-        name = BRGSRC_LABELS.get(int(round(src)), "")
+        s = int(round(src))
+        name = BRGSRC_LABELS.get(s, "")
         if not name:
             return ""
+        if s == BRGSRC_ADF:
+            if self._adf_mode() == ADFMODE_ANT:
+                name = "ANT"
+            return "%d %s %s" % (n, name, self._adf_freq_text())
         return "%d %s" % (n, name)
 
     def _bearing_corner_label(self, n):
         """(text, invalid) for pointer n's bottom-corner label, or ("", False)
-        when none is drawn. A pointer that is on carries its source ("1 VOR1"),
-        with a trailing "X" when its BRGn is invalid. An Off pointer that can
-        be turned on shows "1 OFF" as a tap target only where there is no BRG
-        tab; under `top_panel` the tab carries the state and the corner stays
-        clear."""
+        when none is drawn. A pointer that is on carries its source ("1 VOR1",
+        "2 ADF 352"), with a trailing "X" when its BRGn is invalid, or its
+        ADF is OFF. ANT is the pilot's choice, not a failure: "2 ANT 352",
+        no X and no needle. An Off pointer that can be turned on shows "1 OFF"
+        as a tap target only where there is no BRG tab; under `top_panel` the
+        tab carries the state and the corner stays clear."""
         if not self._bearing_selected(n):
             if not self._bearing_offered(n) \
                     or getattr(self, "readout_layout", "top_panel") == "top_panel":
@@ -2232,7 +2362,46 @@ class HSI(QGraphicsView):
             return "", False
         invalid = (self.brgdb[n] is None or self._brgOld[n]
                    or self._brgBad[n] or self._brgFail[n])
+        if self._bearing_is_adf(n):
+            if self._bearing_in_ant(n):
+                invalid = False
+            elif self._adf_mode() == ADFMODE_OFF:
+                invalid = True
         return (txt + " X" if invalid else txt), invalid
+
+    #: Opacity of the looked-up NDB ident beside an ADF readout: lighter than
+    #: the readout, so it never reads as part of what the receiver reports.
+    _IDENT_ALPHA = 150
+
+    def _draw_bearing_corner_label(self, c, n, txt, invalid):
+        """Draw pointer n's corner label at its corner (1 bottom-left, 2
+        bottom-right), the looked-up NDB ident after it in the lighter style,
+        and store the tap target over both."""
+        lf = QFont(self.font_family)
+        lf.setPixelSize(int(self.fontSize * 0.85))
+        c.setFont(lf)
+        fm = c.fontMetrics()
+        ident = self._bearing_ident(n)
+        gap = fm.horizontalAdvance(" ") if ident else 0
+        tw_main = fm.horizontalAdvance(txt)
+        tw = tw_main + gap + (fm.horizontalAdvance(ident) if ident else 0)
+        th = fm.height()
+        _bc = QColor(255, 150, 0) if invalid else self._bearing_color(n)
+        ly = self._bearing_label_baseline(fm)
+        if n == 1:
+            lx = qRound(self.width() * 0.03)
+        else:
+            lx = qRound(self.width() * 0.97 - tw)
+        c.setPen(QPen(_bc))
+        c.drawText(lx, ly, txt)
+        if ident:
+            _ic = QColor(_bc)
+            _ic.setAlpha(self._IDENT_ALPHA)
+            c.setPen(QPen(_ic))
+            c.drawText(lx + tw_main + gap, ly, ident)
+        pad = int(self.fontSize * 0.5)
+        self._brg_label_rect[n] = (lx - pad, ly - fm.ascent() - pad,
+                                   tw + 2 * pad, th + 2 * pad)
 
     # -- Arc orientation mode (P5b.3) --------------------------------------
     # The forward heading sector (+/- ARC_HALF_DEG, so 120 deg total) is spread
@@ -2562,20 +2731,12 @@ class HSI(QGraphicsView):
             # Invalid pointers keep the label regardless of sector -- the
             # failure is real regardless of where the stale bearing points.
             # An Off pointer's label is a control, not a needle's annunciation.
+            # ANT draws no needle at all, so its label has nothing to outlive.
             if self._bearing_selected(_n) and not invalid \
+                    and not self._bearing_in_ant(_n) \
                     and not self._arc_in_sector(self._brg[_n]):
                 continue
-            lf = QFont(self.font_family); lf.setPixelSize(int(self.fontSize * 0.85))
-            c.setFont(lf); fm = c.fontMetrics()
-            tw = fm.horizontalAdvance(txt); th = fm.height()
-            _bc = QColor(255, 150, 0) if invalid else self._bearing_color(_n)
-            c.setPen(QPen(_bc))
-            ly = self._bearing_label_baseline(fm)
-            lx = qRound(self.width() * 0.03) if _n == 1 else qRound(self.width() * 0.97 - tw)
-            c.drawText(lx, ly, txt)
-            pad = int(self.fontSize * 0.5)
-            self._brg_label_rect[_n] = (lx - pad, ly - fm.ascent() - pad,
-                                        tw + 2 * pad, th + 2 * pad)
+            self._draw_bearing_corner_label(c, _n, txt, invalid)
 
     @staticmethod
     def _send_key(key, value):
@@ -2602,7 +2763,7 @@ class HSI(QGraphicsView):
         nxt = states[(i + 1) % len(states)]
         for n in (1, 2):
             if n in nxt:
-                src = self._BEARING_SOURCE[n]
+                src = self._bearing_source(n)
                 if self._brg_src_index(n) != src:
                     self._send_key("BRG%dSRC" % n, float(src))
                     # Track the write at once; the item's own valueChanged

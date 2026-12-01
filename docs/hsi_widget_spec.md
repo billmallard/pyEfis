@@ -239,6 +239,8 @@ See §3. Keep all.
 | `vloc_color` | color | the "green" used when the source is VOR/LOC (default `#00ff00`). |
 | `orientation` | enum | `north_up` (full 360 rose, today) / `heading_up` / `track_up` / `arc` (120° expanded HSI). |
 | `bearing1_enabled` / `bearing2_enabled` | boolean | offer bearing pointer 1 (VOR1) / 2 (VOR2) on the BRG tab. |
+| `bearing1_source` / `bearing2_source` | enum | pointer 1's one source, `vor1` or `adf1`; pointer 2's, `vor2` or `adf1` (ADF2). Default: the pointer's VOR. |
+| `navaid_db_path` | string | navaids.sqlite, for the looked-up ident of the NDB an ADF pointer is tuned to. Empty: no ident. |
 | `bearing_color` | color | bearing-pointer color (default cyan `#00ffff`). |
 | `tofrom_enabled` | boolean | show the TO/FROM indicator. |
 | `data_fields` | enum/multi | which corner data fields to show (CRS, HDG, DIS, DTK, GS, ETE, source). |
@@ -319,6 +321,22 @@ Each item: what it does, the input(s), the convention.
    layouts the bottom-corner labels (`1 OFF` / `1 VOR1`) carry it, and tapping
    either one steps the same cycle. A pointer that would repeat the CDI shows no
    `OFF` label.
+   *ADF (ADF2, pyEfis#629; Bill 2026-11-27, ADF spike decisions 1 and 3):* the
+   fixed source is an installation option, `bearing1_source: vor1|adf1`,
+   `bearing2_source: vor2|adf1`, default the VOR; the tab cycle is unchanged.
+   An ADF pointer writes `BRGnSRC` = 4 (ADF1) and draws `BRGn` (= `ADF1BRG`,
+   HEAD + ADF1RB) like a VOR needle, in every orientation. An ADF has no course,
+   so it is never dropped as a CDI duplicate (`_bearing_offered`), and
+   `_cdi_src_index` never names 4. Its label reads `n ADF <freq>` (`ADF1FREQ`,
+   kHz; `---` when unknown) followed by the ident of the nearest NDB on that
+   frequency within 75 NM (class HH, AIM TBL 1-1-2), looked up from the navaids
+   pack and drawn at reduced alpha with no verified mark (the receiver does not
+   decode the ident). The lookup reads SQLite, so it is not core:
+   `flightplan/ndb_ident.py`, resolved by name through
+   `instrument_table.LOOKUPS` only when `navaid_db_path` is set. `ADF1BRG`
+   old/bad/fail or `ADF1MODE` OFF: no needle, amber `X` label keeping the
+   frequency. ANT: `n ANT <freq>`, cyan, no needle, and in arc the label is not
+   clipped with a needle it does not have.
 9. **OBS mode** — when an OBS control sets the course, `COURSE` becomes
    pilot-settable; with a GPS source, asserting `OBSMODE` suspends waypoint
    sequencing and holds the active-to waypoint; annunciate **"OBS"**. **"SUSP"**
