@@ -4,7 +4,7 @@
 
 Renders the HSI at the Pi 5 panel's native size (432 x 425 px, the live Pi
 options, as tools/render_hsi_bearing_evidence.py) at ROT = -3, -1.5, 0, +3
-and +5 deg/s, in the `top_panel`, `corners` and `arc` presentations, plus
+and +5 deg/s, in the `top_panel` and `corners` layouts, plus
 one column with ROT failed. Standard rate (3 deg/s) must end on the 18-deg
 mark; 5 deg/s is past the 4 deg/s cap, so it stops at 24 deg with an
 arrowhead. The script asserts the trend's shown state and length per cell,
@@ -35,8 +35,7 @@ from PyQt6.QtWidgets import QApplication, QWidget  # noqa: E402
 PANEL_W, PANEL_H, COLS, ROWS = 1920, 1200, 200, 110
 HSI_W, HSI_H = round(45 * PANEL_W / COLS), round(39 * PANEL_H / ROWS)
 RATES = (-3.0, -1.5, 0.0, 3.0, 5.0, "fail")
-VIEWS = (("top_panel", "heading_up"), ("corners", "heading_up"),
-         ("top_panel", "arc"))
+VIEWS = ("top_panel", "corners")
 
 
 def _settle(app, n=30):
@@ -62,7 +61,7 @@ def _seed(rot):
         it.fail = key == "ROT" and rot == "fail"
 
 
-def render(app, rot, layout, orientation):
+def render(app, rot, layout):
     from pyefis.instruments.hsi import HSI
 
     _seed(rot)
@@ -75,7 +74,7 @@ def render(app, rot, layout, orientation):
                      track_indicator_enabled=True, track_min_speed=20,
                      depth_rings=False, shadow_enabled=True,
                      center_symbol="aircraft", source_auto_color=True,
-                     readout_layout=layout, orientation=orientation).items():
+                     readout_layout=layout).items():
         setattr(h, k, v)
     h.setGeometry(0, 0, HSI_W, HSI_H)
     host.show()
@@ -91,15 +90,9 @@ def render(app, rot, layout, orientation):
         assert abs(d - max(-24.0, min(24.0, rot * 6.0))) < 1e-9, (rot, d)
         assert capped is (abs(rot) > 4.0)
     img = host.grab().toImage()
-    top = None
-    if orientation == "arc":
-        cx, top_y, _own, half_w, _sag = h._arc_params()
-        top = QRect(int(cx - half_w * 0.5), int(top_y - h.fontSize * 1.6),
-                    int(half_w), int(h.fontSize * 3.0))
-    else:
-        rt = h._turn_trend_rose_radius()
-        top = QRect(int(h.cx - rt * 0.5), int(h.cy - rt - h.fontSize * 1.2),
-                    int(rt), int(h.fontSize * 3.0))
+    rt = h._turn_trend_rose_radius()
+    top = QRect(int(h.cx - rt * 0.5), int(h.cy - rt - h.fontSize * 1.2),
+                int(rt), int(h.fontSize * 3.0))
     host.close()
     return img, top
 
@@ -116,7 +109,7 @@ def main(outdir):
     imgs = {}
     for view in VIEWS:
         for rot in RATES:
-            imgs[(view, rot)] = render(app, rot, *view)
+            imgs[(view, rot)] = render(app, rot, view)
 
     pad, label_h = 16, 22
     font = QFont("DejaVu Sans")
@@ -133,8 +126,7 @@ def main(outdir):
         for c, rot in enumerate(RATES):
             x = pad + c * (HSI_W + pad)
             what = "ROT failed" if rot == "fail" else "ROT %+.1f deg/s" % rot
-            name = view[1] if view[1] == "arc" else view[0]
-            p.drawText(x, y - 6, "%s: %s" % (name, what))
+            p.drawText(x, y - 6, "%s: %s" % (view, what))
             p.drawImage(x, y, imgs[(view, rot)][0])
     p.end()
     sheet.save(os.path.join(outdir, "sheet_1x.png"))
@@ -144,8 +136,7 @@ def main(outdir):
     for view in VIEWS:
         for rot in (-3.0, 3.0):
             img, box = imgs[(view, rot)]
-            name = view[1] if view[1] == "arc" else view[0]
-            crops.append(("%s ROT %+.0f" % (name, rot), img.copy(box)))
+            crops.append(("%s ROT %+.0f" % (view, rot), img.copy(box)))
     cw = max(i.width() for _n, i in crops) * z
     ch = max(i.height() for _n, i in crops) * z
     zoom = QImage(pad + 2 * (cw + pad), pad + len(VIEWS) * (label_h + ch + pad),
@@ -164,10 +155,9 @@ def main(outdir):
     zoom.save(os.path.join(outdir, "top_zoom3x.png"))
 
     # The Pilot's Guide picture (docs/images/hsi/turn_rate_trend.png):
-    # standard rate left and right on the rose, and right in the arc view.
+    # standard rate left and right on the rose.
     cells = [(VIEWS[0], -3.0, "Rose: standard rate left"),
-             (VIEWS[1], 3.0, "Rose (corners): standard rate right"),
-             (VIEWS[2], 3.0, "Arc view: standard rate right")]
+             (VIEWS[1], 3.0, "Rose (corners): standard rate right")]
     guide = QImage(pad + len(cells) * (HSI_W + pad), pad + label_h + HSI_H + pad,
                    QImage.Format.Format_RGB32)
     guide.fill(QColor(40, 40, 40))

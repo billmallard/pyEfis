@@ -9,8 +9,7 @@ heading 130: the ADF needle points at HGT, a little right of the nose.
 
 Rows are the receiver states: ADF (station heard), no station (ADF1BRG bad, the
 400 kHz detune), tuned to HGT but not heard (the amber ident), ANT, and OFF.
-Columns are heading_up and arc (north_up and track_up are going away under
-HSIO1, pyEfis#687). Pointers are turned on by real
+Columns are the readout layouts: `top_panel` and `corners`. Pointers are turned on by real
 taps on the BRG tab, and the script asserts each state before it saves: what
 the tap wrote to BRG2SRC (4), the label text, whether the needle is drawn, and
 the looked-up ident. A render that does not show the behaviour fails.
@@ -66,7 +65,7 @@ STATES = (
     ("ANT", 1, 209.0, False, "2 ANT 209", False, "HGT"),
     ("OFF", 0, 209.0, True, "2 ADF OFF", False, ""),
 )
-ORIENTATIONS = ("heading_up", "arc")
+LAYOUTS = ("top_panel", "corners")
 
 
 def _settle(app, n=30):
@@ -120,7 +119,7 @@ def _tap(h, rect):
                      pos=QPoint(int(x + w * 0.5), int(y + hh * 0.5)))
 
 
-def render(app, navaids, state, orientation, layout="top_panel", ident_alpha=None):
+def render(app, navaids, state, layout, ident_alpha=None):
     from pyefis.instruments.hsi import HSI
 
     name, mode, freq, bad, want_label, want_needle, want_ident = state
@@ -133,7 +132,7 @@ def render(app, navaids, state, orientation, layout="top_panel", ident_alpha=Non
     for k, v in dict(bg_opacity=30, heading_bug_enabled=True, needle_width=2,
                      track_indicator_enabled=True, shadow_enabled=True,
                      center_symbol="aircraft", source_auto_color=True,
-                     readout_layout=layout, orientation=orientation,
+                     readout_layout=layout,
                      bearing1_enabled=True, bearing2_enabled=True,
                      bearing2_source="adf1", navaid_db_path=navaids).items():
         setattr(h, k, v)
@@ -160,10 +159,8 @@ def render(app, navaids, state, orientation, layout="top_panel", ident_alpha=Non
     assert h._bearing_tab_label() == "BOTH", h._bearing_tab_label()
     assert sent == [4.0], sent                 # the ADF pointer wrote ADF1 (4)
     label, invalid = h._bearing_corner_label(2)
-    assert label == want_label, (name, orientation, label)
-    assert h._bearing_visible(2) is want_needle, (name, orientation)
-    if want_needle and orientation == "arc":
-        assert h._arc_in_sector(h._brg[2])
+    assert label == want_label, (name, layout, label)
+    assert h._bearing_visible(2) is want_needle, (name, layout)
     assert h._bearing_ident(2) == want_ident, (name, h._bearing_ident(2))
     assert h._bearing_corner_label(1) == ("1 VOR1", False)
     assert h._brg_label_rect[2] is not None    # the readout is drawn
@@ -192,13 +189,13 @@ def main():
     if hmi.actions is None:
         hmi.initialize({})
 
-    cols = ORIENTATIONS
+    cols = LAYOUTS
     imgs, rects = {}, {}
     for st in STATES:
         for col in cols:
             imgs[(st[0], col)], rects[(st[0], col)] = render(
                 app, a.navaids, st, col)
-    before = render(app, a.navaids, STATES[0], "heading_up", ident_alpha=150)
+    before = render(app, a.navaids, STATES[0], "top_panel", ident_alpha=150)
 
     pad, label_h = 16, 22
     font = QFont("DejaVu Sans")
@@ -214,7 +211,7 @@ def main():
         y = pad + r * (label_h + HSI_H + pad) + label_h
         for c, col in enumerate(cols):
             x = pad + c * (HSI_W + pad)
-            p.drawText(x, y - 6, "%s: %s" % (st[0], col))
+            p.drawText(x, y - 6, "%s: %s layout" % (st[0], col))
             p.drawImage(x, y, imgs[(st[0], col)])
     p.end()
     sheet.save(os.path.join(a.outdir, "sheet_1x.png"))
@@ -225,9 +222,9 @@ def main():
     crops.append(("before: ident at alpha 150",
                   before[0].copy(QRect(int(x), int(y), int(w), int(hh)))))
     for st in STATES:
-        x, y, w, hh = rects[(st[0], "heading_up")]
+        x, y, w, hh = rects[(st[0], "top_panel")]
         b = QRect(int(x), int(y), int(w), int(hh)).intersected(QRect(0, 0, HSI_W, HSI_H))
-        crops.append((st[0], imgs[(st[0], "heading_up")].copy(b)))
+        crops.append((st[0], imgs[(st[0], "top_panel")].copy(b)))
     cw = max(i.width() for _n, i in crops) * z
     ch = max(i.height() for _n, i in crops) * z
     zoom = QImage(pad + cw + pad, pad + len(crops) * (label_h + ch + pad),

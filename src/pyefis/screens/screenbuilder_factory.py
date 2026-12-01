@@ -1035,13 +1035,6 @@ _register(InstrumentSpec(
              help="soft drop shadow on the static elements -- the rose disc "
                   "and the readout panel -- for a raised, layered look; off "
                   "by default"),
-        Prop("orientation", "enum", default="heading_up",
-             enum=["heading_up", "north_up", "track_up", "arc"],
-             label="Orientation",
-             help="compass presentation. heading_up/north_up/track_up show the "
-                  "full 360 rotating rose (today's look); arc shows an expanded "
-                  "forward ~120 sector (finer resolution on the tracked heading, "
-                  "decluttered of the rear rose)"),
         Prop("bearing1_enabled", "boolean", default=False,
              label="Bearing pointer 1",
              help="make the single-bar RMI bearing needle (BRG1) available. "
@@ -1375,6 +1368,23 @@ _register(InstrumentSpec(
              label="ND mode control key",
              help="optional FIX key that switches the ND mode at runtime "
                   "(0=off, 1=expanded, 2=ctr). Empty = fixed"),
+        Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3],
+             label="Declutter level",
+             help="0 = the map as configured; 1 hides roads and rivers; "
+                  "2 also fixes and airways; 3 also navaids and airports. "
+                  "The route, traffic, terrain, radar and range rings "
+                  "stay. A layer that is off stays off at every level",
+             bindable=Binding("enum", key_option="declutter_key")),
+        Prop("declutter_key", "fixkey", default="",
+             label="Declutter control key",
+             help="optional FIX key that sets the declutter level at "
+                  "runtime (0-3; outside that is clamped). Empty = fixed"),
+        Prop("declutter_levels", "string", default="",
+             label="Declutter table override",
+             help="comma list of layer:level moving a layer in the "
+                  "declutter table, e.g. 'airports:2,roads:2'; level 0 = "
+                  "never hidden. The route, traffic and terrain cannot be "
+                  "moved"),
         Prop("touch_gestures", "boolean", default=True,
              label="Touch gestures",
              help="two-finger pinch=zoom, drag=pan, twist=rotate; mouse wheel "
@@ -1530,6 +1540,21 @@ _register(InstrumentSpec(
                   "(needs PALT), trend arrow, alerted targets flash yellow, "
                   "degraded targets drawn open, stale ones grey; TFC FAIL "
                   "when a working receiver stops (no database)"),
+        Prop("layer_nexrad", "boolean", default=False,
+             label="Layer: radar",
+             help="FIS-B NEXRAD radar from the gateway's @xnexrad request "
+                  "(needs a stratux plugin with fisb: true): green, yellow, "
+                  "red, magenta from 20 dBZ, a legend with the oldest "
+                  "block's time; whether the map starts with it on"),
+        Prop("nexrad_control", "boolean", default=False,
+             label="Radar toggle on the map",
+             help="a RADAR key at the bottom right: tap the legend to turn "
+                  "the radar off, RADAR OFF to turn it on (pilot declutter)"),
+        Prop("nexrad_refresh_s", "number", default=15,
+             label="Radar refresh (s)",
+             help="how often the map asks the gateway for the radar; with "
+                  "no answer for three periods the radar is taken off and "
+                  "the legend says NOT UPDATED"),
         Prop("terrain_mode", "enum", default="relief",
              enum=["relief", "caution"], label="Terrain mode",
              help="relief = sectional-style hypsometric; caution = the "

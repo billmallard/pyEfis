@@ -83,6 +83,7 @@ class TerrainLayer(MapLayer):
     label = "Terrain"
     z = 0
     default_on = True
+    declutter_essential = True  # MAP-DCL-001: relief, water, caution
 
     #: metres of travel before the window re-anchors (hysteresis)
     _SNAP_FRAC = 0.15

@@ -37,14 +37,13 @@ def _adf_keys(fix, *, brg=200.0, freq=338.0, mode=2, src1=0.0, src2=1.0):
     _define(fix, "ADF1MODE", mode, dtype="int", lo=0, hi=3)
 
 
-def _mk(qtbot, fix, *, orientation="heading_up", layout="top_panel",
+def _mk(qtbot, fix, *, layout="top_panel",
         size=(400, 400), navsrc=2.0, **keys):
     _adf_keys(fix, **keys)
     w = hsi.HSI(font_percent=0.05)
     qtbot.addWidget(w)
     w.bearing1_enabled = w.bearing2_enabled = True
     w.bearing2_source = "adf1"
-    w.orientation = orientation
     w.readout_layout = layout
     w.resize(*size)
     w.show()
@@ -151,35 +150,19 @@ def test_a_vor_pointer_beside_the_adf_still_drops_as_a_duplicate(fix, qtbot):
     assert w._brgOn == {1: False, 2: True}
 
 
-# --- every orientation -------------------------------------------------------
+# --- the needle --------------------------------------------------------------
 
-@pytest.mark.parametrize("orientation", ["heading_up", "north_up", "track_up"])
 @pytest.mark.parametrize("head, brg", [(0.0, 200.0), (90.0, 45.0), (350.0, 10.0)])
-def test_adf_needle_on_the_rose(fix, qtbot, orientation, head, brg):
-    """Rose orientations: the ADF needle is drawn like a VOR one, at the
-    magnetic bearing minus heading (MB - MH = RB, FAA-H-8083-15B ch. 9)."""
-    w = _mk(qtbot, fix, orientation=orientation, brg=brg)
+def test_adf_needle_on_the_rose(fix, qtbot, head, brg):
+    """The ADF needle is drawn like a VOR one, at the magnetic bearing minus
+    heading (MB - MH = RB, FAA-H-8083-15B ch. 9)."""
+    w = _mk(qtbot, fix, brg=brg)
     _turn_on_adf(w)
     w._heading = head
     with mock.patch.object(w, "_draw_bearing_needle") as needle:
         w.paintEvent(QPaintEvent(w.rect()))
     assert [c.args[1] for c in needle.call_args_list] == [2]
     assert w._bearing_angle_deg(2) == pytest.approx((brg - head) % 360.0)
-
-
-@pytest.mark.parametrize("brg, drawn", [(20.0, True), (180.0, False)])
-def test_adf_needle_in_arc(fix, qtbot, brg, drawn):
-    """Arc: the ADF needle draws inside the forward sector and is clipped
-    behind it, with its readout, exactly as a VOR needle."""
-    w = _mk(qtbot, fix, orientation="arc", brg=brg)
-    _turn_on_adf(w)
-    w._heading = 0.0
-    with mock.patch.object(w, "_draw_arc_bearing_needle") as needle:
-        w.paintEvent(QPaintEvent(w.rect()))
-    assert [c.args[1] for c in needle.call_args_list] == [2]   # called; it clips
-    assert w._arc_in_sector(w._brg[2]) is drawn
-    assert (w._brg_label_rect[2] is not None) is drawn
-
 
 # --- the readout -------------------------------------------------------------
 
@@ -227,20 +210,6 @@ def test_ant_mode_shows_ant_and_no_needle(fix, qtbot):
     with mock.patch.object(w, "_draw_bearing_needle") as needle:
         w.paintEvent(QPaintEvent(w.rect()))
     assert needle.call_count == 0
-    assert w._brg_label_rect[2] is not None
-
-
-@pytest.mark.parametrize("mode, label", [(1, "2 ANT 338"), (0, "2 ADF OFF")])
-def test_ant_and_off_readouts_stay_in_arc_whatever_the_stale_bearing(fix, qtbot, mode, label):
-    """In arc, a valid needle out of the sector takes its label with it; ANT
-    and OFF have no needle, so their readout stays wherever ADF1BRG last
-    pointed. AER-7024 found OFF vanishing here once it stopped being amber."""
-    w = _mk(qtbot, fix, orientation="arc", mode=mode, brg=180.0)
-    _turn_on_adf(w)
-    w._brgFail[2] = True              # as the gateway sends it in ANT and OFF
-    w._heading = 0.0
-    assert w._bearing_corner_label(2) == (label, False)
-    w.paintEvent(QPaintEvent(w.rect()))
     assert w._brg_label_rect[2] is not None
 
 

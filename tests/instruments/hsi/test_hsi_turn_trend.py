@@ -4,7 +4,7 @@ A Garmin-style arc from the lubber line to the heading the aircraft will reach
 in 6 s at the present rate of turn (ROT, deg/s, + = right), with fixed marks at
 half (9 deg) and standard (18 deg) rate. Above 4 deg/s it stops at 24 deg and
 gains an arrowhead. It is hidden, marks and all, when ROT is old, bad or
-failed, on the full rose and on the arc presentation alike.
+failed.
 """
 import math
 from types import SimpleNamespace
@@ -19,10 +19,9 @@ from pyefis.screens.screenbuilder_options import apply_options
 MAGENTA = QColor("#ff00ff")
 
 
-def _mk(qtbot, rot, orientation="heading_up", layout="corners"):
+def _mk(qtbot, rot, layout="corners"):
     w = hsi.HSI(cdi_enabled=False, gsi_enabled=False)
     qtbot.addWidget(w)
-    w.orientation = orientation
     w.readout_layout = layout
     w.track_indicator_enabled = False
     w.resize(320, 320)
@@ -40,27 +39,22 @@ def _mk(qtbot, rot, orientation="heading_up", layout="corners"):
 
 
 class _Spy:
-    """Record the trend's drawArc / drawPolyline / drawPolygon calls during one
-    grab. Only the trend draws arcs or polylines on these widgets."""
+    """Record the trend's drawArc / drawPolygon calls during one grab. Only
+    the trend draws arcs on these widgets."""
 
     def __init__(self, monkeypatch):
-        self.arcs, self.polylines, self.polygons = [], [], []
-        real_arc, real_pl = QPainter.drawArc, QPainter.drawPolyline
+        self.arcs, self.polygons = [], []
+        real_arc = QPainter.drawArc
         real_pg = QPainter.drawPolygon
 
         def arc(p, *a):
             self.arcs.append(a)
             return real_arc(p, *a)
 
-        def pl(p, *a):
-            self.polylines.append([(q.x(), q.y()) for q in a[0]])
-            return real_pl(p, *a)
-
         def pg(p, *a):
             self.polygons.append((QColor(p.brush().color()), a))
             return real_pg(p, *a)
         monkeypatch.setattr(QPainter, "drawArc", arc)
-        monkeypatch.setattr(QPainter, "drawPolyline", pl)
         monkeypatch.setattr(QPainter, "drawPolygon", pg)
 
 
@@ -127,14 +121,12 @@ def test_rose_pixels_end_at_the_18_deg_mark(fix, qtbot):
 
 
 @pytest.mark.parametrize("flag", ["old", "bad", "fail"])
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
-def test_hidden_when_rot_invalid(fix, qtbot, monkeypatch, flag, orientation):
-    w = _mk(qtbot, 3.0, orientation=orientation)
+def test_hidden_when_rot_invalid(fix, qtbot, monkeypatch, flag):
+    w = _mk(qtbot, 3.0)
     calls = []
     monkeypatch.setattr(w, "_draw_turn_trend_rose", lambda c: calls.append("rose"))
-    monkeypatch.setattr(w, "_draw_turn_trend_arc", lambda c: calls.append("arc"))
     w.grab()
-    assert calls == ["rose" if orientation == "heading_up" else "arc"]
+    assert calls == ["rose"]
     calls.clear()
     setattr(fixmod.db.get_item("ROT"), flag, True)
     assert not w._turn_trend_shown()
@@ -179,22 +171,6 @@ def test_does_not_depend_on_heading_validity(fix, qtbot, monkeypatch):
     spy = _Spy(monkeypatch)
     w.grab()
     assert len(spy.arcs) == 1
-
-
-@pytest.mark.parametrize("rot", [3.0, -3.0])
-def test_arc_presentation_ends_on_the_band_at_18_deg(fix, qtbot, monkeypatch, rot):
-    w = _mk(qtbot, rot, orientation="arc")
-    spy = _Spy(monkeypatch)
-    w.grab()
-    assert len(spy.polylines) == 1
-    pts = spy.polylines[0]
-    assert pts[0] == pytest.approx(w._turn_trend_arc_point(0.0))
-    assert pts[-1] == pytest.approx(w._turn_trend_arc_point(rot * 6.0))
-    # And that end is the band point 18 deg off the heading, lifted clear.
-    bx, by = w._arc_band_point(120.0 + rot * 6.0)
-    assert pts[-1][0] == pytest.approx(bx)
-    assert pts[-1][1] < by
-
 
 def test_options_reach_the_widget_through_apply_options(fix, qtbot):
     """The YAML shape, through the real option path (AER-5807 lesson)."""

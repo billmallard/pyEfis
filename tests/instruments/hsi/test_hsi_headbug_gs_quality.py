@@ -9,7 +9,7 @@ ground speed kept the track diamond up. The rules under test:
 - `GS` old, bad or fail: no track diamond (the `TRACKM`/`GS` row).
 
 Each flag is driven through the FIX item, so the subscription is under test
-too, and every case runs on both paint paths (rose and arc).
+too.
 """
 import pytest
 from PyQt6.QtGui import QColor, QPaintEvent
@@ -20,7 +20,7 @@ from pyefis.instruments import hsi
 CYAN = QColor("#00ffff")
 GREY = QColor("#808080")
 HEAD = 120.0
-BUG = 130.0                     # inside the arc sector, off the lubber line
+BUG = 130.0                     # off the lubber line
 TRACK = 110.0
 
 
@@ -32,7 +32,7 @@ def _define(key, value):
     return item
 
 
-def _mk(qtbot, orientation):
+def _mk(qtbot):
     _define("HEADBUG", BUG)
     _define("TRACKM", TRACK)
     for key, value in (("HEAD", HEAD), ("GS", 100.0)):
@@ -43,7 +43,6 @@ def _mk(qtbot, orientation):
     qtbot.addWidget(w)
     w.heading_bug_enabled = True
     w.track_indicator_enabled = True
-    w.orientation = orientation
     w.readout_layout = "top_panel"
     w.resize(300, 300)
     w.show()
@@ -56,7 +55,7 @@ def _mk(qtbot, orientation):
 
 
 class _Paint:
-    """One paintEvent: the colour each heading bug was drawn in (both paths),
+    """One paintEvent: the colour each heading bug was drawn in,
     whether the track diamond was drawn, and the HDG readout cell."""
 
     def __init__(self, w, monkeypatch):
@@ -66,7 +65,6 @@ class _Paint:
 
         real_bug = w._hdg_bug_polygon
         real_dia = w._track_diamond_polygon
-        real_band = w._draw_arc_band_marker
         real_panel = w._draw_readout_panel
 
         def spy_bug():
@@ -77,13 +75,6 @@ class _Paint:
         def spy_dia():
             self.diamond = True
             return real_dia()
-
-        def spy_band(c, value, color, kind):
-            if kind == "bug":
-                self.bugs.append(QColor(color).name())
-            else:
-                self.diamond = True
-            return real_band(c, value, color, kind)
 
         def spy_panel(c, x, y, pw, ph, orientation, segments):
             for seg in segments:
@@ -105,28 +96,25 @@ class _Paint:
         monkeypatch.setattr(QPainter, "setPen", spy_set_pen)
         monkeypatch.setattr(w, "_hdg_bug_polygon", spy_bug)
         monkeypatch.setattr(w, "_track_diamond_polygon", spy_dia)
-        monkeypatch.setattr(w, "_draw_arc_band_marker", spy_band)
         monkeypatch.setattr(w, "_draw_readout_panel", spy_panel)
         w.paintEvent(QPaintEvent(w.rect()))
         monkeypatch.undo()
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
-def test_valid_headbug_and_gs_control(fix, qtbot, monkeypatch, orientation):
+def test_valid_headbug_and_gs_control(fix, qtbot, monkeypatch):
     """Control: all valid, so the bug is cyan, the readout reads the bug and
     the diamond is drawn. The absences below are the flag's doing."""
-    w = _mk(qtbot, orientation)
+    w = _mk(qtbot)
     p = _Paint(w, monkeypatch)
     assert p.bugs == [CYAN.name()]
     assert p.hdg == ("130°", CYAN.name())
     assert p.diamond is True
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
 @pytest.mark.parametrize("flag", ["old", "bad"])
 def test_old_or_bad_headbug_greys_bug_and_readout(fix, qtbot, monkeypatch,
-                                                  orientation, flag):
-    w = _mk(qtbot, orientation)
+                                                  flag):
+    w = _mk(qtbot)
     setattr(fixmod.db.get_item("HEADBUG"), flag, True)
     p = _Paint(w, monkeypatch)
     assert p.bugs == [GREY.name()]
@@ -139,10 +127,8 @@ def test_old_or_bad_headbug_greys_bug_and_readout(fix, qtbot, monkeypatch,
     assert p.hdg == ("130°", CYAN.name())
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
-def test_failed_headbug_removes_bug_and_dashes_readout(fix, qtbot, monkeypatch,
-                                                      orientation):
-    w = _mk(qtbot, orientation)
+def test_failed_headbug_removes_bug_and_dashes_readout(fix, qtbot, monkeypatch):
+    w = _mk(qtbot)
     fixmod.db.get_item("HEADBUG").fail = True
     p = _Paint(w, monkeypatch)
     assert p.bugs == []
@@ -150,11 +136,10 @@ def test_failed_headbug_removes_bug_and_dashes_readout(fix, qtbot, monkeypatch,
     assert p.diamond is True
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
 @pytest.mark.parametrize("flag", ["old", "bad", "fail"])
-def test_degraded_gs_hides_track_diamond(fix, qtbot, monkeypatch, orientation,
+def test_degraded_gs_hides_track_diamond(fix, qtbot, monkeypatch,
                                          flag):
-    w = _mk(qtbot, orientation)
+    w = _mk(qtbot)
     setattr(fixmod.db.get_item("GS"), flag, True)
     p = _Paint(w, monkeypatch)
     assert p.diamond is False

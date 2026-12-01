@@ -1,0 +1,14 @@
+type: simple
+text: "CATA\nLOG"
+dbkey: TSBTN{id}47
+bg_color: "#101418"
+fg_color: "#00ffff"
+# Momentary: show the FLIGHTPLAN screen and open the flight plan catalog
+# (TESS7, the Tessera flight plan page's launcher keys); the flight plan
+# instrument then has the knob. TSBTN{id}47 needs a fix-gateway with 49
+# touchscreen buttons a node (variables.yaml `s`).
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - show screen: FLIGHTPLAN
+      - flightplan page: catalog

@@ -12,7 +12,9 @@ Two changes to the ADF pointer label, after pyEfis #675:
 - `labels_zoom4x.png`: the pointer-2 label at 4x nearest-neighbour. The first
   row is the ident at the old alpha 150; then ADF with HGT heard, no station
   (400 kHz), 209 kHz with HGT not heard (the amber ident), ANT and OFF.
-- `sheet_1x.png`: the same states at 1x in heading_up and arc.
+- `sheet_1x.png`: the same states at 1x, in the `top_panel` and `corners`
+  readout layouts. HSIO1 (#696) removed the arc view and the north_up and
+  track_up orientations, so the HSI is the heading-up rose only.
 
 The red NAV flag comes from the mock database's unseeded GPS deviation keys.
 Fonts: DejaVu Sans stands in for DejaVu Sans Condensed here.

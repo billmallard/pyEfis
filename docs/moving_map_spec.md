@@ -402,11 +402,63 @@ fills from GDL90 (`layers/traffic.py`). The contract is
   the audible alert, `TFCDROP` display, call-sign labels, hit-test.
 - Prop `layer_traffic` (default on).
 
+### 5.9 FIS-B NEXRAD radar (`nexrad`, WXD4, #656)
+
+The radar mosaic from the gateway's `@xnexrad` box request (fix-gateway WXD3), drawn
+between the roads (z 10) and the range rings (z 20) as a north-up window image on a worker,
+blitted by `paint()` like the roads layer. Green, yellow, red and magenta from 20 dBZ; a
+legend at the bottom right names the dBZ bands and the oldest drawn block's time, and says
+radar is older than its time. Old blocks are never drawn; the gateway owns the age. The
+full requirement set, WX-RADAR-001 to -012, is in [`weather_radar_spec.md`](weather_radar_spec.md).
+
+- Props `layer_nexrad` (default **off**), `nexrad_control` (the pilot's RADAR toggle on
+  the map, default off), `nexrad_refresh_s` (default 15).
+- No FIX key and no database: it needs a fix-gateway with `@xnexrad` and a `stratux`
+  plugin with `fisb: true`, and says so in the legend when either is missing.
+- `MapLayer.paint_overlay(p, x, targets)`, new with this layer, draws screen-space parts
+  over every layer on each frame whether or not the layer is enabled (the legend, the
+  toggle key) and registers tap targets.
+
+### 5.10 Declutter (DCLTR1, CAP-217, billmallard/pyEfis#684)
+
+Four levels thin the picture without touching any layer's own switch or
+range gates. Each layer class declares `declutter_level`, the lowest level
+that hides it (0 = never hidden); the table is cumulative:
+
+| Level | Hides | Layers |
+|---|---|---|
+| 0 | nothing: the map as configured | -- |
+| 1 | land data | `roads`, `rivers` |
+| 2 | + dense nav detail | `fixes`, `airways` |
+| 3 | + everything but the route and threats | `navaids`, `airports` |
+| never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
+
+- `declutter` (0-3, default 0) is the level; a value outside 0-3 is clamped.
+  `declutter_key` optionally binds it to a FIX key (`enum`), the
+  `nd_mode_key` precedent: the binding sets a plain attribute on the FIX
+  thread and the frame clock repaints. No FIX key is minted here, and no
+  shipped screen sets either option (DCLTR2/DCLTR3).
+- `declutter_levels` (`roads:2,airports:2`, or a YAML mapping) moves a
+  layer in the table for one screen.
+- `MovingMap.layer_visible(layer)` is the one rule: the layer is on AND the
+  level does not hide it. `_paint_layers`, the settle check and
+  `hit_test` use it, so a hidden layer is neither drawn, waited on, nor
+  tappable; its render cache is kept. The ND option list follows it too.
+- `declutter_step(n)` is the HMI hook: step by *n*, wrapping 0-3.
+- `nexrad` (5.9) is weather, a threat, so it is never hidden, as the G3X
+  keeps NEXRAD at every level (CAP-217 section 3). Its legend and RADAR key
+  (`paint_overlay`) are not layer paint and are untouched by declutter.
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden` |
+| **MAP-DCL-002** | Declutter never enables a layer: a layer that is off stays off at every level, and declutter never writes `layer.enabled`. | `tests/instruments/test_map_declutter.py::test_map_dcl_002_declutter_never_enables_a_layer` |
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
-section 5.8, over FIX keys), `metar_flags` / `fisb_weather` (Stratux FIS-B: NEXRAD raster as a
-tile layer — raster layers must be first-class), `lightning`,
+section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `metar_flags` (Stratux FIS-B
+flight category on airports, WXD6), `lightning`,
 `airspace` (NASR CLS_ARSP/SUA — high value, data build like 5.3),
 `obstacles` (DOF, already on-device), `sectional_raster` (FAA VFR
 chart tiles; mine pyAvMap), and graphical editing on the map (FP10:
@@ -481,6 +533,13 @@ water), and a navaid's frequency. Soft keys, touch-sized (36-64 px tall):
   (Entry page, User tab) with LAT/LON prefilled from the pointer.
 - **INFO** — opens WPT Info for the object or point on the `flight_plan`
   instrument.
+- **TUNE ADF** (ADF3, CAP-216) — NDB targets only. Writes the NDB's
+  frequency to `ADF1FREQ` (roadmap 9.1's ADF block, kHz) and toasts
+  `ADF <ident> <kHz> KHZ`. The receiver tunes from the bus and echoes its own
+  active frequency, so the toast reports the request. Offered only when the
+  bus has `ADF1FREQ` and the navaid pack's frequency is one an ADF can tune
+  exactly (190.0-1799.5 kHz, a 0.5 kHz step; nothing is rounded), and never
+  under the demo kiosk.
 
 DIRECT TO and INSERT draw disabled when the flight plan keys are not on the
 bus (no gateway `flightplan` plugin); the banner still shows. CREATE WPT
@@ -549,7 +608,7 @@ not change.
 - Factory registration + Props: `range_nm`, `orientation`,
   `ownship_position`, `layers` (per-layer default-on booleans:
   `layer_terrain`, `layer_airports`, `layer_navaids`,
-  `layer_airways`, `layer_flight_plan`, `layer_traffic`, `layer_range_rings`,
+  `layer_airways`, `layer_flight_plan`, `layer_traffic`, `layer_nexrad`, `layer_range_rings`,
   `layer_water`), `map_style` (section 5.6),
   `terrain_mode`, symbol options, `db paths` (default to
   /data/makerplane-data locations).

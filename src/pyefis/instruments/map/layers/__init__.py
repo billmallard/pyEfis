@@ -356,6 +356,13 @@ class MapLayer:
     label = "Layer"
     z = 0
     default_on = True
+    #: DCLTR1 (CAP-217 section 4): the lowest map declutter level that hides
+    #: this layer; 0 = never hidden. A screen's ``declutter_levels`` option
+    #: may move it (MovingMap.layer_visible).
+    declutter_level = 0
+    #: MAP-DCL-001: the route, traffic and the terrain caution are never
+    #: hidden by declutter, and ``declutter_levels`` cannot move them.
+    declutter_essential = False
 
     def __init__(self):
         self.enabled = self.default_on
@@ -371,6 +378,12 @@ class MapLayer:
 
     def on_toggle(self, on):
         self.enabled = on
+
+    def paint_overlay(self, painter, xform, targets):
+        """Screen-space parts drawn over every layer on each frame, whether
+        or not this layer is enabled (a legend, a toggle key). *targets* is
+        the frame's list of ``(QRectF, callback)`` tap targets. Default:
+        nothing."""
 
     def is_settled(self, xform):
         """MP6 (settle latency, brief section 4): True once this layer's
