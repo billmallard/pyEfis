@@ -4,6 +4,8 @@ The horizontal situation indicator (HSI) shows heading, the selected course and
 how far you are off it, for whichever nav source you have selected: the GPS
 flight plan or a NAV radio. On the bench panel it sits bottom centre, under the
 synthetic vision. The instrument type is `horizontal_situation_indicator`.
+The card is always heading-up. For a forward compass arc, use the moving map's
+[ND EXPANDED MAP](Moving-Map#nd-mode-expanded-map).
 
 ![The HSI on a GPS leg, HANNU to WINCH, flying a 1 nm offset right of course: GPS source tab, HDG / MAG / CRS readouts, course pointer at 296 with the deviation bar well left of centre and the TO triangle, magenta track diamond and cyan heading bug on the rim, and the BRG tab with both bearing pointers off](../images/hsi/bench_gps_leg_off_course.png)
 
@@ -84,7 +86,7 @@ Turning it on writes `4` (ADF1) to its `BRGnSRC`, so fix-gateway routes
 
 - The needle is the magnetic bearing to the station, your heading plus the
   receiver's relative bearing (FAA-H-8083-15B ch. 9: MH + RB = MB). On the card
-  it sits where a fixed-card ADF needle would, in every orientation.
+  it sits where a fixed-card ADF needle would.
 - The label reads `2 ADF 338`: the source and the tuned frequency in kHz
   (`ADF1FREQ`), so you know what to identify by ear. `---` when the frequency
   is unknown.
@@ -243,10 +245,9 @@ if the rate holds.
   arrowhead. It is no longer a prediction, only "faster than this".
 
 The marks are fixed to the lubber, not the card, so they read the same at any
-heading. In the [arc view](#arc-view) the arc and marks run along the compass
-band, under the lubber.
+heading.
 
-![Turn-rate trend at standard rate, left and right, on the rose (top_panel and corners layouts) and in the arc view](../images/hsi/turn_rate_trend.png)
+![Turn-rate trend at standard rate, left and right, on the rose (top_panel and corners layouts)](../images/hsi/turn_rate_trend.png)
 
 ## When data is missing
 
@@ -254,7 +255,7 @@ The HSI never shows a needle it cannot trust.
 
 | Flag (red) | Shown when | What else changes |
 |---|---|---|
-| `HDG` | the heading is old, failed or bad | The rose numerals, heading bug, track diamond and bearing pointers are hidden, on the rose and the arc. MAG reads a red `XXX` (old or failed) or goes blank under an orange label (bad). |
+| `HDG` | the heading is old, failed or bad | The rose numerals, heading bug, track diamond and bearing pointers are hidden. MAG reads a red `XXX` (old or failed) or goes blank under an orange label (bad). |
 | `NAV` | the selected source's deviation is old, failed or bad, the radio is receiving no lateral signal (`CDIV` 0), or the course (`COURSE`) is failed or bad | The deviation bar and TO/FROM triangle go. With a failed or bad course the course pointer and deviation dots go too, and the CRS readout shows dashes. |
 | `GS` | the source has a glidepath but its deviation is old, failed or bad | The diamond goes. |
 
@@ -276,18 +277,6 @@ The HSI never shows a needle it cannot trust.
 |---|---|
 | ![LOC1 with no signal: NAV flag, no deviation bar, no glideslope](../images/hsi/loc1_no_signal.png) | ![The bench HSI with nothing feeding it, over a blank synthetic vision: NAV flag, no numerals, CRS dashed, and the BRG tab with both pointers off](../images/hsi/bench_no_data.png) |
 
-## Arc view
-
-`orientation: arc` shows the forward 120 degrees of the rose spread across the
-instrument, for finer heading resolution. The course pointer, deviation bar,
-bug, track diamond, turn-rate trend and bearing pointers all draw on the arc, and the deviation
-bar stays on the course pointer, as on a G1000 or G3X arc HSI.
-
-![Arc orientation on the leg to VTU. Bearing pointer 1 is on, but GVO is behind the aircraft, outside the arc, so it is not drawn](../images/hsi/gps_arc_orientation.png)
-
-`heading_up`, `north_up` and `track_up` are all offered, but today all three
-draw the same heading-up rose.
-
 ## Customizing
 
 ### In the configurator
@@ -302,7 +291,6 @@ last column where it differs.
 | CDI (`cdi_enabled`) | on | | Draw the deviation bar. |
 | Glideslope (`gsi_enabled`) | on | | Draw the glideslope scale and diamond. |
 | Readout layout (`readout_layout`) | `top_panel` | | `top_panel`: one HDG / MAG / CRS panel above the rose, with the source tab. `corners`: HDG and CRS boxes in the top corners. `split`: MAG above the rose, CRS and HDG in the bottom corners. `none`: no readouts. Without `top_panel` the source label is plain text in the top-left. |
-| Orientation (`orientation`) | `heading_up` | | `arc` for the [arc view](#arc-view). |
 | Heading bug (`heading_bug_enabled`) | off | on | Draw the cyan bug at `HEADBUG`. Turn it on once something publishes a selected heading. |
 | Heading bug color (`heading_bug_color`) | `#00ffff` | | |
 | Touch to set HDG / CRS (`touch_edit`) | on | | The [knob edit](#setting-heading-and-course). |
