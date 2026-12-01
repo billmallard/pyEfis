@@ -6,7 +6,7 @@ old 30 minutes after its image's observation time, and an old block is
 never sent). This layer asks for the blocks in its window with the netfix
 box request ``@xnexrad`` (WXD3, through :mod:`pyefis.weather_client`) and
 draws what comes back. It computes no block's age. Requirements are
-WX-RADAR-001 to WX-RADAR-012 in ``docs/weather_radar_spec.md``; the hazard
+WX-RADAR-001 to WX-RADAR-013 in ``docs/weather_radar_spec.md``; the hazard
 row is WX-2 in ``docs/safety/fha_avionics_stack.md``.
 
 Same contract as the roads layer: a worker renders a NORTH-UP transparent
@@ -77,7 +77,7 @@ LEVEL_ARGB = _level_lut()
 #: drawn and the legend says NOT UPDATED (the weather page's WX-PAGE-014).
 STALE_PERIODS = 3
 
-CAVEAT = "Radar is older than its time"
+CAVEAT = "Echoes may be older than shown"
 LEGEND_COLOR = QColor(255, 255, 255)
 ALERT_COLOR = QColor(255, 191, 0)
 

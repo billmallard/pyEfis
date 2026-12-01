@@ -9,7 +9,8 @@ import time
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter,
-                         QPainterPath, QPen, QPolygonF)
+                         QPainterPath, QPainterPathStroker, QPen,
+                         QPolygonF)
 from PyQt6.QtWidgets import QPinchGesture, QWidget
 
 import pyavtools.fix as fix
@@ -1770,14 +1771,19 @@ class MovingMap(LiveBindingMixin, QWidget):
             col = QColor(Qt.GlobalColor.yellow)
         s = max(8.0, self.width() * 0.025)
         osp = x.to_screen(*own)                   # off-centre when panned
+        arrow = QPolygonF([
+            QPointF(0, -s), QPointF(s * 0.6, s * 0.8),
+            QPointF(0, s * 0.35), QPointF(-s * 0.6, s * 0.8)])
         p.save()
         p.translate(osp.x(), osp.y())
         p.rotate(self.ownship_screen_deg(x))
+        if self._radar_drawn():
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QBrush(self._OWNSHIP_RADAR_HALO))
+            p.drawPath(self.ownship_halo_ring(arrow, s))
         p.setPen(QPen(QColor(Qt.GlobalColor.black), 1))
         p.setBrush(QBrush(col))
-        p.drawPolygon(QPolygonF([
-            QPointF(0, -s), QPointF(s * 0.6, s * 0.8),
-            QPointF(0, s * 0.35), QPointF(-s * 0.6, s * 0.8)]))
+        p.drawPolygon(arrow)
         p.restore()
 
         if self.nd_active():
@@ -1906,6 +1912,31 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.perf.layer_renders += 1
         p.drawImage(QPointF(0.0, 0.0), img)
         return x
+
+    #: Ownship's halo while the radar is on (WXD4a): an opaque dark ring
+    #: OUTSIDE the arrow, so it stands out on every radar colour (a yellow
+    #: ownship on a 30 dBZ yellow cell had only its 1 px outline). A ring,
+    #: never a filled underlay: the arrow's own fill (``symbol_color``, which
+    #: a panel may set translucent) must not take on the halo's tint.
+    _OWNSHIP_RADAR_HALO = QColor(0, 0, 0)
+
+    @staticmethod
+    def ownship_halo_ring(arrow, s):
+        """The halo ring around ownship polygon *arrow* of size *s*: a band
+        ``max(2, 0.15 s)`` px wide outside the outline, with the arrow's own
+        area cut out of it."""
+        body = QPainterPath()
+        body.addPolygon(arrow)
+        body.closeSubpath()
+        stroker = QPainterPathStroker()
+        stroker.setWidth(2.0 * max(2.0, 0.15 * s))
+        stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        return stroker.createStroke(body).united(body).subtracted(body)
+
+    def _radar_drawn(self):
+        """True while the radar layer is enabled (WXD4a's ownship halo)."""
+        return any(layer.id == "nexrad" and layer.enabled
+                   for layer in self._layers)
 
     #: rail ink: an opaque light grey at rest (the status chip's white at
     #: its alpha, over a dark map), full white while a finger is on it.

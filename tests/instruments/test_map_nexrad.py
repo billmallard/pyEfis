@@ -392,13 +392,15 @@ def test_paint_blits_the_radar_registered_to_the_map(qtbot, state):
 
 def test_legend_names_the_oldest_block_drawn_and_the_caveat(qtbot, reply, state):
     """WX-RADAR-005/006: the oldest time among the blocks drawn, and that
-    radar is older than its time stamp (AC 00-63B 8.2.1)."""
+    radar is older than its time stamp (AC 00-63B 8.2.1), in the words Bill
+    settled on AER-7050: under the time, ``Echoes may be older than shown``."""
     gw = _Gateway(reply)
     layer, _ = _layer(qtbot, gw)
     _queue(layer, _xform(range_nm=160.0))
     layer._step(state)
     lines = [t for t, _ in layer.legend_lines()]
-    assert lines == ["RADAR 300854Z", nx.CAVEAT]
+    assert lines == ["RADAR 300854Z", "Echoes may be older than shown"]
+    assert nx.CAVEAT == "Echoes may be older than shown"
 
 
 def test_legend_oldest_follows_the_window(qtbot, reply, state):
