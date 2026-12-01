@@ -42,10 +42,33 @@ passed (`dry/drive.log`). The frames are the real widgets on the bench:
 - `dry/radio_head.png`: the control head (mode button, then the frequency)
   composited on a bare widget, not on the RADIO screen's background.
 
-## The sim run
+## The sim run: `run/`
 
-Queued as sim-bench session `09f2e6299494` for the 2026-11-30/12-01 flying
-window (23:00-06:00 US Central). Its output goes in `run/`.
+Sim-bench session `09f2e6299494` flew 2026-12-01 05:38-05:49 UTC (outcome
+`timeout` at the profile's `max_s` 600, as planned). It ran fix-gateway
+c0f268e (#348's head; merged as 1f2154f) and pyEfis 80b7bb89 (this branch's
+code) against live X-Plane. Every step passed (`run/drive.log`). The table
+comes from `run/xplane.csv`, where X-Plane's own datarefs are logged at 5 Hz:
+
+| UTC | Step | X-Plane `adf1_frequency_hz` | `adf1_power` | ident (`adf1_nav_id`) |
+|---|---|---|---|---|
+| 05:39:04.7 | probe | 210 | 2 (ADF) | empty: nothing on 210 kHz |
+| 05:39:05.5 | button: BFO | 210 | 3 | empty |
+| 05:39:06.5 | button: ANT | 210 | 1 | empty |
+| 05:39:07.7 | button: ADF | 210 | 2 | empty |
+| 05:39:09.3 | digit entry 0400.0 | 400 | 2 | empty |
+| 05:39:10.3 | map: TUNE ADF on HGT | **209** | 2 | empty |
+| 05:39:11.5 | | 209 | 2 | **HGT** |
+| 05:40:13 | after a 60 s hold | 209 | 2 | HGT |
+
+The sim's ADF started on 210 kHz, one kHz off HGT, and did not identify it.
+After the map's TUNE ADF it read 209 kHz within 0.2 s of the bus write and
+identified HGT 1.2 s later. The aircraft was 14.9 NM east-south-east of HGT
+(the banner reads 303 deg, 14.9 NM). At the end the harness put the sim's ADF
+back on 210 kHz, ADF.
+
+`run/map_banner.png` and `run/map_toast.png` are the map in that run, at the
+aircraft's real position. `run/session.json` is the driver's session record.
 
 ## Reproduce
 

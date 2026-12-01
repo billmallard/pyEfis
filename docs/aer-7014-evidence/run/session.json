@@ -1,0 +1,40 @@
+{
+ "id": "09f2e6299494",
+ "requester": "AVIONICS",
+ "issue": "AER-7014",
+ "profile": "D:/Users/wpballard/Documents/github/xplane-bench/runs\\inline_profiles\\693c5310-aer7014-adf3-tune-hgt.yaml",
+ "aircraft": "sr22",
+ "estimate_s": 780.0,
+ "state": "finished",
+ "submitted": "2026-11-30T16:07:59+00:00",
+ "run_dir": "D:\\Users\\wpballard\\Documents\\github\\xplane-bench\\runs\\20261201T053816Z-aer7014-adf3-tune-hgt",
+ "result": {
+  "profile": "aer7014-adf3-tune-hgt",
+  "aircraft": "sr22",
+  "requester": "AVIONICS",
+  "issue": "AER-7014",
+  "run_dir": "D:\\Users\\wpballard\\Documents\\github\\xplane-bench\\runs\\20261201T053816Z-aer7014-adf3-tune-hgt",
+  "xplane_nav_cycle": "2611",
+  "profile_cifp_cycle": null,
+  "events": {},
+  "sequence": [
+   {
+    "t": 55.9,
+    "plan": "primary",
+    "dest": 2,
+    "fix": "HGT"
+   },
+   {
+    "t": 489.8,
+    "plan": "primary",
+    "dest": 3,
+    "fix": "SNS"
+   }
+  ],
+  "outcome": "timeout",
+  "reason": "max_s 600.0 reached",
+  "duration_s": 655.9
+ },
+ "blocked": null,
+ "started": "2026-12-01T05:38:16+00:00"
+}
