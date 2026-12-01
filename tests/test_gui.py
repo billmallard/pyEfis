@@ -290,6 +290,12 @@ def test_main_drops_a_non_flight_screen_that_fails_to_build(app, qtbot, where):
     assert window.running_screen == 0
     with pytest.raises(KeyError):
         window.showScreen("NOPE")
+    # The ``show screen`` action logs it instead: a raise in a Qt slot
+    # aborts pyEfis (TESS7).
+    window.actShowScreen("NOPE")
+    assert window.running_screen == 0
+    window.actShowScreen("EMS")
+    assert window.running_screen == 1
 
 
 def test_main_boots_the_flight_screen_when_the_boot_screen_is_dropped(app, qtbot):

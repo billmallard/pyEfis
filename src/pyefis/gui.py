@@ -224,6 +224,15 @@ class Main(QMainWindow):
         else:
             raise KeyError("Screen {0} Not Found".format(scr))
 
+    def actShowScreen(self, scr):
+        """The ``show screen`` action. A button, binding or panel key naming a
+        screen this config lacks is logged and ignored: an exception escaping
+        a Qt slot aborts pyEfis (TESS7, whose head keys show FLIGHTPLAN)."""
+        try:
+            self.showScreen(scr)
+        except KeyError:
+            log.error("show screen %s: no such screen; ignored", scr)
+
     def showNextScreen(self, s=""):
         if self.running_screen == len(screens)-1:
             self.showScreen(0)
@@ -711,7 +720,7 @@ def initialize(config, config_path, preferences):
                                   if on_ground else None)
     hmi.actions.showNextScreen.connect(mainWindow.showNextScreen)
     hmi.actions.showPrevScreen.connect(mainWindow.showPrevScreen)
-    hmi.actions.showScreen.connect(mainWindow.showScreen)
+    hmi.actions.showScreen.connect(mainWindow.actShowScreen)
     hmi.actions.doExit.connect(mainWindow.doExit)
 
     if 'menu' in config:
