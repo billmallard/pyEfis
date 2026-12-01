@@ -327,12 +327,14 @@ Each item: what it does, the input(s), the convention.
    `_cdi_src_index` never names 4. Its label reads `n ADF <freq>` (`ADF1FREQ`,
    kHz; `---` when unknown) followed by the ident of the nearest NDB on that
    frequency within 75 NM (class HH, AIM TBL 1-1-2), looked up from the navaids
-   pack and drawn at reduced alpha with no verified mark (the receiver does not
+   pack and drawn at alpha 205 (a mid cyan, or mid amber; alpha 150 read as a
+   dark teal, Bill 2026-12-01) with no verified mark (the receiver does not
    decode the ident). The lookup reads SQLite, so it is not core:
    `flightplan/ndb_ident.py`, resolved by name through
    `instrument_table.LOOKUPS` only when `navaid_db_path` is set. `ADF1BRG`
-   old/bad/fail or `ADF1MODE` OFF: no needle, amber `X` label keeping the
-   frequency. ANT: `n ANT <freq>`, cyan, no needle.
+   old/bad/fail: no needle, amber `X` label keeping the frequency. OFF:
+   `n ADF OFF`, cyan, no frequency, no ident, no needle (Bill, 2026-12-01: the
+   pilot's selection, not a fault). ANT: `n ANT <freq>`, cyan, no needle.
 9. **OBS mode** — when an OBS control sets the course, `COURSE` becomes
    pilot-settable; with a GPS source, asserting `OBSMODE` suspends waypoint
    sequencing and holds the active-to waypoint; annunciate **"OBS"**. **"SUSP"**

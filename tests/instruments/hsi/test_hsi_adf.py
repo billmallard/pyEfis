@@ -212,10 +212,30 @@ def test_ant_mode_shows_ant_and_no_needle(fix, qtbot):
     assert needle.call_count == 0
     assert w._brg_label_rect[2] is not None
 
-def test_off_mode_is_invalid(fix, qtbot):
+
+def test_off_mode_reads_adf_off(fix, qtbot, tmp_path):
+    """Bill, 2026-12-01: OFF is the pilot's selection, not a fault, and a
+    receiver that is off has no station to name. "2 ADF OFF" in cyan: no
+    frequency, no X, no ident, and no needle. Amber with an X stays the
+    no-station fault, so the two no longer look alike."""
+    _with_position(fix)
     w = _mk(qtbot, fix, mode=0)
+    w.navaid_db_path = _navaids(tmp_path, _ROWS)
     _turn_on_adf(w)
+    w._brgFail[2] = True              # as the gateway sends it: ADF1RB fails in OFF
     assert w._bearing_visible(2) is False
+    assert w._bearing_corner_label(2) == ("2 ADF OFF", False)
+    assert w._bearing_ident(2) == ""
+    painter = mock.MagicMock()
+    painter.fontMetrics.return_value = w.fontMetrics()
+    w._brg_label_rect = {1: None, 2: None}
+    w._draw_bearing_corner_label(painter, 2, "2 ADF OFF", False)
+    assert [c.args[-1] for c in painter.drawText.call_args_list] == ["2 ADF OFF"]
+    assert painter.setPen.call_args_list[0].args[0].color() == QColor("#00ffff")
+    # the same receiver, on and hearing nothing: still the amber fault
+    fix.db.set_value("ADF1MODE", 2)
+    w._brgFail[2] = False
+    w._brgBad[2] = True
     assert w._bearing_corner_label(2) == ("2 ADF 338 X", True)
 
 
@@ -320,7 +340,9 @@ def test_readout_shows_the_looked_up_ident_in_the_lighter_style(fix, qtbot, tmp_
     pens = [c.args[0].color() for c in painter.setPen.call_args_list]
     assert pens[0] == QColor("#00ffff") and pens[0].alpha() == 255
     assert pens[1].rgb() == QColor("#00ffff").rgb()
-    assert pens[1].alpha() < 255
+    # Dimmer than the readout, but not the dark teal of alpha 150 that Bill
+    # found the hardest thing on the HSI to read (2026-12-01).
+    assert 180 <= pens[1].alpha() <= 225
     fm = w.fontMetrics()
     x, _y, width, _h = w._brg_label_rect[2]
     assert width >= fm.horizontalAdvance("2 ADF 338 NEA")

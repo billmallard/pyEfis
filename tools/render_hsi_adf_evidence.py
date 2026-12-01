@@ -8,8 +8,8 @@ The scene is 15 NM north-west of Hunter Liggett NDB (HGT, 209 kHz, NASR 2613),
 heading 130: the ADF needle points at HGT, a little right of the nose.
 
 Rows are the receiver states: ADF (station heard), no station (ADF1BRG bad, the
-400 kHz detune), ANT, and OFF. Columns are the readout layouts: `top_panel`
-and `corners`. Pointers are turned on by real
+400 kHz detune), tuned to HGT but not heard (the amber ident), ANT, and OFF.
+Columns are the readout layouts: `top_panel` and `corners`. Pointers are turned on by real
 taps on the BRG tab, and the script asserts each state before it saves: what
 the tap wrote to BRG2SRC (4), the label text, whether the needle is drawn, and
 the looked-up ident. A render that does not show the behaviour fails.
@@ -19,7 +19,8 @@ the tuned frequency within 75 NM. The 2613 pack has four NDBs on 209 kHz
 (GF, HGT, ITR, ZFP), so the nearest one is what is being chosen.
 
 Writes ``sheet_1x.png`` and ``labels_zoom4x.png`` (the pointer-2 label of each
-state, nearest-neighbour 4x, so the lighter ident can be seen).
+state, nearest-neighbour 4x, so the lighter ident can be seen; the first row is
+the ident at the old alpha 150, for comparison).
 
     QT_QPA_PLATFORM=offscreen PYTHONPATH=src python3 tools/render_hsi_adf_evidence.py \\
         --navaids navaids.sqlite [--font DejaVuSans.ttf] OUTDIR
@@ -60,8 +61,9 @@ VOR1_BRG = 40.0
 STATES = (
     ("ADF, HGT heard", 2, 209.0, False, "2 ADF 209", True, "HGT"),
     ("no station (400 kHz)", 2, 400.0, True, "2 ADF 400 X", False, ""),
+    ("209 kHz, HGT not heard", 2, 209.0, True, "2 ADF 209 X", False, "HGT"),
     ("ANT", 1, 209.0, False, "2 ANT 209", False, "HGT"),
-    ("OFF", 0, 209.0, True, "2 ADF 209 X", False, "HGT"),
+    ("OFF", 0, 209.0, True, "2 ADF OFF", False, ""),
 )
 LAYOUTS = ("top_panel", "corners")
 
@@ -117,7 +119,7 @@ def _tap(h, rect):
                      pos=QPoint(int(x + w * 0.5), int(y + hh * 0.5)))
 
 
-def render(app, navaids, state, layout):
+def render(app, navaids, state, layout, ident_alpha=None):
     from pyefis.instruments.hsi import HSI
 
     name, mode, freq, bad, want_label, want_needle, want_ident = state
@@ -134,6 +136,8 @@ def render(app, navaids, state, layout):
                      bearing1_enabled=True, bearing2_enabled=True,
                      bearing2_source="adf1", navaid_db_path=navaids).items():
         setattr(h, k, v)
+    if ident_alpha is not None:
+        h._IDENT_ALPHA = ident_alpha
     h.setGeometry(0, 0, HSI_W, HSI_H)
     host.show()
     _settle(app, 50)
@@ -191,6 +195,7 @@ def main():
         for col in cols:
             imgs[(st[0], col)], rects[(st[0], col)] = render(
                 app, a.navaids, st, col)
+    before = render(app, a.navaids, STATES[0], "top_panel", ident_alpha=150)
 
     pad, label_h = 16, 22
     font = QFont("DejaVu Sans")
@@ -213,6 +218,9 @@ def main():
 
     z = 4
     crops = []
+    x, y, w, hh = before[1]
+    crops.append(("before: ident at alpha 150",
+                  before[0].copy(QRect(int(x), int(y), int(w), int(hh)))))
     for st in STATES:
         x, y, w, hh = rects[(st[0], "top_panel")]
         b = QRect(int(x), int(y), int(w), int(hh)).intersected(QRect(0, 0, HSI_W, HSI_H))
