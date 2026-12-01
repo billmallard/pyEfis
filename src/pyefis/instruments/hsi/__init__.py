@@ -2157,9 +2157,11 @@ class HSI(QGraphicsView):
     def _bearing_is_adf(self, n):
         return self._bearing_source(n) == BRGSRC_ADF
 
-    def _bearing_in_ant(self, n):
-        """Pointer n is an ADF in ANT mode: a readout, never a needle."""
-        return self._bearing_is_adf(n) and self._adf_mode() == ADFMODE_ANT
+    def _bearing_adf_no_bearing(self, n):
+        """Pointer n is an ADF in ANT or OFF, the pilot's selections that
+        measure no bearing: a readout, never a needle."""
+        return self._bearing_is_adf(n) \
+            and self._adf_mode() in (ADFMODE_ANT, ADFMODE_OFF)
 
     def _bearing_selectable(self, n):
         """Pointer n can be stepped on at run time: the layout enables it and
@@ -2371,7 +2373,7 @@ class HSI(QGraphicsView):
         invalid = (self.brgdb[n] is None or self._brgOld[n]
                    or self._brgBad[n] or self._brgFail[n])
         if self._bearing_is_adf(n):
-            if self._adf_mode() in (ADFMODE_ANT, ADFMODE_OFF):
+            if self._bearing_adf_no_bearing(n):
                 invalid = False
         return (txt + " X" if invalid else txt), invalid
 
@@ -2739,9 +2741,11 @@ class HSI(QGraphicsView):
             # Invalid pointers keep the label regardless of sector -- the
             # failure is real regardless of where the stale bearing points.
             # An Off pointer's label is a control, not a needle's annunciation.
-            # ANT draws no needle at all, so its label has nothing to outlive.
+            # ANT and OFF draw no needle at all, so the label has nothing to
+            # outlive, wherever the stale bearing points (AER-7024 found OFF
+            # vanishing here once it stopped being flagged invalid).
             if self._bearing_selected(_n) and not invalid \
-                    and not self._bearing_in_ant(_n) \
+                    and not self._bearing_adf_no_bearing(_n) \
                     and not self._arc_in_sector(self._brg[_n]):
                 continue
             self._draw_bearing_corner_label(c, _n, txt, invalid)

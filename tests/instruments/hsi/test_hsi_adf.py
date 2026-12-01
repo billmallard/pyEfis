@@ -230,12 +230,16 @@ def test_ant_mode_shows_ant_and_no_needle(fix, qtbot):
     assert w._brg_label_rect[2] is not None
 
 
-def test_ant_readout_stays_in_arc_whatever_the_stale_bearing(fix, qtbot):
+@pytest.mark.parametrize("mode, label", [(1, "2 ANT 338"), (0, "2 ADF OFF")])
+def test_ant_and_off_readouts_stay_in_arc_whatever_the_stale_bearing(fix, qtbot, mode, label):
     """In arc, a valid needle out of the sector takes its label with it; ANT
-    has no needle, so its readout stays wherever ADF1BRG last pointed."""
-    w = _mk(qtbot, fix, orientation="arc", mode=1, brg=180.0)
+    and OFF have no needle, so their readout stays wherever ADF1BRG last
+    pointed. AER-7024 found OFF vanishing here once it stopped being amber."""
+    w = _mk(qtbot, fix, orientation="arc", mode=mode, brg=180.0)
     _turn_on_adf(w)
+    w._brgFail[2] = True              # as the gateway sends it in ANT and OFF
     w._heading = 0.0
+    assert w._bearing_corner_label(2) == (label, False)
     w.paintEvent(QPaintEvent(w.rect()))
     assert w._brg_label_rect[2] is not None
 

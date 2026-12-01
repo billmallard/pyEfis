@@ -337,7 +337,7 @@ Each item: what it does, the input(s), the convention.
    `instrument_table.LOOKUPS` only when `navaid_db_path` is set. `ADF1BRG`
    old/bad/fail: no needle, amber `X` label keeping the frequency. OFF:
    `n ADF OFF`, cyan, no frequency, no ident, no needle (Bill, 2026-12-01: the
-   pilot's selection, not a fault). ANT: `n ANT <freq>`, cyan, no needle, and in arc the label is not
+   pilot's selection, not a fault). ANT: `n ANT <freq>`, cyan, no needle. In arc, neither ANT's nor OFF's label is
    clipped with a needle it does not have.
 9. **OBS mode** — when an OBS control sets the course, `COURSE` becomes
    pilot-settable; with a GPS source, asserting `OBSMODE` suspends waypoint
