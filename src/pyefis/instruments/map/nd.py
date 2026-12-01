@@ -50,10 +50,9 @@ import pyavtools.fix as fix
 #: is what a button writes.
 ND_MODES = ("off", "expanded", "ctr")
 
-#: ownship screen height in EXPANDED, as a fraction of the map height -- the
-#: HSI arc's ``own_y = h * 0.82`` (hsi/__init__.py ``_arc_params``).
+#: ownship screen height in EXPANDED, as a fraction of the map height.
 EXPANDED_OWN_Y_FRAC = 0.82
-#: widest half-sector the compass arc draws, the HSI arc's ``ARC_HALF_DEG``.
+#: widest half-sector the compass arc draws (120 deg in all).
 ARC_HALF_DEG = 60.0
 #: ownship screen height in CTR MAP: the panel centre.
 CTR_OWN_Y_FRAC = 0.5

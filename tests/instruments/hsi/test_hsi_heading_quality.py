@@ -18,18 +18,17 @@ from pyefis.instruments import hsi
 
 RED = QColor(255, 0, 0)
 AMBER = QColor(255, 150, 0)
-FROZEN = 120.0                                  # a 5-deg multiple: the arc draws numerals only then (AER-5894 follow-up)
+FROZEN = 120.0
 FROZEN_TEXT = "120°"
 
 
-def _mk(qtbot, orientation, layout="top_panel", nav=False):
+def _mk(qtbot, layout="top_panel", nav=False):
     """A heading-only HSI (no CDI, no GSI; both when `nav`), heading bug and
     track diamond on, COURSE valid, everything valid, holding FROZEN."""
     w = hsi.HSI(cdi_enabled=nav, gsi_enabled=nav)
     qtbot.addWidget(w)
     w.heading_bug_enabled = True
     w.track_indicator_enabled = True
-    w.orientation = orientation
     w.readout_layout = layout
     w.resize(300, 300)                         # builds the bug + track items
     w.show()
@@ -41,7 +40,7 @@ def _mk(qtbot, orientation, layout="top_panel", nav=False):
     w._GsiOld = w._GsiBad = w._GsiFail = False
     w.gsdb = None                               # no speed gate on the diamond
     w.setHeading(FROZEN)
-    w._hdgBug = FROZEN + 10.0                  # in the arc sector, not FROZEN
+    w._hdgBug = FROZEN + 10.0                  # not FROZEN
     w.setTrack(FROZEN - 10.0)
     w._update_track()
     return w
@@ -54,7 +53,7 @@ def _set(w, flag):
 class _Paint:
     """One paintEvent, recording what it drew: every drawText string, the MAG
     cell (label, value, label colour, value colour), and whether the heading
-    bug and the track diamond were drawn on either paint path."""
+    bug and the track diamond were drawn."""
 
     def __init__(self, w, monkeypatch):
         self.texts = []
@@ -89,31 +88,23 @@ class _Paint:
 
         real_bug = w._hdg_bug_polygon
         real_dia = w._track_diamond_polygon
-        real_band = w._draw_arc_band_marker
         monkeypatch.setattr(w, "_hdg_bug_polygon",
                             lambda: (self.markers.append("bug"), real_bug())[1])
         monkeypatch.setattr(w, "_track_diamond_polygon",
                             lambda: (self.markers.append("diamond"), real_dia())[1])
-
-        def spy_band(c, value, color, kind):
-            self.markers.append(kind)
-            return real_band(c, value, color, kind)
-        monkeypatch.setattr(w, "_draw_arc_band_marker", spy_band)
 
         w.paintEvent(QPaintEvent(w.rect()))
         monkeypatch.undo()
 
     def numerals(self, w):
         rose = {txt for _cnt, txt in getattr(w, "_rose_labels", ())}
-        arc = set(w.cardinal) | {str(n) for n in range(1, 36)}
-        return [t for t in self.texts if t in (rose | arc)]
+        return [t for t in self.texts if t in rose]
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
-def test_valid_heading_control(fix, qtbot, monkeypatch, orientation):
+def test_valid_heading_control(fix, qtbot, monkeypatch):
     """Control: with HEAD valid every element under test is drawn, so the
     absences asserted below are caused by the flag, not by the fixture."""
-    w = _mk(qtbot, orientation)
+    w = _mk(qtbot)
     p = _Paint(w, monkeypatch)
     assert w._showHdgFlag is False
     assert p.mag[0] == FROZEN_TEXT
@@ -121,13 +112,12 @@ def test_valid_heading_control(fix, qtbot, monkeypatch, orientation):
     assert "bug" in p.markers and "diamond" in p.markers
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
 @pytest.mark.parametrize("flag", ["fail", "old"])
 def test_failed_or_old_heading_shows_no_frozen_value(fix, qtbot, monkeypatch,
-                                                    orientation, flag):
+                                                    flag):
     """CERT1e | fail and old: HDG flag, red XXX in MAG, no numerals, no bug, no
     track diamond -- nothing on the card reads as a live heading."""
-    w = _mk(qtbot, orientation)
+    w = _mk(qtbot)
     _set(w, flag)
     p = _Paint(w, monkeypatch)
     assert w._showHdgFlag is True
@@ -139,12 +129,10 @@ def test_failed_or_old_heading_shows_no_frozen_value(fix, qtbot, monkeypatch,
     assert "diamond" not in p.markers
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
-def test_bad_heading_blanks_mag_under_an_amber_label(fix, qtbot, monkeypatch,
-                                                    orientation):
+def test_bad_heading_blanks_mag_under_an_amber_label(fix, qtbot, monkeypatch):
     """CERT1e | bad: HDG flag, MAG blank under an amber label, no numerals, bug
     or track diamond."""
-    w = _mk(qtbot, orientation)
+    w = _mk(qtbot)
     _set(w, "bad")
     p = _Paint(w, monkeypatch)
     assert w._showHdgFlag is True
@@ -156,12 +144,11 @@ def test_bad_heading_blanks_mag_under_an_amber_label(fix, qtbot, monkeypatch,
     assert "diamond" not in p.markers
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
 @pytest.mark.parametrize("flag", ["fail", "old", "bad"])
 def test_split_layout_mag_box_follows_the_flag(fix, qtbot, monkeypatch,
-                                               orientation, flag):
+                                               flag):
     """The split layout draws MAG as its own box: same rule as the panel."""
-    w = _mk(qtbot, orientation, layout="split")
+    w = _mk(qtbot, layout="split")
     _set(w, flag)
     p = _Paint(w, monkeypatch)
     assert p.mag[0] == ("" if flag == "bad" else "XXX")
@@ -172,7 +159,7 @@ def test_split_layout_mag_box_follows_the_flag(fix, qtbot, monkeypatch,
 def test_is_fail_tests_head_alone(fix, qtbot, flag):
     """isFail() tested _HeadBad but not _HeadFail, so on an HSI with no CDI/GSI
     keys a failed HEAD left the numerals up."""
-    w = _mk(qtbot, "heading_up")
+    w = _mk(qtbot)
     assert w.isFail() is False
     _set(w, flag)
     assert w.isFail() is True
@@ -182,7 +169,7 @@ def test_is_fail_tests_head_alone(fix, qtbot, flag):
 def test_heading_quality_change_repaints_without_a_value_change(fix, qtbot, flag):
     """A stale heading sends no value changes, so the flag change itself must
     schedule the repaint; otherwise the frozen card stays drawn as live."""
-    w = _mk(qtbot, "heading_up")
+    w = _mk(qtbot)
     with mock.patch.object(w, "update") as upd:
         _set(w, flag)
     assert upd.called
@@ -192,7 +179,7 @@ def test_heading_quality_change_repaints_without_a_value_change(fix, qtbot, flag
 def test_heading_sync_push_refused_on_an_invalid_heading(fix, qtbot, flag):
     """A push on HDG syncs the bug to the heading; with no valid heading there is
     nothing to sync to, and it must not write the frozen value."""
-    w = _mk(qtbot, "heading_up")
+    w = _mk(qtbot)
     w._edit_field = "hdg"
     w._edit_item = mock.Mock()
     _set(w, flag)
@@ -216,7 +203,7 @@ def _value_pens(painter, value):
 def test_mag_xxx_is_painted_red(fix, qtbot, layout):
     """The red XXX is the value's own pen, not just the label's: the readout
     primitives paint each value in fg_color unless told otherwise."""
-    w = _mk(qtbot, "heading_up", layout=layout)
+    w = _mk(qtbot, layout=layout)
     painter = mock.MagicMock()
     painter.fontMetrics.return_value.horizontalAdvance.return_value = 10
     painter.fontMetrics.return_value.height.return_value = 10
@@ -244,12 +231,11 @@ _NAV_FAULTS = {
 }
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
 @pytest.mark.parametrize("fault", sorted(_NAV_FAULTS))
 def test_nav_fault_alone_keeps_the_numerals(fix, qtbot, monkeypatch,
-                                            orientation, fault):
+                                            fault):
     """CERT1f | HEAD valid, one nav fault: numerals drawn, no HDG flag."""
-    w = _mk(qtbot, orientation, nav=True)
+    w = _mk(qtbot, nav=True)
     assert w.cdi_enabled and w.gsi_enabled
     _NAV_FAULTS[fault](w)
     p = _Paint(w, monkeypatch)
@@ -261,18 +247,17 @@ def test_nav_fault_alone_keeps_the_numerals(fix, qtbot, monkeypatch,
 @pytest.mark.parametrize("fault", ["cdi_fail", "course_bad", "course_fail"])
 def test_nav_fault_still_drops_the_deviation_bar(fix, qtbot, fault):
     """The fault keeps its own consequence: no deviation bar (G66)."""
-    w = _mk(qtbot, "heading_up", nav=True)
+    w = _mk(qtbot, nav=True)
     _NAV_FAULTS[fault](w)
     assert not w._cdi_shown()
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
 @pytest.mark.parametrize("flag", ["fail", "old", "bad"])
 def test_invalid_heading_hides_numerals_with_nav_valid(fix, qtbot, monkeypatch,
-                                                       orientation, flag):
+                                                       flag):
     """The converse: a valid nav state does not hold the numerals up over an
     invalid heading."""
-    w = _mk(qtbot, orientation, nav=True)
+    w = _mk(qtbot, nav=True)
     _set(w, flag)
     p = _Paint(w, monkeypatch)
     assert p.numerals(w) == []

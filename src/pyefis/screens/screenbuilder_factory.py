@@ -1035,13 +1035,6 @@ _register(InstrumentSpec(
              help="soft drop shadow on the static elements -- the rose disc "
                   "and the readout panel -- for a raised, layered look; off "
                   "by default"),
-        Prop("orientation", "enum", default="heading_up",
-             enum=["heading_up", "north_up", "track_up", "arc"],
-             label="Orientation",
-             help="compass presentation. heading_up/north_up/track_up show the "
-                  "full 360 rotating rose (today's look); arc shows an expanded "
-                  "forward ~120 sector (finer resolution on the tracked heading, "
-                  "decluttered of the rear rose)"),
         Prop("bearing1_enabled", "boolean", default=False,
              label="Bearing pointer 1",
              help="make the single-bar RMI bearing needle (BRG1) available. "

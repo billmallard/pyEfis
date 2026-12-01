@@ -42,7 +42,7 @@ SIZE = (420, 420)
 BENCH_OPTIONS = {  # the bench panel's HSI options, as the configurator writes them
     "bg_opacity": "30", "heading_bug_enabled": True, "needle_width": "2",
     "track_indicator_enabled": True, "track_min_speed": "20",
-    "orientation": "heading_up", "bearing1_enabled": True, "bearing2_enabled": True,
+    "bearing1_enabled": True, "bearing2_enabled": True,
     "depth_rings": False, "shadow_enabled": True, "readout_layout": "top_panel",
 }
 BACKDROP = "#1c2a1c"  # stands in for the SVS the bench HSI sits over
@@ -265,10 +265,6 @@ def scene_gps_leg_and_flyby():
             shot(h, "gps_flyby_4_on_next_leg")
             break
     h.hide()
-    # Arc orientation on the next leg.
-    ha = make_hsi(brg1=True, orientation="arc")
-    shot(ha, "gps_arc_orientation")
-    ha.hide()
     return ac
 
 
