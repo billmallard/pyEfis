@@ -162,7 +162,8 @@ class MapLayer:                    # pyefis/instruments/map/layers/base.py
     ramps are CAP-207.
   - services (fuel) tick marks around the circle: data-gated, later.
   - Labels: ident, declutter by zoom (full name off; ident-only
-    under 40 NM; nothing above 80 NM except selected).
+    under 40 NM; nothing above 80 NM except selected). Both ranges are
+    screen options, `airports_ident_max_nm` and `airports_max_nm` (5.11).
 - Decluttering is per-zoom and deterministic (grid-bucket keep-top-N
   by runway length) so the picture is stable frame to frame.
 
@@ -454,6 +455,41 @@ that hides it (0 = never hidden); the table is cumulative:
 | **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden` |
 | **MAP-DCL-002** | Declutter never enables a layer: a layer that is off stays off at every level, and declutter never writes `layer.enabled`. | `tests/instruments/test_map_declutter.py::test_map_dcl_002_declutter_never_enables_a_layer` |
 
+### 5.11 Range gates (DCLTR5, CAP-217, billmallard/pyEfis#691)
+
+Each layer stops drawing, or drops its labels, above a range. Every one of
+those gates is a `moving_map` option, so a screen and the configurator can
+move it; the defaults are the constants the code used before, so a screen
+that sets none of them draws exactly as it did. All are numbers in NM,
+minimum 0 (0 = that part never draws), compared with the selected range
+(`range_nm`). Each layer reads its own in `configure()` through
+`layers.range_gate()`.
+
+| Option | Default | Layer | Above it |
+|---|---|---|---|
+| `airports_max_nm` | 80 | `airports` | no airport symbols |
+| `airports_ident_max_nm` | 40 | `airports` | symbols without idents |
+| `navaids_max_nm` | 160 | `navaids` | no navaid symbols |
+| `navaids_freq_max_nm` | 40 | `navaids` | idents without frequencies |
+| `fixes_max_nm` | 20 | `fixes` | no fixes (at most 400 drawn at any range) |
+| `airways_max_nm` | 160 | `airways` | no airway lines |
+| `airways_label_max_nm` | 80 | `airways` | lines without idents |
+| `flight_plan_max_nm` | 160 | `flight_plan` | legs only, no waypoint symbols |
+| `flight_plan_ident_max_nm` | 80 | `flight_plan` | symbols without idents |
+| `roads_max_nm` | 80 | `roads` | no roads |
+| `rivers_max_nm` | 60 | `rivers` | no rivers |
+
+- `roads_max_nm` and `rivers_max_nm` move only the outer edge of the last
+  LOD band (motorways, major rivers); the inner class bands do not move. A
+  value inside an inner band hides the layer above it and leaves the bands
+  below it as they were.
+- The airports grid declutter (two longest-runway fields per cell) and the
+  water polygon cutover (`water_polygon_max_nm`) are not range gates
+  in this sense and are unchanged.
+- Hit-test (FP10) uses the same gates as paint, so a gate moved here moves
+  what can be tapped too.
+- Verified by `tests/instruments/test_map_range_gates.py`.
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
@@ -503,9 +539,10 @@ so it is the soft key. The auto-revert timer (`gesture_timeout`) still
 re-locks on its own, and does not clear a pointer.
 
 **Hit-test.** `MapLayer.hit()` (section 4) answers only for what the
-layer's last `paint()` would show: the same range gates (airports <=80 NM,
-navaids <=160 NM, fixes <=20 NM and only when the fixes layer is on, plan
-waypoints <=160 NM), the same snapshot, nothing from a disabled layer, and
+layer's last `paint()` would show: the same range gates (by default
+airports <=80 NM, navaids <=160 NM, fixes <=20 NM and only when the fixes
+layer is on, plan waypoints <=160 NM; all set per screen, 5.11), the same
+snapshot, nothing from a disabled layer, and
 never a database query. `MovingMap.hit_test()` merges the layers' answers,
 nearest first, one entry per `(ident, type)` (an airport the flight plan
 also draws is listed once). The flight plan layer's answer is the only way
