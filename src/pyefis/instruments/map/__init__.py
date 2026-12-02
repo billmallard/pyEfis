@@ -1747,7 +1747,9 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     def _status_chip_text(self, stale):
         """The top-left status chip: range + orientation (+ NO POS, + TERR
-        UNAVAIL while caution mode is configured and TALT is unusable)."""
+        UNAVAIL while caution mode is configured and TALT is unusable, + DCLTR
+        -n while a declutter level hides layers, MAP-DCL-003). DCLTR goes last
+        so a chip clipped by a narrow map loses it before the cautions."""
         mode = "TRK UP" if self.view_orientation() == "track_up" else "NORTH UP"
         chip = "%s NM  %s" % (map_layers.format_range_nm(self.range_nm), mode)
         if stale:
@@ -1755,6 +1757,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         if (self.terrain_caution_wanted()
                 and not self.terrain_caution_available()):
             chip += "  TERR UNAVAIL"
+        if self._declutter:
+            chip += "  DCLTR -%d" % self._declutter
         return chip
 
     def paintEvent(self, event):

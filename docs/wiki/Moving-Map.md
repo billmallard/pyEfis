@@ -10,7 +10,7 @@ right-hand tab column. The instrument type is `moving_map`.
 
 | Element | What it shows |
 |---|---|
-| **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale, and `TERR UNAVAIL` when `terrain_mode` is `caution` and there is no usable GPS altitude (`TALT`). |
+| **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale, `TERR UNAVAIL` when `terrain_mode` is `caution` and there is no usable GPS altitude (`TALT`), and `DCLTR -1` to `DCLTR -3` last while a declutter level hides layers. |
 | **Ownship** | An arrow pointing along your ground track, yellow by default. It turns grey when the position or the ground track is old, bad or failed. |
 | **Range rings** | Rings at half and full range by default, labelled with their distance in nm. |
 | **Terrain** | Shaded relief coloured by elevation, from green at sea level to white at 14,000 ft, lit from the north-west. Water is blue. |
@@ -169,7 +169,9 @@ See [Flight Plan](Flight-Plan).
 - **`TERR UNAVAIL`** in the status chip: `terrain_mode` is `caution` but the GPS
   altitude `TALT` is old, bad, failed or missing. The hazard bands are not
   drawn; the plain relief stays.
-- **A layer is empty:** its navdata pack is not installed, or its path is not
+- **A layer is empty:** first look for `DCLTR -n` on the status chip: a
+  declutter level hides that layer (DCLTR steps it back to 0). Otherwise its
+  navdata pack is not installed, or its path is not
   set. The map does not say which; check
   [Data Status](Data-Status-Updates-and-Notices).
 
@@ -191,7 +193,7 @@ used, with defaults and the bench panel's value where it differs:
 | ND mode (`nd_mode`) | `off` | | `expanded` draws the [ND EXPANDED MAP](#nd-mode-expanded-map); `ctr` draws [CTR MAP](#ctr-map). |
 | ND mode control key (`nd_mode_key`) | | | A FIX key: 0 off, 1 expanded, 2 ctr. |
 | Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also fixes and airways, 3 also navaids and airports. The route, traffic, terrain and radar always stay. |
-| Declutter control key (`declutter_key`) | | | A FIX key: the level, 0 to 3. |
+| Declutter control key (`declutter_key`) | | | A FIX key: the level, 0 to 3, normally `MAPDCLTR`. The DCLTR button (`buttons/map-declutter.yaml`) and the Tessera map page's DECLUTTER key step it 0, 1, 2, 3, 0. |
 | Declutter table override (`declutter_levels`) | | | Moves a layer in that table, e.g. `airports:2`. |
 | Touch gestures (`touch_gestures`) | on | | Off ignores every touch and the wheel. |
 | Gesture auto-revert (`gesture_timeout`) | 30 s | | 0 stays where you leave it. |

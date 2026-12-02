@@ -337,12 +337,55 @@ def test_unbound_declutter_stays_static(fix, qtbot):
     assert m.declutter == 0
 
 
-# --- no shipped screen opts in (DCLTR3 does) --------------------------------
+# --- the chip readback (DCLTR3) ---------------------------------------------
 
-def test_no_shipped_screen_sets_declutter():
+@pytest.mark.parametrize("level", [0, 1, 2, 3])
+def test_map_dcl_003_a_nonzero_level_is_on_the_chip(fix, qtbot, level):
+    """MAP-DCL-003: while the level is not 0 the status chip says DCLTR -n,
+    so a layer the level hides is never a surprise; at 0 it says nothing."""
+    m = _new_map(qtbot, declutter=level)
+    chip = m._status_chip_text(False)
+    assert chip.startswith("10 NM")
+    if level:
+        assert chip.endswith("  DCLTR -%d" % level)
+    else:
+        assert "DCLTR" not in chip
+
+
+def test_map_dcl_003_chip_follows_the_key(fix, qtbot):
+    """A write to the bound key (the glass button or the Tessera head) shows
+    on the chip; the cautions stay ahead of it."""
+    fix.db.define_item("MAPDCLTR", "MAPDCLTR", "int", 0, 3, "", 50000, "")
+    m = _new_map(qtbot, declutter_key="MAPDCLTR")
+    m.init_live_bindings(m._live_binding_specs())
+    fix.db.set_value("MAPDCLTR", 2)
+    assert m._status_chip_text(True).endswith("NO POS  DCLTR -2")
+    fix.db.set_value("MAPDCLTR", 0)
+    assert "DCLTR" not in m._status_chip_text(True)
+
+
+# --- the shipped screens (DCLTR3) ---------------------------------------------
+
+def test_screens_with_range_buttons_bind_declutter_and_place_its_button():
+    """Every shipped screen whose map is driven by MAPRANGE also follows
+    MAPDCLTR and places the declutter button."""
     import pathlib
+    import yaml
     root = pathlib.Path(moving_map.__file__).resolve().parents[2] / "config"
-    offenders = [str(p) for p in root.rglob("*.yaml")
-                 if "declutter" in p.read_text(encoding="utf-8",
-                                               errors="replace")]
-    assert offenders == []
+    found = []
+    for p in sorted((root / "screens").glob("*.yaml")):
+        for screen in (yaml.safe_load(p.read_text()) or {}).values():
+            if not isinstance(screen, dict):
+                continue
+            insts = screen.get("instruments") or []
+            maps = [i for i in insts if i.get("type") == "moving_map"]
+            if not any((i.get("options") or {}).get("range_key") == "MAPRANGE"
+                       for i in maps):
+                continue
+            found.append(p.name)
+            assert all((i.get("options") or {}).get("declutter_key")
+                       == "MAPDCLTR" for i in maps), p.name
+            assert any((i.get("options") or {}).get("config")
+                       == "buttons/map-declutter.yaml"
+                       for i in insts if i.get("type") == "button"), p.name
+    assert found == ["map-controls-test.yaml"]
