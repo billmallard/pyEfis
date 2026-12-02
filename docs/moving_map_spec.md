@@ -491,6 +491,48 @@ minimum 0 (0 = that part never draws), compared with the selected range
   what can be tapped too.
 - Verified by `tests/instruments/test_map_range_gates.py`.
 
+### 5.12 Layer toggles (DCLTR4, CAP-217, billmallard/pyEfis#693)
+
+One-tap toggles beside the declutter levels, ForeFlight's quick-filter
+pattern. A layer class that sets `pilot_toggle` gets one: `airports`,
+`fixes` (shown as WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`, and
+`airspace` when CAP-204 adds it. The route, traffic and terrain never get a
+toggle (MAP-DCL-001), and the radar keeps its own RADAR key (5.9).
+
+- `layer_panel` (default false) puts a LAYERS key at the bottom left of the
+  map. A tap opens a panel above it, one touch-sized key per toggle layer,
+  in as many columns as the height needs. A tap on a key toggles the layer
+  through `set_layer`; a tap on the map outside the panel closes it and
+  places no pointer. The LAYERS key steps aside while a pointer banner
+  holds the bottom of the map, and opening the panel drops a pointer.
+- Each key reads at a glance: **filled** blue when the layer is on,
+  **outline** when it is off, **dimmed** with a `DCLTR` tag when it is on
+  but the declutter level hides it (`layer_hidden_by_declutter`).
+- `layer_keys` (default empty) names a FIX key prefix: `MAP` binds each
+  toggle layer to `MAP` + its id in capitals (`MAPAIRPORTS` ... `MAPRIVERS`,
+  fix-gateway DCLTR8), the bool keys the gateway persists. A toggle
+  publishes there, as `range_nm` does to `range_key`. A key write sets
+  `layer.enabled` on the FIX thread, a plain attribute with no Qt call and
+  no `on_toggle`; the enabled set is part of the frame clock's pose, so the
+  next tick repaints. Empty keeps each `layer_<id>` option local to the map.
+- Startup (control bindings section 11 decision 3, register 7.8 DL1): a
+  key still at its gateway initial (the layer's `default_on`) is seeded
+  from the screen's `layer_<id>`; a key holding anything else was restored
+  or set by another head, and the map adopts it. Known wrong case: a
+  restored value equal to the initial, on a screen whose `layer_<id>`
+  differs, is overwritten by the screen.
+- The toggle and the level stay separate: a level never writes
+  `layer.enabled` or a layer key (MAP-DCL-002).
+- No Tessera key carries the layers yet (Architecture, AER-7097).
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-DCL-004** | A tap on a layer's toggle turns it on or off, and the toggle shows on, off, or on but hidden by the level. | `tests/instruments/test_map_layer_toggles.py::test_a_tap_toggles_the_layer_and_publishes_it`, `::test_a_layer_on_but_hidden_by_the_level_reads_as_such` |
+| **MAP-DCL-005** | A layer key value written before the map binds (a restore) wins over the screen default, so the pilot's toggles survive a restart. | `tests/instruments/test_map_layer_toggles.py::test_a_restored_value_survives_the_first_paint`, `::test_the_state_survives_a_restart` |
+
+MAP-DCL-002 is also verified through the panel by
+`tests/instruments/test_map_layer_toggles.py::test_a_level_never_turns_a_layer_on`.
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
