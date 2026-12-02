@@ -14,7 +14,7 @@ pend = dict(live, panel_change={"pending": True, "config_hash": "9f2c4b7a01de" +
 out = os.path.expanduser("~/bench-scratch/aer5481")
 for name, doc in (("pending", pend), ("live", live)):
     for w_, h_ in ((800, 480), (1024, 600), (1920, 1080)):
-        p = tempfile.mktemp(suffix=".json"); open(p, "w").write(json.dumps(doc))
+        fd, p = tempfile.mkstemp(suffix=".json"); os.write(fd, json.dumps(doc).encode()); os.close(fd)
         host = QWidget(); host.setStyleSheet("background:#000000;"); host.resize(w_, h_)
         w = data_status.DataStatus(host, status_path=p); w.resize(w_, h_)
         host.show(); app.processEvents()
