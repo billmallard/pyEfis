@@ -602,10 +602,10 @@ def _m_lon(lat):
 
 def _dendritic_reservoir():
     """A synthetic dendritic river reservoir: a 600 m wide, 24 km main
-    channel with 12 side arms per bank, 150 m wide and 0.8-2.6 km long,
-    densified to one vertex per 40 m with a 15 m shoreline wobble (OSM-like,
-    about 25 vertices/km). About 4,700 vertices on ~120 km of shore, but
-    only ~15 km^2: long, thin, many coves, small area -- the shape the
+    channel with 12 side arms per bank, 150 m wide and 0.8-2.5 km long,
+    densified to one vertex per 40 m with a 15 m shoreline wobble. That is
+    3,132 vertices on 130 km of shore (OSM has 18-22 v/km here), but only
+    20 km^2: long, thin, many coves, small area -- the shape the
     vertex cap chord-cut into triangles (Fort Loudoun / Melton Hill).
     Clockwise in (x=lon, y=lat), as a shapefile outer ring. (lat, lon)."""
     import math
