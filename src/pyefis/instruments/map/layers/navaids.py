@@ -172,6 +172,7 @@ class NavaidsLayer(_DbLayer):
     z = 40
     default_on = True
     declutter_level = 3         # DCLTR1
+    pilot_toggle = True         # DCLTR4
     _MAX_RANGE = 160.0
     _MAX_OPTION = "navaids_max_nm"
     #: frequencies label the idents at/below this range (NM); default for
@@ -256,6 +257,7 @@ class FixesLayer(_DbLayer):
     z = 38
     default_on = False
     declutter_level = 2         # DCLTR1: dense nav detail
+    pilot_toggle = True         # DCLTR4
     _MAX_RANGE = 20.0           # range-gated: fixes are dense
     _MAX_OPTION = "fixes_max_nm"
 
@@ -310,6 +312,7 @@ class AirwaysLayer(_DbLayer):
     z = 25
     default_on = False
     declutter_level = 2         # DCLTR1: dense nav detail
+    pilot_toggle = True         # DCLTR4
     _MAX_RANGE = 160.0
     _MAX_OPTION = "airways_max_nm"
     #: airway idents label the segments at/below this range (NM); default

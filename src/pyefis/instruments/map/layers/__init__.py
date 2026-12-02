@@ -377,6 +377,12 @@ class MapLayer:
     #: MAP-DCL-001: the route, traffic and the terrain caution are never
     #: hidden by declutter, and ``declutter_levels`` cannot move them.
     declutter_essential = False
+    #: DCLTR4 (CAP-217 section 4 item 2): the pilot turns this layer on and
+    #: off from the map's layer panel, and a bound ``layer_keys`` prefix
+    #: carries the state on the key ``<prefix><ID>`` (MAPROADS). The route,
+    #: traffic and terrain never get a toggle (MAP-DCL-001); the radar keeps
+    #: its own control.
+    pilot_toggle = False
 
     def __init__(self):
         self.enabled = self.default_on
