@@ -67,6 +67,11 @@ pyAvMap's tile logic can be mined if wanted.
   its own projection arithmetic (the `_project_point` lesson).
 - **Orientation modes**: `north_up` and `track_up` (option +
   runtime-togglable). Track-up rotates the transform, not the layers.
+  Below 5 kt `GS` the track is noise, so `TRACK` and `TRACKM` latch: the
+  rotation, the TRK box and the ownship arrow hold the last track from
+  above 5 kt and follow again above it (MAPTRK1, #700; Garmin GTN 725/750
+  Pilot's Guide 190-01007-03 Rev. Q, p. 9-2). A `GS` that is missing,
+  old, bad or failed latches nothing.
 - **Range**: `range_nm` option (default 10), stepped through a
   configurable ladder (2/5/10/20/40/80/160) by HMI actions.
 - **Ownship**: fixed at a configurable screen anchor
