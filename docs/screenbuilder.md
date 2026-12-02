@@ -353,6 +353,44 @@ Following along with the example, here are the two groups for Power and EGT for 
 
 ```
 
+#### Cylinder groups ####
+A group may carry a `cylinders:` block instead of an `instruments:` list. The
+screen builder then makes one bar per cylinder the FIX database defines: it
+counts the keys `CHT11`, `CHT12`, ... (fix-gateway sizes them from the `c`
+variable in its `variables.yaml`), so the display never needs its own copy of
+the count. The stock engine screens use `includes/bars/vertical/cylinders_CHT.yaml`
+and `cylinders_EGT.yaml`:
+
+```
+    groups:
+      - name: CHT
+        gap: 0
+        cylinders:
+          dbkey: CHT1{c}                              # {c} is the cylinder number
+          preferences: [BAR15, BAR16, BAR17, BAR18]   # cylinders 1-4's own blocks
+          template: BAR15                             # every cylinder past the list
+          disabled: CYLINDER_{c}                      # only where the flag exists
+          cap: 6
+          summary: {dbkey: CHTMAX1, name: MAX, highlight_key: null}
+```
+
+- Cylinder `n` uses the `n`th `preferences` block, so at four cylinders the
+  group is exactly the old `4_CHT.yaml`. A cylinder past the list uses the
+  `template` block with its own key and a name of its number.
+- Up to `cap` cylinders, one bar each. Past it, `cap` slots show the hottest
+  cylinders in cylinder order, and one more slot shows the `summary` key. A
+  failed, bad or old cylinder is always shown. A cylinder takes a slot from a
+  shown one only when it is more than 5 degrees C hotter (`hysteresis:` sets it),
+  so two cylinders within probe noise do not swap on every update. Every
+  cylinder keeps its own gauge, so its normalize and peak state stay with it.
+- If the database defines none of the keys, the group falls back to one bar
+  per `preferences` block.
+- `temperature_difference: true` (on the EGT `SPAN` bar) switches with the
+  other temperatures but converts a difference: 50 deg C of span reads 90 deg F.
+
+`includes/bars/vertical/2_CHT.yaml`, `4_CHT.yaml` and their EGT twins are
+still shipped for screens that name them.
+
 #### Instrument Includes ####
 The configuration file can start to become quite large and you might want to reuse the same instrument configs on different screens. For this you can use the include option.<br>
 This will include the file config/includes/side-buttons.yaml:
@@ -463,6 +501,11 @@ These options change how the encoder works with these gauges.
 `encoder_num_enforce_multiplier`: when set to true, encoder_num_mask option will only allow the user to set digits that would result in a valid number that is a multiple of the multiplier.
 `encoder_num_require_confirm`: when false, once the user selects the last digit, the value is saved. When True, after selecting the last digit all digits will flash and the user must pres the button once more to save the value.
 `encoder_set_key`: when set the defined dbkey will be updated with the new value instead of the db key being displayed. The MGL radio plugin that is still in development will use this. It will require one dbkey to be set to request the frequency. The plugin will output another dbkey with the actual frequency tuned.
+`encoder_num_mask_blank_character`: the character drawn for the digits not yet set (default a space).
+`encoder_num_8khz_channels`: when true, digit entry shows 8.33 kHz channel numbers; use it with an `encoder_multiplier` of 0.008333333333.
+`encoder_num_blink_time_on` / `encoder_num_blink_time_off`: how long, in ms, the digit being set shows and hides in each blink (defaults 300 and 100).
+
+Each gauge type's record declares these options, with `encoder_order`, `encoder_coarse_multiplier` and `touch_edit`, so the configurator schema lists them per instrument together with an `encoder` block saying how the instrument takes the knob (see `docs/instrument_spec.md` section 8a).
 
 ## button
 The buttons are simple, if you press the button while a on-screen button is highlighted, the action associated with that button will be performed. Since buttons can b disabled based on various conditions it is not possible to select disabled button.
@@ -1381,7 +1424,7 @@ enabled:
   CYLINDER_1: true
 ```
 
-This allows you to customize the default screens by simply setting options to true or false. Maybe you only have a two cylinder engine, not four. in your `preferences.yaml.custom` you could define:
+The stock engine screens size their CHT and EGT bars to the cylinder count fix-gateway defines (see [Cylinder groups](#cylinder-groups)), so the right way to show two cylinders is `c: 2` in fix-gateway's `variables.yaml`. The flags still hide cylinders 1 to 4 one at a time. On a screen that uses the old `4_CHT.yaml`, in your `preferences.yaml.custom` you could define:
 ```
 enabled:
   CYLINDER_1: true

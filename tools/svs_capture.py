@@ -135,6 +135,7 @@ import json
 import logging
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 # Dependencies live in C:\pylib on the Windows dev box, not site-packages.
@@ -207,6 +208,23 @@ def parse_args(argv=None):
         "the key is not defined, so a capture is unchanged from before it",
     )
 
+    pose.add_argument(
+        "--fd",
+        type=float,
+        nargs=2,
+        default=None,
+        metavar=("PITCH", "ROLL"),
+        help="flight director command, degrees (FIX keys FDPITCH/FDROLL, with "
+        "FDENG on; AFC5, AER-6052). Omitted: the keys are not defined, so a "
+        "capture is unchanged from before them",
+    )
+    pose.add_argument(
+        "--fd-style",
+        default="single_cue",
+        choices=["single_cue", "cross_pointer", "off"],
+        help="the AI's fd_style screen option (with --fd)",
+    )
+
     view = p.add_argument_group("view")
     view.add_argument("--range", type=float, default=30.0, dest="range_nm")
     view.add_argument(
@@ -262,6 +280,13 @@ def parse_args(argv=None):
         "--terrain-only",
     )
     look.add_argument(
+        "--terrain-shading",
+        choices=("relief", "clearance"),
+        default=None,
+        help="the SVS terrain_shading option (SVSSHADE2). Omitted: the "
+        "renderer's default (relief)",
+    )
+    look.add_argument(
         "--msaa",
         type=int,
         default=1,
@@ -277,6 +302,21 @@ def parse_args(argv=None):
     data.add_argument("--cifp", default=None, help=argparse.SUPPRESS)
     data.add_argument("--dof", default=None)
     data.add_argument("--highways", default="")
+    data.add_argument(
+        "--traffic",
+        choices=("svs", "map"),
+        default=None,
+        help="seed a TFC block with the bench injector's six targets "
+        "(tools/bench_traffic_inject.py; 'svs' = inside the forward fan): "
+        "normal, alerted, degraded, stale, altitude-invalid, no-track "
+        "(SVSTFC1)",
+    )
+    data.add_argument(
+        "--traffic-extra",
+        type=int,
+        default=0,
+        help="with --traffic, this many more plain targets ahead",
+    )
     data.add_argument(
         "--water-max-vertices",
         type=int,
@@ -633,39 +673,56 @@ def settled(svs, expect_layers, require_terrain=True):
     also no terrain-side collectors to wait for in that mode, so the caller
     passes ``expect_layers=set()`` alongside ``require_terrain=False``.
     """
-    if svs is None:
-        return False
-    if require_terrain and (svs.gl_failed or not svs.drew_terrain):
-        return False
+    return not unsettled_reasons(svs, expect_layers, require_terrain)
 
-    for name in expect_layers:
+
+def unsettled_reasons(svs, expect_layers, require_terrain=True):
+    """Every ``settled()`` predicate that is still false, as short strings.
+
+    ``settled()`` is exactly ``not unsettled_reasons(...)``, so the two cannot
+    drift. On a timeout the caller prints this list, which names the collector
+    that never keyed instead of leaving it to a bisection (AER-1816). An empty
+    list means settled.
+    """
+    if svs is None:
+        return ["renderer: not created"]
+    reasons = []
+    if require_terrain:
+        if svs.gl_failed:
+            reasons.append("terrain: gl_failed")
+        elif not svs.drew_terrain:
+            reasons.append("terrain: drew_terrain is False")
+
+    for name in sorted(expect_layers):
         state = svs._async_state.get(name)
-        if state is None:  # not even requested yet
-            return False
+        if state is None:
+            reasons.append(f"{name}: never requested")
+            continue
         if state.get("res") is not None:
-            return False
+            reasons.append(f"{name}: result pending promotion")
         worker = state.get("worker")
         if worker is not None and worker.is_alive():
-            return False
+            reasons.append(f"{name}: worker alive")
         if state.get("key") is None:
-            return False
+            reasons.append(f"{name}: no key recorded")
 
-    for db_attr, result, worker, key in (
-        ("water_db", "_water_result", "_water_worker", "_water_tris_cache_key"),
-        ("highway_db", "_hwy_result", "_hwy_worker", "_hwy_cache_key"),
+    for label, db_attr, result, worker, key in (
+        ("water", "water_db", "_water_result", "_water_worker",
+         "_water_tris_cache_key"),
+        ("highways", "highway_db", "_hwy_result", "_hwy_worker", "_hwy_cache_key"),
     ):
         db = getattr(svs, db_attr, None)
         if db is None or not getattr(db, "ready", False):
             continue
         if getattr(svs, result) is not None:
-            return False
+            reasons.append(f"{label}: result pending promotion")
         w = getattr(svs, worker)
         if w is not None and w.is_alive():
-            return False
+            reasons.append(f"{label}: worker alive")
         if getattr(svs, key) is None:
-            return False
+            reasons.append(f"{label}: no key recorded")
 
-    return True
+    return reasons
 
 
 def seed_mock_fix(args):
@@ -696,6 +753,8 @@ def seed_mock_fix(args):
         ("LAT", "Lat", -90.0, 90.0, "deg"),
         ("LONG", "Lon", -180.0, 180.0, "deg"),
         ("ALT", "Alt", -2000, 60000, "ft"),
+        # The SVS camera height (SVSALT1); ALT feeds only the altimeter.
+        ("TALT", "True Alt", -2000, 60000, "ft"),
         ("MAGVAR", "MagVar", -30.0, 30.0, "deg"),
     ):
         fix.db.define_item(key, desc, "float", lo, hi, units, 50000, "")
@@ -717,6 +776,7 @@ def seed_mock_fix(args):
         "LAT": args.lat,
         "LONG": args.lon,
         "ALT": args.alt,
+        "TALT": args.alt,
         "MAGVAR": args.magvar,
     }
     if getattr(args, "bank_bug", None) is not None:
@@ -726,9 +786,75 @@ def seed_mock_fix(args):
         item.bad = False
         item.fail = False
         values["BANKBUG"] = args.bank_bug
+    if getattr(args, "fd", None) is not None:
+        for key, dtype, lo, hi in (("FDENG", "bool", 0, 1),
+                                   ("FDPITCH", "float", -90.0, 90.0),
+                                   ("FDROLL", "float", -180.0, 180.0)):
+            fix.db.define_item(key, key, dtype, lo, hi, "deg", 50000, "")
+            item = fix.db.get_item(key)
+            item.bad = False
+            item.fail = False
+        values["FDENG"] = True
+        values["FDPITCH"], values["FDROLL"] = args.fd
     for key, value in values.items():
         fix.db.set_value(key, value)
     return values
+
+
+def seed_traffic(args):
+    """Fill a ``TFC`` block in the mock FIX db with the bench injector's
+    scenario (SVSTFC1), written the way fix-gateway's traffic writer
+    writes it: every field, then ``TFCkTGT`` last (fix_dynamic_list_spec
+    2.5). Targets sit relative to ``--alt`` and ``--heading`` exactly as
+    the injector places them around ownship's pressure altitude and
+    track, and ``PALT`` is ``--alt`` (standard pressure). The stale target
+    is marked ``old`` after its write. Returns the identities written."""
+    import bench_traffic_inject as inj
+
+    scenario = inj.SVS_SCENARIO if args.traffic == "svs" else inj.SCENARIO
+    rows = [(0xA10000 + i, r) for i, r in enumerate(scenario)]
+    rows += [(0xA20000 + i, r)
+             for i, r in enumerate(inj.extra_targets(args.traffic_extra))]
+    fields = (("TGT", "int", -1, 268435455), ("LAT", "float", -90, 90),
+              ("LON", "float", -180, 180), ("ALT", "float", -1000, 101350),
+              ("VS", "float", -32640, 32640), ("TRK", "float", 0, 359.9),
+              ("TTYP", "int", 0, 3), ("NIC", "int", 0, 15),
+              ("NACP", "int", 0, 15), ("ALRT", "int", 0, 15),
+              ("CS", "str", 0, 0))
+    for k in range(1, len(rows) + 1):
+        for f, dtype, lo, hi in fields:
+            key = "TFC%d%s" % (k, f)
+            fix.db.define_item(key, key, dtype, lo, hi, "", 50000, "")
+            item = fix.db.get_item(key)
+            item.bad = item.fail = False
+    fix.db.define_item("TFCCOUNT", "TFCCOUNT", "int", 0, len(rows), "",
+                       50000, "")
+    fix.db.define_item("PALT", "PALT", "float", -1000, 60000, "ft", 50000, "")
+    for key in ("TFCCOUNT", "PALT"):
+        item = fix.db.get_item(key)
+        item.bad = item.fail = False
+    fix.db.set_value("PALT", args.alt)
+    written = []
+    for k, (addr, (name, rel, nm, dalt, kw)) in enumerate(rows, start=1):
+        lat, lon = inj.offset(args.lat, args.lon, args.heading + rel, nm)
+        vals = {"LAT": lat, "LON": lon,
+                "ALT": 0.0 if dalt is None else args.alt + dalt,
+                "VS": kw.get("vs_fpm", 0),
+                "TRK": (args.heading + kw.get("trk_rel", 0)) % 360.0,
+                "TTYP": kw.get("ttyp", 1), "NIC": kw.get("nic", 10),
+                "NACP": kw.get("nacp", 9), "ALRT": kw.get("alert", 0),
+                "CS": kw.get("callsign", "")}
+        for f, v in vals.items():
+            item = fix.db.get_item("TFC%d%s" % (k, f))
+            item.value = v
+            item.bad = (f == "ALT" and dalt is None) or (
+                f == "TRK" and vals["TTYP"] == 0)
+        fix.db.set_value("TFC%dTGT" % k, addr)
+        if name == "stale":
+            fix.db.get_item("TFC%dTGT" % k).old = True
+        written.append(addr)
+    fix.db.set_value("TFCCOUNT", len(rows))
+    return written
 
 
 def _same_source(module, reference):
@@ -807,6 +933,8 @@ def main(argv=None):
         expect_layers.add("obstacles")
 
     seed_mock_fix(args)
+    if args.traffic:
+        seed_traffic(args)
 
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     app = QApplication([])
@@ -840,6 +968,8 @@ def main(argv=None):
         "terrain_texture": 0.0 if args.flat else 0.35,
         "terrain_grid": 0.0 if args.flat else 0.35,
     }
+    if args.terrain_shading:
+        svs_config["terrain_shading"] = args.terrain_shading
 
     # show_fpm follows terrain_only today; --symbology-only leaves it True
     # (the same as the plain default capture) because the FPM is real
@@ -862,6 +992,7 @@ def main(argv=None):
         widget = CapturingAI(win, show_fpm=not args.terrain_only)
 
     widget.terrain_only = args.terrain_only
+    widget.fd_style = args.fd_style
     widget.set_svs_config(svs_config)
 
     # Pin the pose. PoseSource dead-reckons from the seeded GS/TRACK, so without
@@ -876,7 +1007,8 @@ def main(argv=None):
         win.setCentralWidget(widget)
         win.show()
 
-    state = {"confirmed": 0, "elapsed_ms": 0, "requested": False, "done": False}
+    state = {"confirmed": 0, "elapsed_ms": 0, "requested": False, "done": False,
+             "reasons": None, "t0": time.monotonic()}
     timeout_ms = args.timeout * 1000.0
 
     def pump():
@@ -907,12 +1039,20 @@ def main(argv=None):
                 app.exit(EXIT_SAVE_FAILED)
             return
 
+        require_terrain = not args.symbology_only
         if state["elapsed_ms"] > timeout_ms:
+            # The timeout counts pump ticks, not wall time: a tick whose render
+            # runs longer than PUMP_INTERVAL_MS stretches it, so report both.
+            wall_s = time.monotonic() - state["t0"]
+            reasons = unsettled_reasons(svs, expect_layers, require_terrain)
             print(
-                f"scene never settled within {args.timeout:.0f}s -- refusing to "
-                f"capture a half-loaded frame",
+                f"scene never settled within {args.timeout:.0f}s "
+                f"({wall_s:.1f}s wall) -- refusing to capture a half-loaded frame",
                 file=sys.stderr,
             )
+            print("still unsettled: " + ("; ".join(reasons) or
+                                         "nothing (settled on the last tick)"),
+                  file=sys.stderr)
             app.exit(EXIT_NOT_SETTLED)
             return
 
@@ -928,7 +1068,12 @@ def main(argv=None):
                 return
 
         if not state["requested"]:
-            if settled(svs, expect_layers, require_terrain=not args.symbology_only):
+            reasons = unsettled_reasons(svs, expect_layers, require_terrain)
+            if args.verbose and reasons != state["reasons"]:
+                print(f"[{time.monotonic() - state['t0']:7.1f}s] unsettled: "
+                      f"{'; '.join(reasons) or 'none'}")
+                state["reasons"] = reasons
+            if not reasons:
                 state["confirmed"] += 1
                 if state["confirmed"] >= CONFIRM_FRAMES:
                     if args.offscreen:

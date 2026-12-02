@@ -1,0 +1,362 @@
+"""The instrument-description evaluator (INS9).
+
+Two halves: the corpus cases under conformance/instrument_description/cases/
+must come out exactly (both evaluators are held to them), and a set of
+closed-form pins that do not trust those files, since the cases were written
+by this evaluator.
+"""
+
+import ast
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+from pyefis.editor import instrument_description as idesc
+from pyefis.instruments.described import evaluate as ev
+
+ROOT = Path(__file__).resolve().parents[3]
+CORPUS = ROOT / "conformance" / "instrument_description"
+MANIFEST = json.loads((CORPUS / "manifest.json").read_text(encoding="utf-8"))
+CASES = MANIFEST["cases"]
+PACKAGE = ROOT / "src" / "pyefis" / "instruments" / "described"
+
+LIMITS = {"Min": 0, "Max": 100, "lowAlarm": 10, "lowWarn": 25,
+          "highWarn": 80, "highAlarm": 90}
+
+
+def _doc(name):
+    return yaml.safe_load((CORPUS / "valid" / name).read_text("utf-8"))
+
+
+def _st(value, aux=LIMITS, **flags):
+    out = {"value": value, "old": False, "bad": False, "fail": False,
+           "annunciate": False, "aux": dict(aux)}
+    out.update(flags)
+    return out
+
+
+def _close(actual, expected, path="$"):
+    """Equal, numbers to 0.01 px (spec section 7)."""
+    if isinstance(expected, dict):
+        assert isinstance(actual, dict) and set(actual) == set(expected), path
+        for k in expected:
+            _close(actual[k], expected[k], f"{path}.{k}")
+    elif isinstance(expected, list):
+        assert isinstance(actual, list) and len(actual) == len(expected), path
+        for i, (a, e) in enumerate(zip(actual, expected)):
+            _close(a, e, f"{path}[{i}]")
+    elif isinstance(expected, (int, float)) and not isinstance(expected, bool):
+        assert abs(actual - expected) <= 0.01 + 1e-9, (path, actual, expected)
+    else:
+        assert actual == expected, (path, actual, expected)
+
+
+# --------------------------------------------------------------------------
+# The corpus
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("case", CASES, ids=[Path(c["file"]).stem
+                                              for c in CASES])
+def test_case_evaluates_exactly(case):
+    """INSD-EVAL-001: every case's display list, exactly."""
+    data = json.loads((CORPUS / case["file"]).read_text(encoding="utf-8"))
+    assert data["format"] == "makerplane.conformance_case/1"
+    doc, refusals = idesc.parse((CORPUS / data["description"]).read_bytes())
+    assert not refusals
+    got = ev.evaluate(doc, data["options"], data["state"], data["span"],
+                      font_family=data["font_family"], theme=data["theme"])
+    _close(got, data["expect"])
+    assert idesc.validate_display_list(got) == []
+
+
+def test_every_valid_description_has_a_case():
+    described = {json.loads((CORPUS / c["file"]).read_text())["description"]
+                 for c in CASES}
+    valid = {c["file"] for c in MANIFEST["descriptions"]
+             if c["expect"] == "valid"}
+    # limits and max_elements test the validator's bounds, not drawing.
+    assert valid - described == {"valid/limits.yaml",
+                                 "valid/max_elements.yaml"}
+
+
+def test_cases_tool_reports_no_drift():
+    """The cases on disk are what tools/described_cases.py generates."""
+    r = subprocess.run([sys.executable, "tools/described_cases.py",
+                        "--check"], cwd=ROOT, capture_output=True, text=True,
+                       env={"PYTHONPATH": "src", "PATH": ""})
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("name", ["oil_pressure_dial.yaml",
+                                  "horizontal_bar.yaml", "primitives.yaml",
+                                  "limits.yaml", "max_elements.yaml"])
+@pytest.mark.parametrize("flags", [{}, {"fail": True}, {"bad": True},
+                                   {"annunciate": True}])
+def test_every_valid_description_yields_a_schema_valid_list(name, flags):
+    doc = _doc(name)
+    state = {n: _st(50, **flags) for n in doc["inputs"]}
+    dl = ev.evaluate(doc, {}, state, (333, 211))
+    assert idesc.validate_display_list(dl) == []
+
+
+# --------------------------------------------------------------------------
+# Closed-form pins
+# --------------------------------------------------------------------------
+
+def test_mid_value_points_at_twelve_and_scales_with_the_span():
+    # minimal.yaml: range 0..100 over -135..+135, so 50 is 0 degrees and the
+    # shape is drawn unrotated, then the 100-unit canvas doubles to 200 px.
+    dl = ev.evaluate(_doc("minimal.yaml"), {}, {"value": _st(50)}, (200, 200))
+    (op,) = dl["ops"]
+    assert op["polygon"]["points"] == [[96, 110], [100, 20], [104, 110]]
+
+
+def test_pointer_rotates_clockwise_to_the_end_stop():
+    # 100 is +135 degrees: the tip (0, -40) about (50, 50) lands at
+    # (50 + 40 sin 135, 50 - 40 cos 135).
+    dl = ev.evaluate(_doc("minimal.yaml"), {}, {"value": _st(100)}, (100, 100))
+    tip = dl["ops"][0]["polygon"]["points"][1]
+    a = math.radians(135)
+    assert tip == [ev.rnd(50 + 40 * math.sin(a)), ev.rnd(50 - 40 * math.cos(a))]
+
+
+def test_clamp_pins_and_no_clamp_overshoots():
+    doc = _doc("minimal.yaml")
+    unclamped = ev.evaluate(doc, {}, {"value": _st(200)}, (100, 100))
+    doc["scale"]["clamp"] = True
+    clamped = ev.evaluate(doc, {}, {"value": _st(200)}, (100, 100))
+    end = ev.evaluate(doc, {}, {"value": _st(100)}, (100, 100))
+    assert clamped["ops"] == end["ops"]
+    assert unclamped["ops"] != end["ops"]
+
+
+def test_canvas_is_centred_with_its_aspect_kept():
+    # A 100x100 canvas in a 300x100 span: scale 1, offset 100 in x.
+    dl = ev.evaluate(_doc("minimal.yaml"), {}, {"value": _st(50)}, (300, 100))
+    assert dl["ops"][0]["polygon"]["points"][1] == [150, 10]
+
+
+def test_band_regions_partial_limits():
+    doc = _doc("oil_pressure_dial.yaml")
+    scale = ev._Scale(doc, {"Min": 0, "Max": 100})
+    aux = {k: None for k in ev._AUX}
+    assert scale.regions(aux) == []
+    aux.update(highWarn=80, highAlarm=90)
+    assert scale.regions(aux) == [(0, 80, "state.valid"),
+                                  (80, 90, "state.caution"),
+                                  (90, 100, "state.warning")]
+    aux = {k: None for k in ev._AUX}
+    aux.update(lowWarn=20)
+    assert scale.regions(aux) == [(0, 20, "state.caution"),
+                                  (20, 100, "state.valid")]
+    # A limit outside the range is clipped; a region left empty is dropped.
+    aux.update(lowAlarm=-50, highAlarm=150)
+    assert scale.regions(aux) == [(0, 20, "state.caution"),
+                                  (20, 100, "state.valid")]
+
+
+def test_band_colour_follows_abstract_gauge_order():
+    aux = LIMITS
+    assert ev.band_token(_st(50)) == "ink.primary"
+    assert ev.band_token(_st(20)) == "state.caution"
+    assert ev.band_token(_st(5)) == "state.warning"
+    assert ev.band_token(_st(85)) == "state.caution"
+    assert ev.band_token(_st(95)) == "state.warning"
+    assert ev.band_token(_st(50, bad=True)) == "state.caution"
+    assert ev.band_token(_st(50, bad=True, annunciate=True)) == "state.warning"
+    assert ev.band_token(_st(50, fail=True)) is None
+    assert ev.band_token(_st(50, old=True)) is None
+    # A limit at exactly the value is not past it.
+    assert ev.band_token(_st(aux["highWarn"])) == "ink.primary"
+
+
+def test_axis_ticks_run_toward_the_axis():
+    doc = _doc("horizontal_bar.yaml")   # axis y=30, ticks offset -10 length 6
+    dl = ev.evaluate(doc, {}, {"qty": _st(0, {"Min": 0, "Max": 30})},
+                     (240, 60))
+    ticks = [o["line"] for o in dl["ops"]
+             if "line" in o and o["line"]["from"] == "draw[3]"]
+    # Offset -10 puts the tick at y 20; toward the axis is +6, to y 26.
+    assert [(t["x1"], t["y1"], t["x2"], t["y2"]) for t in ticks[:2]] == [
+        (20, 20, 20, 26), (53.33, 20, 53.33, 26)]
+    assert len(ticks) == 7   # 0, 5, ... 30, ends included
+
+
+def test_fill_bar_runs_from_the_range_start_to_the_value():
+    doc = _doc("horizontal_bar.yaml")   # axis 20..220 for 0..30, width 14
+    dl = ev.evaluate(doc, {}, {"qty": _st(15, {"Min": 0, "Max": 30})},
+                     (240, 60))
+    (bar,) = [o["polygon"] for o in dl["ops"]
+              if "polygon" in o and o["polygon"]["from"] == "draw[2]"]
+    assert bar["points"] == [[20, 23], [120, 23], [120, 37], [20, 37]]
+    assert bar["fill"] == "#ffffff"
+
+
+def test_reversed_range_maps_from_to_the_start_angle():
+    doc = _doc("primitives.yaml")       # range 10 -> 0 over -90..+90
+    scale = ev._Scale(doc, LIMITS)
+    assert scale.angle(10) == -90 and scale.angle(0) == 90
+    assert scale.marks(2.5) == [0, 2.5, 5, 7.5, 10]
+
+
+def test_group_rotation_is_clockwise_about_its_translate():
+    doc = {"canvas": {"width": 100, "height": 100}}
+    base = ev._Frame((1.0, 0.0, 0.0, 0.0, 1.0, 0.0), 1.0, 0)
+    fr = base.group({"translate": [50, 50], "rotate": 90})
+    # (0, -10) is 12 o'clock from the group origin; 90 deg clockwise is 3.
+    assert fr.pt(0, -10) == [60, 50]
+    assert fr.rotation == 90
+    del doc
+
+
+def _aux_range(doc):
+    doc["scale"]["range"] = {"from": "aux.Min", "to": "aux.Max"}
+    return doc
+
+
+def test_marks_are_bounded_at_run_time():
+    """INSD-EVAL-004: a bad aux range draws at most 128 ticks."""
+    doc = _aux_range(_doc("minimal.yaml"))
+    scale = ev._Scale(doc, {"Min": 0, "Max": 1e9})
+    assert len(scale.marks(1)) == ev.MAX_MARKS
+
+
+def test_too_many_ops_raises_rather_than_drawing_part():
+    """INSD-EVAL-004: past 4096 ops, an error, never a partial list."""
+    # A bad aux range turns 40 tick elements into 40 x 128 ops.
+    doc = _aux_range(_doc("minimal.yaml"))
+    doc["draw"] = [{"ticks": {"r": 40, "every": 1, "length": 2,
+                              "stroke": "ink.primary"}}] * 40
+    with pytest.raises(ev.EvaluationLimit):
+        ev.evaluate(doc, {}, {"value": _st(5, {"Min": 0, "Max": 1000})},
+                    (100, 100))
+
+
+def test_text_box_estimate():
+    doc = _doc("oil_pressure_dial.yaml")
+    dl = ev.evaluate(doc, {}, {"value": _st(1, fail=True)}, (200, 200))
+    rect = next(o["rect"] for o in dl["ops"] if "rect" in o)
+    # "OFF", size 18, middle at x 100, baseline 66: width 0.6 * 18 * 3.
+    w = 0.6 * 18 * 3
+    assert rect["x"] == ev.rnd(100 - w / 2 - 0.2 * 18)
+    assert rect["y"] == ev.rnd(66 - 0.9 * 18)
+    assert rect["w"] == ev.rnd(w + 0.4 * 18)
+    assert rect["h"] == ev.rnd(1.2 * 18)
+
+
+def test_on_fail_drawn_only_when_an_input_is_lost():
+    """INSD-EVAL-002: the on_fail layer is drawn on fail and old only."""
+    doc = _doc("oil_pressure_dial.yaml")
+    froms = lambda dl: {o[next(iter(o))]["from"] for o in dl["ops"]}
+    for flags, drawn in (({}, False), ({"bad": True}, False),
+                         ({"fail": True}, True), ({"old": True}, True)):
+        dl = ev.evaluate(doc, {}, {"value": _st(50, **flags)}, (200, 200))
+        assert ("on_fail[0]" in froms(dl)) is drawn
+
+
+def test_dim_is_alpha_on_the_band_colours():
+    """INSD-EVAL-002: on fail the bands keep their places at alpha 66."""
+    doc = _doc("oil_pressure_dial.yaml")
+    dl = ev.evaluate(doc, {}, {"value": _st(50, fail=True)}, (200, 200))
+    arcs = [o["arc"]["stroke"] for o in dl["ops"] if "arc" in o]
+    assert arcs == ["#ff000066", "#ffaa0066", "#00ff0066", "#ffaa0066",
+                    "#ff000066"]
+
+
+@pytest.mark.parametrize("value,decimals,digits,text", [
+    (62.55, 1, 1, "62.5"),   # the exact binary value is below the tie
+    (2.5, 0, 1, "3"), (-2.5, 0, 1, "-3"), (0.125, 2, 1, "0.13"),
+    (-0.004, 2, 1, "0.00"), (-5, 0, 3, "-05"), (5, 0, 3, "005"),
+    (89.05, 1, 3, "089.0"), (123.4, 1, 2, "123.4"), (7, 2, 1, "7.00"),
+])
+def test_format_number(value, decimals, digits, text):
+    assert ev.format_number(value, decimals, digits) == text
+
+
+def test_mask_and_decimals():
+    assert ev.mask_format("000") == (3, 0)
+    assert ev.mask_format("00.0") == (2, 1)
+    assert ev.mask_format("00.0", 2) == (2, 2)
+
+
+def test_rnd_is_half_up_without_negative_zero():
+    assert ev.rnd(0.005) == 0.01
+    assert ev.rnd(-0.004) == 0.0 and math.copysign(1, ev.rnd(-0.004)) == 1
+    assert ev.rnd(33.525) in (33.52, 33.53)
+
+
+# --------------------------------------------------------------------------
+# B6 and B2 at run time
+# --------------------------------------------------------------------------
+
+def test_instance_red_on_a_draw_colour_falls_back_to_the_default():
+    """INSD-EVAL-003: an instance red on a draw-layer colour is not drawn."""
+    doc = _doc("oil_pressure_dial.yaml")
+    dl = ev.evaluate(doc, {"face_color": "#ff0000"}, {"value": _st(50)},
+                     (200, 200))
+    assert dl["ops"][0]["circle"]["fill"] == "#000000"
+    assert ev.instance_option_problems(doc, {"face_color": "#ff0000"})
+
+
+def test_instance_colour_that_is_not_a_colour_falls_back():
+    doc = _doc("oil_pressure_dial.yaml")
+    dl = ev.evaluate(doc, {"face_color": "red"}, {"value": _st(50)},
+                     (200, 200))
+    assert dl["ops"][0]["circle"]["fill"] == "#000000"
+
+
+def test_theme_red_on_a_mutable_token_falls_back():
+    """INSD-EVAL-003: a theme cannot turn a mutable token red."""
+    doc = _doc("oil_pressure_dial.yaml")
+    dl = ev.evaluate(doc, {}, {"value": _st(50)}, (200, 200),
+                     theme={"line.border": "#ff0000",
+                            "surface.base": "#202020"})
+    face = dl["ops"][0]["circle"]
+    assert face["stroke"] == "#ffffff" and face["fill"] == "#202020"
+
+
+def test_state_tokens_ignore_the_theme():
+    doc = _doc("oil_pressure_dial.yaml")
+    dl = ev.evaluate(doc, {}, {"value": _st(50, fail=True)}, (200, 200),
+                     theme={"state.warning": "#00ff00"})
+    xxx = next(o["text"] for o in dl["ops"]
+               if "text" in o and o["text"]["text"] == "XXX")
+    assert xxx["fill"] == "#ff0000"
+
+
+def test_evaluate_imports_no_qt():
+    code = ("import sys, pyefis.instruments.described.evaluate; "
+            "sys.exit(any(m.startswith('PyQt6') for m in sys.modules))")
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT,
+                       env={"PYTHONPATH": "src", "PATH": ""})
+    assert r.returncode == 0
+
+
+_WRITE_CALLS = {"set_value", "output_value", "queue_out", "writeValue",
+                "set_aux_value", "send"}
+_WRITE_ATTRS = {"value", "old", "bad", "fail", "annunciate"}
+
+
+def test_the_interpreter_writes_no_fix_key():
+    """INSD-RO-001 (B2): no module of the interpreter assigns an item's value or flags, or
+    calls a write. fix-gateway's writer ratchet (tools/check_fix_writers.py)
+    holds the same line in CI; this keeps it visible here."""
+    found = []
+    for path in sorted(PACKAGE.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(
+                    node.func, ast.Attribute) and node.func.attr in _WRITE_CALLS:
+                found.append(f"{path.name}:{node.lineno} {node.func.attr}()")
+            targets = node.targets if isinstance(node, ast.Assign) else (
+                [node.target] if isinstance(node, (ast.AugAssign,
+                                                   ast.AnnAssign)) else [])
+            for t in targets:
+                if isinstance(t, ast.Attribute) and t.attr in _WRITE_ATTRS:
+                    found.append(f"{path.name}:{t.lineno} .{t.attr} =")
+    assert found == []

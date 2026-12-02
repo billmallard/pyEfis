@@ -23,12 +23,13 @@ then, and `preferences.yaml` must sit beside it.
 | `default.yaml` | The top of the configuration. Each section is a pointer into the `includes:` map of the preferences. |
 | `preferences.yaml` | The shipped preferences: styles, gauge slots, feature flags, includes. |
 | `preferences.yaml.custom` | Your changes to the preferences. |
-| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), `nodeID`, `screenFullSize`, `screenColor` and `defaultScreen`. |
+| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor` and `defaultScreen`. |
 | `screens/` | One file per screen, plus `default_list.yaml`, the list of screens to load. |
 | `includes/` | Reusable groups of instruments. |
 | `buttons/` | Button definitions. |
 | `lists/` | Listbox lists. |
 | `hmi/`, `keybindings/`, `databindings/`, `outputs/`, `logging/` | Knob inputs, keyboard keys, data bindings, outputs and logging. |
+| `instruments/` | Instrument description files (`*.yaml`) for your own `user.*` instrument types; see [Described instruments](#described-instruments). |
 
 ## What the configurator owns
 
@@ -208,7 +209,94 @@ cylinder rows this way.
 - `gap` spaces the instruments **within** a group, as a percent of one
   instrument's cell. The space **between** groups is fixed.
 - The group `name` is a label for you; pyEFIS does not use it.
-- A child hidden with `options: {disabled: ...}` keeps its slot.
+- A child hidden with `options: {disabled: ...}` keeps its slot, except in a
+  `cylinders:` group past its `cap`, where it simply drops out of the
+  hottest-cylinder choice.
+
+A group can carry a `cylinders:` block instead of an `instruments:` list. pyEFIS
+then builds one bar per cylinder the FIX database defines, counting
+`CHT11`, `CHT12`, ... until one is missing (up to 28). The stock
+`includes/bars/vertical/cylinders_CHT.yaml` and `cylinders_EGT.yaml` are built
+this way:
+
+```yaml
+groups:
+  - name: CHT
+    cylinders:
+      dbkey: CHT1{c}                    # {c} is the cylinder number
+      preferences: [BAR15, BAR16, BAR17, BAR18]   # cylinder n uses the n-th
+      template: BAR15                   # past the list: this, with its own key
+      disabled: CYLINDER_{c}            # used only where the flag exists
+      cap: 6
+      summary: {dbkey: CHTMAX1, name: MAX}
+```
+
+| Key | Means |
+|---|---|
+| `dbkey` | The key for cylinder `{c}`; also how the count is found. |
+| `preferences` | Gauge slots for cylinders 1, 2, ... in order. |
+| `template` | The slot a cylinder past the list uses, with its own `dbkey` and a `name` of `{c}`. |
+| `name` | Name of a cylinder past the list (default `{c}`). |
+| `disabled` | A feature flag per cylinder; ignored for a cylinder whose flag is not in `enabled:`. |
+| `cap` | At most this many bars (default 6). Past it the row shows the `cap` hottest cylinders, in cylinder order. |
+| `summary` | Options for one more bar after them, shown only past `cap`. |
+| `hysteresis` | How much hotter, in the key's units, a hidden cylinder must be to take a shown one's place (default 5). |
+
+A cylinder whose key is failed, bad or old counts as hotter than any good
+one, so a lost probe stays in view. If the database defines none of the keys,
+one bar is built per `preferences` entry.
+
+## Described instruments
+
+You can add an instrument type of your own without code: a description file
+that says what to draw, and from which FIX keys. pyEFIS draws it.
+
+Put the file in `instruments/` in the configuration directory, with a `.yaml`
+extension. pyEFIS reads every file there once at start-up, before it builds
+any screen. Each file declares one type, named `user.` and then your name for
+it, and a screen places it like any other type:
+
+```yaml
+- type: user.fuel_bar
+  row: 10
+  column: 0
+  span: {rows: 4, columns: 20}
+  options:
+    dbkey: FUELQ2          # an option the description declares
+```
+
+A description has `format: makerplane.instrument/1`, a `type`, a `label`, an
+optional `category`, `family: scale_gauge` (the one family so far), the
+`options` it takes, its `inputs` (each one a `fixkey` option), a `canvas`, a
+`scale`, a `draw` list, and an optional `on_fail` list. The format, with every
+element and rule, is `docs/instrument_description_spec.md` in the pyEFIS
+repository, and `conformance/instrument_description/valid/` has working
+examples. Each option you declare is set from the screen's `options:`, with its
+`default` when the screen leaves it out; the `fixkey` defaults are the keys the
+instrument reads.
+
+What a description cannot do is fixed. It draws only: it writes no FIX key and
+has no buttons or knob. It reads no file, image, font or URL. Red and amber
+come only from the key's limits, never from the file. A failed or old input is
+always drawn the same way: no pointer or bar, the readout as a red `XXX`, the
+limit bands dimmed, plus whatever the file's `on_fail` list adds.
+
+Check a file before you copy it to the device:
+
+```bash
+python -m pyefis.editor.instrument_description instruments/fuel_bar.yaml
+```
+
+**When a file is refused.** pyEFIS never draws part of a refused description.
+The instrument shows `INVALID INSTRUMENT` in a grey dashed box, with its type
+and the rule it broke, and the log names every refusal. The rest of the screen
+loads. The same happens when:
+
+- a screen names a `user.` type that no file provides;
+- the file's `type` does not start with `user.`, or names a type pyEFIS
+  already ships (it is then registered as `user.` plus the file name);
+- two files declare the same type (both are refused);
+- the description cannot be drawn at run time.
 
 ## Preferences
 
@@ -289,8 +377,15 @@ A flag that is not in `enabled:` stops the screen loading.
 ```yaml
 enabled:
   CYLINDER_3: false
-  CYLINDER_4: false      # a two-cylinder engine
+  CYLINDER_4: false      # hide cylinders 3 and 4
 ```
+
+The stock engine screens draw one CHT and one EGT bar per cylinder that
+fix-gateway defines (the `c` variable in its `database/variables.yaml`,
+shipped as 6). Past six cylinders each row shows its six hottest cylinders, in
+cylinder order, plus one more bar: `MAX` (`CHTMAX1`) on the CHT row and `SPAN`
+(`EGTSPAN1`) on the EGT row. So for a two-cylinder engine set `c: 2` there; the `CYLINDER_n`
+flags only hide one of cylinders 1 to 4.
 
 ### Units: `units`
 
@@ -326,7 +421,7 @@ A colour option takes a Qt colour name (`green`, `darkRed`), `#rrggbb`,
 | `nav.course`, `nav.reference`, `nav.ownship` | Active course and track; bugs and selected values; own-ship symbol. |
 | `map.road`, `map.water`, `map.terrain` | Map layers. |
 
-`line.major`, `line.minor`, `line.fine`, `state.warning` and `map.terrain` have
+`line.major`, `line.minor`, `line.fine` and `map.terrain` have
 no value yet; an option naming one is dropped with a warning and the instrument
 keeps its default.
 
@@ -380,8 +475,8 @@ value, a range (min and max), units, quality flags and **aux** values.
 
 | Flag | Means | Shown as |
 |---|---|---|
-| old | Not updated within its time limit. | Dimmed; tape readouts go blank. |
-| bad | Present but untrusted. | Dimmed; tape readouts go blank. |
+| old | Not updated within its time limit. | Dimmed; the airspeed, altitude and vertical-speed tapes show it as failed (red X). |
+| bad | Present but untrusted. | Dimmed; tape readouts go blank inside an amber frame. |
 | fail | The source has failed. | The value is treated as 0; `X`s fill the readout (`xxx` with no mask). |
 | annunciate | Attention requested. | Red text. |
 
@@ -400,6 +495,49 @@ answers again, it re-reads every key. Both settings go in `main/default.yaml`:
 
 If the ping key is not in the database, the watchdog does not run and pyEFIS
 logs an error.
+
+Whenever the watchdog is not running (`FixLinkTimeout` set to `0` or below, no
+ping key in the database, or a failure to start), pyEFIS shows an amber
+**LINK MON OFF** box at the top centre of every screen. It stays until pyEFIS
+restarts with the watchdog running. Touches pass through it.
+
+### Alert tones
+
+pyEFIS plays the crew alert tones on the computer's own audio output: the
+headphone jack, HDMI audio, or a USB audio adapter. Feed it into the intercom
+or a speaker. There are three tones:
+
+- **Autopilot disconnect**: three falling sweeps, repeating until the
+  disconnect is acknowledged (a tap on the autopilot mode strip).
+- **Warning**: three quick beeps, repeating until acknowledged.
+- **Caution**: a two-note chime every 5 seconds until acknowledged.
+
+Advisories have no tone. One tone plays at a time: a warning cuts a caution
+off, and a caution waits for every warning to be acknowledged. The disconnect
+tone counts as a warning: with both active, the disconnect and warning tones
+take turns, the disconnect first. Acknowledging
+on any display silences every display, because the tones follow the alert
+state fix-gateway publishes (`CASTOP`, `APDISC`). The display's own alerts,
+`GATEWAY LINK LOST` and `CAS FAIL`, sound from the display itself.
+
+The tones are not a replacement for the CAS window and marker: with no audio
+device, or the device unplugged, pyEFIS logs it and the visual alerts work as
+before. It keeps trying the device every 5 seconds. A muted mixer, a pulled
+audio cable or an intercom input turned down is not detected at all, so listen
+for a tone when you install it.
+
+| Key | Default | What it does |
+|---|---|---|
+| `AuralEnabled` | `true` | `false` turns the tones off on this display |
+| `AuralDevice` | `default` | The ALSA device to play on. `default` follows PipeWire or PulseAudio when they run. `aplay -L` lists the others |
+| `AuralVolume` | `0.8` | Tone level, `0.0` to `1.0`, before the system mixer |
+
+The user that runs pyEFIS must be allowed to open the sound device: on a
+kiosk install without a desktop session, add it to the `audio` group
+(`sudo usermod -aG audio <user>`, then restart pyEFIS). The system mixer must
+also be unmuted (`alsamixer`, or `amixer sset Master unmute`). The log line
+`aural: playing on ALSA device 'default'` confirms the device opened;
+`aural: cannot open ALSA device ...` says why it did not.
 
 ### Gauge colours
 
@@ -424,8 +562,10 @@ colour past an alarm limit.
 
 With `encoder` and `encoder_button` set on a screen, a rotary encoder drives
 it. Instruments that can be selected, in the order of their `encoder_order`:
-gauges, `numeric_display`, `button`, `listbox`, `checklist`, `flight_plan` and
-the altitude tape's two boxes.
+gauges, `numeric_display`, `button`, `listbox`, `checklist`, `flight_plan`,
+the altitude tape's two boxes, the airspeed tape (while its IAS box is
+shown), the attitude displays' bank bug (when `BANKBUG` exists), and
+`autopilot_panel`.
 
 - Turning moves an orange highlight between them.
 - Pushing selects one. Turning then changes its value or scrolls its list.
@@ -457,21 +597,40 @@ visitors can look and touch without changing anything. Add a top-level
 kiosk:
   enabled: true
   idle_return_s: 60
+  defaults:
+    NAVSRC: 2        # GPS
+    BARO: 29.92
+    ALTSEL: 3000
+    MAPRANGE: 10     # NM; a map bound to it lands on its nearest rung
 ```
 
 With the kiosk on:
 
-- The panel follows the demo script's page (`DEMOPAGE`). After any touch it
-  stays where the visitor left it for `idle_return_s` seconds, then returns
-  to the page the script is on.
+- The panel follows the demo script's page (`DEMOPAGE`). It goes to that page
+  at start and after a gateway reconnect, as well as when the page changes.
+  After any touch it stays where the visitor left it for `idle_return_s`
+  seconds, then returns to the page the script is on.
 - The flight plan page is read-only, and its soft keys are greyed out.
 - The map's pointer banner offers only INFO and X. DIRECT TO, INSERT and
   CREATE WPT are hidden.
 - The Data Status **Update** button is off.
 - No keybindings load, and buttons cannot run `exit` or `evaluate`.
 
-Map pan and range, screen and tab buttons, and baro and selected-altitude
-edits still work.
+The [system menu](The-Panel-at-a-Glance#the-system-menu) still opens in kiosk
+mode.
+
+Map pan and range, screen and tab buttons, the HSI source tab, and baro and
+selected-altitude edits still work. While the demo is running, the kiosk puts
+the keys under `defaults` back to their configured values each time the demo
+route starts over (`DEMOLOOP`), when the demo starts, and on the idle return,
+so one visitor's change does not stay for the next. Only `NAVSRC`, `BARO`,
+`ALTSEL` and `MAPRANGE` are accepted; any other key is logged and dropped.
+Each value must be a number; one that is not is logged and dropped. A key the
+gateway's database does not have is skipped, with a warning. Without
+`defaults` nothing is reset. The idle-return reset needs `DEMOPAGE` in the
+database, because it comes from the page follower. A gateway whose database has no
+`DEMOLOOP` (an older `database/demo.yaml`) still gets the reset when the demo
+starts and on the idle return, but not at each loop.
 
 The DEMO marking does not need the kiosk. It shows on any panel while the
 gateway's demo source is running (`DEMOLIVE`).
@@ -485,11 +644,13 @@ handled specially:
 - any option whose name contains `dbkey` binds the instrument to that key;
 - `encoder_order` puts it in the knob's order;
 - `egt_mode_switching: true` on a vertical bar connects the EGT buttons;
-- `temperature`, `pressure` and `altitude: true` turn on unit switching;
+- `temperature`, `temperature_difference`, `pressure` and `altitude: true` turn on unit switching, on
+  the types whose [reference](Widget-Reference) tables list them;
 - `font_percent` as a whole number is read as a percent.
 
 Everything else is set on the instrument as an attribute, converted to the
-attribute's type. An option the [Instrument Reference](Widget-Reference) does
+attribute's type. A few options, such as `layout` on `autopilot_panel`, are
+passed to a method of the instrument instead. An option the [Instrument Reference](Widget-Reference) does
 not list is still applied, with a warning in the log that it may have no
 effect.
 

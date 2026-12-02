@@ -181,5 +181,15 @@ def test_initialize_accepts_none_empty_and_reraises_bad_bindings(fix, actions):
     data.initialize([])
     data.initialize([{"key": "INT", "action": "Show Screen"}])
 
+    # A binding with no action is a bad binding: it still stops the load.
     with pytest.raises(KeyError):
-        data.initialize([{"key": "MISSING", "action": "Show Screen"}])
+        data.initialize([{"key": "INT"}])
+
+
+def test_a_key_the_gateway_lacks_skips_its_binding_only(fix, actions, caplog):
+    """An older fix-gateway lacks the newer TSBTN keys (TESS5): the display
+    starts, loads every other binding, and says which one it skipped."""
+    data.initialize([{"key": "MISSING{id}", "action": "Show Screen"},
+                     {"key": "INT", "action": "Show Screen"}], node_id=1)
+    assert "Data binding on MISSING1 skipped" in caplog.text
+    assert data.binds("INT") and not data.binds("MISSING1")

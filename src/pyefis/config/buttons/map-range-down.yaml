@@ -1,0 +1,12 @@
+type: simple
+text: "RNG\n-"
+dbkey: TSBTN{id}37
+bg_color: "#101418"
+fg_color: "#00ffff"
+# One rung of the moving map's range ladder in, toward the shortest range. MAPRANGE is
+# the range in NM, and the rung is the showing map's own (MAPNM1): the map whose
+# range_key names MAPRANGE steps, and stops at the ends of its ladder.
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - step value: "MAPRANGE, -1"

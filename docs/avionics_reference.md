@@ -38,6 +38,7 @@ note in §4.3).
 | **AC 23.1311-1C** Electronic Displays, Part 23 | `AC_23_1311-1C.txt` | **Normative (AMC)** | GA analog: §17 Symbology, §18 Annunciation, §22 Colour Standardization |
 | **14 CFR Title 14 Vol 1** | `CFR-2025-title14-vol1.txt` | **Normative (rule)** | Part 23 airworthiness incl. §23.2600/.2605/.2615 (flightcrew interface) |
 | Airplane Flying Handbook | `00_afh_full.txt` | Behavioral | Maneuvers; secondary for instruments |
+| **AC 25.1329-1C** Approval of Flight Guidance Systems | not yet in the corpus (§12 source note) | **Normative (AMC)** | Autopilot / FD engagement, disconnect warning, mode annunciation (§27, §28, §44) |
 
 **Pending (user is sourcing):** TSO-C113b (multipurpose displays), TSO-C6e (HSI/direction),
 TSO-C36e (glideslope), TSO-C34e (localizer). These set minimum performance and invoke
@@ -64,8 +65,13 @@ than present it as if valid.**
 - **AC 23.1311-1C** — "clearly distinguishable indications of malfunction or misleading
   information" are the acceptable warning means; see §18 (Annunciation).
 
-**pyEfis mapping.** Every widget already has the hooks: `fail` → remove + red flag (`XXX`);
-`old` → grey (stale); `bad` → grey/flag (invalid); plus `secfail`. The standards-work is to
+**pyEfis mapping.** Every widget can read three quality flags through the pyavtools
+`failChanged` / `oldChanged` / `badChanged` signals, and the default rendering is: `fail` →
+remove + red flag (`XXX`); `old` → grey (stale); `bad` → grey/flag (invalid). Some widget
+specs override that default on purpose (the tapes, heading and HSI; see
+[adding_an_instrument.md](adding_an_instrument.md) Step 1). fix-gateway's database also
+carries a `secfail` flag, but the pyavtools client exposes no attribute or signal for it, so
+no widget can react to it today. The standards-work is to
 (a) wire *every* signal a widget consumes to these, and (b) render an explicit **flag** on
 loss — not merely blank the element. (Silently hiding a needle is defensible for a needle
 that parks; a *primary* signal loss generally warrants an annunciation, not just absence.)
@@ -276,7 +282,7 @@ with a touch-settable selected-altitude box at the top of the tape (pyEfis #310)
 `instruments/airspeed/__init__.py` — `Airspeed` (round dial), **`Airspeed_Tape`** (the
 moving-scale tape; the verification target), `Airspeed_Box`. The tape draws the green /
 white / yellow arcs + a thin **red VNE line**, a fixed pointer, a digital IAS readout
-(fail→`XXX`, old/bad→blank via `NumericalDisplay`), a TAS box, and a trend vector.
+(fail/old→`XXX`, bad→value in amber via `NumericalDisplay`, CERT1c), a TAS box, and a trend vector.
 **Gaps (§17.7.1):** no **low-speed red band VSO→0** (AS-LSA-001) and no **high-speed red
 band VNE→top** — only a hairline VNE radial, not the required band (AS-HSA-001).
 
@@ -625,3 +631,298 @@ AC 25-11B p.43       HSI-COLOR-001          HSI-TC-###             test_hsi_... 
 - [ ] Extract the four **TSOs** into the corpus when available; reconcile with the ACs.
 - [ ] Pin IFH/IPH pages for deviation full-scale values (§4.2).
 - [ ] Extend this file per instrument as verification rolls out beyond the HSI.
+
+## 12. Autopilot mode annunciation and target cues (AFC4) -- source material
+
+**Source note.** AC 25.1329-1C (Approval of Flight Guidance Systems, 10/27/14) is the
+FAA's guidance for mode annunciation and is not yet in the MAOS corpus. AER-5808 read it
+from the public copy at `faa.gov/documentLibrary/media/Advisory_Circular/AC_25_1329-1C.pdf`
+(119 pages, md5 `b371f02dd6e039b1966996466f033673`), with the same `===== PAGE N =====`
+text extraction; page numbers below are PDF pages. Add it to the corpus with the next
+regeneration. Like AC 25-11B it is transport-category material used as best practice.
+
+### 12.1 What the strip must say
+
+- **State, not switches.** "Mode annunciation must indicate the state of the system ...
+  Mode selector switch position or status is not acceptable as the sole means of mode
+  annunciation" (**AC 25.1329-1C §44.c, p.41**). Engagement likewise: "The selector switch
+  position is not acceptable as a means of indication" (**§27.a(2), p.30**).
+- **Active vs armed, plus targets.** Annunciations "must effectively and unambiguously
+  indicate the active and armed modes," conveying "what the FGS is doing (for active
+  modes), what it will be doing (for armed modes), and target information (such as
+  selected speed, heading, and altitude)" (**§44.c(1), p.41**). "Engaged modes should be
+  annunciated at different locations than armed modes" (**§44.c(2), p.41**) "and with
+  different colors" (**§44.c(4), p.42**).
+- **Where.** In the forward field of view, "a suitable location is on the PFD"
+  (**§44.c(2), p.41**). AC 23.1311-1C **Table 3 (p.37)** puts "Autopilot and Flight
+  Director Modes" within 15 deg of the pilot's centreline. Annunciations should be
+  positioned like their controls (**AC 25.1329-1C §43.b(4), p.41**).
+
+### 12.2 Mode changes and capture
+
+- **Operationally relevant changes** "should be clearly and positively annunciated";
+  "Altitude Capture is an example of an operationally relevant mode that should be
+  annunciated" (**§44.d(1), p.42**).
+- **Attention-getting.** "The transition from an armed mode to an engaged mode should
+  provide an additional attention-getting feature, such as boxing and flashing on an
+  electronic display ... for a suitable, but brief, period (for example, ten seconds)"
+  (**§44.d(2), p.42**). AC 23.1311-1C **§18.3 (p.45)** lists flashing, boxing and outlining
+  as ways to make abnormal indications unmistakable.
+- **Failure to engage or arm** "should be apparent" (**§44.e, p.42**).
+
+### 12.3 Disconnect
+
+- "Since it is necessary for a pilot to immediately assume manual control following
+  disengagement ... a warning (both visual and aural) must be given" (**§27.b(2)(a),
+  p.32**). The aural part continues until silenced by the quick-disengage control,
+  re-engagement, or "another acceptable means" (**§27.b(2)(b), p.32**). Red is the warning
+  colour (**AC 25-11B Table 5-1, p.43**, §3 above).
+
+### 12.4 Invalid data and targets on the tapes
+
+- "The FD guidance cue(s) should be removed when guidance is determined to be invalid"
+  (**AC 25.1329-1C §28.a(2)(c), p.35**); the strip applies the same rule to stale mode
+  state, with §2's "do not display misleading information" (AC 25-11B §4.2, p.21-22).
+- **Airspeed target.** "The design of an airspeed indicator should include the
+  capability to incorporate a reference mark that will reflect the current target
+  airspeed of the flight guidance system" (**AC 25-11B App. A, A.4.2, p.71**).
+- **Corpus silent** on a VS target bug and on a capture look for the selected-altitude
+  box; those follow the brief (§5.5 items 3 and 5), not a cited requirement.
+
+### 12.5 Citation self-check (Stage 1 Verify)
+
+Re-grepped against the page-marked extraction (AER-5808); each reproduces on the page
+cited: §44.c "Mode selector switch position or status is not" (p.41); §44.d(2) "for a
+suitable, but brief, period" (p.42); §27.b(2)(a) "a warning (both visual" (p.32);
+AC 25-11B A.4.2 "reference mark that will reflect the current target" (p.71). **PASS.**
+
+Spec: [`ap_annunciator_widget_spec.md`](ap_annunciator_widget_spec.md).
+
+## 13. Configurable annunciator lamps (ANN1) -- source material
+
+**Source note.** The verification contract lists AC 23.1311-1C and AC 25-11B as corpus
+documents. AER-6347 read both from the public copies (`faa.gov/documentLibrary/media/Advisory_Circular/AC_23_1311-1C.pdf`,
+md5 `d6b980404fc419ea5d8bb93eaf1585ab`; `.../AC_25-11B.pdf`, md5
+`2644d861d79284ca1bde79163b9471da`) with the same `===== PAGE N =====` extraction; page
+numbers below are PDF pages. The `annunciator` is a builder-configured block of lamps, each
+bound to a FIX key, so the guidance that applies is the general annunciation and colour
+guidance, not a function-specific one.
+
+### 13.1 What a lamp must be
+
+- **Distinct and in one place.** "The visual annunciators should be distinctive under all
+  normal lighting conditions ... Consistently locate annunciations in a specific area of the
+  electronic display" (**AC 23.1311-1C §18.1, p.45**). Placement is the builder's; the
+  instrument draws each lamp in a fixed grid cell, so a lamp never moves as states change.
+- **Never misleading.** "The display is not to provide any misleading information"
+  (**§18.1, p.45**). A lamp whose source is old, bad or failed is drawn stale, never as its
+  last state; a lamp with no source ever seen draws nothing.
+- **Abnormal looks abnormal.** "Alerting messages should differentiate between normal and
+  abnormal indications ... using techniques such as different shapes, sizes, colors,
+  flashing, boxing, outlining, etc." (**§18.3, p.45**). Warning and caution are reverse video
+  (a filled box); a change can be boxed and flashed; stale is a dashed outline.
+- **Colour is not the only cue.** Colour "should not be the sole means of discrimination of
+  critical information. Use symbols or letters, as well as color" (**§22.6, p.49**). Every
+  lamp carries its caption; off is dim, not blank, unless the builder sets `off_text: ""`.
+
+### 13.2 Colour by level
+
+- **Red and amber are for warnings and cautions.** "Use red as the warning annunciation for
+  emergency operating conditions ... Use amber for the cautionary annunciation for abnormal
+  operating conditions ... Use white or another unique color for advisory annunciations ...
+  Use green for indication of safe operating conditions" (**§22.7, p.49-50**). "The use of
+  the colors red and yellow for other than warnings and cautions is discouraged" (**§22.1,
+  p.47**). AC 25-11B **Table 5-1 (p.43)**: warnings red, "Cautions, non-normal sources
+  Yellow/Amber", "Engaged modes/normal conditions Green".
+- **Exceedances follow the limits.** Supplementary displays should "clearly annunciate and/or
+  display any exceedance to the pilot in the appropriate color" (**§18.6, p.46**). In this
+  stack the limit lives once, in fix-gateway, and reaches the display as the key's
+  `annunciate` flag; a lamp may light red or amber only from that flag (Bill, 2026-11-22).
+- **Cyan** (`info`) is "another unique color" under §22.7; AC 23.1311-1C Table 5 (p.48)
+  already uses cyan for armed modes and selected values, so it does not collide with the
+  alert colours.
+
+### 13.3 Corpus silent
+
+On a lamp grid's layout, on how long a change should flash for a non-mode annunciation
+(AC 25.1329-1C §44.d(2) gives ten seconds as an example for mode changes, §12.2), and on
+how a configurable panel should guard its alert colours. The level rule is Bill's ruling,
+not a cited requirement.
+
+### 13.4 Citation self-check (Stage 1 Verify)
+
+Re-grepped against the page-marked extraction (AER-6347); each reproduces on the page
+cited: §18.1 "visual annunciators should be distinctive under all normal lighting conditions"
+(p.45); §18.3 "different shapes, sizes, colors, flashing, boxing, outlining" (p.45); §22.1
+"The use of the colors red and yellow for other than warnings and cautions is discouraged"
+(p.47); §22.7 "Use white or another unique color for advisory annunciations" (p.50); AC
+25-11B Table 5-1 "Engaged modes/normal conditions Green" (p.43). **PASS.**
+
+Spec: [`annunciator_widget_spec.md`](annunciator_widget_spec.md).
+
+## 14. Crew alerting window and marker (CAS3) -- source material
+
+**Source note.** AC 25.1322-1 is not among the verification contract's corpus documents.
+AER-5842 (the CAS1 brief) and AER-6346 read it from the public copy
+(`faa.gov/documentLibrary/media/Advisory_Circular/AC_25.1322-1.pdf`, md5
+`7f5714f71b0ff9199fc8aaf9b354e398`), with AC 23.1311-1C (md5
+`7d7f6f430e00857c18cef792d60b018e`), the Garmin G3X Touch Pilot's Guide 190-01754-00 Rev Z and
+the Dynon SkyView HDX Pilot's User Guide Rev Q. Page numbers are PDF pages. AC 25.1322-1 is
+written for transport airplanes; it is used here as the most complete statement of alerting
+practice, not as a requirement on this stack (the brief's section 3 says why). The design it
+grounds is the makerplane brief `briefs/crew_alerting.md`.
+
+### 14.1 What an alert list must do
+
+- **Most urgent first.** "When multiple alerts exist in a specific category ... a means for
+  the flightcrew to determine the most recent or most urgent alert must be provided ... the
+  most recent or highest priority alert may be listed at the top of its own category"
+  (**AC 25.1322-1 §8, p.10-11**). AC 23.1311-1C repeats it for Part 23 displays (**§18.4,
+  p.46**). The gateway sorts warning, caution, advisory, then unacknowledged, then newest;
+  the window keeps that order.
+- **Removed when the condition clears.** "The visual alert message must be removed from the
+  display when the condition no longer exists" (**§9b, p.12**).
+- **Overflow is shown, with its urgency.** "Either through a positive indication on the
+  display or through normal flightcrew procedures, a means should be provided to identify if
+  alert messages are stored (or otherwise not in view)" (**§9, p.12**); "an overflow
+  indication ... Use indications to show the number and urgency levels of the alerts stored"
+  (**Appendix 1, p.22**). The window's last row is `+k` in the colour of the most urgent
+  hidden line.
+- **Acknowledge silences the cue, not the message.** "Reaching forward and pressing a switch
+  light is a common, acceptable means of suppressing the attention-getting components of an
+  aural alert, a flashing master warning, or a caution light" (**§12c, p.14**). Acknowledge
+  stops the flash; the line stays until the condition clears.
+- **Flashing is an attention-getting property**, with "outline boxes, brightness, and size"
+  (**Appendix 1, p.18**).
+- **Consistent location.** "The intent is to provide an intuitive and consistent location for
+  the display of information" (**Appendix 1, p.22**). AC 23.1311-1C §18.1 (p.45) asks the same
+  of annunciations. Placement is the builder's; the shipped default is the project owner's
+  pick (brief 6.6).
+- **Loss of the alerting function is assessed.** "Assess the reliability of the alerting
+  system by evaluating the reduction in the safety margin if the alerting system fails ...
+  (1) Loss of the complete alerting function" (**§7d, p.9**). Hence `CAS FAIL`, `GATEWAY
+  LINK LOST` and `CAS NOT SHOWN`.
+
+### 14.2 Colour by level
+
+- "Visual alert indications must conform to the following color convention: (1) Red for
+  warning-alert indications. (2) Amber or yellow for caution-alert indications. (3) Any color
+  except red or green for advisory alert indications" (**AC 25.1322-1 §11a, p.12**); Appendix 1
+  narrows advisories to "Any color except red, amber, yellow, or green" (**p.23**). White
+  advisories match G3X (**PG Rev Z p.106**) and SkyView (**PUG Rev Q p.12-1**).
+- Colour is not the only cue: the marker names its level in words (AC 23.1311-1C §22.6,
+  p.49, cited in §13.1).
+
+### 14.3 Corpus silent, or departed from
+
+- **Two senses.** AC 25.1322-1 §6 asks for warnings and cautions to reach two senses. There
+  is no audio output in this stack, so slice 1 is visual only: a recorded deviation
+  (CASW-AUR-001, FHA open item O11).
+- **Flash rate and style.** Neither AC sets a rate for a flashing message line. The window
+  uses the shared tile's 0.5 s half-period and swaps reverse video and outline so the text
+  stays legible; the look is the project owner's call.
+- **Recall and clear** (§9) are out of slice 1 (CASW-RCL-001).
+
+### 14.4 Citation self-check (Stage 1 Verify)
+
+Re-read against the PDF text (PyMuPDF extraction, AER-6346); each reproduces on the page
+cited: §9b "must be removed from the display when the condition no longer exists" (p.12);
+§11a "Red for warning-alert indications" (p.12); §12c "suppressing the attention-getting
+components of an aural alert, a flashing master warning, or a caution light" (p.14); §7d "(1)
+Loss of the complete alerting function" (p.9). **PASS.**
+
+### 14.5 Primary field of view (the installation requirement, CASDOC1)
+
+Basis for the installation requirement in [`cas_widget_spec.md`](cas_widget_spec.md) §7,
+[`annunciator_widget_spec.md`](annunciator_widget_spec.md) §8 and the wiki page *Designing Your
+Panel*. Both ACs re-read for AER-6416 from the public copies, whose md5s match §14's source
+note; page numbers are PDF pages.
+
+- **Definition.** "Primary optimum FOV is based on the vertical and horizontal visual fields
+  from the design eye reference point that can be accommodated with eye rotation only. With
+  the normal line-of-sight established at 15 degrees below the horizontal plane, the values
+  for the vertical and horizontal (relative to normal line-of-sight forward of the aircraft)
+  are +/-15 degrees" (**AC 23.1311-1C §15.2, p.35**). AC 25.1322-1 gives the same definition
+  (**Appendix 5, p.40**).
+- **Warnings and cautions belong there.** "This area is normally reserved for primary flight
+  information and high priority alerts ... warning or cautionary information that requires
+  immediate pilot action or awareness, should be placed in the primary FOV" (**§15.2, p.35**);
+  "Warnings and cautions should also be in the primary FOV" (**§10.1, p.29**). Master warning
+  and caution lights "should be located in each pilot's primary field of view" (**AC
+  25.1322-1 Appendix 1 §1a, p.20**).
+- **The figure a builder can measure.** Table 3 gives "System Warnings and Cautions-
+  Including Failure Annunciation" 15 degrees, approximately 8 inches from the reference
+  centre line, and "Advisories Annunciations" 35 degrees, 21 inches; Note 1 measures "based on
+  a viewing distance of 30 inches from the panel ... from the center of basic T", centre to
+  centre, horizontally (**AC 23.1311-1C Table 3, p.37**).
+- **Why 15 and not 35 here.** "Some annunciations may be acceptable within 35 degrees if they
+  are associated with a unique aural tone or a master warning/caution annunciations that is
+  within 15 degrees and with a pilot evaluation" (**Table 3 Note 4, p.37**). This stack has no
+  tone and no master light, so 15 degrees applies to the marker and to warning and caution
+  lamps.
+
+**Citation self-check.** Each quotation above reproduces on the PDF page cited (PyMuPDF
+extraction, AER-6416): AC 23.1311-1C md5 `7d7f6f430e00857c18cef792d60b018e`, AC 25.1322-1 md5
+`7f5714f71b0ff9199fc8aaf9b354e398`. **PASS.**
+
+Spec: [`cas_widget_spec.md`](cas_widget_spec.md).
+
+## 15. FIS-B weather text page (WXD2) -- source material
+
+What a page of uplinked text weather must show, from the FAA corpus
+(`reference/faa_text/` in the AeroCommons workspace). Page numbers are PDF pages of the
+corpus copy.
+
+### 15.1 What the products are for
+
+- **Strategic, not tactical.** "FIS aviation weather products ... are not appropriate for
+  tactical (typical timeframe of less than 3 minutes) avoidance of severe weather ... FIS
+  supports strategic (typical timeframe of 20 minutes or more) weather decision-making"
+  (**AIM 7-1-9 d.4, p.540**).
+- **Information only, and possibly old.** "The weather products provided by FIS-B are for
+  information only ... some of the data that is rendered can be up to 20 or 30 minutes old
+  and not current" (**FAA-H-8083-25C p.13-23, PDF p.333**). So the page shows every
+  product's own time (WX-PAGE-002) and never draws an old product as current
+  (WX-PAGE-004), and nothing on it claims more than information (WX-PAGE-013).
+- **The pilot must be able to see a failure.** "Users of FIS-B should familiarize themselves
+  with the operational characteristics and limitations of the system, including: ...
+  product lifecycles; modes of operation; and indications of system failure" (**AIM 7-1-9
+  e.3, p.541**). Hence the gateway's state on every product (WX-PAGE-003) and `NO FIS-B`
+  with its reason (WX-PAGE-009).
+- **NOTAM coverage.** "Except for TFRs, NOTAMs older than 30 days are not provided"
+  (**AIM 7-1-9 e.3 NOTE, p.541**). The page lists what the uplink carries; it is not a
+  complete NOTAM search, and the pilot in command still reviews all necessary information
+  (same note).
+
+### 15.2 Misleading information
+
+- "The display is not to provide any misleading information" (**AC 23.1311-1C §18.1,
+  p.45**), and adding weather to a display "may affect the hazards associated with the loss
+  of, or misleading information from, the display" (**§10.3, p.30**). The hazard rows are
+  WX-1 and WX-2 (`docs/safety/fha_avionics_stack.md`).
+- A section that cannot be filled must not read as empty: AIRMET, SIGMET, CWA and TFRs
+  carry no station in FIS-B. The gateway lists them apart from the station's products,
+  unfiltered by location, and the page says so; from a gateway that does not send them,
+  the page says they are not available (WX-PAGE-011).
+- A lost receiver is an "indication of system failure" (AIM 7-1-9 e.3, above): the page
+  shows `NO FIS-B` and the last uplink time when the gateway says FIS-B is not received
+  (WX-PAGE-010).
+
+### 15.3 Corpus silent, or outside it
+
+- **No FAA maximum display age** for FIS-B text was found in the AIM 7-1-9 and table 7-1-3,
+  AC 23.1311-1C, AC 25-11B, FAA-H-8083-15B, -16B or -25C (the CAP-402 spec's search, read
+  again here for the text products). The age limits are the gateway's, ruled by the project
+  owner (fix-gateway `doc/plugins/stratux.md`, FIS-B text weather).
+- **AC 00-63B** (Use of Cockpit Displays of Digital Weather and Aeronautical Information,
+  6/3/24), para 8.2.1, asks for each product's time stamp to be shown. It is not in the
+  corpus: it was fetched from faa.gov for the CAP-402 spec, and the quotation is not
+  reproduced here. Flagged as uncorpused.
+- The colours (white live, grey old, amber annunciation) are not set by any FAA source
+  read; they follow the pyEfis old-data convention and are the project owner's to judge.
+
+**Citation self-check.** Each quotation above was found by text search in the corpus
+files `AIM_2026-07-09.txt`, `faa-h-8083-25c.txt` and `AC_23_1311-1C.txt` on the PDF page
+cited. **PASS.**
+
+Spec: [`weather_page_spec.md`](weather_page_spec.md).

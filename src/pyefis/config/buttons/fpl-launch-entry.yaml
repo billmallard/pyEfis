@@ -1,0 +1,14 @@
+type: simple
+text: "ADD\nWPT"
+dbkey: TSBTN{id}48
+bg_color: "#101418"
+fg_color: "#00ffff"
+# Momentary: show the FLIGHTPLAN screen and open the Entry page, to append a
+# waypoint (TESS7, the Tessera flight plan page's launcher keys); the flight
+# plan instrument then has the knob. TSBTN{id}48 needs a fix-gateway with 49
+# touchscreen buttons a node (variables.yaml `s`).
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - show screen: FLIGHTPLAN
+      - flightplan page: entry

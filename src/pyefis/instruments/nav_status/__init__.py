@@ -6,7 +6,7 @@ one-line chip.
     [LEG] KSBA > GVO > RZS   12.4 NM  0:06  TERM  RNAV 2611  TURN R
 
 ``WPFROM`` -> ``WPNAME`` (the TO waypoint, active colour) -> ``WPNEXT``, a
-``FPLSTATE`` badge (LEG / DIRECT / SUSP, none while no plan is active),
+``FPLSTATE`` badge (LEG / DIRECT / SUSP / OBS, none while no plan is active),
 optional ``WPDIS`` / ``WPETE`` and the flight phase (``FPLPHASE``, green;
 yellow for ``LOI``). A missing ident is drawn as underscores. A tap fires the
 ``flightplan page fpl`` HMI action so the flight_plan instrument opens its FPL
@@ -43,11 +43,13 @@ from PyQt6.QtWidgets import QWidget
 from pyavtools import fix
 from pyefis import hmi
 from pyefis.flightplan import airac
+from pyefis.instruments.helpers.bugs import BugBinding
 
 logger = logging.getLogger(__name__)
 
-# FPLSTATE (Appendix A): 0 NONE, 1 LEG, 2 DIRECT, 3 SUSP.
-STATE_LABELS = {1: "LEG", 2: "DIRECT", 3: "SUSP"}
+# FPLSTATE (Appendix A): 0 NONE, 1 LEG, 2 DIRECT, 3 SUSP, 4 OBS (fix-gateway
+# OBS2; an older gateway never publishes 4, so the chip is unchanged there).
+STATE_LABELS = {1: "LEG", 2: "DIRECT", 3: "SUSP", 4: "OBS"}
 
 NAV_KEYS = ("FPLSTATE", "FPLPHASE", "WPFROM", "WPNAME", "WPNEXT", "WPDIS",
             "WPETE")
@@ -69,8 +71,12 @@ _PHASE = QColor("#00ff00")
 _PHASE_LOI = QColor("#ffff00")
 # The data-status screen's expired colour (data_status SEVERITY_COLORS amber).
 _EXPIRED = QColor(255, 176, 0)
+# OBS (a pilot course through the TO waypoint) takes LEG's white. A badge with
+# no colour here draws white too: a KeyError in paintEvent ends the display
+# (AER-6293; tests/flightplan/test_engine_enums.py checks every badge has one).
 _BADGE_COLORS = {"LEG": QColor("#ffffff"), "DIRECT": QColor("#ff00ff"),
-                 "SUSP": QColor("#ffff00")}
+                 "SUSP": QColor("#ffff00"), "OBS": QColor("#ffffff")}
+_BADGE_DEFAULT = QColor("#ffffff")
 
 
 def format_distance(nm):
@@ -101,18 +107,17 @@ class NavStatus(QWidget):
         self.text_color = "#ffffff"
 
         self._items = {}
+        self._bindings = []
         for key in NAV_KEYS + OPTIONAL_KEYS:
-            try:
-                item = fix.db.get_item(key)
-            except KeyError:
+            binding = BugBinding(key, self, warn=False)
+            if binding.item is None:
                 logger.warning("nav_status: FIX key %s not defined by the "
                                "gateway; the chip shows it as absent", key)
                 continue
-            self._items[key] = item
-            item.valueChanged[item.dtype].connect(self._changed)
-            item.oldChanged.connect(self._changed)
-            item.badChanged.connect(self._changed)
-            item.failChanged.connect(self._changed)
+            self._items[key] = binding.item
+            self._bindings.append(binding)
+            binding.item.valueChanged[binding.item.dtype].connect(self._changed)
+            binding.qualityChanged.connect(self._changed)
 
     @property
     def available(self):
@@ -295,7 +300,7 @@ class NavStatus(QWidget):
         for x, adv, text, color, is_badge in placed:
             x += margin
             if is_badge:
-                color = _GREY if stale else _BADGE_COLORS[text]
+                color = _GREY if stale else _BADGE_COLORS.get(text, _BADGE_DEFAULT)
                 rect = QRectF(x, (h - bh) / 2.0, adv, bh)
                 p.setPen(QPen(color, max(1.0, h * 0.04)))
                 p.setBrush(Qt.BrushStyle.NoBrush)

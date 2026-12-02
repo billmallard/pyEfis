@@ -69,12 +69,17 @@ subscriptions):
 | `HEADBUG` | selected-heading bug (cyan); HDG readout; **written** by the HDG knob edit | `heading_bug_enabled`; edit: `touch_edit` |
 | `NAV1CRS` / `NAV2CRS` | **written** by the CRS knob edit, per `NAVSRC` (never `COURSE`) | `touch_edit` |
 | `VOR1BRG` / `VOR2BRG` | read on CRS push, to centre the CDI | `touch_edit` |
+| `FPLSTATE` / `GPSSRC` | GPS OBS gate (OBS3): CRS on GPS is editable only at `FPLSTATE` = 4 with `GPSSRC` = 0 (or absent) | `touch_edit` |
+| `FPLCMD` | **written** by the CRS knob in GPS OBS: `OBS <deg>`, at most one per 250 ms, ending on the last value | `touch_edit` |
+| `GPSBRG` | read on CRS push in GPS OBS: the course syncs to the bearing to the TO waypoint | `touch_edit` |
 | `TRACK` + `GS` | GPS ground-track diamond (magenta) | `track_indicator_enabled`, gated by `track_min_speed` |
+| `ROT` | turn-rate trend arc (magenta) from the lubber line, 6 s of turn | `turn_rate_enabled`; hidden when `ROT` is old/bad/fail |
 
 **Editor options (category 1, today):** `cdi_enabled`, `gsi_enabled`,
 `fg_color`, `bg_color`, `bg_opacity`, `needle_color`, `needle_width`,
 `course_color`, `heading_bug_enabled`, `heading_bug_color`,
-`track_indicator_enabled`, `track_color`, `track_min_speed`.
+`track_indicator_enabled`, `track_color`, `track_min_speed`,
+`turn_rate_enabled`, `turn_rate_color`.
 
 **Source-selection chain (fix-gateway, config-driven — already built):**
 `NAVSRC` (`0=NAV1, 1=NAV2, 2=GPS`, `max=3` so a button cycles 0→1→2→0) →
@@ -232,8 +237,9 @@ See §3. Keep all.
 |---|---|---|
 | `source_auto_color` | boolean | color course pointer + CDI by `NAVTYPE` (magenta GPS / green VOR-LOC) instead of the static `course_color`. Default **on**. |
 | `vloc_color` | color | the "green" used when the source is VOR/LOC (default `#00ff00`). |
-| `orientation` | enum | `north_up` (full 360 rose, today) / `heading_up` / `track_up` / `arc` (120° expanded HSI). |
-| `bearing1_enabled` / `bearing2_enabled` | boolean | show bearing pointer 1 / 2. |
+| `bearing1_enabled` / `bearing2_enabled` | boolean | offer bearing pointer 1 (VOR1) / 2 (VOR2) on the BRG tab. |
+| `bearing1_source` / `bearing2_source` | enum | pointer 1's one source, `vor1` or `adf1`; pointer 2's, `vor2` or `adf1` (ADF2). Default: the pointer's VOR. |
+| `navaid_db_path` | string | navaids.sqlite, for the looked-up ident of the NDB an ADF pointer is tuned to. Empty: no ident. |
 | `bearing_color` | color | bearing-pointer color (default cyan `#00ffff`). |
 | `tofrom_enabled` | boolean | show the TO/FROM indicator. |
 | `data_fields` | enum/multi | which corner data fields to show (CRS, HDG, DIS, DTK, GS, ETE, source). |
@@ -248,7 +254,7 @@ exists internally — expose it if useful.
 Each item: what it does, the input(s), the convention.
 
 1. **Compass card** — rotates so current `HEAD` is under the lubber line
-   (north-up today; §5.2 adds heading-/track-up and arc).
+   (heading-up; the only presentation since HSIO1, pyEfis#687).
 2. **Course pointer** — arrow to `COURSE`. Convention: **single-line for source
    1, double-line for source 2**; colored magenta for GPS, green for VOR/LOC
    (gated by `source_auto_color` + `NAVTYPE`).
@@ -258,12 +264,10 @@ Each item: what it does, the input(s), the convention.
    phase — FAA-H-8083-15B), not by the widget: the display renders the dots it is
    given and never scales. Hidden/flagged when the signal is invalid (see 11). An
    optional `NAVPHASE` annunciation (ENR/TERM/APR) is display-only text from the
-   navigator. **In arc orientation (P6) the CDI stays course-bound** — the
-   deviation bar rotates with the course pointer, same as the rose — because
-   this widget is an HSI (precedent: G1000/G3X ARC mode), not a Navigation
-   Display. A screen-fixed edge scale is the transport-category ND idiom
-   (Boeing 737 / Airbus) and is scoped to a separate ND mode on the moving-map
-   instrument, not this widget. Decision record: issue #133; ND mode: #134.
+   navigator. The CDI is course-bound: the deviation bar rotates with the
+   course pointer. A screen-fixed edge scale is the transport-category ND idiom
+   (Boeing 737 / Airbus) and lives in the moving map's ND mode, not this
+   widget. Decision record: issue #133; ND mode: #134.
 4. **TO/FROM** — for VOR sources; hidden for LOC and (typically) GPS.
 5. **Glideslope / glidepath (VDI)** — vertical deviation scale + diamond from
    `GSI`; shown on ILS/LPV/approach. **An ILS glideslope requires a valid
@@ -279,6 +283,15 @@ Each item: what it does, the input(s), the convention.
    `TRACK` (true), which sat off by the local magnetic variation on the magnetic
    rose; fixed to `TRACKM`, derived in fix-gateway as `(TRACK + MAGVAR) mod 360`
    via the new `wrap360` compute function.*
+7a. **Turn-rate trend** — Garmin G1000/G3X style: a magenta arc just outside the
+   rim from the lubber line to the heading reached in 6 s at `ROT`, so a
+   standard-rate turn (3 deg/s) ends on the 18-deg mark. Fixed white marks at
+   half (9 deg) and standard (18 deg) rate each side. Above 4 deg/s the arc
+   stops at 24 deg with an arrowhead. Screen-fixed at the lubber (it does not
+   rotate with the card, so a failed `HEAD` does not hide it). Arc and marks
+   hide when `ROT` is old, bad or failed, with no flag of its own (the turn
+   coordinator annunciates).
+   *ATT1b, AER-6076.*
 8. **Bearing pointers 1 & 2** — cyan needles pointing to `BRG1`/`BRG2`;
    single-line (1) / double-line (2); **hidden when heading is invalid**; they
    never override and are visually separated from the deviation bar. Each has a
@@ -288,13 +301,40 @@ Each item: what it does, the input(s), the convention.
    second magenta pointer at the same waypoint; every needle is now
    `bearing_color`.* Opt-in at run time, Garmin-style: `bearing1_enabled` /
    `bearing2_enabled` only make a pointer **available**; each is **Off** until the
-   pilot steps it on, and a step goes Off → each source that is not the CDI's
-   (VOR1, VOR2, GPS order) → Off. A source step writes `BRGnSRC`; Off is the
-   display's own state and leaves `BRGnSRC` as it was, so no FIX key changed. A
-   pointer on the CDI's source is never drawn: if `NAVSRC` (or a `BRGnSRC`
-   written elsewhere) puts the two on one source, that pointer turns Off. The
-   control is the BRG tab (7.4) under `top_panel`, and the bottom-corner labels
-   (`1 OFF` / `1 VOR1`) under the other layouts.
+   pilot turns it on. *Fixed sources (HSIBRG4, AER-5847, Bill 2026-11-16):* pointer
+   1 pairs only with NAV1 (VOR1), pointer 2 only with NAV2 (VOR2). GPS is not a
+   bearing source: it shows only as the CDI, chosen on the source tab. One control
+   steps the pair NONE → BRG 1 → BRG 2 → BOTH → NONE, offering only the states
+   that add a needle: CDI on GPS, all four; on VLOC1, NONE and BRG 2; on VLOC2,
+   NONE and BRG 1; one pointer in the layout, NONE and that one. Turning a pointer
+   on writes its VOR to `BRGnSRC` (through `output_value()`, so the gateway's
+   select re-routes `BRGn`) if it is not there already; Off is the display's own
+   state and leaves `BRGnSRC` as it was. A pointer on the CDI's source is never
+   drawn: a `NAVSRC` change onto a pointer's VOR turns that pointer Off (BOTH
+   becomes the other one; a lone duplicate becomes NONE), and it does not come
+   back when the CDI moves on. A `BRGnSRC` written elsewhere to anything but the
+   pointer's own VOR (GPS, or the other VOR) also turns that pointer Off on this
+   display. The control is the BRG tab (7.4) under `top_panel`; under the other
+   layouts the bottom-corner labels (`1 OFF` / `1 VOR1`) carry it, and tapping
+   either one steps the same cycle. A pointer that would repeat the CDI shows no
+   `OFF` label.
+   *ADF (ADF2, pyEfis#629; Bill 2026-11-27, ADF spike decisions 1 and 3):* the
+   fixed source is an installation option, `bearing1_source: vor1|adf1`,
+   `bearing2_source: vor2|adf1`, default the VOR; the tab cycle is unchanged.
+   An ADF pointer writes `BRGnSRC` = 4 (ADF1) and draws `BRGn` (= `ADF1BRG`,
+   HEAD + ADF1RB) like a VOR needle. An ADF has no course,
+   so it is never dropped as a CDI duplicate (`_bearing_offered`), and
+   `_cdi_src_index` never names 4. Its label reads `n ADF <freq>` (`ADF1FREQ`,
+   kHz; `---` when unknown) followed by the ident of the nearest NDB on that
+   frequency within 75 NM (class HH, AIM TBL 1-1-2), looked up from the navaids
+   pack and drawn at alpha 205 (a mid cyan, or mid amber; alpha 150 read as a
+   dark teal, Bill 2026-12-01) with no verified mark (the receiver does not
+   decode the ident). The lookup reads SQLite, so it is not core:
+   `flightplan/ndb_ident.py`, resolved by name through
+   `instrument_table.LOOKUPS` only when `navaid_db_path` is set. `ADF1BRG`
+   old/bad/fail: no needle, amber `X` label keeping the frequency. OFF:
+   `n ADF OFF`, cyan, no frequency, no ident, no needle (Bill, 2026-12-01: the
+   pilot's selection, not a fault). ANT: `n ANT <freq>`, cyan, no needle.
 9. **OBS mode** — when an OBS control sets the course, `COURSE` becomes
    pilot-settable; with a GPS source, asserting `OBSMODE` suspends waypoint
    sequencing and holds the active-to waypoint; annunciate **"OBS"**. **"SUSP"**
@@ -341,7 +381,7 @@ failed, and is removed only when a valid signal drives the needle.*
 
 | ID | Flag | Trigger | Required response | Cite | Status |
 |----|------|---------|-------------------|------|--------|
-| **HSI-ANN-001** | Heading (compass) flag | `HEAD` fail/bad or absent | Red **HDG** flag inside the card, upper right (clear of the readout panels); compass card and every heading-referenced element (course pointer, CDI geometry, bearing pointers, track diamond) must stop presenting misleading heading | IFH p.118; AC 25-11B §4.2; 14 CFR §23.2605(b) | **DONE** — red HDG flag |
+| **HSI-ANN-001** | Heading (compass) flag | `HEAD` fail/old/bad or absent (`old` as `fail`, CERT1e) | Red **HDG** flag inside the card, upper right (clear of the readout panels); compass card and every heading-referenced element (course pointer, CDI geometry, bearing pointers, track diamond) must stop presenting misleading heading | IFH p.118; AC 25-11B §4.2; 14 CFR §23.2605(b) | **DONE** — red HDG flag |
 | **HSI-ANN-002** | NAV (lateral) flag | Selected lateral source (`CDI`) stale/bad/fail/absent, no lateral signal received (`CDIV` = 0), or `COURSE` bad/fail | **NAV** flag by the course pointer; remove the CDI bar | IFH p.118, p.283 | **DONE** — red NAV flag; CDI removed |
 | **HSI-ANN-003** | GS (glideslope) flag | Glideslope *expected* (`GSV` ≥ 0.5, or `GSV` absent) but the GS signal is stale/invalid/failed | **GS** flag on the glideslope scale — distinct from "no GS present" (scale simply absent) | IFH p.283; AC 25-11B §4.2 | **DONE** — red GS flag; diamond suppressed |
 
@@ -350,7 +390,7 @@ The HSI-ANN-003 distinction matters: **no glideslope tuned/expected → no GS sc
 
 **HSI-ANN-004 (rule, Bill 2026-11-08).** The HSI never annunciates a failure only by
 removing a symbol: every reason the CDI bar is removed raises NAV, and every reason an
-expected GS diamond is removed raises GS, on the rose and the arc alike. A unit test
+expected GS diamond is removed raises GS. A unit test
 sweeps the signal-quality combinations to hold this.
 
 ### 7.2 Per-signal failure response (HSI-FAIL)
@@ -360,24 +400,29 @@ convention, and no element is left showing its last-good value after loss:
 
 | Signal | valid | old (stale) | bad (invalid) | fail | absent |
 |--------|-------|-------------|---------------|------|--------|
-| `HEAD` | normal | grey card | grey + HDG flag (ANN-001) | HDG flag, freeze/blank card | HDG flag |
+| `HEAD` | normal | as `fail` (CERT1e) | HDG flag; card stops, numerals, heading bug, track diamond and bearing needles removed; MAG blank under an amber label | HDG flag; card stops, numerals, heading bug, track diamond and bearing needles removed; MAG red `XXX` | HDG flag |
 | `COURSE` | normal | grey pointer | remove pointer + CDI scale/bar + NAV flag; CRS readout `---°` | remove pointer + CDI scale/bar + NAV flag; CRS readout `---°` | pointer removed |
 | `CDI` | normal | hide + NAV flag | hide + NAV flag (ANN-002) | remove + NAV flag | no bar |
 | `CDIV` | CDI on its own quality | — | — | — | CDI on its own quality; `CDIV` = 0 → hide bar + NAV flag (ANN-002) |
 | `GSI`/`GSV` | normal | hide + GS flag | hide + GS flag | hide + GS flag (ANN-003) | no scale |
-| `HEADBUG` | normal | grey bug | grey bug | remove bug | no bug |
+| `HEADBUG` | normal | grey bug + grey HDG readout | grey bug + grey HDG readout | remove bug; HDG readout `---°` | no bug |
 | `TRACKM`/`GS` | normal | hide diamond | hide diamond | hide diamond | no diamond |
 | `TOFROM` | normal | hide | hide | hide | hide |
 | `BRG1`/`BRG2` | normal | hide needle | hide needle | hide needle | no needle |
 
 The widget now renders all three flags (ANN-001..003), and `_showGSI` hides on `fail`
 too. `_showCDI` hides on `fail` as well as old/bad (G66, pyEfis#392): the bar is gone
-whenever the NAV flag shows, on the rose and the arc. A bad or failed `COURSE` has no
+whenever the NAV flag shows. A bad or failed `COURSE` has no
 direction to draw, so it removes the pointer and the deviation scale rotated to it, and
 the CRS readout shows dashes rather than the failed value (000), and the NAV flag
 shows. A CRS edit in progress still shows the value being edited. A stale CDI or GSI
-now raises its flag too. Open items: the grey `old` treatments (`COURSE`,
-`HEADBUG`) and confirming `HEAD`/`HEADBUG` each fully honor the convention.
+now raises its flag too. The compass numerals follow `HEAD` alone (CERT1f, Bill
+2026-11-20): a failed CDI or GSI, or a bad or failed `COURSE`, removes only its own
+symbols (pointer, scale, bar, diamond), never the numerals over a valid heading.
+`HEADBUG` and `GS` follow their rows (INS5, AER-6588): before it both were read for
+their value alone, so a stale or failed selected heading still drew a cyan bug and
+readout, and a stale ground speed kept the track diamond up. Open item: the grey `old`
+treatment of `COURSE`.
 
 ### 7.3 Colour (HSI-COLOR)
 
@@ -391,17 +436,26 @@ now raises its flag too. Open items: the grey `old` treatments (`COURSE`,
 **HSI-SRC-001.** The active nav source is annunciated on the face at all times (e.g.
 "GPS", "VOR1", "LOC1"), coloured per HSI-COLOR-001, so the crew always knows what drives
 lateral/vertical guidance (14 CFR §23.2605(b); `avionics_reference.md` §4.1).
-*BRG tab (HSIBRG1, AER-5548).* The panel's right edge carries the mirror of the source
-tab: the bearing-pointer selector (`HSI._draw_bearing_tab`), drawn only when
-`bearing1_enabled` or `bearing2_enabled` makes a pointer available. One row per available
-pointer, stacked when both are; each row is its own tap target and steps its pointer as
-6.8 describes. Text: `BRG OFF` / `BRG1 VOR1` with one pointer, `BRG1 OFF` / `BRG2 GPS`
-per row with two. A row whose needle is on is filled `bearing_color` with a darkened label;
-an Off row is the panel's dark fill with a cyan label, inside a cyan outline. Its labels
-are longer than the source tab's, so its font shrinks to the room beside the panel (9 px
-floor) rather than run off the widget. Under `top_panel` the corner labels then name only
-an on pointer's source; under the other layouts an Off pointer keeps a `1 OFF` corner
-label as its control.
+*Every selector value has a label (ENUM2, AER-6457; Bill, 2026-11-24).* fix-gateway gives
+`NAVSRC`, `BRG1SRC` and `BRG2SRC` the range 0..3 and reserves 3 for GPS2. `NAVSRC` 3 reads
+`GPS2` in the GPS colour (it read `VLOC4` in the VOR/LOC colour, a radio), and a bearing
+source of 3 is named `GPS2`. GPS2 is not supplemental, has no pilot CRS key and no GPS OBS
+(OBS is the internal plan's, `NAVSRC` 2); it is not in the tap cycle, and a tap on it goes
+to NAV1, as from GPS. Nothing writes 3 yet. The values live in `NAVSRC_NAV_SLOTS`,
+`NAVSRC_GPS_LABELS` and `BRGSRC_LABELS`; `test_source_enums.py` reads the gateway's ranges
+and fails on a value in neither, and fix-gateway's CI runs it.
+*BRG tab (HSIBRG1, AER-5548; one button since HSIBRG4, AER-5847).* The panel's right
+edge carries the bearing-pointer selector (`HSI._draw_bearing_tab`), drawn only when
+`bearing1_enabled` or `bearing2_enabled` makes a pointer available. It is the source tab
+mirrored about the panel's centre line: the same top, height, width, corner radius and
+font, all from one `HSI._side_tab_metrics()`, so the two cannot drift. It is one tap
+target, and its label is the state: `NONE`, `BRG 1`, `BRG 2` or `BOTH`; a tap steps the
+cycle 6.8 describes. Every label fits inside the source tab's constant width (the widest
+of its labels, `VLOC1`), so the HSIBRG1 font shrink is gone; the tab is never widened to
+fit. With a needle on, the tab is filled `bearing_color` with a darkened label; at `NONE`
+it is the panel's dark fill with a cyan label, inside a cyan outline. Under `top_panel` the
+corner labels name only an on pointer's source; under the other layouts an Off pointer
+that can be turned on keeps a `1 OFF` corner label as a control.
 
 *Status: implemented. In `readout_layout: top_panel` (the default), the annunciation is
 a coloured tab (`HSI._draw_source_tab`, pyEfis#140) on the left edge of the HDG | MAG |
@@ -423,6 +477,20 @@ floating label already overlaps the panel at this ratio, just hidden underneath 
 (2) white-on-source-colour measures ~3.1:1 for magenta (GPS) and ~1.4:1 for green
 (VLOC/VOR/LOC) against the WCAG 4.5:1 floor — text stays white per Bill's direction, so
 the fix, if any, is a darker fill, not the text colour.*
+
+**HSI-SRC-002 (SDRVOR3, AER-6245).** A supplemental NAV source is marked, so a needle
+from a non-certified receiver never reads as a certified radio's. The gateway's source
+plugin says so on `NAVSUPP` (1 = the selected NAV slot's receiver is supplemental; the
+fix-gateway `sdr_vor` plugin writes `NAV<n>SUPP` on its slot and compute selects it over
+`NAVSRC`). The HSI never infers it from a frequency or a config. With `NAVSUPP` = 1 on a
+NAV source (never on GPS), an amber `SUPP` (`helpers.SUSPECT_TAPE_COLOR`, the caution
+amber of HSI-COLOR-002) is drawn centred under the source annunciation: under the tab in
+`top_panel`, under the floating label in the other layouts.
+The source label (`VOR2` / `LOC2`) and its colour are unchanged, and the mark does not
+drop on `NAVSUPP`'s quality flags. With `NAVSUPP` absent (an older gateway) or 0, the HSI
+is pixel-identical to before. *Status: implemented; the look is pending Bill's call on
+pyEfis PR (label, colour, placement).* Tests: `supplemental_only_when_navsupp_set_on_a_nav_source`,
+`supplemental_mark_pixels`.
 
 ### 7.5 Deviation scaling (HSI-DEV)
 
@@ -451,9 +519,10 @@ Ordered by impact-per-effort; each phase is shippable and testable on its own.
   cyan needles with source labels and the heading-invalid hide rule.
 - **P5 — OBS control + mode.** Add an OBS/CRS control (encoder or button writing
   `COURSE`; `OBSMODE`/`SUSP` flags) and the OBS/SUSP annunciations.
-- **P6 — orientation modes. [DONE, arc]** Heading-up / track-up / arc (120°)
-  expanded HSI. Arc mode's CDI is course-bound by decision (#133), not a gap —
-  see §6.3 and §11.5.
+- **P6 — orientation modes. [WITHDRAWN, HSIO1]** The HSI is heading-up only.
+  Arc, north-up and track-up were removed (Bill, 2026-12-01, pyEfis#687):
+  north-up and track-up never had their own drawing, and the forward arc is
+  the moving map's ND mode (#134). See §11.5.
 
 Each phase: implement widget + factory `Prop`s, regenerate `schema.json` →
 R2, update the `editor.html` twin to match (fidelity rule), add unit tests and a
@@ -512,10 +581,14 @@ will flip the run red the moment a flag is implemented, forcing removal of the m
 | 102 | **HSI-ANN-002** (NAV flag) | `nav_flag_on_cdi_invalid` | pass |
 | 103 | **HSI-ANN-003** (GS flag) | `gs_flag_on_gs_lost` | pass |
 | 104 | **HSI-ANN-002** (no lateral signal) | `nav_flag_on_no_lateral_signal` | pass |
+| 105 | **HSI-ANN-001** + HSI-FAIL-001 (`HEAD` fail/old/bad, CERT1e) | `test_hsi_heading_quality.py` | pass |
+| 106 | HSI-FAIL-001 (`HEADBUG`, `GS` old/bad/fail, INS5) | `test_hsi_headbug_gs_quality.py` | pass |
 
 Existing tests also map in: HSI-FAIL-001 → `cdi_gsi_old_tracks_oldchanged_not_failchanged`,
 `quality_flags_hide_and_restore_labels`; HSI-ANN-003 (no-GS) → `gsi_hidden_when_no_glideslope`;
-HSI-COLOR-001 → `source_auto_color`; HSI-SRC-001 → `source_label`, `source_label_tap_cycles_navsrc`.
+HSI-COLOR-001 → `source_auto_color`; HSI-SRC-001 → `source_label`, `source_label_tap_cycles_navsrc`,
+`navsrc_3_is_gps2_in_the_gps_colour`, `tap_on_gps2_goes_to_nav1`, `test_source_enums.py`;
+HSI-SRC-002 → `hsi_supplemental_only_when_navsupp_set_on_a_nav_source`, `hsi_supplemental_mark_pixels`.
 
 Visual / on-target cases the unit suite can't cover (label `test-case`; record heading,
 source, expected appearance):
@@ -523,6 +596,7 @@ source, expected appearance):
 - Source switch GPS→NAV1→NAV2: pointer color/line-style and on-face label change.
 - CDI valid/invalid: needle hides + flag on invalid.
 - Track diamond above/below `track_min_speed`.
+- Turn-rate trend at standard rate each way: arc ends on the 18-deg mark; hidden with `ROT` failed.
 - Bearing pointers with heading invalid → hidden.
 - OBS mode: course settable, "OBS"/"SUSP" annunciated, no auto-sequence.
 - TO/FROM for a VOR; absent for LOC and GPS.
@@ -552,27 +626,10 @@ source, expected appearance):
 4. **Control and interaction (scoped — see §12).** Both physical knob controllers
    and on-screen touch-select are needed; this is a panel-wide interaction model,
    not an HSI-only concern.
-5. **Arc-mode CDI: course-bound, not screen-fixed (resolved — issue #133).**
-   The arc orientation's deviation dots and CDI bar sit at ownship,
-   perpendicular to the course line, and rotate with the course pointer as
-   heading/course change — matching the rose HSI's CDI, not a Navigation
-   Display's fixed edge scale. This was flagged because arc mode borrows its
-   compass idiom from transport-category NDs (Boeing 737, Airbus), which
-   instead show deviation on a **screen-fixed** scale at the display edge —
-   confirmed against authoritative 737 avionics material. The resolution is a
-   split by instrument, not a redesign of this widget: **this HSI keeps
-   course-bound deviation in every orientation, including arc**, because it is
-   an HSI (precedent: Garmin G1000/G3X Touch PFD HSI ARC mode also keep the
-   CDI bound to the course arrow). The screen-fixed ND idiom is scoped to a
-   new **Navigation Display mode on the moving-map instrument** (issue #134),
-   which this widget does not implement. If a screen-fixed lateral scale is
-   ever wanted on the HSI itself, that reopens #133 rather than extending arc
-   mode. A bearing-pointer label defect found while confirming this — a
-   pointer clipped outside the forward sector kept its source label lit
-   (`_draw_arc_source_labels` never checked `_arc_in_sector`) — is fixed
-   alongside this decision: the label now suppresses with its needle unless
-   the pointer's own data is invalid, in which case the "X" annunciation
-   stays regardless of sector.
+5. **Arc-mode CDI (issue #133) — moot since HSIO1.** The HSI's arc
+   orientation, whose course-bound CDI #133 settled, was removed (pyEfis#687).
+   The forward arc with a screen-fixed deviation scale is the moving map's ND
+   mode (#134).
 
 ## 12. Control and interaction (OBS and beyond)
 
@@ -606,7 +663,12 @@ panel).
 `touch_edit` option (editor: "Touch to set HDG / CRS", on by default) makes the
 HDG readout set `HEADBUG` and the CRS readout set `NAV1CRS` / `NAV2CRS` for the
 selected VLOC source. CRS is not editable on GPS, and `COURSE` is never written,
-because it is the NAVSRC `select` output. Inner ring 1 deg, outer ring 10 deg,
+because it is the NAVSRC `select` output. The one exception is GPS OBS (OBS3,
+AER-6086): while the engine reports `FPLSTATE` = 4 and `GPSSRC` selects the
+internal plan, the CRS knob sends `FPLCMD OBS <deg>` (at most one per 250 ms,
+always ending on the last value) and push syncs to `GPSBRG`, the bearing to
+the TO waypoint. The engine owns the OBS course and publishes it back as
+`FPLCRS`. Inner ring 1 deg, outer ring 10 deg,
 wrapping through 360, written as turned. Push syncs HDG to `HEAD` and centres
 the CDI on CRS by setting the course to `VOR1BRG` / `VOR2BRG`. The nav-source
 tab tap is unchanged. Full table: `docs/wiki/Widgets-Flight-Instruments.md`.

@@ -122,6 +122,35 @@ def test_bank_bug_seeds_the_key(svs_capture):
     assert not (item.bad or item.fail)
 
 
+def test_fd_omitted_leaves_the_keys_undefined(svs_capture):
+    """No --fd: the FD keys are not seeded, so an existing capture is
+    unchanged (the AI draws no flight director)."""
+    args = svs_capture.parse_args([
+        "--out", "x.png", "--lat", "0", "--lon", "0", "--alt", "0",
+    ])
+    assert args.fd is None
+    assert args.fd_style == "single_cue"
+    values = svs_capture.seed_mock_fix(_args())
+    assert not {"FDENG", "FDPITCH", "FDROLL"} & set(values)
+
+
+def test_fd_seeds_an_engaged_fresh_command(svs_capture):
+    """AFC5: --fd 5 -20 defines FDENG/FDPITCH/FDROLL, FD on, all valid."""
+    args = svs_capture.parse_args([
+        "--out", "x.png", "--lat", "0", "--lon", "0", "--alt", "0",
+        "--fd", "5", "-20", "--fd-style", "cross_pointer",
+    ])
+    assert args.fd == [5.0, -20.0]
+    assert args.fd_style == "cross_pointer"
+    values = svs_capture.seed_mock_fix(_args(fd=[5.0, -20.0]))
+    assert (values["FDENG"], values["FDPITCH"], values["FDROLL"]) == \
+        (True, 5.0, -20.0)
+    for key in ("FDENG", "FDPITCH", "FDROLL"):
+        item = svs_capture.fix.db.get_item(key)
+        assert item.value == values[key]
+        assert not (item.old or item.bad or item.fail)
+
+
 def test_magvar_direction_matches_west_positive_convention(svs_capture):
     """West-positive MAGVAR (FAA "West is best": MAG = TRUE + W_VAR) means
     the AI widget's ``head_true = HEAD - MAGVAR`` must read LOWER than the
@@ -425,7 +454,11 @@ def test_write_manifest_writes_sidecar_json_beside_the_frame(svs_capture, tmp_pa
         "run": written["run"],
         "device": written["device"],
         "created_utc": written["created_utc"],
+        # CERT20a: the CPU state the frame was drawn at, optional (absent when
+        # nothing is readable).
+        **({"platform": written["platform"]} if "platform" in written else {}),
     }
+    assert isinstance(written.get("platform", {}), dict)
     assert written["argv"]  # non-empty; exact value is the pytest invocation
     assert written["run"] and written["device"]
 
@@ -512,3 +545,92 @@ def test_wrapper_that_imports_fix_first_is_refused():
     )
     assert proc.returncode == 6, proc.stderr
     assert "not the mock FIX client" in proc.stderr
+
+
+class _FakeSettleSVS:
+    """Just the attributes ``unsettled_reasons`` reads -- no GL."""
+
+    class _ReadyDB:
+        ready = True
+
+    def __init__(self):
+        self.gl_failed = False
+        self.drew_terrain = True
+        self._async_state = {
+            "airports": {"key": ("k",), "res": None, "worker": None},
+            "obstacles": {"key": ("k",), "res": None, "worker": None},
+        }
+        self.water_db = self._ReadyDB()
+        self._water_result = None
+        self._water_worker = None
+        self._water_tris_cache_key = ("k",)
+        self.highway_db = None
+
+
+def test_unsettled_reasons_empty_when_settled(svs_capture):
+    svs = _FakeSettleSVS()
+    assert svs_capture.unsettled_reasons(svs, {"airports", "obstacles"}) == []
+    assert svs_capture.settled(svs, {"airports", "obstacles"})
+
+
+def test_unsettled_reasons_names_the_stuck_collector(svs_capture):
+    """AER-1816: a timeout has to say which predicate never cleared."""
+    svs = _FakeSettleSVS()
+    svs._water_result = (("k",), None)
+    svs._async_state["obstacles"]["key"] = None
+    reasons = svs_capture.unsettled_reasons(svs, {"airports", "obstacles"})
+    assert reasons == ["obstacles: no key recorded",
+                       "water: result pending promotion"]
+    assert not svs_capture.settled(svs, {"airports", "obstacles"})
+
+
+def test_unsettled_reasons_terrain_and_unrequested_layer(svs_capture):
+    svs = _FakeSettleSVS()
+    svs.drew_terrain = False
+    del svs._async_state["airports"]
+    reasons = svs_capture.unsettled_reasons(svs, {"airports"})
+    assert reasons == ["terrain: drew_terrain is False",
+                       "airports: never requested"]
+    assert svs_capture.unsettled_reasons(
+        svs, {"airports"}, require_terrain=False) == ["airports: never requested"]
+
+
+def test_traffic_flag_defaults_off(svs_capture):
+    args = svs_capture.parse_args([
+        "--out", "x.png", "--lat", "0", "--lon", "0", "--alt", "0",
+    ])
+    assert args.traffic is None and args.traffic_extra == 0
+
+
+def test_traffic_seeds_the_injector_scenario_on_the_bus(svs_capture):
+    """SVSTFC1: --traffic svs --traffic-extra 14 puts the bench injector's
+    six states plus 14 plain targets in a TFC block -- 20 targets -- that
+    the SVS's reader takes exactly as it takes the gateway writer's."""
+    from pyefis.instruments.ai import svs_traffic
+    from pyefis.instruments import traffic as tfc
+
+    args = svs_capture.parse_args([
+        "--out", "x.png", "--lat", "34.4258", "--lon", "-119.8415",
+        "--alt", "4500", "--heading", "34", "--traffic", "svs",
+        "--traffic-extra", "14",
+    ])
+    svs_capture.seed_mock_fix(args)
+    written = svs_capture.seed_traffic(args)
+    assert len(written) == 20
+    tr = svs_traffic.SVSTraffic(svs_capture.fix.db)
+    by = {t.callsign: t for t in tr.targets()}
+    assert len(by) == 20
+    assert tr.palt_ft() == 4500.0
+    assert by["N222AL"].alert and by["N222AL"].vs_fpm == 1000
+    assert tfc.is_degraded(by["N333DG"])
+    assert by["N444ST"].stale and not by["N111NM"].stale
+    assert by["N555AI"].alt_ft is None
+    assert by["N666NT"].trk_deg is None and by["N666NT"].ttyp == 0
+    assert by["N111NM"].alt_ft == 5000.0
+    # every one inside the forward fan, so the SVS draws all 20
+    cam = svs_traffic.Camera(34.4258, -119.8415, 4500.0, 34.0, 0.0,
+                             480 / 50.0, 16.0, 480)
+    uvs = {"t" + c: (0, 0, 0.05, 0.1) for c in "0123456789+-"}
+    geo = svs_traffic.build(tr.targets(), cam, 4500.0, None,
+                            by["N444ST"].t_write, uvs)
+    assert len(geo.drawn) == 20

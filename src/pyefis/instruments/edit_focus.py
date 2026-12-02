@@ -309,6 +309,19 @@ def claim(controller):
         app.installEventFilter(_filter)
 
 
+def release_owner(_arg=None):
+    """The ``release focus`` HMI action (TESS7, AER-7035): the value holding
+    the knob lets go of it, as a touch elsewhere on the glass makes it. A
+    panel page that takes the knob for itself pulses it as it opens, so a
+    turn there does not also turn a value here. No-op when nothing holds
+    focus."""
+    owner = _owner
+    if owner is None:
+        return
+    owner.release_focus()
+    release(owner)  # in case its release_focus() did not
+
+
 def release(controller):
     """Clear the registry if ``controller`` holds focus (no-op otherwise).
     Called by the controller from its own ``release_focus()``; this never calls

@@ -51,7 +51,9 @@ from __future__ import annotations
 import copy
 
 from . import geo
+from . import hold
 from . import model
+from . import vocab
 
 #: The PROC page's three procedure kinds, as the pack names them.
 PAGE_KINDS = ("departure", "arrival", "approach")
@@ -76,14 +78,11 @@ PACK_MAP = 0x08
 PACK_FIRST_MISSED = 0x20
 
 #: FPLfFLAGS bits this module sets on a slot besides its role.
-FLAG_FLYOVER = 0x01
-FLAG_FROM_PROCEDURE = 0x20
+FLAG_FLYOVER = vocab.FLAG_FLYOVER
+FLAG_FROM_PROCEDURE = vocab.FLAG_FROM_PROCEDURE
 
-HOLD_PTS = frozenset({"HM", "HF", "HA"})
-# Two slots with one ident this close are one fix: the waypoint database
-# (NASR) and the procedures pack (CIFP) code the same navaid a few feet
-# apart, and a fix name is reused only far away.
-SAME_FIX_NM = 0.5
+HOLD_PTS = hold.HOLD_PTS
+SAME_FIX_NM = model.SAME_FIX_NM
 NO_FIX_POINT_NM = 2.0
 HOLD_SPEED_KT = 90.0
 
@@ -96,7 +95,7 @@ _APPROACH_NAMES = {
     "X": "LDA", "U": "SDF",
 }
 
-_FIX_TYPES = {"vor": "vor", "ndb": "ndb", "airport": "airport"}
+_FIX_TYPES = vocab.PACK_FIX_TYPES
 
 
 class ProcedureLoadError(ValueError):
@@ -104,8 +103,7 @@ class ProcedureLoadError(ValueError):
     is shown to the pilot as it is."""
 
 
-def _norm(ident):
-    return (ident or "").strip().upper()
+_norm = vocab.norm
 
 
 def runway_label(ident):
@@ -203,18 +201,17 @@ def _alt_text(leg):
     if a1 is None and a2 is None:
         return ""
     if desc in ("+", "H", "J", "V"):
-        return f"+{int(a1)}" if a1 is not None else ""
+        return vocab.pack_alt(vocab.ALT_AT_OR_ABOVE, a1) if a1 is not None else ""
     if desc in ("-", "Y"):
-        return f"-{int(a1)}" if a1 is not None else ""
+        return vocab.pack_alt(vocab.ALT_AT_OR_BELOW, a1) if a1 is not None else ""
     if desc in ("", "@", "G", "I", "X"):
-        return f"@{int(a1)}" if a1 is not None else ""
+        return vocab.pack_alt(vocab.ALT_AT, a1) if a1 is not None else ""
     if desc == "B":
         if a1 is None or a2 is None:
             return ""
-        lo, hi = sorted((int(a1), int(a2)))
-        return f"B{lo},{hi}"
+        return vocab.pack_alt(vocab.ALT_BETWEEN, a1, a2)
     if desc == "C":
-        return f"+{int(a2)}" if a2 is not None else ""
+        return vocab.pack_alt(vocab.ALT_AT_OR_ABOVE, a2) if a2 is not None else ""
     raise ProcedureLoadError(f"ALTITUDE CODE {desc!r} AT {_norm(leg.fix_id) or leg.path_term}")
 
 
@@ -255,7 +252,7 @@ def _waypoint(leg, prev, *, magvar, hold_speed_kt, resolve_navaid):
         if leg.dist_nm:
             wp.dst = float(leg.dist_nm)
         elif leg.time_min and pt in HOLD_PTS:
-            wp.dst = round(float(leg.time_min) * float(hold_speed_kt) / 60.0, 2)
+            wp.dst = hold.minutes_to_nm(leg.time_min, hold_speed_kt)
     return wp
 
 
@@ -384,10 +381,6 @@ def loaded(plan, page_kind):
     return [k for k, seg in enumerate(plan.segments) if seg.kind in kinds]
 
 
-def _same_fix(a, b):
-    return bool(a.id) and a.id == b.id and geo.distance_nm(a.lat, a.lon, b.lat, b.lon) < SAME_FIX_NM
-
-
 def _plain(seg):
     return seg.kind == "waypoint"
 
@@ -481,7 +474,7 @@ def insert(plan, page_kind, segments, airport):
         if at > 0:
             prev = plan.segments[at - 1]
             first = new[0].legs[0]
-            if _same_fix(prev.legs[-1], first):
+            if model.same_fix(prev.legs[-1], first):
                 if _plain(prev):
                     notices.append(f"{first.id} MERGED INTO {new[0].ident}")
                     del plan.segments[at - 1]
@@ -495,7 +488,7 @@ def insert(plan, page_kind, segments, airport):
         if end < len(plan.segments):
             nxt = plan.segments[end]
             last = new[-1].legs[-1]
-            if _same_fix(last, nxt.legs[0]):
+            if model.same_fix(last, nxt.legs[0]):
                 if _plain(nxt):
                     notices.append(f"{last.id} MERGED INTO {new[-1].ident}")
                     del plan.segments[end]
@@ -518,8 +511,8 @@ def leg_label(wp):
     if wp.id:
         return wp.id
     crs = "" if wp.crs is None else "%03d°" % (int(round(wp.crs)) % 360 or 360)
-    if wp.pt in ("CA", "FA") and wp.alt:
+    if wp.pt in vocab.ALT_TERM_PTS and wp.alt:
         return f"{crs} TO {wp.alt}".strip()
-    if wp.pt in ("VA", "VI", "VM"):
+    if wp.pt in vocab.HEADING_PTS:
         return f"HDG {crs}".strip()
     return f"{wp.pt} {crs}".strip()

@@ -26,7 +26,9 @@ from pyefis import common
 import pyavtools.fix as fix
 from pyefis import common
 from pyefis.instruments import helpers
+from pyefis.instruments import conditions
 from pyefis.instruments import edit_focus
+from pyefis.screens import instrument_table
 from pyefis import display_metrics
 
 # TODO: Add CDI and Glide Slope indicators and tick marks but make them
@@ -48,6 +50,9 @@ ROSE_GLOW_WIDTH_RATIO = 0.06
 #: read at close range, the rose is a large disc read at a glance, and the two
 #: do not want the same strength.
 ROSE_SHADOW_ALPHA = 0.45
+#: The grey an old or bad input's symbol takes (HSI-FAIL-001's "grey"), the
+#: map and nav_status's bad / stale grey.
+_DEGRADED_GREY = "#808080"
 #: Knob steps for the HDG / CRS readouts (pyEfis #309): inner ring fine, outer
 #: ring coarse, in degrees.
 EDIT_FINE_DEG = 1
@@ -65,6 +70,42 @@ CRS_EDIT_KEYS = {0: "NAV1CRS", 1: "NAV2CRS"}
 #: Bearing TO the station for each NAVSRC: what a push on CRS centres the CDI
 #: on (course = bearing to station gives a centred needle with TO).
 CRS_CENTRE_KEYS = {0: "VOR1BRG", 1: "VOR2BRG"}
+#: GPS OBS (OBS3, AER-6086). While the flight-plan engine is in OBS
+#: (FPLSTATE = 4, fix-gateway OBS2) and the CDI is on the internal plan, the
+#: CRS knob sets the OBS course by sending ``FPLCMD OBS <deg>``: there is no
+#: course key to write, the engine owns the course and publishes it back as
+#: FPLCRS. Outside OBS, CRS stays read-only on GPS (TK2).
+FPLSTATE_OBS = 4
+#: Shortest gap between two OBS commands, in milliseconds. A knob spin sends
+#: at most one command per gap, and the last value always goes out when the
+#: gap ends, so the engine ends on the course the readout shows.
+OBS_SEND_INTERVAL_MS = 250
+#: Bearing TO the active waypoint (magnetic, fix-gateway's compute from
+#: WPLAT/WPLON): what a push on CRS in OBS syncs the course to (G1000 p.62).
+OBS_CENTRE_KEY = "GPSBRG"
+#: NAVSRC values (fix-gateway ``database/ahrs.yaml``, range 0..3). Each value
+#: is either a NAV radio (its slot: NAV1, NAV2), drawn in the VOR/LOC colour
+#: and labelled VOR/LOC/VLOC with the slot digit, or a GPS, drawn in the GPS
+#: colour under its own label. 3 is GPS2, as the database's own comment
+#: reserves it (ENUM2, Bill 2026-11-24): before this the first GPS2 would have
+#: been annunciated "VLOC4" in green, as a radio. Nothing writes 3 yet.
+#: tests/instruments/hsi/test_source_enums.py reads these from source and
+#: fails when a value in the gateway's range is in neither table.
+NAVSRC_NAV_SLOTS = {0: 1, 1: 2}
+NAVSRC_GPS_LABELS = {2: "GPS", 3: "GPS2"}
+#: BRG1SRC / BRG2SRC values (same database, range 0..4) as the bearing-source
+#: annunciation names; the two selectors share NAVSRC's numbering for 0..3,
+#: and 4 is ADF1 (roadmap 9.1's ADF block), named "ADF" on the glass (ADF2).
+#: VOR1, VOR2 and ADF are drawn as needles on this display (HSIBRG4, and the
+#: bearing#_source installation option), but every value in range has a
+#: name (ENUM2).
+BRGSRC_LABELS = {0: "VOR1", 1: "VOR2", 2: "GPS", 3: "GPS2", 4: "ADF"}
+#: BRGnSRC value of the ADF (ADF1BRG). Never a NAVSRC value: an ADF has no
+#: course and no deviation, so it never drives the CDI.
+BRGSRC_ADF = 4
+#: ADF1MODE values (roadmap 9.1): 0 OFF, 1 ANT, 2 ADF, 3 BFO. ANT and OFF
+#: measure no bearing.
+ADFMODE_OFF, ADFMODE_ANT = 0, 1
 
 
 class HSI(QGraphicsView):
@@ -117,6 +158,14 @@ class HSI(QGraphicsView):
         self.track_indicator_enabled = True
         self.track_color = "#ff00ff"
         self.track_min_speed = 5.0
+        # Turn-rate trend (ATT1b): a Garmin-style arc from the lubber line to
+        # the heading the aircraft will reach in TURN_TREND_SECONDS at the
+        # present rate of turn (ROT), with fixed marks at half and standard
+        # rate. Screen-fixed at the lubber, so it reads the same on any card
+        # heading. On by default; it self-hides when ROT is absent, old, bad
+        # or failed, so it is safe on panels without a turn-rate source.
+        self.turn_rate_enabled = True
+        self.turn_rate_color = "#ff00ff"
         self.gsi_enabled = gsi_enabled
         self.cdi_enabled = cdi_enabled
         # P5a redesign option defaults (must match the InstrumentSpec Prop
@@ -130,23 +179,27 @@ class HSI(QGraphicsView):
         # helpers.SHADOW_* tokens (AER-392 / pyEfis#142). Off by default, same
         # as depth_rings above.
         self.shadow_enabled = False
-        # Compass orientation (P5b.3). north_up/heading_up/track_up all render the
-        # existing full-360 rotating rose UNCHANGED (their distinct behaviours are
-        # a separate item; today the single rotating card serves all three). "arc"
-        # selects a PARALLEL paint path (_paint_arc): the forward ~120 sector
-        # spread across the width at an expanded angular scale, decluttered of the
-        # rear rose. Default heading_up = today's behaviour.
-        self.orientation = "heading_up"
         # HSI bearing pointers (P5b.2): two RMI-style needles (BRG1/BRG2), each
-        # pointing to a station/waypoint, source-selected via BRG1SRC/BRG2SRC
-        # (0=VOR1, 1=VOR2, 2=GPS). bearingN_enabled is the layout switch that
-        # makes a pointer available at all (not every panel has a bearing
-        # source). Every needle is drawn in bearing_color (cyan) whatever its
-        # source: source colour belongs to the CDI alone (HSI-COLOR-001,
-        # HSIBRG1), so a bearing needle never reads as a second course pointer.
+        # pointing to a station. Each has one fixed source (HSIBRG4): pointer 1
+        # is VOR1 (pairs with NAV1), pointer 2 is VOR2 (NAV2), written to
+        # BRG1SRC/BRG2SRC when the pilot turns it on. GPS is not a bearing
+        # source here; it shows only as the CDI. bearingN_enabled is the layout
+        # switch that makes a pointer available at all (not every panel has a
+        # bearing source). Every needle is drawn in bearing_color (cyan): source
+        # colour belongs to the CDI alone (HSI-COLOR-001, HSIBRG1), so a bearing
+        # needle never reads as a second course pointer.
         self.bearing1_enabled = False
         self.bearing2_enabled = False
         self.bearing_color = "#00ffff"
+        # Each pointer's one source is an installation option (ADF2, Bill
+        # 2026-11-27): pointer 1 is vor1 or adf1, pointer 2 is vor2 or adf1.
+        # The common legacy panel, one NAV and one ADF, sets
+        # bearing2_source: adf1. The tab cycle is unchanged (HSIBRG4).
+        self.bearing1_source = "vor1"
+        self.bearing2_source = "vor2"
+        # navaids.sqlite, for the ident of the NDB an ADF pointer is tuned to
+        # (ndb_ident.py). Empty: the ADF readout shows no ident.
+        self.navaid_db_path = ""
         # List for tick mark visibility, Top, Bottom, Right, Left
         self.visiblePointers = [True, True, True, True]
 
@@ -223,12 +276,24 @@ class HSI(QGraphicsView):
         # Heading-bug source (HEADBUG). Subscribe always (like CDI/GSI); the
         # marker is only drawn when heading_bug_enabled. Guarded so a database
         # without the key can't break construction.
+        # Its quality follows HSI-FAIL-001 (INS5, AER-6588): old or bad greys
+        # the bug and the HDG readout, fail removes the bug and dashes the
+        # readout. An absent key has no bug to draw, so it starts clean.
         self._hdgBug = 0.0
+        self._HdgBugOld = False
+        self._HdgBugBad = False
+        self._HdgBugFail = False
         self.hdg_bug_item = None
         try:
             self.hdgbugdb = fix.db.get_item("HEADBUG")
             self._hdgBug = self.hdgbugdb.value or 0.0
             self.hdgbugdb.valueChanged[float].connect(self.setHdgBug)
+            self.hdgbugdb.oldChanged[bool].connect(self.setHdgBugOld)
+            self.hdgbugdb.badChanged[bool].connect(self.setHdgBugBad)
+            self.hdgbugdb.failChanged[bool].connect(self.setHdgBugFail)
+            self._HdgBugOld = self.hdgbugdb.old
+            self._HdgBugBad = self.hdgbugdb.bad
+            self._HdgBugFail = self.hdgbugdb.fail
         except Exception:
             self.hdgbugdb = None
 
@@ -241,6 +306,16 @@ class HSI(QGraphicsView):
         self._edit_pending = None   # the field a touch is asking to focus
         self._edit_item = None      # the FIX item the focused field writes
         self._edit_rects = {}       # field -> (box, marks rect, marks bounds)
+        # GPS OBS course edit (OBS3): the course the knob has reached, the
+        # last one sent, and the send-rate gate (OBS_SEND_INTERVAL_MS).
+        self._obs_edit = False
+        self._obs_value = None
+        self._obs_sent = None
+        self._obs_sent_at = None
+        self._obs_clock = time.monotonic
+        self._obs_timer = QTimer(self)
+        self._obs_timer.setSingleShot(True)
+        self._obs_timer.timeout.connect(self._obs_flush)
 
         # GPS ground track (TRACK) + ground speed (GS) for the track diamond.
         # Subscribe always (the marker is drawn only when enabled); guarded so a
@@ -252,6 +327,11 @@ class HSI(QGraphicsView):
         self._TrackOld = True
         self._TrackBad = True
         self._TrackFail = True
+        # GS quality gates the diamond with TRACKM's (HSI-FAIL-001): a stale or
+        # invalid ground speed cannot vouch for the speed gate.
+        self._GsOld = False
+        self._GsBad = False
+        self._GsFail = False
         self.track_item = None
         try:
             self.trackdb = fix.db.get_item("TRACKM")
@@ -269,8 +349,32 @@ class HSI(QGraphicsView):
             self.gsdb = fix.db.get_item("GS")
             self._gs = self.gsdb.value or 0.0
             self.gsdb.valueChanged[float].connect(self.setGs)
+            self.gsdb.oldChanged[bool].connect(self.setGsOld)
+            self.gsdb.badChanged[bool].connect(self.setGsBad)
+            self.gsdb.failChanged[bool].connect(self.setGsFail)
+            self._GsOld = self.gsdb.old
+            self._GsBad = self.gsdb.bad
+            self._GsFail = self.gsdb.fail
         except Exception:
             self.gsdb = None
+        # Rate of turn (ROT, deg/s, + = right) for the turn-rate trend. Starts
+        # failed so an absent key hides the trend; guarded like TRACKM/GS.
+        self._rot = 0.0
+        self._RotOld = True
+        self._RotBad = True
+        self._RotFail = True
+        try:
+            self.rotdb = fix.db.get_item("ROT")
+            self._rot = self.rotdb.value or 0.0
+            self.rotdb.valueChanged[float].connect(self.setRot)
+            self.rotdb.oldChanged[bool].connect(self.setRotOld)
+            self.rotdb.badChanged[bool].connect(self.setRotBad)
+            self.rotdb.failChanged[bool].connect(self.setRotFail)
+            self._RotOld = self.rotdb.old
+            self._RotBad = self.rotdb.bad
+            self._RotFail = self.rotdb.fail
+        except Exception:
+            self.rotdb = None
 
         # Selected nav source (NAVSRC: 0=NAV1, 1=NAV2, 2=GPS) for source-based
         # colouring of the course pointer + CDI (magenta GPS / green VLOC).
@@ -293,6 +397,18 @@ class HSI(QGraphicsView):
             self.navtypedb.valueChanged[float].connect(self.setNavtype)
         except Exception:
             self.navtypedb = None
+        # Supplemental source (NAVSUPP: 1 = the selected NAV slot's receiver is
+        # supplemental, not certified -- the SDR receiver, fix-gateway SDRVOR3).
+        # The gateway's source plugin says so; the HSI never infers it from a
+        # frequency or a config. Defensive; absent (an older gateway) or 0 ->
+        # nothing is drawn and the HSI is pixel-identical to before.
+        self._navsupp = None
+        try:
+            self.navsuppdb = fix.db.get_item("NAVSUPP")
+            self._navsupp = self.navsuppdb.value
+            self.navsuppdb.valueChanged[float].connect(self.setNavsupp)
+        except Exception:
+            self.navsuppdb = None
         # Glideslope/glidepath validity for the selected source (GSV: 1 = GS
         # present, 0 = none). A VOR has no glideslope, so GSV=0 hides the GS
         # needle while the lateral CDI stays. Defensive; absent -> the GS shows
@@ -316,6 +432,24 @@ class HSI(QGraphicsView):
             self.cdivdb.valueChanged[float].connect(self.setCdiv)
         except Exception:
             self.cdivdb = None
+        # Flight-plan engine state (FPLSTATE, 4 = OBS) and the GPS guidance
+        # source (GPSSRC, 0 = internal plan): together they say whether the
+        # CRS knob sets a GPS OBS course (OBS3). Defensive; absent FPLSTATE
+        # (an older gateway) -> CRS stays read-only on GPS, as before.
+        self._fplstate = None
+        try:
+            self.fplstatedb = fix.db.get_item("FPLSTATE")
+            self._fplstate = self.fplstatedb.value
+            self.fplstatedb.valueChanged[self.fplstatedb.dtype].connect(self.setFplstate)
+        except Exception:
+            self.fplstatedb = None
+        self._gpssrc = None
+        try:
+            self.gpssrcdb = fix.db.get_item("GPSSRC")
+            self._gpssrc = self.gpssrcdb.value
+            self.gpssrcdb.valueChanged[self.gpssrcdb.dtype].connect(self.setGpssrc)
+        except Exception:
+            self.gpssrcdb = None
         # VOR TO/FROM for the selected source (TOFROM: 0=off/flag, 1=TO, 2=FROM).
         # Drawn as a triangle on the course line; hidden when 0 (LOC/GPS or no
         # signal). Defensive; absent -> not shown.
@@ -338,11 +472,12 @@ class HSI(QGraphicsView):
         self._brgFail = {1: True, 2: True}
         self._brgSrc = {1: None, 2: None}
         # Pilot's run-time selection (HSIBRG1): an available pointer is Off
-        # until the pilot steps it on with the BRG tab or its corner label,
+        # until the pilot steps it on with the BRG tab or a corner label,
         # Garmin-style. Held here, not on the bus: whether this display draws
         # a needle is presentation, and BRGnSRC keeps meaning "which source".
+        # The tab steps the pair through NONE, BRG 1, BRG 2, BOTH (HSIBRG4).
         self._brgOn = {1: False, 2: False}
-        self._brg_tab_rects = {}
+        self._brg_tab_rect = None
         self.brgdb = {1: None, 2: None}
         self.brgsrcdb = {1: None, 2: None}
         for _n in (1, 2):
@@ -371,6 +506,28 @@ class HSI(QGraphicsView):
                     lambda v, n=_n: self._setBrgSrc(n, v))
             except Exception:
                 self.brgsrcdb[_n] = None
+        # The ADF receiver's tuned frequency and mode (roadmap 9.1's ADF
+        # block), for an ADF pointer's readout, and the position the NDB
+        # ident is looked up from. Defensive: absent keys leave the readout
+        # with dashes for the frequency and no ident.
+        self.adffreqdb = self.adfmodedb = None
+        self._latdb = self._londb = None
+        for _attr, _key, _watch in (("adffreqdb", "ADF1FREQ", True),
+                                    ("adfmodedb", "ADF1MODE", True),
+                                    ("_latdb", "LAT", False),
+                                    ("_londb", "LONG", False)):
+            try:
+                _it = fix.db.get_item(_key)
+            except Exception:
+                continue
+            setattr(self, _attr, _it)
+            if _watch:
+                # Value and flags, through the shared helper (ARCHG4): a
+                # frequency or mode change, or its loss, repaints the readout.
+                conditions.connect_item(_it, self._adf_changed)
+        self._ndb_lookup = None
+        self._ndb_lookup_path = None
+        self._ndb_ident_cache = (None, "")
 
         self._showCDI = not self.isOld()
         self._showGSI = not self.isOld()
@@ -719,6 +876,27 @@ class HSI(QGraphicsView):
             if self.isVisible():
                 self.update()
 
+    def setHdgBugOld(self, old):
+        self._HdgBugOld = old
+        self.update()
+
+    def setHdgBugBad(self, bad):
+        self._HdgBugBad = bad
+        self.update()
+
+    def setHdgBugFail(self, fail):
+        self._HdgBugFail = fail
+        self.update()
+
+    def _hdg_bug_color(self):
+        """The heading bug's colour by HEADBUG quality (HSI-FAIL-001): None on
+        fail (no bug), grey on old or bad, else heading_bug_color."""
+        if self._HdgBugFail:
+            return None
+        if self._HdgBugOld or self._HdgBugBad:
+            return QColor(_DEGRADED_GREY)
+        return QColor(self.heading_bug_color)
+
     def _track_diamond_polygon(self):
         # Small diamond on the rose face near the outer edge, rotated to the GPS
         # ground track (_track). Scene-space like the other markers, so the view
@@ -741,7 +919,9 @@ class HSI(QGraphicsView):
             return False
         if self._TrackOld or self._TrackBad or self._TrackFail:
             return False
-        if self.gsdb is not None and self._gs < self.track_min_speed:
+        if self.gsdb is not None and (
+                self._GsOld or self._GsBad or self._GsFail
+                or self._gs < self.track_min_speed):
             return False
         return True
 
@@ -764,6 +944,18 @@ class HSI(QGraphicsView):
             self._gs = value
             self._update_track()
 
+    def setGsOld(self, old):
+        self._GsOld = old
+        self._update_track()
+
+    def setGsBad(self, bad):
+        self._GsBad = bad
+        self._update_track()
+
+    def setGsFail(self, fail):
+        self._GsFail = fail
+        self._update_track()
+
     def setTrackOld(self, old):
         self._TrackOld = old
         self._update_track()
@@ -775,6 +967,102 @@ class HSI(QGraphicsView):
     def setTrackFail(self, fail):
         self._TrackFail = fail
         self._update_track()
+
+    # Turn-rate trend (ATT1b), after the Garmin G1000/G3X turn rate indicator:
+    # the arc ends where the heading will be in TURN_TREND_SECONDS, so a
+    # standard-rate turn (3 deg/s) reaches the 18-deg mark. Above
+    # TURN_TREND_MAX_DPS the arc stops at that rate's length and gains an
+    # arrowhead: the prediction no longer holds, only "faster than this".
+    TURN_TREND_SECONDS = 6.0
+    STANDARD_RATE_DPS = 3.0
+    TURN_TREND_MAX_DPS = 4.0
+
+    def _turn_trend_shown(self):
+        """The trend (and its rate marks) only with a live ROT. It does not
+        depend on HEAD: the arc hangs off the fixed lubber line, not the card."""
+        if not getattr(self, "turn_rate_enabled", False) or self.rotdb is None:
+            return False
+        return not (self._RotOld or self._RotBad or self._RotFail)
+
+    def _turn_trend_deg(self):
+        """(signed heading change in TURN_TREND_SECONDS, capped?). + = right."""
+        lim = self.TURN_TREND_MAX_DPS * self.TURN_TREND_SECONDS
+        d = float(self._rot) * self.TURN_TREND_SECONDS
+        if abs(d) > lim:
+            return math.copysign(lim, d), True
+        return d, False
+
+    def _turn_trend_marks(self):
+        """Screen-relative degrees of the fixed rate marks: (half, standard)
+        rate each side of the lubber."""
+        std = self.STANDARD_RATE_DPS * self.TURN_TREND_SECONDS
+        return (-std, -std / 2.0, std / 2.0, std)
+
+    def setRot(self, value):
+        if value != self._rot:
+            self._rot = value
+            if self.isVisible() and self._turn_trend_shown():
+                self.update()
+
+    # A ROT quality change repaints at once, whatever the value is doing: a
+    # stale rate sends no value changes (the VSI XXX lesson, AER-5178).
+    def setRotOld(self, old):
+        self._RotOld = old
+        self.update()
+
+    def setRotBad(self, bad):
+        self._RotBad = bad
+        self.update()
+
+    def setRotFail(self, fail):
+        self._RotFail = fail
+        self.update()
+
+    def _turn_trend_rose_radius(self):
+        """Radius of the trend arc on the rose: just outside the ring, under
+        the lubber, so it never crosses the ticks, bug or track diamond."""
+        return self.r + self.fontSize * 0.25
+
+    def _draw_turn_trend_rose(self, c):
+        """Rate marks + trend arc on the full rose, in screen space (0 deg =
+        the lubber, clockwise +)."""
+        col = QColor(getattr(self, "turn_rate_color", "#ff00ff"))
+        rt = self._turn_trend_rose_radius()
+        # Fixed marks: radial ticks OUTSIDE the ring (the compass ticks are all
+        # inside it, so the two scales never mix), white like the lubber; the
+        # standard-rate pair longer than the half-rate pair.
+        c.setPen(QPen(QColor(self.fg_color), max(1.0, self.fontSize * 0.08)))
+        std = self.STANDARD_RATE_DPS * self.TURN_TREND_SECONDS
+        r0 = self.r + self.fontSize * 0.08
+        for m in self._turn_trend_marks():
+            r1 = rt + self.fontSize * (0.4 if abs(m) >= std else 0.15)
+            a = math.radians(m)
+            sa, ca = math.sin(a), math.cos(a)
+            c.drawLine(QLineF(self.cx + r0 * sa, self.cy - r0 * ca,
+                              self.cx + r1 * sa, self.cy - r1 * ca))
+        d, capped = self._turn_trend_deg()
+        if abs(d) < 1e-6:
+            return
+        pen = QPen(col, max(2.0, self.fontSize * 0.2))
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        c.setPen(pen)
+        c.setBrush(Qt.BrushStyle.NoBrush)
+        rect = QRectF(self.cx - rt, self.cy - rt, rt * 2.0, rt * 2.0)
+        # Qt arcs: 1/16 deg, 0 = 3 o'clock, counter-clockwise +. Start at 12
+        # o'clock; a right turn (+d) sweeps clockwise, so the span is -d.
+        c.drawArc(rect, 90 * 16, int(round(-d * 16)))
+        if capped:
+            a = math.radians(d)
+            sgn = 1.0 if d > 0 else -1.0
+            tip = (self.cx + rt * math.sin(a), self.cy - rt * math.cos(a))
+            ux, uy = sgn * math.cos(a), sgn * math.sin(a)   # along the arc
+            px, py = math.sin(a), -math.cos(a)              # radial out
+            s = self.fontSize * 0.4
+            c.setPen(QPen(col, 1.0)); c.setBrush(QBrush(col))
+            c.drawPolygon(QPolygonF([
+                QPointF(tip[0] + ux * s, tip[1] + uy * s),
+                QPointF(tip[0] + px * s * 0.6, tip[1] + py * s * 0.6),
+                QPointF(tip[0] - px * s * 0.6, tip[1] - py * s * 0.6)]))
 
     def _rose_image(self):
         """The static rose (disc, ticks, cardinal/numeral labels) baked
@@ -865,11 +1153,6 @@ class HSI(QGraphicsView):
         return img
 
     def paintEvent(self, event):
-        # Arc orientation (P5b.3) is a parallel paint path; every other
-        # orientation renders the full 360 rose below, byte-for-byte unchanged.
-        if getattr(self, "orientation", "heading_up") == "arc":
-            self._paint_arc(event)
-            return
         # The rose is static art on a rotating card: blit a cached
         # pre-rotated bake instead of having QGraphicsView re-render
         # ~84 items per frame (#94 -- the HSI was ~24% of all GIL time
@@ -890,17 +1173,27 @@ class HSI(QGraphicsView):
         c.translate(self.cx, self.cy)
         c.rotate(-self._heading)
         c.translate(-self.cx, -self.cy)
-        if self.hdg_bug_item is not None:
-            _hbc = QColor(self.heading_bug_color)
+        # Bug and track diamond sit on the card at (value - heading): with no
+        # valid heading the card is frozen and they would point the wrong way
+        # (CERT1e), so they go with the numerals, under the HDG flag.
+        _hbc = self._hdg_bug_color()
+        if self.hdg_bug_item is not None and self._heading_valid() \
+                and _hbc is not None:
             c.setPen(QPen(_hbc))
             c.setBrush(QBrush(_hbc))
             c.drawPolygon(self._hdg_bug_polygon())
-        if self.track_item is not None and self.track_item.isVisible():
+        if self.track_item is not None and self.track_item.isVisible() \
+                and self._heading_valid():
             _tc = QColor(self.track_color)
             c.setPen(QPen(_tc))
             c.setBrush(QBrush(_tc))
             c.drawPolygon(self._track_diamond_polygon())
         c.restore()
+
+        # Turn-rate trend (ATT1b), screen-fixed at the lubber; drawn before the
+        # overlay so the lubber triangle sits on the arc's root.
+        if self._turn_trend_shown():
+            self._draw_turn_trend_rose(c)
 
         # Put the static overlay image on the view
         c.drawImage(self.rect(), self.overlay)
@@ -908,8 +1201,9 @@ class HSI(QGraphicsView):
         # Compass numerals/letters drawn screen-upright at their (count - heading)
         # positions so they stay HORIZONTAL as the card rotates (Bill 2026-08-02),
         # instead of being baked into the rotating rose. Size is configurable via
-        # numeral_scale. Hidden on fail, matching changeFail's label opacity.
-        if not self.isFail():
+        # numeral_scale. Hidden on an invalid heading alone, matching changeFail's
+        # label opacity: a nav fault never takes the numerals (CERT1f).
+        if self._heading_valid():
             nsize = max(10, int(self.fontSize * getattr(self, "numeral_scale", 1.5)))
             nf = QFont(self.font_family)
             nf.setPixelSize(nsize)
@@ -1032,11 +1326,13 @@ class HSI(QGraphicsView):
                 self._source_label_rect = (lx - pad, ly - fm.ascent() - pad,
                                            fm.horizontalAdvance(label) + 2*pad,
                                            fm.height() + 2*pad)
+                self._draw_supplemental_mark(c, lx, ly + fm.descent(),
+                                             fm.horizontalAdvance(label))
 
         # Per-pointer bearing-source labels (P5b.2), mirroring the tappable
         # nav-source annunciation: pointer 1 bottom-left, pointer 2 bottom-right,
-        # cyan like the needles, tapping steps the pointer Off -> sources -> Off
-        # (_cycle_bearing_src; "1 OFF" where no BRG tab carries Off). A
+        # cyan like the needles; a tap steps the BRG state, as the tab does
+        # (_step_bearing_state; "1 OFF" where no BRG tab carries Off). A
         # trailing "X" annunciates an invalid selected source (the pointer's own BRGn old/bad/fail), the
         # §7 under-specified surface (source-selector requirement candidate --
         # routed through instrument_verification, not authored here).
@@ -1045,23 +1341,7 @@ class HSI(QGraphicsView):
             txt, invalid = self._bearing_corner_label(_n)
             if not txt:
                 continue
-            lf = QFont(self.font_family)
-            lf.setPixelSize(int(self.fontSize * 0.85))
-            c.setFont(lf)
-            fm = c.fontMetrics()
-            tw = fm.horizontalAdvance(txt)
-            th = fm.height()
-            _bc = QColor(255, 150, 0) if invalid else self._bearing_color(_n)
-            c.setPen(QPen(_bc))
-            ly = self._bearing_label_baseline(fm)
-            if _n == 1:
-                lx = qRound(self.width() * 0.03)
-            else:
-                lx = qRound(self.width() * 0.97 - tw)
-            c.drawText(lx, ly, txt)
-            pad = int(self.fontSize * 0.5)
-            self._brg_label_rect[_n] = (lx - pad, ly - fm.ascent() - pad,
-                                        tw + 2 * pad, th + 2 * pad)
+            self._draw_bearing_corner_label(c, _n, txt, invalid)
 
         # Warning flags (AC 25-11B: warnings red). A flag positively annunciates
         # an invalid signal, distinct from merely hiding an element -- see
@@ -1134,10 +1414,12 @@ class HSI(QGraphicsView):
         img, pad = baked
         c.drawImage(QPointF(-pad, -pad), img)
 
-    def _draw_readout_box(self, c, ax, ay, anchor, label, value, color):
+    def _draw_readout_box(self, c, ax, ay, anchor, label, value, color,
+                          value_color=None):
         """One boxed readout (small label + degree value) anchored at (ax, ay).
         anchor = 2-char h/v code: h in l/c/r, v in t/m/b. Screen-fixed; a
-        translucent black fill keeps it legible over the map/terrain."""
+        translucent black fill keeps it legible over the map/terrain.
+        value_color defaults to fg_color."""
         bw = self.fontSize * 3.6
         bh = self.fontSize * 2.4
         x = ax if anchor[0] == 'l' else (ax - bw if anchor[0] == 'r' else ax - bw / 2.0)
@@ -1168,7 +1450,7 @@ class HSI(QGraphicsView):
         else:
             vy = y; vh = bh
         f.setPixelSize(max(12, int(self.fontSize * 1.18)))
-        c.setFont(f); c.setPen(QPen(QColor(self.fg_color)))
+        c.setFont(f); c.setPen(QPen(QColor(value_color or self.fg_color)))
         c.drawText(QRectF(x, vy, bw, vh),
                    int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter),
                    value)
@@ -1181,7 +1463,7 @@ class HSI(QGraphicsView):
         vendor-style presets (Bill 2026-08-02)."""
         layout = getattr(self, "readout_layout", "garmin")
         self._edit_rects = {}
-        self._brg_tab_rects = {}
+        self._brg_tab_rect = None
         if layout == "none":
             return
 
@@ -1195,7 +1477,22 @@ class HSI(QGraphicsView):
         crs = _deg(self._crs_display())                            # selected course
         sel = _deg(getattr(self, "_hdgBug", 0.0) or 0.0)          # selected heading (bug)
         white = QColor(self.fg_color)
+        # MAG never shows a frozen heading as live (CERT1e): red XXX on a failed
+        # or expired HEAD (CERT1a's failed look; old as fail, as CERT1b ruled
+        # for the tapes), blank under an amber label on a suspect one.
+        magcol = white
+        magval = None
+        if self._HeadFail or self._HeadOld:
+            hdg, magcol, magval = "XXX", QColor(255, 0, 0), QColor(255, 0, 0)
+        elif self._HeadBad:
+            hdg, magcol = "", QColor(255, 150, 0)
         cyan = QColor(getattr(self, "heading_bug_color", "#00ffff"))
+        # The selected heading reads like its bug (HSI-FAIL-001): dashes on a
+        # failed HEADBUG, grey on an old or bad one.
+        if getattr(self, "_HdgBugFail", False):
+            sel = "---°"
+        elif getattr(self, "_HdgBugOld", False) or getattr(self, "_HdgBugBad", False):
+            cyan = QColor(_DEGRADED_GREY)
         crscol = self._course_pointer_color()
 
         W = self.width(); H = self.height()
@@ -1215,7 +1512,8 @@ class HSI(QGraphicsView):
             self._draw_source_tab(c, px, py, ph)
             self._draw_bearing_tab(c, px + pw, py, ph)
             self._draw_readout_panel(c, px, py, pw, ph, "h",
-                [("HDG", sel, cyan), ("MAG", hdg, white), ("CRS", crs, crscol)])
+                [("HDG", sel, cyan), ("MAG", hdg, magcol, magval),
+                 ("CRS", crs, crscol)])
             # Inside the sectioned panel the focus ring hugs the cell, so it
             # cannot cross into the neighbouring cell or the source tab.
             for field, i in (("hdg", 0), ("crs", 2)):
@@ -1231,7 +1529,8 @@ class HSI(QGraphicsView):
         elif layout == "split":
             # Actual-heading box ABOVE the rose (top gutter, outside), course +
             # selected heading in the bottom corners (Bill 2026-08-02).
-            self._draw_readout_box(c, W / 2.0, m * 0.5, "ct", "MAG", hdg, white)
+            self._draw_readout_box(c, W / 2.0, m * 0.5, "ct", "MAG", hdg, magcol,
+                                   magval)
             cbox = self._draw_readout_box(c, m, H - m, "lb", "CRS", crs, crscol)
             hbox = self._draw_readout_box(c, W - m, H - m, "rb", "HDG", sel, cyan)
             self._set_box_edit_rects(hbox, cbox)
@@ -1278,7 +1577,7 @@ class HSI(QGraphicsView):
         lf = QFont(self.font_family); lf.setPixelSize(max(9, int(self.fontSize * 0.64)))
         lf.setBold(True)
         vf = QFont(self.font_family); vf.setPixelSize(max(12, int(self.fontSize * 1.18)))
-        for i, (label, value, color) in enumerate(segments):
+        for i, (label, value, color, *value_color) in enumerate(segments):
             if orientation == "v":
                 sx, sy, sw, sh = x, y + h * i / n, w, h / n
                 if i > 0:
@@ -1292,15 +1591,42 @@ class HSI(QGraphicsView):
             c.setFont(lf); c.setPen(QPen(QColor(color)))
             c.drawText(QRectF(sx, sy + sh * 0.12, sw, sh * 0.36),
                        int(Qt.AlignmentFlag.AlignCenter), label)
-            c.setFont(vf); c.setPen(QPen(QColor(self.fg_color)))
+            c.setFont(vf)
+            c.setPen(QPen(QColor((value_color and value_color[0]) or self.fg_color)))
             c.drawText(QRectF(sx, sy + sh * 0.40, sw, sh * 0.56),
                        int(Qt.AlignmentFlag.AlignCenter), value)
 
-    #: Every label _source_label() can produce (GPS, VOR/LOC/VLOC x NAV1/NAV2)
-    #: -- the full candidate set the constant tab width is measured against,
-    #: so the tab neither breathes as the source cycles nor special-cases the
-    #: slot digit (pyEfis#148).
-    _SOURCE_TAB_LABELS = ("GPS", "VOR1", "VOR2", "LOC1", "LOC2", "VLOC1", "VLOC2")
+    #: Every label _source_label() can produce (GPS, GPS2, VOR/LOC/VLOC x
+    #: NAV1/NAV2) -- the full candidate set the constant tab width is measured
+    #: against, so the tab neither breathes as the source cycles nor
+    #: special-cases the slot digit (pyEfis#148).
+    _SOURCE_TAB_LABELS = tuple(NAVSRC_GPS_LABELS.values()) + tuple(
+        "%s%d" % (kind, slot) for kind in ("VOR", "LOC", "VLOC")
+        for slot in NAVSRC_NAV_SLOTS.values())
+
+    def _side_tab_metrics(self, c, py, ph):
+        """(top, height, corner radius, width) shared by the two tabs hanging
+        off the top panel, the nav-source tab on the left and the BRG tab on
+        the right (HSIBRG4: the BRG tab is the source tab mirrored), or None
+        when the panel is too short for a tab. Sets the tabs' font on `c`.
+
+        Same corner radius the panel itself uses (_draw_readout_panel keys it
+        to the panel's own height, AER-413), so the tab's outer corners match
+        the panel's and the height is the straight run of the panel's edge.
+        Width is the widest of _SOURCE_TAB_LABELS, so neither tab breathes."""
+        rr = ph * helpers.READOUT_RADIUS_RATIO
+        th = ph - 2.0 * rr
+        if th <= 0:
+            return None
+        tab_r = min(rr, th / 2.0)
+        lf = QFont(self.font_family)
+        lf.setPixelSize(int(self.fontSize))
+        c.setFont(lf)
+        fm = c.fontMetrics()
+        pad = self.fontSize * 0.35
+        tab_w = max(fm.horizontalAdvance(candidate)
+                    for candidate in self._SOURCE_TAB_LABELS) + 2.0 * pad
+        return py + rr, th, tab_r, tab_w
 
     def _draw_source_tab(self, c, px, py, ph):
         """Nav-source annunciation as a coloured tab hanging off the left edge
@@ -1336,22 +1662,10 @@ class HSI(QGraphicsView):
         label = self._source_label()
         if not label:
             return
-        # Same corner radius the panel itself uses (_draw_readout_panel keys it
-        # to the panel's own height, AER-413), so the tab's left corners match
-        # the panel's and `th` is the straight run of the panel's left edge.
-        rr = ph * helpers.READOUT_RADIUS_RATIO
-        th = ph - 2.0 * rr
-        if th <= 0:
+        metrics = self._side_tab_metrics(c, py, ph)
+        if metrics is None:
             return
-        tab_r = min(rr, th / 2.0)
-        lf = QFont(self.font_family)
-        lf.setPixelSize(int(self.fontSize))
-        c.setFont(lf)
-        fm = c.fontMetrics()
-        pad = self.fontSize * 0.35
-        tab_w = max(fm.horizontalAdvance(candidate)
-                    for candidate in self._SOURCE_TAB_LABELS) + 2.0 * pad
-        top = py + rr
+        top, th, tab_r, tab_w = metrics
         right = px
         left = right - tab_w
 
@@ -1377,64 +1691,47 @@ class HSI(QGraphicsView):
         c.drawText(QRectF(left, top, tab_w, th),
                    int(Qt.AlignmentFlag.AlignCenter), label)
         self._source_label_rect = (left, top, tab_w, th)
+        self._draw_supplemental_mark(c, left, py + ph, tab_w)
 
-    #: Every label a BRG tab row can show, for its constant width (as
-    #: _SOURCE_TAB_LABELS): "BRG OFF"/"BRG1 GPS" with one pointer available,
-    #: "BRG1 OFF"/"BRG2 VOR1" per row with both.
-    _BEARING_TAB_LABELS = ("BRG OFF", "BRG1 OFF", "BRG1 VOR1", "BRG1 VOR2",
-                           "BRG2 VOR1", "BRG2 VOR2")
+    #: The BRG tab's states in tap order (HSIBRG4, Bill 2026-11-16): the
+    #: label each shows and the pointers it turns on. _bearing_states() drops
+    #: any state that needs a pointer this layout lacks or that would repeat
+    #: the CDI.
+    _BEARING_STATES = (("NONE", ()), ("BRG 1", (1,)), ("BRG 2", (2,)),
+                       ("BOTH", (1, 2)))
 
-    def _bearing_tab_label(self, n, single):
-        """Text of pointer n's row on the BRG tab: "BRG OFF" / "BRG1 VOR1".
-        With a single row the Off text drops the digit -- there is only one
-        pointer it can mean."""
-        if not self._bearing_selected(n):
-            return "BRG OFF" if single else "BRG%d OFF" % n
-        name = {0: "VOR1", 1: "VOR2", 2: "GPS"}[self._brg_src_index(n)]
-        return "BRG%d %s" % (n, name)
+    def _bearing_tab_label(self):
+        """Text of the BRG tab: the state it shows ("NONE" / "BRG 1" /
+        "BRG 2" / "BOTH")."""
+        on = self._bearing_on_pointers()
+        for label, pointers in self._BEARING_STATES:
+            if pointers == on:
+                return label
+        return "NONE"
 
     def _draw_bearing_tab(self, c, px, py, ph):
-        """Bearing-pointer selector (HSIBRG1): a cyan tab hanging off the RIGHT
-        edge of the HDG | MAG | CRS panel, the mirror of the nav-source tab on
-        its left (_draw_source_tab), `readout_layout: top_panel` only. Drawn
-        only when bearing1_enabled or bearing2_enabled makes a pointer
-        available; one row per available pointer, stacked when both are, each
-        row its own tap target (_brg_tab_rects; a tap steps that pointer Off ->
-        each source not the CDI's -> Off). A row whose needle is on is filled
-        cyan with a darkened label (helpers.darken_to_contrast, as the source
-        tab); an Off row is the readout panel's dark fill with a cyan label, so
-        "a needle is on the rose" reads from the fill as well as the text.
-        `px` is the panel's right edge; the panel border, drawn after this,
-        owns the shared edge. Same fit caveat as the source tab (spec 7.4)."""
-        self._brg_tab_rects = {}
-        rows = [n for n in (1, 2) if self._bearing_selectable(n)]
-        if not rows:
+        """Bearing-pointer selector (HSIBRG1, one button since HSIBRG4): a cyan
+        tab hanging off the RIGHT edge of the HDG | MAG | CRS panel,
+        `readout_layout: top_panel` only. It is the nav-source tab
+        (_draw_source_tab) mirrored about the panel's centre line: same top,
+        height, width, corner radius and font (_side_tab_metrics). Drawn only
+        when bearing1_enabled or bearing2_enabled makes a pointer available.
+        The label is the state; a tap steps NONE -> BRG 1 -> BRG 2 -> BOTH ->
+        NONE, offering only the states that add a needle (_step_bearing_state).
+        With a needle on, the tab is filled cyan with a darkened label
+        (helpers.darken_to_contrast, as the source tab); at NONE it is the
+        readout panel's dark fill with a cyan label and outline, so "a needle
+        is on the rose" reads from the fill as well as the text. `px` is the
+        panel's right edge; the panel border, drawn after this, owns the
+        shared edge. Same fit caveat as the source tab (spec 7.4): the tab is
+        never widened to fit a label."""
+        self._brg_tab_rect = None
+        if not any(self._bearing_selectable(n) for n in (1, 2)):
             return
-        rr = ph * helpers.READOUT_RADIUS_RATIO
-        th = ph - 2.0 * rr
-        if th <= 0:
+        metrics = self._side_tab_metrics(c, py, ph)
+        if metrics is None:
             return
-        tab_r = min(rr, th / 2.0)
-        rh = th / len(rows)
-        lf = QFont(self.font_family)
-        lf.setBold(True)
-        pad = self.fontSize * 0.35
-        # The labels are longer than the source tab's, so the font shrinks to
-        # the room beside the panel (down to 9 px) rather than run off the
-        # widget's right edge.
-        room = self.width() - px - self.fontSize * 0.25 - 2.0 * pad
-        size = max(9, int(min(self.fontSize * 0.8, rh * 0.75)))
-        while True:
-            lf.setPixelSize(size)
-            c.setFont(lf)
-            fm = c.fontMetrics()
-            text_w = max(fm.horizontalAdvance(candidate)
-                         for candidate in self._BEARING_TAB_LABELS)
-            if text_w <= room or size <= 9:
-                break
-            size -= 1
-        tab_w = text_w + 2.0 * pad
-        top = py + rr
+        top, th, tab_r, tab_w = metrics
         left = px
         right = left + tab_w
 
@@ -1461,30 +1758,18 @@ class HSI(QGraphicsView):
         cyan = QColor(self.bearing_color)
         dark = QColor(0, 0, 0)
         dark.setAlphaF(0.55)
-        single = len(rows) == 1
-        c.save()
-        for i, n in enumerate(rows):
-            row = QRectF(left - overlap, top + rh * i, tab_w + overlap, rh)
-            on = self._bearing_selected(n)
-            c.setClipRect(row)
-            c.setClipPath(path, Qt.ClipOperation.IntersectClip)
-            c.setPen(Qt.PenStyle.NoPen)
-            c.setBrush(QBrush(cyan if on else dark))
-            c.drawPath(path)
-            c.setClipping(False)
-            c.setPen(QPen(helpers.darken_to_contrast(cyan) if on else cyan))
-            c.drawText(QRectF(left, top + rh * i, tab_w, rh),
-                       int(Qt.AlignmentFlag.AlignCenter),
-                       self._bearing_tab_label(n, single))
-            self._brg_tab_rects[n] = (left, top + rh * i, tab_w, rh)
-        c.restore()
-        # Outline in cyan so an all-Off tab still reads as a control on the
-        # map, and a hairline between two rows that share a fill.
+        on = bool(self._bearing_on_pointers())
+        c.setPen(Qt.PenStyle.NoPen)
+        c.setBrush(QBrush(cyan if on else dark))
+        c.drawPath(path)
+        c.setPen(QPen(helpers.darken_to_contrast(cyan) if on else cyan))
+        c.drawText(QRectF(left, top, tab_w, th),
+                   int(Qt.AlignmentFlag.AlignCenter), self._bearing_tab_label())
+        self._brg_tab_rect = (left, top, tab_w, th)
+        # Outline in cyan so a NONE tab still reads as a control on the map.
         c.setBrush(Qt.BrushStyle.NoBrush)
         c.setPen(QPen(cyan, max(1.0, self.fontSize * helpers.READOUT_PEN_RATIO)))
         c.drawPath(edge)
-        if not single:
-            c.drawLine(QLineF(left, top + rh, right, top + rh))
 
     def _readout_box_reach(self):
         """How far a free-standing readout box (``_draw_readout_box``) reaches
@@ -1548,16 +1833,26 @@ class HSI(QGraphicsView):
             self.rotate(-diff)
             self.last_update_time = now
 
+    # A HEAD quality change repaints at once: a stale heading sends no value
+    # changes, so waiting for the next one would leave the frozen card drawn
+    # as live (CERT1e).
     def setHeadOld(self,old):
-        self._HeadOld = old
+        if old != self._HeadOld:
+            self._HeadOld = old
+            self.changeFail()
+            self.update()
 
     def setHeadBad(self,bad):
-        self._HeadBad = bad
+        if bad != self._HeadBad:
+            self._HeadBad = bad
+            self.changeFail()
+            self.update()
 
     def setHeadFail(self,fail):
         if fail != self._HeadFail:
             self._HeadFail = fail
             self.changeFail()
+            self.update()
  
     heading = property(getHeading, setHeading)
 
@@ -1567,14 +1862,16 @@ class HSI(QGraphicsView):
             or self._HeadOld   or self._HeadBad\
             or self._CourseOld or self._CourseBad
 
+    # Any input failed. The numerals no longer follow this (CERT1f, Bill
+    # 2026-11-20): they follow HEAD alone, see changeFail.
     def isFail(self):
         return self._GsiFail\
             or self._CdiFail\
-            or self._HeadBad\
+            or not self._heading_valid()\
             or self._CourseBad
 
     def changeFail(self):
-        if self.isFail():
+        if not self._heading_valid():
             for l in self.labels:
                 l.setOpacity(0)
         else:
@@ -1598,16 +1895,17 @@ class HSI(QGraphicsView):
         """Active-source colour for the course pointer and CDI/GSI when
         source_auto_color is on: course_color (magenta) for a GPS source,
         vloc_color (green) for a VOR/LOC source. Returns None when auto-colouring
-        is off or NAVSRC is unavailable, so callers fall back to the static
-        per-element colour."""
+        is off or NAVSRC is unavailable or outside both source tables, so
+        callers fall back to the static per-element colour."""
         if not getattr(self, "source_auto_color", False):
             return None
-        if self._navsrc is None:
-            return None
-        # NAVSRC 2 = GPS (magenta); 0/1 = NAV1/NAV2 (green).
-        if int(round(self._navsrc)) == 2:
+        src = self._navsrc_index()
+        # NAVSRC 2/3 = GPS/GPS2 (magenta); 0/1 = NAV1/NAV2 (green).
+        if src in NAVSRC_GPS_LABELS:
             return QColor(self.course_color)
-        return QColor(self.vloc_color)
+        if src in NAVSRC_NAV_SLOTS:
+            return QColor(self.vloc_color)
+        return None
 
     def _course_pointer_color(self):
         return self._source_color() or QColor(self.course_color)
@@ -1616,7 +1914,7 @@ class HSI(QGraphicsView):
         if value != self._navsrc:
             self._navsrc = value
             # A bearing pointer on the CDI's new source would repeat it.
-            self._drop_bearings_on_cdi_source()
+            self._drop_unavailable_bearings()
             # The CRS readout edits a per-source key (NAV1CRS / NAV2CRS), and
             # none at all on GPS: a source change ends a CRS edit rather than
             # leaving the knob on a key the readout no longer shows.
@@ -1630,9 +1928,36 @@ class HSI(QGraphicsView):
             if self.isVisible():
                 self.update()
 
+    def setFplstate(self, value):
+        if value != self._fplstate:
+            self._fplstate = value
+            self._end_obs_edit_if_gone()
+            if self.isVisible():
+                self.update()
+
+    def setGpssrc(self, value):
+        if value != self._gpssrc:
+            self._gpssrc = value
+            self._end_obs_edit_if_gone()
+            if self.isVisible():
+                self.update()
+
+    def _end_obs_edit_if_gone(self):
+        # OBS ended (OBS OFF, an ACT/DTO, the source moved to the external
+        # navigator): the knob has no OBS course to set, so the edit ends
+        # rather than turning a readout that no longer answers it.
+        if self._edit_field == "crs" and self._obs_edit and not self._gps_obs():
+            self._release_edit_focus()
+
     def setNavtype(self, value):
         if value != self._navtype:
             self._navtype = value
+            if self.isVisible():
+                self.update()
+
+    def setNavsupp(self, value):
+        if value != self._navsupp:
+            self._navsupp = value
             if self.isVisible():
                 self.update()
 
@@ -1665,9 +1990,15 @@ class HSI(QGraphicsView):
 
     # Failure flags (Bill, 2026-11-08): the HSI never tells the pilot about a
     # failure only by taking a symbol away. Each flag covers every reason its
-    # symbols are removed, on the rose and the arc alike.
+    # symbols are removed.
+    def _heading_valid(self):
+        # Old counts as failed (CERT1e, after CERT1b for the tapes): a heading
+        # source that stopped while fix-gateway runs leaves HEAD old, not
+        # failed, and the frozen card must not read as live.
+        return not (self._HeadOld or self._HeadBad or self._HeadFail)
+
     def _hdg_flag_shown(self):
-        return self._HeadFail or self._HeadBad
+        return not self._heading_valid()
 
     def _nav_flag_shown(self):
         # Every reason _cdi_shown() drops the bar: CDI stale, invalid or failed,
@@ -1720,9 +2051,15 @@ class HSI(QGraphicsView):
     def _setBrgSrc(self, n, value):
         if value != self._brgSrc[n]:
             self._brgSrc[n] = value
-            self._drop_bearings_on_cdi_source()
+            self._drop_unavailable_bearings()
             if self.isVisible():
                 self.update()
+
+    def _adf_changed(self, *_args):
+        """ADF1FREQ or ADF1MODE moved (value or flag): repaint an ADF
+        pointer's readout."""
+        if self.isVisible():
+            self.update()
 
     def _bearing_angle_deg(self, n):
         """On-screen needle angle for pointer n on the heading-up card:
@@ -1738,44 +2075,93 @@ class HSI(QGraphicsView):
         return QColor(self.bearing_color)
 
     def _brg_src_index(self, n):
-        """Pointer n's BRGnSRC as 0/1/2 (VOR1/VOR2/GPS), or None if unknown."""
+        """Pointer n's BRGnSRC as 0..3 (VOR1/VOR2/GPS/GPS2), or None if
+        unknown."""
         src = self._brgSrc[n]
         if src is None:
             return None
         s = int(round(src))
-        return s if s in (0, 1, 2) else None
+        return s if s in BRGSRC_LABELS else None
 
     def _cdi_src_index(self):
         """NAVSRC as the matching BRGnSRC index: NAV1 = VOR1 (0), NAV2 = VOR2
-        (1), GPS = GPS (2) -- the two selectors share their numbering."""
-        if self._navsrc is None:
-            return None
-        s = int(round(self._navsrc))
-        return s if s in (0, 1, 2) else None
+        (1), GPS = GPS (2), GPS2 = GPS2 (3) -- the two selectors share their
+        numbering for the sources NAVSRC can name. BRGnSRC's ADF (4) has no
+        NAVSRC twin, so it is never returned."""
+        s = self._navsrc_index()
+        return s if s in NAVSRC_NAV_SLOTS or s in NAVSRC_GPS_LABELS else None
+
+    #: Each pointer's one source as its BRGnSRC value (HSIBRG4, Bill
+    #: 2026-11-16), by the bearing#_source installation option (ADF2, Bill
+    #: 2026-11-27): pointer 1 pairs with NAV1 (VOR1) or the ADF, pointer 2
+    #: with NAV2 (VOR2) or the ADF. GPS is never a bearing source on this
+    #: display; it shows as the CDI when the source tab selects it.
+    _BEARING_SOURCE_OPTIONS = {1: {"vor1": 0, "adf1": BRGSRC_ADF},
+                               2: {"vor2": 1, "adf1": BRGSRC_ADF}}
+    _BEARING_SOURCE = {1: 0, 2: 1}
+
+    def _bearing_source(self, n):
+        """Pointer n's fixed source as a BRGnSRC value: its bearing#_source
+        option, or the VOR of its own NAV (the default) when the option is
+        unset or not one this pointer takes."""
+        opt = str(getattr(self, "bearing%d_source" % n, "") or "").strip().lower()
+        return self._BEARING_SOURCE_OPTIONS[n].get(opt, self._BEARING_SOURCE[n])
+
+    def _bearing_is_adf(self, n):
+        return self._bearing_source(n) == BRGSRC_ADF
+
+    def _bearing_adf_no_bearing(self, n):
+        """Pointer n is an ADF in ANT or OFF, the pilot's selections that
+        measure no bearing: a readout, never a needle."""
+        return self._bearing_is_adf(n) \
+            and self._adf_mode() in (ADFMODE_ANT, ADFMODE_OFF)
 
     def _bearing_selectable(self, n):
         """Pointer n can be stepped on at run time: the layout enables it and
-        its BRGnSRC key exists to carry the chosen source."""
+        its BRGnSRC key exists to carry the source."""
         return bool(getattr(self, "bearing%d_enabled" % n, False)) \
             and self.brgsrcdb[n] is not None
 
-    def _bearing_selected(self, n):
-        """The pilot has pointer n on, on a source other than the CDI's. A
-        pointer on the CDI's own source is never drawn: it would repeat the
-        course pointer (Bill, 2026-11-12, HSIBRG1)."""
-        if not self._bearing_selectable(n) or not self._brgOn[n]:
+    def _bearing_offered(self, n):
+        """Pointer n can be turned on now: selectable, and its fixed source is
+        not the CDI's. A pointer on the CDI's own source would repeat the
+        course pointer (Bill, 2026-11-12, HSIBRG1). An ADF pointer never
+        repeats it: an ADF never drives the CDI."""
+        if not self._bearing_selectable(n):
             return False
-        s = self._brg_src_index(n)
-        return s is not None and s != self._cdi_src_index()
+        src = self._bearing_source(n)
+        return src == BRGSRC_ADF or src != self._cdi_src_index()
 
-    def _drop_bearings_on_cdi_source(self):
-        """Turn Off any pointer whose source has become the CDI's (a NAVSRC
-        change, or BRGnSRC written elsewhere). Off rather than merely hidden,
-        so the BRG tab never reads OFF over a needle that comes back later."""
-        cdi = self._cdi_src_index()
+    def _bearing_selected(self, n):
+        """The pilot has pointer n on, BRGnSRC holds its fixed source, and
+        that source is not the CDI's. Any other BRGnSRC (GPS, or the other
+        VOR, written by another display or the gateway) leaves this pointer
+        Off here (HSIBRG4)."""
+        if not self._bearing_offered(n) or not self._brgOn[n]:
+            return False
+        return self._brg_src_index(n) == self._bearing_source(n)
+
+    def _bearing_on_pointers(self):
+        """The pointers whose needles are on, as a tuple: (), (1,), (2,) or
+        (1, 2) -- the key into _BEARING_STATES."""
+        return tuple(n for n in (1, 2) if self._bearing_selected(n))
+
+    def _bearing_states(self):
+        """The BRG states a tap steps through, in order (HSIBRG4): every
+        state of _BEARING_STATES whose pointers can all be on now. CDI on GPS:
+        all four; CDI on NAV1: NONE, BRG 2; CDI on NAV2: NONE, BRG 1; one
+        pointer in the layout: NONE and that one."""
+        return [st for st in self._BEARING_STATES
+                if all(self._bearing_offered(n) for n in st[1])]
+
+    def _drop_unavailable_bearings(self):
+        """Turn Off any pointer that can no longer be drawn: its source became
+        the CDI's (a NAVSRC change), or BRGnSRC was set elsewhere to anything
+        but its fixed source (GPS included). Off rather than merely hidden,
+        so the BRG tab never reads NONE over a needle that comes back later;
+        from BOTH the other pointer stays on."""
         for _n in (1, 2):
-            if self._brgOn[_n] and cdi is not None \
-                    and self._brg_src_index(_n) == cdi:
+            if self._brgOn[_n] and not self._bearing_selected(_n):
                 self._brgOn[_n] = False
 
     def _bearing_visible(self, n):
@@ -1787,9 +2173,14 @@ class HSI(QGraphicsView):
             return False
         if self.brgdb[n] is None:
             return False
-        if self._HeadFail or self._HeadBad:
+        if not self._heading_valid():
             return False
         if self._brgOld[n] or self._brgBad[n] or self._brgFail[n]:
+            return False
+        # An ADF in ANT or OFF measures no bearing (roadmap 9.1): no needle,
+        # whatever ADF1BRG's flags say.
+        if self._bearing_is_adf(n) and self._adf_mode() in (ADFMODE_OFF,
+                                                             ADFMODE_ANT):
             return False
         return True
 
@@ -1823,28 +2214,110 @@ class HSI(QGraphicsView):
         c.drawPolygon(QPolygonF([_p(0.0, -ho), _p(arr * 0.55, -ho + arr),
                                  _p(-arr * 0.55, -ho + arr)]))
 
+    def _adf_mode(self):
+        """ADF1MODE as an int (0 OFF, 1 ANT, 2 ADF, 3 BFO), or None when the
+        key is absent or failed: then the pointer follows ADF1BRG's flags
+        alone."""
+        it = self.adfmodedb
+        if it is None or it.fail:
+            return None
+        try:
+            return int(round(it.value))
+        except (TypeError, ValueError):
+            return None
+
+    def _adf_freq_khz(self):
+        """ADF1FREQ in kHz, or None when absent, bad or failed."""
+        it = self.adffreqdb
+        if it is None or it.bad or it.fail:
+            return None
+        try:
+            return float(it.value)
+        except (TypeError, ValueError):
+            return None
+
+    def _adf_freq_text(self):
+        """The tuned frequency as the pilot reads it: "352", "1592.5", or
+        "---" when it is not known. The pilot identifies the station aurally
+        on it, so it stays up whenever an ADF pointer's readout does."""
+        f = self._adf_freq_khz()
+        if f is None:
+            return "---"
+        f = round(f * 2.0) / 2.0          # the 0.5 kHz tuning step
+        return "%d" % f if f == int(f) else "%.1f" % f
+
+    def _bearing_ident(self, n):
+        """The ident of the NDB an ADF pointer is tuned to, LOOKED UP from the
+        navaids pack (the nearest NDB on ADF1FREQ within 75 NM), or "". Never
+        decoded from the signal: the readout draws it in a lighter style with
+        no verified mark (ADF decision 3, Bill 2026-11-27). Cached per
+        frequency and ~1 NM of position, so a paint does no pack work."""
+        if not self._bearing_is_adf(n) or not self._bearing_selected(n):
+            return ""
+        # A receiver that is off has no station to name (Bill, 2026-12-01).
+        if self._adf_mode() == ADFMODE_OFF:
+            return ""
+        f = self._adf_freq_khz()
+        lat = self._position_value(self._latdb)
+        lon = self._position_value(self._londb)
+        path = str(getattr(self, "navaid_db_path", "") or "")
+        if f is None or lat is None or lon is None or not path:
+            return ""
+        key = (path, f, round(lat, 2), round(lon, 2))
+        if self._ndb_ident_cache[0] == key:
+            return self._ndb_ident_cache[1]
+        # The lookup reads SQLite, so it is not core: resolved by name, and
+        # only here, where a panel has configured a pack.
+        if self._ndb_lookup is None or self._ndb_lookup_path != path:
+            self._ndb_lookup = instrument_table.lookup("ndb_ident")(path)
+            self._ndb_lookup_path = path
+        ident = self._ndb_lookup.ident(f, lat, lon)
+        self._ndb_ident_cache = (key, ident)
+        return ident
+
+    @staticmethod
+    def _position_value(item):
+        if item is None or item.old or item.bad or item.fail:
+            return None
+        try:
+            return float(item.value)
+        except (TypeError, ValueError):
+            return None
+
     def _bearing_src_label(self, n):
         """Bearing-source annunciation text for pointer n: "1 GPS" / "2 VOR1"
         etc. The leading digit ties the label to its needle (single/double bar).
-        Empty when the source is unknown."""
+        An ADF carries its tuned frequency, "2 ADF 352", and "2 ANT 352" in
+        ANT mode, which has no needle. An ADF switched OFF reads "2 ADF OFF":
+        no frequency, since the receiver is not tuned to anything it reports
+        (Bill, 2026-12-01). Empty when the source is unknown."""
         src = self._brgSrc[n]
         if src is None:
             return ""
-        name = {0: "VOR1", 1: "VOR2", 2: "GPS"}.get(int(round(src)), "")
+        s = int(round(src))
+        name = BRGSRC_LABELS.get(s, "")
         if not name:
             return ""
+        if s == BRGSRC_ADF:
+            if self._adf_mode() == ADFMODE_OFF:
+                return "%d %s OFF" % (n, name)
+            if self._adf_mode() == ADFMODE_ANT:
+                name = "ANT"
+            return "%d %s %s" % (n, name, self._adf_freq_text())
         return "%d %s" % (n, name)
 
     def _bearing_corner_label(self, n):
         """(text, invalid) for pointer n's bottom-corner label, or ("", False)
-        when none is drawn. A pointer that is on carries its source ("1 GPS"),
-        with a trailing "X" when its BRGn is invalid. An Off pointer shows
-        "1 OFF" as the tap target only where there is no BRG tab; under
-        `top_panel` the tab carries Off and the corner stays clear."""
-        if not self._bearing_selectable(n):
-            return "", False
+        when none is drawn. A pointer that is on carries its source ("1 VOR1",
+        "2 ADF 352"), with a trailing "X" when its BRGn is invalid. ANT and
+        OFF are the pilot's choice, not a failure: "2 ANT 352" and "2 ADF
+        OFF", no X and no needle (Bill, 2026-12-01: OFF in amber with an X
+        read as the no-station fault). An Off pointer that can be turned on shows "1 OFF"
+        as a tap target only where there is no BRG tab; under `top_panel` the
+        tab carries the state and the corner stays clear."""
         if not self._bearing_selected(n):
-            if getattr(self, "readout_layout", "top_panel") == "top_panel":
+            if not self._bearing_offered(n) \
+                    or getattr(self, "readout_layout", "top_panel") == "top_panel":
                 return "", False
             return "%d OFF" % n, False
         txt = self._bearing_src_label(n)
@@ -1852,345 +2325,46 @@ class HSI(QGraphicsView):
             return "", False
         invalid = (self.brgdb[n] is None or self._brgOld[n]
                    or self._brgBad[n] or self._brgFail[n])
+        if self._bearing_is_adf(n):
+            if self._bearing_adf_no_bearing(n):
+                invalid = False
         return (txt + " X" if invalid else txt), invalid
 
-    def _bearing_cycle(self):
-        """Pointer sources a tap steps through, in order: VOR1, VOR2, GPS,
-        less the CDI's own (it would repeat the course pointer)."""
-        cdi = self._cdi_src_index()
-        return [s for s in (0, 1, 2) if s != cdi]
+    #: Opacity of the looked-up NDB ident beside an ADF readout: dimmer than
+    #: the readout, so it never reads as part of what the receiver reports,
+    #: but readable at a glance. 150 drew a dark teal that was the hardest
+    #: thing on the HSI to read (Bill, 2026-12-01); 205 is a mid cyan.
+    _IDENT_ALPHA = 205
 
-    # -- Arc orientation mode (P5b.3) --------------------------------------
-    # The forward heading sector (+/- ARC_HALF_DEG, so 120 deg total) is spread
-    # LINEARLY across the widget width at an expanded angular scale, bowed down
-    # at the edges so it reads as a compass arc. Every heading-referenced element
-    # (ticks, numerals, heading bug, track diamond, bearing needles, course/CDI)
-    # is placed through _arc_band_point / _arc_in_sector so they all share the one
-    # scale. This is a SEPARATE paint path -- it never touches the rose bake or
-    # the view rotation, so the north_up/heading_up/track_up rose is unchanged.
-    #
-    # DECISION (pyEfis#133, 2026-08-23): this widget is an HSI, and its arc
-    # mode's CDI stays COURSE-BOUND -- the deviation bar and dots are drawn at
-    # ownship, perpendicular to the course line, so the whole CDI rotates with
-    # the course pointer as heading/course change. That is _draw_arc_course's
-    # behaviour today and it is staying. Precedent: Garmin G1000/G3X Touch PFD
-    # HSI, both of which keep the CDI bound to the course arrow in ARC mode.
-    #
-    # This was flagged because it borrows the arc idiom from transport-category
-    # Navigation Displays (Boeing 737 ND, Airbus ND), which instead show a
-    # SCREEN-FIXED deviation scale at the display edge -- confirmed against
-    # authoritative 737 avionics material (see #133). That is a genuinely
-    # different idiom, not a variant of this one, so it does not belong here:
-    # it is scoped to a separate Navigation Display mode on the moving-map
-    # instrument (pyEfis#134), which this HSI widget does not implement and
-    # must not grow toward. If a screen-fixed deviation scale is ever wanted
-    # on THIS widget, that is a reopening of #133, not a tweak to arc mode.
-    ARC_HALF_DEG = 60.0
-
-    @staticmethod
-    def _rel_angle(a, b):
-        """Shortest signed (a - b) in (-180, 180]."""
-        d = (a - b) % 360.0
-        if d > 180.0:
-            d -= 360.0
-        return d
-
-    def _arc_params(self):
-        """Arc screen geometry, cached by (w, h, fontSize):
-        (cx, top_y, own_y, half_w, sag). The forward +/-ARC_HALF_DEG sector maps
-        linearly onto x in [cx-half_w, cx+half_w] (so the scale is half_w /
-        ARC_HALF_DEG px per heading degree -- larger than the full rose's
-        r*pi/180, the expansion), and the band bows down by sag*frac^2."""
-        w = self.width()
-        h = self.height()
-        key = (w, h, float(self.fontSize))
-        cached = getattr(self, "_arc_cache", None)
-        if cached is not None and cached[0] == key:
-            return cached[1]
-        cx = w / 2.0
-        half_w = 0.94 * cx
-        top_y = self.fontSize * 1.7          # band y at the lubber (rel=0)
-        # Clear the top-panel/split integral readouts: resizeEvent set a top
-        # gutter for those layouts, so drop the band below it.
-        g = getattr(self, "_gutter", 0.0) or 0.0
-        if g > 0.0:
-            top_y = g + self.fontSize * 0.9
-        sag = min(h * 0.16, half_w * 0.34)   # downward bow at the sector edges
-        own_y = h * 0.82                      # ownship near lower centre
-        params = (cx, top_y, own_y, half_w, sag)
-        self._arc_cache = (key, params)
-        return params
-
-    def _arc_scale(self):
-        """The arc angular-scale factor: screen px per heading degree along the
-        band. This is the 'new scale factor' arc mode adds; it exceeds the full
-        rose's edge scale (r * pi/180) so the forward sector reads expanded."""
-        cx, top_y, own_y, half_w, sag = self._arc_params()
-        return half_w / self.ARC_HALF_DEG
-
-    def _arc_in_sector(self, bearing):
-        """True when `bearing` falls inside the shown forward sector."""
-        return abs(self._rel_angle(bearing, self._heading)) <= self.ARC_HALF_DEG + 1e-9
-
-    def _arc_band_point(self, bearing):
-        """Screen (x, y) on the compass band for a world `bearing` at the current
-        heading. rel=0 (straight ahead) sits at the top lubber (cx, top_y);
-        +rel goes right, -rel left, linearly; y bows down by sag*frac^2."""
-        cx, top_y, own_y, half_w, sag = self._arc_params()
-        frac = self._rel_angle(bearing, self._heading) / self.ARC_HALF_DEG
-        return cx + frac * half_w, top_y + sag * frac * frac
-
-    def _paint_arc(self, event):
-        """Expanded forward-arc HSI. A decluttered forward-sector compass, drawn
-        directly in viewport space (no rose bake, no view rotation)."""
-        c = QPainter(self.viewport())
-        c.setRenderHint(QPainter.RenderHint.Antialiasing)
-        c.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        cx, top_y, own_y, half_w, sag = self._arc_params()
-        fg = QColor(self.fg_color)
-        fail = self.isFail()
-
-        # 1. Compass band ticks (every 5 deg in-sector), weight/length hierarchy
-        # matching the rose; each tick fans slightly toward ownship.
-        base = int(round(self._heading))
-        span = int(self.ARC_HALF_DEG) + 5
-        for d in range(base - span, base + span + 1, 5):
-            cnt = d % 360
-            if not self._arc_in_sector(cnt):
-                continue
-            if cnt % 90 == 0:
-                tlen = self.tickSize * 1.25; tw = self.fontSize * 0.055
-            elif cnt % 30 == 0:
-                tlen = self.tickSize * 1.15; tw = self.fontSize * 0.045
-            elif cnt % 10 == 0:
-                tlen = self.tickSize; tw = self.fontSize * 0.03
-            else:
-                tlen = self.tickSize * 0.5; tw = self.fontSize * 0.018
-            bx, by = self._arc_band_point(cnt)
-            dx = cx - bx; dy = own_y - by
-            dl = math.hypot(dx, dy) or 1.0
-            ix = bx + dx / dl * tlen
-            iy = by + dy / dl * tlen
-            c.setPen(QPen(fg, max(1.0, tw)))
-            c.drawLine(QLineF(bx, by, ix, iy))
-
-        # 2. Numerals (screen-upright) at 30-deg, cardinal letters at 90-deg,
-        # just inside the band. Hidden on fail (matches the rose label opacity).
-        if not fail:
-            nsize = max(10, int(self.fontSize * getattr(self, "numeral_scale", 1.5)))
-            nf = QFont(self.font_family); nf.setPixelSize(nsize)
-            c.setFont(nf); c.setPen(QPen(fg))
-            _bw = nsize * 3.0; _bh = nsize * 1.6
-            for d in range(base - span, base + span + 1, 5):
-                cnt = d % 360
-                if cnt % 30 != 0 or not self._arc_in_sector(cnt):
-                    continue
-                txt = self.cardinal[cnt // 90] if cnt % 90 == 0 else str(cnt // 10)
-                bx, by = self._arc_band_point(cnt)
-                dx = cx - bx; dy = own_y - by
-                dl = math.hypot(dx, dy) or 1.0
-                lx = bx + dx / dl * (self.tickSize * 1.4 + nsize * 0.7)
-                ly = by + dy / dl * (self.tickSize * 1.4 + nsize * 0.7)
-                c.drawText(QRectF(lx - _bw / 2, ly - _bh / 2, _bw, _bh),
-                           int(Qt.AlignmentFlag.AlignCenter), txt)
-
-        # 3. Top lubber triangle at (cx, top_y), pointing UP at the band.
-        _lub = self.fontSize * 0.7
-        lubber = QPolygonF([
-            QPointF(cx - _lub * 0.55, top_y - _lub),
-            QPointF(cx + _lub * 0.55, top_y - _lub),
-            QPointF(cx, top_y + _lub * 0.35),
-        ])
-        c.setPen(QPen(fg, max(1, int(self.fontSize * 0.05))))
-        c.setBrush(QBrush(fg))
-        c.drawPolygon(lubber)
-
-        # 4. Bearing needles (P5b.2) + course/CDI, drawn from ownship toward the
-        # band. Bearing needles first so the deviation bar is never overridden.
-        for _n in (1, 2):
-            if self._bearing_visible(_n):
-                self._draw_arc_bearing_needle(c, _n, cx, own_y)
-
-        self._showCDI = self._cdi_shown()
-        self._showGSI = self._gs_expected() and not self._gs_flag_shown()
-        if self.cdi_enabled or self.gsi_enabled:
-            self._draw_arc_course(c, cx, own_y)
-
-        # 5. Heading bug + track diamond as band markers (in-sector only).
-        if getattr(self, "heading_bug_enabled", False) and not (self._HeadFail or self._HeadBad):
-            if self._arc_in_sector(self._hdgBug):
-                self._draw_arc_band_marker(c, self._hdgBug,
-                                           QColor(self.heading_bug_color), "bug")
-        if self._track_visible() and self._arc_in_sector(self._track):
-            self._draw_arc_band_marker(c, self._track, QColor(self.track_color), "diamond")
-
-        # 6. Ownship symbol at (cx, own_y), pointing up.
-        _sym = getattr(self, "center_symbol", "aircraft")
-        if _sym != "none":
-            s = min(half_w, own_y - top_y) * 0.10
-            ac_pen = QPen(fg, max(1.5, self.fontSize * 0.05))
-            ac_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            ac_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-            c.setPen(ac_pen); c.setBrush(QColor(Qt.GlobalColor.transparent))
-            c.drawLine(QLineF(cx, own_y - s, cx, own_y + s))
-            c.drawLine(QLineF(cx - s, own_y, cx + s, own_y))
-            c.drawLine(QLineF(cx - s * 0.4, own_y + s * 0.7, cx + s * 0.4, own_y + s * 0.7))
-
-        # 7. Nav-source + bearing-source labels (same annunciations + tap targets
-        # as the rose path), then the integral readouts.
-        self._draw_arc_source_labels(c)
-        self._draw_readouts(c)
-
-        # 8. Warning flags (same rules as the rose path).
-        self._showHdgFlag = self._hdg_flag_shown()
-        if self._showHdgFlag:
-            self._draw_flag(c, "HDG", cx, top_y)
-        self._showNavFlag = self._nav_flag_shown()
-        if self._showNavFlag:
-            self._draw_flag(c, "NAV", cx, own_y - self.fontSize * 2.0)
-        self._showGsFlag = self._gs_flag_shown()
-        if self._showGsFlag:
-            self._draw_flag(c, "GS", self.width() - self.fontSize * 1.5, own_y)
-
-    def _draw_arc_bearing_needle(self, c, n, ox, oy):
-        """Arc bearing needle: a line from ownship (ox, oy) to the band point of
-        BRGn with an arrowhead at the band; hidden when out of the forward
-        sector (forward clip). Single bar for pointer 1, double for pointer 2."""
-        if not self._arc_in_sector(self._brg[n]):
-            return
-        color = self._bearing_color(n)
-        bx, by = self._arc_band_point(self._brg[n])
-        dx = bx - ox; dy = by - oy
-        dl = math.hypot(dx, dy) or 1.0
-        ux, uy = dx / dl, dy / dl
-        px, py = -uy, ux                       # unit perpendicular
-        w = max(2, int(getattr(self, "needle_width", 3)))
-        pen = QPen(color, w); pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        c.setPen(pen); c.setBrush(QBrush(color))
-        gap = min(dl * 0.28, self.tickSize * 2.0)   # centre gap past the ownship
-        arr = self.tickSize
-        offs = [0.0] if n == 1 else [-arr * 0.35, arr * 0.35]
-        for off in offs:
-            sx = ox + px * off; sy = oy + py * off
-            c.drawLine(QLineF(sx + ux * gap, sy + uy * gap,
-                              bx - ux * arr, by - uy * arr))
-        tip = QPointF(bx, by)
-        l = QPointF(bx - ux * arr + px * arr * 0.55, by - uy * arr + py * arr * 0.55)
-        r = QPointF(bx - ux * arr - px * arr * 0.55, by - uy * arr - py * arr * 0.55)
-        c.drawPolygon(QPolygonF([tip, l, r]))
-
-    def _draw_arc_course(self, c, ox, oy):
-        """Arc course pointer + lateral CDI: the pointer runs from ownship toward
-        the COURSE band point (when in sector); the deviation dots and CDI bar sit
-        at ownship, perpendicular to the course line, so the CDI angle tracks the
-        arc scale. GS is the screen-fixed right-side scale, shared with the rose.
-        Course-bound by decision, not by default -- see pyEfis#133; a
-        screen-fixed lateral scale is the Navigation Display idiom and belongs
-        on the moving-map ND mode (pyEfis#134), not here."""
-        if self.cdi_enabled and self._course_valid() \
-                and self._arc_in_sector(self._courseSelect):
-            bx, by = self._arc_band_point(self._courseSelect)
-            dx = bx - ox; dy = by - oy
-            dl = math.hypot(dx, dy) or 1.0
-            ux, uy = dx / dl, dy / dl
-            px, py = -uy, ux
-            bar = min(self._arc_params()[3], oy - self._arc_params()[1]) * 0.22
-            # deviation dots
-            c.setPen(QPen(QColor(self.fg_color))); c.setBrush(QBrush(QColor(self.fg_color)))
-            dotr = max(1.5, self.tickSize * 0.16)
-            for dev in (-1.0, -2.0/3.0, -1.0/3.0, 1.0/3.0, 2.0/3.0, 1.0):
-                c.drawEllipse(QPointF(ox + px * dev * bar, oy + py * dev * bar), dotr, dotr)
-            cpc = self._course_pointer_color()
-            cw = max(2, int(getattr(self, "needle_width", 3)))
-            c.setPen(QPen(cpc, cw)); c.setBrush(QBrush(cpc))
-            arr = self.tickSize
-            c.drawLine(QLineF(ox + ux * bar, oy + uy * bar, bx - ux * arr, by - uy * arr))
-            tip = QPointF(bx, by)
-            l = QPointF(bx - ux * arr + px * arr * 0.55, by - uy * arr + py * arr * 0.55)
-            r = QPointF(bx - ux * arr - px * arr * 0.55, by - uy * arr - py * arr * 0.55)
-            c.drawPolygon(QPolygonF([tip, l, r]))
-            if self._showCDI:
-                off = self._courseDeviation * bar
-                c.drawLine(QLineF(ox + px * off - ux * bar, oy + py * off - uy * bar,
-                                  ox + px * off + ux * bar, oy + py * off + uy * bar))
-        if self.gsi_enabled and (self._gsv is None or self._gsv >= 0.5):
-            gx = self.width() - self.fontSize * 1.5
-            gy0 = self._arc_params()[2]                 # own_y
-            grange = min(self.width(), self.height()) * 0.16
-            c.setPen(QPen(QColor(self.fg_color))); c.setBrush(QBrush(QColor(self.fg_color)))
-            gdot = max(1.5, self.tickSize * 0.16)
-            c.drawLine(QLineF(gx - self.tickSize * 0.55, gy0, gx + self.tickSize * 0.55, gy0))
-            for dev in (-1.0, -0.5, 0.5, 1.0):
-                c.drawEllipse(QPointF(gx, gy0 - dev * grange), gdot, gdot)
-            if self._showGSI:
-                gsc = self._source_color() or QColor(self.needle_color)
-                c.setPen(QPen(gsc)); c.setBrush(QBrush(gsc))
-                gy = gy0 - self._glideSlopeIndicator * grange
-                ds = self.tickSize * 0.6
-                c.drawPolygon(QPolygonF([QPointF(gx, gy - ds), QPointF(gx + ds, gy),
-                                         QPointF(gx, gy + ds), QPointF(gx - ds, gy)]))
-
-    def _draw_arc_band_marker(self, c, bearing, color, shape):
-        """A small marker (heading 'bug' or track 'diamond') on the arc band at
-        `bearing`."""
-        bx, by = self._arc_band_point(bearing)
-        s = self.tickSize * 0.55
-        c.setPen(QPen(color)); c.setBrush(QBrush(color))
-        if shape == "diamond":
-            c.drawPolygon(QPolygonF([QPointF(bx, by - s), QPointF(bx + s, by),
-                                     QPointF(bx, by + s), QPointF(bx - s, by)]))
-        else:                                            # heading bug (notched)
-            w = s * 1.1; h = s * 1.6
-            c.drawPolygon(QPolygonF([
-                QPointF(bx - w, by + h), QPointF(bx - w, by),
-                QPointF(bx - w * 0.35, by), QPointF(bx - w * 0.35, by + h * 0.5),
-                QPointF(bx + w * 0.35, by + h * 0.5), QPointF(bx + w * 0.35, by),
-                QPointF(bx + w, by), QPointF(bx + w, by + h)]))
-
-    def _draw_arc_source_labels(self, c):
-        """Nav-source annunciation (top-left, unless `readout_layout: top_panel`
-        draws it as a tab via _draw_source_tab -- pyEfis#140) + per-pointer
-        bearing-source labels (bottom corners), with the same tap targets as
-        the rose path."""
-        self._source_label_rect = None
-        if getattr(self, "readout_layout", "top_panel") != "top_panel" \
-                and getattr(self, "source_label_enabled", True):
-            label = self._source_label()
-            if label:
-                c.setPen(QPen(self._source_color() or QColor(self.course_color)))
-                lf = QFont(self.font_family); lf.setPixelSize(int(self.fontSize))
-                c.setFont(lf); fm = c.fontMetrics()
-                lx = qRound(self.width() * 0.03); ly = self._source_label_baseline(fm)
-                c.drawText(lx, ly, label)
-                pad = int(self.fontSize * 0.5)
-                self._source_label_rect = (lx - pad, ly - fm.ascent() - pad,
-                                           fm.horizontalAdvance(label) + 2 * pad,
-                                           fm.height() + 2 * pad)
-        self._brg_label_rect = {1: None, 2: None}
-        for _n in (1, 2):
-            txt, invalid = self._bearing_corner_label(_n)
-            if not txt:
-                continue
-            # A valid pointer clipped outside the forward sector draws no
-            # needle (_draw_arc_bearing_needle); its label must not outlive
-            # it, or the annunciation reads as "on screen" when it is not.
-            # Invalid pointers keep the label regardless of sector -- the
-            # failure is real regardless of where the stale bearing points.
-            # An Off pointer's label is a control, not a needle's annunciation.
-            if self._bearing_selected(_n) and not invalid \
-                    and not self._arc_in_sector(self._brg[_n]):
-                continue
-            lf = QFont(self.font_family); lf.setPixelSize(int(self.fontSize * 0.85))
-            c.setFont(lf); fm = c.fontMetrics()
-            tw = fm.horizontalAdvance(txt); th = fm.height()
-            _bc = QColor(255, 150, 0) if invalid else self._bearing_color(_n)
-            c.setPen(QPen(_bc))
-            ly = self._bearing_label_baseline(fm)
-            lx = qRound(self.width() * 0.03) if _n == 1 else qRound(self.width() * 0.97 - tw)
-            c.drawText(lx, ly, txt)
-            pad = int(self.fontSize * 0.5)
-            self._brg_label_rect[_n] = (lx - pad, ly - fm.ascent() - pad,
-                                        tw + 2 * pad, th + 2 * pad)
+    def _draw_bearing_corner_label(self, c, n, txt, invalid):
+        """Draw pointer n's corner label at its corner (1 bottom-left, 2
+        bottom-right), the looked-up NDB ident after it in the lighter style,
+        and store the tap target over both."""
+        lf = QFont(self.font_family)
+        lf.setPixelSize(int(self.fontSize * 0.85))
+        c.setFont(lf)
+        fm = c.fontMetrics()
+        ident = self._bearing_ident(n)
+        gap = fm.horizontalAdvance(" ") if ident else 0
+        tw_main = fm.horizontalAdvance(txt)
+        tw = tw_main + gap + (fm.horizontalAdvance(ident) if ident else 0)
+        th = fm.height()
+        _bc = QColor(255, 150, 0) if invalid else self._bearing_color(n)
+        ly = self._bearing_label_baseline(fm)
+        if n == 1:
+            lx = qRound(self.width() * 0.03)
+        else:
+            lx = qRound(self.width() * 0.97 - tw)
+        c.setPen(QPen(_bc))
+        c.drawText(lx, ly, txt)
+        if ident:
+            _ic = QColor(_bc)
+            _ic.setAlpha(self._IDENT_ALPHA)
+            c.setPen(QPen(_ic))
+            c.drawText(lx + tw_main + gap, ly, ident)
+        pad = int(self.fontSize * 0.5)
+        self._brg_label_rect[n] = (lx - pad, ly - fm.ascent() - pad,
+                                   tw + 2 * pad, th + 2 * pad)
 
     @staticmethod
     def _send_key(key, value):
@@ -2201,52 +2375,56 @@ class HSI(QGraphicsView):
         item.value = value
         item.output_value()
 
-    def _cycle_bearing_src(self, n):
-        """Step pointer n Off -> each source that is not the CDI's (VOR1, VOR2,
-        GPS order) -> Off (HSIBRG1). A source step writes BRGnSRC, so the
-        fix-gateway select re-routes the canonical BRGn (one-key-one-writer);
-        Off is this display's own state and leaves BRGnSRC as it was."""
-        if not self._bearing_selectable(n):
+    def _step_bearing_state(self):
+        """Step the BRG state to the next one _bearing_states() offers:
+        NONE -> BRG 1 -> BRG 2 -> BOTH -> NONE, less any state that would
+        repeat the CDI or needs a pointer the layout lacks (HSIBRG4). Turning
+        a pointer on writes its fixed source to BRGnSRC if it is not there
+        already, so the fix-gateway select re-routes the canonical BRGn
+        (one-key-one-writer); Off is this display's own state and leaves
+        BRGnSRC as it was."""
+        states = [st[1] for st in self._bearing_states()]
+        if len(states) < 2:
             return
-        cycle = self._bearing_cycle()
-        if self._bearing_selected(n):
-            i = cycle.index(self._brg_src_index(n)) + 1
-        else:
-            i = 0
-        if i >= len(cycle):
-            self._brgOn[n] = False
-        else:
-            self._brgOn[n] = True
-            if self._brg_src_index(n) != cycle[i]:
-                self._send_key("BRG%dSRC" % n, float(cycle[i]))
-                # Track the write at once; the item's own valueChanged lands
-                # the same value through _setBrgSrc.
-                self._brgSrc[n] = float(cycle[i])
+        cur = self._bearing_on_pointers()
+        i = states.index(cur) if cur in states else 0
+        nxt = states[(i + 1) % len(states)]
+        for n in (1, 2):
+            if n in nxt:
+                src = self._bearing_source(n)
+                if self._brg_src_index(n) != src:
+                    self._send_key("BRG%dSRC" % n, float(src))
+                    # Track the write at once; the item's own valueChanged
+                    # lands the same value through _setBrgSrc.
+                    self._brgSrc[n] = float(src)
+            self._brgOn[n] = n in nxt
         self.update()
 
     def mousePressEvent(self, event):
         # Tapping the nav-source annunciation cycles the source: GPS -> NAV1 ->
-        # NAV2 -> GPS (NAVSRC 2/0/1). Anywhere else, default handling.
+        # NAV2 -> GPS (NAVSRC 2/0/1). GPS2 (3) is not in the cycle (nothing
+        # writes it yet); a tap on it goes to NAV1, as from GPS. Anywhere
+        # else, default handling.
         r = getattr(self, "_source_label_rect", None)
         if r is not None and getattr(self, "navsrcdb", None) is not None:
             px, py = event.pos().x(), event.pos().y()
             if r[0] <= px <= r[0] + r[2] and r[1] <= py <= r[1] + r[3]:
-                cur = int(round(self._navsrc)) if self._navsrc is not None else 2
-                self._send_key("NAVSRC", float((cur + 1) % 3))
+                cur = self._navsrc_index()
+                nxt = 0 if cur is None or cur in NAVSRC_GPS_LABELS else (cur + 1) % 3
+                self._send_key("NAVSRC", float(nxt))
                 event.accept()
                 return
-        # Tapping a BRG tab row or a bearing-source label steps that pointer
-        # Off -> each source not the CDI's -> Off (_cycle_bearing_src).
+        # Tapping the BRG tab, or either bearing-source corner label where
+        # there is no tab, steps the BRG state (_step_bearing_state).
         px, py = event.pos().x(), event.pos().y()
-        for rects in (getattr(self, "_brg_tab_rects", None) or {},
-                      getattr(self, "_brg_label_rect", None) or {}):
-            for _n in (1, 2):
-                rr = rects.get(_n)
-                if rr is not None and rr[0] <= px <= rr[0] + rr[2] \
-                        and rr[1] <= py <= rr[1] + rr[3]:
-                    self._cycle_bearing_src(_n)
-                    event.accept()
-                    return
+        labels = getattr(self, "_brg_label_rect", None) or {}
+        for rr in (getattr(self, "_brg_tab_rect", None),
+                   labels.get(1), labels.get(2)):
+            if rr is not None and rr[0] <= px <= rr[0] + rr[2] \
+                    and rr[1] <= py <= rr[1] + rr[3]:
+                self._step_bearing_state()
+                event.accept()
+                return
         # Touching the HDG or CRS readout gives it edit focus for the knob
         # (pyEfis #309). Checked after the source taps above, so those keep
         # working exactly as before wherever they overlap.
@@ -2286,9 +2464,26 @@ class HSI(QGraphicsView):
         except (TypeError, ValueError):
             return None
 
+    def _gps_obs(self):
+        """True when the CRS knob sets a GPS OBS course (OBS3): the CDI is
+        on GPS, GPS guidance is the internal plan (GPSSRC 0, or no GPSSRC),
+        and the engine says it is in OBS (FPLSTATE = 4). Read from the
+        engine's state only; with no FPLSTATE key this is never true."""
+        if self._navsrc_index() != 2 or self._fplstate is None:
+            return False
+        try:
+            if int(self._fplstate) != FPLSTATE_OBS:
+                return False
+            if self._gpssrc is not None and int(round(self._gpssrc)) != 0:
+                return False
+        except (TypeError, ValueError):
+            return False
+        return self._fix_item("FPLCMD") is not None
+
     def _edit_key(self, field):
         """The FIX key a readout writes, or None when it is not editable now:
-        CRS has no key on a GPS source (or with no NAVSRC)."""
+        CRS has no key on a GPS source (or with no NAVSRC). In GPS OBS it
+        has none either -- it sends commands (_gps_obs)."""
         if field == "hdg":
             return "HEADBUG" if self.hdgbugdb is not None else None
         if field == "crs":
@@ -2298,12 +2493,16 @@ class HSI(QGraphicsView):
     def _field_editable(self, field):
         if not getattr(self, "touch_edit", False):
             return False
+        if field == "crs" and self._gps_obs():
+            return True
         return self._fix_item(self._edit_key(field)) is not None
 
     def _crs_display(self):
         """The course the CRS readout shows. While CRS is being edited that is
         the edited key itself: COURSE only follows it after fix-gateway's
         select runs, and the knob has to answer at once."""
+        if self._edit_field == "crs" and self._obs_edit:
+            return self._obs_value
         if self._edit_field == "crs" and self._edit_item is not None:
             return self._edit_item.value
         if not self._course_valid():
@@ -2345,6 +2544,26 @@ class HSI(QGraphicsView):
                 best = (d, field)
         return best[1] if best else None
 
+    def edit_focus_key(self, key):
+        """The ``focus`` action (EncoderController.focus_key): take focus on
+        the shown readout that edits ``key``, as a touch on it would. CRS
+        answers for the key it edits now, so it follows NAVSRC; the GPS OBS
+        course has no key and cannot be named."""
+        for field in ("hdg", "crs"):
+            if field in self._edit_rects and self._field_editable(field) \
+                    and self._edit_key(field) == key:
+                ctl = self._encoder_controller()
+                if ctl is None:
+                    return False
+                if ctl.focused_instrument() is self and self._edit_field != field:
+                    ctl.release_focus()
+                self._edit_pending = field
+                try:
+                    return ctl.touch_focus(self)
+                finally:
+                    self._edit_pending = None
+        return False
+
     def edit_focus_hit(self, global_pos):
         """EncoderController.focus_hit: is a press on the focused readout? A
         press anywhere else -- including the other readout -- releases focus,
@@ -2378,12 +2597,28 @@ class HSI(QGraphicsView):
         if not self._field_editable(field):
             return False
         self._edit_field = field
-        self._edit_item = self._fix_item(self._edit_key(field))
+        if field == "crs" and self._gps_obs():
+            # The knob starts from the course the readout shows: the
+            # engine's OBS course, through GPSCRS -> COURSE.
+            self._edit_item = None
+            self._obs_edit = True
+            try:
+                self._obs_value = int(round(float(self._courseSelect or 0.0))) % 360
+            except (TypeError, ValueError):
+                self._obs_value = 0
+            self._obs_sent = self._obs_value
+        else:
+            self._edit_item = self._fix_item(self._edit_key(field))
         self.update()
         return True
 
     def enc_highlight(self, onoff):
         if not onoff:
+            if self._obs_edit:
+                # A timeout or a tap away ends the edit on the last value
+                # turned to, not on whatever the rate gate let through.
+                self._obs_flush()
+                self._obs_edit = False
             self._edit_field = None
             self._edit_item = None
             self.update()
@@ -2395,6 +2630,9 @@ class HSI(QGraphicsView):
         return self._edit_step(steps * EDIT_COARSE_DEG)
 
     def _edit_step(self, delta):
+        if self._edit_field == "crs" and self._obs_edit:
+            self._obs_send((int(self._obs_value or 0) + int(delta)) % 360)
+            return True
         item = self._edit_item
         if self._edit_field is None or item is None:
             return False
@@ -2411,7 +2649,9 @@ class HSI(QGraphicsView):
         ``value`` assignment alone never leaves pyEfis (pyEfis #294)."""
         item = self._edit_item
         item.value = float(value)
-        item.output_value()
+        # _edit_key's keys, which fix-gateway's writer scan cannot follow
+        # here (ARCHG2b).
+        item.output_value()  # writes: HEADBUG, NAV1CRS, NAV2CRS
         self.update()
 
     def enc_clicked(self):
@@ -2420,9 +2660,15 @@ class HSI(QGraphicsView):
         station. Where the push cannot act -- heading invalid, a localizer, or
         no valid bearing -- it ends the edit instead."""
         if self._edit_field == "hdg":
-            if self._HeadFail or self._HeadBad:
+            if not self._heading_valid():
                 return False
             self._write_edit(int(round(float(self._heading or 0.0))) % 360)
+            return True
+        if self._edit_field == "crs" and self._obs_edit:
+            brg = self._obs_bearing()
+            if brg is None:
+                return False
+            self._obs_send(int(round(brg)) % 360)
             return True
         if self._edit_field == "crs":
             brg = self._station_bearing()
@@ -2431,6 +2677,67 @@ class HSI(QGraphicsView):
             self._write_edit(int(round(brg)) % 360)
             return True
         return False
+
+    def _obs_send(self, value):
+        """Turn the OBS course to *value*: the readout follows at once, and
+        ``FPLCMD OBS <value>`` goes out now or, inside
+        OBS_SEND_INTERVAL_MS of the last one, when that gap ends."""
+        self._obs_value = value
+        self.update()
+        now = self._obs_clock()
+        gap = OBS_SEND_INTERVAL_MS / 1000.0
+        if self._obs_sent_at is None or now - self._obs_sent_at >= gap:
+            self._obs_flush()
+        elif not self._obs_timer.isActive():
+            wait = gap - (now - self._obs_sent_at)
+            self._obs_timer.start(max(1, int(math.ceil(wait * 1000.0))))
+
+    def _obs_flush(self):
+        """Send the course the knob has reached, if it is not the one last
+        sent. Nothing goes out once the engine has left OBS: a late command
+        would put it back in."""
+        self._obs_timer.stop()
+        value = self._obs_value
+        if value is None or value == self._obs_sent or not self._gps_obs():
+            return
+        if self._send_fpl_command("OBS %d" % value):
+            self._obs_sent = value
+            self._obs_sent_at = self._obs_clock()
+
+    def _send_fpl_command(self, text):
+        """Write ``FPLCMD = "<seq> <text>"`` straight to the bus. The HSI is
+        primary-flight core and may not import the flight-plan package (rule
+        R1, docs/safety/core_modules.yaml), so it keeps FixBridge's seq rule
+        here: one past the highest seq on the bus, the last FPLCMD or the
+        last FPLCMDACK, so this writer and the page's bridges never repeat
+        each other's seq. A test holds the two rules together. False when
+        the gateway does not define the command keys."""
+        cmd = self._fix_item("FPLCMD")
+        ack = self._fix_item("FPLCMDACK")
+        if cmd is None or ack is None:
+            return False
+        try:
+            last = int(str(cmd.value or "").split()[0])
+        except (IndexError, ValueError):
+            last = 0
+        try:
+            last = max(last, abs(int(ack.value or 0)))
+        except (TypeError, ValueError):
+            pass
+        cmd.value = "%d %s" % (last + 1, text)
+        cmd.output_value()
+        return True
+
+    def _obs_bearing(self):
+        """Bearing TO the active waypoint (GPSBRG), or None when there is
+        none valid to sync to."""
+        item = self._fix_item(OBS_CENTRE_KEY)
+        if item is None or item.old or item.bad or item.fail:
+            return None
+        try:
+            return float(item.value)
+        except (TypeError, ValueError):
+            return None
 
     def _station_bearing(self):
         """Bearing TO the selected VOR (VOR1BRG / VOR2BRG), or None when there
@@ -2448,21 +2755,54 @@ class HSI(QGraphicsView):
             return None
 
     def _source_label(self):
-        """Nav-source annunciation text: "GPS" for a GPS source, "VOR{n}" /
-        "LOC{n}" when NAVTYPE identifies the NAV radio, else "VLOC{n}" from NAVSRC
-        alone. Empty when no source is available."""
-        if self._navsrc is None:
+        """Nav-source annunciation text: "GPS" / "GPS2" for a GPS source,
+        "VOR{n}" / "LOC{n}" when NAVTYPE identifies the NAV radio, else
+        "VLOC{n}" from NAVSRC alone. Empty when no source is available, or
+        NAVSRC is in neither source table."""
+        src = self._navsrc_index()
+        if src in NAVSRC_GPS_LABELS:
+            return NAVSRC_GPS_LABELS[src]
+        if src not in NAVSRC_NAV_SLOTS:
             return ""
-        src = int(round(self._navsrc))
-        if src == 2:
-            return "GPS"
-        slot = src + 1                          # NAVSRC 0->NAV1, 1->NAV2
+        slot = NAVSRC_NAV_SLOTS[src]            # NAVSRC 0->NAV1, 1->NAV2
         nt = None if self._navtype is None else int(round(self._navtype))
         if nt == 1:
             return f"VOR{slot}"
         if nt in (2, 3):
             return f"LOC{slot}"
         return f"VLOC{slot}"
+
+    #: Text of the supplemental-source mark under the source annunciation.
+    SUPPLEMENTAL_MARK = "SUPP"
+
+    def _supplemental(self):
+        """True when the selected NAV source is supplemental (NAVSUPP >= 0.5).
+        Never for GPS, and never when NAVSUPP is absent. The mark does not
+        drop on the key's quality flags: a supplemental source is never shown
+        as a certified one."""
+        if self._navsupp is None or self._navsrc_index() not in NAVSRC_NAV_SLOTS:
+            return False
+        try:
+            return float(self._navsupp) >= 0.5
+        except (TypeError, ValueError):
+            return False
+
+    def _draw_supplemental_mark(self, c, left, top, width):
+        """Amber "SUPP" centred under the source annunciation, `width` wide,
+        its top at `top` (SDRVOR3, AER-6245). Amber, the caution colour the
+        suspect tapes use (HSI-COLOR-002): the
+        needle is advisory, not an IFR source. The source label and colour
+        above it are unchanged, so VOR/LOC and NAV1/NAV2 still read as before.
+        Draws nothing unless _supplemental()."""
+        if not self._supplemental():
+            return
+        lf = QFont(self.font_family)
+        lf.setPixelSize(int(self.fontSize))
+        c.setFont(lf)
+        fm = c.fontMetrics()
+        c.setPen(QPen(QColor(helpers.SUSPECT_TAPE_COLOR)))
+        c.drawText(QRectF(left, top, width, fm.height()),
+                   int(Qt.AlignmentFlag.AlignCenter), self.SUPPLEMENTAL_MARK)
 
     def setCourseOld(self,old):
         self._CourseOld = old

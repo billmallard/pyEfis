@@ -161,6 +161,48 @@ PAIRS = {
     "altimeter_tape": [
         ("alt_bug_color", "#000000", TEXT_FLOOR),
         ("alt_bug_alert_color", "#000000", TEXT_FLOOR),
+        # AFC4: the capture border on the box, the VSSEL bug on the tape.
+        ("altsel_capture_color", "#000000", GRAPHIC_FLOOR),
+        ("vs_bug_color", "#000000", GRAPHIC_FLOOR),
+    ],
+    # AFC4: the IASSEL target box value (opaque black fill, airspeed
+    # _paint_ias_target) and the VSSEL bug on the VSI scale.
+    "airspeed_tape": [("ias_bug_color", "#000000", TEXT_FLOOR)],
+    "vsi_pfd": [("vs_bug_color", "#000000", GRAPHIC_FLOOR)],
+    # AFC4 mode strip: every annunciation is text on the strip's own fill.
+    # annunciator (ANN1): status/advisory/info/off captions on the block's
+    # fill; warning and caution are reverse video, black text on the level.
+    "annunciator": [
+        ("status_color", "bg_color", TEXT_FLOOR),
+        ("advisory_color", "bg_color", TEXT_FLOOR),
+        ("info_color", "bg_color", TEXT_FLOOR),
+        ("off_color", "bg_color", TEXT_FLOOR),
+        ("#000000", "caution_color", TEXT_FLOOR),
+        ("#000000", "warning_color", TEXT_FLOOR),
+    ],
+    # CAS3: a line is coloured text on the window's fill (outline phase) or
+    # dark text on the level colour (filled phase, tile.REVERSE_TEXT_COLOR);
+    # the marker the same.
+    "cas_window": [
+        ("warning_color", "background_color", TEXT_FLOOR),
+        ("caution_color", "background_color", TEXT_FLOOR),
+        ("advisory_color", "background_color", TEXT_FLOOR),
+        ("#000000", "warning_color", TEXT_FLOOR),
+        ("#000000", "caution_color", TEXT_FLOOR),
+        ("#000000", "advisory_color", TEXT_FLOOR),
+    ],
+    "cas_marker": [
+        ("warning_color", "background_color", TEXT_FLOOR),
+        ("caution_color", "background_color", TEXT_FLOOR),
+        ("advisory_color", "background_color", TEXT_FLOOR),
+        ("#000000", "warning_color", TEXT_FLOOR),
+        ("#000000", "caution_color", TEXT_FLOOR),
+        ("#000000", "advisory_color", TEXT_FLOOR),
+    ],
+    "ap_annunciator": [
+        ("active_color", "background_color", TEXT_FLOOR),
+        ("armed_color", "background_color", TEXT_FLOOR),
+        ("warning_color", "background_color", TEXT_FLOOR),
     ],
     "horizontal_situation_indicator": [
         ("fg_color", "bg_color", TEXT_FLOOR),
@@ -169,6 +211,7 @@ PAIRS = {
         ("vloc_color", "bg_color", GRAPHIC_FLOOR),
         ("heading_bug_color", "bg_color", GRAPHIC_FLOOR),
         ("track_color", "bg_color", GRAPHIC_FLOOR),
+        ("turn_rate_color", "bg_color", GRAPHIC_FLOOR),
         ("bearing_color", "bg_color", GRAPHIC_FLOOR),
     ],
     # checklist, nav_status and flight_plan fill their own face #000000
@@ -185,6 +228,21 @@ PAIRS = {
     "nav_status": [
         ("text_color", "#000000", TEXT_FLOOR),
         ("active_color", "#000000", TEXT_FLOOR),
+    ],
+    # autopilot_panel (AFC3): key labels on the key face (LVL on its own
+    # face), the indicator bars on the face, the target values on the boxes'
+    # black fill, the message line and borders on the panel ground.
+    "autopilot_panel": [
+        ("text_color", "key_color", TEXT_FLOOR),
+        ("muted_color", "key_color", TEXT_FLOOR),
+        ("text_color", "level_color", TEXT_FLOOR),
+        ("active_color", "key_color", GRAPHIC_FLOOR),
+        ("armed_color", "key_color", GRAPHIC_FLOOR),
+        ("caution_color", "key_color", GRAPHIC_FLOOR),
+        ("target_color", "#000000", TEXT_FLOOR),
+        ("caution_color", "bg_color", TEXT_FLOOR),
+        ("text_color", "bg_color", TEXT_FLOOR),
+        ("line_color", "bg_color", GRAPHIC_FLOOR),
     ],
     "flight_plan": [
         ("active_color", "#000000", TEXT_FLOOR),

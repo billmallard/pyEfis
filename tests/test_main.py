@@ -31,6 +31,11 @@ class FakeApp:
 class FakeFixItem:
     def __init__(self):
         self.value = None
+        # Real FIX items always carry the quality flags; gui's CAS-not-shown
+        # watch reads them on every poll.
+        self.old = False
+        self.bad = False
+        self.fail = False
 
 
 class FakeResource:
@@ -68,6 +73,8 @@ def patched_runtime(monkeypatch):
     monkeypatch.setattr(main_module, "QApplication", FakeApp)
     monkeypatch.setattr(main_module.fix, "initialize", mock.Mock())
     monkeypatch.setattr(main_module.fix, "stop", mock.Mock())
+    # The real one patches pyavtools' DB_Item class for the rest of the session.
+    monkeypatch.setattr(main_module.fix_watchdog, "use_spec_flag_order", mock.Mock())
     fake_db = types.SimpleNamespace(get_item=mock.Mock(return_value=version_item))
     monkeypatch.setattr(
         main_module.fix, "db", fake_db, raising=False
@@ -81,8 +88,8 @@ def patched_runtime(monkeypatch):
     monkeypatch.setattr(main_module.logging.config, "dictConfig", mock.Mock())
     monkeypatch.setattr(main_module.logging.config, "fileConfig", mock.Mock())
     monkeypatch.setattr(
-        main_module.importlib,
-        "import_module",
+        main_module.instrument_table,
+        "external_module",
         mock.Mock(return_value=fake_fms),
     )
     monkeypatch.setattr(main_module, "create_config_dir", mock.Mock())
@@ -125,7 +132,7 @@ def test_main_with_config_file_runs_startup_and_shutdown(
     )
     main_module.fix.initialize.assert_called_once_with(config)
     main_module.hmi.initialize.assert_called_once_with(config)
-    main_module.importlib.import_module.assert_called_once_with("FixIntf")
+    main_module.instrument_table.external_module.assert_called_once_with("FixIntf")
     patched_runtime.fms.start.assert_called_once_with("aircraft.yaml")
     main_module.gui.initialize.assert_called_once_with(
         config, str(config_file.parent), {"enabled": {"AUTO_START": True}}
@@ -137,6 +144,25 @@ def test_main_with_config_file_runs_startup_and_shutdown(
     main_module.hooks.initialize.assert_called_once_with(config["hooks"])
     main_module.fix.stop.assert_called_once_with()
     patched_runtime.fms.stop.assert_called_once_with()
+
+
+def test_main_sets_the_flag_order_before_the_fix_client_starts(
+    monkeypatch, config_files, patched_runtime
+):
+    # NFX1: the interval outputs bind output_value when the gateway defines
+    # each item, inside fix.initialize, so the override has to come first.
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    order = main_module.fix_watchdog.use_spec_flag_order
+    main_module.fix.initialize.side_effect = lambda config: (
+        None if order.called else pytest.fail("fix.initialize ran before use_spec_flag_order"))
+
+    with pytest.raises(SystemExit):
+        main_module.main()
+
+    order.assert_called_once_with()
+    main_module.fix.initialize.assert_called_once()
 
 
 def test_main_in_kiosk_mode_loads_no_keybindings(
@@ -158,6 +184,25 @@ def test_main_in_kiosk_mode_loads_no_keybindings(
             main_module.gui.mainWindow, main_module.fix, main_module.gui.screens)
     finally:
         main_module.kiosk.configure(None)
+
+
+def test_main_builds_the_system_menu_after_the_kiosk(
+    monkeypatch, config_files, patched_runtime
+):
+    # MENU1: built last, over every screen, banner and the DEMO marking
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    order = []
+    monkeypatch.setattr(main_module.kiosk, "initialize",
+                        mock.Mock(side_effect=lambda *a: order.append("kiosk")))
+    monkeypatch.setattr(main_module.system_menu, "initialize",
+                        mock.Mock(side_effect=lambda *a: order.append("menu")))
+    with pytest.raises(SystemExit):
+        main_module.main()
+    main_module.system_menu.initialize.assert_called_once_with(
+        main_module.gui.mainWindow, main_module.fix, main_module.gui.screens)
+    assert order == ["kiosk", "menu"]
 
 
 def test_main_sigusr1_screenshot_disabled_on_eglfs(
@@ -196,6 +241,56 @@ def test_main_sigusr1_screenshot_armed_normally_off_eglfs(
 
     messages = "\n".join(r.message for r in caplog.records)
     assert "SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed" in messages
+
+
+def test_save_screenshot_repaints_the_gl_viewport_after_the_grab(qtbot, tmp_path):
+    # AER-6639: on the Beelink, the grab left the AI's GL viewport to be
+    # composed black at the next repaint of anything over it (a touch on the
+    # HDG readout or the baro box), and a static bus never repainted the AI.
+    # The screenshot must ask every GL widget to repaint once the grab is done.
+    from PyQt6.QtGui import QPixmap
+    from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+    from PyQt6.QtWidgets import QGraphicsView, QWidget
+
+    events = []
+
+    class Viewport(QOpenGLWidget):
+        def update(self):
+            events.append("repaint")
+
+    window = QWidget()
+    qtbot.addWidget(window)
+    ai = QGraphicsView(window)       # the AI's shape: a view on a GL viewport
+    ai.setViewport(Viewport())
+
+    def grab():
+        events.append("grab")
+        pix = QPixmap(4, 4)
+        pix.fill()
+        return pix
+
+    window.grab = grab
+    path = tmp_path / "shot.png"
+
+    assert main_module.save_screenshot(window, str(path)) is True
+    assert path.exists()
+    assert events == ["grab", "repaint"]
+
+
+def test_save_screenshot_of_a_screen_saves_without_repainting(tmp_path):
+    # app.primaryScreen() is the fallback target before the main window
+    # exists; a screen has no widgets to repaint.
+    from PyQt6.QtGui import QPixmap
+
+    pix = QPixmap(4, 4)
+    pix.fill()
+    screen = mock.Mock(spec=["grabWindow"])
+    screen.grabWindow.return_value = pix
+    path = tmp_path / "shot.png"
+
+    assert main_module.save_screenshot(screen, str(path)) is True
+    screen.grabWindow.assert_called_once_with(0)
+    assert path.exists()
 
 
 def test_main_config_search_checks_multiple_paths_before_match(
@@ -250,7 +345,7 @@ def test_main_without_config_file_creates_user_config_and_uses_basic_logging(
     )
     main_module.logging.basicConfig.assert_called_once_with()
     main_module.hmi.keys.initialize.assert_not_called()
-    main_module.importlib.import_module.assert_not_called()
+    main_module.instrument_table.external_module.assert_not_called()
 
 
 def test_main_merges_custom_preferences_and_configures_logging_dict(
@@ -534,3 +629,22 @@ def test_import_path_setup_uses_map_env_and_skips_missing_tools_env(monkeypatch)
 
     assert "/map-env" in imported.sys.path
     assert "/app" in imported.sys.path
+
+
+def test_main_keeps_running_and_records_a_watchdog_that_failed_to_start(
+    monkeypatch, config_files, patched_runtime
+):
+    # AER-5983 path 1: a malformed FixLinkTimeout raises inside start(); the
+    # display still boots, and the reason reaches gui for the cue.
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.fix_watchdog, "off_reason", None)
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(
+        return_value={"main": {"FixLinkTimeout": "2s"}, "hooks": {}}))
+
+    with pytest.raises(SystemExit) as exc:
+        main_module.main()
+
+    assert exc.value.code == 7
+    main_module.gui.initialize.assert_called_once()
+    assert main_module.fix_watchdog.off_reason == main_module.fix_watchdog.OFF_START_FAILED

@@ -26,9 +26,12 @@ import pyavtools.fix as fix
 from pyefis import common
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.helpers import bugs
-from pyefis.instruments.ai.svs import SVSRenderer, make_svs_item
-from pyefis.instruments.ai.pose import PoseSource
-from pyefis.instruments.ai.camera import terrain_horizontal_px
+# The SVS reaches this widget only through the background-renderer seam
+# (CERT12 brief R2b): this module imports no SVS code, so an AI with no
+# renderer loads none.
+from pyefis.instruments.ai import background
+from pyefis.instruments.ai.projection import terrain_horizontal_px
+from pyefis.screens import instrument_table
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +39,18 @@ log = logging.getLogger(__name__)
 # Commercial steep spiral's limit) or the excessive-bank caution if lower.
 BANK_BUG_STEP_DEG = 5
 BANK_BUG_MAX_DEG = 60
+
+# Flight director (AFC5, CAP-508). fix-gateway autopilot.yaml: FDPITCH and
+# FDROLL are the commanded attitude, absolute, in the same sense as PITCH and
+# ROLL; FDENG is "FD on". The autopilot source rewrites each at least once per
+# tol (FD 1 s, FDENG 2 s), so a key that goes old means the source went quiet.
+FD_KEYS = ("FDENG", "FDPITCH", "FDROLL")
+# fd_style: "single_cue" (a command chevron the aircraft symbol flies into,
+# the default, D4), "cross_pointer" (separate pitch and roll bars) or "off".
+FD_STYLES = ("single_cue", "cross_pointer", "off")
+FD_COLOR = "#ff00ff"
+# Cross-pointer roll bar: full deflection at this much bank error.
+FD_ROLL_FULL_SCALE_DEG = 30.0
 
 # TODO:
 #   Check TAS quality and revert to turn rate indication
@@ -268,7 +283,9 @@ class AI(QGraphicsView):
         # burst patterns and bounds the main-thread CPU. Flag changes
         # (old/bad/fail) still repaint immediately — they are alerts.
         # ------------------------------------------------------------------
-        self._pose = PoseSource()
+        # The position interpolator comes with a background renderer
+        # (set_background_renderer); with none, nothing here uses position.
+        self._pose = None
         self._frame_dirty = True
         self._frame_last_pose = None
         self._frame_timer = QTimer(self)
@@ -336,8 +353,15 @@ class AI(QGraphicsView):
         # which is correct in steady state but lags VPATH during
         # transient descents — the FIX key still wires up cleanly via
         # the missing-key guard below.
+        # A VPATH that nothing writes is old, not failed: it sits at 0.0
+        # and would pin the marker to the horizon, so old VPATH falls back
+        # too (AER-5799). The four required keys track old as well (INS5,
+        # AER-6588): a stale one draws the marker in its degraded amber, as
+        # a bad one does, rather than as a live solution.
         self._fpm_fail = {k: True for k in ('VS', 'GS', 'TRACK', 'HEAD', 'VPATH')}
         self._fpm_bad  = {k: False for k in ('VS', 'GS', 'TRACK', 'HEAD', 'VPATH')}
+        self._fpm_old  = {k: False for k in ('VS', 'GS', 'TRACK', 'HEAD')}
+        self._fpm_vpath_old = True
         self._fpm_vs    = 0.0
         self._fpm_gs    = 0.0
         self._fpm_track = 0.0
@@ -353,38 +377,41 @@ class AI(QGraphicsView):
             _item.valueChanged[float].connect(lambda v, k=key: self._fpmValueChanged(k, v))
             _item.failChanged[bool].connect(lambda f, k=key: self._fpmFailChanged(k, f))
             _item.badChanged[bool].connect(lambda b, k=key: self._fpmBadChanged(k, b))
+            if key == 'VPATH':
+                _item.oldChanged[bool].connect(self._fpmVpathOldChanged)
+                self._fpm_vpath_old = _item.old
+            else:
+                _item.oldChanged[bool].connect(
+                    lambda o, k=key: self._fpmOldChanged(k, o))
+                self._fpm_old[key] = _item.old
             self._fpm_fail[key] = _item.fail
             self._fpm_bad[key]  = _item.bad
             setattr(self, f'_fpm_{key.lower()}', _item.value)
-            self._pose.set_fail(key, _item.fail)
 
-        # Seed the pose source from the initial FIX values — the
-        # valueChanged signals for anything set before this widget
-        # was constructed have already fired and will not repeat
-        # until the value changes again.
-        self._pose.set_dynamics(gs_kt=self._fpm_gs,
-                                track_deg=self._fpm_track,
-                                vs_fpm=self._fpm_vs)
-
-        # SVS position inputs: LAT, LONG, ALT (disabled by default; renderer
+        # SVS position inputs: LAT, LONG, TALT (disabled by default; renderer
         # set via set_svs_config). Missing keys leave the SVS position at 0
         # and the renderer's ready gate will skip drawing if no tiles match.
+        # SVSALT1 (AER-6458): the camera height is TALT, the GPS/EKF MSL
+        # height, never ALT. ALT is indicated altitude and moves with the
+        # baro setting: 1 inHg off puts the terrain about 900 ft wrong.
         self._svs_lat  = 0.0
         self._svs_lon  = 0.0
         self._svs_alt  = 0.0
-        self.svs: SVSRenderer | None = None
+        self.svs = None
         # AER-4243: position quality. A LAT/LONG that is old, bad or failed
         # removes the terrain (SVS UNAVAIL), the way a GL failure does --
         # terrain held at a frozen position while the aircraft flies on is
-        # hazardously misleading. A missing key counts as invalid.
+        # hazardously misleading. A missing key counts as invalid. TALT is
+        # gated the same way (Bill's ruling, SVSALT1): no silent fallback to
+        # ALT, so an install with no TALT writer shows SVS UNAVAIL.
         self._svs_pos_flags = {k: {"old": True, "bad": True, "fail": True}
-                               for k in ("LAT", "LONG")}
-        for key, attr in (("LAT", "_svs_lat"), ("LONG", "_svs_lon"), ("ALT", "_svs_alt")):
+                               for k in ("LAT", "LONG", "TALT")}
+        for key, attr in (("LAT", "_svs_lat"), ("LONG", "_svs_lon"), ("TALT", "_svs_alt")):
             try:
                 _item = fix.db.get_item(key)
             except KeyError:
                 log.warning(
-                    f"AI: FIX key '{key}' not defined — SVS will use 0.0 for {attr}")
+                    f"AI: FIX key '{key}' not defined — SVS will show SVS UNAVAIL")
                 continue
             _item.valueChanged[float].connect(
                 lambda v, k=key: self._positionValueChanged(k, v))
@@ -394,10 +421,6 @@ class AI(QGraphicsView):
                     getattr(_item, f"{flag}Changed")[bool].connect(
                         lambda s, k=key, f=flag: self._positionFlagChanged(k, f, s))
                     self._svs_pos_flags[key][flag] = getattr(_item, flag)
-        if self._svs_lat or self._svs_lon:
-            self._pose.set_position(self._svs_lat, self._svs_lon)
-        if self._svs_alt:
-            self._pose.set_altitude(self._svs_alt)
 
         # Magnetic variation. SVS does its geographic projection in
         # true-north coordinates, so it needs TRUE heading. HEAD is by
@@ -409,13 +432,26 @@ class AI(QGraphicsView):
         # constant rotational offset equal to local variation — small
         # error in low-variation regions, larger near the magnetic
         # poles.
+        #
+        # A bad or failed MAGVAR turns the terrain by an unknown amount, so it
+        # removes the SVS (SVS UNAVAIL) the way an invalid position does, and
+        # puts the FPM (whose drift uses it) in its degraded amber (INS5,
+        # AER-6588). An old one keeps its last value: variation moves about a
+        # degree per 60 NM, and a MAGVAR nothing writes ages to old at 0.0,
+        # which is the "not published" case above -- gating on old would
+        # remove the SVS on every install without a MAGVAR writer.
         self._magvar = 0.0
+        self._magvar_flags = {"bad": False, "fail": False}
         try:
             _item = fix.db.get_item("MAGVAR")
             _item.valueChanged[float].connect(
                 lambda v: (setattr(self, "_magvar", v),
                            setattr(self, "_frame_dirty", True)))
             self._magvar = _item.value
+            for flag in ("bad", "fail"):
+                getattr(_item, f"{flag}Changed")[bool].connect(
+                    lambda s, f=flag: self._magvarFlagChanged(f, s))
+                self._magvar_flags[flag] = getattr(_item, flag)
         except KeyError:
             log.warning(
                 "AI: FIX key 'MAGVAR' not defined — SVS heading "
@@ -446,6 +482,31 @@ class AI(QGraphicsView):
         self._bank_bug = bugs.BugBinding("BANKBUG", self)
         self._bank_bug.changed.connect(
             lambda: setattr(self, "_frame_dirty", True))
+
+        # Flight director command (AFC5). Drawn only while FDENG is true and
+        # all three keys are current, not bad and not failed: a stale command
+        # is removed, never frozen in place (brief section 5.7). Every key
+        # starts invalid, so a missing key leaves the FD undrawn.
+        self.fd_style = "single_cue"
+        self._fd_value = {"FDENG": False, "FDPITCH": 0.0, "FDROLL": 0.0}
+        self._fd_flags = {k: {"old": True, "bad": True, "fail": True}
+                          for k in FD_KEYS}
+        self._fd_drawn = False
+        for key in FD_KEYS:
+            try:
+                _item = fix.db.get_item(key)
+            except KeyError:
+                log.warning(
+                    f"AI: FIX key '{key}' not defined — flight director "
+                    "disabled")
+                continue
+            _item.valueChanged[_item.dtype].connect(
+                lambda v, k=key: self._fdValueChanged(k, v))
+            for flag in ("old", "bad", "fail"):
+                getattr(_item, f"{flag}Changed")[bool].connect(
+                    lambda s, k=key, f=flag: self._fdFlagChanged(k, f, s))
+                self._fd_flags[key][flag] = getattr(_item, flag)
+            self._fd_value[key] = _item.value
 
         # We store all the pitch tick marks and text in a list so that
         # we can adjust the opacity of the items.
@@ -790,39 +851,52 @@ class AI(QGraphicsView):
         self.redraw()
 
     def set_svs_config(self, config: dict):
-        """Initialise the SVS renderer from a config dict (called by screenbuilder).
-
-        SVS is added to the QGraphicsScene as a low-Z item so the pitch
-        ladder and other scene items render on top of the terrain. Override
-        the default with ``z_value`` in the SVS config block.
+        """Plug the SVS in as this widget's background renderer, from its
+        config dict (called by the screenbuilder). The SVS module is
+        resolved by name through the instrument table
+        (``instrument_table.renderer``), so it loads only when a screen asks
+        for it.
 
         The scene itself is built in ``resizeEvent``, so if this method runs
-        before the first resize we defer the attachment — ``resizeEvent``
-        re-runs ``_attach_svs_item_if_ready`` after rebuilding the scene.
+        before the first resize the attachment is deferred —
+        ``resizeEvent`` re-runs ``_attach_svs_item_if_ready``.
         """
-        # If we already had an SVS item, detach it from whatever scene held it
-        # so we can swap in a fresh renderer cleanly.
+        self.set_background_renderer(
+            instrument_table.renderer("svs")(config),
+            z_value=float(config.get("z_value", 0.5)),
+            msaa_samples=int(config.get("msaa_samples", 2)),
+            frame_rate=config.get("frame_rate", 30.0))
+
+    def set_background_renderer(self, renderer, z_value=0.5,
+                                msaa_samples=2, frame_rate=30.0):
+        """Host *renderer* behind the symbology (the seam's interface is
+        documented in ``background.py``). It draws in this widget's paint
+        pass from a ``FramePose``; the widget owns the GL viewport it draws
+        into."""
+        # If we already had a renderer item, detach it from whatever scene
+        # held it so we can swap in a fresh renderer cleanly.
         if getattr(self, "_svs_item", None) is not None:
             old_scene = self._svs_item.scene()
             if old_scene is not None:
                 old_scene.removeItem(self._svs_item)
             self._svs_item = None
 
-        self.svs = SVSRenderer(config)
+        self.svs = renderer
         # Canonical renderer handle. The screenbuilder assigns YAML `options`
         # as raw attributes, so `self.svs` is frequently overwritten with the
         # `svs:` config DICT after this runs (see the note in paintEvent). Keep
         # a reference under a name that is NOT a YAML option key so code that
         # needs the live renderer (e.g. _svs_drawing) can always find it.
-        self._svs_renderer = self.svs
+        self._svs_renderer = renderer
+        self._attach_pose_source(renderer)
         # Z-order layers inside the AI scene:
         #   z =  1.0  — pitch ladder lines, numerals  (setZValue(1) in resizeEvent)
-        #   z =  0.5  — SVS terrain (this item, default)
+        #   z =  0.5  — background renderer (this item, default)
         #   z =  0.0  — sky_rect, land_rect (the static artificial horizon)
-        # So SVS covers the static blue/brown background but stays behind the
-        # pitch ladder. Configurable via the `z_value` SVS config key.
-        z = float(config.get("z_value", 0.5))
-        # GL viewport (P5): the SVS renders directly into the view's
+        # So the renderer covers the static blue/brown background but stays
+        # behind the pitch ladder. Configurable via the SVS `z_value` key.
+        #
+        # GL viewport (P5): the renderer draws directly into the view's
         # backing GL surface between begin/endNativePainting — no
         # offscreen FBO, no glReadPixels. The QPainter scene items
         # (pitch ladder, symbology) render through Qt's GL paint
@@ -838,34 +912,76 @@ class AI(QGraphicsView):
             # Default 2x: at panel sizes the visual difference from 4x is
             # marginal, but terrain fill cost roughly halves — measured
             # decisive for holding 30 Hz at metro worst-case poses.
-            samples = int(config.get("msaa_samples", 2))
-            if samples > 1:
+            if msaa_samples > 1:
                 fmt = QSurfaceFormat()
-                fmt.setSamples(samples)
+                fmt.setSamples(msaa_samples)
                 glw.setFormat(fmt)
             self.setViewport(glw)
             self.setViewportUpdateMode(
                 QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
         # Display frame rate (P4): the AI frame clock's tick rate.
-        self.set_frame_rate(config.get("frame_rate", 30.0))
-        self._svs_z = z
-        self._svs_item = make_svs_item(self.svs, self)
-        self._svs_item.setZValue(z)
+        self.set_frame_rate(frame_rate)
+        self._svs_z = z_value
+        self._svs_item = self._make_background_item(renderer)
         self._attach_svs_item_if_ready()
 
+    def _attach_pose_source(self, renderer):
+        """Take the renderer's position interpolator, if it has one, and
+        seed it from the current FIX values — the valueChanged signals for
+        anything set before now have already fired and will not repeat
+        until the value changes again."""
+        make = getattr(renderer, "make_pose_source", None)
+        self._pose = make() if make is not None else None
+        if self._pose is None:
+            return
+        for key in ("GS", "TRACK", "VS"):
+            self._pose.set_fail(key, self._fpm_fail[key])
+        self._pose.set_dynamics(gs_kt=self._fpm_gs,
+                                track_deg=self._fpm_track,
+                                vs_fpm=self._fpm_vs)
+        if self._svs_lat or self._svs_lon:
+            self._pose.set_position(self._svs_lat, self._svs_lon)
+        if self._svs_alt:
+            self._pose.set_altitude(self._svs_alt)
+
+    def _make_background_item(self, renderer):
+        item = background.make_background_item(self, renderer)
+        item.setZValue(getattr(self, "_svs_z", 0.5))
+        return item
+
+    def frame_pose(self):
+        """The pose the background renderer draws the current frame for:
+        a value, so the renderer never reads this widget's state."""
+        vp = self.viewport()
+        offset_px = self._horizon_offset_px()
+        return background.FramePose(
+            width=vp.width(), height=vp.height(),
+            lat=self._svs_lat, lon=self._svs_lon, alt_ft=self._svs_alt,
+            pitch_deg=self._pitchAngle, roll_deg=self._rollAngle,
+            # The renderer projects in true-north coordinates, so subtract
+            # local magnetic variation from the magnetic HEAD. _magvar is 0
+            # when the FIX MAGVAR key isn't published -- the picture then
+            # sits with a constant rotation equal to local variation.
+            heading_true_deg=self._fpm_head - getattr(self, "_magvar", 0.0),
+            px_per_deg=getattr(self, "pixelsPerDeg",
+                               vp.height() / self.pitchDegreesShown),
+            device_pixel_ratio=vp.devicePixelRatioF(),
+            roll_pivot_px=offset_px,
+            lens_shift_px=offset_px,
+            position_valid=self._svs_geometry_valid())
+
     def _attach_svs_item_if_ready(self):
-        """Idempotently add the SVS scene item to the current scene.
-        ``resizeEvent`` rebuilds ``self.scene`` on every resize, so the item
-        has to be re-attached each time the scene changes. If the item's
-        C++ object was deleted with a destroyed scene, rebuild the thin
-        wrapper around the surviving SVSRenderer.
+        """Idempotently add the background renderer's scene item to the
+        current scene. ``resizeEvent`` rebuilds ``self.scene`` on every
+        resize, so the item has to be re-attached each time the scene
+        changes. If the item's C++ object was deleted with a destroyed
+        scene, rebuild the thin wrapper around the surviving renderer.
 
         Resolved clobber-safe (self.svs is often the YAML config DICT the
         screenbuilder overwrites it with — see the note in set_svs_config):
         rebuilding around that dict instead of the live renderer leaves the
-        item wrapping something whose ``.ready`` access raises inside
-        paint(), which Qt swallows, so every SVS layer silently stops
-        drawing after the next scene rebuild."""
+        item wrapping something with no ``paint_frame``, so every SVS layer
+        silently stops drawing after the next scene rebuild."""
         svs = self._live_svs()
         if svs is None:
             return
@@ -883,29 +999,54 @@ class AI(QGraphicsView):
                 return
             except RuntimeError:
                 pass  # wrapper points at a deleted C++ object — rebuild
-        self._svs_item = make_svs_item(svs, self)
-        self._svs_item.setZValue(getattr(self, "_svs_z", 0.5))
+        self._svs_item = self._make_background_item(svs)
         scene.addItem(self._svs_item)
 
     def _fpmValueChanged(self, key, value):
         setattr(self, f'_fpm_{key.lower()}', value)
         # Feed the dead-reckoning inputs; the frame clock repaints.
-        if key == "GS":
-            self._pose.set_dynamics(gs_kt=value)
-        elif key == "TRACK":
-            self._pose.set_dynamics(track_deg=value)
-        elif key == "VS":
-            self._pose.set_dynamics(vs_fpm=value)
+        dynamics = {"GS": "gs_kt", "TRACK": "track_deg", "VS": "vs_fpm"}
+        if self._pose is not None and key in dynamics:
+            self._pose.set_dynamics(**{dynamics[key]: value})
         self._frame_dirty = True
 
     def _fpmFailChanged(self, key, fail):
         self._fpm_fail[key] = fail
-        self._pose.set_fail(key, fail)
+        if self._pose is not None:
+            self._pose.set_fail(key, fail)
         if self.isVisible():
             self.update()
 
     def _fpmBadChanged(self, key, bad):
         self._fpm_bad[key] = bad
+        if self.isVisible():
+            self.update()
+
+    def _fpmOldChanged(self, key, old):
+        self._fpm_old[key] = old
+        if self.isVisible():
+            self.update()
+
+    def _magvarFlagChanged(self, flag, state):
+        """MAGVAR bad/fail. Repaint at once, like the position flags: the
+        terrain goes and SVS UNAVAIL shows."""
+        self._magvar_flags[flag] = state
+        self._frame_dirty = True
+        self._update_land_brush()
+        if self.isVisible():
+            self.update()
+
+    def _magvar_valid(self):
+        """False while MAGVAR is bad or failed (old is still usable)."""
+        return not any(self._magvar_flags.values())
+
+    def _svs_geometry_valid(self):
+        """What the SVS needs to place terrain: a valid position and a
+        usable MAGVAR for the true heading."""
+        return self._svs_position_valid() and self._magvar_valid()
+
+    def _fpmVpathOldChanged(self, old):
+        self._fpm_vpath_old = old
         if self.isVisible():
             self.update()
 
@@ -918,21 +1059,26 @@ class AI(QGraphicsView):
         self.viewport().update()
 
     def _positionValueChanged(self, key, value):
-        """GPS/baro position inputs: store raw and timestamp into the
-        pose source. The frame clock samples the interpolated pose."""
+        """GPS position inputs (LAT, LONG, TALT): store raw and timestamp
+        into the pose source, if a renderer brought one. The frame clock
+        samples the interpolated pose."""
+        pose = self._pose
         if key == "LAT":
             self._svs_lat = value
-            self._pose.set_position(value, self._svs_lon)
+            if pose is not None:
+                pose.set_position(value, self._svs_lon)
         elif key == "LONG":
             self._svs_lon = value
-            self._pose.set_position(self._svs_lat, value)
-        elif key == "ALT":
+            if pose is not None:
+                pose.set_position(self._svs_lat, value)
+        elif key == "TALT":
             self._svs_alt = value
-            self._pose.set_altitude(value)
+            if pose is not None:
+                pose.set_altitude(value)
         self._frame_dirty = True
 
     def _positionFlagChanged(self, key, flag, state):
-        """LAT/LONG old/bad/fail. Repaint at once, like the attitude flags:
+        """LAT/LONG/TALT old/bad/fail. Repaint at once, like the attitude flags:
         dropping the terrain is an alert, not a frame-clock sample."""
         self._svs_pos_flags[key][flag] = state
         self._frame_dirty = True
@@ -941,7 +1087,8 @@ class AI(QGraphicsView):
             self.update()
 
     def _svs_position_valid(self):
-        """True when LAT and LONG are both current, not bad and not failed."""
+        """True when LAT, LONG and TALT are all current, not bad and not
+        failed."""
         return not any(any(f.values()) for f in self._svs_pos_flags.values())
 
     def _aoaValueChanged(self, value):
@@ -972,6 +1119,41 @@ class AI(QGraphicsView):
             return None
         return self._aoa_warn - self._aoa
 
+    def _fdValueChanged(self, key, value):
+        self._fd_value[key] = value
+        self._frame_dirty = True
+
+    def _fdFlagChanged(self, key, flag, state):
+        """FDENG/FDPITCH/FDROLL old/bad/fail. Repaint at once: the frame
+        clock skips a frame whose pose did not move, and a bar left on the
+        glass after its command went stale is a frozen FD."""
+        self._fd_flags[key][flag] = state
+        self._frame_dirty = True
+        if self.isVisible():
+            self.update()
+
+    def flight_director_command(self):
+        """The commanded (pitch, roll) to draw, or None for no FD.
+
+        None when fd_style is off, when FDENG is false, when any FD key is
+        old, bad or failed, or when PITCH or ROLL is: the bars show the error
+        between the command and the attitude, so without a valid attitude
+        they point at nothing."""
+        if self._fd_style() == "off":
+            return None
+        if any(any(f.values()) for f in self._fd_flags.values()):
+            return None
+        if not self._fd_value["FDENG"]:
+            return None
+        for k in ("PITCH", "ROLL"):
+            if self._AIOld[k] or self._AIBad[k] or self._AIFail[k]:
+                return None
+        return self._fd_value["FDPITCH"], self._fd_value["FDROLL"]
+
+    def _fd_style(self):
+        style = str(getattr(self, "fd_style", "single_cue")).lower()
+        return style if style in FD_STYLES else "single_cue"
+
     def set_frame_rate(self, fps):
         """(Re)start the display frame clock at *fps* (clamped 5-60)."""
         fps = max(5.0, min(60.0, float(fps)))
@@ -984,7 +1166,7 @@ class AI(QGraphicsView):
         parked aircraft costs near-zero CPU."""
         if not self.isVisible() or self.__dict__.get("scene") is None:
             return
-        sampled = self._pose.sample()
+        sampled = self._pose.sample() if self._pose is not None else None
         if sampled is not None:
             lat, lon, alt = sampled
             self._svs_lat = lat
@@ -1040,7 +1222,7 @@ class AI(QGraphicsView):
         return (getattr(s, "enabled", False)
                 and getattr(s, "ready", False)
                 and not getattr(s, "gl_failed", False)
-                and self._svs_position_valid()
+                and self._svs_geometry_valid()
                 and getattr(s, "drew_terrain", False))
 
     def _update_land_brush(self):
@@ -1083,14 +1265,18 @@ class AI(QGraphicsView):
         if not self.show_fpm or not self._fpm_solution_valid():
             return
         required = ('VS', 'GS', 'TRACK', 'HEAD')
-        fpm_bad = any(self._fpm_bad[k] for k in required)
+        fpm_bad = (any(self._fpm_bad[k] or self._fpm_old[k] for k in required)
+                   or not self._magvar_valid())
 
         # Vertical flight path angle. Prefer the authoritative VPATH
         # FIX key when the source publishes it (X-Plane idx 18 slot 3
         # is the same value X-Plane's own primary-flight-display FPM
         # uses). Fall back to atan2(VS, GS), which is correct in
-        # steady state but lags VPATH on transient descents.
-        if not self._fpm_fail['VPATH']:
+        # steady state but lags VPATH on transient descents. VPATH is
+        # used only while it is fresh: a source that does not publish it
+        # leaves it old at 0.0, not failed (AER-5799).
+        if not (self._fpm_fail['VPATH'] or self._fpm_vpath_old
+                or self._fpm_bad['VPATH']):
             fpa_deg = self._fpm_vpath
         else:
             gs_fpm = self._fpm_gs * 101.269  # knots → ft/min
@@ -1098,6 +1284,7 @@ class AI(QGraphicsView):
                 fpa_deg = math.degrees(math.atan2(self._fpm_vs, gs_fpm))
             else:
                 fpa_deg = 0.0
+        self._fpm_fpa_deg = fpa_deg  # observability for AER-5799 tests
         # Drift angle: crab relative to heading, normalised ±180°.
         # TRACK (idx 18 slot 2 = hpath) is the TRUE ground track;
         # HEAD is magnetic. Subtract MAGVAR from HEAD so both legs of
@@ -1148,6 +1335,67 @@ class AI(QGraphicsView):
         p.drawLine(QPointF( sym_r * 1.1, 0.0), QPointF( sym_r * 2.4, 0.0))
         p.drawLine(QPointF(0.0, -sym_r * 1.1), QPointF(0.0, -sym_r * 2.0))
         p.restore()
+
+    def _draw_flight_director(self, p, w, h, command):
+        """Draw the flight director command bars for *command* (FDPITCH,
+        FDROLL) in fd_style.
+
+        Both styles show the error between the command and the attitude,
+        relative to the fixed aircraft symbol: the cue sits (FDPITCH - PITCH)
+        above it, on the pitch ladder's scale (so with wings level it is on
+        the ladder rung at FDPITCH), and shows the bank error FDROLL - ROLL.
+        Flying the command puts the symbol in the cue.
+
+        single_cue: a chevron that banks by the bank error, just above the
+        symbol when satisfied (the Garmin look). cross_pointer: a horizontal
+        pitch bar and a vertical roll bar that moves sideways, full deflection
+        at FD_ROLL_FULL_SCALE_DEG of bank error."""
+        fd_pitch, fd_roll = command
+        style = self._fd_style()
+        ss = max(0.3, min(3.0, float(getattr(self, "symbol_scale", 1.0))))
+        ppd = getattr(self, 'pixelsPerDeg', h / self.pitchDegreesShown)
+        cx, cy = w / 2.0, h / 2.0 - self._horizon_offset_px()
+        y = self._pitch_px(self._pitchAngle - fd_pitch, ppd)
+        roll_err = fd_roll - self._rollAngle
+        roll_err = (roll_err + 180.0) % 360.0 - 180.0
+        span = w * 0.16 * ss                  # half-span of either cue
+        thick = max(3.0, h * 0.014 * ss)
+        # Pinned inside the glass, so a large error still points the way.
+        margin = thick * 3.0
+        ay = max(margin - cy, min(h - margin - cy, y))
+        self._fd_y_px = y                     # pre-clamp; observability
+        self._fd_roll_err = roll_err
+
+        pen = QPen(QColor(Qt.GlobalColor.black))
+        pen.setWidthF(1.5)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+        p.save()
+        p.resetTransform()
+        p.translate(cx, cy + ay)
+        p.setPen(pen)
+        p.setBrush(QBrush(QColor(FD_COLOR)))
+        if style == "cross_pointer":
+            x = max(-1.0, min(1.0, roll_err / FD_ROLL_FULL_SCALE_DEG)) * span
+            self._fd_x_px = x
+            # Pitch bar moves with the pitch error, roll bar sideways with
+            # the bank error; they cross at the symbol when satisfied.
+            p.drawRect(QRectF(-span, -thick / 2.0, 2.0 * span, thick))
+            p.translate(0.0, -ay)
+            p.drawRect(QRectF(x - thick / 2.0, -span, thick, 2.0 * span))
+        else:
+            self._fd_x_px = 0.0
+            p.rotate(roll_err)
+            gap = max(2.0, h * 0.006)
+            drop = span * 0.30                # the garmin symbol's anhedral
+            p.drawPolygon(QPolygonF([
+                QPointF(0.0, -gap),
+                QPointF(span, drop - gap),
+                QPointF(span, drop - gap - thick),
+                QPointF(0.0, -gap - thick * 1.6),
+                QPointF(-span, drop - gap - thick),
+                QPointF(-span, drop - gap)]))
+        p.restore()
+        self._fd_drawn = True
 
     def _draw_recovery_chevrons(self, p, w, h):
         """AC 25-11B App A A.2.2: at an unusual pitch attitude, large chevrons
@@ -1292,7 +1540,8 @@ class AI(QGraphicsView):
         # up with the SVS terrain (the magnetic variation cancels out).
         if not getattr(self, "horizon_heading_marks", False):
             return
-        if self._fpm_bad.get("HEAD") or self._fpm_fail.get("HEAD"):
+        if self._fpm_bad.get("HEAD") or self._fpm_fail.get("HEAD") \
+                or self._fpm_old.get("HEAD"):
             return
         ppd = getattr(self, "pixelsPerDeg",
                       self.height() / self.pitchDegreesShown)
@@ -1517,7 +1766,8 @@ class AI(QGraphicsView):
     def _paint_overlays(self, p):
         """Draw everything paintEvent adds on top of the composited scene:
         the static overlay image, the SVS-unavailable annunciation, the bank
-        cluster, FPM, horizon heading scale and recovery chevrons.
+        cluster, flight director, FPM, horizon heading scale and recovery
+        chevrons.
 
         Painted directly with a QPainter rather than as QGraphicsItems, so it
         always lands in front of the SVS terrain (a low-z scene item added
@@ -1531,41 +1781,6 @@ class AI(QGraphicsView):
         h = self.height()
         r = self.bankAngleRadius
         m = self.bankMarkSize
-
-        # Put the static overlay image on the view
-        p.drawImage(self.rect(), self.overlay)
-
-        # SVS UNAVAIL annunciation. The SVS is GL-required; if the GL
-        # renderer failed to initialise or draw (e.g. SVS enabled on a
-        # machine with no usable GPU/driver), it disables itself and we
-        # annunciate rather than silently showing the sky/ground two-tone
-        # as if terrain awareness were available. Resolve the renderer
-        # clobber-safe (self.svs is often the YAML config DICT, on which
-        # every getattr returns False — which would suppress this warning).
-        # A LAT/LONG that is old, bad or failed removes the terrain too
-        # (AER-4243), so it gets the same annunciation.
-        _svs = self._live_svs()
-        if (_svs is not None
-                and getattr(_svs, "enabled", False)
-                and (getattr(_svs, "gl_failed", False)
-                     or not self._svs_position_valid())):
-            p.save()
-            _af = QFont(self.font_family, -1, QFont.Weight.Bold)
-            _af.setPixelSize(max(12, qRound(self.fontSize * 0.9)))
-            p.setFont(_af)
-            p.setPen(QPen(QColor(255, 176, 0)))
-            p.drawText(QRectF(0, h * 0.18, w, h * 0.12),
-                       Qt.AlignmentFlag.AlignCenter, "SVS UNAVAIL")
-            p.restore()
-
-        pen = QPen(Qt.GlobalColor.white)
-        pen.setWidth(qRound(self.fontSize * 0.025))
-        p.setPen(pen)
-        p.setBrush(QColor(Qt.GlobalColor.white))
-        marks = QPen(Qt.GlobalColor.white)
-
-        # Bank-cluster anchor (bank_position; 50 = the classic centre).
-        p.translate(w / 2, self._bank_anchor_y(h))
 
         # Unusual-attitude regime (AC 25-11B App A A.2.2 / p.47) OR the
         # horizon line having scrolled off the glass (AC 23.1311-1C 8.5(b),
@@ -1583,6 +1798,61 @@ class AI(QGraphicsView):
             or self._horizon_off_glass())
         self._decluttered = (self._show_recovery_chevrons
                              or abs(self._rollAngle) > self.unusualBankDeg)
+
+        # Flight director (AFC5): non-essential at an unusual attitude, so
+        # de-cluttered like the FPM. The single cue goes under the aircraft
+        # symbol, which nests in it; the cross-pointer bars cross over it.
+        self._fd_drawn = False
+        fd = None if self._decluttered else self.flight_director_command()
+        if fd is not None and self._fd_style() == "single_cue":
+            self._draw_flight_director(p, w, h, fd)
+
+        # Put the static overlay image on the view
+        p.drawImage(self.rect(), self.overlay)
+
+        if fd is not None and self._fd_style() == "cross_pointer":
+            self._draw_flight_director(p, w, h, fd)
+
+        # SVS UNAVAIL annunciation. The SVS is GL-required; if the GL
+        # renderer failed to initialise or draw (e.g. SVS enabled on a
+        # machine with no usable GPU/driver), it disables itself and we
+        # annunciate rather than silently showing the sky/ground two-tone
+        # as if terrain awareness were available. Resolve the renderer
+        # clobber-safe (self.svs is often the YAML config DICT, on which
+        # every getattr returns False — which would suppress this warning).
+        # A LAT/LONG/TALT that is old, bad or failed removes the terrain too
+        # (AER-4243, SVSALT1), so it gets the same annunciation.
+        _svs = self._live_svs()
+        # SVS HGT (SVSFLOOR1): the renderer lifted the camera more than the
+        # silent band to keep it above the surface it draws, so the height
+        # input disagrees with the terrain or runway data. The terrain stays
+        # drawn; the tag says the picture's height is not the input's.
+        # ``is True``: a stand-in renderer's unset attribute is not a tag.
+        _svs_tag = None
+        if _svs is not None and getattr(_svs, "enabled", False):
+            if (getattr(_svs, "gl_failed", False)
+                    or not self._svs_geometry_valid()):
+                _svs_tag = "SVS UNAVAIL"
+            elif getattr(_svs, "height_tag", False) is True:
+                _svs_tag = "SVS HGT"
+        if _svs_tag is not None:
+            p.save()
+            _af = QFont(self.font_family, -1, QFont.Weight.Bold)
+            _af.setPixelSize(max(12, qRound(self.fontSize * 0.9)))
+            p.setFont(_af)
+            p.setPen(QPen(QColor(255, 176, 0)))
+            p.drawText(QRectF(0, h * 0.18, w, h * 0.12),
+                       Qt.AlignmentFlag.AlignCenter, _svs_tag)
+            p.restore()
+
+        pen = QPen(Qt.GlobalColor.white)
+        pen.setWidth(qRound(self.fontSize * 0.025))
+        p.setPen(pen)
+        p.setBrush(QColor(Qt.GlobalColor.white))
+        marks = QPen(Qt.GlobalColor.white)
+
+        # Bank-cluster anchor (bank_position; 50 = the classic centre).
+        p.translate(w / 2, self._bank_anchor_y(h))
 
         # Caution states are computed even when the bank cluster is drawn
         # transparent -- other logic (annunciations, tests) reads them.
