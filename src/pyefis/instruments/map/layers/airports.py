@@ -28,9 +28,9 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen, QPolygonF
 
 from pyefis.flightplan.waypoints import Waypoint
 from pyefis.instruments.map.layers import (STANDARD_PALETTE, MapLayer,
-                                           hit_distance, mark_drawn, qcolor,
-                                           range_bucket, range_gate,
-                                           register_layer)
+                                           hit_distance, mark_airport,
+                                           mark_drawn, qcolor, range_bucket,
+                                           range_gate, register_layer)
 
 MAGENTA = qcolor(STANDARD_PALETTE["airport"])
 
@@ -167,6 +167,7 @@ class AirportsLayer(MapLayer):
                     mark_drawn(x, a["icao"], c, box.bottom() + 1
                                + (f.pixelSize() + 4 if labelled else 0),
                                labelled)
+                    mark_airport(x, a["icao"], box.topRight(), r)
                 continue
             if not (-r < c.x() < x.w + r and -r < c.y() < x.h + r):
                 continue
@@ -195,6 +196,9 @@ class AirportsLayer(MapLayer):
                     Qt.AlignmentFlag.AlignHCenter, a["icao"])
             mark_drawn(x, a["icao"], c, c.y() + r + 1
                        + (f.pixelSize() + 4 if labelled else 0), labelled)
+            # the symbol's edge at 45 degrees, upper right (WXD6)
+            edge = self._symbol_diameter(a, r) * 0.5 * math.sqrt(0.5)
+            mark_airport(x, a["icao"], QPointF(c.x() + edge, c.y() - edge), r)
 
     def hit(self, x, px, py, tol_px):
         """FP10: airports whose symbol centre is within *tol_px* -- the
