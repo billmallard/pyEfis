@@ -299,6 +299,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         # configure(); the defaults are the constants they replaced.
         self.airports_ident_max_nm = 40.0
         self.airports_max_nm = 80.0
+        self.airports_far_max_nm = 250.0       # DCLTR7 far band
+        self.airports_far_min_rwy_ft = 5000.0
         self.navaids_max_nm = 160.0
         self.navaids_freq_max_nm = 40.0
         self.fixes_max_nm = 20.0
