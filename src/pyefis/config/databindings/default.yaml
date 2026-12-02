@@ -195,6 +195,14 @@ items:
     condition: True
     action: flightplan page
     args: menu
+  # The map's declutter level (DCLTR3, CAP-217).  The Tessera map page's
+  # DECLUTTER key pulses 50.  It needs a fix-gateway with 50 touchscreen
+  # buttons a node and the MAPDCLTR key (DCLTR2); an older one lacks the slot,
+  # and this binding is then skipped.
+  - key: TSBTN{id}50    # buttons/map-declutter.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPDCLTR, 1, 4"
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.
