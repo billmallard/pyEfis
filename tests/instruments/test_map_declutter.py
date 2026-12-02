@@ -64,6 +64,16 @@ def _new_map(qtbot, **opts):
     for k, v in opts.items():
         setattr(m, k, v)
     m._build_layers()
+    # The two FIS-B layers ask the gateway on worker threads; here there is
+    # none, and when the refusal lands varies from paint to paint, so their
+    # legends would differ between two renders. They never ask: each legend
+    # stays at "waiting for gateway". Declutter, not the network, is under
+    # test (AER-7156: the byte-identical test went red on CI this way).
+    for layer in m._layers:
+        if layer.id == "nexrad":
+            layer._request = lambda key, x: None
+        elif layer.id == "flight_category":
+            layer._start = lambda: None
     return m
 
 
