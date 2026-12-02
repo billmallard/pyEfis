@@ -582,7 +582,7 @@ class TestDenseCellUint32:
         assert mask[1]
 
 
-# --- AER-4669: size-scaled cap for large inland rings -----------------
+# --- AER-7164: inland rings bounded by tolerance, not vertex count ------
 
 def _circle(lat0, lon0, r_deg, n):
     import math
@@ -591,72 +591,235 @@ def _circle(lat0, lon0, r_deg, n):
             for k in range(n)]
 
 
-def _outer_len(con):
+_LAT0, _LON0 = 35.85, -84.10            # east Tennessee, Fort Loudoun-ish
+_M_LAT = 110_574.0
+
+
+def _m_lon(lat):
+    import math
+    return 111_320.0 * math.cos(math.radians(lat))
+
+
+def _dendritic_reservoir():
+    """A synthetic dendritic river reservoir: a 600 m wide, 24 km main
+    channel with 12 side arms per bank, 150 m wide and 0.8-2.6 km long,
+    densified to one vertex per 40 m with a 15 m shoreline wobble (OSM-like,
+    about 25 vertices/km). About 4,700 vertices on ~120 km of shore, but
+    only ~15 km^2: long, thin, many coves, small area -- the shape the
+    vertex cap chord-cut into triangles (Fort Loudoun / Melton Hill).
+    Clockwise in (x=lon, y=lat), as a shapefile outer ring. (lat, lon)."""
+    import math
+    L, W, F = 24_000.0, 600.0, 150.0
+    # Corner path in metres (x east, y north), counter-clockwise first.
+    corners = [(0.0, 0.0)]
+    for k in range(12):                       # south bank, west -> east
+        x = 1_000.0 + k * 1_900.0
+        h = 800.0 + (k * 700.0) % 1_800.0
+        corners += [(x, 0.0), (x, -h), (x + F, -h), (x + F, 0.0)]
+    corners += [(L, 0.0), (L, W)]
+    for k in range(12):                       # north bank, east -> west
+        x = L - 1_000.0 - k * 1_900.0
+        h = 800.0 + (k * 1_100.0) % 1_800.0
+        corners += [(x, W), (x, W + h), (x - F, W + h), (x - F, W)]
+    corners += [(0.0, W)]
+    pts = []
+    for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1]):
+        seg = math.hypot(x2 - x1, y2 - y1)
+        n = max(1, int(seg // 40.0))
+        nx, ny = -(y2 - y1) / seg, (x2 - x1) / seg
+        for j in range(n):
+            t = j / n
+            wob = 15.0 * math.sin(len(pts) * 0.9)
+            pts.append((x1 + t * (x2 - x1) + wob * nx,
+                        y1 + t * (y2 - y1) + wob * ny))
+    ring = [(_LAT0 + y / _M_LAT, _LON0 + x / _m_lon(_LAT0)) for x, y in pts]
+    if bw.ring_signed_area(ring) > 0:
+        ring.reverse()                        # outer: clockwise
+    return ring
+
+
+def _max_deviation_m(source, stored):
+    """Max distance (metres) from any SOURCE vertex to the closed STORED
+    outline -- the one-sided Hausdorff distance. Stored vertices are a
+    subset of the source (asserted by the caller), so the other direction
+    is zero and this is the full Hausdorff distance."""
     import numpy as np
-    v, r = con.execute(
-        "SELECT vertices, rings FROM water_polygons").fetchone()
-    n = len(v) // 16
-    return int(np.frombuffer(r, "<u2")[0]) if r else n
+    mx = _m_lon(_LAT0)
+    s = np.asarray(source, dtype=np.float64)
+    q = np.asarray(stored, dtype=np.float64)
+    P = np.column_stack([(s[:, 1] - _LON0) * mx, (s[:, 0] - _LAT0) * _M_LAT])
+    Q = np.column_stack([(q[:, 1] - _LON0) * mx, (q[:, 0] - _LAT0) * _M_LAT])
+    A, B = Q, np.roll(Q, -1, axis=0)
+    D = B - A
+    LL = np.maximum((D ** 2).sum(axis=1), 1e-12)
+    worst = 0.0
+    for k in range(0, len(P), 512):
+        p = P[k:k + 512, None, :]
+        t = np.clip(((p - A) * D).sum(axis=2) / LL, 0.0, 1.0)
+        d = np.hypot(*(p - (A + t[..., None] * D)).transpose(2, 0, 1))
+        worst = max(worst, float(d.min(axis=1).max()))
+    return worst
 
 
-class TestSizeScaledCap:
-    def test_cap_is_base_below_area0_then_sqrt_then_clamped(self):
-        cap = bw.size_scaled_cap(32, 10.0, 1024)
-        small = _circle(46.0, -93.0, 0.01, 400)        # ~2 km^2
-        mid = _circle(46.0, -93.0, 0.12, 400)          # ~350 km^2
-        huge = _circle(46.0, -93.0, 3.0, 400)          # ~2e5 km^2
-        assert cap(small) == 32
-        a = bw.ring_area_km2(mid)
-        assert cap(mid) == round(32 * (a / 10.0) ** 0.5)
-        assert 32 < cap(mid) < 1024
-        assert cap(huge) == 1024
+def _write_water_shp(path, rings):
+    """One OSM-style water shape (fclass=reservoir) from (lat, lon) rings."""
+    shapefile = pytest.importorskip(
+        "shapefile", reason="pyshp is a build-time-only dependency")
+    w = shapefile.Writer(str(path), shapeType=shapefile.POLYGON)
+    w.field("fclass", "C")
+    w.poly([[(lon, lat) for lat, lon in r + r[:1]] for r in rings])
+    w.record("reservoir")
+    w.close()
+    return str(path) + ".shp"
 
-    def test_large_ring_keeps_more_vertices_small_ring_does_not(
-            self, tmp_path):
-        cap = bw.size_scaled_cap(32, 10.0, 1024)
-        # A wobbly lake: the wobble survives DP at 40 m, so the source
-        # is far above any cap. DP escalates its tolerance in 1.6x steps,
-        # so the stored ring lands anywhere at or under its cap.
-        import math
-        big = [(46.0 + (0.12 + 0.004 * math.sin(40 * t)) * math.sin(t),
-                -93.0 + (0.12 + 0.004 * math.sin(40 * t)) * math.cos(t))
-               for t in (2 * math.pi * k / 4000 for k in range(4000))]
-        small = _circle(46.0, -93.0, 0.01, 400)
-        for ring, want in ((big, cap(big)), (small, 32)):
-            for fn, (lo, hi) in ((None, (3, 32)),
-                                 (cap, (33 if want > 32 else 3, want))):
-                con = sqlite3.connect(str(tmp_path / "w.sqlite"))
-                con.executescript(bw.SCHEMA)
-                con.execute("DELETE FROM water_polygons")
-                assert bw.insert_polygon(con, "water", None, ring, 32,
-                                         cap_fn=fn)
-                assert lo <= _outer_len(con) <= hi
-                con.close()
-                (tmp_path / "w.sqlite").unlink()
-        assert cap(big) > 100
 
-    def test_cli_default_leaves_output_unchanged(self, tmp_path):
-        # --large-ring-cap 0 (the default) must not touch the cap: the
-        # same text input builds byte-identical rows with and without it.
-        import math
+def _build_publish_recipe(tmp_path, shp, *extra):
+    """build_water_db.py exactly as water-na is published (AER-7164
+    issue text), plus ``extra`` flags. Returns the decoded rows."""
+    import subprocess
+    import sys
+    out = tmp_path / "out.sqlite"
+    subprocess.run([sys.executable, str(_ROOT / "tools" / "build_water_db.py"),
+                    str(out), "--max-vertices", "32", "--min-area-km2", "0.05",
+                    "--keep-fclass", "water", "reservoir", "--osm-water", shp,
+                    *extra], check=True, capture_output=True)
+    return [_decode(r) for r in _fetch_rows(out)]
+
+
+class TestToleranceBoundedInland:
+    """WATERTRI1 (pyEfis #716): a per-ring VERTEX cap forced long dendritic
+    reservoirs to 32 vertices by raising the DP tolerance until the ring
+    fit, so every arm drew as a chord-cut triangle. Inland rings are now
+    bounded by geometric error: the stored outline stays within the
+    tolerance of the source, whatever the vertex count."""
+
+    def test_dendritic_reservoir_stays_within_tolerance(self, tmp_path):
+        src = _dendritic_reservoir()
+        assert len(src) > 2_000
+        assert bw.ring_area_km2(src) < 25.0          # small area
+        shp = _write_water_shp(tmp_path / "res", [src])
+        rows = _build_publish_recipe(tmp_path, shp)
+        assert len(rows) == 1
+        stored, tris, rings = rows[0]
+        assert rings is None and tris is not None
+        src_set = set(src)
+        assert all(tuple(v) in src_set for v in stored.tolist())  # a subset
+        dev = _max_deviation_m(src, stored)
+        assert dev <= 40.0 + 0.5, (
+            f"stored ring ({len(stored)} v) deviates {dev:.0f} m from its "
+            f"{len(src)}-vertex source; tolerance is 40 m")
+        assert len(stored) < len(src) // 2           # still simplified
+
+    def test_small_islands_survive(self, tmp_path):
+        # Island holes in the main channel: four 8-vertex islands (at or
+        # under the 32-vertex floor, stored untouched) and one 60-vertex
+        # islet 60 m across, which DP at 40 m alone crushes to a line --
+        # a dropped hole paints the islet as water (#44).
+        src = _dendritic_reservoir()
+        mx = _m_lon(_LAT0)
+        lat_c = _LAT0 + 300.0 / _M_LAT               # channel centreline
+        islands = []
+        for x, r, n in ((2_000.0, 80.0, 8), (6_000.0, 120.0, 8),
+                        (11_000.0, 60.0, 8), (16_000.0, 100.0, 8),
+                        (20_000.0, 30.0, 60)):
+            ring = _circle(lat_c, _LON0 + x / mx, r / _M_LAT, n)
+            if bw.ring_signed_area(ring) < 0:
+                ring.reverse()                       # holes: CCW
+            islands.append(ring)
+        shp = _write_water_shp(tmp_path / "res", [src] + islands)
+        rows = _build_publish_recipe(tmp_path, shp)
+        assert len(rows) == 1                        # holes never become rows
+        stored, tris, rings = rows[0]
+        assert rings is not None
+        assert len(rings) == 1 + len(islands), "an island hole was dropped"
+        assert bw._covered_hole_indices(stored, list(rings), tris) == []
+        centres = [(sum(v[0] for v in r) / len(r),
+                    sum(v[1] for v in r) / len(r)) for r in islands]
+        assert not _covered_points_mask(centres, stored, tris).any()
+        assert _max_deviation_m(src, stored[:rings[0]]) <= 40.5
+
+    def test_ring_at_or_under_floor_is_untouched(self):
+        ring = _circle(_LAT0, _LON0, 0.002, 32)
+        assert bw._decimate(ring, 32, 40.0 / bw._M_PER_DEG) == ring
+
+    def test_islet_guard_keeps_four_distinct_vertices(self):
+        islet = _circle(_LAT0, _LON0, 30.0 / _M_LAT, 60)
+        islet.append(islet[0])                       # shapefile closure
+        tol = 40.0 / bw._M_PER_DEG
+        crushed = [tuple(p) for p in bw._rdp(
+            __import__("numpy").asarray(islet), tol)]
+        assert bw._distinct_ring_len(crushed) < 3   # what the guard prevents
+        kept = bw._decimate(islet, 32, tol)
+        assert bw._distinct_ring_len(kept) >= 4
+        assert len(kept) < len(islet)
+
+    def test_failed_hole_verify_halves_tolerance_then_goes_raw(
+            self, tmp_path, monkeypatch):
+        # The escalation ladder in tolerance mode: 40, 20, 10, 5, 2.5 m,
+        # then the raw source rings -- as many retries as the cap ladder.
+        calls = []
+        real = bw._decimate
+
+        def spy(vertices, max_vertices, tol_deg=None):
+            if vertices is src:
+                calls.append(None if max_vertices is None
+                             else round(tol_deg * bw._M_PER_DEG, 3))
+            return real(vertices, max_vertices, tol_deg)
+
+        monkeypatch.setattr(bw, "_decimate", spy)
+        monkeypatch.setattr(bw, "_covered_hole_indices",
+                            lambda *a: [0] if calls[-1] is not None else [])
+        src = _dendritic_reservoir()
+        island = _circle(_LAT0 + 300.0 / _M_LAT, _LON0, 100.0 / _M_LAT, 8)
+        island.reverse() if bw.ring_signed_area(island) < 0 else None
+        path, con = _open_db(tmp_path)
+        stats = {}
+        assert bw.insert_polygon(con, "water", None, src, max_vertices=32,
+                                 holes=[island], stats=stats,
+                                 tolerance_m=40.0)
+        con.commit()
+        con.close()
+        assert calls == [40.0, 20.0, 10.0, 5.0, 2.5, None]
+        assert stats == {"escalated": 1}
+        stored, _, rings = _decode(_fetch_rows(path)[0])
+        assert rings[0] == len(src)                  # raw outer ring
+
+    def test_ocean_layer_keeps_the_vertex_cap(self, tmp_path):
+        # Tolerance mode is inland-only: --ocean rows stay capped at
+        # --max-vertices, byte-identical to the cap-mode builder.
+        shapefile = pytest.importorskip(
+            "shapefile", reason="pyshp is a build-time-only dependency")
         import subprocess
         import sys
-        src = tmp_path / "in.txt"
-        pts = [(46.0 + (0.12 + 0.004 * math.sin(40 * t)) * math.sin(t),
-                -93.0 + (0.12 + 0.004 * math.sin(40 * t)) * math.cos(t))
-               for t in (2 * math.pi * k / 2000 for k in range(2000))]
-        src.write_text("P water\n" + "\n".join(f"{a} {b}" for a, b in pts)
-                       + "\n")
-        outs = []
-        for extra in ([], ["--large-ring-cap", "0"]):
-            out = tmp_path / f"o{len(outs)}.sqlite"
-            subprocess.run([sys.executable,
+        src = _dendritic_reservoir()
+        shp = tmp_path / "ocean"
+        w = shapefile.Writer(str(shp), shapeType=shapefile.POLYGON)
+        w.field("id", "N")
+        w.poly([[(lon, lat) for lat, lon in src + src[:1]]])
+        w.record(1)
+        w.close()
+        out = tmp_path / "o.sqlite"
+        subprocess.run([sys.executable,
+                        str(_ROOT / "tools" / "build_water_db.py"), str(out),
+                        "--max-vertices", "32", "--ocean", str(shp) + ".shp"],
+                       check=True, capture_output=True)
+        stored, _, _ = _decode(_fetch_rows(out)[0])
+        assert len(stored) <= 32
+
+    def test_tolerance_zero_restores_the_vertex_cap(self, tmp_path):
+        shp = _write_water_shp(tmp_path / "res", [_dendritic_reservoir()])
+        stored, _, _ = _build_publish_recipe(
+            tmp_path, shp, "--inland-tolerance-m", "0")[0]
+        assert len(stored) <= 32
+
+    def test_retired_large_ring_cap_flag_is_refused(self, tmp_path):
+        import subprocess
+        import sys
+        r = subprocess.run([sys.executable,
                             str(_ROOT / "tools" / "build_water_db.py"),
-                            str(out), "--text", str(src), *extra],
-                           check=True, capture_output=True)
-            con = sqlite3.connect(str(out))
-            outs.append(con.execute(
-                "SELECT vertices, triangles FROM water_polygons").fetchall())
-            con.close()
-        assert outs[0] == outs[1]
-        assert len(outs[0][0][0]) // 16 <= 32
+                            str(tmp_path / "o.sqlite"),
+                            "--large-ring-cap", "1024"],
+                           capture_output=True, text=True)
+        assert r.returncode == 2
+        assert "AER-7164" in r.stderr
+        assert not (tmp_path / "o.sqlite").exists()
