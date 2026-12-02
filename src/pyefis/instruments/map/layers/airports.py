@@ -158,8 +158,8 @@ class AirportsLayer(MapLayer):
                     self._worker.start()
         if snap is None:
             return
-        show_ident = (x.range_nm <= self._ident_max_nm
-                      and not self._far(x.range_nm))
+        far = self._far(x.range_nm)
+        show_ident = x.range_nm <= self._ident_max_nm and not far
         # Symbol radius: ~9 px at 500 px width, clamped sane.
         r = max(6.0, min(14.0, x.w * 0.018))
         f = QFont(x.font_family)
@@ -167,6 +167,8 @@ class AirportsLayer(MapLayer):
         p.setFont(f)
         colour = qcolor(getattr(x, "palette", STANDARD_PALETTE)["airport"])
         for a in snap[1]:
+            if far and not a.get("far_ok"):
+                continue        # a full snapshot still up after a zoom-out
             c = x.to_screen(a["lat"], a["lon"])
             rwys = (self._runway_geometry(x, a)
                     if self._true_size(x, a, r) else [])
@@ -230,9 +232,10 @@ class AirportsLayer(MapLayer):
             snap = self._snap
         if snap is None:
             return []
+        far = self._far(x.range_nm)
         out = []
         for a in snap[1]:
-            if not a["icao"]:
+            if not a["icao"] or (far and not a.get("far_ok")):
                 continue
             d = hit_distance(x, a["lat"], a["lon"], px, py, tol_px)
             if d is not None:
@@ -436,9 +439,10 @@ class AirportsLayer(MapLayer):
                         self._db_paved.airports_in_range(lat0, lon0, radius)}
         out = []
         for a in source:
-            if far and not any(surface_class(r.surface) == "hard"
-                               and r.length_ft >= self._far_min_rwy_ft
-                               for r in a.runways):
+            far_ok = any(surface_class(r.surface) == "hard"
+                         and r.length_ft >= self._far_min_rwy_ft
+                         for r in a.runways)
+            if far and not far_ok:
                 continue
             longest = max((r.length_ft for r in a.runways), default=0.0)
             coslat = math.cos(math.radians(a.ref_lat))
@@ -466,6 +470,11 @@ class AirportsLayer(MapLayer):
                 # RWY1: every surveyed runway, and the longest threshold-
                 # to-threshold distance (NM) that gates true-size drawing
                 "runways": runways, "span_nm": span,
+                # DCLTR7: drawn in the far band too. paint() and hit()
+                # check it, so a near snapshot still up after a zoom-out
+                # past airports_max_nm shows only these until the far
+                # collect lands.
+                "far_ok": far_ok,
             })
         # Deterministic declutter: grid buckets (~1/8 of the range),
         # keep the two longest-runway airports per bucket.

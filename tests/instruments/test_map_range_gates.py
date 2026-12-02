@@ -110,9 +110,7 @@ def _paint(layer, x):
 
 def _airports(opts, x, strip):
     lay = airports_layer.AirportsLayer()
-    # The rows are injected, not collected, so DCLTR7's far band (which
-    # thins in the collect) is switched off: this measures the full gate.
-    lay.configure(_Owner(airports_far_max_nm=0, **opts))
+    lay.configure(_Owner(**opts))
     lay._db_all = lay._db_paved = _Ready()
     rows = [{"icao": "" if strip == "airports_ident_max_nm" else "KABC",
              "lat": LAT0, "lon": LON0, "longest": 3000.0, "hard": False,

@@ -11,7 +11,7 @@ import sqlite3
 
 import numpy as np
 import pytest
-from PyQt6.QtGui import QColor, QImage
+from PyQt6.QtGui import QColor, QImage, QPainter
 
 from pyefis.instruments import map as moving_map
 from pyefis.instruments.map import MapTransform
@@ -157,6 +157,40 @@ def test_inside_max_the_far_options_change_nothing(paint, range_nm,
     for opts in ({}, {"airports_far_min_rwy_ft": 20000.0},
                  {"airports_far_max_nm": 320.0, "airports_far_min_rwy_ft": 0}):
         assert paint(runways, range_nm, **opts)[1] == base, opts
+
+
+@pytest.mark.parametrize("runways, want", [
+    ([(2000, "TURF")], False), ([(3000, "ASPH")], False),
+    ([(6000, "ASPH")], True)])
+def test_near_snapshot_after_zoom_out_shows_only_far_fields(
+        qapp, tmp_path, runways, want):
+    """Zoomed out past airports_max_nm before the far collect lands, the
+    near snapshot is still the one painted and hit-tested: only its far-
+    qualifying airports may show."""
+    db = tmp_path / "airports.sqlite"
+    _mkdb(db, runways)
+    lay = AirportsLayer()
+    lay.configure(_Owner(db))
+    near = MapTransform(LAT0, LON0, 60.0, 0.0, 400, 400, 0.5)
+    key = lay._key(near)
+    lay._snap = (key, lay._collect((key, LAT0, LON0, 60.0)))
+    far = MapTransform(LAT0, LON0, 120.0, 0.0, 400, 400, 0.5)
+    far.defer_render = True         # no worker: the near snapshot stays
+    assert lay._key(far) != key
+    img = QImage(400, 400, QImage.Format.Format_RGB32)
+    img.fill(QColor(0, 0, 0))
+    p = QPainter(img)
+    lay.paint(p, far)
+    p.end()
+    assert (img != _blank()) is want
+    assert bool(lay.hit(far, far.cx, far.cy, 20.0)) is want
+    assert lay.hit(near, near.cx, near.cy, 20.0)
+
+
+def _blank():
+    img = QImage(400, 400, QImage.Format.Format_RGB32)
+    img.fill(QColor(0, 0, 0))
+    return img
 
 
 def test_snapshot_key_splits_at_max(qapp):
