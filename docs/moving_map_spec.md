@@ -421,6 +421,22 @@ full requirement set, WX-RADAR-001 to -013, is in [`weather_radar_spec.md`](weat
   over every layer on each frame whether or not the layer is enabled (the legend, the
   toggle key) and registers tap targets.
 
+### 5.9a METAR flight category on airports (`flight_category`, WXD6, #657)
+
+The gateway's station list (`@xstations`, fix-gateway WXD5): every station with a current
+METAR and the flight category the gateway computed from it per AIM 7-1-7 a. The reply has no
+position, so the layer (z 31, one above the airports) puts a dot on the upper-right edge of
+each airport symbol the airports layer drew this frame, matched by ident: VFR green, MVFR
+blue, IFR red, LIFR magenta, each inside a dark ring. No current METAR, or a category the
+gateway could not decide, is no dot, never VFR. A legend at the bottom right, above the radar
+legend when the radar is on, names the colours. The full requirement set, WX-CAT-001 to -010,
+is in [`weather_category_spec.md`](weather_category_spec.md).
+
+- Props `layer_flight_category` (default **off**), `flight_category_refresh_s` (default 30).
+- `layers.mark_airport(x, ident, anchor, r)` is how the airports layer records each symbol
+  it draws on the frame's transform (`x.drawn_airports`); `x.legend_floor` is the top of the
+  lowest bottom-right legend drawn so far this frame, reset by `paintEvent`.
+
 ### 5.10 Declutter (DCLTR1, CAP-217, billmallard/pyEfis#684)
 
 Four levels thin the picture without touching any layer's own switch or
@@ -432,7 +448,7 @@ that hides it (0 = never hidden); the table is cumulative:
 | 0 | nothing: the map as configured | -- |
 | 1 | land data | `roads`, `rivers` |
 | 2 | + dense nav detail | `fixes`, `airways` |
-| 3 | + everything but the route and threats | `navaids`, `airports` |
+| 3 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports) |
 | never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
 
 - `declutter` (0-3, default 0) is the level; a value outside 0-3 is clamped.
@@ -494,8 +510,8 @@ minimum 0 (0 = that part never draws), compared with the selected range
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
-section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `metar_flags` (Stratux FIS-B
-flight category on airports, WXD6), `lightning`,
+section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `flight_category` (shipped as
+section 5.9a), `lightning`,
 `airspace` (NASR CLS_ARSP/SUA — high value, data build like 5.3),
 `obstacles` (DOF, already on-device), `sectional_raster` (FAA VFR
 chart tiles; mine pyAvMap), and graphical editing on the map (FP10:
