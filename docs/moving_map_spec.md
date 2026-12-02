@@ -162,8 +162,11 @@ class MapLayer:                    # pyefis/instruments/map/layers/base.py
     ramps are CAP-207.
   - services (fuel) tick marks around the circle: data-gated, later.
   - Labels: ident, declutter by zoom (full name off; ident-only
-    under 40 NM; nothing above 80 NM except selected). Both ranges are
-    screen options, `airports_ident_max_nm` and `airports_max_nm` (5.11).
+    under 40 NM; above 80 NM only airports with a hard runway of at
+    least 5,000 ft, as symbols without idents, out to 250 NM; nothing
+    beyond that except selected). All four are screen options,
+    `airports_ident_max_nm`, `airports_max_nm`, `airports_far_max_nm` and
+    `airports_far_min_rwy_ft` (5.11; the far band is DCLTR7).
 - Decluttering is per-zoom and deterministic (grid-bucket keep-top-N
   by runway length) so the picture is stable frame to frame.
 
@@ -468,7 +471,8 @@ minimum 0 (0 = that part never draws), compared with the selected range
 
 | Option | Default | Layer | Above it |
 |---|---|---|---|
-| `airports_max_nm` | 80 | `airports` | no airport symbols |
+| `airports_max_nm` | 80 | `airports` | only the far band (below) |
+| `airports_far_max_nm` | 250 | `airports` | no airport symbols |
 | `airports_ident_max_nm` | 40 | `airports` | symbols without idents |
 | `navaids_max_nm` | 160 | `navaids` | no navaid symbols |
 | `navaids_freq_max_nm` | 40 | `navaids` | idents without frequencies |
@@ -487,6 +491,15 @@ minimum 0 (0 = that part never draws), compared with the selected range
 - The airports grid declutter (two longest-runway fields per cell) and the
   water polygon cutover (`water_polygon_max_nm`) are not range gates
   in this sense and are unchanged.
+- The airports far band (DCLTR7, billmallard/pyEfis#694): between
+  `airports_max_nm` and `airports_far_max_nm` the layer keeps only
+  airports with a hard runway (ASPH/CONC/PEM, the paved-only rule) at
+  least `airports_far_min_rwy_ft` long (default 5,000 ft; not a range,
+  minimum 0), as symbols without idents, whatever `airports_ident_max_nm`
+  says. The grid declutter still applies after that filter. A far max at
+  or below `airports_max_nm` switches the band off, which is the old
+  80 NM cut-off. At or below `airports_max_nm` nothing changes. Verified
+  by `tests/instruments/test_map_airports_far_band.py`.
 - Hit-test (FP10) uses the same gates as paint, so a gate moved here moves
   what can be tapped too.
 - Verified by `tests/instruments/test_map_range_gates.py`.
