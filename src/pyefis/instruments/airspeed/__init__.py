@@ -30,6 +30,15 @@ from pyefis.instruments.autopilot import state as apstate
 from pyefis.instruments.helpers import bugs
 
 
+def _aux(item, name):
+    """An IAS aux value, or None where the key has no such aux (a database
+    that does not list it, or the failed stand-in for a missing IAS)."""
+    try:
+        return item.get_aux_value(name)
+    except KeyError:
+        return None
+
+
 class Airspeed(QWidget):
     FULL_WIDTH = 400
 
@@ -49,26 +58,26 @@ class Airspeed(QWidget):
         self.bg_color = bg_color
         self.bg_opacity = 100  # percent (100 = solid, the default)
         self._airspeed = 0
-        self.item = fix.db.get_item("IAS")
+        self.item = bugs.item_or_failed("IAS")
         self._airspeed = self.item.value
         self.item.valueChanged[float].connect(self.setAirspeed)
         self._quality = bugs.BugBinding("IAS", self)
         self._quality.qualityChanged.connect(self.repaint)
 
         # V Speeds need to be init before paint
-        self.Vs = self.item.get_aux_value("Vs")
+        self.Vs = _aux(self.item, "Vs")
         if self.Vs is None:
             self.Vs = 0
-        self.Vs0 = self.item.get_aux_value("Vs0")
+        self.Vs0 = _aux(self.item, "Vs0")
         if self.Vs0 is None:
             self.Vs0 = 0
-        self.Vno = self.item.get_aux_value("Vno")
+        self.Vno = _aux(self.item, "Vno")
         if self.Vno is None:
             self.Vno = 0
-        self.Vne = self.item.get_aux_value("Vne")
+        self.Vne = _aux(self.item, "Vne")
         if self.Vne is None:
             self.Vne = 200
-        self.Vfe = self.item.get_aux_value("Vfe")
+        self.Vfe = _aux(self.item, "Vfe")
         if self.Vfe is None:
             self.Vfe = 0
 
@@ -251,11 +260,11 @@ class Airspeed_Tape(QGraphicsView):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.item = fix.db.get_item("IAS")
+        self.item = bugs.item_or_failed("IAS")
         self._airspeed = self.item.value
 
         if self.show_tas:
-            self.tas_item = fix.db.get_item("TAS")
+            self.tas_item = bugs.item_or_failed("TAS")
             self._tas = self.tas_item.value
             self.tas_item.valueChanged[float].connect(self._on_tas_changed)
             self._tas_quality = bugs.BugBinding("TAS", self)
@@ -272,19 +281,19 @@ class Airspeed_Tape(QGraphicsView):
         self._signals_connected = False
 
         # V Speeds
-        self.Vs = self.item.get_aux_value("Vs")
+        self.Vs = _aux(self.item, "Vs")
         if self.Vs is None:
             self.Vs = 0
-        self.Vs0 = self.item.get_aux_value("Vs0")
+        self.Vs0 = _aux(self.item, "Vs0")
         if self.Vs0 is None:
             self.Vs0 = 0
-        self.Vno = self.item.get_aux_value("Vno")
+        self.Vno = _aux(self.item, "Vno")
         if self.Vno is None:
             self.Vno = 0
-        self.Vne = self.item.get_aux_value("Vne")
+        self.Vne = _aux(self.item, "Vne")
         if self.Vne is None:
             self.Vne = 200
-        self.Vfe = self.item.get_aux_value("Vfe")
+        self.Vfe = _aux(self.item, "Vfe")
         if self.Vfe is None:
             self.Vfe = 0
 
@@ -849,7 +858,7 @@ class Airspeed_Box(QWidget):
         self.font_family = font_family
         self.modes = ["TAS", "GS", "IAS"]
         self._modeIndicator = 0
-        self.fix_items = [fix.db.get_item(mode) for mode in self.modes]
+        self.fix_items = [bugs.item_or_failed(mode) for mode in self.modes]
         self.fix_item = self.fix_items[self._modeIndicator]
         self.setASData(self.fix_item.value)
         self.fix_item.valueChanged[float].connect(self.setASData)
