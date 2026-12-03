@@ -171,7 +171,7 @@ class NavaidsLayer(_DbLayer):
     label = "Navaids"
     z = 40
     default_on = True
-    declutter_level = 3         # DCLTR1
+    declutter_level = 4         # DCLTR1; DCLTR3 moved it from 3
     pilot_toggle = True         # DCLTR4
     _MAX_RANGE = 160.0
     _MAX_OPTION = "navaids_max_nm"
@@ -256,7 +256,7 @@ class FixesLayer(_DbLayer):
     label = "Waypoints"
     z = 38
     default_on = False
-    declutter_level = 2         # DCLTR1: dense nav detail
+    declutter_level = 3         # DCLTR3: after the airways, its own step
     pilot_toggle = True         # DCLTR4
     _MAX_RANGE = 20.0           # range-gated: fixes are dense
     _MAX_OPTION = "fixes_max_nm"
@@ -311,7 +311,7 @@ class AirwaysLayer(_DbLayer):
     label = "Airways"
     z = 25
     default_on = False
-    declutter_level = 2         # DCLTR1: dense nav detail
+    declutter_level = 2         # DCLTR3: the first nav layer to go
     pilot_toggle = True         # DCLTR4
     _MAX_RANGE = 160.0
     _MAX_OPTION = "airways_max_nm"

@@ -66,7 +66,7 @@ def _pulse(key):
 
 @pytest.fixture
 def panel_keys(fix):
-    for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39, 40, 41, 42, 43]:
+    for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39, 40, 41, 42, 43, 50]:
         for node in (1, 2):
             key = f"TSBTN{node}{n}"
             fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
@@ -90,6 +90,11 @@ def panel_keys(fix):
     fix.db.set_value("MAPRANGE", 10.0)
     fix.db.get_item("MAPRANGE").bad = False
     fix.db.get_item("MAPRANGE").fail = False
+    # fix-gateway database/custom.yaml: the map's declutter level (DCLTR2).
+    fix.db.define_item("MAPDCLTR", "MAPDCLTR", "int", 0, 4, "index", 0, "")
+    fix.db.set_value("MAPDCLTR", 0)
+    fix.db.get_item("MAPDCLTR").bad = False
+    fix.db.get_item("MAPDCLTR").fail = False
     fix.db.set_value("HEAD", 123.0)
     return fix
 
@@ -154,9 +159,9 @@ def test_each_binding_is_its_button_files_command():
         if cmd and cmd[0].startswith("TSBTN{id}"):
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
-    # 26 one-action buttons, and the six two-action flight plan launchers
+    # 27 one-action buttons, and the six two-action flight plan launchers
     # (TESS7): one binding per action, in the file's order.
-    assert len(bindings) == 26 + 6 * 2
+    assert len(bindings) == 27 + 6 * 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
@@ -174,13 +179,38 @@ def test_each_binding_is_its_button_files_command():
     # flight plan launcher buttons have a binding.
     names = ("*-invisible.yaml", "heading-bug-*.yaml", "cdi-source.yaml",
              "baro-focus.yaml", "map-range-*.yaml", "altsel-focus.yaml",
-             "*-target-focus.yaml", "release-focus.yaml", "fpl-launch-*.yaml")
+             "*-target-focus.yaml", "release-focus.yaml", "fpl-launch-*.yaml",
+             "map-declutter.yaml")
     expected = {
         _button_command(p)[0]
         for name in names
         for p in glob.glob(os.path.join(CONFIG, "buttons", name))
     }
     assert {b["key"] for b in bindings} == expected
+
+
+def test_declutter_pulse_cycles_every_level_with_no_map_showing(panel_keys):
+    # DCLTR3: the Tessera map page's DECLUTTER key pulses TSBTN150, and the
+    # level steps 0 -> 1 -> 2 -> 3 -> 4 -> 0 on any screen.  The span 5
+    # matters: MAPDCLTR runs 0 to 4, so the default span (4) would skip 4.
+    _start()
+    level = panel_keys.db.get_item("MAPDCLTR")
+    seen = []
+    for _ in range(5):
+        _pulse("TSBTN150")
+        seen.append(level.value)
+    assert seen == [1, 2, 3, 4, 0]
+
+
+def test_declutter_binding_is_skipped_on_a_gateway_without_slot_50(fix, caplog):
+    # A fix-gateway older than DCLTR2 has 49 touchscreen slots: the binding
+    # is skipped with a log line, and the rest still load.
+    for key in ("TSBTN138",):
+        fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
+    _start()
+    assert not data.binds("TSBTN150")
+    assert data.binds("TSBTN138")
+    assert "Data binding on TSBTN150 skipped" in caplog.text
 
 
 def test_visible_button_and_binding_step_once_per_press(panel_keys, qtbot):

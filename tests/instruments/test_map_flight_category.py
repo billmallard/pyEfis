@@ -570,10 +570,10 @@ def test_declutter_takes_the_marks_and_legend_off_with_the_airports(
     lay = {layer.id: layer for layer in w._layers}["flight_category"]
     lay._request_fn = _Gateway(reply)
     fc_step(lay, {"last_try": None, "shown": None}, 0.0)
-    w.declutter = 3
+    w.declutter = 4
     assert not w.layer_visible(lay)
     p, _img = _overlay([lay], _xform())
     assert p.rounded == []
-    w.declutter = 2
+    w.declutter = 3
     p, _img = _overlay([lay], _xform())
     assert len(p.rounded) == 1

@@ -130,7 +130,7 @@ class FlightCategoryLayer(MapLayer):
     label = "Flight category"
     z = 31                      # just over the airports it marks
     default_on = False
-    declutter_level = 3         # DCLTR1: goes with the airports it marks
+    declutter_level = 4         # DCLTR1: goes with the airports it marks
 
     def __init__(self):
         super().__init__()

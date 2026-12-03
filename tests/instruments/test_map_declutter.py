@@ -37,8 +37,9 @@ W, H = 320, 240
 HIDDEN = {
     0: set(),
     1: {"roads", "rivers"},
-    2: {"roads", "rivers", "fixes", "airways"},
-    3: {"roads", "rivers", "fixes", "airways", "navaids", "airports",
+    2: {"roads", "rivers", "airways"},
+    3: {"roads", "rivers", "airways", "fixes"},
+    4: {"roads", "rivers", "fixes", "airways", "navaids", "airports",
         "flight_category"},
 }
 ALL_IDS = {"terrain", "rivers", "roads", "nexrad", "range_rings", "airways",
@@ -109,7 +110,7 @@ def stub_map(fix, qtbot):
 
 # --- the level table ------------------------------------------------------
 
-@pytest.mark.parametrize("level", [0, 1, 2, 3])
+@pytest.mark.parametrize("level", [0, 1, 2, 3, 4])
 def test_each_level_hides_exactly_its_table_rows(stub_map, level):
     m, painted = stub_map
     m.declutter = level
@@ -118,11 +119,11 @@ def test_each_level_hides_exactly_its_table_rows(stub_map, level):
             if not m.layer_visible(layer)} == HIDDEN[level]
 
 
-def test_never_hidden_layers_draw_at_level_3(stub_map):
+def test_never_hidden_layers_draw_at_level_4(stub_map):
     m, painted = stub_map
     for layer in m._layers:
         assert (m.layer_declutter_level(layer) == 0) == (layer.id in NEVER)
-    m.declutter = 3
+    m.declutter = 4
     assert NEVER <= _painted_ids(m, painted)
 
 
@@ -171,7 +172,7 @@ def test_declutter_levels_override_moves_a_layer(fix, qtbot):
     m.declutter_levels = {"navaids": 9, "roads": "x"}
     navaids, = [la for la in m._layers if la.id == "navaids"]
     roads, = [la for la in m._layers if la.id == "roads"]
-    assert m.layer_declutter_level(navaids) == 3
+    assert m.layer_declutter_level(navaids) == 4
     assert m.layer_declutter_level(roads) == 1      # bad entry: class default
 
 
@@ -203,7 +204,12 @@ def test_a_hidden_layer_is_not_waited_on_for_settle(stub_map):
 def test_nd_option_list_follows_what_is_drawn(stub_map):
     m, _painted = stub_map
     assert {"airports", "fixes", "navaids"} <= map_nd.enabled_layers(m)
+    m.declutter = 2                         # airways go first
+    assert {"airports", "fixes", "navaids"} <= map_nd.enabled_layers(m)
     m.declutter = 3
+    assert "fixes" not in map_nd.enabled_layers(m)
+    assert {"airports", "navaids"} <= map_nd.enabled_layers(m)
+    m.declutter = 4
     assert not {"airports", "fixes", "navaids"} & map_nd.enabled_layers(m)
 
 
@@ -234,7 +240,7 @@ def test_level_0_renders_byte_identical_to_the_enabled_rule(
     # Companion: the comparison can see a difference.
     m = _new_map(qtbot)
     _stub_layers(m)
-    m.declutter = 3
+    m.declutter = 4
     assert stubbed is False or m.grab().toImage() != new
 
 
@@ -243,7 +249,7 @@ def test_returning_to_level_0_keeps_the_layer_cache(stub_map):
     same objects (and so the same render caches) come back."""
     m, painted = stub_map
     layers = list(m._layers)
-    m.declutter = 3
+    m.declutter = 4
     assert "airports" not in _painted_ids(m, painted)
     m.declutter = 0
     assert m._layers == layers
@@ -253,8 +259,8 @@ def test_returning_to_level_0_keeps_the_layer_cache(stub_map):
 # --- the level value --------------------------------------------------------
 
 @pytest.mark.parametrize("raw, want", [
-    (-5, 0), (0, 0), (2, 2), (3, 3), (4, 3), (99, 3), (2.6, 3), ("1", 1)])
-def test_a_value_outside_0_to_3_is_clamped(fix, qtbot, raw, want):
+    (-5, 0), (0, 0), (2, 2), (4, 4), (5, 4), (99, 4), (3.6, 4), ("1", 1)])
+def test_a_value_outside_0_to_4_is_clamped(fix, qtbot, raw, want):
     m = _new_map(qtbot)
     m.declutter = raw
     assert m.declutter == want
@@ -271,13 +277,13 @@ def test_a_non_number_is_ignored(fix, qtbot):
 def test_declutter_step_wraps(fix, qtbot):
     m = _new_map(qtbot)
     seen = []
-    for _ in range(5):
+    for _ in range(6):
         m.declutter_step(1)
         seen.append(m.declutter)
-    assert seen == [1, 2, 3, 0, 1]
+    assert seen == [1, 2, 3, 4, 0, 1]
     m.declutter_step(-2)
-    assert m.declutter == 3
-    m.declutter_step(6)
+    assert m.declutter == 4
+    m.declutter_step(7)
     assert m.declutter == 1
 
 
@@ -325,15 +331,15 @@ def test_a_bound_key_write_sets_the_level_without_a_qt_call(bound_map,
     assert calls == []
 
 
-@pytest.mark.parametrize("raw, want", [(7, 3), (-3, 0), (1, 1)])
-def test_a_bound_key_value_outside_0_to_3_is_clamped(bound_map, raw, want):
+@pytest.mark.parametrize("raw, want", [(7, 4), (-3, 0), (1, 1), (4, 4)])
+def test_a_bound_key_value_outside_0_to_4_is_clamped(bound_map, raw, want):
     m, fix = bound_map
     fix.db.set_value("MAPDCLTR", raw)
     assert m.declutter == want
 
 
 def test_seed_and_step_publish_the_level(fix, qtbot):
-    fix.db.define_item("MAPDCLTR", "MAPDCLTR", "int", 0, 3, "", 50000, "")
+    fix.db.define_item("MAPDCLTR", "MAPDCLTR", "int", 0, 4, "", 50000, "")
     fix.db.set_value("MAPDCLTR", 3)
     m = _new_map(qtbot, declutter_key="MAPDCLTR", declutter=1)
     m.init_live_bindings(m._live_binding_specs())
@@ -350,12 +356,55 @@ def test_unbound_declutter_stays_static(fix, qtbot):
     assert m.declutter == 0
 
 
-# --- no shipped screen opts in (DCLTR3 does) --------------------------------
+# --- the chip readback (DCLTR3) ---------------------------------------------
 
-def test_no_shipped_screen_sets_declutter():
+@pytest.mark.parametrize("level", [0, 1, 2, 3, 4])
+def test_map_dcl_003_a_nonzero_level_is_on_the_chip(fix, qtbot, level):
+    """MAP-DCL-003: while the level is not 0 the status chip says DCLTR -n,
+    so a layer the level hides is never a surprise; at 0 it says nothing."""
+    m = _new_map(qtbot, declutter=level)
+    chip = m._status_chip_text(False)
+    assert chip.startswith("10 NM")
+    if level:
+        assert chip.endswith("  DCLTR -%d" % level)
+    else:
+        assert "DCLTR" not in chip
+
+
+def test_map_dcl_003_chip_follows_the_key(fix, qtbot):
+    """A write to the bound key (the glass button or the Tessera head) shows
+    on the chip; the cautions stay ahead of it."""
+    fix.db.define_item("MAPDCLTR", "MAPDCLTR", "int", 0, 4, "", 50000, "")
+    m = _new_map(qtbot, declutter_key="MAPDCLTR")
+    m.init_live_bindings(m._live_binding_specs())
+    fix.db.set_value("MAPDCLTR", 2)
+    assert m._status_chip_text(True).endswith("NO POS  DCLTR -2")
+    fix.db.set_value("MAPDCLTR", 0)
+    assert "DCLTR" not in m._status_chip_text(True)
+
+
+# --- the shipped screens (DCLTR3) ---------------------------------------------
+
+def test_screens_with_range_buttons_bind_declutter_and_place_its_button():
+    """Every shipped screen whose map is driven by MAPRANGE also follows
+    MAPDCLTR and places the declutter button."""
     import pathlib
+    import yaml
     root = pathlib.Path(moving_map.__file__).resolve().parents[2] / "config"
-    offenders = [str(p) for p in root.rglob("*.yaml")
-                 if "declutter" in p.read_text(encoding="utf-8",
-                                               errors="replace")]
-    assert offenders == []
+    found = []
+    for p in sorted((root / "screens").glob("*.yaml")):
+        for screen in (yaml.safe_load(p.read_text()) or {}).values():
+            if not isinstance(screen, dict):
+                continue
+            insts = screen.get("instruments") or []
+            maps = [i for i in insts if i.get("type") == "moving_map"]
+            if not any((i.get("options") or {}).get("range_key") == "MAPRANGE"
+                       for i in maps):
+                continue
+            found.append(p.name)
+            assert all((i.get("options") or {}).get("declutter_key")
+                       == "MAPDCLTR" for i in maps), p.name
+            assert any((i.get("options") or {}).get("config")
+                       == "buttons/map-declutter.yaml"
+                       for i in insts if i.get("type") == "button"), p.name
+    assert found == ["map-controls-test.yaml"]

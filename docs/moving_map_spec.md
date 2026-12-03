@@ -447,30 +447,45 @@ is in [`weather_category_spec.md`](weather_category_spec.md).
 
 ### 5.10 Declutter (DCLTR1, CAP-217, billmallard/pyEfis#684)
 
-Four levels thin the picture without touching any layer's own switch or
-range gates. Each layer class declares `declutter_level`, the lowest level
-that hides it (0 = never hidden); the table is cumulative:
+Four levels below the configured map (1 to 4) thin the picture without
+touching any layer's own switch or range gates. Each layer class declares
+`declutter_level`, the lowest level that hides it (0 = never hidden); the
+table is cumulative. Airways and fixes are separate steps, airways first
+(DCLTR3, Bill 2026-12-03).
 
 | Level | Hides | Layers |
 |---|---|---|
 | 0 | nothing: the map as configured | -- |
 | 1 | land data | `roads`, `rivers` |
-| 2 | + dense nav detail | `fixes`, `airways` |
-| 3 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports) |
+| 2 | + airways | `airways` |
+| 3 | + fixes | `fixes` |
+| 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports) |
 | never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
 
-- `declutter` (0-3, default 0) is the level; a value outside 0-3 is clamped.
+- `declutter` (0-4, default 0) is the level; a value outside 0-4 is clamped.
   `declutter_key` optionally binds it to a FIX key (`enum`), the
   `nd_mode_key` precedent: the binding sets a plain attribute on the FIX
-  thread and the frame clock repaints. No FIX key is minted here, and no
-  shipped screen sets either option (DCLTR2/DCLTR3).
+  thread and the frame clock repaints. The key is `MAPDCLTR` (int 0-4,
+  persisted by fix-gateway, DCLTR2; max 4 from billmallard/fix-gateway#375).
+- The glass control (DCLTR3, billmallard/pyEfis#690):
+  `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `change value wrap:
+  MAPDCLTR, 1, 5`, 0 to 4 and back to 0; the span is explicit because the
+  key's own range (max - min = 4) would never reach 4. The stock data
+  binding runs the same command on that key on every screen, so the Tessera
+  map page's DECLUTTER key, which pulses `TSBTN150`, steps it too. On a
+  fix-gateway without slot 50 the binding is skipped. `MAP_CTL_TEST`
+  (`screens/map-controls-test.yaml`), the shipped screen whose map follows
+  `MAPRANGE`, sets `declutter_key: MAPDCLTR` and places the button.
+- The status chip ends with `DCLTR -n` while the level is not 0 (MAP-DCL-003).
+  It goes after `NO POS` and `TERR UNAVAIL`, so a chip clipped by a narrow
+  map loses the readback before a caution.
 - `declutter_levels` (`roads:2,airports:2`, or a YAML mapping) moves a
   layer in the table for one screen.
 - `MovingMap.layer_visible(layer)` is the one rule: the layer is on AND the
   level does not hide it. `_paint_layers`, the settle check and
   `hit_test` use it, so a hidden layer is neither drawn, waited on, nor
   tappable; its render cache is kept. The ND option list follows it too.
-- `declutter_step(n)` is the HMI hook: step by *n*, wrapping 0-3.
+- `declutter_step(n)` is the HMI hook: step by *n*, wrapping 0-4.
 - `nexrad` (5.9) is weather, a threat, so it is never hidden, as the G3X
   keeps NEXRAD at every level (CAP-217 section 3). Its legend and RADAR key
   (`paint_overlay`) are not layer paint and are untouched by declutter.
@@ -479,6 +494,7 @@ that hides it (0 = never hidden); the table is cumulative:
 |---|---|---|
 | **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden` |
 | **MAP-DCL-002** | Declutter never enables a layer: a layer that is off stays off at every level, and declutter never writes `layer.enabled`. | `tests/instruments/test_map_declutter.py::test_map_dcl_002_declutter_never_enables_a_layer` |
+| **MAP-DCL-003** | While the declutter level is not 0, the status chip shows `DCLTR -n` (n the level), whether the level came from the screen, the glass button or another head on the key; at level 0 it shows nothing. | `tests/instruments/test_map_declutter.py::test_map_dcl_003_a_nonzero_level_is_on_the_chip`, `::test_map_dcl_003_chip_follows_the_key` |
 
 ### 5.11 Range gates (DCLTR5, CAP-217, billmallard/pyEfis#691)
 
