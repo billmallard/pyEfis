@@ -62,7 +62,8 @@ def item_or_failed(key, dtype="float", warn=True):
     does not define.
 
     The stand-in is a ``DB_Item`` that is not in the database: value 0, no
-    aux, ``fail`` set and never cleared, since nothing writes it. An
+    aux, ``fail`` set and never cleared, since nothing writes it, and
+    ``missing`` True (a defined item has no such attribute). An
     instrument that reads its key through here draws its own fail look when
     the gateway lacks the key, instead of raising out of its constructor and
     costing the screen (IFLAG5). A database without ``key`` logs a warning
@@ -76,6 +77,7 @@ def item_or_failed(key, dtype="float", warn=True):
         item = fix.DB_Item(key, dtype)
         item.value = item.dtype()
         item.bad = False
+        item.missing = True
         return item
 
 

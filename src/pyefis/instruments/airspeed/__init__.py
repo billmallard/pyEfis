@@ -80,6 +80,9 @@ class Airspeed(QWidget):
         self.Vfe = _aux(self.item, "Vfe")
         if self.Vfe is None:
             self.Vfe = 0
+        # No IAS key, so no V-speeds: no bands, rather than the unset
+        # defaults' caution arc round the whole dial (IFLAG5).
+        self.draw_bands = not getattr(self.item, "missing", False)
 
     def getRatio(self):
         # Return X for 1:x specifying the ratio for this instrument
@@ -144,19 +147,20 @@ class Airspeed(QWidget):
         center_y = h / 2
 
         # Vspeeds Arcs
-        dial.setPen(vnoPen)
         dial_rect = QRectF(center_x - radius, center_y - radius, diameter, diameter)
-        dial.drawArc(dial_rect, qRound(Vs_angle), qRound(-(Vs_angle - Vno_angle)))
-        dial.setPen(vsoPen)
         inner_rect = QRectF(
             center_x - radius + inner_offset,
             center_y - radius + inner_offset,
             diameter - inner_offset * 3,
             diameter - inner_offset * 3,
         )
-        dial.drawArc(inner_rect, qRound(Vs0_angle), qRound(-(Vs0_angle - Vfe_angle)))
-        dial.setPen(yellowPen)
-        dial.drawArc(dial_rect, qRound(Vno_angle), qRound(-(Vno_angle - Vne_angle)))
+        if self.draw_bands:
+            dial.setPen(vnoPen)
+            dial.drawArc(dial_rect, qRound(Vs_angle), qRound(-(Vs_angle - Vno_angle)))
+            dial.setPen(vsoPen)
+            dial.drawArc(inner_rect, qRound(Vs0_angle), qRound(-(Vs0_angle - Vfe_angle)))
+            dial.setPen(yellowPen)
+            dial.drawArc(dial_rect, qRound(Vno_angle), qRound(-(Vno_angle - Vne_angle)))
         dial.save()
         dial.setPen(dialPen)
         dial.setFont(f)
