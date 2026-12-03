@@ -336,6 +336,14 @@ def _gauge_encoder_props():
         Prop("encoder_coarse_multiplier", "number", default=10,
              label="Outer ring step factor",
              help="the outer ring steps the value by knob step x this"),
+        Prop("encoder_set_scale", "number", default=1,
+             label="Knob key scale",
+             help="the knob writes the value times this, whole for an int "
+                  "key: 1000 sends a MHz frequency to a kHz key"),
+        Prop("encoder_wrap_inner", "boolean", default=False,
+             label="Inner knob wraps",
+             help="the inner knob wraps inside one outer-ring step, as a "
+                  "radio's kHz knob does inside the MHz"),
         Prop("encoder_set_real_time", "boolean", default=False,
              label="Write while turning",
              help="send each step to the FIX key as the knob turns; a "

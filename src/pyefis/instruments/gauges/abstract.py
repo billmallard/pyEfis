@@ -14,6 +14,8 @@
 #  along with this program; if not, write to the Free Software
 #  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
+import math
+
 from PyQt6.QtGui import *
 from PyQt6.QtCore import *
 from PyQt6.QtWidgets import *
@@ -85,6 +87,14 @@ class AbstractGauge(QWidget):
         self.touch_edit = False
         self.encoder_coarse_multiplier = 10
         self.enc_has_outer = False
+        # A request key (TESS6): the knob writes encoder_set_key, a key the
+        # radio acts on, while the gauge shows what the radio reports.  It is
+        # sent as the shown value times encoder_set_scale (1000 for a MHz
+        # display and a kHz key), whole for an int key.
+        self.encoder_set_scale = 1
+        # The inner knob wraps inside one outer-ring step, as a radio's kHz
+        # knob does inside the MHz: 122.975 up one detent is 122.000.
+        self.encoder_wrap_inner = False
  
         # Digits that can be set, ie 000.0000; blank = step the whole value.
         # A str default, not False: apply_options coerces a YAML string to
@@ -475,13 +485,14 @@ class AbstractGauge(QWidget):
             self.selectColor = None
             if self.encoder_selected:
                 if self.encoder_revert:
-                    # Timed out making selection, set value back to what it was before
-                    self.encoder_item.value = self.encoder_start_value
+                    # Timed out making selection, set value back to what it
+                    # was before.  A request key was never sent anything
+                    # unless the knob wrote while turning: nothing to undo.
+                    if not self._encoder_requests() or self.encoder_set_real_time:
+                        self._encoder_write(self.encoder_start_value)
                 else:
                     # Set to value user selected
-                    self.encoder_item.value = self.encoder_set_value
-                # output the value to fix gateway
-                self.encoder_item.output_value()
+                    self._encoder_write(self.encoder_set_value)
                 # Reset the states
                 self.encoder_selected = False
                 self.encoder_num_blink_timer.stop()
@@ -544,20 +555,47 @@ class AbstractGauge(QWidget):
             self.update()
             return True
         else:
-            return self._encoder_step(self.encoder_multiplier * data)
+            return self._encoder_step(self.encoder_multiplier * data, inner=True)
 
-    def _encoder_step(self, delta):
+    def _encoder_step(self, delta, inner=False):
         # Set the value
+        value = self.encoder_set_value + delta
+        if inner and self.encoder_wrap_inner:
+            value = self._wrap_inner(self.encoder_set_value, delta)
         if self.clipping:
-            self.encoder_set_value = common.bounds(self.lowRange, self.highRange, self.encoder_set_value + delta)
+            self.encoder_set_value = common.bounds(self.lowRange, self.highRange, value)
         else:
-            self.encoder_set_value = self.encoder_set_value + delta
+            self.encoder_set_value = value
         self.update()
         if self.encoder_set_real_time:
-            self.encoder_item.value = self.encoder_set_value
-            # output the value to fix gateway
-            self.encoder_item.output_value()
+            self._encoder_write(self.encoder_set_value)
         return True
+
+    def _wrap_inner(self, value, delta):
+        """`value` stepped by `delta` inside its outer-ring step: the kHz
+        change and the MHz stay.  Kept on the knob's grid, so a float sum
+        never drifts off a channel."""
+        step = self.encoder_multiplier
+        coarse = step * self.encoder_coarse_multiplier
+        base = math.floor(round(value / coarse, 9)) * coarse
+        steps = int(round(self.encoder_coarse_multiplier))
+        n = int(round((value - base) / step)) + int(round(delta / step))
+        return round(base + (n % steps) * step, 9)
+
+    def _encoder_requests(self):
+        """True when the knob writes a key other than the one shown: a
+        request to a device that reports the shown key."""
+        return self.encoder_set_key not in (None, getattr(self, "_dbkey", None))
+
+    def _encoder_write(self, value):
+        """Send `value`, on the gauge's own scale, to the knob's key."""
+        item = self.encoder_item
+        value = value * self.encoder_set_scale
+        if item.dtype is int:
+            value = int(round(value))
+        item.value = value
+        # output the value to fix gateway
+        item.output_value()
 
     def enc_outer_changed(self, data):
         # Outer ring = coarse step. In digit-mask mode it moves through the
@@ -566,6 +604,18 @@ class AbstractGauge(QWidget):
             return self.enc_changed(data)
         return self._encoder_step(
             self.encoder_multiplier * self.encoder_coarse_multiplier * data)
+
+    def edit_focus_key(self, key):
+        """The ``focus`` action (EncoderController.focus_key): take the knob
+        when this gauge edits ``key``, as a touch on it would.  It edits the
+        key it shows and the one its knob writes.  Only a touch-edit gauge
+        answers, the same gauges a touch gives the knob to."""
+        if not (self.touch_edit and self.encoder_set_key and key):
+            return False
+        if key not in (self.encoder_set_key, getattr(self, "_dbkey", None)):
+            return False
+        ctl = self._encoder_controller()
+        return ctl is not None and bool(ctl.touch_focus(self))
 
     def mousePressEvent(self, event):
         if self.touch_edit and self.encoder_set_key:
