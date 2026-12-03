@@ -1625,6 +1625,17 @@ _register(InstrumentSpec(
              help="how often the map asks the gateway for the radar; with "
                   "no answer for three periods the radar is taken off and "
                   "the legend says NOT UPDATED"),
+        Prop("layer_flight_category", "boolean", default=False,
+             label="Layer: flight category",
+             help="METAR flight category from the gateway's @xstations "
+                  "request (needs a stratux plugin with fisb: true): a dot "
+                  "on each airport drawn, VFR green, MVFR blue, IFR red, "
+                  "LIFR magenta, with a legend; no current METAR, no dot"),
+        Prop("flight_category_refresh_s", "number", default=30,
+             label="Flight category refresh (s)",
+             help="how often the map asks the gateway for the categories; "
+                  "with no answer for three periods the dots are taken off "
+                  "and the legend says NOT UPDATED"),
         Prop("terrain_mode", "enum", default="relief",
              enum=["relief", "caution"], label="Terrain mode",
              help="relief = sectional-style hypsometric; caution = the "

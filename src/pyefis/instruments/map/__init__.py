@@ -176,6 +176,13 @@ class MapTransform:
         # a database layer drew this frame (layers.mark_drawn/find_drawn).
         # One transform per paint, so it starts empty every frame.
         self.drawn_points = {}
+        # WXD6: [(ident, upper-right anchor, symbol radius)] for each airport
+        # the airports layer drew this frame (layers.mark_airport).
+        self.drawn_airports = []
+        # WXD6: the top of the lowest bottom-right legend drawn so far this
+        # frame (the radar's), so the next one stacks above it. paintEvent
+        # resets it before the overlays.
+        self.legend_floor = None
         # G11c: screen rects an overlay draws over (ND EXPANDED's TRK box).
         # A label that would land in one is not drawn. Empty off the ND.
         self.label_keep_out = ()
@@ -323,6 +330,10 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.layer_nexrad = False
         self.nexrad_control = False
         self.nexrad_refresh_s = 15.0
+        # METAR flight category on the airports (WXD6, #657): off unless a
+        # screen turns it on, like the radar.
+        self.layer_flight_category = False
+        self.flight_category_refresh_s = 30.0
         # Control-binding keys (control_bindings.md): when an <x>_key option
         # names a FIX key, a control (button/knob) drives that setting at
         # runtime. Empty = the setting stays a static config option.
@@ -772,6 +783,7 @@ class MovingMap(LiveBindingMixin, QWidget):
     # --- layer plumbing ---------------------------------------------------
     def _build_layers(self):
         from pyefis.instruments.map.layers import airports  # noqa: F401
+        from pyefis.instruments.map.layers import flight_category  # noqa: F401
         from pyefis.instruments.map.layers import flight_plan  # noqa: F401
         from pyefis.instruments.map.layers import navaids  # noqa: F401
         from pyefis.instruments.map.layers import nexrad  # noqa: F401
@@ -1922,7 +1934,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._paint_zoom_rail(p)
 
         # Screen-space parts a layer draws over the map every frame, enabled
-        # or not (the radar legend and its toggle, WXD4).
+        # or not (the radar legend and its toggle, WXD4; the flight-category
+        # legend stacked above it, WXD6).
+        x.legend_floor = None
         for layer in self._layers:
             layer.paint_overlay(p, x, self._ui_targets)
 

@@ -513,5 +513,6 @@ class NexradLayer(MapLayer):
             p.drawText(QPointF(xk, y + fm.ascent() + (lh - fm.height()) / 2.0),
                        "dBZ")
         p.restore()
+        x.legend_floor = box.top()      # the category legend stacks above
         if self.control and targets is not None:
             targets.append((QRectF(box), self.toggle))

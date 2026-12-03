@@ -452,6 +452,19 @@ def mark_drawn(xform, ident, pos, below, labelled):
     drawn.setdefault(ident.upper(), []).append((pos, below, labelled))
 
 
+def mark_airport(xform, ident, anchor, r):
+    """Record on this frame's transform that the airports layer drew
+    *ident*'s symbol (or its true-size runways) with its upper-right edge at
+    screen point *anchor*, at symbol radius *r* px. The flight-category
+    layer puts its mark there (WXD6): only on an airport actually drawn."""
+    if not ident:
+        return
+    drawn = getattr(xform, "drawn_airports", None)
+    if drawn is None:
+        drawn = xform.drawn_airports = []
+    drawn.append((ident.upper(), anchor, r))
+
+
 def find_drawn(xform, ident, pos):
     """``(pos, below, labelled)`` for a place a database layer drew this
     frame under *ident* at screen point *pos*, or None (G59)."""
