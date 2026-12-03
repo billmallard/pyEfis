@@ -2806,6 +2806,8 @@ class HSI(QGraphicsView):
 
     def setCourseOld(self,old):
         self._CourseOld = old
+        if self.isVisible():
+            self.update()
 
     def setCourseBad(self,bad):
         self._CourseBad = bad
@@ -2878,6 +2880,8 @@ class HSI(QGraphicsView):
             if fail != self._GsiFail:
                 self._GsiFail = fail
                 self.changeFail()
+                if self.isVisible():
+                    self.update()
 
 
     # We don't want this responding to keystrokes
