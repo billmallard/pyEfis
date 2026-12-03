@@ -16,6 +16,11 @@
 #  surfaces fill white; turf/gravel/dirt draw hollow; water dashes.
 #  Runway numbers read from the approach end once there is room.
 #
+#  DCLTR7 (CAP-217): past ``airports_max_nm`` the layer thins rather
+#  than vanishes. Out to ``airports_far_max_nm`` it keeps only airports
+#  with a hard runway at least ``airports_far_min_rwy_ft`` long, as
+#  symbols without idents -- the places you could land on a 173 NM map.
+#
 #  Same async contract as the terrain layer: a worker snapshots the
 #  window's airports; paint() only projects and draws.
 
@@ -39,6 +44,10 @@ MAGENTA = qcolor(STANDARD_PALETTE["airport"])
 #: ``airports_max_nm`` (DCLTR5).
 _IDENT_RANGE = 40.0
 _SYMBOL_RANGE = 80.0
+#: DCLTR7: defaults for ``airports_far_max_nm`` (the far band's outer
+#: edge) and ``airports_far_min_rwy_ft`` (the hard runway it requires)
+_FAR_RANGE = 250.0
+_FAR_MIN_RWY_FT = 5000.0
 
 FT_PER_NM = 6076.12
 #: true-size runways never draw thinner than this (px), so a 50 ft strip
@@ -82,12 +91,18 @@ class AirportsLayer(MapLayer):
         self._lock = threading.Lock()
         self._ident_max_nm = _IDENT_RANGE
         self._max_nm = _SYMBOL_RANGE
+        self._far_max_nm = _FAR_RANGE
+        self._far_min_rwy_ft = _FAR_MIN_RWY_FT
 
     def configure(self, owner):
         self._owner = owner
         self._ident_max_nm = range_gate(owner, "airports_ident_max_nm",
                                         _IDENT_RANGE)
         self._max_nm = range_gate(owner, "airports_max_nm", _SYMBOL_RANGE)
+        self._far_max_nm = range_gate(owner, "airports_far_max_nm",
+                                      _FAR_RANGE)
+        self._far_min_rwy_ft = range_gate(owner, "airports_far_min_rwy_ft",
+                                          _FAR_MIN_RWY_FT)
         path = str(getattr(owner, "nasr_db_path", "") or "")
         if path:
             from pyefis.instruments.ai.airport_db import NASRAirportDB
@@ -96,12 +111,22 @@ class AirportsLayer(MapLayer):
 
     def _key(self, x):
         snap = max(1.0, x.range_nm * self._SNAP_FRAC)
+        # The far flag keeps a range bucket that straddles airports_max_nm
+        # from serving a full snapshot in the far band, or the reverse.
         return (round(x.lat0 * 60.0 / snap), round(x.lon0 * 60.0 / snap),
-                range_bucket(x.range_nm))
+                range_bucket(x.range_nm), self._far(x.range_nm))
+
+    def _far(self, range_nm):
+        """DCLTR7: *range_nm* is in the far band (thinned, no idents)."""
+        return range_nm > self._max_nm
+
+    def _hidden(self, x):
+        """Nothing draws: no db, or past both the full and far bands."""
+        return (self._db_all is None or not self._db_all.ready
+                or x.range_nm > max(self._max_nm, self._far_max_nm))
 
     def is_settled(self, x):
-        if self._db_all is None or not self._db_all.ready \
-                or x.range_nm > self._max_nm:
+        if self._hidden(x):
             return True
         key = self._key(x)
         with self._lock:
@@ -109,8 +134,7 @@ class AirportsLayer(MapLayer):
         return snap is not None and snap[0] == key
 
     def paint(self, p, x):
-        if self._db_all is None or not self._db_all.ready \
-                or x.range_nm > self._max_nm:
+        if self._hidden(x):
             return
         key = self._key(x)
         with self._lock:
@@ -134,7 +158,8 @@ class AirportsLayer(MapLayer):
                     self._worker.start()
         if snap is None:
             return
-        show_ident = x.range_nm <= self._ident_max_nm
+        far = self._far(x.range_nm)
+        show_ident = x.range_nm <= self._ident_max_nm and not far
         # Symbol radius: ~9 px at 500 px width, clamped sane.
         r = max(6.0, min(14.0, x.w * 0.018))
         f = QFont(x.font_family)
@@ -142,6 +167,8 @@ class AirportsLayer(MapLayer):
         p.setFont(f)
         colour = qcolor(getattr(x, "palette", STANDARD_PALETTE)["airport"])
         for a in snap[1]:
+            if far and not a.get("far_ok"):
+                continue        # a full snapshot still up after a zoom-out
             c = x.to_screen(a["lat"], a["lon"])
             rwys = (self._runway_geometry(x, a)
                     if self._true_size(x, a, r) else [])
@@ -199,16 +226,16 @@ class AirportsLayer(MapLayer):
     def hit(self, x, px, py, tol_px):
         """FP10: airports whose symbol centre is within *tol_px* -- the
         snapshot ``paint()`` draws from, under the same range gate."""
-        if self._db_all is None or not self._db_all.ready \
-                or x.range_nm > self._max_nm:
+        if self._hidden(x):
             return []
         with self._lock:
             snap = self._snap
         if snap is None:
             return []
+        far = self._far(x.range_nm)
         out = []
         for a in snap[1]:
-            if not a["icao"]:
+            if not a["icao"] or (far and not a.get("far_ok")):
                 continue
             d = hit_distance(x, a["lat"], a["lon"], px, py, tol_px)
             if d is not None:
@@ -399,10 +426,24 @@ class AirportsLayer(MapLayer):
         key, lat0, lon0, range_nm = job
         # Window covers the rotated view generously.
         radius = range_nm * 2.2
-        hard_ids = {a.icao for a in
-                    self._db_paved.airports_in_range(lat0, lon0, radius)}
+        far = self._far(range_nm)
+        if far:
+            # DCLTR7: the paved db alone -- it holds only hard runways, and
+            # drops every airport without one -- so the far band's wide
+            # window never builds the soft fields it would discard.
+            source = self._db_paved.airports_in_range(lat0, lon0, radius)
+            hard_ids = None
+        else:
+            source = self._db_all.airports_in_range(lat0, lon0, radius)
+            hard_ids = {a.icao for a in
+                        self._db_paved.airports_in_range(lat0, lon0, radius)}
         out = []
-        for a in self._db_all.airports_in_range(lat0, lon0, radius):
+        for a in source:
+            far_ok = any(surface_class(r.surface) == "hard"
+                         and r.length_ft >= self._far_min_rwy_ft
+                         for r in a.runways)
+            if far and not far_ok:
+                continue
             longest = max((r.length_ft for r in a.runways), default=0.0)
             coslat = math.cos(math.radians(a.ref_lat))
             runways, span = [], 0.0
@@ -422,12 +463,18 @@ class AirportsLayer(MapLayer):
                     (r.thr2_lon - r.thr1_lon) * coslat))
             out.append({
                 "icao": a.icao, "lat": a.ref_lat, "lon": a.ref_lon,
-                "longest": longest, "hard": a.icao in hard_ids,
+                "longest": longest,
+                "hard": hard_ids is None or a.icao in hard_ids,
                 "rwys": [(r.thr1_lat, r.thr1_lon, r.thr2_lat, r.thr2_lon)
                          for r in a.runways][:4],
                 # RWY1: every surveyed runway, and the longest threshold-
                 # to-threshold distance (NM) that gates true-size drawing
                 "runways": runways, "span_nm": span,
+                # DCLTR7: drawn in the far band too. paint() and hit()
+                # check it, so a near snapshot still up after a zoom-out
+                # past airports_max_nm shows only these until the far
+                # collect lands.
+                "far_ok": far_ok,
             })
         # Deterministic declutter: grid buckets (~1/8 of the range),
         # keep the two longest-runway airports per bucket.

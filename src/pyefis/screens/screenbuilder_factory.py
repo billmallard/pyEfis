@@ -1523,7 +1523,18 @@ _register(InstrumentSpec(
                   "(declutters by zoom)"),
         Prop("airports_max_nm", "number", default=80.0, minimum=0,
              maximum=320, step=5, label="Airports: max range (NM)",
-             help="airport symbols hidden above this range"),
+             help="all airport symbols shown at/below this range; above "
+                  "it only long hard runways draw, out to the far range"),
+        Prop("airports_far_max_nm", "number", default=250.0, minimum=0,
+             maximum=320, step=5, label="Airports: far range (NM)",
+             help="airports with a long hard runway draw as symbols "
+                  "without idents from the max range out to this range; "
+                  "at or below the max range, no airports draw past it"),
+        Prop("airports_far_min_rwy_ft", "number", default=5000.0,
+             minimum=0, maximum=15000, step=100,
+             label="Airports: far runway length (ft)",
+             help="shortest hard runway an airport needs to draw past the "
+                  "max range"),
         Prop("airports_ident_max_nm", "number", default=40.0, minimum=0,
              maximum=320, step=5, label="Airports: ident range (NM)",
              help="airport ident labels shown at/below this range; symbols "

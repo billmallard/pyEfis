@@ -65,7 +65,9 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `river_db_path` | Rivers db path | empty |  | rivers.sqlite (shares the highways schema; on the Pi /data/makerplane-data/rivers/current/rivers.sqlite) |
 | `river_color` | River colour | `#4a6d8c` | colour | waterway line colour (smaller waterways draw thinner and slightly transparent) |
 | `layer_airports` | Layer: airports | on | on / off | FAA sectional airport symbols with ident labels (declutters by zoom) |
-| `airports_max_nm` | Airports: max range (NM) | `80` | 0 to 320, step 5 | airport symbols hidden above this range |
+| `airports_max_nm` | Airports: max range (NM) | `80` | 0 to 320, step 5 | all airport symbols shown at/below this range; above it only long hard runways draw, out to the far range |
+| `airports_far_max_nm` | Airports: far range (NM) | `250` | 0 to 320, step 5 | airports with a long hard runway draw as symbols without idents from the max range out to this range; at or below the max range, no airports draw past it |
+| `airports_far_min_rwy_ft` | Airports: far runway length (ft) | `5000` | 0 to 15000, step 100 | shortest hard runway an airport needs to draw past the max range |
 | `airports_ident_max_nm` | Airports: ident range (NM) | `40` | 0 to 320, step 5 | airport ident labels shown at/below this range; symbols alone above it |
 | `nasr_db_path` | Airport db path | empty |  | NASR airports.sqlite (the SVS nasr_db_path; on the Pi /data/makerplane-data/navdata/current/airports.sqlite) |
 | `layer_navaids` | Layer: navaids | on | on / off | VOR/NDB symbols with ident and frequency |
