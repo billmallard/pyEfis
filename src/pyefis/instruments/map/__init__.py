@@ -324,7 +324,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.nd_mode = "off"
         self.nd_mode_key = ""
         self._nd_read = map_nd.Reader()
-        # Declutter (DCLTR1, CAP-217): 0 = the map as configured, 1-3 hide
+        # Declutter (DCLTR1, CAP-217): 0 = the map as configured, 1-4 hide
         # each layer whose declutter_level is at or below it. Bound to a FIX
         # key by declutter_key, the nd_mode_key precedent. declutter_levels
         # ("roads:2,fixes:1" or a YAML mapping) moves a layer in the table.
@@ -767,7 +767,7 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     # --- declutter (DCLTR1, CAP-217) ---------------------------------------
     #: Levels 0 (the map as configured) to DECLUTTER_MAX.
-    DECLUTTER_MAX = 3
+    DECLUTTER_MAX = 4
 
     @staticmethod
     def _clamp_declutter(level):
@@ -784,7 +784,7 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     @declutter.setter
     def declutter(self, level):
-        """The declutter level, clamped to 0-3; a non-number is ignored. A
+        """The declutter level, clamped to 0-4; a non-number is ignored. A
         plain attribute: the frame clock's pose carries it, so the layers
         repaint on the next tick. Publishes the level to a bound
         declutter_key, as range_nm does to range_key."""
@@ -811,7 +811,7 @@ class MovingMap(LiveBindingMixin, QWidget):
     def declutter_levels(self, spec):
         """Screen override of the level table: a mapping or a comma list of
         ``layer_id:level``. A malformed entry is skipped, the rest kept; a
-        level is clamped to 0-3."""
+        level is clamped to 0-4."""
         items = spec.items() if isinstance(spec, dict) else (
             part.split(":", 1) for part in str(spec or "").split(",")
             if ":" in part)
@@ -841,8 +841,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         return hide_at == 0 or self._declutter < hide_at
 
     def declutter_step(self, n=1):
-        """HMI hook: step the declutter level by *n*, wrapping 0-3 (a later
-        DCLTR button cycles ALL, -1, -2, -3, ALL)."""
+        """HMI hook: step the declutter level by *n*, wrapping 0-4, as the
+        DCLTR button cycles ALL, -1, -2, -3, -4, ALL."""
         span = self.DECLUTTER_MAX + 1
         self.declutter = (self._declutter + int(n)) % span
         self.update()

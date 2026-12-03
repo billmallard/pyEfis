@@ -7,7 +7,7 @@ data packs and the mock FIX database from render_instrument.py, as
 render_map_style_evidence.py does. Fixes and airways are on, so every row of
 the level table has something to hide. Each level waits for every visible
 layer to settle before the grab, and the status chip is in the frame, so
-``DCLTR -n`` shows on levels 1 to 3.
+``DCLTR -n`` shows on levels 1 to 4.
 
 Run it where the data and the fonts are (the Beelink)::
 
@@ -15,7 +15,7 @@ Run it where the data and the fonts are (the Beelink)::
         tools/render_map_declutter_evidence.py --data /data/makerplane-data \\
         --lat 34.4262 --lon -119.8404 --track 250 --range 20 --out out/
 
-Writes ``<out>/map_dcltr<n>.png`` for n = 0 to 3 and prints each sha256.
+Writes ``<out>/map_dcltr<n>.png`` for n = 0 to 4 and prints each sha256.
 """
 
 import argparse
@@ -99,7 +99,7 @@ def main(argv=None):
     ap.add_argument("--ownship", type=float, default=50.0)
     ap.add_argument("--width", type=int, default=800)
     ap.add_argument("--height", type=int, default=480)
-    ap.add_argument("--levels", nargs="+", type=int, default=[0, 1, 2, 3])
+    ap.add_argument("--levels", nargs="+", type=int, default=[0, 1, 2, 3, 4])
     ap.add_argument("--timeout", type=float, default=60.0)
     ap.add_argument("--out", default=".")
     args = ap.parse_args(argv)

@@ -423,27 +423,30 @@ full requirement set, WX-RADAR-001 to -013, is in [`weather_radar_spec.md`](weat
 
 ### 5.10 Declutter (DCLTR1, CAP-217, billmallard/pyEfis#684)
 
-Four levels thin the picture without touching any layer's own switch or
-range gates. Each layer class declares `declutter_level`, the lowest level
-that hides it (0 = never hidden); the table is cumulative:
+Four levels below the configured map (1 to 4) thin the picture without
+touching any layer's own switch or range gates. Each layer class declares
+`declutter_level`, the lowest level that hides it (0 = never hidden); the
+table is cumulative. Fixes and airways are separate steps (DCLTR3, Bill
+2026-12-03): an IFR pilot can drop the fix clutter and keep the airways.
 
 | Level | Hides | Layers |
 |---|---|---|
 | 0 | nothing: the map as configured | -- |
 | 1 | land data | `roads`, `rivers` |
-| 2 | + dense nav detail | `fixes`, `airways` |
-| 3 | + everything but the route and threats | `navaids`, `airports` |
+| 2 | + fixes | `fixes` |
+| 3 | + airways | `airways` |
+| 4 | + everything but the route and threats | `navaids`, `airports` |
 | never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
 
-- `declutter` (0-3, default 0) is the level; a value outside 0-3 is clamped.
+- `declutter` (0-4, default 0) is the level; a value outside 0-4 is clamped.
   `declutter_key` optionally binds it to a FIX key (`enum`), the
   `nd_mode_key` precedent: the binding sets a plain attribute on the FIX
-  thread and the frame clock repaints. The key is `MAPDCLTR` (int 0-3,
-  persisted by fix-gateway, DCLTR2).
+  thread and the frame clock repaints. The key is `MAPDCLTR` (int 0-4,
+  persisted by fix-gateway, DCLTR2; max 4 from billmallard/fix-gateway#375).
 - The glass control (DCLTR3, billmallard/pyEfis#690):
   `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `change value wrap:
-  MAPDCLTR, 1, 4`, 0 to 3 and back to 0; the span is explicit because the
-  key's own range (max - min = 3) would never reach 3. The stock data
+  MAPDCLTR, 1, 5`, 0 to 4 and back to 0; the span is explicit because the
+  key's own range (max - min = 4) would never reach 4. The stock data
   binding runs the same command on that key on every screen, so the Tessera
   map page's DECLUTTER key, which pulses `TSBTN150`, steps it too. On a
   fix-gateway without slot 50 the binding is skipped. `MAP_CTL_TEST`
@@ -458,7 +461,7 @@ that hides it (0 = never hidden); the table is cumulative:
   level does not hide it. `_paint_layers`, the settle check and
   `hit_test` use it, so a hidden layer is neither drawn, waited on, nor
   tappable; its render cache is kept. The ND option list follows it too.
-- `declutter_step(n)` is the HMI hook: step by *n*, wrapping 0-3.
+- `declutter_step(n)` is the HMI hook: step by *n*, wrapping 0-4.
 - `nexrad` (5.9) is weather, a threat, so it is never hidden, as the G3X
   keeps NEXRAD at every level (CAP-217 section 3). Its legend and RADAR key
   (`paint_overlay`) are not layer paint and are untouched by declutter.

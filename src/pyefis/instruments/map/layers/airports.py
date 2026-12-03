@@ -68,7 +68,7 @@ class AirportsLayer(MapLayer):
     label = "Airports"
     z = 30
     default_on = True
-    declutter_level = 3         # DCLTR1
+    declutter_level = 4         # DCLTR1; DCLTR3 moved it from 3
 
     _SNAP_FRAC = 0.25       # window re-anchor hysteresis
 

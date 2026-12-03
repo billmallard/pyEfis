@@ -91,7 +91,7 @@ def panel_keys(fix):
     fix.db.get_item("MAPRANGE").bad = False
     fix.db.get_item("MAPRANGE").fail = False
     # fix-gateway database/custom.yaml: the map's declutter level (DCLTR2).
-    fix.db.define_item("MAPDCLTR", "MAPDCLTR", "int", 0, 3, "index", 0, "")
+    fix.db.define_item("MAPDCLTR", "MAPDCLTR", "int", 0, 4, "index", 0, "")
     fix.db.set_value("MAPDCLTR", 0)
     fix.db.get_item("MAPDCLTR").bad = False
     fix.db.get_item("MAPDCLTR").fail = False
@@ -191,15 +191,15 @@ def test_each_binding_is_its_button_files_command():
 
 def test_declutter_pulse_cycles_every_level_with_no_map_showing(panel_keys):
     # DCLTR3: the Tessera map page's DECLUTTER key pulses TSBTN150, and the
-    # level steps 0 -> 1 -> 2 -> 3 -> 0 on any screen.  The span 4 matters:
-    # MAPDCLTR runs 0 to 3, so the default span (3) would skip level 3.
+    # level steps 0 -> 1 -> 2 -> 3 -> 4 -> 0 on any screen.  The span 5
+    # matters: MAPDCLTR runs 0 to 4, so the default span (4) would skip 4.
     _start()
     level = panel_keys.db.get_item("MAPDCLTR")
     seen = []
-    for _ in range(4):
+    for _ in range(5):
         _pulse("TSBTN150")
         seen.append(level.value)
-    assert seen == [1, 2, 3, 0]
+    assert seen == [1, 2, 3, 4, 0]
 
 
 def test_declutter_binding_is_skipped_on_a_gateway_without_slot_50(fix, caplog):

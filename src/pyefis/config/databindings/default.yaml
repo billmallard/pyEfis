@@ -202,7 +202,7 @@ items:
   - key: TSBTN{id}50    # buttons/map-declutter.yaml
     condition: True
     action: change value wrap
-    args: "MAPDCLTR, 1, 4"
+    args: "MAPDCLTR, 1, 5"
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.

@@ -1368,17 +1368,18 @@ _register(InstrumentSpec(
              label="ND mode control key",
              help="optional FIX key that switches the ND mode at runtime "
                   "(0=off, 1=expanded, 2=ctr). Empty = fixed"),
-        Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3],
+        Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3, 4],
              label="Declutter level",
              help="0 = the map as configured; 1 hides roads and rivers; "
-                  "2 also fixes and airways; 3 also navaids and airports. "
+                  "2 also fixes; 3 also airways; 4 also navaids and "
+                  "airports. "
                   "The route, traffic, terrain, radar and range rings "
                   "stay. A layer that is off stays off at every level",
              bindable=Binding("enum", key_option="declutter_key")),
         Prop("declutter_key", "fixkey", default="",
              label="Declutter control key",
              help="optional FIX key that sets the declutter level at "
-                  "runtime (0-3; outside that is clamped). Empty = fixed"),
+                  "runtime (0-4; outside that is clamped). Empty = fixed"),
         Prop("declutter_levels", "string", default="",
              label="Declutter table override",
              help="comma list of layer:level moving a layer in the "
