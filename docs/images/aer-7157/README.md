@@ -7,7 +7,9 @@ configured; 1 drops roads (and rivers, no pack on this box); 2 also airways;
 on levels 1 to 4 (MAP-DCL-003).
 
 Rendered on the Beelink bench (2026-12-03, AER-7157; levels 0 and 1 are
-byte-identical to the 2026-12-02 run, before airways and fixes were split) from the branch's `src/`
+byte-identical to the 2026-12-02 run, before airways and fixes were split;
+all five re-rendered byte-identical after merging `dev` at 7c11d92b, with
+DCLTR4, DCLTR7 and WXD6 in) from the branch's `src/`
 and `tools/` copied to `~/bench-scratch/AER-7157`, with the installed
 makerplane-data packs:
 
