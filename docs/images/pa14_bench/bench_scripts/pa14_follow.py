@@ -41,6 +41,20 @@ sys.path.insert(0, HERE)
 from nfx import NFX  # noqa: E402
 
 XP = ("10.110.10.167", 49000)
+
+
+def local_addr_for(dest):
+    """The local address the kernel routes to `dest` from. X-Plane replies to the
+    sender's address, so binding there receives its RREF stream without listening
+    on every interface."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(dest)
+        return probe.getsockname()[0]
+    finally:
+        probe.close()
+
+
 HEALTH = "http://10.110.10.167:8770/health"
 LOCK = "/tmp/pyefis-bench.lock"
 ROUTE = os.path.join(HERE, "route_ksba_ksmo.json")
@@ -112,7 +126,7 @@ class XPlaneProbe:
 
     def __init__(self):
         self.s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.s.bind(("", 0))
+        self.s.bind((local_addr_for(XP), 0))
         self.s.settimeout(0.5)
         self.v, self.t_last, self.t_sub = {}, 0.0, 0.0
 
