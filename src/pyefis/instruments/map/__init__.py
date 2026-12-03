@@ -341,6 +341,15 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.declutter_key = ""
         self._declutter_levels = ""            # the option, as set
         self._declutter_table = {}             # parsed: layer id -> level
+        # Layer toggles (DCLTR4, CAP-217): layer_keys names a key prefix, so
+        # each pilot-toggle layer binds <prefix><ID> (MAP -> MAPROADS) and a
+        # restored or shared state drives it; empty keeps each layer_<id>
+        # option map-local. layer_panel puts the LAYERS key on the map, which
+        # opens a panel of one-tap toggles. Off by default: existing screens
+        # are unchanged.
+        self.layer_keys = ""
+        self.layer_panel = False
+        self._layer_panel_open = False
         # One-finger zoom rail (#205): a vertical detent control under the
         # status chip. Off by default so existing screens are unchanged.
         self.zoom_rail = False
@@ -756,7 +765,9 @@ class MovingMap(LiveBindingMixin, QWidget):
                 self.view_orientation(), float(self.range_nm),
                 round(self._pan_e), round(self._pan_n),
                 round(self._rot_offset * 4.0),
-                map_nd.normalize_mode(self.nd_mode), self._declutter)
+                map_nd.normalize_mode(self.nd_mode), self._declutter,
+                tuple(layer.enabled for layer in self._layers
+                      if layer.pilot_toggle))
 
     # --- layer plumbing ---------------------------------------------------
     def _build_layers(self):
@@ -788,13 +799,55 @@ class MovingMap(LiveBindingMixin, QWidget):
         return bool(getattr(self, "layer_" + layer_id, default_on))
 
     def set_layer(self, layer_id, on=None):
-        """HMI hook: toggle (or set) a layer at runtime."""
+        """HMI hook: toggle (or set) a layer at runtime. A pilot-toggle layer
+        publishes its new state to its bound key (``layer_keys``), as
+        range_nm does to range_key."""
         for layer in self._layers:
             if layer.id == layer_id:
                 layer.on_toggle((not layer.enabled) if on is None else on)
+                _b, item = self._live_bind_and_item("layer_" + layer_id)
+                if item is not None and layer.pilot_toggle:
+                    self._live_writeback("layer_" + layer_id, item,
+                                         bool(layer.enabled))
                 self.update()
                 return True
         return False
+
+    # --- layer toggles (DCLTR4, CAP-217) -----------------------------------
+    #: The panel's order, ForeFlight's quick-filter order on our layer ids;
+    #: a pilot-toggle layer not listed (a later one) follows these.
+    PILOT_TOGGLE_ORDER = ("airports", "airspace", "fixes", "navaids",
+                          "airways", "roads", "rivers")
+
+    def pilot_toggle_layers(self):
+        """The layers the panel offers, in panel order: each layer that
+        declares ``pilot_toggle``, never an essential one (MAP-DCL-001)."""
+        order = {lid: i for i, lid in enumerate(self.PILOT_TOGGLE_ORDER)}
+        found = [layer for layer in self._layers
+                 if layer.pilot_toggle and not layer.declutter_essential]
+        return sorted(found, key=lambda la: order.get(la.id, len(order)))
+
+    def layer_hidden_by_declutter(self, layer):
+        """On, but the declutter level hides it: the panel shows it so."""
+        return bool(layer.enabled) and not self.layer_visible(layer)
+
+    def _apply_layer_key(self, layer_id, on):
+        """A layer key write (``layer_keys``). Runs on the FIX thread: sets
+        the plain ``enabled`` attribute only, no Qt call and no on_toggle;
+        the frame clock's pose carries the layer set and repaints."""
+        for layer in self._layers:
+            if layer.id == layer_id and layer.pilot_toggle:
+                layer.enabled = bool(on)
+                return
+
+    def toggle_layer_panel(self, open_=None):
+        """Open or close the layer panel (the LAYERS key). Opening it drops
+        a map pointer: the two share the bottom of the map."""
+        self._layer_panel_open = (not self._layer_panel_open) \
+            if open_ is None else bool(open_)
+        if self._layer_panel_open:
+            self.clear_pointer()
+        self.update()
 
     # --- declutter (DCLTR1, CAP-217) ---------------------------------------
     #: Levels 0 (the map as configured) to DECLUTTER_MAX.
@@ -981,9 +1034,10 @@ class MovingMap(LiveBindingMixin, QWidget):
         declutter = enum index -- all plain attributes the frame timer already
         polls, so applying them from the (non-GUI) FIX thread is safe.
 
-        Layer bindings (e.g. terrain via set_layer) are DEFERRED: toggling a live
-        layer is a Qt call that must run on the GUI thread, which needs marshaling
-        the FIX callback across threads. See control_bindings.md / #96."""
+        The pilot-toggle layers bind through ``layer_keys`` (DCLTR4): the apply
+        sets ``layer.enabled``, a plain attribute in the clock's pose, never
+        on_toggle. Terrain and the radar stay unbound (the radar's on_toggle
+        wakes its worker)."""
         return [
             LiveBind("range_nm", "scalar", "range_key",
                      apply=lambda w, nm: w._apply_range_key(nm)),
@@ -993,6 +1047,16 @@ class MovingMap(LiveBindingMixin, QWidget):
             LiveBind("declutter", "enum", "declutter_key",
                      enum=tuple(range(self.DECLUTTER_MAX + 1)),
                      apply=lambda w, level: w._apply_declutter_key(level)),
+        ] + [
+            # One option binds every pilot-toggle layer (DCLTR4): layer_keys
+            # MAP -> MAPAIRPORTS ... MAPRIVERS. The key's initial is the
+            # layer's default_on (fix-gateway DCLTR8), so a key holding
+            # anything else was restored or set elsewhere and wins.
+            LiveBind("layer_" + layer.id, "bool", "layer_keys",
+                     key_suffix=layer.id.upper(), initial=layer.default_on,
+                     apply=lambda w, on, lid=layer.id:
+                         w._apply_layer_key(lid, on))
+            for layer in self.pilot_toggle_layers()
         ]
 
     # --- ND mode (G11a, billmallard/pyEfis#134) ------------------------------
@@ -1522,12 +1586,16 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     def _on_tap(self, x, y):
         """A tap (press/release under ``_TAP_PX`` of travel): a banner,
-        chooser or CTR-chip control under the finger runs; otherwise a live
-        pointer is cleared (a second tap away), else a pointer is placed."""
+        chooser or CTR-chip control under the finger runs; otherwise an open
+        layer panel closes, a live pointer is cleared (a second tap away),
+        else a pointer is placed."""
         for rect, cb in reversed(self._ui_targets):
             if rect.contains(QPointF(x, y)):
                 cb()
                 return
+        if self._layer_panel_open:
+            self.toggle_layer_panel(False)
+            return
         if self._pointer is not None:
             self.clear_pointer()
             return
@@ -1885,6 +1953,7 @@ class MovingMap(LiveBindingMixin, QWidget):
             self._ui_targets.append(
                 (box.adjusted(-8.0, -4.0, 6.0, 8.0), self.recenter))
 
+        self._paint_layer_panel(p)
         self._paint_pointer(p, x)
 
         # --- MP6 perf accounting -------------------------------------------
@@ -2060,6 +2129,110 @@ class MovingMap(LiveBindingMixin, QWidget):
             p.setPen(QPen(self._RAIL_ACTIVE))
             p.drawText(box, Qt.AlignmentFlag.AlignCenter, label)
         p.restore()
+
+    # --- the layer panel (DCLTR4) -------------------------------------------
+    #: ForeFlight's convention (CAP-217 section 11 item 5): a filled key when
+    #: the layer is on, an outline when off, and a dimmed fill when it is on
+    #: but the declutter level hides it. All opaque: the panel is translucent
+    #: and a translucent key would take on its tint.
+    _TOGGLE_ON = QColor(30, 110, 210)
+    _TOGGLE_HIDDEN = QColor(30, 55, 88)
+    _TOGGLE_OFF_LINE = QColor(120, 120, 120)
+
+    def layer_panel_geometry(self):
+        """The LAYERS key and, while the panel is open, a rect per toggle,
+        or None when ``layer_panel`` is off. ``{"key": QRectF, "panel":
+        QRectF | None, "toggles": [(layer, QRectF)]}``. The key sits at the
+        bottom left; the panel opens above it in as many columns as the
+        height needs, every key touch-sized."""
+        if not self.layer_panel:
+            return None
+        fs, btn_h, pad = self._ui_metrics()
+        f = QFont(self.font_family)
+        f.setPixelSize(fs)
+        fm = QFontMetricsF(f)
+        h = float(self.height())
+        key_w = max(btn_h * 1.8, fm.horizontalAdvance("LAYERS") + 4 * pad)
+        key = QRectF(pad, h - btn_h - pad, key_w, btn_h)
+        out = {"key": key, "panel": None, "toggles": []}
+        layers = self.pilot_toggle_layers()
+        if not self._layer_panel_open or not layers:
+            return out
+        tag_w = fm.horizontalAdvance("DCLTR") + 2 * pad
+        col_w = max(btn_h * 2.6, max(fm.horizontalAdvance(la.label.upper())
+                                     for la in layers) + tag_w + 3 * pad)
+        chip_h = max(9, int(self.width() * 0.03)) + 6
+        top = 4.0 + 2.0 * chip_h                 # under the status chip
+        avail = key.top() - pad - top - 2 * pad
+        rows = max(1, min(len(layers), int((avail + pad) // (btn_h + pad))))
+        cols = -(-len(layers) // rows)
+        rows = -(-len(layers) // cols)
+        # A narrow map squeezes the columns rather than run off the edge.
+        col_w = min(col_w, (float(self.width()) - (cols + 2) * pad) / cols)
+        pw = cols * col_w + (cols + 1) * pad
+        ph = rows * btn_h + (rows + 1) * pad
+        panel = QRectF(pad, key.top() - pad - ph, pw, ph)
+        out["panel"] = panel
+        for i, layer in enumerate(layers):
+            c, r = divmod(i, rows)
+            out["toggles"].append((layer, QRectF(
+                panel.left() + pad + c * (col_w + pad),
+                panel.top() + pad + r * (btn_h + pad), col_w, btn_h)))
+        return out
+
+    def _paint_layer_panel(self, p):
+        """The LAYERS key (hidden while a pointer banner holds the bottom of
+        the map) and, while open, the panel of one-tap toggles."""
+        g = self.layer_panel_geometry()
+        if g is None or self._pointer is not None:
+            return
+        fs, _btn_h, pad = self._ui_metrics()
+        f = QFont(self.font_family)
+        f.setPixelSize(fs)
+        f.setBold(True)
+        p.save()
+        p.setFont(f)
+        if g["panel"] is not None:
+            self._panel(p, g["panel"])
+            # The panel swallows taps between its keys.
+            self._ui_targets.append((QRectF(g["panel"]), lambda: None))
+            for layer, rect in g["toggles"]:
+                self._paint_toggle(p, rect, layer, pad)
+                self._ui_targets.append(
+                    (QRectF(rect), lambda lid=layer.id: self.set_layer(lid)))
+        key = g["key"]
+        opened = g["panel"] is not None
+        p.setPen(QPen(QColor(200, 200, 200) if opened
+                      else QColor(150, 150, 150), 1))
+        p.setBrush(QBrush(QColor(70, 70, 80) if opened
+                          else QColor(45, 45, 52)))
+        p.drawRoundedRect(key, 4.0, 4.0)
+        p.setPen(QPen(QColor(255, 255, 255)))
+        p.drawText(key, Qt.AlignmentFlag.AlignCenter, "LAYERS")
+        self._ui_targets.append((QRectF(key), self.toggle_layer_panel))
+        p.restore()
+
+    def _paint_toggle(self, p, rect, layer, pad):
+        """One toggle: filled when on, dimmed with a DCLTR tag when on but
+        the level hides it, an outline when off."""
+        hidden = self.layer_hidden_by_declutter(layer)
+        if layer.enabled:
+            fill = self._TOGGLE_HIDDEN if hidden else self._TOGGLE_ON
+            p.setPen(QPen(fill.lighter(140), 1))
+            p.setBrush(QBrush(fill))
+            text = QColor(170, 170, 170) if hidden else QColor(255, 255, 255)
+        else:
+            p.setPen(QPen(self._TOGGLE_OFF_LINE, 1))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            text = QColor(150, 150, 150)
+        p.drawRoundedRect(rect, 4.0, 4.0)
+        p.setPen(QPen(text))
+        inner = rect.adjusted(2 * pad, 0, -2 * pad, 0)
+        p.drawText(inner, Qt.AlignmentFlag.AlignLeft
+                   | Qt.AlignmentFlag.AlignVCenter, layer.label.upper())
+        if hidden:
+            p.drawText(inner, Qt.AlignmentFlag.AlignRight
+                       | Qt.AlignmentFlag.AlignVCenter, "DCLTR")
 
     # --- FP10 pointer / banner / chooser painting ---------------------------
     _TYPE_LABEL = {"airport": "APT", "vor": "VOR", "ndb": "NDB", "fix": "FIX",

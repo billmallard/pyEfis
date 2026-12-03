@@ -78,6 +78,7 @@ class AirportsLayer(MapLayer):
     z = 30
     default_on = True
     declutter_level = 3         # DCLTR1
+    pilot_toggle = True         # DCLTR4
 
     _SNAP_FRAC = 0.25       # window re-anchor hysteresis
 

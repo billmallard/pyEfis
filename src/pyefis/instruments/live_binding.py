@@ -48,6 +48,12 @@ class LiveBind:
     ``apply``       optional ``fn(widget, value)`` that applies the converted value
                     instead of ``setattr`` -- used when a setter has side effects
                     (e.g. a map layer toggle rebuilds the live layer object).
+    ``key_suffix``  appended to the key the option names, so one option binds a
+                    family of keys (the map's ``layer_keys: MAP`` + ``ROADS``).
+    ``initial``     the key's database initial, when the binding knows it. A key
+                    holding anything else at bind time was written before the
+                    widget bound (restored by the persister, or set by another
+                    head) and wins over the config default (see ``_seed``).
     """
 
     attr: str
@@ -56,6 +62,8 @@ class LiveBind:
     ladder_option: str = ""
     enum: Sequence = field(default_factory=tuple)
     apply: Optional[Callable] = None
+    key_suffix: str = ""
+    initial: object = None
 
 
 class LiveBindingMixin:
@@ -75,7 +83,7 @@ class LiveBindingMixin:
             key = getattr(self, b.key_option, None)
             if not key:
                 continue                       # unbound -> stays a static option
-            key = str(key).replace("{id}", str(node_id))
+            key = (str(key) + b.key_suffix).replace("{id}", str(node_id))
             try:
                 item = fix.db.get_item(key)
             except Exception:                  # noqa: BLE001 -- construct-never-raises
@@ -174,7 +182,8 @@ class LiveBindingMixin:
         seed the key from the config default at startup."""
         cur = getattr(self, b.attr, None)
         if b.semantics == "bool":
-            return 1 if cur else 0
+            # A bool, not 1/0: a pyavtools bool item raises on an int.
+            return bool(cur)
         if b.semantics == "scalar":
             try:
                 return float(cur)
@@ -215,10 +224,29 @@ class LiveBindingMixin:
             suspended.discard(attr)
 
     def _seed(self, b, item):
-        """Startup policy (control_bindings.md 11.3, Phase 1): with no persistence
-        yet, the CONFIG DEFAULT wins -- seed the key so annunciators/other readers
-        see the right state immediately, then the key drives the setting. Phase 3
-        will instead let a persisted key value win on connect."""
+        """Startup policy (control_bindings.md section 11 decision 3): the config
+        default seeds the key when the key has no persisted value; otherwise the
+        key wins and the widget adopts it.
+
+        A binding that declares its key's ``initial`` can tell the two apart: a
+        key still at its initial has not been written, so the config default
+        seeds it, so annunciators and other readers see the right state at
+        once. A key holding anything else was written before this widget bound
+        (the persister restores 2 s after the gateway starts, which may be
+        before or after the first paint; another head may have set it), and the
+        widget adopts it instead (register 7.8 DL1). Known wrong case: a
+        persisted value equal to the initial, on a screen whose default
+        differs, is overwritten by the screen default. A binding with no
+        ``initial`` keeps the Phase 1 rule: the config default always seeds."""
+        if b.initial is not None:
+            try:
+                raw = item.value
+            except Exception:                   # noqa: BLE001
+                raw = None
+            if raw is not None and self._convert(b, raw) != self._convert(
+                    b, b.initial):
+                self._apply_bind(b, raw)
+                return
         idx = self._current_index(b)
         if idx is None:
             return
