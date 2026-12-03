@@ -6,7 +6,7 @@ box (1248, 0, 1920, 1080).
 
 | File | How |
 |---|---|
-| `bench_fpl_tab_hold.png` | x11grab frame `110127_hold_fpl_tab_2.png` from sim-bench session `a9055711e732` (2026-11-07, in the WINCH hold), taken by [`../hsi/bench_flight/docs_flight.py`](../hsi/bench_flight/docs_flight.py) after it touched the Flight Plan tab. |
+| `bench_fpl_tab_hold.png` | x11grab frame `051754_hold_fpl_tab_2.png` from sim-bench session `20d2be0fe03b` (2026-12-01, in the WINCH hold, pyEFIS `dev` c12393a7), taken by [`../hsi/bench_flight/docs_flight.py`](../hsi/bench_flight/docs_flight.py) after it touched the Flight Plan tab. Its event log is [`../hsi/bench_flight/flight4_events.log`](../hsi/bench_flight/flight4_events.log). |
 | `bench_fpl_susp_map.png` | Ground capture, 2026-11-30 12:0x UTC, no flight: touch the Flight Plan tab. The bench had a plan loaded (VXV-PENCE, suspended at the missed approach point), which was left as found. |
 | `bench_add_wpt.png` | Then touch ADD WPT. |
 | `bench_direct_to.png` | Then X, then DIRECT TO. |

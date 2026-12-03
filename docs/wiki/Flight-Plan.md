@@ -10,7 +10,7 @@ handles Direct-To, holds and suspend. Every edit you make here is sent to the
 engine at once. How the engine works is in the fix-gateway wiki:
 [Flight Plan Engine](https://github.com/billmallard/fix-gateway/wiki/Flight-Plan-Engine).
 
-![The bench's Flight Plan tab in the WINCH hold on the KSMX RNAV 30 with GVO transition: header with the plan name, LEG and the remaining 2 NM and 0:01, MISSED in green; the leg list with the flown legs grey and the active leg WINCH MAHP magenta; DTK, DIS and CUM columns; the four soft keys along the bottom](../images/flightplan/bench_fpl_tab_hold.png)
+![The bench's Flight Plan tab in the WINCH hold on the KSMX RNAV 30 with GVO transition: header with the plan name, LEG and the remaining 2 NM and 0:01, MISSED in green, and RNAV AIRAC 2611 EXPIRED in amber; the flown approach grey and the missed approach to WINCH MAHP magenta; DTK, DIS and CUM columns; the five soft keys along the bottom](../images/flightplan/bench_fpl_tab_hold.png)
 
 ## Reading the page
 
