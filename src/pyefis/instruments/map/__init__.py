@@ -71,6 +71,13 @@ def adf_khz(freq):
     if abs(khz / ADF_KHZ_STEP - round(khz / ADF_KHZ_STEP)) > 1e-6:
         return None
     return khz
+#: MAPTRK1 (billmallard/pyEfis#700): below this GPS ground speed the track
+#: is noise (a parked aircraft read 97, 85, 276, 239 deg in four seconds at
+#: 0.005 kt), so the map, the TRK box and the ownship hold the last track
+#: from above it. Garmin GTN 725/750 Pilot's Guide 190-01007-03 Rev. Q,
+#: p. 9-2: track up "will 'latch' to the last valid track prior to the
+#: groundspeed going below 5 kts" and reorients above 5 kts.
+_TRACK_LATCH_GS_KT = 5.0
 #: stacked-object chooser shows at most this many rows.
 _CHOOSER_MAX = 6
 #: how long a banner result ("DIRECT TO RZS", a rejection) stays on screen.
@@ -408,6 +415,11 @@ class MovingMap(LiveBindingMixin, QWidget):
         # the map then turns by TRACKM, as it did before.
         self._track = 0.0
         self._track_true = None
+        # _gs is GS: below _TRACK_LATCH_GS_KT the two tracks stop following
+        # their keys and hold the last value from above it (MAPTRK1). None,
+        # or a GS that is old, bad or failed, gates nothing: the tracks
+        # follow their keys, as before GS was read.
+        self._gs = None
         # _alt_ft is TALT, the GPS/EKF MSL height, never ALT: caution mode
         # measures terrain clearance from it, and ALT is indicated altitude,
         # so 1 inHg of baro error moves every band about 900 ft (MAPALT1,
@@ -481,11 +493,15 @@ class MovingMap(LiveBindingMixin, QWidget):
 
         for key, attr in (("LAT", "_lat"), ("LONG", "_lon"),
                           ("TRACKM", "_track"), ("TALT", "_alt_ft"),
-                          ("TRACK", "_track_true")):
+                          ("TRACK", "_track_true"), ("GS", "_gs")):
             try:
                 item = fix.db.get_item(key)
-                item.valueChanged[float].connect(
-                    lambda v, a=attr: setattr(self, a, v))
+                if key in ("TRACK", "TRACKM"):
+                    item.valueChanged[float].connect(
+                        lambda v, a=attr: self._set_track(a, v))
+                else:
+                    item.valueChanged[float].connect(
+                        lambda v, a=attr: setattr(self, a, v))
                 for flag, table in (("old", self._old), ("bad", self._bad),
                                     ("fail", self._fail)):
                     getattr(item, flag + "Changed")[bool].connect(
@@ -495,9 +511,22 @@ class MovingMap(LiveBindingMixin, QWidget):
                 setattr(self, attr, item.value)
             except KeyError:
                 # Graceful missing-key pattern: run with what exists. A
-                # gateway without TRACK turns the map by TRACKM instead.
-                if key != "TRACK":
+                # gateway without TRACK turns the map by TRACKM instead, and
+                # one without GS never latches the track.
+                if key not in ("TRACK", "GS"):
                     self._old[key] = True
+
+    def track_latched(self):
+        """True while the ground speed is below ``_TRACK_LATCH_GS_KT``: the
+        track is noise, so the map holds the last track from above it
+        (MAPTRK1). A missing or stale GS latches nothing."""
+        return (self._gs is not None and not self._stale("GS")
+                and self._gs < _TRACK_LATCH_GS_KT)
+
+    def _set_track(self, attr, value):
+        """A TRACK or TRACKM update: stored unless the track is latched."""
+        if not self.track_latched():
+            setattr(self, attr, value)
 
     def _stale(self, key):
         """True when *key* is old, bad or failed, or the gateway lacks it:
