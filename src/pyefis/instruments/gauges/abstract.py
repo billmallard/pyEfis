@@ -18,10 +18,14 @@ from PyQt6.QtGui import *
 from PyQt6.QtCore import *
 from PyQt6.QtWidgets import *
 
+import logging
+
 import pyavtools.fix as fix
 import pyefis.hmi as hmi
 from pyefis import common
 from pyefis.instruments import edit_focus
+
+log = logging.getLogger(__name__)
 
 def drawCircle(p, x, y, r, start, end):
     rect = QRectF(x - r, y - r, r * 2, r * 2)
@@ -239,7 +243,15 @@ class AbstractGauge(QWidget):
     def setDbkey(self, key):
         if self.unbound:
             return
-        item = fix.db.get_item(key)
+        try:
+            item = fix.db.get_item(key)
+        except KeyError:
+            # A key the gateway does not define: the unbound look, which is
+            # this gauge's fail look, instead of losing the screen (IFLAG5).
+            log.warning("FIX key %s not in the database; shown as failed", key)
+            self._dbkey = key
+            self.setUnbound()
+            return
         item.auxChanged.connect(self.setAuxData)
         item.reportReceived.connect(self.setupGauge)
         item.annunciateChanged.connect(self.annunciateFlag)
