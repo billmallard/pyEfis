@@ -597,7 +597,7 @@
     "kind": "render"
    },
    "fail_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 101135,
     "kind": "render"
    },
    "missing": {
