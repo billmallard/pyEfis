@@ -22,7 +22,7 @@ for name, size, msg in (("collapsed_800x480", (800, 480), ""),
         for pk in live["packs"]:
             if pk.get("id") == "terrain-us-west":
                 pk.update(status="EXPIRED", severity="amber", detail="2023 expired")
-    p = tempfile.mktemp(suffix=".json"); open(p, "w").write(json.dumps(live))
+    fd, p = tempfile.mkstemp(suffix=".json"); os.write(fd, json.dumps(live).encode()); os.close(fd)
     host = QWidget(); host.setStyleSheet("background:#000000;"); host.resize(*size)
     w = data_status.DataStatus(host, status_path=p); w.resize(*size)
     w.message = msg

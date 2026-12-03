@@ -42,6 +42,20 @@ a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
 STOP = os.path.join(a.out, "STOP")
 XP = (a.xp, a.xp_port)
+
+
+def local_addr_for(dest):
+    """The local address the kernel routes to `dest` from. X-Plane replies to the
+    sender's address, so binding there receives its RREF stream without listening
+    on every interface."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(dest)
+        return probe.getsockname()[0]
+    finally:
+        probe.close()
+
+
 HGT = ("HGT", 209.0)
 DETUNE = "0400.0"
 ev = open(os.path.join(a.out, "drive.log"), "a", buffering=1)
@@ -71,7 +85,7 @@ SHORT = ["xp_freq", "xp_power", "xp_id0", "xp_id1", "xp_id2", "xp_id3", "xp_lat"
 xp = {}
 quit_ = threading.Event()
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-sock.bind(("0.0.0.0", 0))
+sock.bind((local_addr_for(XP), 0))
 sock.settimeout(0.5)
 
 
