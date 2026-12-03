@@ -67,6 +67,11 @@ pyAvMap's tile logic can be mined if wanted.
   its own projection arithmetic (the `_project_point` lesson).
 - **Orientation modes**: `north_up` and `track_up` (option +
   runtime-togglable). Track-up rotates the transform, not the layers.
+  Below 5 kt `GS` the track is noise, so `TRACK` and `TRACKM` latch: the
+  rotation, the TRK box and the ownship arrow hold the last track from
+  above 5 kt and follow again above it (MAPTRK1, #700; Garmin GTN 725/750
+  Pilot's Guide 190-01007-03 Rev. Q, p. 9-2). A `GS` that is missing,
+  old, bad or failed latches nothing.
 - **Range**: `range_nm` option (default 10), stepped through a
   configurable ladder (2/5/10/20/40/80/160) by HMI actions.
 - **Ownship**: fixed at a configurable screen anchor
@@ -162,8 +167,11 @@ class MapLayer:                    # pyefis/instruments/map/layers/base.py
     ramps are CAP-207.
   - services (fuel) tick marks around the circle: data-gated, later.
   - Labels: ident, declutter by zoom (full name off; ident-only
-    under 40 NM; nothing above 80 NM except selected). Both ranges are
-    screen options, `airports_ident_max_nm` and `airports_max_nm` (5.11).
+    under 40 NM; above 80 NM only airports with a hard runway of at
+    least 5,000 ft, as symbols without idents, out to 250 NM; nothing
+    beyond that except selected). All four are screen options,
+    `airports_ident_max_nm`, `airports_max_nm`, `airports_far_max_nm` and
+    `airports_far_min_rwy_ft` (5.11; the far band is DCLTR7).
 - Decluttering is per-zoom and deterministic (grid-bucket keep-top-N
   by runway length) so the picture is stable frame to frame.
 
@@ -421,6 +429,22 @@ full requirement set, WX-RADAR-001 to -013, is in [`weather_radar_spec.md`](weat
   over every layer on each frame whether or not the layer is enabled (the legend, the
   toggle key) and registers tap targets.
 
+### 5.9a METAR flight category on airports (`flight_category`, WXD6, #657)
+
+The gateway's station list (`@xstations`, fix-gateway WXD5): every station with a current
+METAR and the flight category the gateway computed from it per AIM 7-1-7 a. The reply has no
+position, so the layer (z 31, one above the airports) puts a dot on the upper-right edge of
+each airport symbol the airports layer drew this frame, matched by ident: VFR green, MVFR
+blue, IFR red, LIFR magenta, each inside a dark ring. No current METAR, or a category the
+gateway could not decide, is no dot, never VFR. A legend at the bottom right, above the radar
+legend when the radar is on, names the colours. The full requirement set, WX-CAT-001 to -010,
+is in [`weather_category_spec.md`](weather_category_spec.md).
+
+- Props `layer_flight_category` (default **off**), `flight_category_refresh_s` (default 30).
+- `layers.mark_airport(x, ident, anchor, r)` is how the airports layer records each symbol
+  it draws on the frame's transform (`x.drawn_airports`); `x.legend_floor` is the top of the
+  lowest bottom-right legend drawn so far this frame, reset by `paintEvent`.
+
 ### 5.10 Declutter (DCLTR1, CAP-217, billmallard/pyEfis#684)
 
 Four levels below the configured map (1 to 4) thin the picture without
@@ -435,7 +459,7 @@ table is cumulative. Airways and fixes are separate steps, airways first
 | 1 | land data | `roads`, `rivers` |
 | 2 | + airways | `airways` |
 | 3 | + fixes | `fixes` |
-| 4 | + everything but the route and threats | `navaids`, `airports` |
+| 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports) |
 | never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
 
 - `declutter` (0-4, default 0) is the level; a value outside 0-4 is clamped.
@@ -484,7 +508,8 @@ minimum 0 (0 = that part never draws), compared with the selected range
 
 | Option | Default | Layer | Above it |
 |---|---|---|---|
-| `airports_max_nm` | 80 | `airports` | no airport symbols |
+| `airports_max_nm` | 80 | `airports` | only the far band (below) |
+| `airports_far_max_nm` | 250 | `airports` | no airport symbols |
 | `airports_ident_max_nm` | 40 | `airports` | symbols without idents |
 | `navaids_max_nm` | 160 | `navaids` | no navaid symbols |
 | `navaids_freq_max_nm` | 40 | `navaids` | idents without frequencies |
@@ -503,15 +528,66 @@ minimum 0 (0 = that part never draws), compared with the selected range
 - The airports grid declutter (two longest-runway fields per cell) and the
   water polygon cutover (`water_polygon_max_nm`) are not range gates
   in this sense and are unchanged.
+- The airports far band (DCLTR7, billmallard/pyEfis#694): between
+  `airports_max_nm` and `airports_far_max_nm` the layer keeps only
+  airports with a hard runway (ASPH/CONC/PEM, the paved-only rule) at
+  least `airports_far_min_rwy_ft` long (default 5,000 ft; not a range,
+  minimum 0), as symbols without idents, whatever `airports_ident_max_nm`
+  says. The grid declutter still applies after that filter. A far max at
+  or below `airports_max_nm` switches the band off, which is the old
+  80 NM cut-off. At or below `airports_max_nm` nothing changes. Verified
+  by `tests/instruments/test_map_airports_far_band.py`.
 - Hit-test (FP10) uses the same gates as paint, so a gate moved here moves
   what can be tapped too.
 - Verified by `tests/instruments/test_map_range_gates.py`.
 
+### 5.12 Layer toggles (DCLTR4, CAP-217, billmallard/pyEfis#693)
+
+One-tap toggles beside the declutter levels, ForeFlight's quick-filter
+pattern. A layer class that sets `pilot_toggle` gets one: `airports`,
+`fixes` (shown as WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`, and
+`airspace` when CAP-204 adds it. The route, traffic and terrain never get a
+toggle (MAP-DCL-001), and the radar keeps its own RADAR key (5.9).
+
+- `layer_panel` (default false) puts a LAYERS key at the bottom left of the
+  map. A tap opens a panel above it, one touch-sized key per toggle layer,
+  in as many columns as the height needs. A tap on a key toggles the layer
+  through `set_layer`; a tap on the map outside the panel closes it and
+  places no pointer. The LAYERS key steps aside while a pointer banner
+  holds the bottom of the map, and opening the panel drops a pointer.
+- Each key reads at a glance: **filled** blue when the layer is on,
+  **outline** when it is off, **dimmed** with a `DCLTR` tag when it is on
+  but the declutter level hides it (`layer_hidden_by_declutter`).
+- `layer_keys` (default empty) names a FIX key prefix: `MAP` binds each
+  toggle layer to `MAP` + its id in capitals (`MAPAIRPORTS` ... `MAPRIVERS`,
+  fix-gateway DCLTR8), the bool keys the gateway persists. A toggle
+  publishes there, as `range_nm` does to `range_key`. A key write sets
+  `layer.enabled` on the FIX thread, a plain attribute with no Qt call and
+  no `on_toggle`; the enabled set is part of the frame clock's pose, so the
+  next tick repaints. Empty keeps each `layer_<id>` option local to the map.
+- Startup (control bindings section 11 decision 3, register 7.8 DL1): a
+  key still at its gateway initial (the layer's `default_on`) is seeded
+  from the screen's `layer_<id>`; a key holding anything else was restored
+  or set by another head, and the map adopts it. Known wrong case: a
+  restored value equal to the initial, on a screen whose `layer_<id>`
+  differs, is overwritten by the screen.
+- The toggle and the level stay separate: a level never writes
+  `layer.enabled` or a layer key (MAP-DCL-002).
+- No Tessera key carries the layers yet (Architecture, AER-7097).
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-DCL-004** | A tap on a layer's toggle turns it on or off, and the toggle shows on, off, or on but hidden by the level. | `tests/instruments/test_map_layer_toggles.py::test_a_tap_toggles_the_layer_and_publishes_it`, `::test_a_layer_on_but_hidden_by_the_level_reads_as_such` |
+| **MAP-DCL-005** | A layer key value written before the map binds (a restore) wins over the screen default, so the pilot's toggles survive a restart. | `tests/instruments/test_map_layer_toggles.py::test_a_restored_value_survives_the_first_paint`, `::test_the_state_survives_a_restart` |
+
+MAP-DCL-002 is also verified through the panel by
+`tests/instruments/test_map_layer_toggles.py::test_a_level_never_turns_a_layer_on`.
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
-section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `metar_flags` (Stratux FIS-B
-flight category on airports, WXD6), `lightning`,
+section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `flight_category` (shipped as
+section 5.9a), `lightning`,
 `airspace` (NASR CLS_ARSP/SUA — high value, data build like 5.3),
 `obstacles` (DOF, already on-device), `sectional_raster` (FAA VFR
 chart tiles; mine pyAvMap), and graphical editing on the map (FP10:

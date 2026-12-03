@@ -39,10 +39,12 @@ HIDDEN = {
     1: {"roads", "rivers"},
     2: {"roads", "rivers", "airways"},
     3: {"roads", "rivers", "airways", "fixes"},
-    4: {"roads", "rivers", "fixes", "airways", "navaids", "airports"},
+    4: {"roads", "rivers", "fixes", "airways", "navaids", "airports",
+        "flight_category"},
 }
 ALL_IDS = {"terrain", "rivers", "roads", "nexrad", "range_rings", "airways",
-           "airports", "fixes", "navaids", "flight_plan", "traffic"}
+           "airports", "flight_category", "fixes", "navaids", "flight_plan",
+           "traffic"}
 NEVER = {"flight_plan", "traffic", "terrain", "nexrad", "range_rings"}
 
 
@@ -59,9 +61,20 @@ def _new_map(qtbot, **opts):
     m.layer_fixes = True          # off by default; on so every row is tested
     m.layer_airways = True
     m.layer_nexrad = True         # off by default too
+    m.layer_flight_category = True
     for k, v in opts.items():
         setattr(m, k, v)
     m._build_layers()
+    # The two FIS-B layers ask the gateway on worker threads; here there is
+    # none, and when the refusal lands varies from paint to paint, so their
+    # legends would differ between two renders. They never ask: each legend
+    # stays at "waiting for gateway". Declutter, not the network, is under
+    # test (AER-7156: the byte-identical test went red on CI this way).
+    for layer in m._layers:
+        if layer.id == "nexrad":
+            layer._request = lambda key, x: None
+        elif layer.id == "flight_category":
+            layer._start = lambda: None
     return m
 
 

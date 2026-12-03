@@ -25,7 +25,7 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
 | `range_nm` | Range (NM) | `10` | 1 to 500 | distance from the ownship anchor to the top edge (to the compass arc in ND mode) |
-| `range_key` | Range control key | empty | FIX key | optional FIX key that carries the range in NM at runtime (`MAPRANGE`): the map publishes its range there, lands a write on its nearest rung, and RANGE -/+ (`step value`) step its ladder. Empty = fixed range |
+| `range_key` | Range control key | empty | FIX key | optional FIX key that carries the range in NM at runtime (MAPRANGE): the map publishes its range there, lands a write on its nearest rung, and RANGE -/+ ('step value') step its ladder. Empty = fixed range |
 | `range_ladder` | Range ladder | `2,5,10,20,40,80,160` |  | comma list of ranges the range buttons step through |
 | `zoom_rail` | Zoom rail | off | on / off | one-finger range control under the status chip: a vertical rail with one detent per range ladder rung, zoom in at the top. Tap +/- to step one rung, tap the rail to jump to a rung, or drag the thumb. Its touch zone is 20 mm wide and claims every touch inside it |
 | `zoom_rail_side` | Zoom rail side | `left` | `left`, `right` | map edge the zoom rail sits on |
@@ -33,9 +33,11 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `orientation_key` | Orientation control key | empty | FIX key | optional FIX key that switches orientation at runtime (0=track_up, 1=north_up). Empty = fixed |
 | `nd_mode` | ND mode | `off` | `off`, `expanded`, `ctr` | off = the plain moving map; expanded = Navigation Display EXPANDED MAP: track-up compass arc at the selected range, ownship low (82% down), corner data blocks and a vertical deviation scale from GSI/GSV at the right edge; ctr = CTR MAP: the same with a full compass rose and ownship at the centre. Overrides orientation and ownship position while on |
 | `nd_mode_key` | ND mode control key | empty | FIX key | optional FIX key that switches the ND mode at runtime (0=off, 1=expanded, 2=ctr). Empty = fixed |
-| `declutter` | Declutter level | `0` | `0`, `1`, `2`, `3`, `4` | 0 = the map as configured; 1 hides roads and rivers; 2 also airways; 3 also fixes; 4 also navaids and airports. The route, traffic, terrain, radar and range rings stay. A layer that is off stays off at every level |
+| `declutter` | Declutter level | `0` | `0`, `1`, `2`, `3`, `4` | 0 = the map as configured; 1 hides roads and rivers; 2 also airways; 3 also fixes; 4 also navaids and airports, with their flight-category dots. The route, traffic, terrain, radar and range rings stay. A layer that is off stays off at every level |
 | `declutter_key` | Declutter control key | empty | FIX key | optional FIX key that sets the declutter level at runtime (0-4; outside that is clamped). Empty = fixed |
 | `declutter_levels` | Declutter table override | empty |  | comma list of layer:level moving a layer in the declutter table, e.g. 'airports:2,roads:2'; level 0 = never hidden. The route, traffic and terrain cannot be moved |
+| `layer_panel` | Layer panel | off | on / off | a LAYERS key at the bottom left of the map opens a panel of one-tap toggles: airports, waypoints, navaids, airways, roads, rivers. Filled = on, outline = off, dimmed with DCLTR = on but hidden by the declutter level. The route, traffic and terrain get no toggle |
+| `layer_keys` | Layer control key prefix | empty |  | optional FIX key prefix that carries each toggle layer's on/off at runtime: MAP binds MAPAIRPORTS, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS and MAPRIVERS. The map publishes a toggle there, follows a write, and adopts a value restored before it starts. Empty = each layer_<id> option stays local to this map |
 | `touch_gestures` | Touch gestures | on | on / off | two-finger pinch=zoom, drag=pan, twist=rotate; mouse wheel zooms and left-drag pans / Shift-drag rotates on desktop; a tap selects (map pointer, Direct To / Insert banner) and a double-tap or the CTR chip re-centres. Off = touch/wheel/drag/tap input ignored |
 | `gesture_timeout` | Gesture auto-revert (s) | `30` | 0 to 600 | seconds after a two-finger pan/rotate before the view re-locks to ownship and the configured orientation. 0 = stay where left until a double-tap, the CTR chip or an HMI recenter |
 | `gesture_frame_rate` | Gesture frame rate (Hz) | `30` | 10 to 60 | repaint clock rate while a pinch/pan/rotate gesture is live (zoom_by/pan_by/rotate_by mark a frame dirty rather than repainting per event); the normal frame rate applies the rest of the time |
@@ -65,7 +67,9 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `river_db_path` | Rivers db path | empty |  | rivers.sqlite (shares the highways schema; on the Pi /data/makerplane-data/rivers/current/rivers.sqlite) |
 | `river_color` | River colour | `#4a6d8c` | colour | waterway line colour (smaller waterways draw thinner and slightly transparent) |
 | `layer_airports` | Layer: airports | on | on / off | FAA sectional airport symbols with ident labels (declutters by zoom) |
-| `airports_max_nm` | Airports: max range (NM) | `80` | 0 to 320, step 5 | airport symbols hidden above this range |
+| `airports_max_nm` | Airports: max range (NM) | `80` | 0 to 320, step 5 | all airport symbols shown at/below this range; above it only long hard runways draw, out to the far range |
+| `airports_far_max_nm` | Airports: far range (NM) | `250` | 0 to 320, step 5 | airports with a long hard runway draw as symbols without idents from the max range out to this range; at or below the max range, no airports draw past it |
+| `airports_far_min_rwy_ft` | Airports: far runway length (ft) | `5000` | 0 to 15000, step 100 | shortest hard runway an airport needs to draw past the max range |
 | `airports_ident_max_nm` | Airports: ident range (NM) | `40` | 0 to 320, step 5 | airport ident labels shown at/below this range; symbols alone above it |
 | `nasr_db_path` | Airport db path | empty |  | NASR airports.sqlite (the SVS nasr_db_path; on the Pi /data/makerplane-data/navdata/current/airports.sqlite) |
 | `layer_navaids` | Layer: navaids | on | on / off | VOR/NDB symbols with ident and frequency |
@@ -84,6 +88,8 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `layer_nexrad` | Layer: radar | off | on / off | FIS-B NEXRAD radar from the gateway's @xnexrad request (needs a stratux plugin with fisb: true): green, yellow, red, magenta from 20 dBZ, a legend with the oldest block's time; whether the map starts with it on |
 | `nexrad_control` | Radar toggle on the map | off | on / off | a RADAR key at the bottom right: tap the legend to turn the radar off, RADAR OFF to turn it on (pilot declutter) |
 | `nexrad_refresh_s` | Radar refresh (s) | `15` |  | how often the map asks the gateway for the radar; with no answer for three periods the radar is taken off and the legend says NOT UPDATED |
+| `layer_flight_category` | Layer: flight category | off | on / off | METAR flight category from the gateway's @xstations request (needs a stratux plugin with fisb: true): a dot on each airport drawn, VFR green, MVFR blue, IFR red, LIFR magenta, with a legend; no current METAR, no dot |
+| `flight_category_refresh_s` | Flight category refresh (s) | `30` |  | how often the map asks the gateway for the categories; with no answer for three periods the dots are taken off and the legend says NOT UPDATED |
 | `terrain_mode` | Terrain mode | `relief` | `relief`, `caution` | relief = sectional-style hypsometric; caution = the same relief with the SVS hazard bands over it: amber and red by clearance below ownship, magenta above. Needs TALT (GPS MSL height); without it, relief and TERR UNAVAIL |
 | `terrain_palette` | Terrain hazard palette | `clearance` | `clearance`, `subdued`, `high_contrast` | caution-mode band colours; the same schemes as the SVS palette |
 | `clearance_green_ft` | Caution clearance (ft) | `1000` |  | caution mode: amber below this height over terrain (the SVS default) |

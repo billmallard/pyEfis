@@ -377,6 +377,12 @@ class MapLayer:
     #: MAP-DCL-001: the route, traffic and the terrain caution are never
     #: hidden by declutter, and ``declutter_levels`` cannot move them.
     declutter_essential = False
+    #: DCLTR4 (CAP-217 section 4 item 2): the pilot turns this layer on and
+    #: off from the map's layer panel, and a bound ``layer_keys`` prefix
+    #: carries the state on the key ``<prefix><ID>`` (MAPROADS). The route,
+    #: traffic and terrain never get a toggle (MAP-DCL-001); the radar keeps
+    #: its own control.
+    pilot_toggle = False
 
     def __init__(self):
         self.enabled = self.default_on
@@ -444,6 +450,19 @@ def mark_drawn(xform, ident, pos, below, labelled):
     if drawn is None:
         drawn = xform.drawn_points = {}
     drawn.setdefault(ident.upper(), []).append((pos, below, labelled))
+
+
+def mark_airport(xform, ident, anchor, r):
+    """Record on this frame's transform that the airports layer drew
+    *ident*'s symbol (or its true-size runways) with its upper-right edge at
+    screen point *anchor*, at symbol radius *r* px. The flight-category
+    layer puts its mark there (WXD6): only on an airport actually drawn."""
+    if not ident:
+        return
+    drawn = getattr(xform, "drawn_airports", None)
+    if drawn is None:
+        drawn = xform.drawn_airports = []
+    drawn.append((ident.upper(), anchor, r))
 
 
 def find_drawn(xform, ident, pos):

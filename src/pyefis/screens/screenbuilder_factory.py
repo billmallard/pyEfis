@@ -1372,7 +1372,7 @@ _register(InstrumentSpec(
              label="Declutter level",
              help="0 = the map as configured; 1 hides roads and rivers; "
                   "2 also airways; 3 also fixes; 4 also navaids and "
-                  "airports. "
+                  "airports, with their flight-category dots. "
                   "The route, traffic, terrain, radar and range rings "
                   "stay. A layer that is off stays off at every level",
              bindable=Binding("enum", key_option="declutter_key")),
@@ -1386,6 +1386,21 @@ _register(InstrumentSpec(
                   "declutter table, e.g. 'airports:2,roads:2'; level 0 = "
                   "never hidden. The route, traffic and terrain cannot be "
                   "moved"),
+        Prop("layer_panel", "boolean", default=False,
+             label="Layer panel",
+             help="a LAYERS key at the bottom left of the map opens a "
+                  "panel of one-tap toggles: airports, waypoints, navaids, "
+                  "airways, roads, rivers. Filled = on, outline = off, "
+                  "dimmed with DCLTR = on but hidden by the declutter "
+                  "level. The route, traffic and terrain get no toggle"),
+        Prop("layer_keys", "string", default="",
+             label="Layer control key prefix",
+             help="optional FIX key prefix that carries each toggle "
+                  "layer's on/off at runtime: MAP binds MAPAIRPORTS, "
+                  "MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS and "
+                  "MAPRIVERS. The map publishes a toggle there, follows a "
+                  "write, and adopts a value restored before it starts. "
+                  "Empty = each layer_<id> option stays local to this map"),
         Prop("touch_gestures", "boolean", default=True,
              label="Touch gestures",
              help="two-finger pinch=zoom, drag=pan, twist=rotate; mouse wheel "
@@ -1524,7 +1539,18 @@ _register(InstrumentSpec(
                   "(declutters by zoom)"),
         Prop("airports_max_nm", "number", default=80.0, minimum=0,
              maximum=320, step=5, label="Airports: max range (NM)",
-             help="airport symbols hidden above this range"),
+             help="all airport symbols shown at/below this range; above "
+                  "it only long hard runways draw, out to the far range"),
+        Prop("airports_far_max_nm", "number", default=250.0, minimum=0,
+             maximum=320, step=5, label="Airports: far range (NM)",
+             help="airports with a long hard runway draw as symbols "
+                  "without idents from the max range out to this range; "
+                  "at or below the max range, no airports draw past it"),
+        Prop("airports_far_min_rwy_ft", "number", default=5000.0,
+             minimum=0, maximum=15000, step=100,
+             label="Airports: far runway length (ft)",
+             help="shortest hard runway an airport needs to draw past the "
+                  "max range"),
         Prop("airports_ident_max_nm", "number", default=40.0, minimum=0,
              maximum=320, step=5, label="Airports: ident range (NM)",
              help="airport ident labels shown at/below this range; symbols "
@@ -1600,6 +1626,17 @@ _register(InstrumentSpec(
              help="how often the map asks the gateway for the radar; with "
                   "no answer for three periods the radar is taken off and "
                   "the legend says NOT UPDATED"),
+        Prop("layer_flight_category", "boolean", default=False,
+             label="Layer: flight category",
+             help="METAR flight category from the gateway's @xstations "
+                  "request (needs a stratux plugin with fisb: true): a dot "
+                  "on each airport drawn, VFR green, MVFR blue, IFR red, "
+                  "LIFR magenta, with a legend; no current METAR, no dot"),
+        Prop("flight_category_refresh_s", "number", default=30,
+             label="Flight category refresh (s)",
+             help="how often the map asks the gateway for the categories; "
+                  "with no answer for three periods the dots are taken off "
+                  "and the legend says NOT UPDATED"),
         Prop("terrain_mode", "enum", default="relief",
              enum=["relief", "caution"], label="Terrain mode",
              help="relief = sectional-style hypsometric; caution = the "

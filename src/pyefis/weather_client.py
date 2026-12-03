@@ -29,6 +29,14 @@
 #   errors    !003 a box the gateway refused, !005 no mosaic, !001 an
 #             older gateway
 #
+# and every station with a current METAR, with the flight category the
+# gateway computed from it, with no argument at all (WXD5, fix-gateway
+# AER-7106; ``doc/plugins/netfix.rst``, *FIS-B station list*):
+#
+#   request   @xstations\n
+#   answer    @xstations;<json>\n
+#   errors    !005 no weather store, !001 an older gateway
+#
 # Every weather instrument asks through ``request`` here, so there is one
 # reading of that protocol in pyEfis.  The client holds its own netfix
 # connection, separate from pyavtools' FIX client, which is not changed
@@ -112,6 +120,11 @@ class WeatherClient:
             return WeatherResult(BAD_STATION, box, detail="not sent")
         return self._request("nexrad", box)
 
+    def request_stations(self):
+        """Every station with a current METAR and its flight category.
+        The command takes no argument, so the result's ``station`` is ""."""
+        return self._request("stations", "")
+
     def _request(self, command, arg):
         with self._lock:
             try:
@@ -139,8 +152,12 @@ class WeatherClient:
         if self._sock is None:
             self._sock = socket.create_connection((self.host, self.port), self.timeout)
             self._sock.settimeout(self.timeout)
-        self._sock.sendall("@x{};{}\n".format(command, station).encode())
-        prefix = "@x{};{}".format(command, station).encode()
+        # A command with no argument is sent bare: "@xstations", not
+        # "@xstations;", which the gateway would refuse as an argument.
+        head = "@x{};{}".format(command, station) if station \
+            else "@x" + command
+        self._sock.sendall((head + "\n").encode())
+        prefix = head.encode()
         # An older gateway sends its unknown-command error with no line
         # break (fix-gateway before AER-5936), so look for it in the unended
         # buffer too, or a line reader would wait out the timeout.
@@ -241,6 +258,13 @@ def _shared():
         if _client is None:
             _client = WeatherClient(*_fix_gateway())
         return _client
+
+
+def request_stations():
+    """Ask the gateway for every station with a current METAR and its
+    flight category (WXD5).  Returns a WeatherResult.  Never raises; blocks
+    up to the timeout."""
+    return _shared().request_stations()
 
 
 def request_nexrad(south, west, north, east):

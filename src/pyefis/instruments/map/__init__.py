@@ -71,6 +71,13 @@ def adf_khz(freq):
     if abs(khz / ADF_KHZ_STEP - round(khz / ADF_KHZ_STEP)) > 1e-6:
         return None
     return khz
+#: MAPTRK1 (billmallard/pyEfis#700): below this GPS ground speed the track
+#: is noise (a parked aircraft read 97, 85, 276, 239 deg in four seconds at
+#: 0.005 kt), so the map, the TRK box and the ownship hold the last track
+#: from above it. Garmin GTN 725/750 Pilot's Guide 190-01007-03 Rev. Q,
+#: p. 9-2: track up "will 'latch' to the last valid track prior to the
+#: groundspeed going below 5 kts" and reorients above 5 kts.
+_TRACK_LATCH_GS_KT = 5.0
 #: stacked-object chooser shows at most this many rows.
 _CHOOSER_MAX = 6
 #: how long a banner result ("DIRECT TO RZS", a rejection) stays on screen.
@@ -169,6 +176,13 @@ class MapTransform:
         # a database layer drew this frame (layers.mark_drawn/find_drawn).
         # One transform per paint, so it starts empty every frame.
         self.drawn_points = {}
+        # WXD6: [(ident, upper-right anchor, symbol radius)] for each airport
+        # the airports layer drew this frame (layers.mark_airport).
+        self.drawn_airports = []
+        # WXD6: the top of the lowest bottom-right legend drawn so far this
+        # frame (the radar's), so the next one stacks above it. paintEvent
+        # resets it before the overlays.
+        self.legend_floor = None
         # G11c: screen rects an overlay draws over (ND EXPANDED's TRK box).
         # A label that would land in one is not drawn. Empty off the ND.
         self.label_keep_out = ()
@@ -299,6 +313,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         # configure(); the defaults are the constants they replaced.
         self.airports_ident_max_nm = 40.0
         self.airports_max_nm = 80.0
+        self.airports_far_max_nm = 250.0       # DCLTR7 far band
+        self.airports_far_min_rwy_ft = 5000.0
         self.navaids_max_nm = 160.0
         self.navaids_freq_max_nm = 40.0
         self.fixes_max_nm = 20.0
@@ -314,6 +330,10 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.layer_nexrad = False
         self.nexrad_control = False
         self.nexrad_refresh_s = 15.0
+        # METAR flight category on the airports (WXD6, #657): off unless a
+        # screen turns it on, like the radar.
+        self.layer_flight_category = False
+        self.flight_category_refresh_s = 30.0
         # Control-binding keys (control_bindings.md): when an <x>_key option
         # names a FIX key, a control (button/knob) drives that setting at
         # runtime. Empty = the setting stays a static config option.
@@ -332,6 +352,15 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.declutter_key = ""
         self._declutter_levels = ""            # the option, as set
         self._declutter_table = {}             # parsed: layer id -> level
+        # Layer toggles (DCLTR4, CAP-217): layer_keys names a key prefix, so
+        # each pilot-toggle layer binds <prefix><ID> (MAP -> MAPROADS) and a
+        # restored or shared state drives it; empty keeps each layer_<id>
+        # option map-local. layer_panel puts the LAYERS key on the map, which
+        # opens a panel of one-tap toggles. Off by default: existing screens
+        # are unchanged.
+        self.layer_keys = ""
+        self.layer_panel = False
+        self._layer_panel_open = False
         # One-finger zoom rail (#205): a vertical detent control under the
         # status chip. Off by default so existing screens are unchanged.
         self.zoom_rail = False
@@ -408,6 +437,11 @@ class MovingMap(LiveBindingMixin, QWidget):
         # the map then turns by TRACKM, as it did before.
         self._track = 0.0
         self._track_true = None
+        # _gs is GS: below _TRACK_LATCH_GS_KT the two tracks stop following
+        # their keys and hold the last value from above it (MAPTRK1). None,
+        # or a GS that is old, bad or failed, gates nothing: the tracks
+        # follow their keys, as before GS was read.
+        self._gs = None
         # _alt_ft is TALT, the GPS/EKF MSL height, never ALT: caution mode
         # measures terrain clearance from it, and ALT is indicated altitude,
         # so 1 inHg of baro error moves every band about 900 ft (MAPALT1,
@@ -481,11 +515,15 @@ class MovingMap(LiveBindingMixin, QWidget):
 
         for key, attr in (("LAT", "_lat"), ("LONG", "_lon"),
                           ("TRACKM", "_track"), ("TALT", "_alt_ft"),
-                          ("TRACK", "_track_true")):
+                          ("TRACK", "_track_true"), ("GS", "_gs")):
             try:
                 item = fix.db.get_item(key)
-                item.valueChanged[float].connect(
-                    lambda v, a=attr: setattr(self, a, v))
+                if key in ("TRACK", "TRACKM"):
+                    item.valueChanged[float].connect(
+                        lambda v, a=attr: self._set_track(a, v))
+                else:
+                    item.valueChanged[float].connect(
+                        lambda v, a=attr: setattr(self, a, v))
                 for flag, table in (("old", self._old), ("bad", self._bad),
                                     ("fail", self._fail)):
                     getattr(item, flag + "Changed")[bool].connect(
@@ -495,9 +533,22 @@ class MovingMap(LiveBindingMixin, QWidget):
                 setattr(self, attr, item.value)
             except KeyError:
                 # Graceful missing-key pattern: run with what exists. A
-                # gateway without TRACK turns the map by TRACKM instead.
-                if key != "TRACK":
+                # gateway without TRACK turns the map by TRACKM instead, and
+                # one without GS never latches the track.
+                if key not in ("TRACK", "GS"):
                     self._old[key] = True
+
+    def track_latched(self):
+        """True while the ground speed is below ``_TRACK_LATCH_GS_KT``: the
+        track is noise, so the map holds the last track from above it
+        (MAPTRK1). A missing or stale GS latches nothing."""
+        return (self._gs is not None and not self._stale("GS")
+                and self._gs < _TRACK_LATCH_GS_KT)
+
+    def _set_track(self, attr, value):
+        """A TRACK or TRACKM update: stored unless the track is latched."""
+        if not self.track_latched():
+            setattr(self, attr, value)
 
     def _stale(self, key):
         """True when *key* is old, bad or failed, or the gateway lacks it:
@@ -725,11 +776,14 @@ class MovingMap(LiveBindingMixin, QWidget):
                 self.view_orientation(), float(self.range_nm),
                 round(self._pan_e), round(self._pan_n),
                 round(self._rot_offset * 4.0),
-                map_nd.normalize_mode(self.nd_mode), self._declutter)
+                map_nd.normalize_mode(self.nd_mode), self._declutter,
+                tuple(layer.enabled for layer in self._layers
+                      if layer.pilot_toggle))
 
     # --- layer plumbing ---------------------------------------------------
     def _build_layers(self):
         from pyefis.instruments.map.layers import airports  # noqa: F401
+        from pyefis.instruments.map.layers import flight_category  # noqa: F401
         from pyefis.instruments.map.layers import flight_plan  # noqa: F401
         from pyefis.instruments.map.layers import navaids  # noqa: F401
         from pyefis.instruments.map.layers import nexrad  # noqa: F401
@@ -757,13 +811,55 @@ class MovingMap(LiveBindingMixin, QWidget):
         return bool(getattr(self, "layer_" + layer_id, default_on))
 
     def set_layer(self, layer_id, on=None):
-        """HMI hook: toggle (or set) a layer at runtime."""
+        """HMI hook: toggle (or set) a layer at runtime. A pilot-toggle layer
+        publishes its new state to its bound key (``layer_keys``), as
+        range_nm does to range_key."""
         for layer in self._layers:
             if layer.id == layer_id:
                 layer.on_toggle((not layer.enabled) if on is None else on)
+                _b, item = self._live_bind_and_item("layer_" + layer_id)
+                if item is not None and layer.pilot_toggle:
+                    self._live_writeback("layer_" + layer_id, item,
+                                         bool(layer.enabled))
                 self.update()
                 return True
         return False
+
+    # --- layer toggles (DCLTR4, CAP-217) -----------------------------------
+    #: The panel's order, ForeFlight's quick-filter order on our layer ids;
+    #: a pilot-toggle layer not listed (a later one) follows these.
+    PILOT_TOGGLE_ORDER = ("airports", "airspace", "fixes", "navaids",
+                          "airways", "roads", "rivers")
+
+    def pilot_toggle_layers(self):
+        """The layers the panel offers, in panel order: each layer that
+        declares ``pilot_toggle``, never an essential one (MAP-DCL-001)."""
+        order = {lid: i for i, lid in enumerate(self.PILOT_TOGGLE_ORDER)}
+        found = [layer for layer in self._layers
+                 if layer.pilot_toggle and not layer.declutter_essential]
+        return sorted(found, key=lambda la: order.get(la.id, len(order)))
+
+    def layer_hidden_by_declutter(self, layer):
+        """On, but the declutter level hides it: the panel shows it so."""
+        return bool(layer.enabled) and not self.layer_visible(layer)
+
+    def _apply_layer_key(self, layer_id, on):
+        """A layer key write (``layer_keys``). Runs on the FIX thread: sets
+        the plain ``enabled`` attribute only, no Qt call and no on_toggle;
+        the frame clock's pose carries the layer set and repaints."""
+        for layer in self._layers:
+            if layer.id == layer_id and layer.pilot_toggle:
+                layer.enabled = bool(on)
+                return
+
+    def toggle_layer_panel(self, open_=None):
+        """Open or close the layer panel (the LAYERS key). Opening it drops
+        a map pointer: the two share the bottom of the map."""
+        self._layer_panel_open = (not self._layer_panel_open) \
+            if open_ is None else bool(open_)
+        if self._layer_panel_open:
+            self.clear_pointer()
+        self.update()
 
     # --- declutter (DCLTR1, CAP-217) ---------------------------------------
     #: Levels 0 (the map as configured) to DECLUTTER_MAX.
@@ -950,9 +1046,10 @@ class MovingMap(LiveBindingMixin, QWidget):
         declutter = enum index -- all plain attributes the frame timer already
         polls, so applying them from the (non-GUI) FIX thread is safe.
 
-        Layer bindings (e.g. terrain via set_layer) are DEFERRED: toggling a live
-        layer is a Qt call that must run on the GUI thread, which needs marshaling
-        the FIX callback across threads. See control_bindings.md / #96."""
+        The pilot-toggle layers bind through ``layer_keys`` (DCLTR4): the apply
+        sets ``layer.enabled``, a plain attribute in the clock's pose, never
+        on_toggle. Terrain and the radar stay unbound (the radar's on_toggle
+        wakes its worker)."""
         return [
             LiveBind("range_nm", "scalar", "range_key",
                      apply=lambda w, nm: w._apply_range_key(nm)),
@@ -962,6 +1059,16 @@ class MovingMap(LiveBindingMixin, QWidget):
             LiveBind("declutter", "enum", "declutter_key",
                      enum=tuple(range(self.DECLUTTER_MAX + 1)),
                      apply=lambda w, level: w._apply_declutter_key(level)),
+        ] + [
+            # One option binds every pilot-toggle layer (DCLTR4): layer_keys
+            # MAP -> MAPAIRPORTS ... MAPRIVERS. The key's initial is the
+            # layer's default_on (fix-gateway DCLTR8), so a key holding
+            # anything else was restored or set elsewhere and wins.
+            LiveBind("layer_" + layer.id, "bool", "layer_keys",
+                     key_suffix=layer.id.upper(), initial=layer.default_on,
+                     apply=lambda w, on, lid=layer.id:
+                         w._apply_layer_key(lid, on))
+            for layer in self.pilot_toggle_layers()
         ]
 
     # --- ND mode (G11a, billmallard/pyEfis#134) ------------------------------
@@ -1491,12 +1598,16 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     def _on_tap(self, x, y):
         """A tap (press/release under ``_TAP_PX`` of travel): a banner,
-        chooser or CTR-chip control under the finger runs; otherwise a live
-        pointer is cleared (a second tap away), else a pointer is placed."""
+        chooser or CTR-chip control under the finger runs; otherwise an open
+        layer panel closes, a live pointer is cleared (a second tap away),
+        else a pointer is placed."""
         for rect, cb in reversed(self._ui_targets):
             if rect.contains(QPointF(x, y)):
                 cb()
                 return
+        if self._layer_panel_open:
+            self.toggle_layer_panel(False)
+            return
         if self._pointer is not None:
             self.clear_pointer()
             return
@@ -1827,7 +1938,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._paint_zoom_rail(p)
 
         # Screen-space parts a layer draws over the map every frame, enabled
-        # or not (the radar legend and its toggle, WXD4).
+        # or not (the radar legend and its toggle, WXD4; the flight-category
+        # legend stacked above it, WXD6).
+        x.legend_floor = None
         for layer in self._layers:
             layer.paint_overlay(p, x, self._ui_targets)
 
@@ -1858,6 +1971,7 @@ class MovingMap(LiveBindingMixin, QWidget):
             self._ui_targets.append(
                 (box.adjusted(-8.0, -4.0, 6.0, 8.0), self.recenter))
 
+        self._paint_layer_panel(p)
         self._paint_pointer(p, x)
 
         # --- MP6 perf accounting -------------------------------------------
@@ -2033,6 +2147,110 @@ class MovingMap(LiveBindingMixin, QWidget):
             p.setPen(QPen(self._RAIL_ACTIVE))
             p.drawText(box, Qt.AlignmentFlag.AlignCenter, label)
         p.restore()
+
+    # --- the layer panel (DCLTR4) -------------------------------------------
+    #: ForeFlight's convention (CAP-217 section 11 item 5): a filled key when
+    #: the layer is on, an outline when off, and a dimmed fill when it is on
+    #: but the declutter level hides it. All opaque: the panel is translucent
+    #: and a translucent key would take on its tint.
+    _TOGGLE_ON = QColor(30, 110, 210)
+    _TOGGLE_HIDDEN = QColor(30, 55, 88)
+    _TOGGLE_OFF_LINE = QColor(120, 120, 120)
+
+    def layer_panel_geometry(self):
+        """The LAYERS key and, while the panel is open, a rect per toggle,
+        or None when ``layer_panel`` is off. ``{"key": QRectF, "panel":
+        QRectF | None, "toggles": [(layer, QRectF)]}``. The key sits at the
+        bottom left; the panel opens above it in as many columns as the
+        height needs, every key touch-sized."""
+        if not self.layer_panel:
+            return None
+        fs, btn_h, pad = self._ui_metrics()
+        f = QFont(self.font_family)
+        f.setPixelSize(fs)
+        fm = QFontMetricsF(f)
+        h = float(self.height())
+        key_w = max(btn_h * 1.8, fm.horizontalAdvance("LAYERS") + 4 * pad)
+        key = QRectF(pad, h - btn_h - pad, key_w, btn_h)
+        out = {"key": key, "panel": None, "toggles": []}
+        layers = self.pilot_toggle_layers()
+        if not self._layer_panel_open or not layers:
+            return out
+        tag_w = fm.horizontalAdvance("DCLTR") + 2 * pad
+        col_w = max(btn_h * 2.6, max(fm.horizontalAdvance(la.label.upper())
+                                     for la in layers) + tag_w + 3 * pad)
+        chip_h = max(9, int(self.width() * 0.03)) + 6
+        top = 4.0 + 2.0 * chip_h                 # under the status chip
+        avail = key.top() - pad - top - 2 * pad
+        rows = max(1, min(len(layers), int((avail + pad) // (btn_h + pad))))
+        cols = -(-len(layers) // rows)
+        rows = -(-len(layers) // cols)
+        # A narrow map squeezes the columns rather than run off the edge.
+        col_w = min(col_w, (float(self.width()) - (cols + 2) * pad) / cols)
+        pw = cols * col_w + (cols + 1) * pad
+        ph = rows * btn_h + (rows + 1) * pad
+        panel = QRectF(pad, key.top() - pad - ph, pw, ph)
+        out["panel"] = panel
+        for i, layer in enumerate(layers):
+            c, r = divmod(i, rows)
+            out["toggles"].append((layer, QRectF(
+                panel.left() + pad + c * (col_w + pad),
+                panel.top() + pad + r * (btn_h + pad), col_w, btn_h)))
+        return out
+
+    def _paint_layer_panel(self, p):
+        """The LAYERS key (hidden while a pointer banner holds the bottom of
+        the map) and, while open, the panel of one-tap toggles."""
+        g = self.layer_panel_geometry()
+        if g is None or self._pointer is not None:
+            return
+        fs, _btn_h, pad = self._ui_metrics()
+        f = QFont(self.font_family)
+        f.setPixelSize(fs)
+        f.setBold(True)
+        p.save()
+        p.setFont(f)
+        if g["panel"] is not None:
+            self._panel(p, g["panel"])
+            # The panel swallows taps between its keys.
+            self._ui_targets.append((QRectF(g["panel"]), lambda: None))
+            for layer, rect in g["toggles"]:
+                self._paint_toggle(p, rect, layer, pad)
+                self._ui_targets.append(
+                    (QRectF(rect), lambda lid=layer.id: self.set_layer(lid)))
+        key = g["key"]
+        opened = g["panel"] is not None
+        p.setPen(QPen(QColor(200, 200, 200) if opened
+                      else QColor(150, 150, 150), 1))
+        p.setBrush(QBrush(QColor(70, 70, 80) if opened
+                          else QColor(45, 45, 52)))
+        p.drawRoundedRect(key, 4.0, 4.0)
+        p.setPen(QPen(QColor(255, 255, 255)))
+        p.drawText(key, Qt.AlignmentFlag.AlignCenter, "LAYERS")
+        self._ui_targets.append((QRectF(key), self.toggle_layer_panel))
+        p.restore()
+
+    def _paint_toggle(self, p, rect, layer, pad):
+        """One toggle: filled when on, dimmed with a DCLTR tag when on but
+        the level hides it, an outline when off."""
+        hidden = self.layer_hidden_by_declutter(layer)
+        if layer.enabled:
+            fill = self._TOGGLE_HIDDEN if hidden else self._TOGGLE_ON
+            p.setPen(QPen(fill.lighter(140), 1))
+            p.setBrush(QBrush(fill))
+            text = QColor(170, 170, 170) if hidden else QColor(255, 255, 255)
+        else:
+            p.setPen(QPen(self._TOGGLE_OFF_LINE, 1))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            text = QColor(150, 150, 150)
+        p.drawRoundedRect(rect, 4.0, 4.0)
+        p.setPen(QPen(text))
+        inner = rect.adjusted(2 * pad, 0, -2 * pad, 0)
+        p.drawText(inner, Qt.AlignmentFlag.AlignLeft
+                   | Qt.AlignmentFlag.AlignVCenter, layer.label.upper())
+        if hidden:
+            p.drawText(inner, Qt.AlignmentFlag.AlignRight
+                       | Qt.AlignmentFlag.AlignVCenter, "DCLTR")
 
     # --- FP10 pointer / banner / chooser painting ---------------------------
     _TYPE_LABEL = {"airport": "APT", "vor": "VOR", "ndb": "NDB", "fix": "FIX",

@@ -384,3 +384,73 @@ def test_weather_and_nexrad_share_one_connection(gateway):
     assert c.request_nexrad(37, -122.5, 38.5, -120).ok
     assert c.request("KSBA").ok
     assert g.connections == 1
+
+
+# --- @xstations (WXD5's station list, read by WXD6's map marks) -----------
+STATIONS_GZ = os.path.join(os.path.dirname(__file__), "instruments", "weather",
+                           "data", "stations_reply_tg30.json.gz")
+
+
+def _stations_reply():
+    with gzip.open(STATIONS_GZ, "rt") as f:
+        return json.load(f)
+
+
+def test_stations_is_sent_bare_and_the_real_reply_is_parsed(gateway):
+    """The command takes no argument: it goes out as ``@xstations`` with no
+    separator (``@xstations;`` would be refused as an argument, !003). The
+    tg30 reply comes back whole, all 552 stations."""
+    reply = _stations_reply()
+    body = json.dumps(reply, separators=(",", ":"))
+    g = gateway(lambda line: ("@xstations;%s\n" % body).encode())
+    r = _client(g, timeout=5.0).request_stations()
+    assert g.lines == ["@xstations"]
+    assert r.status == wc.OK and r.station == ""
+    assert r.reply == reply and len(r.reply["stations"]) == 552
+
+
+@pytest.mark.parametrize("answer,status", [
+    ("@xstations!005\n", wc.NO_STORE),
+    ("@xstations!003\n", wc.BAD_STATION),
+    ("@xstations!001\n", wc.UNKNOWN_COMMAND),
+    ("@xstations!001", wc.UNKNOWN_COMMAND),   # an older gateway, no line end
+])
+def test_stations_errors(gateway, answer, status):
+    g = gateway(lambda line: answer.encode())
+    r = _client(g, timeout=3.0).request_stations()
+    assert r.status == status
+
+
+def test_stations_skips_lines_for_other_commands(gateway):
+    """A line for another command, or one that only starts with the same
+    letters, is never read as the station list."""
+    def answer(line):
+        return (b'@xstationsX;{"stations":[0]}\n'
+                b'@xweather;KSBA;{"products":[]}\n'
+                b'@xstations;{"stations":[]}\n')
+
+    r = _client(gateway(answer)).request_stations()
+    assert r.ok and r.reply == {"stations": []}
+
+
+def test_stations_shares_the_connection(gateway):
+    def answer(line):
+        if line == "@xstations":
+            return b'@xstations;{"stations":[]}\n'
+        return (line + ';{"blocks":[]}\n').encode()
+
+    g = gateway(answer)
+    c = _client(g)
+    assert c.request_stations().ok
+    assert c.request_nexrad(37, -122.5, 38.5, -120).ok
+    assert c.request_stations().ok
+    assert g.connections == 1
+
+
+def test_module_request_stations_uses_the_shared_client(gateway):
+    g = gateway(lambda line: b'@xstations;{"stations":[]}\n')
+    wc.configure("127.0.0.1", g.port, 1.0)
+    try:
+        assert wc.request_stations().ok
+    finally:
+        wc.reset()
