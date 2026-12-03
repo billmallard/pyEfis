@@ -66,3 +66,73 @@ def test_course_old_repaints(fix, qtbot):
     w.update.reset_mock()
     w.setCourseOld(False)
     w.update.assert_called()
+
+
+def _no_headbug():
+    with pytest.raises(Exception):
+        fixmod.db.get_item("HEADBUG")
+
+
+def _paint_bug_and_hdg(w, monkeypatch):
+    """One paintEvent: how many heading bugs drew, and the HDG readout text."""
+    seen = {"bugs": 0, "hdg": None}
+    real_bug = w._hdg_bug_polygon
+    real_panel = w._draw_readout_panel
+
+    def spy_bug():
+        seen["bugs"] += 1
+        return real_bug()
+
+    def spy_panel(c, x, y, pw, ph, orientation, segments):
+        for seg in segments:
+            if seg[0] == "HDG":
+                seen["hdg"] = seg[1]
+        return real_panel(c, x, y, pw, ph, orientation, segments)
+
+    monkeypatch.setattr(w, "_hdg_bug_polygon", spy_bug)
+    monkeypatch.setattr(w, "_draw_readout_panel", spy_panel)
+    w.paintEvent(QPaintEvent(w.rect()))
+    monkeypatch.undo()
+    return seen
+
+
+def _mk_bug_hsi(qtbot):
+    fixmod.db.set_value("HEAD", 120.0)
+    _valid("HEAD")
+    w = hsi.HSI(cdi_enabled=False, gsi_enabled=False)
+    qtbot.addWidget(w)
+    w.heading_bug_enabled = True
+    w.readout_layout = "top_panel"
+    w.resize(300, 300)
+    w.show()
+    qtbot.waitExposed(w)
+    w._HeadOld = w._HeadBad = w._HeadFail = False
+    w.setHeading(120.0)
+    return w
+
+
+def test_absent_headbug_draws_no_bug_and_dashes_readout(fix, qtbot,
+                                                         monkeypatch):
+    """No HEADBUG key: nothing has been selected, so there is no bug and the
+    HDG readout dashes, as for a failed HEADBUG -- not a live cyan bug at 000
+    and a 000° readout."""
+    _no_headbug()
+    w = _mk_bug_hsi(qtbot)
+    assert w.hdgbugdb is None
+    assert w.hdg_bug_item is not None     # heading_bug_enabled built the item
+    seen = _paint_bug_and_hdg(w, monkeypatch)
+    assert seen["bugs"] == 0
+    assert seen["hdg"] == "---°"
+
+
+def test_present_headbug_still_draws_control(fix, qtbot, monkeypatch):
+    """Control: with the key defined and valid, the same widget draws the bug
+    and reads it, so the absence above is the missing key's doing."""
+    fixmod.db.define_item("HEADBUG", "HEADBUG", "float", 0.0, 360.0, "deg",
+                          0, "")
+    fixmod.db.set_value("HEADBUG", 130.0)
+    _valid("HEADBUG")
+    w = _mk_bug_hsi(qtbot)
+    seen = _paint_bug_and_hdg(w, monkeypatch)
+    assert seen["bugs"] == 1
+    assert seen["hdg"] == "130°"
