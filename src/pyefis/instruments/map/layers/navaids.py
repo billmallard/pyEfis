@@ -255,7 +255,7 @@ class FixesLayer(_DbLayer):
     label = "Waypoints"
     z = 38
     default_on = False
-    declutter_level = 2         # DCLTR1: dense nav detail
+    declutter_level = 3         # DCLTR3: after the airways, its own step
     _MAX_RANGE = 20.0           # range-gated: fixes are dense
     _MAX_OPTION = "fixes_max_nm"
 
@@ -309,7 +309,7 @@ class AirwaysLayer(_DbLayer):
     label = "Airways"
     z = 25
     default_on = False
-    declutter_level = 3         # DCLTR3: after the fixes, its own step
+    declutter_level = 2         # DCLTR3: the first nav layer to go
     _MAX_RANGE = 160.0
     _MAX_OPTION = "airways_max_nm"
     #: airway idents label the segments at/below this range (NM); default

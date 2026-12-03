@@ -5,7 +5,7 @@ bg_color: "#101418"
 fg_color: "#00ffff"
 # One step through the moving map's declutter levels, 0 -> 1 -> 2 -> 3 -> 4 -> 0
 # (DCLTR3, CAP-217). MAPDCLTR is the level: 1 hides roads and rivers, 2 also
-# fixes, 3 also airways, 4 also navaids and airports; the route, traffic and
+# airways, 3 also fixes, 4 also navaids and airports; the route, traffic and
 # terrain always stay. A map follows it only if its declutter_key names
 # MAPDCLTR, and its status chip then shows DCLTR -n. The span 5 is explicit:
 # MAPDCLTR runs 0 to 4, and the default span (max - min) would skip level 4.

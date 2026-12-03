@@ -37,8 +37,8 @@ W, H = 320, 240
 HIDDEN = {
     0: set(),
     1: {"roads", "rivers"},
-    2: {"roads", "rivers", "fixes"},
-    3: {"roads", "rivers", "fixes", "airways"},
+    2: {"roads", "rivers", "airways"},
+    3: {"roads", "rivers", "airways", "fixes"},
     4: {"roads", "rivers", "fixes", "airways", "navaids", "airports"},
 }
 ALL_IDS = {"terrain", "rivers", "roads", "nexrad", "range_rings", "airways",
@@ -191,7 +191,9 @@ def test_a_hidden_layer_is_not_waited_on_for_settle(stub_map):
 def test_nd_option_list_follows_what_is_drawn(stub_map):
     m, _painted = stub_map
     assert {"airports", "fixes", "navaids"} <= map_nd.enabled_layers(m)
-    m.declutter = 2
+    m.declutter = 2                         # airways go first
+    assert {"airports", "fixes", "navaids"} <= map_nd.enabled_layers(m)
+    m.declutter = 3
     assert "fixes" not in map_nd.enabled_layers(m)
     assert {"airports", "navaids"} <= map_nd.enabled_layers(m)
     m.declutter = 4

@@ -192,7 +192,7 @@ used, with defaults and the bench panel's value where it differs:
 | Orientation control key (`orientation_key`) | | | A FIX key: 0 track up, 1 north up. |
 | ND mode (`nd_mode`) | `off` | | `expanded` draws the [ND EXPANDED MAP](#nd-mode-expanded-map); `ctr` draws [CTR MAP](#ctr-map). |
 | ND mode control key (`nd_mode_key`) | | | A FIX key: 0 off, 1 expanded, 2 ctr. |
-| Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also fixes, 3 also airways, 4 also navaids and airports. The route, traffic, terrain and radar always stay. |
+| Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also airways, 3 also fixes, 4 also navaids and airports. The route, traffic, terrain and radar always stay. |
 | Declutter control key (`declutter_key`) | | | A FIX key: the level, 0 to 4, normally `MAPDCLTR`. The DCLTR button (`buttons/map-declutter.yaml`) and the Tessera map page's DECLUTTER key step it 0, 1, 2, 3, 4, 0. |
 | Declutter table override (`declutter_levels`) | | | Moves a layer in that table, e.g. `airports:2`. |
 | Touch gestures (`touch_gestures`) | on | | Off ignores every touch and the wheel. |

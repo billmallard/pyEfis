@@ -426,15 +426,15 @@ full requirement set, WX-RADAR-001 to -013, is in [`weather_radar_spec.md`](weat
 Four levels below the configured map (1 to 4) thin the picture without
 touching any layer's own switch or range gates. Each layer class declares
 `declutter_level`, the lowest level that hides it (0 = never hidden); the
-table is cumulative. Fixes and airways are separate steps (DCLTR3, Bill
-2026-12-03): an IFR pilot can drop the fix clutter and keep the airways.
+table is cumulative. Airways and fixes are separate steps, airways first
+(DCLTR3, Bill 2026-12-03).
 
 | Level | Hides | Layers |
 |---|---|---|
 | 0 | nothing: the map as configured | -- |
 | 1 | land data | `roads`, `rivers` |
-| 2 | + fixes | `fixes` |
-| 3 | + airways | `airways` |
+| 2 | + airways | `airways` |
+| 3 | + fixes | `fixes` |
 | 4 | + everything but the route and threats | `navaids`, `airports` |
 | never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
 
