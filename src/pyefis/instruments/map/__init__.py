@@ -8,8 +8,9 @@ import math
 import time
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import (QBrush, QColor, QFont, QPainter, QPainterPath,
-                         QPen, QPolygonF)
+from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter,
+                         QPainterPath, QPainterPathStroker, QPen,
+                         QPolygonF)
 from PyQt6.QtWidgets import QPinchGesture, QWidget
 
 import pyavtools.fix as fix
@@ -23,6 +24,8 @@ from pyefis.flightplan import refusal as fp_refusal
 from pyefis.flightplan import model as fp_model
 from pyefis.flightplan.waypoints import Waypoint
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
+from pyefis.instruments import edit_focus
+from pyefis.instruments.ai import terrain_shading
 from pyefis.instruments.map import layers as map_layers
 from pyefis.instruments.map import nd as map_nd
 from pyefis.instruments.map.perf import MapPerfStats
@@ -45,6 +48,29 @@ _SETTLE_MS = 150
 HIT_TOL_PX = 12.0
 #: ident and type of a bare map point sent direct-to or inserted (guide 3-46).
 MAPWPT_ID = "MAPWPT"
+
+# ADF3 (CAP-216): the map's TUNE ADF writes the tapped NDB's frequency to the
+# ADF key of roadmap 9.1's ADF block (kHz, 190.0-1799.5, 0.5 kHz steps).
+ADF_FREQ_KEY = "ADF1FREQ"
+ADF_KHZ_MIN = 190.0
+ADF_KHZ_MAX = 1799.5
+ADF_KHZ_STEP = 0.5
+
+
+def adf_khz(freq):
+    """A navaid's frequency (the pack's text, e.g. ``"209"``) as an ADF
+    tuning in kHz, or None when it is missing, not a number, outside
+    190.0-1799.5 kHz, or not on a 0.5 kHz step. Nothing is rounded: a
+    frequency the ADF cannot tune exactly is not offered."""
+    try:
+        khz = float(str(freq).strip())
+    except (TypeError, ValueError):
+        return None
+    if not (ADF_KHZ_MIN <= khz <= ADF_KHZ_MAX):
+        return None
+    if abs(khz / ADF_KHZ_STEP - round(khz / ADF_KHZ_STEP)) > 1e-6:
+        return None
+    return khz
 #: stacked-object chooser shows at most this many rows.
 _CHOOSER_MAX = 6
 #: how long a banner result ("DIRECT TO RZS", a rejection) stays on screen.
@@ -159,6 +185,18 @@ class MapTransform:
         return QPointF(self.cx + de * self._px_per_m,
                        self.cy - dn * self._px_per_m)
 
+    def to_screen_xy(self, lat, lon):
+        """:meth:`to_screen` over numpy arrays: ``(x, y)`` arrays, the same
+        arithmetic in the same order, so each point lands on the same float
+        as the scalar call (MAPPAINT1: one projection per layer per frame,
+        not one Python call per feature)."""
+        de = (lon - self.lon0) * M_PER_DEG_LAT * self._coslat
+        dn = (lat - self.lat0) * M_PER_DEG_LAT
+        if self.rot:
+            c, s = math.cos(self.rot), math.sin(self.rot)
+            de, dn = de * c - dn * s, de * s + dn * c
+        return self.cx + de * self._px_per_m, self.cy - dn * self._px_per_m
+
     def to_world(self, x, y):
         """Inverse of :meth:`to_screen`: screen px -> ``(lat, lon)`` (FP10
         map pointer)."""
@@ -220,6 +258,14 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.layer_terrain = True
         self.tile_path = ""                    # GLO-30/SRTM HGT tree
         self.terrain_mode = "relief"           # or "caution"
+        # Caution mode paints the SVS hazard bands over the relief
+        # (SVSSHADE2): the same thresholds, palette and airport collapse,
+        # defaults from pyefis.instruments.ai.terrain_shading.
+        self.terrain_palette = terrain_shading.DEFAULT_PALETTE
+        self.clearance_green_ft = terrain_shading.CLEARANCE_GREEN_FT
+        self.clearance_yellow_ft = terrain_shading.CLEARANCE_YELLOW_FT
+        self.airport_proximity_nm = terrain_shading.AIRPORT_PROXIMITY_NM
+        self.airport_gate_agl_ft = terrain_shading.AIRPORT_GATE_AGL_FT
         self.water_db_path = ""                # water.sqlite (#91)
         self.water_max_vertices = 512          # per-polygon raster cap
         # MP5 (#98): numpy even-odd scanline fill is the default; "qt"
@@ -249,7 +295,25 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.layer_airways = False
         self.navaid_db_path = ""               # navaids.sqlite (Phase D)
         self.layer_flight_plan = True          # route/active-leg/direct-to (FP6)
+        # Range gates (DCLTR5, CAP-217): each layer reads its own in
+        # configure(); the defaults are the constants they replaced.
+        self.airports_ident_max_nm = 40.0
+        self.airports_max_nm = 80.0
+        self.navaids_max_nm = 160.0
+        self.navaids_freq_max_nm = 40.0
+        self.fixes_max_nm = 20.0
+        self.airways_max_nm = 160.0
+        self.airways_label_max_nm = 80.0
+        self.flight_plan_ident_max_nm = 80.0
+        self.flight_plan_max_nm = 160.0
+        self.roads_max_nm = 80.0
+        self.rivers_max_nm = 60.0
         self.layer_traffic = True              # ADS-B TFC block (P3b, #53)
+        # FIS-B NEXRAD radar (WXD4, #656): off unless a screen turns it on;
+        # nexrad_control puts the pilot's RADAR toggle on the map.
+        self.layer_nexrad = False
+        self.nexrad_control = False
+        self.nexrad_refresh_s = 15.0
         # Control-binding keys (control_bindings.md): when an <x>_key option
         # names a FIX key, a control (button/knob) drives that setting at
         # runtime. Empty = the setting stays a static config option.
@@ -260,10 +324,25 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.nd_mode = "off"
         self.nd_mode_key = ""
         self._nd_read = map_nd.Reader()
+        # Declutter (DCLTR1, CAP-217): 0 = the map as configured, 1-3 hide
+        # each layer whose declutter_level is at or below it. Bound to a FIX
+        # key by declutter_key, the nd_mode_key precedent. declutter_levels
+        # ("roads:2,fixes:1" or a YAML mapping) moves a layer in the table.
+        self._declutter = 0
+        self.declutter_key = ""
+        self._declutter_levels = ""            # the option, as set
+        self._declutter_table = {}             # parsed: layer id -> level
         # One-finger zoom rail (#205): a vertical detent control under the
         # status chip. Off by default so existing screens are unchanged.
         self.zoom_rail = False
         self.zoom_rail_side = "left"           # or "right"
+        # The knob (TESS2, AER-6622): the ``focus`` action for the range key
+        # gives the map the knob; a touch on the map still pans, so the map
+        # is never focused by touch. touch_edit enrols it with the screen's
+        # EncoderController (and so with the focus action).
+        self.touch_edit = True
+        self._knob_focus = False
+        self._range_text_rect = None           # the chip's "10 NM", as drawn
         self._layers = []
         self._layers_built = False
 
@@ -329,8 +408,18 @@ class MovingMap(LiveBindingMixin, QWidget):
         # the map then turns by TRACKM, as it did before.
         self._track = 0.0
         self._track_true = None
+        # _alt_ft is TALT, the GPS/EKF MSL height, never ALT: caution mode
+        # measures terrain clearance from it, and ALT is indicated altitude,
+        # so 1 inHg of baro error moves every band about 900 ft (MAPALT1,
+        # the SVSALT1 ruling). A TALT that is missing, old, bad or failed
+        # makes caution mode unavailable: plain relief, annunciated.
         self._alt_ft = 0.0
+        # Per-key quality of LAT, LONG, TRACKM, TALT and TRACK. _stale(key) is
+        # any of the three (INS5, AER-6588); a key the gateway does not define
+        # reads stale through _old, except TRACK, which is optional.
         self._old = {}
+        self._bad = {}
+        self._fail = {}
 
         # --- map pointer + banner (FP10, billmallard/pyEfis#186) -------------
         # _pointer is None, or {"lat", "lon", "objects": [Waypoint],
@@ -362,6 +451,19 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._gesture_frame_rate = 30.0
         self._frame_dirty = False
         self._frame_last_pose = None
+        self._frame_last_overlay = None
+        # MAPPAINT1: the layers are drawn into _layer_img and blitted; a
+        # repaint that changes only what is drawn over them (the ND overlay,
+        # the TRK box) reuses that image. _layer_gen counts every repaint
+        # request that may change what a layer draws -- each update() call
+        # (layer workers publishing, toggles, gestures, flag changes) -- and
+        # is part of the image's key, so only the frame clock's overlay-only
+        # request can reuse it.
+        self._layer_gen = 0
+        self._layer_img = None
+        self._layer_x = None
+        self._layer_own = None
+        self._layer_key = None
         self._frame_timer = QTimer(self)
         self._frame_timer.timeout.connect(self._frame_tick)
         self._frame_timer.start(int(round(1000.0 / self._frame_rate)))
@@ -378,26 +480,54 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._perf_settle_pending = False
 
         for key, attr in (("LAT", "_lat"), ("LONG", "_lon"),
-                          ("TRACKM", "_track"), ("ALT", "_alt_ft")):
+                          ("TRACKM", "_track"), ("TALT", "_alt_ft"),
+                          ("TRACK", "_track_true")):
             try:
                 item = fix.db.get_item(key)
                 item.valueChanged[float].connect(
                     lambda v, a=attr: setattr(self, a, v))
-                item.oldChanged[bool].connect(
-                    lambda o, k=key: (self._old.__setitem__(k, o),
-                                      self.update()))
+                for flag, table in (("old", self._old), ("bad", self._bad),
+                                    ("fail", self._fail)):
+                    getattr(item, flag + "Changed")[bool].connect(
+                        lambda s, k=key, t=table: (t.__setitem__(k, s),
+                                                   self.update()))
+                    table[key] = getattr(item, flag)
                 setattr(self, attr, item.value)
-                self._old[key] = item.old
             except KeyError:
-                # Graceful missing-key pattern: run with what exists.
-                self._old[key] = True
-        try:
-            item = fix.db.get_item("TRACK")
-            item.valueChanged[float].connect(
-                lambda v: setattr(self, "_track_true", v))
-            self._track_true = item.value
-        except KeyError:
-            pass
+                # Graceful missing-key pattern: run with what exists. A
+                # gateway without TRACK turns the map by TRACKM instead.
+                if key != "TRACK":
+                    self._old[key] = True
+
+    def _stale(self, key):
+        """True when *key* is old, bad or failed, or the gateway lacks it:
+        the map's fail/old/bad rule, one predicate (INS5, AER-6588)."""
+        return (self._old.get(key, True) or self._bad.get(key, False)
+                or self._fail.get(key, False))
+
+    def _track_stale(self):
+        """The ground track is not current: TRACKM, or TRACK when the
+        gateway has it (the map turns by TRACK, see view_track)."""
+        return self._stale("TRACKM") or (
+            self._track_true is not None and self._stale("TRACK"))
+
+    def terrain_caution_wanted(self):
+        """Caution mode is configured and would be drawn: the terrain layer
+        is on, in ``caution`` mode, and not the nav_only style (which
+        draws no relief at all)."""
+        if (str(self.terrain_mode) != "caution"
+                or map_layers.map_style(self) == "nav_only"):
+            return False
+        for layer in self._layers:
+            if layer.id == "terrain":
+                return bool(layer.enabled)
+        return self.layer_enabled("terrain")
+
+    def terrain_caution_available(self):
+        """TALT is defined, current, not bad and not failed (MAPALT1).
+        Without it caution mode is unavailable: the terrain layer paints
+        plain relief and the status chip says TERR UNAVAIL."""
+        return not self._stale("TALT")
 
     # --- frame clock (#89) --------------------------------------------------
     @property
@@ -433,12 +563,12 @@ class MovingMap(LiveBindingMixin, QWidget):
     def range_nm(self, nm):
         """The single range-write path: zoom_by, range_up/range_down and the
         future zoom rail (#205) all set range through this setter, which
-        also pushes the nearest ladder index to range_key (MAPRANGE) when
-        one is bound -- so a button/knob pressed after a free pinch always
-        steps from the range actually on screen instead of a stale
-        pre-gesture index. range_nm itself stays exactly what the caller
-        set (Bill, AER-1216 2026-09-15: a pinch must feel continuous, so a
-        bound range_key must not write itself back onto range_nm -- see
+        also publishes the range in NM to range_key (MAPRANGE) when one is
+        bound (MAPNM1, AER-6954), a free value after a pinch, wheel or knob
+        zoom included -- so the panel shows the range on screen. range_nm
+        itself stays exactly what the caller set (Bill, AER-1216
+        2026-09-15: a pinch must feel continuous, so a bound range_key must
+        not write itself back onto range_nm -- see
         LiveBindingMixin._live_writeback)."""
         try:
             self._range_nm = float(nm)
@@ -447,10 +577,19 @@ class MovingMap(LiveBindingMixin, QWidget):
         b, item = self._live_bind_and_item("range_nm")
         if item is None:
             return
-        idx = self._current_index(b)
-        if idx is None:
+        self._live_writeback("range_nm", item, self._range_nm)
+
+    def _apply_range_key(self, nm):
+        """A range_key write (MAPNM1, AER-6954): MAPRANGE is the range in NM,
+        and a write from outside -- a kiosk reset, another map on the key --
+        lands on this map's nearest rung. A value equal to the range on
+        screen is this map's own publish coming back, and is left alone, so
+        a free zoom is not snapped. Runs on the FIX thread: a plain
+        attribute only, which the frame timer polls."""
+        if abs(nm - self._range_nm) <= 1e-6 * max(1.0, abs(nm)):
             return
-        self._live_writeback("range_nm", item, idx)
+        lad = self._ladder()
+        self._range_nm = min(lad, key=lambda v: abs(v - nm))
 
     def _set_gesture_active(self, active):
         """(De)activate the gesture phase and switch the frame clock
@@ -533,6 +672,13 @@ class MovingMap(LiveBindingMixin, QWidget):
         map at the caller's rate."""
         self._frame_dirty = True
 
+    def update(self, *args):
+        """QWidget.update(), and the layer image is redrawn on the next
+        paint. Every caller but the frame clock's overlay-only repaint comes
+        through here (MAPPAINT1)."""
+        self._layer_gen += 1
+        super().update(*args)
+
     def _frame_tick(self):
         """Repaint at most at the clock rate, and only when the pose
         changed enough to move pixels: position by ~half a screen px,
@@ -540,31 +686,53 @@ class MovingMap(LiveBindingMixin, QWidget):
         or a gesture call (zoom_by/pan_by/rotate_by, MP3) or a layer
         (request_frame) marked a frame dirty. Explicit UI actions (range,
         orientation, layer toggles)
-        and async layer completions still call update() directly."""
+        and async layer completions still call update() directly.
+
+        What only the overlay draws -- the ND data blocks and scales
+        (``nd.signature``) and the magnetic track in the TRK box -- repaints
+        without redrawing the layers (MAPPAINT1): see _paint_layers."""
         if not self.isVisible():
             return
-        m_per_px = (float(self.range_nm) * NM_M) / max(1.0, self.height() / 2.0)
+        pose = self._clock_pose()
+        overlay = (round(self._track * 4.0),
+                   map_nd.signature(self, self._nd_read)
+                   if self.nd_active() else None)
+        if pose != self._frame_last_pose or self._frame_dirty:
+            self._frame_last_pose = pose
+            self._frame_last_overlay = overlay
+            self._frame_dirty = False
+            self.update()
+        elif overlay != self._frame_last_overlay:
+            self._frame_last_overlay = overlay
+            # Not self.update(): the layer image stays valid.
+            QWidget.update(self)
+
+    def _clock_pose(self):
+        """The view, quantized to what moves pixels: position to half a
+        screen px, track to 0.25 deg, altitude to 100 ft. The frame clock
+        repaints the layers when it changes; between changes they stay
+        where they were drawn."""
+        # Metres per screen px as the transform draws them: range_nm spans
+        # range_px (the compass radius in ND mode, about 280 px on a
+        # 650x1000 portrait panel), not half the height, which made the
+        # clock repaint for every 0.28 px of motion there (MAPPAINT1).
+        m_per_px = (float(self.range_nm) * NM_M) / max(
+            1.0, self._range_px(self.height()))
         q = max(1e-7, (0.5 * m_per_px) / M_PER_DEG_LAT)  # deg per half-px
-        pose = (round(self._lat / q), round(self._lon / q),
-                round(self._track * 4.0), round(self.view_track() * 4.0),
+        return (round(self._lat / q), round(self._lon / q),
+                round(self.view_track() * 4.0),
                 round(self._alt_ft / 100.0),
                 self.view_orientation(), float(self.range_nm),
                 round(self._pan_e), round(self._pan_n),
                 round(self._rot_offset * 4.0),
-                map_nd.normalize_mode(self.nd_mode),
-                map_nd.signature(self, self._nd_read)
-                if self.nd_active() else None)
-        if pose == self._frame_last_pose and not self._frame_dirty:
-            return
-        self._frame_last_pose = pose
-        self._frame_dirty = False
-        self.update()
+                map_nd.normalize_mode(self.nd_mode), self._declutter)
 
     # --- layer plumbing ---------------------------------------------------
     def _build_layers(self):
         from pyefis.instruments.map.layers import airports  # noqa: F401
         from pyefis.instruments.map.layers import flight_plan  # noqa: F401
         from pyefis.instruments.map.layers import navaids  # noqa: F401
+        from pyefis.instruments.map.layers import nexrad  # noqa: F401
         from pyefis.instruments.map.layers import rivers  # noqa: F401
         from pyefis.instruments.map.layers import roads  # noqa: F401
         from pyefis.instruments.map.layers import terrain  # noqa: F401
@@ -597,6 +765,88 @@ class MovingMap(LiveBindingMixin, QWidget):
                 return True
         return False
 
+    # --- declutter (DCLTR1, CAP-217) ---------------------------------------
+    #: Levels 0 (the map as configured) to DECLUTTER_MAX.
+    DECLUTTER_MAX = 3
+
+    @staticmethod
+    def _clamp_declutter(level):
+        """*level* as an int in 0..DECLUTTER_MAX, or None if not a number."""
+        try:
+            level = int(round(float(level)))
+        except (TypeError, ValueError):
+            return None
+        return max(0, min(MovingMap.DECLUTTER_MAX, level))
+
+    @property
+    def declutter(self):
+        return self._declutter
+
+    @declutter.setter
+    def declutter(self, level):
+        """The declutter level, clamped to 0-3; a non-number is ignored. A
+        plain attribute: the frame clock's pose carries it, so the layers
+        repaint on the next tick. Publishes the level to a bound
+        declutter_key, as range_nm does to range_key."""
+        level = self._clamp_declutter(level)
+        if level is None:
+            return
+        self._declutter = level
+        _b, item = self._live_bind_and_item("declutter")
+        if item is not None:
+            self._live_writeback("declutter", item, level)
+
+    def _apply_declutter_key(self, level):
+        """A declutter_key write. Runs on the FIX thread: a plain attribute
+        only, which the frame clock polls (live_binding.py)."""
+        level = self._clamp_declutter(level)
+        if level is not None:
+            self._declutter = level
+
+    @property
+    def declutter_levels(self):
+        return self._declutter_levels
+
+    @declutter_levels.setter
+    def declutter_levels(self, spec):
+        """Screen override of the level table: a mapping or a comma list of
+        ``layer_id:level``. A malformed entry is skipped, the rest kept; a
+        level is clamped to 0-3."""
+        items = spec.items() if isinstance(spec, dict) else (
+            part.split(":", 1) for part in str(spec or "").split(",")
+            if ":" in part)
+        out = {}
+        for lid, level in items:
+            level = self._clamp_declutter(level)
+            if level is not None and str(lid).strip():
+                out[str(lid).strip()] = level
+        self._declutter_levels = spec
+        self._declutter_table = out
+
+    def layer_declutter_level(self, layer):
+        """The level that hides *layer* (0 = never): its class default, or
+        the screen's declutter_levels entry. An essential layer stays at 0
+        whatever the override says (MAP-DCL-001)."""
+        if layer.declutter_essential:
+            return 0
+        return self._declutter_table.get(layer.id, layer.declutter_level)
+
+    def layer_visible(self, layer):
+        """The layer is drawn, settled and tappable: the pilot has it on AND
+        the declutter level does not hide it. Declutter only ever removes a
+        layer; it never changes ``layer.enabled`` (MAP-DCL-002)."""
+        if not layer.enabled:
+            return False
+        hide_at = self.layer_declutter_level(layer)
+        return hide_at == 0 or self._declutter < hide_at
+
+    def declutter_step(self, n=1):
+        """HMI hook: step the declutter level by *n*, wrapping 0-3 (a later
+        DCLTR button cycles ALL, -1, -2, -3, ALL)."""
+        span = self.DECLUTTER_MAX + 1
+        self.declutter = (self._declutter + int(n)) % span
+        self.update()
+
     # --- HMI hooks (bound to buttons/encoder in screen YAML later) --------
     def _ladder(self):
         try:
@@ -616,22 +866,102 @@ class MovingMap(LiveBindingMixin, QWidget):
                               if v < self.range_nm), lad[0])
         self.update()
 
+    def edit_step_key(self, key, steps):
+        """The ``step value`` action (EncoderController.step_key): RANGE - and
+        + step one rung of this map's own ladder a step, stopping at its
+        ends, for the range key (``range_key``, else MAPRANGE). The rung
+        belongs to the map, so a fixed delta on MAPRANGE cannot do it
+        (MAPNM1, AER-6954)."""
+        if key != (self.range_key or "MAPRANGE"):
+            return False
+        for _ in range(abs(int(steps))):
+            if steps > 0:
+                self.range_up()
+            else:
+                self.range_down()
+        return True
+
+    # --- the knob (TESS2, AER-6622) ----------------------------------------
+    #: One inner-knob detent zooms by this factor, a mouse-wheel notch's.
+    KNOB_ZOOM_STEP = 1.25
+
+    def edit_focus_key(self, key):
+        """The ``focus`` action (EncoderController.focus_key): take the knob
+        for the range key (``range_key``, else MAPRANGE), as a touch on a
+        value would."""
+        if not self.touch_edit or key != (self.range_key or "MAPRANGE"):
+            return False
+        ctl = self._encoder_controller()
+        return bool(ctl is not None and ctl.touch_focus(self))
+
+    def _encoder_controller(self):
+        w = self.parent()
+        while w is not None:
+            ctl = getattr(w, "encoder_controller", None)
+            if ctl is not None:
+                return ctl
+            w = w.parent()
+        return None
+
+    def enc_highlight(self, onoff):
+        self._knob_focus = bool(onoff)
+        self._frame_dirty = True
+        self.update()
+
+    def enc_select(self):
+        self.enc_highlight(True)
+        return True
+
+    def enc_changed(self, steps):
+        """Inner knob: a smooth zoom, KNOB_ZOOM_STEP a detent. Clockwise
+        (positive) widens the range, as RANGE + does."""
+        self._settle_timer.start(_SETTLE_MS)
+        self.zoom_by(self.KNOB_ZOOM_STEP ** -float(steps))
+        return True
+
+    def enc_outer_changed(self, steps):
+        """Outer ring: one rung of the ladder a detent."""
+        for _ in range(abs(int(steps))):
+            if steps > 0:
+                self.range_up()
+            else:
+                self.range_down()
+        return True
+
+    def enc_clicked(self):
+        """Push: snap to the nearest rung, and keep the knob."""
+        lad = self._ladder()
+        self.range_nm = min(lad, key=lambda v: abs(v - float(self.range_nm)))
+        self.update()
+        return True
+
+    def edit_focus_hit(self, global_pos):
+        """A press on the range text keeps the knob; anywhere else on the map
+        (a pan) or off it releases it."""
+        if self._range_text_rect is None:
+            return False
+        local = self.mapFromGlobal(global_pos.toPoint())
+        return self._range_text_rect.contains(QPointF(local))
+
     def _live_binding_specs(self):
         """Runtime control bindings (control_bindings.md). Each fires only if its
         ``<x>_key`` option names a FIX key; otherwise the setting stays static.
-        range = index over the ladder, orientation = enum index -- both plain
-        attributes the frame timer already polls, so applying them from the
-        (non-GUI) FIX thread is safe.
+        range = NM, snapped to the ladder (MAPNM1), orientation, ND mode and
+        declutter = enum index -- all plain attributes the frame timer already
+        polls, so applying them from the (non-GUI) FIX thread is safe.
 
         Layer bindings (e.g. terrain via set_layer) are DEFERRED: toggling a live
         layer is a Qt call that must run on the GUI thread, which needs marshaling
         the FIX callback across threads. See control_bindings.md / #96."""
         return [
-            LiveBind("range_nm", "index_ladder", "range_key",
-                     ladder_option="range_ladder"),
+            LiveBind("range_nm", "scalar", "range_key",
+                     apply=lambda w, nm: w._apply_range_key(nm)),
             LiveBind("orientation", "enum", "orientation_key",
                      enum=("track_up", "north_up")),
             LiveBind("nd_mode", "enum", "nd_mode_key", enum=map_nd.ND_MODES),
+            LiveBind("declutter", "enum", "declutter_key",
+                     enum=tuple(range(self.DECLUTTER_MAX + 1)),
+                     apply=lambda w, level: w._apply_declutter_key(level)),
         ]
 
     # --- ND mode (G11a, billmallard/pyEfis#134) ------------------------------
@@ -816,7 +1146,7 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     def _rail_set_rung(self, g, i):
         """Jump to rung *i* through the one range-write path (#202), which
-        also publishes the rung index to a bound range_key."""
+        also publishes the range in NM to a bound range_key."""
         target = g["ladder"][i]
         if float(self.range_nm) != target:
             self.range_nm = target
@@ -941,14 +1271,15 @@ class MovingMap(LiveBindingMixin, QWidget):
     def hit_test(self, x, y, tol_px=HIT_TOL_PX):
         """Every painted object within *tol_px* of screen ``(x, y)``, nearest
         first, one entry per ``(ident, type)`` (an airport the flight_plan
-        layer also draws is listed once). Only enabled layers answer, and
-        each answers only for what it paints."""
+        layer also draws is listed once). Only visible layers answer, and
+        each answers only for what it paints. A layer the declutter level
+        hides answers nothing (DCLTR1)."""
         if not self._layers_built:
             return []
         xf = self._transform()
         found = {}
         for layer in self._layers:
-            if not layer.enabled:
+            if not self.layer_visible(layer):
                 continue
             try:
                 hits = layer.hit(xf, x, y, tol_px)
@@ -1060,7 +1391,15 @@ class MovingMap(LiveBindingMixin, QWidget):
     def banner_insert(self):
         """Insert into the plan on the bus at the leg nearest the pointer
         (append when it has no leg yet) and publish -- every flight_plan
-        instrument re-reads it on ``FPLSEQ``."""
+        instrument re-reads it on ``FPLSEQ``.
+
+        The slots are the flight plan only once the engine has loaded them
+        (``FPLLDSEQ`` equal to ``FPLSEQ``, the FPL page's guard). Otherwise
+        they are a refused (or not yet answered) route, and inserting into
+        it would republish that route while the flown one is unchanged, so
+        nothing is published and the pilot is sent to the FPL page, which
+        shows why. A gateway without ``FPLLDSEQ`` keeps the behaviour from
+        before the key."""
         if kiosk.locked():
             return
         wp = self.pointer_waypoint()
@@ -1070,7 +1409,15 @@ class MovingMap(LiveBindingMixin, QWidget):
         if bridge is None:
             self.show_toast("NO FLIGHT PLAN")
             return
+        key = bridge.route_key()
         plan = bridge.read_plan()
+        if key is None or plan is None:
+            self.show_toast("NO FLIGHT PLAN")
+            return
+        seq, loaded = key[0], key[3]
+        if loaded is not None and loaded != seq:
+            self.show_toast("ROUTE NOT LOADED: SEE FPL")
+            return
         new = fp_model.Waypoint(id=wp.id, type=wp.type, lat=wp.lat, lon=wp.lon,
                                 name=wp.name or "")
         p = self._pointer
@@ -1108,6 +1455,39 @@ class MovingMap(LiveBindingMixin, QWidget):
         if hmi.actions is not None:
             hmi.actions.flightplanWptInfo.emit(wp)
         self.clear_pointer()
+
+    def pointer_adf_khz(self):
+        """The ADF frequency the banner's TUNE ADF would set: the tapped
+        NDB's frequency in kHz, or None when the target is not an NDB, the
+        bus has no ``ADF1FREQ`` (ADF1), or the frequency is not one an ADF
+        can tune (:func:`adf_khz`)."""
+        wp = self.pointer_waypoint()
+        if wp is None or wp.type != "ndb":
+            return None
+        khz = adf_khz(wp.freq)
+        if khz is None:
+            return None
+        try:
+            fix.db.get_item(ADF_FREQ_KEY)
+        except KeyError:
+            return None
+        return khz
+
+    def banner_tune_adf(self):
+        """Write the tapped NDB's frequency to ``ADF1FREQ`` (ADF3). The
+        receiver tunes from the bus and echoes its own active frequency
+        back (roadmap 9.1's ADF block), so the toast says what was sent."""
+        if kiosk.locked():
+            return
+        wp = self.pointer_waypoint()
+        khz = self.pointer_adf_khz()
+        if khz is None:
+            return
+        item = fix.db.get_item(ADF_FREQ_KEY)
+        item.value = khz
+        item.output_value()
+        self.clear_pointer()
+        self.show_toast("ADF %s %.1f KHZ" % (wp.id, khz))
 
     def _on_tap(self, x, y):
         """A tap (press/release under ``_TAP_PX`` of travel): a banner,
@@ -1366,11 +1746,15 @@ class MovingMap(LiveBindingMixin, QWidget):
         return x
 
     def _status_chip_text(self, stale):
-        """The top-left status chip: range + orientation (+ NO POS)."""
+        """The top-left status chip: range + orientation (+ NO POS, + TERR
+        UNAVAIL while caution mode is configured and TALT is unusable)."""
         mode = "TRK UP" if self.view_orientation() == "track_up" else "NORTH UP"
         chip = "%s NM  %s" % (map_layers.format_range_nm(self.range_nm), mode)
         if stale:
             chip += "  NO POS"
+        if (self.terrain_caution_wanted()
+                and not self.terrain_caution_available()):
+            chip += "  TERR UNAVAIL"
         return chip
 
     def paintEvent(self, event):
@@ -1385,35 +1769,38 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._ui_targets = []
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        x = self._transform()
-        p.fillRect(self.rect(), map_layers.qcolor(x.palette["background"]))
-        for layer in self._layers:
-            if layer.enabled:
-                p.save()
-                layer.paint(p, x)
-                p.restore()
+        x = self._paint_layers(p)
+        # Ownship as the layer image has it: where it is now on a fresh
+        # image, where it was when the image was drawn on a reused one.
+        own = self._layer_own
 
         # Ownship: top-down aircraft arrow at the anchor, up = track
-        # (track_up) or rotated to track (north_up).
-        stale = self._old.get("LAT", True) or self._old.get("LONG", True)
-        col = QColor(Qt.GlobalColor.gray) if stale \
+        # (track_up) or rotated to track (north_up). Grey when the position
+        # or the track it points along is stale, bad or failed.
+        stale = self._stale("LAT") or self._stale("LONG")
+        col = QColor(Qt.GlobalColor.gray) if stale or self._track_stale() \
             else QColor(self.symbol_color)
         if not col.isValid():
             col = QColor(Qt.GlobalColor.yellow)
         s = max(8.0, self.width() * 0.025)
-        osp = x.to_screen(self._lat, self._lon)   # off-centre when panned
+        osp = x.to_screen(*own)                   # off-centre when panned
+        arrow = QPolygonF([
+            QPointF(0, -s), QPointF(s * 0.6, s * 0.8),
+            QPointF(0, s * 0.35), QPointF(-s * 0.6, s * 0.8)])
         p.save()
         p.translate(osp.x(), osp.y())
         p.rotate(self.ownship_screen_deg(x))
+        if self._radar_drawn():
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QBrush(self._OWNSHIP_RADAR_HALO))
+            p.drawPath(self.ownship_halo_ring(arrow, s))
         p.setPen(QPen(QColor(Qt.GlobalColor.black), 1))
         p.setBrush(QBrush(col))
-        p.drawPolygon(QPolygonF([
-            QPointF(0, -s), QPointF(s * 0.6, s * 0.8),
-            QPointF(0, s * 0.35), QPointF(-s * 0.6, s * 0.8)]))
+        p.drawPolygon(arrow)
         p.restore()
 
         if self.nd_active():
-            map_nd.paint(self, p, x, self._nd_read)
+            map_nd.paint(self, p, x, self._nd_read, own=own)
 
         # Status chip: range + orientation (+ NO POS when stale).
         f = QFont(self.font_family)
@@ -1423,8 +1810,22 @@ class MovingMap(LiveBindingMixin, QWidget):
         chip = self._status_chip_text(stale)
         p.drawText(QRectF(6, 4, self.width() - 12, f.pixelSize() + 6),
                    Qt.AlignmentFlag.AlignLeft, chip)
+        # The range text the knob edits, for its focus ring and hit test.
+        fm = QFontMetricsF(f)
+        rng = "%s NM" % map_layers.format_range_nm(self.range_nm)
+        self._range_text_rect = QRectF(
+            6, 4 + (f.pixelSize() + 6 - fm.height()) / 2.0,
+            fm.horizontalAdvance(rng), fm.height())
+        if self._knob_focus:
+            edit_focus.draw_edit_marks(p, self._range_text_rect, True,
+                                       bounds=QRectF(self.rect()))
 
         self._paint_zoom_rail(p)
+
+        # Screen-space parts a layer draws over the map every frame, enabled
+        # or not (the radar legend and its toggle, WXD4).
+        for layer in self._layers:
+            layer.paint_overlay(p, x, self._ui_targets)
 
         # Revert indicator (decision A): while the view is manually offset a
         # small top-RIGHT chip (distinct from the top-left range chip) signals
@@ -1458,7 +1859,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         # --- MP6 perf accounting -------------------------------------------
         self.perf.record_paint_ms((time.perf_counter() - _perf_t0) * 1000.0)
         if self._perf_settle_pending and self._perf_last_gesture_ns is not None:
-            if all(not layer.enabled or layer.is_settled(x)
+            if all(not self.layer_visible(layer) or layer.is_settled(x)
                    for layer in self._layers):
                 self.perf.settle_latency_ms = (
                     (time.perf_counter_ns() - self._perf_last_gesture_ns)
@@ -1468,6 +1869,87 @@ class MovingMap(LiveBindingMixin, QWidget):
             self._paint_perf_overlay(p)
         if self._map_perf_log:
             self.perf.maybe_report()
+
+    def _layer_image_key(self):
+        """When the layer image may be reused: no update() since it was
+        drawn (layer workers publish through update(), so this covers their
+        snapshots), the clock's pose and everything else the transform is
+        built from unchanged."""
+        return (self._layer_gen, self._clock_pose(), self.width(),
+                self.height(), id(map_layers.palette(self)),
+                self.defer_render, self.devicePixelRatioF())
+
+    def _paint_layers(self, p):
+        """The background and every visible layer (layer_visible), drawn into the layer
+        image and blitted; returns the transform the frame is drawn in.
+
+        A repaint the frame clock asks for only for the overlay (an ND
+        readout, the TRK box) blits the image from the last paint instead
+        and returns that paint's transform; paintEvent draws ownship and
+        the ND at the ownship position the image was drawn at
+        (_layer_own), so the frame is the last one with new readouts. The
+        aircraft has moved less than half a px since, the clock's own
+        threshold (MAPPAINT1). The ND's label keep-out is checked against
+        the image's at that position too, since the TRK box width follows
+        the track's digits.
+        The background is opaque, so the image is too, and the blit is a
+        copy."""
+        key = self._layer_image_key()
+        img, x = self._layer_img, self._layer_x
+        if img is not None and key == self._layer_key:
+            keep = map_nd.keep_out(self, x, self._layer_own) \
+                if self.nd_active() else ()
+            if map_layers.rect_key(keep) == map_layers.rect_key(
+                    x.label_keep_out):
+                p.drawImage(QPointF(0.0, 0.0), img)
+                self.perf.layer_reuses += 1
+                return x
+        x = self._transform()
+        dpr = self.devicePixelRatioF()
+        pw = max(1, int(math.ceil(self.width() * dpr)))
+        ph = max(1, int(math.ceil(self.height() * dpr)))
+        if img is None or img.width() != pw or img.height() != ph:
+            img = QImage(pw, ph, QImage.Format.Format_RGB32)
+        img.setDevicePixelRatio(dpr)
+        lp = QPainter(img)
+        lp.setRenderHint(QPainter.RenderHint.Antialiasing)
+        lp.fillRect(self.rect(), map_layers.qcolor(x.palette["background"]))
+        for layer in self._layers:
+            if self.layer_visible(layer):
+                lp.save()
+                layer.paint(lp, x)
+                lp.restore()
+        lp.end()
+        self._layer_img, self._layer_x, self._layer_key = img, x, key
+        self._layer_own = (self._lat, self._lon)
+        self.perf.layer_renders += 1
+        p.drawImage(QPointF(0.0, 0.0), img)
+        return x
+
+    #: Ownship's halo while the radar is on (WXD4a): an opaque dark ring
+    #: OUTSIDE the arrow, so it stands out on every radar colour (a yellow
+    #: ownship on a 30 dBZ yellow cell had only its 1 px outline). A ring,
+    #: never a filled underlay: the arrow's own fill (``symbol_color``, which
+    #: a panel may set translucent) must not take on the halo's tint.
+    _OWNSHIP_RADAR_HALO = QColor(0, 0, 0)
+
+    @staticmethod
+    def ownship_halo_ring(arrow, s):
+        """The halo ring around ownship polygon *arrow* of size *s*: a band
+        ``max(2, 0.15 s)`` px wide outside the outline, with the arrow's own
+        area cut out of it."""
+        body = QPainterPath()
+        body.addPolygon(arrow)
+        body.closeSubpath()
+        stroker = QPainterPathStroker()
+        stroker.setWidth(2.0 * max(2.0, 0.15 * s))
+        stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        return stroker.createStroke(body).united(body).subtracted(body)
+
+    def _radar_drawn(self):
+        """True while the radar layer is enabled (WXD4a's ownship halo)."""
+        return any(layer.id == "nexrad" and layer.enabled
+                   for layer in self._layers)
 
     #: rail ink: an opaque light grey at rest (the status chip's white at
     #: its alpha, over a dark map), full white while a finger is on it.
@@ -1668,6 +2150,9 @@ class MovingMap(LiveBindingMixin, QWidget):
                 ("CREATE WPT", self.banner_create_wpt, True, 1.25),
                 ("INFO", self.banner_info, True, 0.85),
                 ("X", self.clear_pointer, True, 0.6))
+        if self.pointer_adf_khz() is not None:
+            # ADF3: an NDB the ADF can tune offers TUNE ADF.
+            keys = keys[:-2] + (("TUNE ADF", self.banner_tune_adf, True, 1.25),) + keys[-2:]
         if kiosk.locked():
             # DEMO4: a demo kiosk keeps the read-only keys only (brief 6.2).
             keys = tuple(k for k in keys if k[0] in ("INFO", "X"))

@@ -14,13 +14,15 @@ import sqlite3
 import threading
 import time
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
+import numpy as np
+from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QFont, QPen, QPolygonF
 
 from pyefis.flightplan.waypoints import Waypoint
 from pyefis.instruments.map.layers import (STANDARD_PALETTE, MapLayer,
                                            hit_distance, mark_drawn, qcolor,
-                                           range_bucket, register_layer)
+                                           range_bucket, range_gate,
+                                           register_layer)
 
 BLUE = qcolor(STANDARD_PALETTE["navaid"])
 DARKBLUE = qcolor(STANDARD_PALETTE["fix"])
@@ -30,10 +32,13 @@ class _DbLayer(MapLayer):
     """Shared windowed-sqlite snapshot machinery."""
 
     _SNAP_FRAC = 0.25
+    #: DCLTR5: the screen option that overrides ``_MAX_RANGE`` (NM)
+    _MAX_OPTION = None
 
     def __init__(self):
         super(_DbLayer, self).__init__()
         self._path = ""
+        self._max_range = self._MAX_RANGE
         self._snap = None
         self._job = None
         self._worker = None
@@ -42,6 +47,7 @@ class _DbLayer(MapLayer):
     def configure(self, owner):
         self._owner = owner
         self._path = str(getattr(owner, "navaid_db_path", "") or "")
+        self._max_range = range_gate(owner, self._MAX_OPTION, self._MAX_RANGE)
 
     def _key(self, x):
         snap = max(1.0, x.range_nm * self._SNAP_FRAC)
@@ -49,7 +55,7 @@ class _DbLayer(MapLayer):
                 range_bucket(x.range_nm))
 
     def is_settled(self, x):
-        if not self._path or x.range_nm > self._MAX_RANGE:
+        if not self._path or x.range_nm > self._max_range:
             return True
         key = self._key(x)
         with self._lock:
@@ -85,11 +91,21 @@ class _DbLayer(MapLayer):
     def _painted_rows(self, x):
         """FP10 hit-test: the rows the last ``paint()`` drew from, under
         the same range gate -- never a new query."""
-        if not self._path or x.range_nm > self._MAX_RANGE:
+        if not self._path or x.range_nm > self._max_range:
             return []
         with self._lock:
             snap = self._snap
         return snap[1] if snap else []
+
+    def _columns(self, rows, *cols):
+        """Float arrays of the given row columns, built once per snapshot
+        (the rows list is replaced, never mutated, on publish)."""
+        cached = getattr(self, "_cols", None)
+        if cached is None or cached[0] is not rows:
+            arrs = tuple(np.array([r[c] for r in rows], dtype=float)
+                         for c in cols)
+            cached = self._cols = (rows, arrs)
+        return cached[1]
 
     def _worker_loop(self):
         last = None
@@ -155,7 +171,18 @@ class NavaidsLayer(_DbLayer):
     label = "Navaids"
     z = 40
     default_on = True
+    declutter_level = 3         # DCLTR1
     _MAX_RANGE = 160.0
+    _MAX_OPTION = "navaids_max_nm"
+    #: frequencies label the idents at/below this range (NM); default for
+    #: the screen option ``navaids_freq_max_nm`` (DCLTR5)
+    _FREQ_RANGE = 40.0
+    _freq_max_nm = _FREQ_RANGE
+
+    def configure(self, owner):
+        super(NavaidsLayer, self).configure(owner)
+        self._freq_max_nm = range_gate(owner, "navaids_freq_max_nm",
+                                       self._FREQ_RANGE)
 
     def _query(self, con, lat0, lon0, range_nm):
         a, b, c, d = self._bbox(lat0, lon0, range_nm)
@@ -176,14 +203,14 @@ class NavaidsLayer(_DbLayer):
         return out
 
     def paint(self, p, x):
-        rows = self._snapshot(x, self._MAX_RANGE)
+        rows = self._snapshot(x, self._max_range)
         if not rows:
             return
         r = max(5.0, min(12.0, x.w * 0.014))
         f = QFont(x.font_family)
         f.setPixelSize(max(8, int(x.w * 0.022)))
         p.setFont(f)
-        show_freq = x.range_nm <= 40
+        show_freq = x.range_nm <= self._freq_max_nm
         blue = qcolor(getattr(x, "palette", STANDARD_PALETTE)["navaid"])
         for nid, ntype, freq, lat, lon in rows:
             c = x.to_screen(lat, lon)
@@ -228,7 +255,9 @@ class FixesLayer(_DbLayer):
     label = "Waypoints"
     z = 38
     default_on = False
+    declutter_level = 2         # DCLTR1: dense nav detail
     _MAX_RANGE = 20.0           # range-gated: fixes are dense
+    _MAX_OPTION = "fixes_max_nm"
 
     def _query(self, con, lat0, lon0, range_nm):
         a, b, c, d = self._bbox(lat0, lon0, range_nm)
@@ -246,7 +275,7 @@ class FixesLayer(_DbLayer):
         return out
 
     def paint(self, p, x):
-        rows = self._snapshot(x, self._MAX_RANGE)
+        rows = self._snapshot(x, self._max_range)
         if not rows:
             return
         s = max(3.0, x.w * 0.008)
@@ -256,10 +285,12 @@ class FixesLayer(_DbLayer):
         p.setBrush(Qt.BrushStyle.NoBrush)
         pal = getattr(x, "palette", STANDARD_PALETTE)
         fix_pen = QPen(qcolor(pal["fix"]), pal["fix_width"])
-        for fid, lat, lon in rows:
-            c = x.to_screen(lat, lon)
-            if not (0 < c.x() < x.w and 0 < c.y() < x.h):
-                continue
+        lat, lon = self._columns(rows, 1, 2)
+        sx, sy = x.to_screen_xy(lat, lon)
+        on = np.flatnonzero((sx > 0) & (sx < x.w) & (sy > 0) & (sy < x.h))
+        for i, cx, cy in zip(on.tolist(), sx[on].tolist(), sy[on].tolist()):
+            fid = rows[i][0]
+            c = QPointF(cx, cy)
             p.setPen(fix_pen)
             p.drawPolygon(QPolygonF([
                 QPointF(c.x(), c.y() - s),
@@ -278,7 +309,18 @@ class AirwaysLayer(_DbLayer):
     label = "Airways"
     z = 25
     default_on = False
+    declutter_level = 2         # DCLTR1: dense nav detail
     _MAX_RANGE = 160.0
+    _MAX_OPTION = "airways_max_nm"
+    #: airway idents label the segments at/below this range (NM); default
+    #: for the screen option ``airways_label_max_nm`` (DCLTR5)
+    _LABEL_RANGE = 80.0
+    _label_max_nm = _LABEL_RANGE
+
+    def configure(self, owner):
+        super(AirwaysLayer, self).configure(owner)
+        self._label_max_nm = range_gate(owner, "airways_label_max_nm",
+                                        self._LABEL_RANGE)
 
     def _query(self, con, lat0, lon0, range_nm):
         a, b, c, d = self._bbox(lat0, lon0, range_nm)
@@ -289,7 +331,7 @@ class AirwaysLayer(_DbLayer):
             (a, b, c, d, a, b, c, d)).fetchall()
 
     def paint(self, p, x):
-        rows = self._snapshot(x, self._MAX_RANGE)
+        rows = self._snapshot(x, self._max_range)
         if not rows:
             return
         pen = QPen(qcolor(getattr(x, "palette", STANDARD_PALETTE)["airway"]))
@@ -297,17 +339,38 @@ class AirwaysLayer(_DbLayer):
         f = QFont(x.font_family)
         f.setPixelSize(max(7, int(x.w * 0.018)))
         p.setFont(f)
-        labelled = set()
-        for awy, la1, lo1, la2, lo2 in rows:
-            p.setPen(pen)
-            e1 = x.to_screen(la1, lo1)
-            e2 = x.to_screen(la2, lo2)
-            p.drawLine(e1, e2)
-            if awy not in labelled and x.range_nm <= 80:
-                labelled.add(awy)
-                mx, my = (e1.x() + e2.x()) / 2, (e1.y() + e2.y()) / 2
+        la1, lo1, la2, lo2 = self._columns(rows, 1, 2, 3, 4)
+        x1, y1 = x.to_screen_xy(la1, lo1)
+        x2, y2 = x.to_screen_xy(la2, lo2)
+        # A segment with both ends past the same edge, by more than the
+        # pen reaches, draws nothing; neither does its label, whose
+        # midpoint is past that edge too. The rest draw in row order, as
+        # before, so a later line still crosses an earlier label.
+        m = pen.widthF() + 2.0
+        off = (((x1 < -m) & (x2 < -m)) | ((x1 > x.w + m) & (x2 > x.w + m))
+               | ((y1 < -m) & (y2 < -m)) | ((y1 > x.h + m) & (y2 > x.h + m)))
+        first = self._first_rows(rows) if x.range_nm <= self._label_max_nm \
+            else ()
+        p.setPen(pen)
+        for i in np.flatnonzero(~off).tolist():
+            a, b, c, d = x1[i], y1[i], x2[i], y2[i]
+            p.drawLine(QLineF(a, b, c, d))
+            if i in first:
+                mx, my = (a + c) / 2, (b + d) / 2
                 if 0 < mx < x.w and 0 < my < x.h:
                     p.setPen(QPen(QColor(150, 180, 240)))
                     p.drawText(QRectF(mx - 30, my - f.pixelSize() - 2,
                                       60, f.pixelSize() + 4),
-                               Qt.AlignmentFlag.AlignHCenter, awy)
+                               Qt.AlignmentFlag.AlignHCenter, rows[i][0])
+                    p.setPen(pen)
+
+    def _first_rows(self, rows):
+        """Indices of each airway's first row: the segment its label goes
+        on, whether or not that segment is on screen."""
+        cached = getattr(self, "_first", None)
+        if cached is None or cached[0] is not rows:
+            seen = {}
+            for i, r in enumerate(rows):
+                seen.setdefault(r[0], i)
+            cached = self._first = (rows, frozenset(seen.values()))
+        return cached[1]

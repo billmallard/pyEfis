@@ -49,9 +49,15 @@ pyAvMap's tile logic can be mined if wanted.
   and the ownship arrow points along it; TRACKM only on a gateway without
   TRACK), TRACKM (the ND TRK box; the ND rose is labelled magnetic by
   MAGVAR), GS
-  (ground speed for the track vector), ALT (terrain-relative coloring,
-  later TAWS layer). Standard fail/old/bad handling: stale position
+  (ground speed for the track vector), TALT (GPS/EKF MSL height:
+  caution mode's terrain-relative coloring, later TAWS layer; never the
+  baro-corrected ALT, MAPALT1). Standard fail/old/bad handling: stale position
   greys the ownship + annunciates; the map does NOT freeze silently.
+  "Stale" is any of old, bad or fail (`_stale`, INS5): `LAT`/`LONG`
+  grey the ownship and add `NO POS` to the chip; `TRACKM`, or `TRACK`
+  where the gateway has it, greys the TRK box and the ownship (it points
+  along the track); `TALT`, or a gateway without it, drops caution
+  mode's bands to relief and adds `TERR UNAVAIL` to the chip.
 - **Projection**: local azimuthal-equidistant about the screen
   center — x = (lon-lon0)·M·cos(lat0), y = (lat-lat0)·M, the same
   small-area flat-earth math the SVS uses (`M_PER_DEG_LAT`, shared
@@ -115,8 +121,17 @@ class MapLayer:                    # pyefis/instruments/map/layers/base.py
   cached; the map is its second consumer). Rendered per-tile to
   QImage on the worker, LRU-cached; repaint = blit + rotate.
 - Option `terrain_mode`: `relief` (absolute hypsometric) or
-  `caution` (TAWS-style relative coloring vs ALT: amber <1000 ft,
-  red <100 ft below aircraft — the SVS clearance palette, top-down).
+  `caution`: the relief with the SVS hazard bands over it, by one rule
+  shared with the SVS (`ai/terrain_shading.py`, SVSSHADE2): magenta
+  above ownship, red under `clearance_yellow_ft` (500 ft), amber under
+  `clearance_green_ft` (1,000 ft), colours from `terrain_palette`, and
+  the airport-proximity collapse (within 5 NM, terrain below field
+  elevation + 400 ft gets no band). Clearance is measured from `TALT`,
+  the GPS/EKF MSL height, never from indicated `ALT`, which moves with
+  the baro setting (MAPALT1, AER-6591; Bill's ruling, the same as the
+  SVS's SVSALT1). A `TALT` that is missing, old, bad or failed makes
+  caution mode unavailable: the relief is drawn without bands and the
+  status chip reads `TERR UNAVAIL`. There is no `ALT` fallback.
 
 ### 5.2 Airports (z=30, default on)
 - Source: NASR `airports.sqlite` via the existing airport_db
@@ -147,7 +162,8 @@ class MapLayer:                    # pyefis/instruments/map/layers/base.py
     ramps are CAP-207.
   - services (fuel) tick marks around the circle: data-gated, later.
   - Labels: ident, declutter by zoom (full name off; ident-only
-    under 40 NM; nothing above 80 NM except selected).
+    under 40 NM; nothing above 80 NM except selected). Both ranges are
+    screen options, `airports_ident_max_nm` and `airports_max_nm` (5.11).
 - Decluttering is per-zoom and deterministic (grid-bucket keep-top-N
   by runway length) so the picture is stable frame to frame.
 
@@ -228,6 +244,24 @@ airways off)
   thread, between frames, only when `FPLSEQ`, `FPLLDSEQ` or `MAGVAR`
   changes) as lon/lat polylines and painted through one affine transform
   taken from `MapTransform`, so a frame does no per-vertex work.
+- Hold entry (HOLDENT2, AER-6016): the hold on fix-gateway's
+  `FPLHOLDSLOT` carries the entry on `FPLHOLDENT`, drawn with its
+  racetrack in the hold leg's colour (`leg_paths.hold_entry_pattern`):
+  a parallel flies one minute along the outbound course from the fix and
+  turns back over the holding side to the fix; a teardrop flies one minute
+  30 deg off the outbound course toward the holding side and turns in the
+  hold's direction to the fix; a direct entry draws nothing extra. The
+  entry leg is the engine's own (its ENTRY phase, checked against
+  `_hold_geometry` in the tests); the turn back is a standard-rate turn
+  at 120 kt, since the engine steers the inbound course there and leaves
+  the turn to the pilot. Dashed while `FPLHOLDCOMMIT` is false (a
+  prediction), solid once it is true. The entry's name sits above the
+  fix symbol (`PARALLEL`/`TEARDROP`/`DIRECT`, `PAR`/`TDP`/`DIR` when the
+  word is wider than 18% of the map), with the waypoint labels. Built in
+  `collect()` when the three keys or the route change. The layer never
+  picks an entry: no key, an empty one, slot 0 or a slot that is not a
+  hold draws the racetrack alone. Line style and label are proposed
+  defaults awaiting Bill's look.
 - A rejected route draws nothing (procedures brief guardrail 1). After a
   rejected commit the slots still hold the refused route; fix-gateway's
   `FPLLDSEQ` is the `FPLSEQ` of the route the engine actually loaded. When
@@ -313,9 +347,10 @@ screen.
   scale) and a magenta diamond at `GSI` (normalised +/-1, pegged
   beyond), up for positive `GSI` like the HSI's needle. Gated exactly as
   the HSI gates its glideslope: hidden at `GSV` < 0.5, shown on `GSI`'s
-  own quality when `GSV` is absent, the pointer hidden on
-  `old`/`bad`/`fail`, and the red GS flag when `GSV` says a glidepath is
-  present and `GSI` is bad or failed. No digital readout and no RNP band:
+  own quality when `GSV` is absent, and whenever the scale is up and
+  `GSI` is `old`/`bad`/`fail`, the pointer hidden and the red GS flag
+  shown (the pointer never goes without the flag, pyEfis #489). No
+  digital readout and no RNP band:
   the 737's are in feet and `GSI` is not.
 - **CTR MAP** (`ctr`, G11b). The same symbol set framed as a closed
   compass rose with ownship at the panel centre, per the spec's section
@@ -368,11 +403,99 @@ fills from GDL90 (`layers/traffic.py`). The contract is
   the audible alert, `TFCDROP` display, call-sign labels, hit-test.
 - Prop `layer_traffic` (default on).
 
+### 5.9 FIS-B NEXRAD radar (`nexrad`, WXD4, #656)
+
+The radar mosaic from the gateway's `@xnexrad` box request (fix-gateway WXD3), drawn
+between the roads (z 10) and the range rings (z 20) as a north-up window image on a worker,
+blitted by `paint()` like the roads layer. Green, yellow, red and magenta from 20 dBZ; a
+legend at the bottom right names the dBZ bands and the oldest drawn block's time, and says
+echoes may be older than shown. Old blocks are never drawn; the gateway owns the age. While
+it is on, ownship carries a dark ring outside its arrow so it stands out on the radar. The
+full requirement set, WX-RADAR-001 to -013, is in [`weather_radar_spec.md`](weather_radar_spec.md).
+
+- Props `layer_nexrad` (default **off**), `nexrad_control` (the pilot's RADAR toggle on
+  the map, default off), `nexrad_refresh_s` (default 15).
+- No FIX key and no database: it needs a fix-gateway with `@xnexrad` and a `stratux`
+  plugin with `fisb: true`, and says so in the legend when either is missing.
+- `MapLayer.paint_overlay(p, x, targets)`, new with this layer, draws screen-space parts
+  over every layer on each frame whether or not the layer is enabled (the legend, the
+  toggle key) and registers tap targets.
+
+### 5.10 Declutter (DCLTR1, CAP-217, billmallard/pyEfis#684)
+
+Four levels thin the picture without touching any layer's own switch or
+range gates. Each layer class declares `declutter_level`, the lowest level
+that hides it (0 = never hidden); the table is cumulative:
+
+| Level | Hides | Layers |
+|---|---|---|
+| 0 | nothing: the map as configured | -- |
+| 1 | land data | `roads`, `rivers` |
+| 2 | + dense nav detail | `fixes`, `airways` |
+| 3 | + everything but the route and threats | `navaids`, `airports` |
+| never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
+
+- `declutter` (0-3, default 0) is the level; a value outside 0-3 is clamped.
+  `declutter_key` optionally binds it to a FIX key (`enum`), the
+  `nd_mode_key` precedent: the binding sets a plain attribute on the FIX
+  thread and the frame clock repaints. No FIX key is minted here, and no
+  shipped screen sets either option (DCLTR2/DCLTR3).
+- `declutter_levels` (`roads:2,airports:2`, or a YAML mapping) moves a
+  layer in the table for one screen.
+- `MovingMap.layer_visible(layer)` is the one rule: the layer is on AND the
+  level does not hide it. `_paint_layers`, the settle check and
+  `hit_test` use it, so a hidden layer is neither drawn, waited on, nor
+  tappable; its render cache is kept. The ND option list follows it too.
+- `declutter_step(n)` is the HMI hook: step by *n*, wrapping 0-3.
+- `nexrad` (5.9) is weather, a threat, so it is never hidden, as the G3X
+  keeps NEXRAD at every level (CAP-217 section 3). Its legend and RADAR key
+  (`paint_overlay`) are not layer paint and are untouched by declutter.
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden` |
+| **MAP-DCL-002** | Declutter never enables a layer: a layer that is off stays off at every level, and declutter never writes `layer.enabled`. | `tests/instruments/test_map_declutter.py::test_map_dcl_002_declutter_never_enables_a_layer` |
+
+### 5.11 Range gates (DCLTR5, CAP-217, billmallard/pyEfis#691)
+
+Each layer stops drawing, or drops its labels, above a range. Every one of
+those gates is a `moving_map` option, so a screen and the configurator can
+move it; the defaults are the constants the code used before, so a screen
+that sets none of them draws exactly as it did. All are numbers in NM,
+minimum 0 (0 = that part never draws), compared with the selected range
+(`range_nm`). Each layer reads its own in `configure()` through
+`layers.range_gate()`.
+
+| Option | Default | Layer | Above it |
+|---|---|---|---|
+| `airports_max_nm` | 80 | `airports` | no airport symbols |
+| `airports_ident_max_nm` | 40 | `airports` | symbols without idents |
+| `navaids_max_nm` | 160 | `navaids` | no navaid symbols |
+| `navaids_freq_max_nm` | 40 | `navaids` | idents without frequencies |
+| `fixes_max_nm` | 20 | `fixes` | no fixes (at most 400 drawn at any range) |
+| `airways_max_nm` | 160 | `airways` | no airway lines |
+| `airways_label_max_nm` | 80 | `airways` | lines without idents |
+| `flight_plan_max_nm` | 160 | `flight_plan` | legs only, no waypoint symbols |
+| `flight_plan_ident_max_nm` | 80 | `flight_plan` | symbols without idents |
+| `roads_max_nm` | 80 | `roads` | no roads |
+| `rivers_max_nm` | 60 | `rivers` | no rivers |
+
+- `roads_max_nm` and `rivers_max_nm` move only the outer edge of the last
+  LOD band (motorways, major rivers); the inner class bands do not move. A
+  value inside an inner band hides the layer above it and leaves the bands
+  below it as they were.
+- The airports grid declutter (two longest-runway fields per cell) and the
+  water polygon cutover (`water_polygon_max_nm`) are not range gates
+  in this sense and are unchanged.
+- Hit-test (FP10) uses the same gates as paint, so a gate moved here moves
+  what can be tapped too.
+- Verified by `tests/instruments/test_map_range_gates.py`.
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
-section 5.8, over FIX keys), `metar_flags` / `fisb_weather` (Stratux FIS-B: NEXRAD raster as a
-tile layer — raster layers must be first-class), `lightning`,
+section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `metar_flags` (Stratux FIS-B
+flight category on airports, WXD6), `lightning`,
 `airspace` (NASR CLS_ARSP/SUA — high value, data build like 5.3),
 `obstacles` (DOF, already on-device), `sectional_raster` (FAA VFR
 chart tiles; mine pyAvMap), and graphical editing on the map (FP10:
@@ -417,9 +540,10 @@ so it is the soft key. The auto-revert timer (`gesture_timeout`) still
 re-locks on its own, and does not clear a pointer.
 
 **Hit-test.** `MapLayer.hit()` (section 4) answers only for what the
-layer's last `paint()` would show: the same range gates (airports <=80 NM,
-navaids <=160 NM, fixes <=20 NM and only when the fixes layer is on, plan
-waypoints <=160 NM), the same snapshot, nothing from a disabled layer, and
+layer's last `paint()` would show: the same range gates (by default
+airports <=80 NM, navaids <=160 NM, fixes <=20 NM and only when the fixes
+layer is on, plan waypoints <=160 NM; all set per screen, 5.11), the same
+snapshot, nothing from a disabled layer, and
 never a database query. `MovingMap.hit_test()` merges the layers' answers,
 nearest first, one entry per `(ident, type)` (an airport the flight plan
 also draws is listed once). The flight plan layer's answer is the only way
@@ -447,6 +571,13 @@ water), and a navaid's frequency. Soft keys, touch-sized (36-64 px tall):
   (Entry page, User tab) with LAT/LON prefilled from the pointer.
 - **INFO** — opens WPT Info for the object or point on the `flight_plan`
   instrument.
+- **TUNE ADF** (ADF3, CAP-216) — NDB targets only. Writes the NDB's
+  frequency to `ADF1FREQ` (roadmap 9.1's ADF block, kHz) and toasts
+  `ADF <ident> <kHz> KHZ`. The receiver tunes from the bus and echoes its own
+  active frequency, so the toast reports the request. Offered only when the
+  bus has `ADF1FREQ` and the navaid pack's frequency is one an ADF can tune
+  exactly (190.0-1799.5 kHz, a 0.5 kHz step; nothing is rounded), and never
+  under the demo kiosk.
 
 DIRECT TO and INSERT draw disabled when the flight plan keys are not on the
 bus (no gateway `flightplan` plugin); the banner still shows. CREATE WPT
@@ -482,12 +613,13 @@ not change.
 - **One detent per `range_ladder` rung**, evenly spaced, smallest range at
   the top (up = zoom in). The caps call `range_up` / `range_down` and the
   track sets `range_nm`, so every rail change goes through the single
-  range-write path (#202) and lands the rung index on a bound `range_key`.
+  range-write path (#202) and lands the range in NM on a bound `range_key`.
   The caps step from the range on screen, so after a free pinch to 13.7 NM,
   + goes to 10 and - to 20, the same as a range button.
 - **The thumb follows the range from anywhere.** It sits on a rung's detent,
   and between two detents (log-interpolated) for a free pinch or wheel
-  range. A `MAPRANGE` write from a button or knob moves it on the next frame.
+  range. A `MAPRANGE` write from outside (a kiosk reset, a second map) lands
+  on the nearest rung and moves it on the next frame.
 - **Touch zone.** A column `ZOOM_RAIL_TOUCH_MM` (20 mm) wide at the bezel,
   with 20 mm caps, sized from the panel's physical DPI
   (`pyefis.display_metrics`: the configured `screenDiagonalInches`, then
@@ -514,7 +646,7 @@ not change.
 - Factory registration + Props: `range_nm`, `orientation`,
   `ownship_position`, `layers` (per-layer default-on booleans:
   `layer_terrain`, `layer_airports`, `layer_navaids`,
-  `layer_airways`, `layer_flight_plan`, `layer_traffic`, `layer_range_rings`,
+  `layer_airways`, `layer_flight_plan`, `layer_traffic`, `layer_nexrad`, `layer_range_rings`,
   `layer_water`), `map_style` (section 5.6),
   `terrain_mode`, symbol options, `db paths` (default to
   /data/makerplane-data locations).

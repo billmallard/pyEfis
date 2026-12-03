@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "cae445f3",
+ "run": "local: tools/render_flag_states.py --out <scratch>, then --sheets (AER-6952)",
+ "device": "Qt offscreen platform, render_instrument mock FIX db",
+ "sha256": "20a2a1790c0eb1fb7bcef34fce8c36054108e3edf0bc793381d21cb7e08818af",
+ "created_utc": "2026-11-29T22:05:23Z"
+}

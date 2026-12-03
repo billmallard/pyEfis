@@ -1,0 +1,13 @@
+type: simple
+text: "VS\nSEL"
+dbkey: TSBTN{id}42
+bg_color: "#101418"
+fg_color: "#00ffff"
+# Momentary: give the knob to the VS target, as a touch on the autopilot
+# panel's VS box does (TESS5, the Tessera autopilot page). Nothing happens if
+# no value on the showing screen edits VSSEL. TSBTN{id}42 needs a fix-gateway
+# with 43 touchscreen buttons a node (variables.yaml `s`).
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - focus: VSSEL

@@ -100,7 +100,7 @@ eglfs. The convenience of `pip install PyQt6` is exactly what costs you eglfs.
 Two ways out:
 
 - **Option A — distro PyQt6 (keeps eglfs).** `sudo apt install python3-pyqt6
-  python3-pyqt6.qtopengl`, create the venv with `--system-site-packages`, and
+  python3-pyqt6.qtopengl python3-pyqt6.qtpdf`, create the venv with `--system-site-packages`, and
   install pyEFIS **without** the `[qt]` extra. Caveat: you inherit Ubuntu's Qt
   (6.4.x on 24.04), older than pyEFIS's 6.8.0 target — verify the SVS/GL paths.
 - **Option B — minimal X + `xcb` (documented below).** Keeps the tested pip
@@ -220,6 +220,12 @@ screen that is not loaded, the flight screen is the Data Status screen's
 Continue target (or the first other screen) instead. A panel pulled from the configurator
 takes the `defaultScreen` name, so the device boots to it. See
 [Setting Up a Device](Setting-Up-a-Device#7-boot-to-the-efis).
+
+If a screen other than the flight screen fails to build, pyEFIS drops it,
+logs the error and carries on with the others. A fault in the flight screen
+still stops pyEFIS. If the dropped screen was the one it would boot to, it
+boots the flight screen (or the first screen left) instead. A button or flag
+that jumps to a dropped screen does nothing.
 
 ---
 

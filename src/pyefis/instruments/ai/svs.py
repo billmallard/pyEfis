@@ -140,6 +140,7 @@ import numpy as np
 from PyQt6.QtGui import QColor, QPainter
 
 from pyefis.instruments.ai import road_ribbon
+from pyefis.instruments.ai import terrain_shading
 from pyefis.instruments.ai.highway_db import FLAG_BRIDGE, FLAG_TUNNEL
 
 log = logging.getLogger(__name__)
@@ -148,28 +149,24 @@ log = logging.getLogger(__name__)
 SRTM3_SAMPLES = 1201          # samples per side (includes 1-sample overlap)
 SRTM3_VOID    = -32768        # void / no-data marker
 
-# Clearance colour thresholds (ft above terrain)
-COLOR_SAFE      = QColor(0,   100,  0)    # dark green  — ≥ green threshold
-COLOR_CAUTION   = QColor(180, 130,  0)    # amber       — yellow threshold to green
-COLOR_WARNING   = QColor(200,  40,  0)    # dark red    — 0 to yellow threshold
-COLOR_CONFLICT  = QColor(180,   0, 180)   # magenta     — aircraft at or below terrain
-COLOR_WATER     = QColor( 20,  80, 150)   # ocean blue  — SRTM void / open water
-
 # Named terrain palettes selectable via the `palette` SVS config key. Each maps
-# the five clearance bands (safe, caution, warning, conflict, water).
-# "clearance" is the stock scheme (the module COLOR_* constants); the others
-# tune saturation / contrast. set_svs_config copies the chosen set onto the
-# instance (self.c_*); palette_rgb01 hands them to the GL terrain shader as
-# its COLOR_* uniforms (issue #394), falling back to the module constants when
-# no palette was selected, so behaviour is identical unless a palette is named.
-_PALETTES = {
-    "clearance": (COLOR_SAFE, COLOR_CAUTION, COLOR_WARNING, COLOR_CONFLICT,
-                  COLOR_WATER),
-    "subdued": (QColor(20, 70, 25), QColor(120, 95, 15), QColor(140, 45, 15),
-                QColor(150, 0, 150), QColor(25, 60, 105)),
-    "high_contrast": (QColor(0, 170, 0), QColor(245, 190, 0), QColor(235, 35, 0),
-                      QColor(230, 0, 230), QColor(0, 120, 215)),
-}
+# the five clearance bands (safe, caution, warning, conflict, water). The RGB
+# table lives in terrain_shading.PALETTES so the moving map reads the same
+# band colours (SVSSHADE2). "clearance" is the stock scheme (the module COLOR_*
+# constants); the others tune saturation / contrast. set_svs_config copies the
+# chosen set onto the instance (self.c_*); palette_rgb01 hands them to the GL
+# terrain shader as its COLOR_* uniforms (issue #394), falling back to the
+# module constants when no palette was selected, so behaviour is identical
+# unless a palette is named.
+_PALETTES = {name: tuple(QColor(*rgb) for rgb in bands)
+             for name, bands in terrain_shading.PALETTES.items()}
+
+# Clearance colour bands (ft above terrain), the stock palette:
+# safe (dark green, >= green threshold), caution (amber, yellow threshold to
+# green), warning (dark red, 0 to yellow threshold), conflict (magenta,
+# aircraft at or below terrain), water (ocean blue, SRTM void / open water).
+(COLOR_SAFE, COLOR_CAUTION, COLOR_WARNING, COLOR_CONFLICT,
+ COLOR_WATER) = _PALETTES[terrain_shading.DEFAULT_PALETTE]
 
 # Sentinel written into elevation arrays where the source tile was void (ocean).
 # Must be far enough negative that real below-sea-level terrain (≥ −430 m) is
@@ -469,6 +466,22 @@ class TileCache:
 
 NM_TO_DEG = 1.0 / 60.0   # 1 NM ≈ 1/60 degree latitude
 
+# SVSFLOOR1 (AER-6595): the camera never goes below the drawn surface. An
+# aircraft cannot be under the ground, so a camera height under the terrain
+# or the runway we draw is an input that disagrees with our data: a sim
+# runway at a different height from NASR's threshold, DEM error, or a wrong
+# height source. The camera is lifted to the surface plus an eye height.
+# Up to the band it is lifted silently; past it, it is still lifted and the
+# AI shows SVS HGT. The band is Bill's ruling (30 ft; up to 50 ft only on
+# measured sim-versus-NASR runway differences). The tag clears a few feet
+# inside the band, so a height that hovers at the edge does not flicker it.
+SVS_EYE_HEIGHT_FT = 5.0
+SVS_FLOOR_BAND_FT = 30.0
+SVS_FLOOR_TAG_CLEAR_FT = 5.0
+# Only airports whose reference point is this close are tested for a runway
+# under the aircraft: the longest runway is under 3 NM.
+_FLOOR_AIRPORT_NM = 3.0
+
 class SVSRenderer:
     """
     Projects a terrain grid into the AI viewport.
@@ -520,6 +533,11 @@ class SVSRenderer:
         # — restores the texture gradient / optic flow the eye uses
         # to read slope and closure (0 disables).
         self.safe_gradient = bool(config.get("safe_gradient", True))
+        # SVSSHADE2: `relief` (default) paints the map's hypsometric base
+        # under the hazard bands; `clearance` is the all-over clearance
+        # colouring from before (safe_gradient applies only there).
+        self.terrain_shading = terrain_shading.shading_mode(
+            config.get("terrain_shading", terrain_shading.DEFAULT_SHADING))
         self.terrain_texture = float(config.get("terrain_texture", 0.35))
         # World-anchored surface grid (NASA-SVS style fishnet), 300 m
         # cells draped on the terrain and gaussian-faded by ~2 NM.
@@ -545,7 +563,9 @@ class SVSRenderer:
         # for terrain above. The 500/1000 ft warning/caution bands are
         # suppressed — they would otherwise paint the whole pattern area
         # red on a normal landing approach. Set to 0 to disable.
-        self.airport_proximity_nm = float(config.get("airport_proximity_nm", 5.0))
+        self.airport_proximity_nm = float(
+            config.get("airport_proximity_nm",
+                       terrain_shading.AIRPORT_PROXIMITY_NM))
         # Issue #32 Option B: the proximity collapse only applies to
         # terrain within this height above the nearest airport's field
         # elevation (the runway environment). Terrain rising above the
@@ -553,7 +573,8 @@ class SVSRenderer:
         # the proximity radius — a hillside a mile past the runway
         # must never render benign green.
         self.airport_gate_agl_ft = float(
-            config.get("airport_gate_agl_ft", 400.0))
+            config.get("airport_gate_agl_ft",
+                       terrain_shading.AIRPORT_GATE_AGL_FT))
 
         # Optional FAA DOF obstacle database. Renders towers, antennas,
         # tall buildings as vertical poles. ``obstacle_min_agl_ft`` filters
@@ -616,8 +637,11 @@ class SVSRenderer:
             config.get("road_color", "#535353"))
         self._road_casing_color = road_ribbon.hex_to_rgba01(
             config.get("road_casing_color", "#4a4a4a"))
-        self.green_ft     = float(config.get("clearance_green_ft",  1000))
-        self.yellow_ft    = float(config.get("clearance_yellow_ft",  500))
+        _ts = terrain_shading
+        self.green_ft = float(config.get("clearance_green_ft",
+                                         _ts.CLEARANCE_GREEN_FT))
+        self.yellow_ft = float(config.get("clearance_yellow_ft",
+                                          _ts.CLEARANCE_YELLOW_FT))
         # Terrain colour palette: copy the named band colours onto the instance
         # (default "clearance" == the stock COLOR_* constants -> no change).
         _pal = _PALETTES.get(str(config.get("palette", "clearance")).lower(),
@@ -648,6 +672,11 @@ class SVSRenderer:
         # above the synthetic terrain) ONLY when SVS is genuinely drawing — so
         # any failure/empty frame falls back to the brown attitude ground.
         self.drew_terrain        = False
+        # SVSFLOOR1: how far the camera height was under the drawn surface on
+        # the last frame (ft, <= 0 when it was not), and whether that is past
+        # the silent band. The AI reads height_tag to show SVS HGT.
+        self.height_below_surface_ft = 0.0
+        self.height_tag          = False
         # Cached airport-proximity boolean (see near_airport()).
         self._near_airport_cache = None
         self._near_airport_cache_time = 0.0
@@ -757,6 +786,17 @@ class SVSRenderer:
         self.papi_range_nm = float(config.get("papi_range_nm", 5.0))
         self._papi_cand_key = None
         self._papi_cand = []
+
+        # ADS-B traffic (SVSTFC1 / CAP-409): the moving map's TFC reader,
+        # drawn in the scene. attach_traffic() connects it to the bus;
+        # until then (and with no TFC block) the layer is inert. Imported
+        # here, not at module load, so the traffic reader loads only with a
+        # renderer that is actually constructed.
+        from pyefis.instruments.ai import svs_traffic
+        self.traffic_enabled = bool(config.get("traffic", True))
+        _tr = config.get("traffic_range_nm", svs_traffic.DEFAULT_RANGE_NM)
+        self.traffic_range_nm = float(_tr)
+        self.traffic = None
 
         # Clipmap terrain (P8 Track 1a): nested world-snapped grid
         # levels. cells = grid resolution per level; levels doubles
@@ -1628,6 +1668,21 @@ class SVSRenderer:
                 st["worker"].start()
             return st["val"]
 
+    def attach_traffic(self, db):
+        """Read the ``TFC`` block from FIX database *db* (SVSTFC1). A bus
+        write marks the frame dirty the way an async collector result does.
+        Never raises: no block, or ``traffic: false``, leaves it inert."""
+        if not self.traffic_enabled or db is None:
+            return
+        from pyefis.instruments.ai import svs_traffic
+        try:
+            t = svs_traffic.SVSTraffic(db, self._async_dirty.set,
+                                       self.traffic_range_nm)
+        except Exception:
+            log.exception("SVS: traffic reader failed; traffic not drawn")
+            return
+        self.traffic = t if t.available else None
+
     def consume_async_dirty(self):
         """Check-and-clear the AER-1714 wake signal.
 
@@ -1638,8 +1693,116 @@ class SVSRenderer:
         what actually promotes the parked result into the draw."""
         if self._async_dirty.is_set():
             self._async_dirty.clear()
+            if self.traffic is not None:
+                self.traffic.needs_repaint()   # sync its wake key
             return True
-        return False
+        # Traffic changes with no bus write: an alert's flash phase, a
+        # stale target timing out.
+        return self.traffic is not None and self.traffic.needs_repaint()
+
+    def paint_frame(self, painter, pose):
+        """Background-renderer seam (``background.py``): draw one frame for
+        *pose*, a ``FramePose`` captured by the host at paint time."""
+        paint_svs_frame(self, painter, pose)
+
+    def surface_elevation_ft(self, lat, lon):
+        """Height of the surface we draw under (lat, lon), ft MSL: the
+        terrain, or the runway where the point is on a runway polygon and
+        the runway is higher. None when there is no terrain data at all.
+
+        The runway is the polygon ``_collect_runway_polygons`` draws: the
+        threshold-to-threshold rectangle at the published width, with its
+        height interpolated between the two threshold elevations."""
+        if self.cache is None:
+            return None
+        # One point, sampled the way _sample_elevations does: bilinear in
+        # the tile, and a missing tile or a void (the water sentinel) is
+        # sea-level water.
+        elev_m = self.cache.elevation(lat, lon)
+        if elev_m < _WATER_SENTINEL / 2.0:
+            elev_m = 0.0
+        surface = float(elev_m) * 3.28084
+        rwy = self._runway_surface_ft(lat, lon)
+        if rwy is not None and rwy > surface:
+            surface = rwy
+        return surface
+
+    def _runway_surface_ft(self, lat, lon):
+        """Height of the drawn runway under (lat, lon), or None when the
+        point is on no runway. Highest wins where runways cross."""
+        if (getattr(self, "airport_db", None) is None
+                or not self.airport_db.ready):
+            return None
+        lat_cos = math.cos(math.radians(lat))
+        # The airports near enough to matter, refreshed when the cached list
+        # changes or the aircraft moves to another 0.01 deg cell. The radius
+        # carries a cell diagonal of margin, so the subset stays a superset
+        # anywhere in the cell; the per-frame test is then a few runways.
+        airports = self._get_airports_cached(lat, lon)
+        cell = (round(lat, 2), round(lon, 2))
+        if (getattr(self, "_floor_src", None) is not airports
+                or self._floor_cell != cell):
+            near_deg = _FLOOR_AIRPORT_NM * NM_TO_DEG + 0.015
+            self._floor_near = [
+                ap for ap in airports
+                if math.hypot(ap[1] - lat, (ap[2] - lon) * lat_cos) <= near_deg]
+            self._floor_src = airports
+            self._floor_cell = cell
+        best = None
+        for _label, _ref_lat, _ref_lon, _elev, runways in self._floor_near:
+            for rwy in runways:
+                t1_elev = rwy.get("thr1_elev_ft")
+                t2_elev = rwy.get("thr2_elev_ft")
+                if t1_elev is None or t2_elev is None:
+                    continue
+                dl = rwy["thr2_lat"] - rwy["thr1_lat"]
+                dm = (rwy["thr2_lon"] - rwy["thr1_lon"]) * lat_cos
+                len2 = dl * dl + dm * dm
+                if len2 < 1e-18:
+                    continue
+                pl = lat - rwy["thr1_lat"]
+                pm = (lon - rwy["thr1_lon"]) * lat_cos
+                f = (pl * dl + pm * dm) / len2
+                if f < 0.0 or f > 1.0:
+                    continue
+                off = abs(pl * dm - pm * dl) / math.sqrt(len2)
+                if off > (rwy["width_ft"] / 2.0) / 364491.0:
+                    continue
+                h = t1_elev + f * (t2_elev - t1_elev)
+                if best is None or h > best:
+                    best = h
+        return best
+
+    def floor_camera_alt(self, alt_ft, lat, lon):
+        """The camera height for *alt_ft* at (lat, lon): never below the
+        drawn surface plus SVS_EYE_HEIGHT_FT, and never moved when it is
+        above that (SVSFLOOR1). Sets ``height_below_surface_ft`` and
+        ``height_tag`` for the AI's SVS HGT annunciation. Camera only:
+        nothing here writes a FIX key."""
+        try:
+            surface = self.surface_elevation_ft(lat, lon)
+        except Exception:
+            log.exception("SVS: surface elevation lookup failed")
+            surface = None
+        if surface is None:
+            self.height_below_surface_ft = 0.0
+            self.height_tag = False
+            return alt_ft
+        below = surface - alt_ft
+        self.height_below_surface_ft = below
+        if below > SVS_FLOOR_BAND_FT:
+            self.height_tag = True
+        elif below <= SVS_FLOOR_BAND_FT - SVS_FLOOR_TAG_CLEAR_FT:
+            self.height_tag = False
+        return max(alt_ft, surface + SVS_EYE_HEIGHT_FT)
+
+    def make_pose_source(self):
+        """Background-renderer seam: the position interpolator the host
+        feeds and samples per frame. GPS arrives at 1-10 Hz and the frame
+        clock at 30, so the terrain would step forward at the data rate
+        without it (plan P4)."""
+        from pyefis.instruments.ai.pose import PoseSource
+        return PoseSource()
 
     def _airports_in_range(self, ac_lat, ac_lon):
         """Yield ``(label, ref_lat, ref_lon, elev_ft, runways)`` records from
@@ -1708,8 +1871,10 @@ class SVSRenderer:
         # GIL bursts stalled render frames (flight report: noticeable
         # pauses). Rebuilds now happen only on actual movement
         # (~0.6 NM) or range change.
-        if (self._water_tris_cache is not None
-                and self._water_tris_cache_key == key):
+        # Keyed on the key alone: ``None`` (nothing in range) is a real
+        # result, and gating the hit on a non-None array re-launched the
+        # worker every paint over a dry area (AER-1816).
+        if self._water_tris_cache_key == key:
             return self._water_tris_cache
 
         # Promote a finished worker result, or kick the worker and
@@ -1919,9 +2084,9 @@ class SVSRenderer:
         # width floor uses whatever pixels_per_deg the CURRENT collection sees
         # for the same reason -- it changes only on a widget resize.
         key = self._collect_key(ac_lat, ac_lon, self._collect_range_nm)
-        # Purely key-based — see the water collector note.
-        if (self._hwy_cache is not None
-                and self._hwy_cache_key == key):
+        # Purely key-based, empty result included — see the water
+        # collector note.
+        if self._hwy_cache_key == key:
             return self._hwy_cache
         with self._hwy_worker_lock:
             if self._hwy_result is not None:
@@ -2539,26 +2704,11 @@ class SVSRenderer:
                 and getattr(self, "_near_airport_cache_key", None)
                     == key):
             return self._near_airport_cache
-        hit = False
-        best_elev = None
-        best_d2 = None
-        for ap in self.airport_db.airports_in_range(
-                ac_lat, ac_lon, self.airport_proximity_nm):
-            hit = True
-            ap_lat = getattr(ap, "ref_lat", None)
-            ap_lon = getattr(ap, "ref_lon", None)
-            elev = getattr(ap, "elev_ft", None)
-            if elev is None:
-                continue
-            if ap_lat is None or ap_lon is None:
-                d2 = 0.0
-            else:
-                d2 = (ap_lat - ac_lat) ** 2 + (ap_lon - ac_lon) ** 2
-            if best_d2 is None or d2 < best_d2:
-                best_d2 = d2
-                best_elev = float(elev)
+        # The rule is shared with the moving map (SVSSHADE2).
+        hit, best_elev = terrain_shading.nearest_field(
+            self.airport_db, ac_lat, ac_lon, self.airport_proximity_nm)
         self._near_airport_cache = hit
-        self._near_airport_elev_ft = best_elev if hit else None
+        self._near_airport_elev_ft = best_elev
         self._near_airport_cache_key = key
         return hit
 
@@ -2627,72 +2777,67 @@ class SVSRenderer:
 
 
 # ---------------------------------------------------------------------------
-# Scene-graph wrapper — lets SVS participate in the same z-order system
-# as the pitch ladder, runways, and other items in the AI scene.
+# Background-renderer seam (background.py, CERT12 brief R2b) — the SVS draws
+# inside the AI's paint pass from a FramePose, at the z-value the AI gives
+# its background item, between the sky/land fill and the pitch ladder.
 # ---------------------------------------------------------------------------
-def make_svs_item(renderer: "SVSRenderer", ai_widget):
-    """Build a QGraphicsItem subclass instance that delegates to *renderer*.
+def create_background_renderer(config: dict) -> "SVSRenderer":
+    """The ``svs`` entry in instrument_table.RENDERERS: the renderer, with
+    ADS-B traffic attached to the FIX bus (SVSTFC1). The renderer reads the
+    TFC block itself; a bus without one leaves it inert."""
+    import pyavtools.fix as fix
+    renderer = SVSRenderer(config)
+    renderer.attach_traffic(getattr(fix, "db", None))
+    return renderer
 
-    The item reads pose state (lat/lon/alt/pitch/roll/heading/ppd) from the
-    parent ``ai_widget`` at paint time. Z-value defaults to one below the
-    pitch ladder (ladder is z=1); override with ``setZValue`` after creation
-    or via the ``z_value`` SVS config key picked up by the AI widget.
+
+def paint_svs_frame(renderer, painter, pose):
+    """Draw *renderer*'s terrain for *pose* (a ``background.FramePose``).
+
+    SVSRenderer.draw does its own save/resetTransform/restore so the
+    outer scene transform is preserved for the next item in z order.
     """
-    from PyQt6.QtCore    import QRectF
-    from PyQt6.QtWidgets import QGraphicsItem
+    if renderer is None or not renderer.ready:
+        return
+    # AER-4243: no terrain for a position that is old, bad or failed.
+    # Clear drew_terrain so the AI falls back to its brown ground.
+    if not pose.position_valid:
+        renderer.drew_terrain = False
+        renderer.height_tag = False
+        return
+    # SVSFLOOR1: the camera never goes below the surface we draw.
+    alt_ft = pose.alt_ft
+    # A stand-in renderer without the method (or a test double whose
+    # attributes are mocks) keeps the pose's own height.
+    floor = getattr(renderer, "floor_camera_alt", None)
+    if floor is not None:
+        floored = floor(alt_ft, pose.lat, pose.lon)
+        if isinstance(floored, (int, float)):
+            alt_ft = floored
+    # The host raises the terrain to its raised reference with a lens
+    # shift of horizon_position's pixel offset and gives the camera the
+    # true pitch. The ladder puts zero pitch at offset_px - pitch * ppd;
+    # the shifted camera puts the horizon at offset_px - tan(pitch)
+    # (scaled to pixels), the same residual as at horizon_position 50.
+    # Depressing the camera by the offset as an angle sent the offset
+    # through the tangent as well, 1.2 deg off at 50/75 and pitch -10
+    # (AER-5122). The terrain rolls about the same raised point the AI
+    # rolls its ladder about (#304). No-op when horizon_position == 50.
+    # The heading is true: SVS projects in true-north coordinates.
+    renderer.draw(
+        painter, pose.width, pose.height,
+        pose.lat, pose.lon, alt_ft,
+        pose.pitch_deg, pose.roll_deg, pose.heading_true_deg,
+        pose.px_per_deg, pose.device_pixel_ratio,
+        roll_pivot_px=pose.roll_pivot_px,
+        lens_shift_px=pose.lens_shift_px)
 
-    class _SVSGraphicsItem(QGraphicsItem):
-        def __init__(self, _renderer, _ai):
-            super().__init__()
-            self._renderer = _renderer
-            self._ai       = _ai
 
-        def boundingRect(self):
-            # Generous rect so Qt never culls the item — SVS uses
-            # resetTransform() internally and draws in pure viewport pixels,
-            # so the scene-coordinate bounds don't actually constrain output.
-            return QRectF(-1e6, -1e6, 2e6, 2e6)
-
-        def paint(self, painter, option, widget=None):
-            if self._renderer is None or not self._renderer.ready:
-                return
-            ai = self._ai
-            # AER-4243: no terrain for a position that is old, bad or failed.
-            # Clear drew_terrain so the AI falls back to its brown ground.
-            if not ai._svs_position_valid():
-                self._renderer.drew_terrain = False
-                return
-            vp = ai.viewport()
-            ppd = getattr(ai, 'pixelsPerDeg',
-                          vp.height() / ai.pitchDegreesShown)
-            # SVS does its geographic projection in true-north
-            # coordinates, so subtract local magnetic variation from
-            # the magnetic HEAD before projecting. _magvar defaults to
-            # 0 when the FIX MAGVAR key isn't published — in that case
-            # the SVS picture sits with a constant rotation equal to
-            # local variation, which is small enough not to break the
-            # picture but worth correcting where the data is available.
-            head_true = ai._fpm_head - getattr(ai, "_magvar", 0.0)
-            # SVSRenderer.draw does its own save/resetTransform/restore so the
-            # outer scene transform is preserved for the next item in z order.
-            # Raise the terrain to the AI's raised reference with a lens
-            # shift of horizon_position's pixel offset, and give the
-            # camera the true pitch. The ladder puts zero pitch at
-            # offset_px - pitch * ppd; the shifted camera puts the
-            # horizon at offset_px - tan(pitch) (scaled to pixels), the
-            # same residual as at horizon_position 50. Depressing the camera by the offset
-            # as an angle sent the offset through the tangent as well,
-            # 1.2 deg off at 50/75 and pitch -10 (AER-5122). No-op when
-            # horizon_position == 50.
-            offset_px = ai._horizon_offset_px()
-            self._renderer.draw(
-                painter, vp.width(), vp.height(),
-                ai._svs_lat, ai._svs_lon, ai._svs_alt,
-                ai._pitchAngle, ai._rollAngle, head_true,
-                ppd, vp.devicePixelRatioF(),
-                # Roll the terrain about the same raised point the AI
-                # widget rolls its ladder about (redraw(), #304).
-                roll_pivot_px=offset_px,
-                lens_shift_px=offset_px)
-
-    return _SVSGraphicsItem(renderer, ai_widget)
+def make_svs_item(renderer: "SVSRenderer", ai_widget):
+    """A background scene item that draws *renderer* for *ai_widget*'s
+    frame pose. The AI builds its own through the seam; this binds a
+    given renderer to a host, for the capture tools and tests."""
+    from pyefis.instruments.ai.background import make_background_item
+    return make_background_item(
+        ai_widget, renderer,
+        lambda painter, pose: paint_svs_frame(renderer, painter, pose))

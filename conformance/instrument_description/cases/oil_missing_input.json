@@ -1,0 +1,87 @@
+{
+ "format": "makerplane.conformance_case/1",
+ "description": "valid/oil_pressure_dial.yaml",
+ "why": "an input absent from the state is failed",
+ "span": [
+  300,
+  300
+ ],
+ "font_family": "DejaVu Sans Condensed",
+ "theme": {},
+ "options": {},
+ "state": {},
+ "expect": {
+  "format": "makerplane.display_list/1",
+  "width": 300.0,
+  "height": 300.0,
+  "ops": [
+   {
+    "circle": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 145.5,
+     "fill": "#000000",
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[0]"
+    }
+   },
+   {
+    "text": {
+     "x": 150.0,
+     "y": 204.0,
+     "text": "OIL PSI",
+     "font": "DejaVu Sans Condensed",
+     "size": 18.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[5]"
+    }
+   },
+   {
+    "circle": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 10.5,
+     "fill": "#ffffff",
+     "from": "draw[7]"
+    }
+   },
+   {
+    "text": {
+     "x": 150.0,
+     "y": 258.0,
+     "text": "XXX",
+     "font": "DejaVu Sans Condensed",
+     "size": 30.0,
+     "fill": "#ff0000",
+     "anchor": "middle",
+     "from": "draw[8]"
+    }
+   },
+   {
+    "rect": {
+     "x": 120.3,
+     "y": 74.7,
+     "w": 59.4,
+     "h": 32.4,
+     "stroke": "#ff0000",
+     "width": 1.5,
+     "from": "on_fail[0]"
+    }
+   },
+   {
+    "text": {
+     "x": 150.0,
+     "y": 99.0,
+     "text": "OFF",
+     "font": "DejaVu Sans Condensed",
+     "size": 27.0,
+     "fill": "#ff0000",
+     "anchor": "middle",
+     "from": "on_fail[0]"
+    }
+   }
+  ]
+ }
+}

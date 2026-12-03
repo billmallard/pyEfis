@@ -1,0 +1,14 @@
+type: simple
+text: "ALT\nSEL"
+dbkey: TSBTN{id}41
+bg_color: "#101418"
+fg_color: "#00ffff"
+# Momentary: give the knob to the selected altitude, as a touch on the
+# altimeter tape's ALT SEL box or the autopilot panel's does (TESS5, the
+# Tessera autopilot page). Nothing happens if no value on the showing screen
+# edits ALTSEL. TSBTN{id}41 needs a fix-gateway with 43 touchscreen buttons
+# a node (variables.yaml `s`).
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - focus: ALTSEL

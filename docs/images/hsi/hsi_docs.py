@@ -42,7 +42,7 @@ SIZE = (420, 420)
 BENCH_OPTIONS = {  # the bench panel's HSI options, as the configurator writes them
     "bg_opacity": "30", "heading_bug_enabled": True, "needle_width": "2",
     "track_indicator_enabled": True, "track_min_speed": "20",
-    "orientation": "heading_up", "bearing1_enabled": True, "bearing2_enabled": True,
+    "bearing1_enabled": True, "bearing2_enabled": True,
     "depth_rings": False, "shadow_enabled": True, "readout_layout": "top_panel",
 }
 BACKDROP = "#1c2a1c"  # stands in for the SVS the bench HSI sits over
@@ -89,9 +89,8 @@ def pump(sec):
 
 
 def make_hsi(brg1=False, **over):
-    """brg1: step bearing pointer 1 on, as one tap on its BRG tab row does.
-    Pointers start Off; a tap turns one on at the first source that is not
-    the CDI's (VOR1 when the CDI is on GPS)."""
+    """brg1: turn bearing pointer 1 (VOR1) on, as one tap on the BRG tab
+    does from NONE when the CDI is not on VLOC1 (HSIBRG4)."""
     h = HSI(font_percent=None, cdi_enabled=True, gsi_enabled=True, font_family="B612")
     # The screen builder's own option path (type coercion included).
     screen = type("S", (), {"instruments": [h], "encoder_list": []})()
@@ -101,7 +100,7 @@ def make_hsi(brg1=False, **over):
     h.show()
     pump(0.3)
     if brg1:
-        h._cycle_bearing_src(1)
+        h._step_bearing_state()
         pump(0.3)
     return h
 
@@ -266,10 +265,6 @@ def scene_gps_leg_and_flyby():
             shot(h, "gps_flyby_4_on_next_leg")
             break
     h.hide()
-    # Arc orientation on the next leg.
-    ha = make_hsi(brg1=True, orientation="arc")
-    shot(ha, "gps_arc_orientation")
-    ha.hide()
     return ac
 
 

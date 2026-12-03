@@ -27,13 +27,15 @@ terrain is `atitude_indicator`.
 | **Flight path marker** | A green circle with wings: where the aircraft is actually going, from GPS track, groundspeed and vertical speed. See [below](#flight-path-marker). |
 | **Horizon heading marks** | Optional compass ticks along the horizon line, with labels: `N`, `E`, `S`, `W`, or the heading in tens (`33` is 330). |
 | **Recovery chevrons** | Three amber chevrons pointing back to the horizon at an unusual attitude. |
+| **Flight director** | Magenta command bars with a black outline, while the flight director is on. Fly the aircraft symbol into them. See [below](#flight-director). |
 | **Pitch-limit indicator** | Two short bars, three ticks on each, either side of the aircraft symbol, at the pitch where `AOA` would reach the stall-warning AOA (the `Warn` aux of `AOA`). It appears once that margin is 8° or less, amber while there is margin left and red at or past it. It stays on at an unusual attitude, and is hidden while `AOA` is old, bad or failed or has no `Warn`. |
 
 ### At an unusual attitude
 
 Beyond 30° nose up, 20° nose down, or 65° of bank, or with the horizon off the
-screen, the display declutters. The flight path marker, the standard-rate marks,
-the bank bug and the horizon heading marks go, leaving what you need to recover.
+screen, the display declutters. The flight path marker, the flight director,
+the standard-rate marks, the bank bug and the horizon heading marks go, leaving
+what you need to recover.
 
 ### Bank bug
 
@@ -96,33 +98,61 @@ The bank bug then cannot be set above it.
 ### Flight path marker
 
 The marker sits where the aircraft is going, not where it points. Vertically,
-it uses the flight path angle (`VPATH` when published, otherwise vertical speed
-against groundspeed). Sideways, it shows drift: track against heading.
+it uses the flight path angle: `VPATH` while it is current (not old, bad or
+failed), otherwise vertical speed against groundspeed. Sideways, it shows
+drift: track against heading.
 
 - It hides below 30 kt groundspeed, when the track is meaningless.
 - It hides when `VS`, `GS`, `TRACK` or `HEAD` has failed or is missing.
 - It turns amber when one of them is flagged bad.
 
+### Flight director
+
+When an autopilot or flight director publishes a command (see
+[Autopilot](Autopilot)), the display draws it in magenta with a black outline.
+The colour is fixed. The cue sits above or below the aircraft symbol by the
+pitch error (`FDPITCH` against your pitch) and shows the bank error (`FDROLL`
+against your bank). Fly the symbol into the cue.
+
+- **Single cue** (`fd_style: single_cue`, the default): a chevron that banks
+  by the bank error. On the command it sits just above the aircraft symbol,
+  which is drawn over it.
+- **Cross pointer** (`cross_pointer`): a horizontal pitch bar that moves up
+  and down, and a vertical roll bar that moves sideways. The roll bar is at
+  full deflection at 30° of bank error.
+- `off` draws no flight director. Any other value is read as `single_cue`.
+
+It is drawn only while `FDENG` is on, `FDENG`, `FDPITCH` and `FDROLL` are all
+current (not old, bad or failed), and `PITCH` and `ROLL` are valid. It goes at
+an unusual attitude with the other declutter.
+
 ## Synthetic vision
 
-The terrain ahead is coloured by how far it is below you.
+The terrain ahead is drawn in the moving map's elevation colours, from green at
+sea level to white at 14,000 ft, with a hazard colour only where it comes close
+to you.
 
 ![The bench on the RNAV 30 approach to KSMX at about 2,130 ft: most of the terrain ahead is red, because the bench panel sets its warning band to 1,500 ft of clearance. Airport flags for L52 and SMX stand on the horizon](../images/attitude/bench_terrain_clearance.png)
 
 | Colour | Terrain is |
 |---|---|
-| **Green** | At least the **Safe clearance** below you (1,000 ft by default). With **Safe-band gradient** on, it shades from olive to deep green over the next 2,500 ft, so rising ground warms before it turns amber. |
+| **Elevation colours** | At least the **Safe clearance** below you (1,000 ft by default). |
 | **Amber** | Between the **Caution clearance** (500 ft) and the safe clearance below you. |
 | **Red** | Less than the caution clearance below you. |
 | **Magenta** | At or above your altitude. |
 | **Blue** | Water. |
 
+With **Terrain shading** (`svs_terrain_shading`) set to `clearance`, all terrain
+is coloured by its clearance instead, with terrain clear by the safe clearance
+drawn green. With **Safe-band gradient** on, it shades from olive to deep green
+over the next 2,500 ft, so rising ground warms before it turns amber.
+
 The bench panel raises the two clearances to 1,500 ft (caution) and 2,500 ft
-(safe), so it shows red where a default panel would show amber or green.
+(safe), so it shows red where a default panel would show amber or plain elevation colours.
 
 **Near an airport** the bands relax for the runway environment. Within 5 nm of
 an airport, terrain lower than 400 ft above the nearest airport's field
-elevation is drawn green, so a normal approach does not paint the whole pattern
+elevation gets no amber or red band, so a normal approach does not paint the whole pattern
 red. Terrain higher than that keeps its amber and red, and magenta always
 shows.
 
@@ -142,6 +172,22 @@ shows.
   lists one.
 - **Airport flags**: a yellow flag on a pole with the identifier (a leading `K`
   is dropped: `SMX`). A flag behind terrain is dimmed.
+- **Traffic**: ADS-B targets out to 10 nm, where the aircraft would be seen,
+  with the moving map's symbols: white, yellow and flashing for an alert, an
+  open outline when the position is degraded, grey and dashed when the
+  reports have stopped. An alert flashes between filled and outline every
+  half second. The arrowhead points along the target's track relative to
+  your heading; with no usable track the symbol is a diamond. Inside 2 nm
+  the symbol grows, to twice its size at 1 nm. The tag is its altitude
+  relative to yours in hundreds of feet (`+05`), with an arrow when it
+  climbs or descends at 500 fpm or more. The tag sits above the symbol for
+  traffic above you and below it otherwise. A target is never hidden by
+  terrain. With no relative altitude the tag reads `--` and the target is
+  drawn at your level. Targets behind you are not drawn, and a target whose
+  reports have stopped is gone no later than 12 s after its last report. Display only: no
+  advisories. The synthetic vision has no traffic-failure indication: no
+  traffic drawn does not mean no traffic. Only the moving map shows
+  `TFC FAIL`.
 
 Distance haze fades far terrain into the horizon. The haze distance grows with
 altitude, from the **Haze distance** (40 nm by default) upwards. Close in, a
@@ -157,10 +203,11 @@ what its data holds, in the arc ahead.
 |---|---|
 | A grey sky and dark grey ground | An attitude input (`PITCH`, `ROLL`, `ALAT` or `TAS`) is old or bad. Terrain still draws over the ground. |
 | A dark grey display with a red **XXX** | An attitude input has failed. |
-| An amber **SVS UNAVAIL** and no terrain | Synthetic vision is on, but `LAT` or `LONG` is old, bad or failed, or the graphics could not start. |
+| An amber **SVS UNAVAIL** and no terrain | Synthetic vision is on, but `LAT`, `LONG` or the GPS altitude `TALT` is old, bad, failed or missing, `MAGVAR` is bad or failed, or the graphics could not start. |
+| An amber **SVS HGT**, terrain still drawn | The GPS altitude put the view more than 30 ft under the terrain or the runway drawn there. The view is lifted to 5 ft above that surface, so the picture's height is not the input's. Check the height source. The message clears once the error is back under 25 ft. Below 30 ft the view is lifted without a message. |
 | No terrain and no message | No terrain tiles were found at the **Terrain tile path**. |
 
-![SVS UNAVAIL on the bench with the position aged out: no terrain, and the map shows NO POS. The sky and ground are grey because the attitude inputs had aged out too](../images/aer4243_svs_no_pos/2_after_lat_old.png)
+![SVS UNAVAIL on the bench with the position aged out: no terrain, and the map shows NO POS. The sky and ground are grey because the attitude inputs had aged out too, and the airspeed, altitude and vertical-speed tapes show a red X for the same reason](../images/aer4243_svs_no_pos/2_after_lat_old.png)
 
 If the graphics fail once at start-up, or three times while drawing, synthetic
 vision stays off until pyEFIS restarts.
@@ -188,6 +235,7 @@ bench panel's value where it differs.
 | Pitch label range (`visiblePitchAngle`) | 25 | 8 | Ladder lines further than this from your pitch fade out. |
 | Pitch ladder opacity (`pitchOpacity`) | 0.6 | | 0 to 1. |
 | Ladder stops below bank arc (`pitch_ladder_avoid_bank`) | off | on | Keeps the ladder out of the slip indicator. |
+| Flight director style (`fd_style`) | `single_cue` | | `single_cue`, `cross_pointer` or `off`. See [Flight director](#flight-director). |
 | Bank scale position (`bank_position`) | 50 | 63 | Percent up the screen for the bank arc's centre. |
 | Bank scale radius (`bank_radius`) | 33.3 | 25 | Percent of the height. |
 | Standard-rate bank markers (`drawBankMarkers`) | on | | |
@@ -211,19 +259,21 @@ The full list, including the tick sizes and opacities, is on
 | Range (`svs_range_nm`) | 50 nm | | How far ahead terrain is drawn. |
 | Auto range by altitude (`svs_auto_range`) | on | | |
 | Min auto range (`svs_min_range_nm`) | 8 nm | | |
-| Safe clearance (`svs_clearance_green_ft`) | 1000 | 2500 | Green at and above this clearance. |
+| Safe clearance (`svs_clearance_green_ft`) | 1000 | 2500 | Amber below this clearance; green at and above it with `clearance` shading. |
 | Caution clearance (`svs_clearance_yellow_ft`) | 500 | 1500 | Amber above this; red below. |
-| Safe-band gradient (`svs_safe_gradient`) | on | | |
+| Terrain palette (`svs_palette`) | `clearance` | | The clearance-band colours: `clearance` (the stock scheme), `subdued` or `high_contrast`. |
+| Terrain shading (`svs_terrain_shading`) | `relief` | | `relief`: the map's elevation colours with amber, red and magenta only where clearance is low. `clearance`: every patch coloured by its clearance. |
+| Safe-band gradient (`svs_safe_gradient`) | on | | Applies only with `clearance` shading. |
 | Terrain grid (`svs_terrain_grid`) | 0.35 | | 0 turns the grid off. |
 | Terrain texture (`svs_terrain_texture`) | 0.35 | | 0 turns the texture off. |
 | Earth curvature (`svs_earth_curvature`) | on | off | Drops distant terrain below the horizon as the earth does. |
 | Distance haze (`svs_haze`) | on | | |
 | Haze distance (`svs_haze_distance_nm`) | 40 nm | 32 nm | |
 | PAPI lights (`svs_papi`) | on | | |
+| Traffic (`svs_traffic`) | on | | ADS-B targets in the scene; see Traffic above. |
+| Traffic range (`svs_traffic_range_nm`) | 10 nm | | Farther targets are left to the map. |
 | Road colour, casing and width options (`svs_road_*`) | | | The road ribbons' look. |
 
-One option in the list does nothing on the device today: **Terrain palette**
-(`svs_palette`, [#394](https://github.com/billmallard/pyEfis/issues/394)).
 Terrain is always drawn filled; there is no wireframe mode
 ([#395](https://github.com/billmallard/pyEfis/issues/395)).
 
@@ -270,11 +320,12 @@ data paths are where `pyefis-data` installs each pack; see
 | `PITCH`, `ROLL` | Attitude |
 | `ALAT` | Slip/skid; also one of the four attitude inputs whose flags grey the sky |
 | `TAS` | Standard-rate marks; also one of the four attitude inputs |
-| `LAT`, `LONG`, `ALT` | Where the terrain is drawn from |
+| `LAT`, `LONG`, `TALT` | Where the terrain is drawn from |
 | `HEAD`, `MAGVAR` | Which way the terrain faces, and the horizon heading marks |
 | `VS`, `GS`, `TRACK`, `VPATH` | Flight path marker |
 | `AOA` and its `Warn` aux | Pitch-limit indicator |
 | `BANKBUG` | Bank bug (written when you set it) |
+| `FDENG`, `FDPITCH`, `FDROLL` | Flight director |
 
 See [FIX Database Keys](FIX-Database-Keys).
 

@@ -19,8 +19,8 @@ from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtCore import QTimer, qRound
 from PyQt6.QtWidgets import QWidget
 
-from pyefis.instruments import weston
 from pyefis.screens import screenbuilder_config
+from pyefis.screens import screenbuilder_cylinders
 from pyefis.screens import screenbuilder_display
 from pyefis.screens import screenbuilder_encoder
 from pyefis.screens import screenbuilder_factory
@@ -184,8 +184,16 @@ class Screen(QWidget):
                     raise Exception(
                         f"Instrument {inst['type']} must also have 'gang_type:' horizontal|vertical specified"
                     )
+                screenbuilder_cylinders.expand_ganged(
+                    inst,
+                    lambda key: screenbuilder_cylinders.configured_cylinders(
+                        fix.db, key),
+                    self.parent.preferences,
+                )
                 self.instrument_config[count] = inst
-                for g in inst["groups"]:
+                gang_start = count
+                for group_index, g in enumerate(inst["groups"]):
+                    group_gauges = []
                     for gi in g["instruments"]:
                         gi["type"] = inst["type"].replace("ganged_", "")
                         gi["options"] = g.get("common_options", dict()) | gi.get(
@@ -199,21 +207,35 @@ class Screen(QWidget):
                             state=state,
                         )
                         gi_disabled = gi["options"].get("disabled", False)
+                        hidden = False
                         if isinstance(gi_disabled, bool) and gi_disabled == True:
-                            self.instruments[count].setVisible(False)
+                            hidden = True
                         elif isinstance(gi_disabled, str):
                             check_not = gi_disabled.split(" ")
                             if check_not[0].lower() == "not":
                                 if self.parent.preferences["enabled"][check_not[1]]:
-                                    self.instruments[count].setVisible(False)
+                                    hidden = True
                             elif not self.parent.preferences["enabled"][gi_disabled]:
-                                self.instruments[count].setVisible(False)
+                                hidden = True
                         else:
                             if state:
                                 self.display_state_inst[state].append(count)
                                 if state > 1:
                                     self.instruments[count].setVisible(False)
+                        if hidden:
+                            self.instruments[count].setVisible(False)
+                        else:
+                            group_gauges.append(self.instruments[count])
                         count += 1
+                    if g.get("hottest"):
+                        bars = group_gauges[:g["hottest"]]
+                        summary = None
+                        if len(g["instruments"]) > g["hottest"]:
+                            summary = self.instruments[count - 1]
+                            bars = [b for b in bars if b is not summary]
+                        self.cylinder_selectors[(gang_start, group_index)] = (
+                            screenbuilder_cylinders.HottestCylinders(
+                                bars, summary, g["cap"], g["hysteresis"]))
             else:
                 self.setup_instruments(
                     count, inst, replace=this_replacements, state=state
@@ -246,6 +268,8 @@ class Screen(QWidget):
 
         self.instruments = dict()  # Each instrument
         self.instrument_config = dict()  # configuration for the instruments
+        # (gang index, group index) -> HottestCylinders, for capped groups
+        self.cylinder_selectors = dict()
 
         self.display_state_controller.configure(self.layout, scheduler)
 
@@ -343,23 +367,41 @@ class Screen(QWidget):
                         f"Ganged Instrument {c['type']} has ratio 1:{ganged_ratio}"
                     )
 
-                for gang_count, ganged_geometry in enumerate(
+                geometries = iter(
                     screenbuilder_layout.get_ganged_geometries(
                         c, x, y, width, height, ganged_ratio
                     )
-                ):
-                    g_x, g_y, g_width, g_height = ganged_geometry
-                    self.move_resize_inst(
-                        i + gang_count,
-                        qRound(g_x),
-                        qRound(g_y),
-                        qRound(g_width),
-                        qRound(g_height),
-                    )
-                    try:
-                        self.instruments[i + gang_count].setupGauge()
-                    except:
-                        pass
+                )
+                gang_count = 0
+                for group_index, group in enumerate(c["groups"]):
+                    selector = getattr(self, "cylinder_selectors", {}).get(
+                        (i, group_index))
+                    if selector is not None:
+                        selector.set_slots([
+                            tuple(qRound(v) for v in next(geometries))
+                            for _slot in range(group["slots"])
+                        ])
+                        for _child in group["instruments"]:
+                            try:
+                                self.instruments[i + gang_count].setupGauge()
+                            except:
+                                pass
+                            gang_count += 1
+                        continue
+                    for _child in group["instruments"]:
+                        g_x, g_y, g_width, g_height = next(geometries)
+                        self.move_resize_inst(
+                            i + gang_count,
+                            qRound(g_x),
+                            qRound(g_y),
+                            qRound(g_width),
+                            qRound(g_height),
+                        )
+                        try:
+                            self.instruments[i + gang_count].setupGauge()
+                        except:
+                            pass
+                        gang_count += 1
 
             else:
                 self.move_resize_inst(

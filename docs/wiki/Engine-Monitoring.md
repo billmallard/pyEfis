@@ -3,7 +3,9 @@
 Engine readings are drawn by four gauge instruments: vertical bars, horizontal
 bars, arcs and plain numbers. On the bench panel the **Engine** tab holds a
 row of four CHT bars over a row of four EGT bars. The stock EMS screens use
-the same gauges. The instrument types are `vertical_bar_gauge`,
+the same gauges, with one CHT and one EGT bar per cylinder; past six cylinders
+each row shows the six hottest and a MAX or SPAN bar, and a bar can change place
+as cylinders heat ([Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#ganged-instruments)). The instrument types are `vertical_bar_gauge`,
 `horizontal_bar_gauge`, `arc_gauge` and `numeric_display`.
 
 ![The bench's Engine tab: four CHT bars over four EGT bars, numbered 1 to 4. The bench sends no engine data, so every reading is 0.0 °C, below its low alarm, and the bars are drawn in their dimmed, stale-data colours](../images/engine/bench_engine_tab_no_data.png)
@@ -68,7 +70,8 @@ colour bands stay on the absolute scale, and the indicator turns blue.
 
 **Hottest cylinder.** Give a bar a `highlight_key`, such as `EGTMAX1` or
 `CHTMAX1`, and it draws a magenta ball at its foot while it is the hottest. The
-palette groups do not set one.
+ball is not drawn while the highlight key is old, bad or failed. The palette
+groups do not set one.
 
 ## Alerts on the stock screens
 
@@ -95,14 +98,25 @@ touch selects it too. A selected bar or arc turns orange.
 | Segments (`segments`) | 0 | 0 | — | 0 draws a solid band; more draws that many blocks. |
 | Name location (`name_location`) | — | `top` | — | `top` or `right`. |
 | Font mask (`font_mask`) | — | — | `000` | The widest value the readout makes room for. |
+| Tank (`tank`) | unset | unset | — | A fuel tank from the aircraft parameters. See below. |
+
+**Fuel tank gauges.** Instead of typing a FIX key, pick a **Tank** for a bar or
+arc gauge. The configurator stores the tank and, when the device pulls the
+panel, fills in that tank's FIX key (`FUELQ1` and so on) and its name. If the
+tank is later removed from the aircraft, the gauge is served marked `unbound`:
+it shows its name and `xxx` with the indicator at zero, and stays that way until
+the panel is changed. A `tank:` option copied into a screen file
+by hand is ignored, with a warning in the log.
 
 The configurator also shows each gauge's range and limits, read-only, because
 they are set in the aircraft parameters, not on the panel.
 
-The EGT mode, highlight and editing options (`egt_mode_switching`,
-`normalize_range`, `highlight_key`, `encoder_set_key`, `touch_edit`) are not in
-the configurator's list. Add them in the YAML pane; pyEFIS applies them and logs
-that they are undeclared.
+The knob options, including `encoder_set_key` and `touch_edit`, are in the
+configurator's list, and so are the unit switch (`temperature`) and
+`egt_mode_switching`; see [Engine & Data Gauges](Widgets-Engine-Gauges).
+The other EGT options (`normalize_range`, `highlight_key`) and `clipping` are
+not. Add them in the YAML pane; pyEFIS applies them and logs that they are
+undeclared.
 
 ### In YAML
 

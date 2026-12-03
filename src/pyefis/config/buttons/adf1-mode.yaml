@@ -1,0 +1,39 @@
+# ADF1 mode (ADF3, CAP-216). The text is the receiver's mode as the bus
+# reports it (ADF1MODE: 0 OFF, 1 ANT, 2 ADF, 3 BFO). A press asks the
+# receiver for the next of the three pilot modes, ANT -> ADF -> BFO -> ANT;
+# from OFF it asks for ADF. The receiver owns the mode (roadmap 9.1): the
+# text follows ADF1MODE, so it shows the request at once and goes back if the
+# receiver does not take it (the sim adapter lets a request go after 2 s).
+# TSBTN{id}18 was freed when the six-pack screen button was removed.
+type: simple
+text: "ADF"
+dbkey: TSBTN{id}18
+bg_color: "#101418"
+fg_color: "#00ffff"
+condition_keys:
+  - ADF1MODE
+conditions:
+  - when: "CLICKED eq true and ADF1MODE eq 1"
+    actions:
+      - set value: ADF1MODE, 2
+  - when: "CLICKED eq true and ADF1MODE eq 2"
+    actions:
+      - set value: ADF1MODE, 3
+  - when: "CLICKED eq true and ADF1MODE eq 3"
+    actions:
+      - set value: ADF1MODE, 1
+  - when: "CLICKED eq true"
+    actions:
+      - set value: ADF1MODE, 2
+  - when: "ADF1MODE eq 0"
+    actions:
+      - set text: "OFF"
+  - when: "ADF1MODE eq 1"
+    actions:
+      - set text: ANT
+  - when: "ADF1MODE eq 2"
+    actions:
+      - set text: ADF
+  - when: "ADF1MODE eq 3"
+    actions:
+      - set text: BFO

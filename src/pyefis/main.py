@@ -26,7 +26,6 @@ from PyQt6.QtGui import *
 from PyQt6.QtWidgets import *
 
 import yaml
-import importlib
 from os import environ
 import shutil
 import hashlib 
@@ -55,6 +54,8 @@ import pyefis.fix_watchdog as fix_watchdog
 import pyefis.hmi as hmi
 import pyefis.gui as gui
 import pyefis.kiosk as kiosk
+import pyefis.system_menu as system_menu
+import pyefis.screens.instrument_table as instrument_table
 
 
 config_filename = "default.yaml"
@@ -123,6 +124,26 @@ def merge_dict(dest,override):
             merge_dict(dest[k], override[k])
         else:
             dest[k] = override[k]
+
+def save_screenshot(target, path):
+    """Grab *target* (the main window, or a screen) to *path* and return
+    whether the save worked.
+
+    AER-6639: on the Beelink (xcb), grab() renders each QOpenGLWidget
+    through Qt's own grab path, and after it the window composes that
+    widget black the next time anything over it repaints -- a touch on a
+    readout, a focus ring. The SVS AI only repaints when its data changes,
+    so on a static bus the attitude stayed black until restart. Asking
+    every GL widget to repaint right after the grab redraws it before it
+    can be composed black."""
+    pix = target.grab() if hasattr(target, "grab") else target.grabWindow(0)
+    ok = pix.save(path, "PNG")
+    find = getattr(target, "findChildren", None)
+    if find is not None:
+        from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+        for glw in find(QOpenGLWidget):
+            glw.update()
+    return ok
 
 def main():
     global config_path
@@ -223,22 +244,21 @@ def main():
         log.setLevel(logging.DEBUG)
     log.info("Starting pyEFIS")
 
+    # NFX1: send each write's quality flags in the Net-FIX order.
+    fix_watchdog.use_spec_flag_order()
     fix.initialize(config)
     pyefis_ver = fix.db.get_item('PYEFIS_VERSION')
 
     # CERT1: a gateway that hangs with the socket open must not leave the
-    # last values on the glass as good.  Never let it stop the display.
-    try:
-        link_watchdog = fix_watchdog.start(fix.db, config.get("main") or {})
-    except Exception:
-        log.critical("FIX link watchdog failed to start", exc_info=True)
-        link_watchdog = None
+    # last values on the glass as good.  start() never raises, so it cannot
+    # stop the display; when it is off, gui shows that on the glass.
+    link_watchdog = fix_watchdog.start(fix.db, config.get("main") or {})
 
     hmi.initialize(config)
 
     if 'FMS' in config:
         sys.path.insert(0, config["FMS"]["module_dir"])
-        fms = importlib.import_module ("FixIntf")
+        fms = instrument_table.external_module("FixIntf")
         fms.start(config["FMS"]["aircraft_config"])
 
     # DEMO4: the kiosk lock is read by instruments as they build and paint.
@@ -264,6 +284,11 @@ def main():
     # DEMO4: the DEMO marking on every install, the page follower in kiosk
     # mode. After the screens and the startup notice, so it stacks on top.
     kiosk.initialize(gui.mainWindow, fix, gui.screens)
+
+    # MENU1: the system menu (Data Status, About, Screens), opened by the
+    # top-right corner swipe or the SYSMENU key. Built last so it stacks on
+    # top of every screen and banner.
+    system_menu.initialize(gui.mainWindow, fix, gui.screens)
 
     # A kiosk has no keyboard, and a key must not reach exit (brief 6.2).
     if "keybindings" in config and kiosk.locked():
@@ -310,9 +335,7 @@ def main():
             return
         try:
             target = gui.mainWindow if gui.mainWindow else app.primaryScreen()
-            pix = target.grab() if hasattr(target, "grab") \
-                else target.grabWindow(0)
-            ok = pix.save("/tmp/pyefis_screenshot.png", "PNG")
+            ok = save_screenshot(target, "/tmp/pyefis_screenshot.png")
             log.info(f"screenshot save -> /tmp/pyefis_screenshot.png ({ok})")
         except Exception as e:
             log.warning(f"screenshot failed: {e}")

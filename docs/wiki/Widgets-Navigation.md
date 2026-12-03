@@ -1,12 +1,12 @@
 # Navigation
 
-The moving map, the flight plan page and the nav status line. What each shows
+The moving map, the flight plan page, the nav status line and the FIS-B weather page. What each shows
 and how a pilot uses it is on its own page, linked under each heading; this
 page is the full option list. Each table is generated from pyEFIS's instrument
 registry; see [Widget Reference](Widget-Reference#how-to-read-these-pages). The
 HSI is on [Flight Instruments](Widgets-Flight-Instruments#horizontal_situation_indicator).
 
-All three work with fix-gateway's flight-plan engine, which flies the plan; see
+The first three work with fix-gateway's flight-plan engine, which flies the plan; see
 [Flight Plan Engine](https://github.com/billmallard/fix-gateway/wiki/Flight-Plan-Engine)
 in the fix-gateway wiki.
 
@@ -25,7 +25,7 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
 | `range_nm` | Range (NM) | `10` | 1 to 500 | distance from the ownship anchor to the top edge (to the compass arc in ND mode) |
-| `range_key` | Range control key | empty | FIX key | optional FIX key that cycles the range at runtime (a button 'change value wrap' / the knob steps the ladder index). Empty = fixed range |
+| `range_key` | Range control key | empty | FIX key | optional FIX key that carries the range in NM at runtime (`MAPRANGE`): the map publishes its range there, lands a write on its nearest rung, and RANGE -/+ (`step value`) step its ladder. Empty = fixed range |
 | `range_ladder` | Range ladder | `2,5,10,20,40,80,160` |  | comma list of ranges the range buttons step through |
 | `zoom_rail` | Zoom rail | off | on / off | one-finger range control under the status chip: a vertical rail with one detent per range ladder rung, zoom in at the top. Tap +/- to step one rung, tap the rail to jump to a rung, or drag the thumb. Its touch zone is 20 mm wide and claims every touch inside it |
 | `zoom_rail_side` | Zoom rail side | `left` | `left`, `right` | map edge the zoom rail sits on |
@@ -33,6 +33,9 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `orientation_key` | Orientation control key | empty | FIX key | optional FIX key that switches orientation at runtime (0=track_up, 1=north_up). Empty = fixed |
 | `nd_mode` | ND mode | `off` | `off`, `expanded`, `ctr` | off = the plain moving map; expanded = Navigation Display EXPANDED MAP: track-up compass arc at the selected range, ownship low (82% down), corner data blocks and a vertical deviation scale from GSI/GSV at the right edge; ctr = CTR MAP: the same with a full compass rose and ownship at the centre. Overrides orientation and ownship position while on |
 | `nd_mode_key` | ND mode control key | empty | FIX key | optional FIX key that switches the ND mode at runtime (0=off, 1=expanded, 2=ctr). Empty = fixed |
+| `declutter` | Declutter level | `0` | `0`, `1`, `2`, `3` | 0 = the map as configured; 1 hides roads and rivers; 2 also fixes and airways; 3 also navaids and airports. The route, traffic, terrain, radar and range rings stay. A layer that is off stays off at every level |
+| `declutter_key` | Declutter control key | empty | FIX key | optional FIX key that sets the declutter level at runtime (0-3; outside that is clamped). Empty = fixed |
+| `declutter_levels` | Declutter table override | empty |  | comma list of layer:level moving a layer in the declutter table, e.g. 'airports:2,roads:2'; level 0 = never hidden. The route, traffic and terrain cannot be moved |
 | `touch_gestures` | Touch gestures | on | on / off | two-finger pinch=zoom, drag=pan, twist=rotate; mouse wheel zooms and left-drag pans / Shift-drag rotates on desktop; a tap selects (map pointer, Direct To / Insert banner) and a double-tap or the CTR chip re-centres. Off = touch/wheel/drag/tap input ignored |
 | `gesture_timeout` | Gesture auto-revert (s) | `30` | 0 to 600 | seconds after a two-finger pan/rotate before the view re-locks to ownship and the configured orientation. 0 = stay where left until a double-tap, the CTR chip or an HMI recenter |
 | `gesture_frame_rate` | Gesture frame rate (Hz) | `30` | 10 to 60 | repaint clock rate while a pinch/pan/rotate gesture is live (zoom_by/pan_by/rotate_by mark a frame dirty rather than repainting per event); the normal frame rate applies the rest of the time |
@@ -52,22 +55,39 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `range_ring_label_size` | Range ring label size (px) | `0` | 0 to 48, step 1 | ring label font pixel size; 0 = auto (2.5% of the map width, at least 8 px) |
 | `layer_terrain` | Layer: terrain | on | on / off | hillshaded hypsometric terrain relief |
 | `tile_path` | Terrain tile path | empty |  | GLO-30/SRTM HGT tree (the SVS tile_path; on the Pi /data/makerplane-data/terrain/tiles) |
-| `layer_roads` | Layer: roads | on | on / off | roads from the highways pack, LOD by range: interstates when zoomed out (<=80 NM), arterials added as you zoom in (primary <=20 NM, secondary <=5 NM) |
+| `layer_roads` | Layer: roads | on | on / off | roads from the highways pack, LOD by range: interstates when zoomed out (<= roads_max_nm), arterials added as you zoom in (trunk <=40 NM, primary <=20 NM, secondary <=5 NM) |
+| `roads_max_nm` | Roads: max range (NM) | `80` | 0 to 320, step 5 | roads hidden above this range; interstates alone draw from 40 NM out to it. The closer-in class bands do not move |
 | `highway_db_path` | Roads db path | empty |  | highways.sqlite (the SVS highway_db_path; on the Pi /data/makerplane-data/highways/current/highways.sqlite) |
 | `road_color` | Road colour | `#c0c0c0` | colour | road line colour (arterial classes draw thinner and slightly transparent) |
 | `road_casing_color` | Road casing colour | `#5a5a5a` | colour | outline drawn under a road once zoomed in far enough that it draws at its true width (a few NM and in) |
 | `layer_rivers` | Layer: rivers | on | on / off | rivers/waterways as lines from the rivers pack, LOD by range: major rivers when zoomed out, canals and streams added close in |
+| `rivers_max_nm` | Rivers: max range (NM) | `60` | 0 to 320, step 5 | rivers hidden above this range; major rivers alone draw from 25 NM out to it. The closer-in class bands do not move |
 | `river_db_path` | Rivers db path | empty |  | rivers.sqlite (shares the highways schema; on the Pi /data/makerplane-data/rivers/current/rivers.sqlite) |
 | `river_color` | River colour | `#4a6d8c` | colour | waterway line colour (smaller waterways draw thinner and slightly transparent) |
 | `layer_airports` | Layer: airports | on | on / off | FAA sectional airport symbols with ident labels (declutters by zoom) |
+| `airports_max_nm` | Airports: max range (NM) | `80` | 0 to 320, step 5 | airport symbols hidden above this range |
+| `airports_ident_max_nm` | Airports: ident range (NM) | `40` | 0 to 320, step 5 | airport ident labels shown at/below this range; symbols alone above it |
 | `nasr_db_path` | Airport db path | empty |  | NASR airports.sqlite (the SVS nasr_db_path; on the Pi /data/makerplane-data/navdata/current/airports.sqlite) |
 | `layer_navaids` | Layer: navaids | on | on / off | VOR/NDB symbols with ident and frequency |
-| `layer_fixes` | Layer: waypoints | off | on / off | named fixes as open triangles (shown at/below 20 NM) |
+| `navaids_max_nm` | Navaids: max range (NM) | `160` | 0 to 320, step 5 | navaid symbols hidden above this range |
+| `navaids_freq_max_nm` | Navaids: frequency range (NM) | `40` | 0 to 320, step 5 | navaid frequencies shown beside the ident at/below this range; ident alone above it |
+| `layer_fixes` | Layer: waypoints | off | on / off | named fixes as open triangles (shown at/below fixes_max_nm) |
+| `fixes_max_nm` | Waypoints: max range (NM) | `20` | 0 to 320, step 5 | named fixes hidden above this range (at most 400 drawn at any range) |
 | `layer_airways` | Layer: airways | off | on / off | victor/T-route segments with idents |
+| `airways_max_nm` | Airways: max range (NM) | `160` | 0 to 320, step 5 | airway lines hidden above this range |
+| `airways_label_max_nm` | Airways: ident range (NM) | `80` | 0 to 320, step 5 | airway idents shown at/below this range; lines alone above it |
 | `navaid_db_path` | Navaid db path | empty |  | navaids.sqlite (tools/build_navaid_db.py; on the Pi /data/makerplane-data/navaids/current/navaids.sqlite) |
 | `layer_flight_plan` | Layer: flight plan | on | on / off | active route: past/active/future legs, waypoint symbols, direct-to and the suspended-at-MAP extended final course (no database, reads the FIX flight-plan bus) |
+| `flight_plan_max_nm` | Flight plan: symbol range (NM) | `160` | 0 to 320, step 5 | waypoint symbols hidden above this range; the legs always draw |
+| `flight_plan_ident_max_nm` | Flight plan: ident range (NM) | `80` | 0 to 320, step 5 | waypoint idents shown at/below this range; symbols alone above it |
 | `layer_traffic` | Layer: traffic | on | on / off | ADS-B traffic from the FIX TFC block: relative altitude (needs PALT), trend arrow, alerted targets flash yellow, degraded targets drawn open, stale ones grey; TFC FAIL when a working receiver stops (no database) |
-| `terrain_mode` | Terrain mode | `relief` | `relief`, `caution` | relief = sectional-style hypsometric; caution = TAWS-style amber/red relative to altitude |
+| `layer_nexrad` | Layer: radar | off | on / off | FIS-B NEXRAD radar from the gateway's @xnexrad request (needs a stratux plugin with fisb: true): green, yellow, red, magenta from 20 dBZ, a legend with the oldest block's time; whether the map starts with it on |
+| `nexrad_control` | Radar toggle on the map | off | on / off | a RADAR key at the bottom right: tap the legend to turn the radar off, RADAR OFF to turn it on (pilot declutter) |
+| `nexrad_refresh_s` | Radar refresh (s) | `15` |  | how often the map asks the gateway for the radar; with no answer for three periods the radar is taken off and the legend says NOT UPDATED |
+| `terrain_mode` | Terrain mode | `relief` | `relief`, `caution` | relief = sectional-style hypsometric; caution = the same relief with the SVS hazard bands over it: amber and red by clearance below ownship, magenta above. Needs TALT (GPS MSL height); without it, relief and TERR UNAVAIL |
+| `terrain_palette` | Terrain hazard palette | `clearance` | `clearance`, `subdued`, `high_contrast` | caution-mode band colours; the same schemes as the SVS palette |
+| `clearance_green_ft` | Caution clearance (ft) | `1000` |  | caution mode: amber below this height over terrain (the SVS default) |
+| `clearance_yellow_ft` | Warning clearance (ft) | `500` |  | caution mode: red below this height over terrain (the SVS default) |
 | `water_db_path` | Water db path | empty |  | water.sqlite (the SVS water_db_path; on the Pi /data/makerplane-data/water/current/water.sqlite). When set, lakes and coastline from the water pack are rasterized into the terrain image |
 | `water_max_vertices` | Water vertex cap | `512` | 16 to 1024, step 16 | per-polygon vertex cap for map water rasterization (higher = more coastline/lake detail per rebuild) |
 | `water_raster` | Water raster path | `numpy` | `numpy`, `qt` | numpy = vectorised even-odd scanline fill (MP5, default); qt = legacy per-vertex QPointF/QPolygonF/drawPath path, kept for one release of A/B |
@@ -98,6 +118,8 @@ FIX keys it reads by default: `FPLCOUNT`, `FPLNAME`, `FPLSEQ`, `FPLSTATE`, `FPLA
 | `nasr_db_path` | Airport db path | empty |  | NASR airports.sqlite for FastFind/nearest airport lookup (same path as the moving map's nasr_db_path) |
 | `navaid_db_path` | Navaid db path | empty |  | navaids.sqlite for FastFind/nearest navaid and fix lookup (same path as the moving map's navaid_db_path) |
 | `procedures_db_path` | Procedures db path | empty |  | the procedures pack for SID/STAR/approach lookup (on the Pi /data/makerplane-data/procedures/current/procedures.sqlite) |
+| `plates_path` | Plates pack path | empty |  | FAA d-TPP plates pack, or a directory holding one or more regional plates packs, for the Charts page (PA12). Blank hides the FPL page's CHARTS key |
+| `hold_speed_kt` | Hold speed (kt) | `90` | 40 to 250, step 5 | speed a hold coded in minutes is turned into a distance at when the PROC page loads it (one minute at 90 kt = 1.5 nm); the bus carries no leg time |
 | `columns` | Columns | `DTK,DIS,CUM` |  | comma-separated FPL page data columns, in order; choices DTK, DIS, CUM, ETE, ETA |
 | `keypad` | On-screen keypad | on | on / off | show the gloved-finger on-screen keypad on the Entry/Direct To Waypoint pages and any text/lat-lon prompt |
 | `keyboard` | Physical keyboard | off | on / off | let a physical keyboard drive an open ident-entry surface (Entry page, Direct To page's Waypoint tab, or a text/lat-lon prompt) while it is open |
@@ -107,6 +129,7 @@ FIX keys it reads by default: `FPLCOUNT`, `FPLNAME`, `FPLSEQ`, `FPLSTATE`, `FPLA
 | `future_color` | Future leg colour | `#ffffff` | colour | colour of upcoming (not yet flown) legs |
 | `past_color` | Past leg colour | `#808080` | colour | colour of already-flown legs |
 | `row_height_mm` | List row height (mm) | `14` | 6 to 30, step 0.5 | physical height of one flight-plan row on the glass. Geometry, not text size: it sets the row pitch, the type icon and the row font. A taller pane shows MORE legs at this height rather than fewer, larger ones. Needs screenDiagonalInches to be correct for the device. |
+| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 
@@ -139,3 +162,65 @@ FIX keys it reads by default: `FPLSTATE`, `FPLPHASE`, `WPFROM`, `WPNAME`, `WPNEX
 | `text_color` | Text colour | `#ffffff` | colour | colour of the FROM/NEXT idents, separators and data |
 
 <!-- /generated -->
+
+---
+
+## `weather_page`
+
+<!-- generated:weather_page -->
+
+**Weather (FIS-B)** · palette category `navigation`
+
+FIX keys it reads by default: `LAT`, `LONG`, `FPLCOUNT`, `FPLSEQ`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `station_source` | Station | `nearest` | `nearest`, `destination`, `typed` | station shown first: the nearest airport, the active flight plan's destination airport, or the typed station below; the pilot can change it on the page |
+| `station` | Typed station | empty |  | station identifier used when Station is typed (KSBA) |
+| `nasr_db_path` | Airport db path | empty |  | NASR airports.sqlite for the nearest airport (same path as the flight plan's nasr_db_path); blank: NRST shows no station |
+| `refresh_s` | Refresh (s) | `30` | 5 to 300, step 5 | how often the page asks the gateway again; the page is drawn old after three periods with no answer |
+
+<!-- /generated -->
+
+One station's FIS-B text weather, as fix-gateway's weather store holds it: METAR
+and SPECI, TAF, PIREP, winds aloft, NOTAM and AIRMET/SIGMET/CWA. The page asks
+the same fix-gateway the display is connected to (`FixServer`, `FixPort`) for
+the station over netfix; the weather itself is not carried in FIX keys. The
+gateway needs a FIS-B source running for there to be anything to show. The page
+writes no FIX key.
+
+**Header.** `NRST`, `DEST` and `ENTER` choose the station; the selected one is
+drawn in cyan. `NRST` is the nearest airport to `LAT`/`LONG` (it needs
+`nasr_db_path` and a position that is not old or failed). `DEST` is the last
+airport in the active flight plan (a plan whose only airport is its departure
+has none). `ENTER` opens a keypad: `A` to `Z`, `0` to `9`, `BKSP`, `CLR`,
+`CANCEL` and `ENT`, up to five characters. Beside them is the station and, on
+the right, `as of` the gateway's time for its answer (DDHHMMZ).
+
+**Tabs.** `METAR`, `TAF`, `PIREP`, `WINDS`, `NOTAM`, `AIR/SIG`, each with the
+number of products in it. An `OTHER` tab appears only when the gateway sends a
+kind the page does not know; nothing is dropped.
+
+**Body.** Each product's kind, its own time (`obs` for a METAR, `issued`,
+`valid ... - ...` or `until ...`) and the state the gateway gave it, then the
+text exactly as sent, wrapped to the width. `current` and `future` products
+are white; `old` ones, and any state the page does not know, are grey. For a
+station the page asks for both forms of its name (`KCVG` and `CVG`), because
+FIS-B files METARs, TAFs and NOTAMs under the first and PIREPs and winds aloft
+under the second. An empty section other than `AIR/SIG` reads `No ... received
+for` the station. NOTAM carries a note that TFRs have no station, and AIR/SIG
+one that AIRMET, SIGMET and CWA have no station and are not sent on this page.
+`UP` and `DN` in the footer, or the mouse wheel, scroll one product at a time.
+
+**When there is nothing to show.**
+
+| On the page | Means |
+|---|---|
+| `NO FIS-B` and a reason | The gateway has no FIS-B receiver running, is too old to send weather, did not answer, or sent an answer the page could not read. |
+| `NO STATION` | The gateway refused the identifier. |
+| `NO POSITION`, `NO AIRPORT DATABASE`, `NO AIRPORT NEARBY` | `NRST` could not pick a station. |
+| `NO FLIGHT PLAN`, `NO DESTINATION AIRPORT IN THE PLAN` | `DEST` could not pick a station. |
+| `NOT UPDATED: last answer ...`, everything grey | No answer for three refresh periods. The footer reads `NOT UPDATED` instead of `FIS-B`. |
+
+A failed refresh never leaves the previous answer's products on the page. The
+page asks the gateway only once it has been shown.

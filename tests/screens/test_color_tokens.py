@@ -19,8 +19,18 @@ from pyefis.screens.screenbuilder_preferences import apply_preferences
 # The contract's section 5 tier table, as (type, prop) -> token. The AI-family
 # horizon_heading_color row covers both AI types.
 CONTRACT_MAP = {
+    ("autopilot_panel", "active_color"): "state.valid",
+    ("autopilot_panel", "armed_color"): "ink.primary",
+    ("autopilot_panel", "caution_color"): "state.caution",
+    ("autopilot_panel", "key_color"): "surface.raised",
+    ("autopilot_panel", "text_color"): "ink.primary",
+    ("autopilot_panel", "muted_color"): "ink.muted",
+    ("autopilot_panel", "line_color"): "line.border",
+    ("autopilot_panel", "target_color"): "nav.reference",
+    ("autopilot_panel", "bg_color"): "surface.base",
     ("horizontal_situation_indicator", "course_color"): "nav.course",
     ("horizontal_situation_indicator", "track_color"): "nav.course",
+    ("horizontal_situation_indicator", "turn_rate_color"): "nav.course",
     ("horizontal_situation_indicator", "heading_bug_color"): "nav.reference",
     ("horizontal_situation_indicator", "bearing_color"): "nav.reference",
     ("horizontal_situation_indicator", "vloc_color"): "state.valid",
@@ -48,6 +58,13 @@ CONTRACT_MAP = {
     ("checklist", "response_color"): "accent",
     ("moving_map", "road_color"): "map.road",
     ("moving_map", "river_color"): "map.water",
+    ("annunciator", "bg_color"): "surface.base",
+    ("annunciator", "status_color"): "state.valid",
+    ("annunciator", "advisory_color"): "ink.primary",
+    ("annunciator", "info_color"): "accent",
+    ("annunciator", "off_color"): "ink.muted",
+    ("annunciator", "caution_color"): "state.caution",
+    ("annunciator", "warning_color"): "state.warning",
 }
 
 
@@ -130,11 +147,11 @@ def test_unmigrated_type_resolves_by_option_name():
 
 
 def test_valueless_token_falls_back_to_widget_default(caplog):
-    config = {"type": "value_text", "options": {"value_color": "state.warning"}}
+    config = {"type": "value_text", "options": {"value_color": "map.terrain"}}
     with caplog.at_level(logging.WARNING):
         apply_preferences(config, _prefs())
     assert "value_color" not in config["options"]
-    assert "state.warning" in caplog.text
+    assert "map.terrain" in caplog.text
 
 
 # -- resolution order (DoD b) ------------------------------------------------

@@ -26,12 +26,15 @@ importing Qt.
 
 from __future__ import annotations
 
+import functools
 import logging
+import weakref
 from dataclasses import dataclass, field
 
 from . import geo
 from . import model
 from . import proc_load
+from . import vocab
 
 log = logging.getLogger(__name__)
 
@@ -45,17 +48,13 @@ def _cmd_seq(text) -> int:
 
 MAX_SLOTS = 100
 
-TYPE_TO_FPLTYPE = {"unknown": 0, "airport": 1, "vor": 2, "ndb": 3, "fix": 4, "user": 5, "map": 6}
-FPLTYPE_TO_TYPE = {v: k for k, v in TYPE_TO_FPLTYPE.items()}
+TYPE_TO_FPLTYPE = vocab.TYPE_TO_FPLTYPE
+FPLTYPE_TO_TYPE = vocab.FPLTYPE_TO_TYPE
 
-# PA3 (fix-gateway#27) replaced the scalar FPLfROLE (0 none/1 iaf/2 faf/3
-# map/4 mahp) with a FPLfFLAGS bitfield shared with fly-over (0x01) and
-# from-a-coded-procedure (0x20) -- neither of which this module reads or
-# writes yet. The bit positions do NOT match the old scalar values (faf was
-# 2, IAF's bit is 0x02), so this has to be an explicit table in both
-# directions -- a straight rename/shift would silently turn faf into iaf.
-ROLE_TO_FLAG = {"none": 0x00, "iaf": 0x02, "faf": 0x04, "map": 0x08, "mahp": 0x10}
-_FLAG_TO_ROLE = ((0x02, "iaf"), (0x04, "faf"), (0x08, "map"), (0x10, "mahp"))
+# The role rides in FPLfFLAGS beside fly-over and from-a-coded-procedure,
+# which this module carries through untouched (vocab.ROLE_TO_FLAG).
+ROLE_TO_FLAG = vocab.ROLE_TO_FLAG
+_FLAG_TO_ROLE = tuple((bit, role) for role, bit in ROLE_TO_FLAG.items() if bit)
 
 
 def _flag_to_role(flags: int) -> str:
@@ -80,8 +79,11 @@ ENGINE_OUTPUT_KEYS = (
 # precedent). FPLSUSPMAP (G49): 1 = suspended at the MAP auto-suspend.
 # FPLLDSEQ (PA8): the FPLSEQ of the route the engine has loaded; it differs
 # from FPLSEQ after a rejected commit, when the slots on the bus hold a
-# route the engine refused.
-OPTIONAL_ENGINE_OUTPUT_KEYS = ("FPLSUSPMAP", "FPLLDSEQ")
+# route the engine refused. FPLHOLDSLOT/FPLHOLDENT/FPLHOLDCOMMIT
+# (HOLDENT1): the next hold's slot, its AIM 5-3-8 entry, and whether that
+# entry is the one being flown or a prediction.
+OPTIONAL_ENGINE_OUTPUT_KEYS = ("FPLSUSPMAP", "FPLLDSEQ",
+                               "FPLHOLDSLOT", "FPLHOLDENT", "FPLHOLDCOMMIT")
 
 # TURN3 (fix-gateway flightplan.yaml, AER-5418): FPLfTA, each slot's fly-by
 # turn anticipation in nm, the one slot field the engine writes. Read and
@@ -89,9 +91,13 @@ OPTIONAL_ENGINE_OUTPUT_KEYS = ("FPLSUSPMAP", "FPLLDSEQ")
 # gateway reads as no arcs, the square corners drawn before the key.
 TURN_FIELD = "TA"
 
+# The staged direct-to point (Appendix A): watched as well, since the map
+# draws it, and its writes are rare (stage_direct_to).
+_DTO_KEYS = ("DTOID", "DTOLAT", "DTOLON", "DTOTYPE")
+
 _STATIC_KEYS = (
     "FPLCOUNT", "FPLNAME", "FPLSEQ", "FPLSEGCNT", "FPLAPRTYPE", "FPLDBCYC",
-    "DTOID", "DTOLAT", "DTOLON", "DTOTYPE",
+    *_DTO_KEYS,
     "FPLCMD", "FPLCMDACK", "FPLMSG",
 )
 
@@ -112,9 +118,58 @@ SEGMENT_FIELDS = (
 )
 KIND_TO_WIRE = {kind: n for n, kind in enumerate(model.SEGMENT_KINDS)}
 
+# Staging blocks (EFB4b, AER-6706; PROV0, AER-6749): a plan an outside source
+# has put on the bus beside the route block, waiting for the pilot to accept
+# or reject it. Each block has the same shape: points <prefix>1..100 ID, LAT,
+# LON, TYPE, then <prefix>COUNT and <prefix>NAME, then <prefix>SEQ written
+# last; <prefix>DONE is the SEQ the pilot answered, and the one key of the
+# block the editor writes. A plan is staged while SEQ > 0 and DONE differs
+# from it. Nothing here knows where a block's plan came from: the page's
+# prompt text does. Read and watched when the gateway has a block, never
+# probed: an older gateway keeps the bridge available, with nothing staged.
+@dataclass(frozen=True)
+class StagingBlock:
+    prefix: str
+    count: str
+    name: str
+    seq: str
+    done: str
+
+
+# fix-gateway fpl_exchange's pending import (doc/flightplan_keys.md,
+# "Pending import"). Further blocks of the same shape join STAGING_BLOCKS.
+FPLIMP = StagingBlock(prefix="FPLIMP", count="FPLIMPCOUNT", name="FPLIMPNAME",
+                      seq="FPLIMPSEQ", done="FPLIMPDONE")
+STAGING_BLOCKS = (FPLIMP,)
+STAGING_POINT_FIELDS = (("ID", "str", ""), ("LAT", "float", 0.0), ("LON", "float", 0.0),
+                        ("TYPE", "int", 0))
+# FPLfID holds up to 6 characters (doc/flightplan_keys.md); a staged ident
+# may be longer (FPLIMPfID takes 12). Only a user waypoint is that long, and
+# it is placed by its position, so its ident is a label: it loads cut to 6,
+# with the whole identifier kept as the waypoint's name (ARCH1, AER-6402).
+ROUTE_ID_MAX_LEN = 6
+
+
+# A route string staged on the bus (RTE2, AER-6956): fix-gateway
+# fpl_exchange's FPLRTE, the text pasted on its page, then FPLRTESEQ; DONE
+# is the SEQ the pilot answered, the one key the editor writes (fix-gateway
+# doc/flightplan_keys.md, "Pending route text"). Text only: the page expands
+# it from its own navdata, as a route typed on the FPL menu (RTE1b).
+@dataclass(frozen=True)
+class RouteTextBlock:
+    text: str
+    seq: str
+    done: str
+
+
+FPLRTE = RouteTextBlock(text="FPLRTE", seq="FPLRTESEQ", done="FPLRTEDONE")
+# The keys whose write can start, replace or withdraw a staged plan or route.
+STAGING_WATCH_KEYS = frozenset([k for b in STAGING_BLOCKS for k in (b.seq, b.done)]
+                               + [FPLRTE.seq, FPLRTE.done])
+
 # The FPLfFLAGS bits that are not the role (fly-over, from a coded
 # procedure): carried on Waypoint.flags.
-_ROLE_BITS = 0x02 | 0x04 | 0x08 | 0x10
+_ROLE_BITS = vocab.ROLE_BITS
 
 
 def _slot_key(n: int, name: str) -> str:
@@ -123,6 +178,20 @@ def _slot_key(n: int, name: str) -> str:
 
 def _seg_key(k: int, name: str) -> str:
     return f"FPLS{k}{name}"
+
+
+_SLOT_NAMES = tuple(name for name, _, _ in SLOT_FIELDS)
+_SEG_NAMES = tuple(name for name, _, _ in SEGMENT_FIELDS)
+
+
+@functools.cache
+def _slot_keys(n: int) -> tuple[str, ...]:
+    return tuple(_slot_key(n, name) for name in _SLOT_NAMES)
+
+
+@functools.cache
+def _seg_keys(k: int) -> tuple[str, ...]:
+    return tuple(_seg_key(k, name) for name in _SEG_NAMES)
 
 
 def route_key_specs():
@@ -141,6 +210,22 @@ def route_key_specs():
             ("DTOTYPE", "int", 0), ("FPLCMD", "str", ""), ("FPLCMDACK", "int", 0),
             ("FPLMSG", "str", "")):
         yield key, dtype, blank
+
+
+def staging_key_specs(block=FPLIMP):
+    """``(key, dtype, blank)`` for one staging block, apart from
+    :func:`route_key_specs` because a gateway may not have it."""
+    for n in range(1, MAX_SLOTS + 1):
+        for name, dtype, blank in STAGING_POINT_FIELDS:
+            yield f"{block.prefix}{n}{name}", dtype, blank
+    yield from ((block.count, "int", 0), (block.name, "str", ""),
+                (block.seq, "int", 0), (block.done, "int", 0))
+
+
+def route_text_key_specs():
+    """``(key, dtype, blank)`` for the staged route string (RTE2), which a
+    gateway from before it does not have."""
+    yield from ((FPLRTE.text, "str", ""), (FPLRTE.seq, "int", 0), (FPLRTE.done, "int", 0))
 
 
 def _probe_keys():
@@ -198,6 +283,24 @@ class ItemValue:
 
 
 @dataclass
+class StagedPoint:
+    id: str
+    lat: float
+    lon: float
+    type: str
+
+
+@dataclass
+class StagedPlan:
+    """A plan waiting for the pilot in *block*: *seq* is the block's SEQ it
+    arrived under, the value Accept and Reject answer."""
+    block: StagingBlock
+    seq: int
+    name: str
+    points: list[StagedPoint] = field(default_factory=list)
+
+
+@dataclass
 class DirectTo:
     id: str
     lat: float
@@ -205,9 +308,28 @@ class DirectTo:
     type: str
 
 
+class _KeyedWrite:
+    """The slot of one watched item: FixBridge._notify with the item's key
+    (FixBridge._watch). Holds the bridge weakly."""
+
+    def __init__(self, bridge, key):
+        self._bridge = weakref.ref(bridge)
+        self._key = key
+
+    def notify(self, *_args) -> None:
+        bridge = self._bridge()
+        if bridge is not None:
+            bridge._notify(self._key)
+
+
 class FixBridge:
     """Wraps ``pyavtools.fix``. *fix_module* is the imported ``pyavtools.fix``
     (or a compatible test double exposing ``.db``)."""
+
+    # _get()'s item cache, and the database it was filled from.
+    _items: dict | None = None
+    _item_rows: dict | None = None
+    _items_db = None
 
     def __init__(self, fix_module):
         self._fix = fix_module
@@ -215,9 +337,15 @@ class FixBridge:
         self._published_count = 0
         self._published_segcnt = 0
         self._ack_callbacks: dict[int, callable] = {}
-        self._listeners: list[callable] = []
+        self._listeners: list[tuple[callable, bool]] = []
+        self._watchers: list[_KeyedWrite] = []
 
         self.available = self._probe()
+        # The staging blocks this gateway has.
+        self.staging = tuple(b for b in STAGING_BLOCKS
+                             if self.available and self._probe_staging(b))
+        # Whether this gateway has the staged route string (RTE2).
+        self.route_text = self.available and self._probe_route_text()
         if self.available:
             self._published_count = int(self._get("FPLCOUNT").value)
             self._published_segcnt = int(self._get("FPLSEGCNT").value)
@@ -232,8 +360,50 @@ class FixBridge:
         except KeyError:
             return False
 
+    def _probe_staging(self, block) -> bool:
+        keys = [block.count, block.name, block.seq, block.done]
+        for n in (1, MAX_SLOTS):
+            keys.extend(f"{block.prefix}{n}{name}" for name, _, _ in STAGING_POINT_FIELDS)
+        try:
+            for key in keys:
+                self._fix.db.get_item(key)
+            return True
+        except KeyError:
+            return False
+
+    def _probe_route_text(self) -> bool:
+        try:
+            for key, _dtype, _blank in route_text_key_specs():
+                self._fix.db.get_item(key)
+            return True
+        except KeyError:
+            return False
+
     def _get(self, key):
-        return self._fix.db.get_item(key)
+        # pyavtools keeps one item object per key for the life of its
+        # database -- a gateway reconnect redefines the same object -- so
+        # the item is looked up once. get_item() takes a lock and waits on
+        # the database's init event every call, and the readers here make
+        # some 300 lookups for one route (pyEfis #480). A key that is not
+        # there is not cached: it may be defined later.
+        db = self._fix.db
+        if self._items is None or db is not self._items_db:
+            self._items = {}
+            self._item_rows = {}
+            self._items_db = db
+        item = self._items.get(key)
+        if item is None:
+            item = self._items[key] = db.get_item(key)
+        return item
+
+    def _row(self, keys):
+        """The items for *keys* (one slot's or segment's fields), looked up
+        together and kept, as _get keeps one."""
+        self._get(keys[0])          # resets both caches on a new database
+        row = self._item_rows.get(keys)
+        if row is None:
+            row = self._item_rows[keys] = tuple(self._get(k) for k in keys)
+        return row
 
     def _set(self, key, value) -> None:
         # set_value() only updates pyEfis's local copy: pyavtools sends a key
@@ -243,7 +413,7 @@ class FixBridge:
         # looked right on glass while the engine saw nothing (AER-810 bench,
         # 2026-10-10: three waypoints on screen, FPLCOUNT=1 on fixgw). Same
         # value-then-output_value() pattern as hmi/functions.py setValue.
-        item = self._fix.db.get_item(key)
+        item = self._get(key)
         item.value = value
         item.output_value()
 
@@ -369,14 +539,19 @@ class FixBridge:
         cb(seq, value >= 0, self._get("FPLMSG").value)
 
     # -- ActivePlan read-back ---------------------------------------------
-    def add_listener(self, callback) -> None:
+    def add_listener(self, callback, keyed=False) -> None:
         """*callback()* is invoked (no arguments) on every write of
-        ``FPLSEQ`` or of an engine output -- a write, not a change: the
-        engine rewrites all its outputs each cycle, so expect some 25 calls
-        per cycle. The listener re-reads what it needs via
+        ``FPLSEQ``, of an engine output, of a slot's ``FPLfTA`` or of the
+        staged direct-to point -- a write, not a change: the engine
+        rewrites all its outputs each cycle, so expect some 25 calls per
+        cycle. The listener re-reads what it needs via
         :meth:`read_engine`, and :meth:`read_route` only when
-        :meth:`route_key` has moved."""
-        self._listeners.append(callback)
+        :meth:`route_key` has moved.
+
+        With *keyed* the callback gets the written key, ``callback(key)``,
+        so a listener can skip a write that cannot change what it shows
+        without reading anything: most of the 25 are readouts."""
+        self._listeners.append((callback, keyed))
 
     def _optional_items(self):
         for key in OPTIONAL_ENGINE_OUTPUT_KEYS:
@@ -385,24 +560,45 @@ class FixBridge:
             except KeyError:
                 continue
 
+    def _watch(self, key, item):
+        # A bound method, not a partial or lambda: PyQt holds a bound
+        # method's object weakly, so a bridge that is dropped (a widget
+        # rebuilt, a second writer) disconnects instead of staying alive
+        # on the item's signal with its listeners. The bridge owns the
+        # _KeyedWrite, which holds the bridge only weakly.
+        watcher = _KeyedWrite(self, key)
+        self._watchers.append(watcher)
+        item.valueWrite[item.dtype].connect(watcher.notify)
+
     def _connect_readback(self):
-        for key in ("FPLSEQ",) + ENGINE_OUTPUT_KEYS:
-            item = self._get(key)
-            item.valueWrite[item.dtype].connect(self._notify)
-        for _key, item in self._optional_items():
-            item.valueWrite[item.dtype].connect(self._notify)
+        for key in ("FPLSEQ",) + ENGINE_OUTPUT_KEYS + _DTO_KEYS:
+            self._watch(key, self._get(key))
+        for key, item in self._optional_items():
+            self._watch(key, item)
+        for block in self.staging:
+            # SEQ is written last by the block's writer; DONE by any
+            # display's editor, so an answer on one display clears them all.
+            for key in (block.seq, block.done):
+                self._watch(key, self._get(key))
+        if self.route_text:
+            for key in (FPLRTE.seq, FPLRTE.done):
+                self._watch(key, self._get(key))
         for n in range(1, MAX_SLOTS + 1):
+            key = _slot_key(n, TURN_FIELD)
             try:
-                item = self._get(_slot_key(n, TURN_FIELD))
+                item = self._get(key)
             except KeyError:
                 break
-            item.valueWrite[item.dtype].connect(self._notify)
+            self._watch(key, item)
         ack_item = self._get("FPLCMDACK")
         ack_item.valueWrite[ack_item.dtype].connect(self._on_cmdack)
 
-    def _notify(self, *_args) -> None:
-        for cb in list(self._listeners):
-            cb()
+    def _notify(self, key) -> None:
+        for cb, keyed in list(self._listeners):
+            if keyed:
+                cb(key)
+            else:
+                cb()
 
     def route_key(self):
         """``(FPLSEQ, FPLCOUNT, FPLSEGCNT, FPLLDSEQ)``: equal keys mean the
@@ -433,7 +629,7 @@ class FixBridge:
         count = int(self._get("FPLCOUNT").value)
         slots = []
         for i in range(1, count + 1):
-            v = {name: self._get(_slot_key(i, name)).value for name, _, _ in SLOT_FIELDS}
+            v = dict(zip(_SLOT_NAMES, [item.value for item in self._row(_slot_keys(i))]))
             flags = int(v["FLAGS"])
             slots.append(RouteSlot(
                 id=v["ID"], lat=v["LAT"], lon=v["LON"],
@@ -444,7 +640,7 @@ class FixBridge:
                 ctr_lon=float(v["CTRLON"]), turn=v["TURN"] or ""))
         segments = []
         for k in range(1, int(self._get("FPLSEGCNT").value) + 1):
-            v = {name: self._get(_seg_key(k, name)).value for name, _, _ in SEGMENT_FIELDS}
+            v = dict(zip(_SEG_NAMES, [item.value for item in self._row(_seg_keys(k))]))
             kind = int(v["KIND"])
             segments.append(RouteSegment(
                 kind=model.SEGMENT_KINDS[kind] if 0 <= kind < len(model.SEGMENT_KINDS)
@@ -496,6 +692,65 @@ class FixBridge:
             out[key] = ItemValue(value=item.value, old=item.old, bad=item.bad, fail=item.fail)
         return out
 
+    def staged_seq(self, block=FPLIMP) -> int | None:
+        """The SEQ of the plan waiting in *block*: set while SEQ > 0 and
+        DONE differs from it. None when nothing is staged there, or the
+        gateway has no such block."""
+        if block not in self.staging:
+            return None
+        try:
+            seq = int(self._get(block.seq).value)
+            done = int(self._get(block.done).value)
+        except (TypeError, ValueError):
+            return None
+        return seq if seq > 0 and done != seq else None
+
+    def read_staged(self, block=FPLIMP) -> StagedPlan | None:
+        """The plan waiting in *block* (:meth:`staged_seq`), or None. Read
+        whole: a caller that must know the points did not change under it
+        compares two reads (SEQ is written last, but a newer plan overwrites
+        the points before it bumps the counter)."""
+        seq = self.staged_seq(block)
+        if seq is None:
+            return None
+        count = max(0, min(int(self._get(block.count).value or 0), MAX_SLOTS))
+        points = []
+        for n in range(1, count + 1):
+            ident, lat, lon, typ = (self._get(f"{block.prefix}{n}{name}").value
+                                    for name, _, _ in STAGING_POINT_FIELDS)
+            points.append(StagedPoint(id=str(ident or ""), lat=float(lat), lon=float(lon),
+                                      type=FPLTYPE_TO_TYPE.get(int(typ), "unknown")))
+        return StagedPlan(block=block, seq=seq, name=str(self._get(block.name).value or ""),
+                          points=points)
+
+    def answer_staged(self, block, seq: int) -> None:
+        """Answer the plan *seq* in *block*, accepted or rejected
+        (DONE = seq). An accepted plan is committed first, through
+        :meth:`publish`; this only says it has been dealt with."""
+        if block in self.staging:
+            self._set(block.done, int(seq))  # writes: FPLIMPDONE
+
+    def staged_route(self) -> tuple[int, str] | None:
+        """``(seq, text)`` of the route string waiting on the bus (RTE2):
+        set while FPLRTESEQ > 0 and FPLRTEDONE differs from it, and the
+        text is not blank. None otherwise, or when the gateway has no
+        such keys."""
+        if not self.route_text:
+            return None
+        try:
+            seq = int(self._get(FPLRTE.seq).value)
+            done = int(self._get(FPLRTE.done).value)
+        except (TypeError, ValueError):
+            return None
+        text = str(self._get(FPLRTE.text).value or "").strip()
+        return (seq, text) if seq > 0 and done != seq and text else None
+
+    def answer_staged_route(self, seq: int) -> None:
+        """Answer the route string *seq*, accepted or rejected
+        (FPLRTEDONE = seq), after any commit, as :meth:`answer_staged`."""
+        if self.route_text:
+            self._set(FPLRTE.done, int(seq))  # writes: FPLRTEDONE
+
     def read_direct_to(self) -> DirectTo | None:
         """The staged direct-to point (``DTO*``, Appendix A) -- consumed by
         the map layer (FP6) to draw the activation-point-to-DTO line when
@@ -522,7 +777,7 @@ def _slot_to_waypoint(slot: RouteSlot, coded_crs: bool) -> model.Waypoint:
 # back (the engine flies it). For every other leg the bridge derived CRS
 # from the great circle and the then-current MAGVAR, so reading it back as
 # a coded course would freeze a variation-dependent number into the plan.
-CODED_COURSE_PTS = frozenset({"CF", "CA", "FC", "VA", "VM", "VI", "FA", "HM", "HF", "HA", "PI"})
+CODED_COURSE_PTS = vocab.CODED_COURSE_PTS
 
 
 def route_to_plan(route: RouteBlock) -> model.FlightPlan:
@@ -544,6 +799,23 @@ def route_to_plan(route: RouteBlock) -> model.FlightPlan:
     if route.name != plan.default_name():
         plan.name = route.name
     return plan
+
+
+def staged_to_plan(staged: StagedPlan, source: str = "device") -> model.FlightPlan:
+    """The staged plan as the plan Accept commits: one waypoint segment per
+    point, each a TF leg to its fix, the staged name, and *source* (the
+    model's provenance field, which the caller names). A staging block
+    carries no altitudes, speeds, airways or procedures, so the plan has
+    none. An ident longer than ``FPLfID`` holds is cut to
+    :data:`ROUTE_ID_MAX_LEN`, and the whole identifier kept as the name."""
+    wps = []
+    for pt in staged.points:
+        wp_type = pt.type if pt.type in model.WAYPOINT_TYPES else "fix"
+        ident = pt.id[:ROUTE_ID_MAX_LEN]
+        wps.append(model.Waypoint(id=ident, type=wp_type, lat=pt.lat, lon=pt.lon,
+                                  name=pt.id if ident != pt.id else ""))
+    return model.FlightPlan(name=staged.name[:model.NAME_MAX_LEN], waypoints=wps,
+                            source=source)
 
 
 def _segments_from_table(route: RouteBlock, wps):

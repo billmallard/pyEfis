@@ -26,9 +26,10 @@ pointer). Already present:
 - **Linear moving-scale tape** with tick marks + numeric labels (major/minor via
   `majorDiv`/`minorDiv`), a **fixed read pointer** (index triangle) and an optional
   **digital read-out** (`NumericalDisplay`, `numeric_box`) — the §17.8 tape format.
-- **Failure annunciation** on the read-out: `fail` → `XXX`, `old`/`bad` → blank/grey
-  (`NumericalDisplay`), driven by the standard FIX signals; the round-dial `Altimeter`
-  greys on `old`/`bad` and shows `XXX` on `fail`.
+- **Failure annunciation** on the read-out: `fail`/`old` → `XXX`, `bad` → the value in
+  amber (CERT1c) (`NumericalDisplay`), driven by the standard FIX signals; the round-dial `Altimeter`
+  follows the same convention: `fail`/`old` -> red `XXX` and no needles, `bad` -> needles and
+  markings in amber (CERT1g).
 - **Value rounding** (`round_to`) so a jittery source (e.g. VS) snaps the box without the
   tape scroll losing smoothness; **unit switching** (ft/m).
 
@@ -59,7 +60,7 @@ anchor the test catalog (§5). **Status** is the widget as of this writing.
 | ID | Requirement | Trigger | Required response | Cite | Status |
 |----|-------------|---------|-------------------|------|--------|
 | **AL-DISP-001** | Linear moving-scale tape: scrolling scale, fixed pointer, digital read-out | always | Present-value read-out + fixed index over a moving scale | §17.8.a p.43 | **DONE** |
-| **AL-ANN-001** | Altitude-invalid annunciation | `ALT` fail / old / bad | Fail or old (expired TOL): read-out `XXX`, scale/alt bug/trend blanked under a red X (CERT1a/CERT1b). Bad (suspect): read-out blank, scale kept inside an amber frame (CERT1b). BARO stays live | §18; §2 governing principle | **DONE** |
+| **AL-ANN-001** | Altitude-invalid annunciation | `ALT` fail / old / bad | Fail or old (expired TOL): read-out `XXX`, scale/alt bug/trend blanked under a red X (CERT1a/CERT1b). Bad (suspect): scale kept inside an amber frame (CERT1b), read-out shows the value in amber, not blank (CERT1c). BARO stays live | §18; §2 governing principle | **DONE** |
 | **AL-BARO-001** | **Baro setting box on the tape** | ALT tape (`show_baro`) | `BARO` at the bottom of the tape in inHg (`29.92`) or hPa (`1013`); touch selects it, inner/outer knob step 0.01/0.10 inHg or 1/10 hPa (whole hPa after the round trip), push sets standard, clamped to 27.5-31.5 inHg | pyEfis #311 | **DONE** |
 | **AL-MARK-001** | **Standard 500-/1,000-ft increment denotation** | always | Distinct emphasis at 1,000-ft (label + longest tick) and 500-ft (intermediate tick), above the minor ticks | §17.8.a p.43 | **DONE** — three tick tiers |
 | **AL-TREND-001** | **6-second altitude-trend indicator** | always (unless a VSI is adjacent right) | A trend vector predicting altitude ~6 s ahead (level-off look-ahead) | §17.8.b p.43 | **DONE** — cyan trend vector (`show_trend`, ALT-default) |
@@ -113,10 +114,11 @@ Symbology is industry convention grounded in open references: **AC 23.1311-1C** 
 
 ## 7. Open items
 
-- **Altitude deviation alerting.** The gateway half is done: fix-gateway #90 sets the
-  `ALTSEL` annunciate flag on deviation, armed on capture (EFIS-ALTSEL-005/-009/-010).
-  The display half, recolouring the bug while the flag is set (EFIS-ALTSEL-006), is not
-  implemented in this tape yet.
+- **Altitude deviation alerting.** Done in both halves: fix-gateway #90 sets the
+  `ALTSEL` annunciate flag on deviation, armed on capture (EFIS-ALTSEL-005/-009/-010),
+  and pyEfis #362 recolours the box and bug while it is set (EFIS-ALTSEL-006). The
+  autopilot's capture look on the box (AL-CAP-001, AFC4) is specified in
+  [`ap_annunciator_widget_spec.md`](ap_annunciator_widget_spec.md).
 - The `Altimeter_Tape` class is shared with the VS tape (`dbkey="VS"`); keep the trend
   opt-out-able so a VS instance (or a tape beside a VSI, §17.8.b) can disable it.
 - **Baro (Kollsman) setting** display is a separate widget/requirement, not part of this

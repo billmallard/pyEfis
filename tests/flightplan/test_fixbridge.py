@@ -8,8 +8,10 @@ separate repo and its ``database/flightplan.yaml`` is not part of this
 fixture.
 """
 
+import gc
 import subprocess
 import sys
+import weakref
 from pathlib import Path
 
 import pytest
@@ -394,6 +396,22 @@ def test_pilot_name_survives_the_bus_and_later_edits(fix):
     assert fix.db.get_item("FPLNAME").value == "COAST RUN"
 
 
+def test_fm_leg_coded_heading_survives_a_bus_round_trip(fix):
+    """FPA1: the engine flies an FM leg on its coded heading and keys the
+    leg's identity on it. The FPL page re-reads its plan from the bus after
+    every commit, so a reader that dropped FM's CRS made the next publish
+    write the great-circle bearing (297 here) in its place."""
+    _define_all_fp1_keys(fix)
+    bridge = fixbridge.FixBridge(fix)
+    fm = model.Waypoint(id="GVO", type="fix", lat=34.531, lon=-120.091, pt="FM", crs=255.0)
+    bridge.publish(model.FlightPlan(name="FM", waypoints=[ROUTE_327[0], fm]))
+    assert fix.db.get_item("FPL2CRS").value == 255.0
+    plan = bridge.read_plan()
+    assert plan.waypoints[1].crs == 255.0
+    bridge.publish(plan)
+    assert fix.db.get_item("FPL2CRS").value == 255.0
+
+
 def test_route_to_plan_reads_default_name_as_unnamed():
     """A restarted display (no in-process state) sees the same thing: the
     rule is the bus name against the bus slots, nothing remembered."""
@@ -485,3 +503,83 @@ def test_two_bridges_never_reuse_a_command_seq(fix):
     assert fpl.command("RESUME") == 3
     fix.db.set_value("FPLCMDACK", -9)      # another display got to 9
     assert mapb.command("DTOX") == 10
+
+
+def test_keyed_listener_gets_the_written_key(fix):
+    _define_all_fp1_keys(fix)
+    bridge = fixbridge.FixBridge(fix)
+    keys, plain = [], []
+    bridge.add_listener(keys.append, keyed=True)
+    bridge.add_listener(lambda: plain.append(1))
+
+    fix.db.set_value("WPDIS", 3.0)
+    fix.db.set_value("FPLSTATE", 1)
+
+    assert keys == ["WPDIS", "FPLSTATE"]
+    assert plain == [1, 1]
+
+
+def test_staging_a_direct_to_notifies_with_its_keys(fix):
+    """The map draws the staged point (off-route direct-to)."""
+    _define_all_fp1_keys(fix)
+    bridge = fixbridge.FixBridge(fix)
+    keys = []
+    bridge.add_listener(keys.append, keyed=True)
+
+    bridge.stage_direct_to(model.Waypoint(id="RZS", type="vor", lat=34.02, lon=-119.55))
+
+    assert set(keys) == {"DTOID", "DTOLAT", "DTOLON", "DTOTYPE"}
+
+
+def test_a_dropped_bridge_stops_notifying(fix):
+    """The item signals hold a bridge's slots weakly: a bridge nobody keeps
+    (a rebuilt widget, a second writer) neither stays alive nor keeps
+    calling its listeners."""
+    _define_all_fp1_keys(fix)
+    calls = []
+    bridge = fixbridge.FixBridge(fix)
+    bridge.add_listener(lambda: calls.append(1))
+    ref = weakref.ref(bridge)
+    del bridge
+    gc.collect()
+
+    fix.db.set_value("WPDIS", 3.0)
+
+    assert ref() is None
+    assert calls == []
+
+
+def test_each_item_is_looked_up_in_the_database_once(fix, monkeypatch):
+    """get_item() takes a lock and waits on the init event every call; the
+    bridge keeps the item (pyavtools never replaces one)."""
+    _define_all_fp1_keys(fix)
+    bridge = fixbridge.FixBridge(fix)
+    bridge.publish(_plan(3))
+    calls = []
+    get_item = fix.db.get_item
+    monkeypatch.setattr(fix.db, "get_item", lambda key, *a, **k: (calls.append(key), get_item(key, *a, **k))[1])
+
+    first = bridge.read_route()
+    looked_up = len(calls)
+    second = bridge.read_route()
+
+    assert first == second
+    assert len(calls) == looked_up
+    assert len(calls) == len(set(calls))
+
+
+def test_a_new_database_object_is_looked_up_again(fix):
+    _define_all_fp1_keys(fix)
+    bridge = fixbridge.FixBridge(fix)
+    bridge.read_route()
+
+    class DB:
+        def get_item(self, key):
+            raise KeyError(key)
+
+    real = bridge._fix.db
+    bridge._fix.db = DB()
+    with pytest.raises(KeyError):
+        bridge.read_route()
+    bridge._fix.db = real
+    assert bridge.read_route() is not None

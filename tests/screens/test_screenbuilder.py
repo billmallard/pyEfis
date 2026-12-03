@@ -21,6 +21,7 @@ from pyefis.screens import screenbuilder
 from pyefis.screens import screenbuilder_factory
 from pyefis.screens.screenbuilder import Screen
 from pyefis.instruments.ai import svs as svs_module
+from pyefis.instruments import weston as weston_module
 
 
 # ── Minimal QWidget parent ────────────────────────────────────────────────────
@@ -1638,7 +1639,7 @@ class TestScreenBuilderPreferencesAndOptions:
 
     def test_weston_without_span_uses_unconstrained_constructor(self, fix, qtbot, monkeypatch):
         _FakeWeston.calls = []
-        monkeypatch.setattr(screenbuilder.weston, "Weston", _FakeWeston)
+        monkeypatch.setattr(weston_module, "Weston", _FakeWeston)
         screen = Screen(_TestParent(_config_with_instruments([]), config_path=str(Path.cwd())))
         qtbot.addWidget(screen)
         screen.layout = {"rows": 10, "columns": 10}
@@ -1709,12 +1710,13 @@ class TestScreenBuilderPreferencesAndOptions:
         assert screen.get_instrument_defaults("turn_coordinator") == ["ROT", "ALAT"]
         assert screen.get_instrument_defaults("vsi_pfd") == ["VS"]
         # virtual_vfr: the attitude keys plus the SVS camera's position keys
-        # (COURSE went with the legacy CIFP overlay, VVFR1).
+        # (COURSE went with the legacy CIFP overlay, VVFR1). The camera
+        # height is TALT, not the baro-corrected ALT (SVSALT1).
         assert screen.get_instrument_defaults("virtual_vfr") == [
             "PITCH",
             "LAT",
             "LONG",
-            "ALT",
+            "TALT",
             "ROLL",
             "ALAT",
             "TAS",
@@ -2245,7 +2247,7 @@ class TestScreenBuilderExternalWidgets:
         self, fix, qtbot, monkeypatch, instrument, expected
     ):
         _FakeWeston.calls = []
-        monkeypatch.setattr(screenbuilder.weston, "Weston", _FakeWeston)
+        monkeypatch.setattr(weston_module, "Weston", _FakeWeston)
         config = _config_with_instruments([instrument])
         screen = Screen(_TestParent(config, config_path=str(Path.cwd())))
         qtbot.addWidget(screen)
