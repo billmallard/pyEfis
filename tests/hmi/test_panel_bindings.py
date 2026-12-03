@@ -159,9 +159,10 @@ def test_each_binding_is_its_button_files_command():
         if cmd and cmd[0].startswith("TSBTN{id}"):
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
-    # 27 one-action buttons, and the six two-action flight plan launchers
-    # (TESS7): one binding per action, in the file's order.
-    assert len(bindings) == 27 + 6 * 2
+    # 29 one-action buttons (the COM standby focus pair is TESS6's), and the
+    # six two-action flight plan launchers (TESS7): one binding per action,
+    # in the file's order.
+    assert len(bindings) == 29 + 6 * 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
@@ -175,12 +176,12 @@ def test_each_binding_is_its_button_files_command():
             else:
                 assert (b["repeat_delay"], b["repeat_interval"]) == (delay, interval)
     # Every invisible command button and the heading-bug, CDI-source,
-    # baro-focus, map-range, autopilot target-focus, release-focus and
-    # flight plan launcher buttons have a binding.
+    # baro-focus, map-range, autopilot target-focus, release-focus, flight
+    # plan launcher and COM standby-focus buttons have a binding.
     names = ("*-invisible.yaml", "heading-bug-*.yaml", "cdi-source.yaml",
              "baro-focus.yaml", "map-range-*.yaml", "altsel-focus.yaml",
              "*-target-focus.yaml", "release-focus.yaml", "fpl-launch-*.yaml",
-             "map-declutter.yaml")
+             "map-declutter.yaml", "com*-standby-focus.yaml")
     expected = {
         _button_command(p)[0]
         for name in names

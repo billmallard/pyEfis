@@ -203,6 +203,18 @@ items:
     condition: True
     action: change value wrap
     args: "MAPDCLTR, 1, 5"
+  # The Tessera COM pages' STANDBY keys pulse 51 and 52 (TESS6): the knob
+  # takes the radio's standby frequency, if a value on the showing screen
+  # edits it.  They need a fix-gateway with 52 touchscreen buttons a node;
+  # an older one lacks the slots, and these bindings are then skipped.
+  - key: TSBTN{id}51    # buttons/com1-standby-focus.yaml
+    condition: True
+    action: focus
+    args: COMSTDFREQ1
+  - key: TSBTN{id}52    # buttons/com2-standby-focus.yaml
+    condition: True
+    action: focus
+    args: COMSTDFREQ2
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.

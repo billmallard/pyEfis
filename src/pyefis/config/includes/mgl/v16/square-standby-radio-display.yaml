@@ -17,12 +17,19 @@ instruments:
     options:
       font_mask: "100.000"
       decimal_places: 3 
+      # The radio's report.  The knob asks the radio for a standby tune
+      # through COMSTDFREQSET (kHz) and never writes this key (TESS6): outer
+      # ring 1 MHz, inner knob 25 kHz, wrapping inside the MHz.  A touch, or
+      # the com-standby-focus button, gives it the knob.
       dbkey: COMSTDFREQ{radio_id}
       encoder_order: 400027
+      encoder_set_key: COMSTDFREQSET{radio_id}
+      encoder_set_scale: 1000
       encoder_multiplier: 0.025
+      encoder_coarse_multiplier: 40
+      encoder_wrap_inner: true
+      touch_edit: true
       font_family: DejaVu Sans Mono
-      encoder_num_enforce_multiplier: true
-      encoder_num_mask: "000.000"
 
   - type: value_text
     row: 8
