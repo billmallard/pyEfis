@@ -6,8 +6,8 @@ fast spin that never steps from the radio's lagging report."""
 
 import pytest
 
-from pyefis.instruments import radio_tuning as rt
-from pyefis.instruments.radio_tuning import Tuner
+from pyefis.instruments.gauges import radio_tuning as rt
+from pyefis.instruments.gauges.radio_tuning import Tuner
 
 
 def khz(t):

@@ -18,7 +18,8 @@ import yaml
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QWidget
 
-from pyefis.instruments import edit_focus, radio_tuning
+from pyefis.instruments import edit_focus
+from pyefis.instruments.gauges import radio_tuning
 from pyefis.instruments.gauges import numeric
 from pyefis.screens.screenbuilder_encoder import EncoderController
 

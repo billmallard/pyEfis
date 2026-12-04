@@ -23,7 +23,8 @@ from PyQt6.QtWidgets import *
 import pyavtools.fix as fix
 import pyefis.hmi as hmi
 from pyefis import common
-from pyefis.instruments import edit_focus, radio_tuning
+from pyefis.instruments import edit_focus
+from pyefis.instruments.gauges import radio_tuning
 
 def drawCircle(p, x, y, r, start, end):
     rect = QRectF(x - r, y - r, r * 2, r * 2)
