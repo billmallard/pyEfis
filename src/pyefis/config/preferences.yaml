@@ -642,6 +642,8 @@ gauges:
       8khz:
         encoder_multiplier: 0.008333333333
         encoder_num_8khz_channels: true
+        # The standby knob tunes live in ICAO 8.33 kHz channel names (TESS6).
+        encoder_radio_spacing: "8.33"
       ghost:
         font_ghost_mask: "~~~.~~~"
       dseg:
