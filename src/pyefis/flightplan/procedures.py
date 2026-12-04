@@ -47,6 +47,8 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from pyefis.common.pack_reader import connect_ro
+
 from . import vocab
 
 log = logging.getLogger(__name__)
@@ -127,7 +129,7 @@ class ProcedureIndex:
                       self._path)
             return
         try:
-            con = sqlite3.connect(str(self._path), check_same_thread=False)
+            con = connect_ro(self._path, check_same_thread=False)
             con.row_factory = sqlite3.Row
             con.execute("SELECT 1 FROM procedures LIMIT 1")
             self._con = con
