@@ -321,8 +321,23 @@ def test_ungated_pinch_violates_both_terrain_budgets(bmg, qapp, tile_root):
     MP1's gesture bracket removed, which is what the pipeline did
     before MP1 (every repaint re-keyed the terrain window and queued a
     fresh job while the previous one was still rendering). Both budgets
-    must FAIL here, or they are not measuring the gating."""
+    must FAIL here, or they are not measuring the gating.
+
+    A supersede needs a render still running when the next frame posts,
+    so it depends on render time against the frame interval, i.e. on the
+    machine. Since the worker starts a job as soon as it is posted
+    (MAPWORK1: no 50 ms poll) and repaints on the frame clock, a fast
+    runner's ~20 ms synthetic render finished inside every frame and the
+    control read 0. Each render here takes at least 0.25 s, longer than
+    any frame interval in the sweep, so the control holds on any runner."""
     w = _make_widget(bmg, qapp, ["--tile-path", str(tile_root)])
+    terrain = next(lay for lay in w._layers if lay.id == "terrain")
+    real_render = terrain._render
+
+    def slow_render(job):
+        time.sleep(0.25)
+        return real_render(job)
+    terrain._render = slow_render
     before = w.perf.snapshot()
     w.range_nm = 10.0
     factor = (10.0 / 160.0) ** (1.0 / 90)

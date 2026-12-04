@@ -25,15 +25,13 @@
 #  window's airports; paint() only projects and draws.
 
 import math
-import threading
-import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen, QPolygonF
 
 from pyefis.flightplan.waypoints import Waypoint
-from pyefis.instruments.map.layers import (STANDARD_PALETTE, MapLayer,
-                                           hit_distance, mark_airport,
+from pyefis.instruments.map.layers import (STANDARD_PALETTE,
+                                           JobWorkerLayer, hit_distance, mark_airport,
                                            mark_drawn, qcolor, range_bucket,
                                            range_gate, register_layer)
 
@@ -72,7 +70,7 @@ def surface_class(surface):
 
 
 @register_layer
-class AirportsLayer(MapLayer):
+class AirportsLayer(JobWorkerLayer):
     id = "airports"
     label = "Airports"
     z = 30
@@ -87,9 +85,6 @@ class AirportsLayer(MapLayer):
         self._db_all = None
         self._db_paved = None
         self._snap = None       # (key, [airport dicts])
-        self._job = None
-        self._worker = None
-        self._lock = threading.Lock()
         self._ident_max_nm = _IDENT_RANGE
         self._max_nm = _SYMBOL_RANGE
         self._far_max_nm = _FAR_RANGE
@@ -142,21 +137,7 @@ class AirportsLayer(MapLayer):
             snap = self._snap
             have = snap is not None and snap[0] == key
         if not have and not getattr(x, "defer_render", False):
-            with self._lock:
-                # Same-key reposts must not refresh the in-flight job:
-                # the raw pose in the tuple would make the worker's
-                # latest-wins check discard every finished snapshot
-                # while the aircraft is moving (#89).
-                if self._job is None or self._job[0] != key:
-                    self._job = (key, x.lat0, x.lon0, x.range_nm)
-                    perf = getattr(self._owner, "perf", None)
-                    if perf is not None:
-                        perf.layer(self.id).jobs_requested += 1
-                if self._worker is None:
-                    self._worker = threading.Thread(
-                        target=self._worker_loop, name="map-airports",
-                        daemon=True)
-                    self._worker.start()
+            self._post((key, x.lat0, x.lon0, x.range_nm))
         if snap is None:
             return
         far = self._far(x.range_nm)
@@ -380,52 +361,14 @@ class AirportsLayer(MapLayer):
             p.drawRect(QRectF(-L, -wpx / 2.0, 2 * L, wpx))
             p.restore()
 
-    # --- worker -------------------------------------------------------------
-    def _worker_loop(self):
-        last = None
-        while True:
-            with self._lock:
-                job = self._job
-            if job is None or job == last:
-                time.sleep(0.05)
-                continue
-            self._process_job(job)
-            last = job
-            try:
-                self._owner.update()
-            except RuntimeError:
-                return
+    # --- worker (JobWorkerLayer: newest wins, AER-588) ---------------------
+    _WORK_NOUN = "collect"
 
-    def _process_job(self, job):
-        """MP6 instrumentation around the newest-wins collect/publish the
-        other layers use (AER-588): a finished collect is always
-        published, even if a newer job replaced ``_job`` while it ran --
-        see terrain.py's ``_process_job`` for the rationale. That race is
-        still counted as ``jobs_superseded`` (published, but already
-        stale by the time it landed)."""
-        perf = getattr(self._owner, "perf", None)
-        ls = perf.layer(self.id) if perf is not None else None
-        if ls is not None:
-            ls.jobs_started += 1
-        t0 = time.perf_counter()
-        try:
-            snap = self._collect(job)
-            ms = (time.perf_counter() - t0) * 1000.0
-            with self._lock:
-                superseded = self._job != job
-                self._snap = (job[0], snap)
-            if ls is not None:
-                ls.record_render_ms(ms)
-                ls.jobs_published += 1
-                if superseded:
-                    ls.jobs_superseded += 1
-        except Exception:
-            import logging
-            logging.getLogger(__name__).exception(
-                "map airports collect failed")
-            with self._lock:
-                if self._job == job:
-                    self._job = None   # let the next paint re-request
+    def _work(self, job):
+        return self._collect(job)
+
+    def _store(self, job, result):
+        self._snap = (job[0], result)
 
     def _collect(self, job):
         key, lat0, lon0, range_nm = job

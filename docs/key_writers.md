@@ -19,7 +19,9 @@ Backlog item ARCHG2 (AER-6403). Policy: ORG-018 (maos-workspace).
   writers.yaml first";
 - **a class named for a route concept** (`Waypoint`, `Segment`, `RouteSlot`, ...)
   is defined in a file `tests/arch/concept_names.yaml` does not list for it, or
-  a listed file no longer defines it.
+  a listed file no longer defines it. A name that ends with a listed one
+  (`StagedPoint` under `Point`) counts as that concept unless it is listed by
+  its own name (CONCEPT1).
 
 When a module the register lists has stopped writing its key, the check prints
 a notice and does not fail. The fix belongs in fix-gateway, and failing here
@@ -102,7 +104,9 @@ of them: `Waypoint` in `flightplan/model.py`, a second `Waypoint` in
 `tests/arch/concept_names.yaml` freezes where each such name is defined. It has
 fix-gateway's six names (`Waypoint`, `Point`, `Position`, `Leg`, `Plan`, `Route`)
 and the pyEfis shapes ARCH0 named (`RouteSlot`, `DirectTo`, `Segment`,
-`RouteSegment`, `ProcedureLeg`).
+`RouteSegment`, `ProcedureLeg`). Bill's CONCEPT1 ruling (fix-gateway #378) added
+`StagedPlan`, `AirwayLeg` and `FlightPlan`, and folded `StagedPoint` into
+`DirectTo`.
 
 A failure like `class Waypoint: defined in src/pyefis/instruments/map/route.py`
 means a new shape. Use the existing class, or give the new shape a name that

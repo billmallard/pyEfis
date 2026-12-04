@@ -4,6 +4,7 @@
 #  the provider registry paint in z order, ownship rides a configurable
 #  screen anchor. Plain QWidget/QPainter: renders offscreen, no GL.
 
+import itertools
 import math
 import time
 
@@ -490,10 +491,15 @@ class MovingMap(LiveBindingMixin, QWidget):
         # repaint that changes only what is drawn over them (the ND overlay,
         # the TRK box) reuses that image. _layer_gen counts every repaint
         # request that may change what a layer draws -- each update() call
-        # (layer workers publishing, toggles, gestures, flag changes) -- and
-        # is part of the image's key, so only the frame clock's overlay-only
-        # request can reuse it.
+        # (toggles, gestures, flag changes) -- and is part of the image's
+        # key, so only the frame clock's overlay-only request can reuse it.
+        # _frame_seq is the same for request_frame (layer workers
+        # publishing, bus-fed layers): it may come from any thread, so it is
+        # its own counter, stepped by an atomic next(), and a paint that is
+        # not the clock's (a grab of a hidden map) still sees new data.
         self._layer_gen = 0
+        self._frame_counter = itertools.count(1)
+        self._frame_seq = 0
         self._layer_img = None
         self._layer_x = None
         self._layer_own = None
@@ -720,7 +726,10 @@ class MovingMap(LiveBindingMixin, QWidget):
         that changes what the map draws at a rate it does not control (a
         layer fed from the bus): any number of requests between two ticks
         cost one repaint, where ``update()`` per request repaints the whole
-        map at the caller's rate."""
+        map at the caller's rate. Safe from any thread: it only sets two
+        attributes the GUI thread reads, where ``update()`` is GUI-thread
+        only (MAPWORK1: every layer worker repaints through here)."""
+        self._frame_seq = next(self._frame_counter)
         self._frame_dirty = True
 
     def update(self, *args):
@@ -735,9 +744,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         changed enough to move pixels: position by ~half a screen px,
         track by 0.25 deg (rotation), altitude by 100 ft (caution tint),
         or a gesture call (zoom_by/pan_by/rotate_by, MP3) or a layer
-        (request_frame) marked a frame dirty. Explicit UI actions (range,
-        orientation, layer toggles)
-        and async layer completions still call update() directly.
+        (request_frame: async layer completions, bus-fed layers) marked a
+        frame dirty. Explicit UI actions (range, orientation, layer toggles)
+        still call update() directly.
 
         What only the overlay draws -- the ND data blocks and scales
         (``nd.signature``) and the magnetic track in the TRK box -- repaints
@@ -798,6 +807,10 @@ class MovingMap(LiveBindingMixin, QWidget):
             layer.enabled = self.layer_enabled(lid, cls.default_on)
             layer.configure(self)
             self._layers.append(layer)
+        # MAPWORK1: the layer workers sleep on an Event; end them with the
+        # widget. The slot holds the list, not the widget it outlives.
+        layers = list(self._layers)
+        self.destroyed.connect(lambda *_: map_layers.stop_workers(layers))
         self._layers_built = True
 
     def layer_enabled(self, layer_id, default_on=True):
@@ -1992,12 +2005,12 @@ class MovingMap(LiveBindingMixin, QWidget):
             self.perf.maybe_report()
 
     def _layer_image_key(self):
-        """When the layer image may be reused: no update() since it was
-        drawn (layer workers publish through update(), so this covers their
-        snapshots), the clock's pose and everything else the transform is
-        built from unchanged."""
-        return (self._layer_gen, self._clock_pose(), self.width(),
-                self.height(), id(map_layers.palette(self)),
+        """When the layer image may be reused: no update() or
+        request_frame() since it was drawn (layer workers publish through
+        request_frame, so this covers their snapshots), the clock's pose and
+        everything else the transform is built from unchanged."""
+        return (self._layer_gen, self._frame_seq, self._clock_pose(),
+                self.width(), self.height(), id(map_layers.palette(self)),
                 self.defer_render, self.devicePixelRatioF())
 
     def _paint_layers(self, p):
