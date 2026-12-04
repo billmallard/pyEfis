@@ -36,6 +36,11 @@ python -m pytest tests/safety/test_instrument_flag_inventory.py --no-cov -q
 into three shards by type, merged, and the heading tape re-run after the missing-key state
 learned `get_item(key, True)` (its sidecar names that later commit).
 
+**IFLAG5 re-render (AER-7226, 2026-12-03).** The 21 types whose missing-key state raised
+were re-rendered with `--types` on that branch (which carries IFLAG6, AER-7227), and their
+sheets re-composed. Only the `missing` state was copied into `summary.json`: the other
+states' counts are IFLAG1's, so a later fix's boot rows are not mixed in here.
+
 **When to re-run.** After changing how any instrument draws old, bad, fail or a missing
 key: re-run the tool for that type, re-compose its sheet, copy `summary.json`, and update
 its row. The test reads the committed `summary.json`; it does not render, so it cannot see

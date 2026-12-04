@@ -26,6 +26,7 @@ from pyefis import common
 import pyavtools.fix as fix
 from pyefis import common
 from pyefis.instruments import helpers
+from pyefis.instruments.helpers import bugs
 from pyefis.instruments import conditions
 from pyefis.instruments import edit_focus
 from pyefis.screens import instrument_table
@@ -223,7 +224,7 @@ class HSI(QGraphicsView):
         self._glideSlopeIndicator = 0
         self.labels = list()
 
-        self.item = fix.db.get_item("COURSE")
+        self.item = bugs.item_or_failed("COURSE")
         self._courseSelect = self.item.value
         self.item.valueChanged[float].connect(self.setCoursePointer)
         self.item.oldChanged[bool].connect(self.setCourseOld)
@@ -234,7 +235,7 @@ class HSI(QGraphicsView):
         self.setCourseFail(self.item.fail)
 
         if self.cdi_enabled:
-            self.cdidb = fix.db.get_item("CDI")
+            self.cdidb = bugs.item_or_failed("CDI")
             self._courseDeviation = self.cdidb.value
             self.cdidb.valueChanged[float].connect(self.setCdi)
             self.cdidb.oldChanged[bool].connect(self.setCdiOld)
@@ -248,7 +249,7 @@ class HSI(QGraphicsView):
             self._CdiBad = False
             self._CdiFail = False
         if self.gsi_enabled:
-            self.gsidb = fix.db.get_item("GSI")
+            self.gsidb = bugs.item_or_failed("GSI")
             self._glideSlopeIndicator = self.gsidb.value
             self.gsidb.valueChanged[float].connect(self.setGsi)
             self.gsidb.oldChanged[bool].connect(self.setGsiOld)
@@ -262,7 +263,7 @@ class HSI(QGraphicsView):
             self._GsiBad = False
             self._GsiFail = False
 
-        self.head = fix.db.get_item("HEAD")
+        self.head = bugs.item_or_failed("HEAD")
         self._heading = self.head.value
         self.head.valueChanged[float].connect(self.setHeading)
         self.head.oldChanged[bool].connect(self.setHeadOld)
@@ -2917,7 +2918,7 @@ class HeadingDisplay(QWidget):
         self._Bad = True
         self._Fail = True
 
-        self.item = fix.db.get_item("HEAD")
+        self.item = bugs.item_or_failed("HEAD")
         self.item.valueChanged[float].connect(self.setHeading)
         self.item.failChanged[bool].connect(self.setFail)
         self.item.badChanged[bool].connect(self.setBad)

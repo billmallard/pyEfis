@@ -22,6 +22,9 @@ every bug repeats lives here; where the bug goes stays with the instrument:
   when a quality flag moves" binds its key here and keeps its own drawing
   (INS6, ARCH3 section 4.2 -- the widget specs differ on purpose in how a
   flag looks, so only the subscription is shared).
+- :func:`item_or_failed` -- the guarded lookup for a widget that keeps the
+  item itself: a key the database lacks comes back as a failed stand-in, so
+  the widget draws its own fail look (IFLAG5).
 - :func:`tape_bug_path` -- the tape-edge glyph (a notched block, the notch
   pointing at the scale).
 - :func:`clamp_to_span` -- the off-scale policy: a target beyond the visible
@@ -52,6 +55,30 @@ STATE_MISSING = "missing"    # the key is not in the FIX database
 STATE_INVALID = "invalid"    # failed: no usable value (draw dashes, no bug)
 STATE_DEGRADED = "degraded"  # old or bad: draw greyed
 STATE_OK = "ok"
+
+
+def item_or_failed(key, dtype="float", warn=True):
+    """``fix.db.get_item(key)``, or a failed stand-in for a key the database
+    does not define.
+
+    The stand-in is a ``DB_Item`` that is not in the database: value 0, no
+    aux, ``fail`` set and never cleared, since nothing writes it, and
+    ``missing`` True (a defined item has no such attribute). An
+    instrument that reads its key through here draws its own fail look when
+    the gateway lacks the key, instead of raising out of its constructor and
+    costing the screen (IFLAG5). A database without ``key`` logs a warning
+    naming it, unless ``warn`` is False."""
+    try:
+        return fix.db.get_item(key)
+    except KeyError:
+        if warn:
+            logger.warning("FIX key %s not in the database; shown as failed",
+                           key)
+        item = fix.DB_Item(key, dtype)
+        item.value = item.dtype()
+        item.bad = False
+        item.missing = True
+        return item
 
 
 class BugBinding(QObject):

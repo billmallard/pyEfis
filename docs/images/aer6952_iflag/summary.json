@@ -73,8 +73,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('TAS')"
+    "diff_vs_normal": 1675,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 559,
@@ -124,8 +124,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('IAS')"
+    "diff_vs_normal": 6684,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 2251,
@@ -175,8 +175,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('IAS')"
+    "diff_vs_normal": 43509,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 42302,
@@ -226,8 +226,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('IAS')"
+    "diff_vs_normal": 0,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 0,
@@ -277,8 +277,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('ALT')"
+    "diff_vs_normal": 3408,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 2808,
@@ -328,8 +328,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('ALT')"
+    "diff_vs_normal": 46775,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 46746,
@@ -379,8 +379,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('VS')"
+    "diff_vs_normal": 6494,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 6183,
@@ -547,8 +547,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('DEMOGAUGE')"
+    "diff_vs_normal": 16897,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 13875,
@@ -601,8 +601,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('PITCH')"
+    "diff_vs_normal": 101544,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 100770,
@@ -1109,8 +1109,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('HEAD')"
+    "diff_vs_normal": 3536,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 2819,
@@ -1211,8 +1211,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('DEMOGAUGE')"
+    "diff_vs_normal": 5807,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 5483,
@@ -1269,8 +1269,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('COURSE')"
+    "diff_vs_normal": 5783,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 3159,
@@ -1483,8 +1483,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('DEMOGAUGE')"
+    "diff_vs_normal": 7158,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 4190,
@@ -1633,8 +1633,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('ALAT')"
+    "diff_vs_normal": 3248,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 2332,
@@ -1684,8 +1684,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('DEMOGAUGE')"
+    "diff_vs_normal": 3685,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 2049,
@@ -1735,8 +1735,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('DEMOGAUGE')"
+    "diff_vs_normal": 5087,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 4758,
@@ -1843,8 +1843,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('VS')"
+    "diff_vs_normal": 2127,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 928,
@@ -1894,8 +1894,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('VS')"
+    "diff_vs_normal": 8085,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 8175,

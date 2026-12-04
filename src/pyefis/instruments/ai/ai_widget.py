@@ -304,7 +304,7 @@ class AI(QGraphicsView):
             self._AIOld[p] = True
             self._AIBad[p] = True
             self._AIFail[p] = True
-        pitch = fix.db.get_item("PITCH")
+        pitch = bugs.item_or_failed("PITCH")
         pitch.valueChanged[float].connect(self.setPitchAngle)
         pitch.oldChanged[bool].connect(self.setAIOldPitch)
         pitch.badChanged[bool].connect(self.setAIBadPitch)
@@ -313,7 +313,7 @@ class AI(QGraphicsView):
         self._AIBad['PITCH'] = pitch.bad
         self._AIFail['PITCH'] = pitch.fail
         self._pitchAngle = pitch.value
-        roll = fix.db.get_item("ROLL")
+        roll = bugs.item_or_failed("ROLL")
         roll.valueChanged[float].connect(self.setRollAngle)
         roll.oldChanged[bool].connect(self.setAIOldRoll)
         roll.badChanged[bool].connect(self.setAIBadRoll)
@@ -322,7 +322,7 @@ class AI(QGraphicsView):
         self._AIOld['ROLL'] = roll.old
         self._AIBad['ROLL'] = roll.bad
         self._AIFail['ROLL'] = roll.fail
-        alat = fix.db.get_item("ALAT")
+        alat = bugs.item_or_failed("ALAT")
         alat.valueChanged[float].connect(self.setLateralAcceleration)
         alat.oldChanged[bool].connect(self.setAIOldLAcc)
         alat.badChanged[bool].connect(self.setAIBadLAcc)
@@ -331,7 +331,7 @@ class AI(QGraphicsView):
         self._AIBad['ALAT'] = alat.bad
         self._AIFail['ALAT'] = alat.fail
         self._latAccel = alat.value
-        tas = fix.db.get_item("TAS")
+        tas = bugs.item_or_failed("TAS")
         tas.valueChanged[float].connect(self.setTrueAirspeed)
         tas.oldChanged[bool].connect(self.setAIOldTAS)
         tas.badChanged[bool].connect(self.setAIBadTAS)
