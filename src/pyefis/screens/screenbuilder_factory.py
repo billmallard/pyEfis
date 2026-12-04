@@ -340,10 +340,17 @@ def _gauge_encoder_props():
              label="Knob key scale",
              help="the knob writes the value times this, whole for an int "
                   "key: 1000 sends a MHz frequency to a kHz key"),
-        Prop("encoder_wrap_inner", "boolean", default=False,
-             label="Inner knob wraps",
-             help="the inner knob wraps inside one outer-ring step, as a "
-                  "radio's kHz knob does inside the MHz"),
+        Prop("encoder_radio_spacing", "string", default="",
+             label="Radio channel spacing",
+             help="25 or 8.33: the knob tunes a radio's standby live, outer "
+                  "ring 1 MHz wrapping 118-136, inner one channel wrapping "
+                  "in the MHz; it keeps the knob (no timeout). Blank = off"),
+        Prop("encoder_push_command", "fixkey", label="Knob push command key",
+             help="radio tuning: the knob's push writes \"<seq> VERB\" to "
+                  "this command key, e.g. COMCMD1"),
+        Prop("encoder_push_verb", "string", default="SWAP",
+             label="Knob push command",
+             help="radio tuning: the command the push sends"),
         Prop("encoder_set_real_time", "boolean", default=False,
              label="Write while turning",
              help="send each step to the FIX key as the knob turns; a "
