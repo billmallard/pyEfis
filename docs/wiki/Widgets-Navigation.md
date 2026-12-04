@@ -230,3 +230,16 @@ one that AIRMET, SIGMET and CWA have no station and are not sent on this page.
 
 A failed refresh never leaves the previous answer's products on the page. The
 page asks the gateway only once it has been shown.
+
+**Weather source.** The gateway runs one weather source: FIS-B from a `stratux`
+plugin with `fisb: true`, or the internet from its `wx_online` plugin. The page
+names the source it gets. For FIS-B the footer reads `FIS-B` and the header is
+the station alone, as before. For the internet the header reads the station
+then `NET WX` (`KMEM  NET WX`) and the footer `NET WX`: the reports came over
+an internet connection, not the 978 MHz uplink. When the internet source's
+fetches are failing, the banner reads `NO NET WX: last fetch DDHHMMZ`, never
+`NO FIS-B`, and the products it holds stay listed with their own states. A
+source the page does not know is shown by the name the gateway gave it. On the
+moving map the same source is named once on each weather legend: `RADAR (NET)`
+on the radar's time line and `METAR (NET)` on the flight-category key, never on
+each dot.

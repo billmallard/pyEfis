@@ -85,6 +85,7 @@ reply (WX-PAGE-014), which is the display's own link state, not a product's age.
 | **WX-PAGE-012** | Requests run off the GUI thread, and the page writes no FIX key. Weather that is missing or old is annunciated on this page only: it hides no other data and locks out no function. | CAP-402 §9, "Annunciate, never restrict" | shipped |
 | **WX-PAGE-013** | Nothing on the page says or implies that it is certified, approved or compliant. | CAP-402 §8; FAA-H-8083-25C p.13-23 (PDF p.333, "for information only") | shipped |
 | **WX-PAGE-014** | With no reply for three refresh periods, every product is drawn old, the page says `NOT UPDATED` with the last reply's gateway time, and `as of` is drawn old. | AC 23.1311-1C §18.1 (PDF p.45) | shipped |
+| **WX-PAGE-015** | The page names a weather source other than FIS-B (the reply's `source`, WXNET1): beside the station in the header (`KMEM  NET WX` for the internet source) and in the footer (`NET WX` where FIS-B reads `FIS-B`). Its reception banner is the source's own: `NO NET WX: last fetch DDHHMMZ` from `internet.fetching` false, never `NO FIS-B`. A source the page does not know is named as sent and its reception is not available. Products, states and colours are the same whatever the source. A reply with no `source` reads as FIS-B. | fix-gateway `doc/plugins/netfix.rst` (WXNET1, #385); CAP-402 §9, "Annunciate, never restrict" | shipped |
 
 ## 5. Test cases
 
@@ -108,6 +109,7 @@ recording, 963 uplinks, 2020-10-30). `data/make_goldens.py` regenerates them.
 | WX-PAGE-012 | `test_requests_run_on_the_worker_thread`, `test_the_page_writes_no_fix_key` |
 | WX-PAGE-013 | `test_nothing_on_the_page_claims_certification` |
 | WX-PAGE-014 | `test_a_page_with_no_answer_for_three_periods_is_drawn_old` |
+| WX-PAGE-015 | `test_a_fisb_page_reads_as_before`, `test_an_internet_page_names_its_source_in_the_header_and_footer`, `test_an_internet_page_lists_its_products_as_fisb_would`, `test_a_failing_internet_source_says_no_net_wx_never_no_fisb`, `test_an_unknown_source_is_shown_verbatim` |
 
 ## 6. Conventions and standards basis
 

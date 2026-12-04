@@ -419,7 +419,15 @@ blitted by `paint()` like the roads layer. Green, yellow, red and magenta from 2
 legend at the bottom right names the dBZ bands and the oldest drawn block's time, and says
 echoes may be older than shown. Old blocks are never drawn; the gateway owns the age. While
 it is on, ownship carries a dark ring outside its arrow so it stands out on the radar. The
-full requirement set, WX-RADAR-001 to -013, is in [`weather_radar_spec.md`](weather_radar_spec.md).
+full requirement set, WX-RADAR-001 to -014, is in [`weather_radar_spec.md`](weather_radar_spec.md).
+
+**The source label (WXNET2, #735).** The gateway names the source of every weather reply
+(fix-gateway WXNET1): FIS-B from a `stratux` plugin, or the internet from its `wx_online`
+plugin, one per installation. FIS-B is not labelled, so the legend reads as it always did.
+Any other source is named on the legend's RADAR line, `RADAR (NET) DDHHMMZ` for the
+internet, so the pilot can tell an internet picture from an uplinked one; it is labelled,
+never locked out (WX-RADAR-014). Its lost banner is its own, `NO NET WX: last fetch
+DDHHMMZ`, never `NO FIS-B`. A source the display does not know is shown as sent.
 
 - Props `layer_nexrad` (default **off**), `nexrad_control` (the pilot's RADAR toggle on
   the map, default off), `nexrad_refresh_s` (default 15).
@@ -437,7 +445,9 @@ position, so the layer (z 31, one above the airports) puts a dot on the upper-ri
 each airport symbol the airports layer drew this frame, matched by ident: VFR green, MVFR
 blue, IFR red, LIFR magenta, each inside a dark ring. No current METAR, or a category the
 gateway could not decide, is no dot, never VFR. A legend at the bottom right, above the radar
-legend when the radar is on, names the colours. The full requirement set, WX-CAT-001 to -010,
+legend when the radar is on, names the colours. A source other than FIS-B is named once on
+the legend's key, `METAR (NET)`, never on each dot (WX-CAT-011). The full requirement set,
+WX-CAT-001 to -011,
 is in [`weather_category_spec.md`](weather_category_spec.md).
 
 - Props `layer_flight_category` (default **off**), `flight_category_refresh_s` (default 30).
