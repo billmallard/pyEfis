@@ -90,6 +90,79 @@ class WeatherResult:
     def ok(self):
         return self.status == OK
 
+    @property
+    def source(self):
+        """The weather source the reply names (WXNET1); see reply_source."""
+        return reply_source(self.reply)
+
+
+# The weather source a reply names (WXNET1, fix-gateway #385;
+# ``doc/plugins/netfix.rst``): every @xweather, @xstations and @xnexrad reply
+# carries ``source``, "fisb" or "internet" (the wx_online plugin).  One source
+# runs per installation.  For an internet source ``fisb`` is null and
+# ``internet`` (``last_fetch``, ``fetching``) says how its fetches are going.
+FISB = "fisb"
+INTERNET = "internet"
+
+# What the glass calls a source other than FIS-B (WXNET2, pyEfis #735): the
+# short tag on a legend line, e.g. "RADAR (NET)", and the name in its
+# reception banner, e.g. "NO NET WX".  A source not listed here is shown as
+# the gateway sent it, never hidden.
+SOURCE_TAGS = {INTERNET: "NET"}
+SOURCE_NAMES = {FISB: "FIS-B", INTERNET: "NET WX"}
+
+
+def reply_source(reply):
+    """The ``source`` a reply names.  Absent, from a gateway before WXNET1,
+    means FIS-B, so an older gateway reads as it always did."""
+    if not isinstance(reply, dict):
+        return FISB
+    source = reply.get("source")
+    if source is None or source == "":
+        return FISB
+    return str(source)
+
+
+def source_tag(source):
+    """The tag a legend puts after RADAR or METAR: None for FIS-B, which is
+    not labelled, "NET" for the internet source, an unknown one verbatim."""
+    if source == FISB:
+        return None
+    return SOURCE_TAGS.get(source, source)
+
+
+def source_name(source):
+    """The source's name in a status line: "FIS-B", "NET WX", or an
+    unknown source verbatim."""
+    return SOURCE_NAMES.get(source, source)
+
+
+def reception(reply):
+    """``(reported, lost, last)`` for a reply's source, from the gateway's
+    own report: ``fisb`` (``receiving``, ``last_uplink``) for FIS-B,
+    ``internet`` (``fetching``, ``last_fetch``) for the internet source.
+    *reported* is False when the reply carries no report (an older gateway,
+    or a source this client does not know): reception is then not
+    available, never "lost".  *last* is the gateway's time, as sent."""
+    source = reply_source(reply)
+    field, flag, when = {
+        FISB: ("fisb", "receiving", "last_uplink"),
+        INTERNET: ("internet", "fetching", "last_fetch"),
+    }.get(source, (None, None, None))
+    report = reply.get(field) if field and isinstance(reply, dict) else None
+    if not isinstance(report, dict):
+        return False, False, None
+    return True, report.get(flag) is False, report.get(when)
+
+
+def lost_words(source):
+    """``(banner, event)`` for a lost source: ("NO FIS-B", "uplink") or
+    ("NO NET WX", "fetch"), so a banner reads "NO NET WX: last fetch ..."
+    and never "NO FIS-B" for a source that is not FIS-B."""
+    if source == FISB:
+        return "NO FIS-B", "uplink"
+    return "NO " + source_name(source), "fetch"
+
 
 class WeatherClient:
     def __init__(self, host=DEFAULT_HOST, port=DEFAULT_PORT,
