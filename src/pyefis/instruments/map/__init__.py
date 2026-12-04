@@ -819,8 +819,11 @@ class MovingMap(LiveBindingMixin, QWidget):
                 layer.on_toggle((not layer.enabled) if on is None else on)
                 _b, item = self._live_bind_and_item("layer_" + layer_id)
                 if item is not None and layer.pilot_toggle:
-                    self._live_writeback("layer_" + layer_id, item,
-                                         bool(layer.enabled))
+                    # The key is <layer_keys><ID>, built at run time, so the
+                    # write is declared for the writer scan (DCLTR8).
+                    with self._live_writeback_echo("layer_" + layer_id):
+                        item.value = bool(layer.enabled)
+                        item.output_value()  # writes: MAPAIRPORTS, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS
                 self.update()
                 return True
         return False
