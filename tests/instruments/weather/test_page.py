@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QImage, QPainter
+from PyQt6.QtGui import QFontMetricsF, QImage, QPainter
 from PyQt6.QtTest import QTest
 
 from pyefis import weather_client
@@ -540,3 +540,43 @@ def test_an_unknown_source_is_shown_verbatim(page, monkeypatch):
     texts = _paint_sourced(page, monkeypatch, "xplane")
     assert "KCVG  xplane" in texts and "xplane reception: not available" in texts
     assert not any("FIS-B" in t for t in texts)
+
+
+class _Extent(QPainter):
+    """Each drawText as ``(text, left, right)`` in px: where the text
+    itself lies, by its font and its rect's alignment."""
+    log = []
+
+    def drawText(self, *args):
+        if len(args) == 3 and isinstance(args[0], QRectF):
+            rect, align, text = args
+            tw = QFontMetricsF(self.font()).horizontalAdvance(text)
+            left = rect.right() - tw if align & Qt.AlignmentFlag.AlignRight else rect.left()
+            _Extent.log.append((text, left, left + tw))
+        return super().drawText(*args)
+
+
+@pytest.mark.parametrize("size", [(800, 480), (660, 1040), (400, 600)])
+@pytest.mark.parametrize("source", ["fisb", "internet"])
+def test_the_header_title_and_as_of_never_overlap(qtbot, monkeypatch, size, source):
+    """WX-PAGE-015: the station, with its source, and ``as of`` share the
+    header; on a narrow page both are drawn smaller, never one over the
+    other (the Beelink's WX tab, 660 x 1040, overlapped before)."""
+    w = weather.WeatherPage(None)
+    qtbot.addWidget(w)
+    w.resize(*size)
+    w.station_source = weather.TYPED
+    w.station = "KCVG"
+    files = {k: _sourced(v, source) for k, v in GOLDENS.items()}
+    monkeypatch.setattr(weather.weather_client, "request", _answer(files))
+    w.fetch_once()
+    w.snapshot()
+    monkeypatch.setattr(weather, "QPainter", _Extent)
+    _Extent.log = []
+    w._paint(QImage(w.width(), w.height(), QImage.Format.Format_RGB32))
+    w.stop()
+    title = "KCVG  NET WX" if source == "internet" else "KCVG"
+    ext = dict((t, (l, r)) for t, l, r in _Extent.log)
+    assert title in ext and "as of 300900Z" in ext
+    assert ext[title][1] <= ext["as of 300900Z"][0]
+    assert ext["as of 300900Z"][1] <= size[0]

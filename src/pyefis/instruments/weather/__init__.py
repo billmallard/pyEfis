@@ -353,13 +353,27 @@ class WeatherPage(QWidget):
             as_of = ("as of " + model._ddhhmm(state.gateway_now)) if state.gateway_now else ""
         else:
             title, as_of = "...", ""
+        # The title and as-of share the space right of the buttons. On a
+        # narrow page both are drawn smaller until they fit side by side,
+        # never one over the other.
+        left, gap = x + bar * 0.4, bar * 0.4
+        scale = 1.0
+        while scale > 0.3:
+            t_font = self._font(px * 1.25 * scale, bold=True)
+            a_font = self._font(px * scale)
+            need = QFontMetricsF(t_font).horizontalAdvance(title)
+            if as_of:
+                need += gap + QFontMetricsF(a_font).horizontalAdvance(as_of)
+            if need <= w - 6 - left:
+                break
+            scale -= 0.05
         p.setPen(LIVE_COLOR)
-        p.setFont(self._font(px * 1.25, bold=True))
-        p.drawText(QRectF(x + bar * 0.4, 0, w - x, bar),
+        p.setFont(t_font)
+        p.drawText(QRectF(left, 0, w - left, bar),
                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, title)
         if as_of:
             p.setPen(OLD_COLOR if self._stale(view) else LIVE_COLOR)
-            p.setFont(self._font(px))
+            p.setFont(a_font)
             p.drawText(QRectF(0, 0, w - 6, bar),
                        Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, as_of)
 
