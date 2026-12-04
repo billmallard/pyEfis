@@ -283,7 +283,11 @@ class ItemValue:
 
 
 @dataclass
-class StagedPoint:
+class DirectTo:
+    """A fix as the bus carries one by itself: ident, position and type.
+    The staged direct-to point (``DTO*``), and each point of a staging
+    block (:class:`StagedPlan`), which has the same four fields (CONCEPT1,
+    AER-7294)."""
     id: str
     lat: float
     lon: float
@@ -297,15 +301,7 @@ class StagedPlan:
     block: StagingBlock
     seq: int
     name: str
-    points: list[StagedPoint] = field(default_factory=list)
-
-
-@dataclass
-class DirectTo:
-    id: str
-    lat: float
-    lon: float
-    type: str
+    points: list[DirectTo] = field(default_factory=list)
 
 
 class _KeyedWrite:
@@ -718,8 +714,7 @@ class FixBridge:
         for n in range(1, count + 1):
             ident, lat, lon, typ = (self._get(f"{block.prefix}{n}{name}").value
                                     for name, _, _ in STAGING_POINT_FIELDS)
-            points.append(StagedPoint(id=str(ident or ""), lat=float(lat), lon=float(lon),
-                                      type=FPLTYPE_TO_TYPE.get(int(typ), "unknown")))
+            points.append(_bus_fix(ident, lat, lon, typ))
         return StagedPlan(block=block, seq=seq, name=str(self._get(block.name).value or ""),
                           points=points)
 
@@ -757,9 +752,15 @@ class FixBridge:
         off-route (``FPLSTATE=DIRECT``, ``FPLACTLEG=0``)."""
         if not self.available:
             return None
-        return DirectTo(id=self._get("DTOID").value, lat=self._get("DTOLAT").value,
-                         lon=self._get("DTOLON").value,
-                         type=FPLTYPE_TO_TYPE.get(int(self._get("DTOTYPE").value), "unknown"))
+        return _bus_fix(self._get("DTOID").value, self._get("DTOLAT").value,
+                        self._get("DTOLON").value, self._get("DTOTYPE").value)
+
+
+def _bus_fix(ident, lat, lon, typ) -> DirectTo:
+    """The point a fix's four bus values (ID, LAT, LON, TYPE) describe: the
+    direct-to point's and a staging block's alike."""
+    return DirectTo(id=str(ident or ""), lat=float(lat), lon=float(lon),
+                    type=FPLTYPE_TO_TYPE.get(int(typ), "unknown"))
 
 
 def _slot_to_waypoint(slot: RouteSlot, coded_crs: bool) -> model.Waypoint:

@@ -20,3 +20,9 @@ DirectTo: [src/pyefis/flightplan/fixbridge.py]
 Segment: [src/pyefis/flightplan/model.py]
 RouteSegment: [src/pyefis/flightplan/fixbridge.py]
 ProcedureLeg: [src/pyefis/flightplan/procedures.py]
+# Accepted shapes, listed per Bill's CONCEPT1 ruling (2026-12-03, fix-gateway
+# #378).  fix-gateway's check also catches a name ending with a guarded one
+# (`StagedPoint` under `Point`) unless it is listed itself.
+StagedPlan: [src/pyefis/flightplan/fixbridge.py]
+AirwayLeg: [src/pyefis/flightplan/airways.py]
+FlightPlan: [src/pyefis/flightplan/model.py, src/pyefis/instruments/flight_plan/__init__.py]

@@ -120,8 +120,8 @@ def test_bridge_reads_the_pending_import_and_answers_it(fix):
 
 def test_staged_to_plan_cuts_a_long_ident_and_keeps_it_as_the_name(fix):
     pending = fixbridge.StagedPlan(block=fixbridge.FPLIMP, seq=1, name="KSBA TO KPMD", points=[
-        fixbridge.StagedPoint(id=i, lat=lat, lon=lon,
-                              type=fixbridge.FPLTYPE_TO_TYPE[t])
+        fixbridge.DirectTo(id=i, lat=lat, lon=lon,
+                           type=fixbridge.FPLTYPE_TO_TYPE[t])
         for i, lat, lon, t in IMPORT])
     plan = fixbridge.staged_to_plan(pending, "efb")
     assert [wp.id for wp in plan.waypoints] == ["KSBA", "FLOUT", "VTU", "BIGBEA", "KPMD"]
