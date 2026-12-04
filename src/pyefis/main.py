@@ -339,8 +339,11 @@ def main():
             log.info(f"screenshot save -> /tmp/pyefis_screenshot.png ({ok})")
         except Exception as e:
             log.warning(f"screenshot failed: {e}")
+    _screenshot_timer = None
+    _sigusr1_armed = False
     try:
-        _signal_mod.signal(_signal_mod.SIGUSR1, _on_sigusr1)
+        _prev_sigusr1 = _signal_mod.signal(_signal_mod.SIGUSR1, _on_sigusr1)
+        _sigusr1_armed = True
         _screenshot_timer = _QTimer()
         _screenshot_timer.setInterval(100)
         _screenshot_timer.timeout.connect(_maybe_screenshot)
@@ -355,7 +358,21 @@ def main():
         log.warning(f"could not install SIGUSR1 screenshot handler: {e}")
 
     # Main program loop
-    result = app.exec()
+    try:
+        result = app.exec()
+    finally:
+        # AER-7217: the timer is parentless and the handler process-wide, so
+        # neither dies with the app. Tests run main() with exec() stubbed, and
+        # a live timer then fired _maybe_screenshot inside a later test, on
+        # torn-down Qt objects, and segfaulted the xdist worker. Disarm both.
+        if _screenshot_timer is not None:
+            _screenshot_timer.stop()
+            _screenshot_timer.timeout.disconnect(_maybe_screenshot)
+        if _sigusr1_armed:
+            # None means the old handler was not set from Python.
+            _signal_mod.signal(
+                _signal_mod.SIGUSR1,
+                _signal_mod.SIG_DFL if _prev_sigusr1 is None else _prev_sigusr1)
 
     # Clean up and get out
     if link_watchdog is not None:

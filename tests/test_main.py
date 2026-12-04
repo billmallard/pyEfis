@@ -243,6 +243,45 @@ def test_main_sigusr1_screenshot_armed_normally_off_eglfs(
     assert "SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed" in messages
 
 
+def test_main_disarms_the_sigusr1_screenshot_when_exec_returns(
+    qapp, monkeypatch, config_files, patched_runtime
+):
+    # AER-7217: the screenshot QTimer is parentless and the SIGUSR1 handler
+    # process-wide. With exec() stubbed (as every test here does) both used
+    # to outlive main(), and the timer fired _maybe_screenshot inside a later
+    # test on the same xdist worker and segfaulted it. Once exec() returns,
+    # the timer must be stopped and disconnected and the handler restored.
+    # qapp: a real QApplication, as on a CI worker, so the timer really runs.
+    import signal
+    import PyQt6.QtCore as qtcore
+
+    timers = []
+
+    class RecordingTimer(qtcore.QTimer):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            timers.append(self)
+
+        def timeout_receivers(self):
+            return self.receivers(self.timeout)
+
+    monkeypatch.setattr(qtcore, "QTimer", RecordingTimer)
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    before = signal.getsignal(signal.SIGUSR1)
+
+    with pytest.raises(SystemExit):
+        main_module.main()
+
+    assert FakeApp.instances[0].exec.called
+    assert len(timers) == 1
+    assert timers[0].interval() == 100
+    assert not timers[0].isActive()
+    assert timers[0].timeout_receivers() == 0
+    assert signal.getsignal(signal.SIGUSR1) is before
+
+
 def test_save_screenshot_repaints_the_gl_viewport_after_the_grab(qtbot, tmp_path):
     # AER-6639: on the Beelink, the grab left the AI's GL viewport to be
     # composed black at the next repaint of anything over it (a touch on the
