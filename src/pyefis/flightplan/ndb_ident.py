@@ -23,7 +23,8 @@ a ``navaid_db_path``, so a core-only boot never loads it.
 import logging
 import math
 import os
-import sqlite3
+
+from pyefis.common.pack_reader import connect_ro
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +61,7 @@ class NdbIdentLookup:
         if not self._path or not os.path.isfile(self._path):
             return
         try:
-            con = sqlite3.connect(self._path)
+            con = connect_ro(self._path)
             try:
                 rows = con.execute(
                     "SELECT id, type, freq, lat, lon FROM navaids "

@@ -33,6 +33,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from pyefis.common.pack_reader import connect_ro
+
 from . import geo
 from . import vocab
 from .model import SAME_FIX_NM
@@ -511,7 +513,7 @@ class WaypointIndex:
         self._built.set()
 
     def _load_airports(self, entries, by_ident):
-        con = sqlite3.connect(str(self._airports_db_path))
+        con = connect_ro(self._airports_db_path)
         try:
             con.row_factory = sqlite3.Row
             runway_len = dict(con.execute(
@@ -540,7 +542,7 @@ class WaypointIndex:
             con.close()
 
     def _load_navaids(self, entries, by_ident):
-        con = sqlite3.connect(str(self._navaids_db_path))
+        con = connect_ro(self._navaids_db_path)
         try:
             con.row_factory = sqlite3.Row
             cols = _columns(con, "navaids")

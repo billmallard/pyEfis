@@ -18,10 +18,11 @@ Attribution: OpenStreetMap contributors, ODbL.
 
 import logging
 import math
-import sqlite3
 from pathlib import Path
 
 import numpy as np
+
+from pyefis.common.pack_reader import PackReader
 
 log = logging.getLogger(__name__)
 
@@ -52,29 +53,25 @@ class HighwayLine:
         self.ref = ref
 
 
-class HighwayDB:
+class HighwayDB(PackReader):
     SCHEMA_VERSION = 1
+    TABLES = ("highway_lines",)
+    # The rivers pack shares the schema and this reader (map/layers/rivers.py).
+    KINDS = ("highways", "rivers")
+    MISSING_LEVEL = logging.WARNING
 
     def __init__(self, path):
-        self.ready = False
-        self._con = None
         self._has_flags_ref = False
-        if not path:
-            return
-        p = Path(path)
-        if not p.is_file():
-            log.warning("HighwayDB: %s not found — highways disabled", p)
+        if not self._open_pack(path):
             return
         try:
-            self._con = sqlite3.connect(str(p), check_same_thread=False)
             cur = self._con.execute(
                 "SELECT count(*) FROM highway_lines")
             n = cur.fetchone()[0]
             cols = {row[1] for row in
                     self._con.execute("PRAGMA table_info(highway_lines)")}
             self._has_flags_ref = "flags" in cols and "ref" in cols
-            self.ready = True
-            log.info("HighwayDB: %d polylines from %s%s", n, p.name,
+            log.info("HighwayDB: %d polylines from %s%s", n, Path(path).name,
                       "" if self._has_flags_ref
                       else " (no tunnel/bridge/ref columns -- old pack)")
         except Exception as e:

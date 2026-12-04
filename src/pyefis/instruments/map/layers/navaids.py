@@ -10,12 +10,12 @@
 #  fixes off (70k fixes need range-gating, <=20 NM only).
 
 import math
-import sqlite3
 
 import numpy as np
 from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QFont, QPen, QPolygonF
 
+from pyefis.common.pack_reader import open_pack
 from pyefis.flightplan.waypoints import Waypoint
 from pyefis.instruments.map.layers import (STANDARD_PALETTE,
                                            JobWorkerLayer, hit_distance, mark_drawn, qcolor,
@@ -32,17 +32,25 @@ class _DbLayer(JobWorkerLayer):
     _SNAP_FRAC = 0.25
     #: DCLTR5: the screen option that overrides ``_MAX_RANGE`` (NM)
     _MAX_OPTION = None
+    #: the navaids.sqlite table this layer queries (PACKRD1)
+    _TABLE = None
 
     def __init__(self):
         super(_DbLayer, self).__init__()
         self._path = ""
         self._max_range = self._MAX_RANGE
         self._snap = None
-        self._con = None        # the worker's own sqlite connection
+        self._con = None        # opened read-only by configure (PACKRD1)
 
     def configure(self, owner):
         self._owner = owner
+        # PACKRD1: open (read-only) and check the pack once, here. A missing
+        # or bad pack disables the layer with one log line -- a bare
+        # connect created a missing file as an empty database and the
+        # worker then failed, with a traceback, on every frame.
         self._path = str(getattr(owner, "navaid_db_path", "") or "")
+        self._con = open_pack(self._path, (self._TABLE,), ("navaids",),
+                              name="map " + self.id) if self._path else None
         self._max_range = range_gate(owner, self._MAX_OPTION, self._MAX_RANGE)
 
     def _key(self, x):
@@ -51,7 +59,8 @@ class _DbLayer(JobWorkerLayer):
                 range_bucket(x.range_nm))
 
     def is_settled(self, x):
-        if not self._path or x.range_nm > self._max_range:
+        if (not self._path or self._con is None
+                or x.range_nm > self._max_range):
             return True
         key = self._key(x)
         with self._lock:
@@ -66,7 +75,8 @@ class _DbLayer(JobWorkerLayer):
             snap = self._snap
         if snap is not None and snap[0] == key:
             return snap[1]
-        if not getattr(x, "defer_render", False):
+        # No usable pack (refused at configure): nothing to collect.
+        if self._con is not None and not getattr(x, "defer_render", False):
             self._post((key, x.lat0, x.lon0, x.range_nm))
         return snap[1] if snap else None
 
@@ -93,9 +103,8 @@ class _DbLayer(JobWorkerLayer):
     _WORK_NOUN = "collect"
 
     def _work(self, job):
-        # sqlite connections are per thread: opened on the worker, kept
-        if self._con is None:
-            self._con = sqlite3.connect(self._path)
+        # The read-only connection configure opened (check_same_thread off);
+        # only this worker queries it.
         return self._query(self._con, *job[1:])
 
     def _store(self, job, result):
@@ -111,6 +120,7 @@ class _DbLayer(JobWorkerLayer):
 @register_layer
 class NavaidsLayer(_DbLayer):
     id = "navaids"
+    _TABLE = "navaids"
     label = "Navaids"
     z = 40
     default_on = True
@@ -196,6 +206,7 @@ class NavaidsLayer(_DbLayer):
 @register_layer
 class FixesLayer(_DbLayer):
     id = "fixes"
+    _TABLE = "fixes"
     label = "Waypoints"
     z = 38
     default_on = False
@@ -251,6 +262,7 @@ class FixesLayer(_DbLayer):
 @register_layer
 class AirwaysLayer(_DbLayer):
     id = "airways"
+    _TABLE = "awy_segments"
     label = "Airways"
     z = 25
     default_on = False
