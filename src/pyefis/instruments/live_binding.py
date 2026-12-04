@@ -27,6 +27,7 @@ bindable settings do not each re-do the subscribe / convert / repaint / startup
 dance. The startup-ordering policy lives in one place too (see ``_seed``).
 """
 
+import contextlib
 import logging
 from dataclasses import dataclass, field
 from typing import Callable, Optional, Sequence
@@ -210,14 +211,24 @@ class LiveBindingMixin:
         setter via the resulting valueChanged (AER-1216): this write is an
         outbound publish of state the setter already applied, not an
         inbound command that should be applied again."""
+        with self._live_writeback_echo(attr):
+            item.value = idx
+            item.output_value()
+
+    @contextlib.contextmanager
+    def _live_writeback_echo(self, attr):
+        """The guard _live_writeback() puts round its write, for a caller
+        that writes the item itself: the valueChanged of the write does not
+        re-enter *attr*'s setter, and a failed write is dropped.  A caller
+        whose key the writer scan cannot name (a key built at run time)
+        writes inside it, so its `# writes:` comment sits on the write."""
         suspended = getattr(self, "_live_writeback_suspended", None)
         if suspended is None:
             suspended = set()
             self._live_writeback_suspended = suspended
         suspended.add(attr)
         try:
-            item.value = idx
-            item.output_value()
+            yield
         except Exception:                       # noqa: BLE001
             pass
         finally:
