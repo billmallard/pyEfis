@@ -52,6 +52,7 @@ jobs:
           src/fixgw/plugins/flightplan/engine.py
           src/fixgw/geo.py
           src/fixgw/config/database/ahrs.yaml
+          src/fixgw/autopilot_names.py
         sparse-checkout-cone-mode: false
     # INS4: the configurator's twins restate some of what schema.json says (an enum,
     # a colour default, which types draw a live preview). Its checker reads the real
@@ -151,6 +152,7 @@ jobs:
       env:
         FIXGW_FLIGHTPLAN_ENGINE: _fixgw/src/fixgw/plugins/flightplan/engine.py
         FIXGW_AHRS_DB: _fixgw/src/fixgw/config/database/ahrs.yaml
+        FIXGW_AUTOPILOT_NAMES: _fixgw/src/fixgw/autopilot_names.py
         EVENT: ${{ github.event_name }}
       run: |
         # JUnit (xunit1 keeps each case's file and line) is the record the job summary

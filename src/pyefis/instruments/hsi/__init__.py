@@ -278,7 +278,8 @@ class HSI(QGraphicsView):
         # without the key can't break construction.
         # Its quality follows HSI-FAIL-001 (INS5, AER-6588): old or bad greys
         # the bug and the HDG readout, fail removes the bug and dashes the
-        # readout. An absent key has no bug to draw, so it starts clean.
+        # readout. An absent key means nothing was selected: no bug, and the
+        # HDG readout dashes as on fail, rather than a live bug at 000 (IFLAG9).
         self._hdgBug = 0.0
         self._HdgBugOld = False
         self._HdgBugBad = False
@@ -890,8 +891,9 @@ class HSI(QGraphicsView):
 
     def _hdg_bug_color(self):
         """The heading bug's colour by HEADBUG quality (HSI-FAIL-001): None on
-        fail (no bug), grey on old or bad, else heading_bug_color."""
-        if self._HdgBugFail:
+        fail or with no HEADBUG key (no bug), grey on old or bad, else
+        heading_bug_color."""
+        if self._HdgBugFail or self.hdgbugdb is None:
             return None
         if self._HdgBugOld or self._HdgBugBad:
             return QColor(_DEGRADED_GREY)
@@ -1488,8 +1490,9 @@ class HSI(QGraphicsView):
             hdg, magcol = "", QColor(255, 150, 0)
         cyan = QColor(getattr(self, "heading_bug_color", "#00ffff"))
         # The selected heading reads like its bug (HSI-FAIL-001): dashes on a
-        # failed HEADBUG, grey on an old or bad one.
-        if getattr(self, "_HdgBugFail", False):
+        # failed or absent HEADBUG, grey on an old or bad one.
+        if getattr(self, "_HdgBugFail", False) \
+                or getattr(self, "hdgbugdb", None) is None:
             sel = "---°"
         elif getattr(self, "_HdgBugOld", False) or getattr(self, "_HdgBugBad", False):
             cyan = QColor(_DEGRADED_GREY)
@@ -2806,6 +2809,8 @@ class HSI(QGraphicsView):
 
     def setCourseOld(self,old):
         self._CourseOld = old
+        if self.isVisible():
+            self.update()
 
     def setCourseBad(self,bad):
         self._CourseBad = bad
@@ -2878,6 +2883,8 @@ class HSI(QGraphicsView):
             if fail != self._GsiFail:
                 self._GsiFail = fail
                 self.changeFail()
+                if self.isVisible():
+                    self.update()
 
 
     # We don't want this responding to keystrokes
