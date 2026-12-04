@@ -471,3 +471,72 @@ def test_goldens_through_the_real_client(page, monkeypatch):
     assert {k: len(v) for k, v in state.sections.items()}["notam"] == 40
     assert len(state.sections["advisory"]) == 62 and state.fisb["receiving"] is True
     assert len(state.sections["pirep"]) == 2
+
+
+# --- WXNET2 (pyEfis #735): the page names its weather source ---------------
+
+def _sourced(name, source, fetching=True, last_fetch="2020-10-30T09:00:17Z"):
+    """A golden as a WXNET1 gateway sends it: ``source`` absent (None),
+    ``"fisb"``, or another source with ``fisb`` null and its own reception."""
+    reply = golden(name)
+    if source is None:
+        return reply
+    reply["source"] = source
+    if source != "fisb":
+        reply["fisb"] = None
+        reply["internet"] = {"last_fetch": last_fetch, "fetching": fetching}
+    return reply
+
+
+def _paint_sourced(page, monkeypatch, source, **kw):
+    files = {k: _sourced(v, source, **kw) for k, v in GOLDENS.items()}
+    return [t for t, _c in paint(page, monkeypatch, files=files)]
+
+
+@pytest.mark.parametrize("source", [None, "fisb"])
+def test_a_fisb_page_reads_as_before(page, monkeypatch, source):
+    """WX-PAGE-015: with ``source`` absent or "fisb" the header is the
+    station alone and the footer says FIS-B, as before WXNET1."""
+    texts = _paint_sourced(page, monkeypatch, source)
+    assert "KCVG" in texts and "FIS-B" in texts
+    assert not any("NET" in t for t in texts)
+
+
+def test_an_internet_page_names_its_source_in_the_header_and_footer(page, monkeypatch):
+    """WX-PAGE-015: an internet source is named beside the station and in
+    the footer; the page never says FIS-B for it."""
+    texts = _paint_sourced(page, monkeypatch, "internet")
+    assert "KCVG  NET WX" in texts and "NET WX" in texts
+    assert not any("FIS-B" in t for t in texts)
+
+
+def test_an_internet_page_lists_its_products_as_fisb_would(page, monkeypatch):
+    """WX-PAGE-015: the label changes; the products, their states and
+    colours do not."""
+    fisb = paint(page, monkeypatch,
+                 files={k: _sourced(v, "fisb") for k, v in GOLDENS.items()})
+    net = paint(page, monkeypatch,
+                files={k: _sourced(v, "internet") for k, v in GOLDENS.items()})
+    def body(log):
+        return [(t, c) for t, c in log if "FIS-B" not in t and "NET" not in t
+                and t != "KCVG"]
+    assert body(fisb) == body(net)
+
+
+def test_a_failing_internet_source_says_no_net_wx_never_no_fisb(page, monkeypatch):
+    """WX-PAGE-015: the internet source's ``fetching`` false is its lost
+    banner, with the last fetch, in the body and the footer."""
+    texts = _paint_sourced(page, monkeypatch, "internet", fetching=False)
+    assert texts.count("NO NET WX: last fetch 300900Z") == 2
+    assert not any("FIS-B" in t for t in texts)
+    texts = _paint_sourced(page, monkeypatch, "internet", fetching=False,
+                           last_fetch=None)
+    assert "NO NET WX: no fetch since the gateway started" in texts
+
+
+def test_an_unknown_source_is_shown_verbatim(page, monkeypatch):
+    """WX-PAGE-015: a source this page does not know is named as sent, and
+    its reception, which it cannot read, is not available, never lost."""
+    texts = _paint_sourced(page, monkeypatch, "xplane")
+    assert "KCVG  xplane" in texts and "xplane reception: not available" in texts
+    assert not any("FIS-B" in t for t in texts)

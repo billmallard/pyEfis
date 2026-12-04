@@ -346,6 +346,10 @@ class WeatherPage(QWidget):
         if view is not None and view[1] == self.source:
             _seq, _src, station, label, state, _t = view
             title = station or label
+            # A source other than FIS-B is named beside the station (WXNET2):
+            # labelled, never locked out.
+            if state.ok and state.source != weather_client.FISB:
+                title = "%s  %s" % (title, weather_client.source_name(state.source))
             as_of = ("as of " + model._ddhhmm(state.gateway_now)) if state.gateway_now else ""
         else:
             title, as_of = "...", ""
@@ -463,11 +467,12 @@ class WeatherPage(QWidget):
             text, colour = model.status_text(state.status)[0], ALERT_COLOR
         elif state.lost:
             text, colour = lost_text(state), ALERT_COLOR
-        elif state.fisb is None:
+        elif not state.reception_reported:
             # An older gateway: reception is not reported (WX-PAGE-010).
-            text, colour = "FIS-B reception: not available", LIVE_COLOR
+            text, colour = ("%s reception: not available"
+                            % weather_client.source_name(state.source)), LIVE_COLOR
         else:
-            text, colour = "FIS-B", LIVE_COLOR
+            text, colour = weather_client.source_name(state.source), LIVE_COLOR
         p.setPen(colour)
         p.setFont(self._font(px, bold=True))
         p.drawText(rect.adjusted(6, 0, 0, 0),
@@ -508,12 +513,14 @@ class WeatherPage(QWidget):
 
 
 def lost_text(state):
-    """The lost-receiver annunciation, with the gateway's last uplink time
-    (WX-PAGE-010)."""
-    last = (state.fisb or {}).get("last_uplink")
+    """The lost-source annunciation, with the gateway's last uplink or fetch
+    time (WX-PAGE-010): "NO FIS-B: last uplink ..." for FIS-B, "NO NET WX:
+    last fetch ..." for the internet source (WXNET2)."""
+    banner, event = weather_client.lost_words(state.source)
+    last = state.last_received
     if not last:
-        return "NO FIS-B: no uplink since the gateway started"
-    return "NO FIS-B: last uplink %s" % model._ddhhmm(last)
+        return "%s: no %s since the gateway started" % (banner, event)
+    return "%s: last %s %s" % (banner, event, model._ddhhmm(last))
 
 
 def _valid_position():
