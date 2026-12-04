@@ -30,6 +30,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pyefis.common.pack_reader import PackReader
 from pyefis.flightplan.waypoints import airport_idents, airport_pack_has_icao_id
 
 log = logging.getLogger(__name__)
@@ -104,9 +105,13 @@ class AirportRecord:
 # ---------------------------------------------------------------------------
 # NASR sqlite backend
 # ---------------------------------------------------------------------------
-class NASRAirportDB:
+class NASRAirportDB(PackReader):
     """SVS airport/runway data source backed by ``airports.sqlite`` —
     built once by ``tools/build_airport_db.py`` from the FAA NASR CSVs."""
+
+    TABLES = ("airports",)
+    # The NASR pack ships as kind "navdata"; provider packs as "airports".
+    KINDS = ("airports", "navdata")
 
     def __init__(self, sqlite_path: str | Path | None, paved_only=True):
         # Filter to paved runways (ASPH/CONC/PEM
@@ -115,27 +120,14 @@ class NASRAirportDB:
         # declutter (DFW turf strips).
         self._paved_only = bool(paved_only)
         self._path = Path(sqlite_path) if sqlite_path else None
-        self._con: sqlite3.Connection | None = None
         self._legacy_idents = True
-        if self._path is None or not self._path.is_file():
-            log.info("NASRAirportDB: %s not found — falling back", self._path)
+        if not self._open_pack(self._path):
             return
-        try:
-            self._con = sqlite3.connect(str(self._path),
-                                        check_same_thread=False)
-            self._con.row_factory = sqlite3.Row
-        except Exception as e:
-            log.warning("NASRAirportDB: cannot open %s: %s", self._path, e)
-            self._con = None
-            return
+        self._con.row_factory = sqlite3.Row
         try:
             self._legacy_idents = not airport_pack_has_icao_id(self._con)
         except Exception as e:
             log.warning("NASRAirportDB: cannot read %s: %s", self._path, e)
-
-    @property
-    def ready(self) -> bool:
-        return self._con is not None
 
     def airports_in_range(self, ac_lat: float, ac_lon: float,
                           range_nm: float):

@@ -21,6 +21,8 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from pyefis.common.pack_reader import PackReader
+
 log = logging.getLogger(__name__)
 
 NM_PER_DEG_LAT = 60.0
@@ -58,24 +60,14 @@ class ObstacleRecord:
         return self.amsl_ft - self.agl_ft
 
 
-class ObstacleDB:
+class ObstacleDB(PackReader):
+    TABLES = ("obstacles",)
+    KINDS = ("obstacles",)
+
     def __init__(self, sqlite_path: str | Path | None):
         self._path = Path(sqlite_path) if sqlite_path else None
-        self._con: sqlite3.Connection | None = None
-        if self._path is None or not self._path.is_file():
-            log.info("ObstacleDB: %s not found — obstacles disabled", self._path)
-            return
-        try:
-            self._con = sqlite3.connect(str(self._path),
-                                        check_same_thread=False)
+        if self._open_pack(self._path):
             self._con.row_factory = sqlite3.Row
-        except Exception as e:
-            log.warning("ObstacleDB: cannot open %s: %s", self._path, e)
-            self._con = None
-
-    @property
-    def ready(self) -> bool:
-        return self._con is not None
 
     def obstacles_in_range(self, ac_lat: float, ac_lon: float,
                            range_nm: float, min_agl_ft: float = 200.0):
