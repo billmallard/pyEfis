@@ -336,6 +336,21 @@ def _gauge_encoder_props():
         Prop("encoder_coarse_multiplier", "number", default=10,
              label="Outer ring step factor",
              help="the outer ring steps the value by knob step x this"),
+        Prop("encoder_set_scale", "number", default=1,
+             label="Knob key scale",
+             help="the knob writes the value times this, whole for an int "
+                  "key: 1000 sends a MHz frequency to a kHz key"),
+        Prop("encoder_radio_spacing", "string", default="",
+             label="Radio channel spacing",
+             help="25 or 8.33: the knob tunes a radio's standby live, outer "
+                  "ring 1 MHz wrapping 118-136, inner one channel wrapping "
+                  "in the MHz; it keeps the knob (no timeout). Blank = off"),
+        Prop("encoder_push_command", "fixkey", label="Knob push command key",
+             help="radio tuning: the knob's push writes \"<seq> VERB\" to "
+                  "this command key, e.g. COMCMD1"),
+        Prop("encoder_push_verb", "string", default="SWAP",
+             label="Knob push command",
+             help="radio tuning: the command the push sends"),
         Prop("encoder_set_real_time", "boolean", default=False,
              label="Write while turning",
              help="send each step to the FIX key as the knob turns; a "
