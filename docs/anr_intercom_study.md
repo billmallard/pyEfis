@@ -552,11 +552,11 @@ cables, if a recorder is to hand.
 
 ## 10. BACKLOG drafts
 
-Drafted into `makerplane/BACKLOG.md` as `needs-Bill` rows, ANR2 to ANR5, with
-this brief as their source:
+Drafted into `makerplane/BACKLOG.md` (maos-workspace e096a9a) as `needs-Bill`
+rows, ANR2 to ANR5, with this brief as their source:
 
 - **ANR2**, the recording and its analysis (section 9). pyEfis `tools/` and
-  `docs/`. Size S to M.
+  `docs/`. Size M.
 - **ANR3**, option (a) on a bench prototype. One station on a dev board, with a
   headset on a fixture, a judge mic in the cup, and recorded cabin noise played
   through a woofer. It has the `TACH1`-seeded tracker, the synthesized
