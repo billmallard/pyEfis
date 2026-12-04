@@ -8,6 +8,19 @@ study (pyEfis#701) and the AUD0 key block (fix-gateway#391, PR fix-gateway#395).
 Experimental Amateur-Built use. The FHA rows in section 7 are proposals for
 Safety and Compliance, not entries in `docs/safety/fha_avionics_stack.md`.
 
+## Decision (Bill, 2026-12-04)
+
+Bill accepted the recommendation on AER-7317:
+
+- **Build option (a) first**, on the bench (ANR3), with option (b) provisioned
+  in ICOM1.
+- **The open-loop risk is accepted**, bounded by the hardware cap: without a cup
+  mic, nothing detects added noise, and the pilot's ear is the detector (S2,
+  ANR-2).
+- **The recording in section 9 is approved** (ANR2).
+
+The rest of this note is the brief as it was put to him.
+
 ## What the pilot hears
 
 You are in cruise at 2,500 RPM behind a three-blade prop, wearing a $200 passive
