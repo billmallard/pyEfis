@@ -43,7 +43,7 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QImage, QPen
 
 from pyefis import weather_client
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
-from pyefis.instruments.map.layers import (MapLayer, RenderHistory,
+from pyefis.instruments.map.layers import (PollWorkerLayer, RenderHistory,
                                            paint_window_images, range_bucket,
                                            register_layer)
 
@@ -225,7 +225,7 @@ def levels_image(levels):
 
 
 @register_layer
-class NexradLayer(MapLayer):
+class NexradLayer(PollWorkerLayer):
     id = "nexrad"
     label = "Radar"
     z = 12                      # over terrain, rivers and roads; under the nav layers
@@ -234,7 +234,6 @@ class NexradLayer(MapLayer):
 
     def __init__(self):
         super().__init__()
-        self._owner = None
         self.refresh_s = 15.0
         self.control = False
         self._request_fn = weather_client.request_nexrad
@@ -242,8 +241,6 @@ class NexradLayer(MapLayer):
         self._img = None              # (QImage, key, meta)
         self._history = RenderHistory()
         self._job = None
-        self._worker = None
-        self._wake = threading.Event()
         # the last good reply: (box, reply dict, monotonic time, signature)
         self._reply = None
         # the legend's snapshot (see _publish_status)
@@ -312,28 +309,13 @@ class NexradLayer(MapLayer):
             perf = getattr(self._owner, "perf", None)
             if perf is not None:
                 perf.layer(self.id).jobs_requested += 1
-            if self._worker is None:
-                self._worker = threading.Thread(
-                    target=self._worker_loop, name="map-" + self.id,
-                    daemon=True)
-                self._worker.start()
+            self._start_worker()
         self._wake.set()
 
-    def _worker_loop(self):
-        state = {"rendered": None, "last_try": None, "shown": None}
-        while True:
-            self._wake.wait(0.25)
-            self._wake.clear()
-            try:
-                changed = self._step(state)
-            except Exception:
-                log.exception("map nexrad worker step failed")
-                changed = False
-                time.sleep(1.0)
-            # Repaint only when what the map shows moved: a new image, a new
-            # legend, or the radar going stale. A still mosaic costs nothing.
-            if changed and not self._frame():
-                return
+    def _poll_state(self):
+        # Repaint only when what the map shows moved: a new image, a new
+        # legend, or the radar going stale. A still mosaic costs nothing.
+        return {"rendered": None, "last_try": None, "shown": None}
 
     def _step(self, state):
         """One pass of the worker: ask the gateway when the refresh is due
@@ -413,21 +395,6 @@ class NexradLayer(MapLayer):
         st = dict(self._status)
         st.update(changes)
         self._status = st
-
-    def _frame(self):
-        """Ask the map for a repaint on its frame clock; False once the
-        widget is gone."""
-        owner = self._owner
-        if owner is None:
-            return True
-        try:
-            if hasattr(owner, "request_frame"):
-                owner.request_frame()
-            else:
-                owner.update()
-        except RuntimeError:
-            return False
-        return True
 
     # --- legend and toggle (drawn every frame, over the layer image) -------
     def legend_lines(self, now=None):

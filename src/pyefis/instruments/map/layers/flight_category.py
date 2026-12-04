@@ -25,14 +25,13 @@ green, MVFR blue, IFR red, LIFR magenta, named in a legend.
 """
 
 import logging
-import threading
 import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QPen
 
 from pyefis import weather_client
-from pyefis.instruments.map.layers import MapLayer, register_layer
+from pyefis.instruments.map.layers import PollWorkerLayer, register_layer
 from pyefis.instruments.map.layers.nexrad import (ALERT_COLOR, LEGEND_COLOR,
                                                   ddhhmmz)
 
@@ -125,7 +124,7 @@ def draw_mark(p, centre, m, colour):
 
 
 @register_layer
-class FlightCategoryLayer(MapLayer):
+class FlightCategoryLayer(PollWorkerLayer):
     id = "flight_category"
     label = "Flight category"
     z = 31                      # just over the airports it marks
@@ -134,12 +133,9 @@ class FlightCategoryLayer(MapLayer):
 
     def __init__(self):
         super().__init__()
-        self._owner = None
         self.refresh_s = 30.0
         self._request_fn = weather_client.request_stations
         self._clock = time.monotonic        # tests drive their own
-        self._worker = None
-        self._wake = threading.Event()
         # the legend and marks' snapshot, swapped whole (see _publish)
         self._status = {"result": None, "ok_t": None, "cats": {},
                         "fisb": None}
@@ -195,24 +191,11 @@ class FlightCategoryLayer(MapLayer):
     # --- the worker ---------------------------------------------------------
     def _start(self):
         if self._worker is None:
-            self._worker = threading.Thread(
-                target=self._worker_loop, name="map-" + self.id, daemon=True)
-            self._worker.start()
+            self._start_worker()
             self._wake.set()
 
-    def _worker_loop(self):
-        state = {"last_try": None, "shown": None}
-        while True:
-            self._wake.wait(0.25)
-            self._wake.clear()
-            try:
-                changed = self._step(state)
-            except Exception:
-                log.exception("map flight-category worker step failed")
-                changed = False
-                time.sleep(1.0)
-            if changed and not self._frame():
-                return
+    def _poll_state(self):
+        return {"last_try": None, "shown": None}
 
     def _step(self, state):
         """One pass of the worker: ask the gateway when the refresh is due.
@@ -248,20 +231,6 @@ class FlightCategoryLayer(MapLayer):
         st = dict(self._status)
         st.update(changes)
         self._status = st
-
-    def _frame(self):
-        """Ask the map for a repaint; False once the widget is gone."""
-        owner = self._owner
-        if owner is None:
-            return True
-        try:
-            if hasattr(owner, "request_frame"):
-                owner.request_frame()
-            else:
-                owner.update()
-        except RuntimeError:
-            return False
-        return True
 
     # --- legend -------------------------------------------------------------
     def legend_lines(self, now=None):

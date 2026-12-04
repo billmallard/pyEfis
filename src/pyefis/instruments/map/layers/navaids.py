@@ -11,16 +11,14 @@
 
 import math
 import sqlite3
-import threading
-import time
 
 import numpy as np
 from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QFont, QPen, QPolygonF
 
 from pyefis.flightplan.waypoints import Waypoint
-from pyefis.instruments.map.layers import (STANDARD_PALETTE, MapLayer,
-                                           hit_distance, mark_drawn, qcolor,
+from pyefis.instruments.map.layers import (STANDARD_PALETTE,
+                                           JobWorkerLayer, hit_distance, mark_drawn, qcolor,
                                            range_bucket, range_gate,
                                            register_layer)
 
@@ -28,7 +26,7 @@ BLUE = qcolor(STANDARD_PALETTE["navaid"])
 DARKBLUE = qcolor(STANDARD_PALETTE["fix"])
 
 
-class _DbLayer(MapLayer):
+class _DbLayer(JobWorkerLayer):
     """Shared windowed-sqlite snapshot machinery."""
 
     _SNAP_FRAC = 0.25
@@ -40,9 +38,7 @@ class _DbLayer(MapLayer):
         self._path = ""
         self._max_range = self._MAX_RANGE
         self._snap = None
-        self._job = None
-        self._worker = None
-        self._lock = threading.Lock()
+        self._con = None        # the worker's own sqlite connection
 
     def configure(self, owner):
         self._owner = owner
@@ -68,24 +64,10 @@ class _DbLayer(MapLayer):
         key = self._key(x)
         with self._lock:
             snap = self._snap
-            if snap is not None and snap[0] == key:
-                return snap[1]
-            if getattr(x, "defer_render", False):
-                return snap[1] if snap else None
-            # Don't refresh an in-flight job for the same window: the
-            # tuple carries the raw pose, so a same-key repost makes
-            # the worker's latest-wins check discard the finished
-            # snapshot every time the aircraft is moving (#89).
-            if self._job is None or self._job[0] != key:
-                self._job = (key, x.lat0, x.lon0, x.range_nm)
-                perf = getattr(self._owner, "perf", None)
-                if perf is not None:
-                    perf.layer(self.id).jobs_requested += 1
-            if self._worker is None:
-                self._worker = threading.Thread(
-                    target=self._worker_loop,
-                    name="map-" + self.id, daemon=True)
-                self._worker.start()
+        if snap is not None and snap[0] == key:
+            return snap[1]
+        if not getattr(x, "defer_render", False):
+            self._post((key, x.lat0, x.lon0, x.range_nm))
         return snap[1] if snap else None
 
     def _painted_rows(self, x):
@@ -107,56 +89,17 @@ class _DbLayer(MapLayer):
             cached = self._cols = (rows, arrs)
         return cached[1]
 
-    def _worker_loop(self):
-        last = None
-        con = None
-        while True:
-            with self._lock:
-                job = self._job
-            if job is None or job == last:
-                time.sleep(0.05)
-                continue
-            con = self._process_job(job, con)
-            last = job
-            try:
-                self._owner.update()
-            except RuntimeError:
-                return
+    # --- worker (JobWorkerLayer: newest wins, AER-588) ---------------------
+    _WORK_NOUN = "collect"
 
-    def _process_job(self, job, con):
-        """MP6 instrumentation around the same latest-wins collect/publish
-        the other layers use (AER-588): a finished collect is always
-        published, even if a newer job replaced ``_job`` while it ran --
-        see terrain.py's ``_process_job`` for the rationale. That race is
-        still counted as ``jobs_superseded`` (published, but already
-        stale by the time it landed). Returns the sqlite connection so
-        the loop can keep reusing it."""
-        perf = getattr(self._owner, "perf", None)
-        ls = perf.layer(self.id) if perf is not None else None
-        if ls is not None:
-            ls.jobs_started += 1
-        t0 = time.perf_counter()
-        try:
-            if con is None:
-                con = sqlite3.connect(self._path)
-            rows = self._query(con, *job[1:])
-            ms = (time.perf_counter() - t0) * 1000.0
-            with self._lock:
-                superseded = self._job != job
-                self._snap = (job[0], rows)
-            if ls is not None:
-                ls.record_render_ms(ms)
-                ls.jobs_published += 1
-                if superseded:
-                    ls.jobs_superseded += 1
-        except Exception:
-            import logging
-            logging.getLogger(__name__).exception(
-                "map %s collect failed", self.id)
-            with self._lock:
-                if self._job == job:
-                    self._job = None   # let the next paint re-request
-        return con
+    def _work(self, job):
+        # sqlite connections are per thread: opened on the worker, kept
+        if self._con is None:
+            self._con = sqlite3.connect(self._path)
+        return self._query(self._con, *job[1:])
+
+    def _store(self, job, result):
+        self._snap = (job[0], result)
 
     @staticmethod
     def _bbox(lat0, lon0, range_nm):
