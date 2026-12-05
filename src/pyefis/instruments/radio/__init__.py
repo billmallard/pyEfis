@@ -292,7 +292,7 @@ class ComRadio(QWidget):
         item.bad = False
         item.fail = False
         item.value = radio_tuning.command_line(item.value, SWAP)
-        item.output_value()  # writes: COMCMDd
+        item.output_value()  # writes: COMCMD1, COMCMD2
         return True
 
     def _standby_report(self):
@@ -331,7 +331,7 @@ class ComRadio(QWidget):
             item.bad = False
             item.fail = False
             item.value = int(khz)
-            item.output_value()  # writes: COMSTDFREQSETd
+            item.output_value()  # writes: COMSTDFREQSET1, COMSTDFREQSET2
         self.update()
         wait = self._tuner.next_wake(now)
         if wait is not None:
