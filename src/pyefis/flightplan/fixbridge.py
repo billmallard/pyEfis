@@ -81,9 +81,12 @@ ENGINE_OUTPUT_KEYS = (
 # from FPLSEQ after a rejected commit, when the slots on the bus hold a
 # route the engine refused. FPLHOLDSLOT/FPLHOLDENT/FPLHOLDCOMMIT
 # (HOLDENT1): the next hold's slot, its AIM 5-3-8 entry, and whether that
-# entry is the one being flown or a prediction.
+# entry is the one being flown or a prediction. XFSTAT/XFMSG (fix-gateway
+# FPLX4): the X-Plane crossfill's state and message, written by the
+# gateway's xplane plugin only where crossfill is configured.
 OPTIONAL_ENGINE_OUTPUT_KEYS = ("FPLSUSPMAP", "FPLLDSEQ",
-                               "FPLHOLDSLOT", "FPLHOLDENT", "FPLHOLDCOMMIT")
+                               "FPLHOLDSLOT", "FPLHOLDENT", "FPLHOLDCOMMIT",
+                               "XFSTAT", "XFMSG")
 
 # TURN3 (fix-gateway flightplan.yaml, AER-5418): FPLfTA, each slot's fly-by
 # turn anticipation in nm, the one slot field the engine writes. Read and

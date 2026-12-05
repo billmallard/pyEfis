@@ -1364,3 +1364,99 @@ def test_keyboard_disabled_consumes_nothing(fix, qtbot):
 
     assert evt.isAccepted() is False
     assert w._entry_field == ""
+
+
+# ---------------------------------------------------------------------------
+# The X-Plane crossfill line (fix-gateway FPLX4, AER-7315)
+# ---------------------------------------------------------------------------
+def _crossfill_widget(fix, qtbot, xfstat=1, xfmsg="", define=True, size=(480, 320)):
+    _define_all_fp1_keys(fix)
+    if define:
+        _define(fix, "XFSTAT", "int", xfstat)
+        _define(fix, "XFMSG", "str", xfmsg)
+    w = flight_plan.FlightPlan(None)
+    qtbot.addWidget(w)
+    w.resize(*size)
+    w._plan = _plan(3)
+    w._commit()
+    w._sync_engine_from_bridge()
+    return w
+
+
+def test_crossfill_message_shows_in_cyan_when_in_step(fix, qtbot):
+    w = _crossfill_widget(fix, qtbot, xfstat=1, xfmsg="XP SENT 15")
+    assert w._crossfill_text() == ("XP SENT 15", flight_plan._XF_INFO_COLOR)
+    w.grab()
+    assert w._crossfill_drawn == "XP SENT 15"
+
+
+@pytest.mark.parametrize("xfstat,xfmsg", [(3, "XP NO APPROACH"), (4, "XP NO FIX BLOSS"),
+                                          (0, "XP NO LINK")])
+def test_crossfill_caution_states_are_amber(fix, qtbot, xfstat, xfmsg):
+    w = _crossfill_widget(fix, qtbot, xfstat=xfstat, xfmsg=xfmsg)
+    assert w._crossfill_text() == (xfmsg, flight_plan._EXPIRED_COLOR)
+
+
+def test_crossfill_old_state_is_amber_whatever_its_value(fix, qtbot):
+    # The link lost: XFSTAT old (the gateway flags it), the message says why.
+    w = _crossfill_widget(fix, qtbot, xfstat=1, xfmsg="XP NO LINK")
+    fix.db.get_item("XFSTAT").old = True
+    w._sync_engine_from_bridge()
+    assert w._crossfill_text() == ("XP NO LINK", flight_plan._EXPIRED_COLOR)
+
+
+def test_no_message_no_line(fix, qtbot):
+    # In step, crossfill off (XFSTAT never written: 0 and old), or nothing to say.
+    w = _crossfill_widget(fix, qtbot, xfstat=0, xfmsg="")
+    fix.db.get_item("XFSTAT").old = True
+    w._sync_engine_from_bridge()
+    assert w._crossfill_text() is None
+    w.grab()
+    assert w._crossfill_drawn is None
+
+
+def test_older_gateway_without_the_keys_draws_no_line(fix, qtbot):
+    w = _crossfill_widget(fix, qtbot, define=False)
+    assert w._bridge.available is True
+    assert w._crossfill_text() is None
+    w.grab()
+    assert w._crossfill_drawn is None
+
+
+def test_a_new_crossfill_message_alone_repaints(fix, qtbot):
+    w = _crossfill_widget(fix, qtbot, xfstat=1, xfmsg="")
+    fix.db.set_value("XFMSG", "XP NO FIX BLOSS")   # no explicit sync: the listener
+    fix.db.set_value("XFSTAT", 4)
+    assert w._crossfill_text() == ("XP NO FIX BLOSS", flight_plan._EXPIRED_COLOR)
+
+
+def test_crossfill_line_never_covers_the_approach_or_procedure_text(fix, qtbot, monkeypatch):
+    """Whatever the font: the line starts after the approach state, ends
+    before the procedure text it leaves standing, and is whole when the line
+    can hold it (the procedure text gives way first)."""
+    for size in ((649, 993), (800, 480), (480, 320)):
+        w = _crossfill_widget(fix, qtbot, xfstat=3, xfmsg="XP NO APPROACH", size=size)
+        fix.db.set_value("FPLAPR", 2)
+        fix.db.set_value("FPLINTEG", True)        # no LOI
+        monkeypatch.setattr(w, "_procedure_text", lambda: ("RNAV  AIRAC 2611", "#9a9a9a"))
+        w._sync_engine_from_bridge()
+        w.grab()
+        r = w._crossfill_rect
+        assert r is not None, size
+        assert r.left() > 4, size                 # after "LNAV" and its gap
+        assert r.right() < w._proc_ink_left, size
+        if w._crossfill_drawn != "XP NO APPROACH":
+            # Cut only once the procedure text has given way.
+            assert w._proc_ink_left == w.width() - 4, size
+
+
+def test_on_a_narrow_pane_the_procedure_text_gives_way(fix, qtbot, monkeypatch):
+    # A procedure text too long to share the line with any font: it gives way,
+    # and the crossfill message is drawn whole.
+    w = _crossfill_widget(fix, qtbot, xfstat=0, xfmsg="XP NO LINK", size=(400, 320))
+    fix.db.set_value("FPLINTEG", True)
+    monkeypatch.setattr(w, "_procedure_text", lambda: ("RNAV  AIRAC 2611  " * 6, "#9a9a9a"))
+    w._sync_engine_from_bridge()
+    w.grab()
+    assert w._crossfill_drawn == "XP NO LINK"
+    assert w._proc_ink_left == w.width() - 4      # no procedure text drawn
