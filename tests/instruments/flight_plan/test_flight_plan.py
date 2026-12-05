@@ -1451,9 +1451,11 @@ def test_crossfill_line_never_covers_the_approach_or_procedure_text(fix, qtbot, 
 
 
 def test_on_a_narrow_pane_the_procedure_text_gives_way(fix, qtbot, monkeypatch):
+    # A procedure text too long to share the line with any font: it gives way,
+    # and the crossfill message is drawn whole.
     w = _crossfill_widget(fix, qtbot, xfstat=0, xfmsg="XP NO LINK", size=(400, 320))
     fix.db.set_value("FPLINTEG", True)
-    monkeypatch.setattr(w, "_procedure_text", lambda: ("RNAV  AIRAC 2611", "#9a9a9a"))
+    monkeypatch.setattr(w, "_procedure_text", lambda: ("RNAV  AIRAC 2611  " * 6, "#9a9a9a"))
     w._sync_engine_from_bridge()
     w.grab()
     assert w._crossfill_drawn == "XP NO LINK"
