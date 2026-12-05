@@ -6,6 +6,11 @@
   the volume and squelch row; bottom: COM2 without it. `render_screen.py` also
   prints where each radio's flip-flop key and standby box land on the screen,
   which the bench session clicks.
+- `bench_dry_no_sim.png`: the same screen live on the Beelink (X11, 1920x1080,
+  ffmpeg x11grab) during the hook rehearsal on 2026-12-05 at 16:17Z, with
+  X-Plane not running: every frequency removed (red XXX), every lamp stale.
+  The pointer is on COM1's flip-flop, where the rehearsal clicked; that
+  click wrote `1 SWAP` to `COMCMD1`.
 - The flag-state sheet is `../aer6952_iflag/com_radio.png`.
 
 Regenerate, from the repo root (Linux, offscreen Qt):
