@@ -171,6 +171,37 @@ def _demo_cas(instrument_type):
         it.bad = it.fail = it.old = False
 
 
+# The COM radio (TESS6c) reads the COM contract (fix-gateway
+# database/com_radio.yaml): frequencies over 100 and string names, which the
+# generic 0..100 float auto-define would clamp and mistype. The values are
+# the record's preview.
+_DEMO_COM = [
+    ("COMACTFREQ", "float", 118.0, 137.0, 121.5),
+    ("COMACTNAME", "str", None, None, "GUARD"),
+    ("COMSTDFREQ", "float", 118.0, 137.0, 124.775),
+    ("COMSTDNAME", "str", None, None, "SBA ATIS"),
+    ("COMACTTX", "bool", None, None, False),
+    ("COMACTRX", "bool", None, None, True),
+    ("COMSTDRX", "bool", None, None, False),
+    ("COMRXVOL", "float", 0.0, 12.0, 6.0),
+    ("COMSQUELCH", "float", 0.0, 10.0, 2.0),
+    ("COMSTDFREQSET", "int", 0, 300000, 0),
+    ("COMCMD", "str", None, None, ""),
+]
+
+
+def _demo_com_radio(instrument_type, options):
+    if instrument_type != "com_radio":
+        return
+    radio = int(options.get("radio_id", 1) or 1)
+    for base, dtype, lo, hi, value in _DEMO_COM:
+        key = "%s%d" % (base, radio)
+        fix.db.define_item(key, key, dtype, lo, hi, "", 50000, "")
+        it = fix.db.get_item(key)
+        it.value = value
+        it.bad = it.fail = it.old = False
+
+
 # Types whose appearance is driven by an external config file (button actions,
 # listbox lists) and whose conditions/state aren't meaningful as a standalone
 # thumbnail -- always shown as a labelled placeholder in previews.
@@ -347,6 +378,7 @@ def render_instrument(instrument_type, options=None, seed=None,
     _demo_dbkey(instrument_type, options)
     _demo_annunciator(instrument_type, options)
     _demo_cas(instrument_type)
+    _demo_com_radio(instrument_type, options)
 
     instrument = {"type": instrument_type, "row": 0, "column": 0,
                   "span": {"rows": 10, "columns": 10}}
@@ -410,6 +442,7 @@ def render_instrument_svg(instrument_type, options=None, seed=None,
     _demo_dbkey(instrument_type, options)
     _demo_annunciator(instrument_type, options)
     _demo_cas(instrument_type)
+    _demo_com_radio(instrument_type, options)
     for key, value in (seed or {}).items():
         it = fix.db.get_item(key)
         fix.db.set_value(key, value)

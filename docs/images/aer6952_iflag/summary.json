@@ -931,6 +931,67 @@
    }
   }
  },
+ "com_radio": {
+  "keys": [
+   "COMACTFREQ1",
+   "COMACTNAME1",
+   "COMSTDFREQ1",
+   "COMSTDNAME1",
+   "COMACTTX1",
+   "COMACTRX1",
+   "COMSTDRX1",
+   "COMRXVOL1",
+   "COMSQUELCH1",
+   "COMSTDFREQSET1",
+   "COMCMD1"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 9950,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 9950,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 10745,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 10745,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 13811,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 9339,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 10745,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 10745,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 5666,
+    "kind": "render"
+   }
+  }
+ },
  "data_annunciation": {
   "keys": [],
   "offscreen_renderable": true,
