@@ -1,0 +1,19 @@
+start_s,end_s,power,seat,condition,glasses,note
+0,0,runup_1,g,runup,,row 1
+0,0,runup_2,g,runup,,row 2
+0,0,runup_3,g,runup,,row 3
+0,0,climb,1,climb,,row 4
+0,0,A,1,still,,row 5 calibration
+0,0,A,1,head_turn,,row 6
+0,0,A,1,boom_move,,row 7
+0,0,A,1,still,,row 8 repeat
+0,0,B,1,still,,row 9
+0,0,B,1,head_turn,,row 10
+0,0,A,2,still,,row 11 re-seat 1
+0,0,A,3,still,,row 12 re-seat 2
+0,0,A,4,still,,row 13 re-seat 3
+0,0,A,5,still,,row 14 re-seat 4
+0,0,A,6,still,,row 15 re-seat 5
+0,0,A,7,still,yes,row 16 glasses
+0,0,B,7,still,yes,row 17 glasses
+0,0,descent,7,descent,yes,row 18

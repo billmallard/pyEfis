@@ -551,8 +551,9 @@ The sequence: a ground run-up at three RPMs, then climb, cruise at two power
 settings, and a descent. In cruise, record: head still, head turned, the boom
 moved, the headset re-seated five times, and glasses on and off.
 
-The analysis is a script (ANR2, section 10). It extracts each harmonic's phasor
-on all channels, locked to the tach, and gives:
+The analysis is a script, `tools/anr_recording_analysis.py` (ANR2, section 10;
+the run sheet and segment file are in `docs/anr2-evidence/README.md`). It
+extracts each harmonic's phasor on all channels, locked to the tach, and gives:
 
 - the boom-to-ear ratio's spread per harmonic across those conditions, which is
   the model's "reference drift" input;
