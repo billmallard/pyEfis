@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "86408083",
+ "run": "local: tools/render_flag_states.py --out /tmp/paperclip-run-aer-7362-a9ad6948-fe1-ZQU97s/iflag2 --types com_radio --sheets docs/images/aer6952_iflag",
+ "device": "Qt offscreen platform, render_instrument mock FIX db",
+ "sha256": "47829030b4b25faf20145e9e1bdccf39bd35a7abbb8ab21cdac9a06cf8f57717",
+ "created_utc": "2026-12-05T16:09:54Z"
+}
