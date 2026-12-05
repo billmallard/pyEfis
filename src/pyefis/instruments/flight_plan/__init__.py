@@ -111,6 +111,12 @@ _APR_TEXT = {0: "", 1: "APR ARM", 2: "LNAV", 3: "MISSED"}
 # Expired procedure data (PA9): the data-status screen's expired amber.
 _EXPIRED_COLOR = "#ffb000"
 _CYCLE_COLOR = "#9a9a9a"
+# The X-Plane crossfill's message (fix-gateway FPLX4): cyan as the remaining
+# readout when it only informs ("XP SENT 15"), the caution amber when the sim
+# does not fly our plan or cannot be reached.
+_XF_INFO_COLOR = "#00ffff"
+# XFSTAT: 0 no link, 1 in step, 2 syncing, 3 partial, 4 differ.
+_XF_CAUTION_STATES = (0, 3, 4)
 _CDI_SCALE_CHOICES = ("0.3", "1.0", "2.0", "AUTO")
 _INSTRUMENT_PAGES = ("fpl", "entry", "dto", "catalog", "proc", "charts")
 # PROC page (PA7): its tabs, in the guide's order, and the fields each kind
@@ -358,6 +364,10 @@ class FlightPlan(QWidget):
         self._toast_timer.timeout.connect(self._clear_toast)
         self._message = ""
         self._cdi_scale_choice = "AUTO"
+        # What the header's crossfill line last drew, and where (FPLX4).
+        self._crossfill_rect = None
+        self._crossfill_drawn = None
+        self._proc_ink_left = None
 
         self._row_menu_index = None
         self._role_menu_open = False
@@ -1166,6 +1176,23 @@ class FlightPlan(QWidget):
             self._engine = self._bridge.read_engine() or {}
         item = self._engine.get(key)
         return item.value if item is not None else default
+
+    def _crossfill_text(self):
+        """``(text, colour)`` for the X-Plane crossfill line, or None.
+
+        The gateway says everything in ``XFMSG`` (fix-gateway FPLX4): "XP SENT
+        15", "XP NO APPROACH", "XP NO FIX BLOSS", "XP NO LINK". An empty
+        message is nothing to say: in step, crossfill off, or a gateway
+        without the keys. ``XFSTAT`` only picks the colour; it is never read
+        for a state the message does not name."""
+        text = str(self._engine_value("XFMSG", "") or "").strip()
+        if not text:
+            return None
+        self._engine_value("XFSTAT")
+        state = self._engine.get("XFSTAT")
+        caution = (state is None or state.old
+                   or int(state.value or 0) in _XF_CAUTION_STATES)
+        return text, _EXPIRED_COLOR if caution else _XF_INFO_COLOR
 
     def _state_badge(self):
         return _STATE_BADGES.get(int(self._engine_value("FPLSTATE", 0) or 0), "")
@@ -4537,10 +4564,12 @@ class FlightPlan(QWidget):
             return
 
         apr_text = self._approach_text()
+        left = 4
         if apr_text:
             p.setPen(QPen(QColor("#00ff00")))
             p.drawText(QRectF(4, header_h * 0.52, w * 0.5, header_h * 0.46),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, apr_text)
+            left += p.fontMetrics().horizontalAdvance(apr_text + "  ")
 
         # The procedure's type and cycle, right-aligned; left of LOI when the
         # integrity alarm is up, so neither covers the other.
@@ -4551,10 +4580,37 @@ class FlightPlan(QWidget):
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "LOI")
             right -= w * 0.03 + p.fontMetrics().horizontalAdvance("LOI  ")
         proc = self._procedure_text()
+        fm = p.fontMetrics()
+        gap = fm.horizontalAdvance("  ")
+        xf = self._crossfill_text()
+        if proc and xf:
+            # The crossfill message is drawn whole (it can be a caution naming
+            # a fix): the procedure's type and cycle, also on the PROC page,
+            # gives way when both do not fit.
+            if right - fm.horizontalAdvance(proc[0]) - gap - left < fm.horizontalAdvance(xf[0]):
+                proc = None
+        proc_left = right
         if proc:
             p.setPen(QPen(QColor(proc[1])))
             p.drawText(QRectF(w * 0.30, header_h * 0.52, right - w * 0.30, header_h * 0.46),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, proc[0])
+            proc_left = right - fm.horizontalAdvance(proc[0])
+
+        # The X-Plane crossfill (FPLX4), between the two, cut to the room left.
+        # The approach state and LOI keep their place: with no room left after
+        # them, the line is not drawn.
+        self._crossfill_rect = None
+        self._crossfill_drawn = None
+        self._proc_ink_left = proc_left
+        room = proc_left - gap - left
+        if xf and room > 0:
+            text = p.fontMetrics().elidedText(xf[0], Qt.TextElideMode.ElideRight, int(room))
+            p.setPen(QPen(QColor(xf[1])))
+            self._crossfill_rect = QRectF(left, header_h * 0.52,
+                                          p.fontMetrics().horizontalAdvance(text), header_h * 0.46)
+            p.drawText(QRectF(left, header_h * 0.52, room, header_h * 0.46),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+            self._crossfill_drawn = text
 
     def _column_text(self, col, i, active_idx):
         """Column *col* of flat fix *i*. DTK and DIS are the leg INTO the fix
