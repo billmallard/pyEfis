@@ -426,3 +426,30 @@ def test_registry_options_reach_the_widget(radio, qtbot):
     assert w.key("COMSTDFREQSET") == "COMSTDFREQSET2"
     assert w.spacing() == radio_tuning.SPACING_833
     assert w.show_volume is True and w.show_squelch is True
+
+
+def test_the_flip_flop_keeps_the_knob_on_standby(radio, qtbot):
+    """As on a real radio, the knob stays on standby through a flip-flop:
+    a press on this radio's flip-flop key is not a press away."""
+    host, w, _ = _radio(qtbot)
+    ctl = host.encoder_controller
+    qtbot.mouseClick(w, Qt.MouseButton.LeftButton,
+                     pos=w.standby_rect().center().toPoint())
+    assert ctl.focused_instrument() is w
+    qtbot.mouseClick(w, Qt.MouseButton.LeftButton,
+                     pos=w.swap_rect().center().toPoint())
+    assert _sent(radio, "COMCMD1") == ["1 SWAP"]
+    assert ctl.focused_instrument() is w
+    ctl.button_changed(True)             # and the knob's push still swaps
+    assert _sent(radio, "COMCMD1") == ["1 SWAP", "2 SWAP"]
+
+
+def test_a_press_elsewhere_on_the_radio_releases_the_knob(radio, qtbot):
+    host, w, _ = _radio(qtbot)
+    ctl = host.encoder_controller
+    qtbot.mouseClick(w, Qt.MouseButton.LeftButton,
+                     pos=w.standby_rect().center().toPoint())
+    assert ctl.focused_instrument() is w
+    qtbot.mouseClick(w, Qt.MouseButton.LeftButton, pos=w.rect().topLeft()
+                     + w.rect().center() * 0.05)
+    assert ctl.focused_instrument() is None

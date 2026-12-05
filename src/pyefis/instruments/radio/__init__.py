@@ -605,8 +605,12 @@ class ComRadio(QWidget):
         return ctl is not None and bool(ctl.touch_focus(self))
 
     def edit_focus_hit(self, global_pos):
-        local = self.mapFromGlobal(global_pos)
-        return self.standby_rect().contains(QPointF(local))
+        """The standby box, and this radio's flip-flop: as on a real radio,
+        the knob stays on standby through a flip-flop. A press anywhere
+        else releases it."""
+        local = QPointF(self.mapFromGlobal(global_pos))
+        return (self.standby_rect().contains(local)
+                or self.swap_rect().contains(local))
 
     def keyPressEvent(self, event):
         pass
