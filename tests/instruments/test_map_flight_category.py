@@ -577,3 +577,40 @@ def test_declutter_takes_the_marks_and_legend_off_with_the_airports(
     w.declutter = 3
     p, _img = _overlay([lay], _xform())
     assert len(p.rounded) == 1
+
+
+# --- WXNET2 (pyEfis #735): the legend names a source other than FIS-B ------
+
+def _sourced(reply, source, fetching=True):
+    r = json.loads(json.dumps(reply))
+    if source is not None:
+        r["source"] = source
+    if source not in (None, "fisb"):
+        r["fisb"] = None
+        r["internet"] = {"last_fetch": "2020-10-30T09:00:17Z", "fetching": fetching}
+    return r
+
+
+@pytest.mark.parametrize("source,key", [
+    (None, "METAR"), ("fisb", "METAR"),
+    ("internet", "METAR (NET)"), ("xplane", "METAR (xplane)"),
+])
+def test_the_legend_names_the_source_once_and_the_dots_do_not(airports, reply,
+                                                             source, key):
+    """WX-CAT-011: the colour key says the source once; the dots are drawn
+    as for FIS-B, with no label of their own."""
+    cat, _ = _cat_layer(_Gateway(_sourced(reply, source)))
+    fc_step(cat, {"last_try": None, "shown": None}, 0.0)
+    assert cat.key_label() == key
+    assert cat.legend_lines(now=0.0) == []
+    assert len(_with_marks(airports, cat)) == 5
+
+
+def test_a_failing_internet_source_says_no_net_wx_never_no_fisb(airports, reply):
+    """WX-CAT-011: the internet source's ``fetching`` false is its own
+    banner; the stations it still lists keep their dots."""
+    cat, _ = _cat_layer(_Gateway(_sourced(reply, "internet", fetching=False)))
+    fc_step(cat, {"last_try": None, "shown": None}, 0.0)
+    assert len(_with_marks(airports, cat)) == 5
+    assert cat.legend_lines(now=0.0) == [
+        ("NO NET WX: last fetch 300900Z", nx.ALERT_COLOR)]

@@ -569,3 +569,56 @@ def test_map_builds_the_layer_off_and_layer_nexrad_turns_it_on(fix, qtbot):
 def test_nd_lists_wxr_while_the_radar_is_on():
     from pyefis.instruments.map import nd
     assert [[t for t, _ in line] for line in nd.bottom_left({"nexrad"})] == [["WXR"]]
+
+
+# --- WXNET2 (pyEfis #735): the legend names a source other than FIS-B ------
+
+def _sourced(reply, source, fetching=True):
+    r = _copy(reply)
+    if source is not None:
+        r["source"] = source
+    if source not in (None, "fisb"):
+        r["fisb"] = None
+        r["internet"] = {"last_fetch": "2020-10-30T09:00:17Z", "fetching": fetching}
+    return r
+
+
+@pytest.mark.parametrize("source,first", [
+    (None, "RADAR 300854Z"),
+    ("fisb", "RADAR 300854Z"),
+    ("internet", "RADAR (NET) 300854Z"),
+    ("xplane", "RADAR (xplane) 300854Z"),
+])
+def test_legend_first_line_names_a_source_other_than_fisb(qtbot, reply, state,
+                                                          source, first):
+    """WX-RADAR-014: FIS-B, or a gateway that names no source, reads as
+    before; the internet source is ``RADAR (NET)``, an unknown one shown as
+    sent. The age caveat stays."""
+    layer, _ = _layer(qtbot, _Gateway(_sourced(reply, source)))
+    _queue(layer, _xform(range_nm=160.0))
+    layer._step(state)
+    assert [t for t, _ in layer.legend_lines()] == [first, nx.CAVEAT]
+    assert not layer.stale()
+
+
+def test_legend_with_no_blocks_still_names_the_source(qtbot, state):
+    gw = _Gateway({"now": "2020-10-30T09:00:00Z", "source": "internet",
+                   "fisb": None, "internet": {"fetching": True},
+                   "sequence": 1, "truncated": False, "blocks": []})
+    layer, _ = _layer(qtbot, gw)
+    _queue(layer, _xform(range_nm=40.0))
+    layer._step(state)
+    assert layer.legend_lines()[0][0] == "RADAR (NET): no blocks in view"
+
+
+def test_a_failing_internet_source_says_no_net_wx_never_no_fisb(qtbot, reply, state):
+    """WX-RADAR-014: the internet source's ``fetching`` false is its own
+    banner, with the last fetch; the blocks it still holds stay drawn."""
+    layer, _ = _layer(qtbot, _Gateway(_sourced(reply, "internet", fetching=False)))
+    _queue(layer, _xform(range_nm=160.0))
+    layer._step(state)
+    lines = layer.legend_lines()
+    assert lines[0] == ("NO NET WX: last fetch 300900Z", nx.ALERT_COLOR)
+    assert lines[1][0] == "RADAR (NET) 300854Z"
+    assert not any("FIS-B" in t for t, _ in lines)
+    assert not layer.stale()

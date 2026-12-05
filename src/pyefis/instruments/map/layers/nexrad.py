@@ -102,6 +102,26 @@ def ddhhmmz(iso):
     return "%s%s%sZ" % (iso[8:10], iso[11:13], iso[14:16])
 
 
+def lost_line(source, reception):
+    """The legend's lost-source banner, or None: "NO FIS-B: last uplink
+    DDHHMMZ" for FIS-B, "NO NET WX: last fetch DDHHMMZ" for the internet
+    source (WXNET2). *reception* is ``weather_client.reception``'s tuple."""
+    _reported, lost, last = reception
+    if not lost:
+        return None
+    banner, event = weather_client.lost_words(source)
+    if last:
+        return "%s: last %s %s" % (banner, event, ddhhmmz(last))
+    return "%s: no %s" % (banner, event)
+
+
+def tagged(word, source):
+    """"RADAR" for FIS-B, "RADAR (NET)" for the internet source, an unknown
+    source verbatim in the brackets (WXNET2)."""
+    tag = weather_client.source_tag(source)
+    return word if tag is None else "%s (%s)" % (word, tag)
+
+
 def window_geometry(lat0, lon0, range_nm, w, cover_h, range_px):
     """``(n, mpp, half_m)``: the window image's side in px, its metres per
     px, and the ground half side in metres -- the roads layer's geometry,
@@ -245,7 +265,9 @@ class NexradLayer(PollWorkerLayer):
         self._reply = None
         # the legend's snapshot (see _publish_status)
         self._status = {"result": None, "ok_t": None, "oldest": None,
-                        "truncated": False, "fisb": None, "drawn": 0}
+                        "truncated": False, "drawn": 0,
+                        "source": weather_client.FISB,
+                        "reception": (False, False, None)}
 
     def configure(self, owner):
         self._owner = owner
@@ -364,7 +386,8 @@ class NexradLayer(PollWorkerLayer):
             self._reply = (box, reply, now, blocks_signature(reply))
             self._publish_status(result=weather_client.OK, ok_t=now,
                                  truncated=bool(reply.get("truncated")),
-                                 fisb=reply.get("fisb"))
+                                 source=result.source,
+                                 reception=weather_client.reception(reply))
         else:
             log.info("map nexrad: %s (%s)", result.status, result.detail)
             self._publish_status(result=result.status)
@@ -410,16 +433,17 @@ class NexradLayer(PollWorkerLayer):
         if self.stale(now):
             return [("RADAR NOT UPDATED", ALERT_COLOR),
                     (STATUS_TEXT.get(res, "NO RADAR"), ALERT_COLOR)]
-        fisb = st["fisb"] or {}
-        if fisb.get("receiving") is False:
-            last = fisb.get("last_uplink")
-            lines.append(("NO FIS-B: last uplink %s" % ddhhmmz(last) if last
-                          else "NO FIS-B: no uplink", ALERT_COLOR))
+        lost = lost_line(st["source"], st["reception"])
+        if lost:
+            lines.append((lost, ALERT_COLOR))
+        # A source other than FIS-B is named on the RADAR line (WXNET2):
+        # labelled, never locked out.
+        radar = tagged("RADAR", st["source"])
         if st["oldest"]:
-            lines.append(("RADAR %s" % ddhhmmz(st["oldest"]), LEGEND_COLOR))
+            lines.append(("%s %s" % (radar, ddhhmmz(st["oldest"])), LEGEND_COLOR))
             lines.append((CAVEAT, LEGEND_COLOR))
         else:
-            lines.append(("RADAR: no blocks in view", LEGEND_COLOR))
+            lines.append(("%s: no blocks in view" % radar, LEGEND_COLOR))
         if st["truncated"]:
             lines.append(("PARTIAL: zoom in for all", ALERT_COLOR))
         return lines

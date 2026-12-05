@@ -454,3 +454,52 @@ def test_module_request_stations_uses_the_shared_client(gateway):
         assert wc.request_stations().ok
     finally:
         wc.reset()
+
+
+# --- WXNET2 (pyEfis #735): the reply's weather source -----------------------
+
+@pytest.mark.parametrize("reply,source", [
+    ({}, "fisb"),                       # a gateway from before WXNET1
+    ({"source": None}, "fisb"),
+    ({"source": "fisb"}, "fisb"),
+    ({"source": "internet"}, "internet"),
+    ({"source": "xplane"}, "xplane"),   # unknown: kept as sent
+])
+def test_reply_source(reply, source):
+    assert wc.reply_source(reply) == source
+    assert wc.WeatherResult(wc.OK, "KMEM", reply=reply).source == source
+
+
+def test_a_failed_result_reads_as_fisb():
+    assert wc.WeatherResult(wc.NO_GATEWAY, "KMEM").source == "fisb"
+
+
+@pytest.mark.parametrize("source,tag,name,words", [
+    ("fisb", None, "FIS-B", ("NO FIS-B", "uplink")),
+    ("internet", "NET", "NET WX", ("NO NET WX", "fetch")),
+    ("xplane", "xplane", "xplane", ("NO xplane", "fetch")),
+])
+def test_what_the_glass_calls_a_source(source, tag, name, words):
+    assert wc.source_tag(source) == tag
+    assert wc.source_name(source) == name
+    assert wc.lost_words(source) == words
+
+
+@pytest.mark.parametrize("reply,expect", [
+    ({}, (False, False, None)),
+    ({"fisb": None}, (False, False, None)),
+    ({"fisb": {"receiving": True, "last_uplink": "T1"}}, (True, False, "T1")),
+    ({"fisb": {"receiving": False, "last_uplink": "T1"}}, (True, True, "T1")),
+    ({"source": "fisb", "fisb": {"receiving": False, "last_uplink": None}},
+     (True, True, None)),
+    # an internet source reads its own report, never ``fisb``
+    ({"source": "internet", "fisb": None,
+      "internet": {"fetching": True, "last_fetch": "T2"}}, (True, False, "T2")),
+    ({"source": "internet", "fisb": {"receiving": False},
+      "internet": {"fetching": False, "last_fetch": "T2"}}, (True, True, "T2")),
+    ({"source": "internet", "fisb": None}, (False, False, None)),
+    # a source this client does not know: reception not available
+    ({"source": "xplane", "internet": {"fetching": False}}, (False, False, None)),
+])
+def test_reception_reads_the_sources_own_report(reply, expect):
+    assert wc.reception(reply) == expect

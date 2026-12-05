@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QImage, QPainter
+from PyQt6.QtGui import QFontMetricsF, QImage, QPainter
 from PyQt6.QtTest import QTest
 
 from pyefis import weather_client
@@ -471,3 +471,112 @@ def test_goldens_through_the_real_client(page, monkeypatch):
     assert {k: len(v) for k, v in state.sections.items()}["notam"] == 40
     assert len(state.sections["advisory"]) == 62 and state.fisb["receiving"] is True
     assert len(state.sections["pirep"]) == 2
+
+
+# --- WXNET2 (pyEfis #735): the page names its weather source ---------------
+
+def _sourced(name, source, fetching=True, last_fetch="2020-10-30T09:00:17Z"):
+    """A golden as a WXNET1 gateway sends it: ``source`` absent (None),
+    ``"fisb"``, or another source with ``fisb`` null and its own reception."""
+    reply = golden(name)
+    if source is None:
+        return reply
+    reply["source"] = source
+    if source != "fisb":
+        reply["fisb"] = None
+        reply["internet"] = {"last_fetch": last_fetch, "fetching": fetching}
+    return reply
+
+
+def _paint_sourced(page, monkeypatch, source, **kw):
+    files = {k: _sourced(v, source, **kw) for k, v in GOLDENS.items()}
+    return [t for t, _c in paint(page, monkeypatch, files=files)]
+
+
+@pytest.mark.parametrize("source", [None, "fisb"])
+def test_a_fisb_page_reads_as_before(page, monkeypatch, source):
+    """WX-PAGE-015: with ``source`` absent or "fisb" the header is the
+    station alone and the footer says FIS-B, as before WXNET1."""
+    texts = _paint_sourced(page, monkeypatch, source)
+    assert "KCVG" in texts and "FIS-B" in texts
+    assert not any("NET" in t for t in texts)
+
+
+def test_an_internet_page_names_its_source_in_the_header_and_footer(page, monkeypatch):
+    """WX-PAGE-015: an internet source is named beside the station and in
+    the footer; the page never says FIS-B for it."""
+    texts = _paint_sourced(page, monkeypatch, "internet")
+    assert "KCVG  NET WX" in texts and "NET WX" in texts
+    assert not any("FIS-B" in t for t in texts)
+
+
+def test_an_internet_page_lists_its_products_as_fisb_would(page, monkeypatch):
+    """WX-PAGE-015: the label changes; the products, their states and
+    colours do not."""
+    fisb = paint(page, monkeypatch,
+                 files={k: _sourced(v, "fisb") for k, v in GOLDENS.items()})
+    net = paint(page, monkeypatch,
+                files={k: _sourced(v, "internet") for k, v in GOLDENS.items()})
+    def body(log):
+        return [(t, c) for t, c in log if "FIS-B" not in t and "NET" not in t
+                and t != "KCVG"]
+    assert body(fisb) == body(net)
+
+
+def test_a_failing_internet_source_says_no_net_wx_never_no_fisb(page, monkeypatch):
+    """WX-PAGE-015: the internet source's ``fetching`` false is its lost
+    banner, with the last fetch, in the body and the footer."""
+    texts = _paint_sourced(page, monkeypatch, "internet", fetching=False)
+    assert texts.count("NO NET WX: last fetch 300900Z") == 2
+    assert not any("FIS-B" in t for t in texts)
+    texts = _paint_sourced(page, monkeypatch, "internet", fetching=False,
+                           last_fetch=None)
+    assert "NO NET WX: no fetch since the gateway started" in texts
+
+
+def test_an_unknown_source_is_shown_verbatim(page, monkeypatch):
+    """WX-PAGE-015: a source this page does not know is named as sent, and
+    its reception, which it cannot read, is not available, never lost."""
+    texts = _paint_sourced(page, monkeypatch, "xplane")
+    assert "KCVG  xplane" in texts and "xplane reception: not available" in texts
+    assert not any("FIS-B" in t for t in texts)
+
+
+class _Extent(QPainter):
+    """Each drawText as ``(text, left, right)`` in px: where the text
+    itself lies, by its font and its rect's alignment."""
+    log = []
+
+    def drawText(self, *args):
+        if len(args) == 3 and isinstance(args[0], QRectF):
+            rect, align, text = args
+            tw = QFontMetricsF(self.font()).horizontalAdvance(text)
+            left = rect.right() - tw if align & Qt.AlignmentFlag.AlignRight else rect.left()
+            _Extent.log.append((text, left, left + tw))
+        return super().drawText(*args)
+
+
+@pytest.mark.parametrize("size", [(800, 480), (660, 1040), (400, 600)])
+@pytest.mark.parametrize("source", ["fisb", "internet"])
+def test_the_header_title_and_as_of_never_overlap(qtbot, monkeypatch, size, source):
+    """WX-PAGE-015: the station, with its source, and ``as of`` share the
+    header; on a narrow page both are drawn smaller, never one over the
+    other (the Beelink's WX tab, 660 x 1040, overlapped before)."""
+    w = weather.WeatherPage(None)
+    qtbot.addWidget(w)
+    w.resize(*size)
+    w.station_source = weather.TYPED
+    w.station = "KCVG"
+    files = {k: _sourced(v, source) for k, v in GOLDENS.items()}
+    monkeypatch.setattr(weather.weather_client, "request", _answer(files))
+    w.fetch_once()
+    w.snapshot()
+    monkeypatch.setattr(weather, "QPainter", _Extent)
+    _Extent.log = []
+    w._paint(QImage(w.width(), w.height(), QImage.Format.Format_RGB32))
+    w.stop()
+    title = "KCVG  NET WX" if source == "internet" else "KCVG"
+    ext = dict((t, (l, r)) for t, l, r in _Extent.log)
+    assert title in ext and "as of 300900Z" in ext
+    assert ext[title][1] <= ext["as of 300900Z"][0]
+    assert ext["as of 300900Z"][1] <= size[0]

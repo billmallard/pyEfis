@@ -142,14 +142,36 @@ class PageState:
     # from a gateway that does not send it: then reception is not available,
     # never "not receiving" (WX-PAGE-010).
     fisb: dict | None = None
+    # The weather source the reply names (WXNET1): "fisb", "internet", or
+    # an unknown one as sent.  Absent from an older gateway: "fisb".
+    source: str = weather_client.FISB
+    # The internet source's reception (``last_fetch``, ``fetching``), in
+    # place of ``fisb``, or None.
+    internet: dict | None = None
     # Whether the reply carried ``area``.  False from an older gateway: the
     # stationless sections are then not available, not empty (WX-PAGE-011).
     has_area: bool = False
 
+    def _report(self):
+        return {"source": self.source, "fisb": self.fisb,
+                "internet": self.internet}
+
+    @property
+    def reception_reported(self):
+        """The reply says how its source's reception is going.  False from an
+        older gateway, or for a source this page does not know."""
+        return weather_client.reception(self._report())[0]
+
     @property
     def lost(self):
-        """The gateway says FIS-B is not being received."""
-        return self.fisb is not None and self.fisb.get("receiving") is False
+        """The gateway says its source is not getting weather: FIS-B not
+        received, or the internet source's fetches failing."""
+        return weather_client.reception(self._report())[1]
+
+    @property
+    def last_received(self):
+        """The source's last uplink or fetch, as the gateway sent it."""
+        return weather_client.reception(self._report())[2]
 
     @property
     def ok(self):
@@ -177,6 +199,9 @@ def merge(station, results):
     state.gateway_now = newest.reply.get("now") or ""
     fisb = newest.reply.get("fisb")
     state.fisb = fisb if isinstance(fisb, dict) else None
+    state.source = newest.source
+    internet = newest.reply.get("internet")
+    state.internet = internet if isinstance(internet, dict) else None
     lists = []
     for r in answered:
         lists.append(r.reply.get("products"))

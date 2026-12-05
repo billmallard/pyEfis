@@ -33,7 +33,7 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QPen
 from pyefis import weather_client
 from pyefis.instruments.map.layers import PollWorkerLayer, register_layer
 from pyefis.instruments.map.layers.nexrad import (ALERT_COLOR, LEGEND_COLOR,
-                                                  ddhhmmz)
+                                                  lost_line, tagged)
 
 log = logging.getLogger(__name__)
 
@@ -138,7 +138,8 @@ class FlightCategoryLayer(PollWorkerLayer):
         self._clock = time.monotonic        # tests drive their own
         # the legend and marks' snapshot, swapped whole (see _publish)
         self._status = {"result": None, "ok_t": None, "cats": {},
-                        "fisb": None}
+                        "source": weather_client.FISB,
+                        "reception": (False, False, None)}
 
     def configure(self, owner):
         self._owner = owner
@@ -220,7 +221,8 @@ class FlightCategoryLayer(PollWorkerLayer):
         if result.ok:
             reply = result.reply
             self._publish(result=weather_client.OK, ok_t=now,
-                          cats=categories(reply), fisb=reply.get("fisb"))
+                          cats=categories(reply), source=result.source,
+                          reception=weather_client.reception(reply))
         else:
             log.info("map flight category: %s (%s)", result.status,
                      result.detail)
@@ -245,12 +247,14 @@ class FlightCategoryLayer(PollWorkerLayer):
         if self.stale(now):
             return [("CATEGORIES NOT UPDATED", ALERT_COLOR),
                     (STATUS_TEXT.get(res, "NO CATEGORIES"), ALERT_COLOR)]
-        fisb = st["fisb"] or {}
-        if fisb.get("receiving") is False:
-            last = fisb.get("last_uplink")
-            return [("NO FIS-B: last uplink %s" % ddhhmmz(last) if last
-                     else "NO FIS-B: no uplink", ALERT_COLOR)]
-        return []
+        lost = lost_line(st["source"], st["reception"])
+        return [(lost, ALERT_COLOR)] if lost else []
+
+    def key_label(self):
+        """The colour key's first word: "METAR", or "METAR (NET)" for the
+        internet source. The dots carry no label of their own; the legend
+        names the source once (WXNET2)."""
+        return tagged("METAR", self._status["source"])
 
     def _visible(self):
         owner = self._owner
@@ -272,7 +276,8 @@ class FlightCategoryLayer(PollWorkerLayer):
         pad = max(3.0, fs * 0.35)
         dot = fs * 0.4
         lines = self.legend_lines()
-        key_w = fm.horizontalAdvance("METAR") + sum(
+        metar = self.key_label()
+        key_w = fm.horizontalAdvance(metar) + sum(
             pad + 2 * dot + 2 + fm.horizontalAdvance(name)
             for name, _ in CATEGORIES)
         width = max([fm.horizontalAdvance(t) for t, _ in lines] + [key_w])
@@ -296,8 +301,8 @@ class FlightCategoryLayer(PollWorkerLayer):
         base = y + fm.ascent() + (lh - fm.height()) / 2.0
         xk = box.left() + pad
         p.setPen(QPen(LEGEND_COLOR))
-        p.drawText(QPointF(xk, base), "METAR")
-        xk += fm.horizontalAdvance("METAR")
+        p.drawText(QPointF(xk, base), metar)
+        xk += fm.horizontalAdvance(metar)
         for name, col in CATEGORIES:
             xk += pad
             p.setPen(Qt.PenStyle.NoPen)
