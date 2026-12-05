@@ -20,6 +20,9 @@ set by the cup (the headset model) and by the leak (this fit, today). The fit te
 what the study is about.
 """
 
+import json
+import sys
+
 import numpy as np
 
 RHO = 1.2  # kg/m^3
@@ -99,23 +102,25 @@ FITS = {
 CUSH_SIGMA = 0.3
 
 
-def sample_fit(kind, n):
+def sample_fit(kind, n, rng=RNG):
     """One draw per fit: (slit width, slit height, cushion-compliance factor)."""
     p = FITS[kind]
-    w = RNG.uniform(*p["slit_w"], n)
-    h = np.exp(RNG.uniform(np.log(p["slit_h"][0]), np.log(p["slit_h"][1]), n))
-    c = np.exp(RNG.normal(0, CUSH_SIGMA, n))
+    w = rng.uniform(*p["slit_w"], n)
+    h = np.exp(rng.uniform(np.log(p["slit_h"][0]), np.log(p["slit_h"][1]), n))
+    c = np.exp(rng.normal(0, CUSH_SIGMA, n))
     return w, h, c
 
 
-def reference_drift(n, sigma_db, sigma_deg):
-    """The boom-mic-to-cup-field ratio moving after calibration (an assumption)."""
-    g = 10 ** (RNG.normal(0, sigma_db, n) / 20)
-    ph = np.deg2rad(RNG.normal(0, sigma_deg, n))
+def reference_drift(n, sigma_db, sigma_deg, rng=RNG):
+    """The boom-mic-to-cup-field ratio moving after calibration.
+
+    An assumption in the default run; measured by ANR2 (--measured)."""
+    g = 10 ** (rng.normal(0, sigma_db, n) / 20)
+    ph = np.deg2rad(rng.normal(0, sigma_deg, n))
     return g * np.exp(1j * ph)
 
 
-def open_loop_trial(f, tune_kind, fly_kind, n, drift=(0.0, 0.0), extra_gain_db=0.0):
+def open_loop_trial(f, tune_kind, fly_kind, n, drift=(0.0, 0.0), extra_gain_db=0.0, rng=RNG):
     """Tune at one fit (by ear, assumed perfect at that moment), fly at another.
 
     Returns the tone reduction in dB per trial. The anti-noise is -P_ref / Zp_tuned;
@@ -123,10 +128,10 @@ def open_loop_trial(f, tune_kind, fly_kind, n, drift=(0.0, 0.0), extra_gain_db=0
     Zp_now / Zp_tuned times the reference drift times any downstream gain change.
     """
     w = 2 * np.pi * f
-    tune = sample_fit(tune_kind, n)
-    fly = sample_fit(fly_kind, n)
+    tune = sample_fit(tune_kind, n, rng)
+    fly = sample_fit(fly_kind, n, rng)
     ratio = z_path(w, *fly) / z_path(w, *tune)
-    ratio = ratio * reference_drift(n, *drift) * 10 ** (extra_gain_db / 20)
+    ratio = ratio * reference_drift(n, *drift, rng) * 10 ** (extra_gain_db / 20)
     return reduction_db(ratio)
 
 
@@ -239,6 +244,53 @@ def main():
     return res
 
 
+def passive_transfer_spread(f, tune_kind, fly_kind, n, rng):
+    """RMS dB and deg of the inside/outside transfer between two fits: the model's
+    counterpart of ANR2's re-seat and glasses spread (boom-to-ear, same seat)."""
+    w = 2 * np.pi * f
+    zv = z_cav(w)
+    t_tune = zv / (zv + z_path(w, *sample_fit(tune_kind, n, rng)))
+    t_fly = zv / (zv + z_path(w, *sample_fit(fly_kind, n, rng)))
+    r = t_fly / t_tune
+    return (float(np.sqrt(np.mean((20 * np.log10(np.abs(r))) ** 2))),
+            float(np.sqrt(np.mean(np.degrees(np.angle(r)) ** 2))))
+
+
+def measured(path, n=20000):
+    """Section 3.3 re-run with ANR2's measured same-fit drift per harmonic.
+
+    path is the anr2_results.json that tools/anr_recording_analysis.py writes.
+    The measured drift replaces the assumed 0.5 dB / 3 deg in every scenario, at
+    each harmonic's measured frequency. Own seed, so the default run is unchanged.
+    """
+    rng = np.random.default_rng(7359)
+    res = json.loads(open(path).read())
+    rows = [s for s in SCENARIOS if not s[5]]
+    print(f"Option (a), open loop, with the drift measured by ANR2 ({path}):")
+    for h in res["harmonics"]:
+        d = h["same_fit_drift"]
+        if d is None:
+            print(f"  h{h['k']}: no same-fit segments; nothing to run")
+            continue
+        f, drift = h["freq_hz"], (d["sigma_db"], d["sigma_deg"])
+        print(f"  h{h['k']} {f:5.0f} Hz  measured same-fit drift {drift[0]:.2f} dB / {drift[1]:.1f} deg "
+              f"(floor {h['measurement_floor']['sigma_db']:.2f} dB / "
+              f"{h['measurement_floor']['sigma_deg']:.1f} deg)")
+        out = [("same fit, measured drift", reduction_db(reference_drift(n, *drift, rng)))]
+        for name, tk, fk, _drift, extra, _same in rows:
+            out.append((name.replace("re-seated", "re-seated, measured drift", 1),
+                        open_loop_trial(f, tk, fk, n, drift, extra, rng)))
+        for name, r in out:
+            s = summary(r)
+            print(f"    {name:52s} median {s['median']:5.1f}  worst 10% {s['p10']:6.1f}  "
+                  f"adds noise {100 * s['adds_noise']:4.1f}%")
+        for label, key, fk in (("re-seat", "reseat", "good seal"), ("glasses", "glasses", "glasses")):
+            m = h[key]
+            mod = passive_transfer_spread(f, "good seal", fk, n, rng)
+            got = "not recorded" if m is None else f"{m['sigma_db']:.2f} dB / {m['sigma_deg']:.1f} deg"
+            print(f"    {label} passive-transfer spread: measured {got}; model {mod[0]:.2f} dB / {mod[1]:.1f} deg")
+
+
 def figures(res):
     import matplotlib
 
@@ -318,4 +370,7 @@ def figures(res):
 
 
 if __name__ == "__main__":
-    figures(main())
+    if len(sys.argv) == 3 and sys.argv[1] == "--measured":
+        measured(sys.argv[2])
+    else:
+        figures(main())
