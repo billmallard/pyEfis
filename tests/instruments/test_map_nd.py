@@ -123,7 +123,12 @@ def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
             / "map-controls-test.yaml")
     instruments = yaml.safe_load(path.read_text())["MAP_CTL_TEST"]["instruments"]
     opts = next(i["options"] for i in instruments if i["type"] == "moving_map")
-    buttons = [i["options"] for i in instruments if i["type"] == "button"]
+    # A button may name a stock file (config:) instead of carrying its own
+    # options, as the DCLTR button does (DCLTR3).
+    buttons = [yaml.safe_load((path.parents[1] / i["options"]["config"])
+                              .read_text())
+               if "config" in i["options"] else i["options"]
+               for i in instruments if i["type"] == "button"]
     wraps = [a["change value wrap"] for b in buttons for c in b["conditions"]
              for a in c["actions"] if "change value wrap" in a]
     assert opts["nd_mode_key"] == "MAPNDMODE"

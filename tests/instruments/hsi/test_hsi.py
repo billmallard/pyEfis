@@ -554,6 +554,42 @@ def test_hsi_cat_source_switch_tracks_colour_and_label(fix, qtbot):
     assert w._source_color() == QColor(w.vloc_color) and w._source_label() == "VLOC2"
 
 
+def test_hsi_navsrc_3_is_gps2_in_the_gps_colour(fix, qtbot):
+    """ENUM2 (Bill, 2026-11-24): NAVSRC 3 is GPS2, annunciated "GPS2" in the
+    GPS colour on the tab, course pointer and CDI. It was "VLOC4" in green,
+    a radio. Not supplemental (a GPS never is), no pilot CRS key (its course
+    is not pilot-set), and no GPS OBS (that is the internal plan's, NAVSRC 2).
+    The tab keeps one width across every label, GPS2 included."""
+    w = _mk_hsi(qtbot, cdi_enabled=True)
+    w.setNavsrc(3)
+    assert w._source_label() == "GPS2"
+    assert w._source_color() == QColor(w.course_color)
+    assert w._course_pointer_color() == QColor(w.course_color)
+    w._navsupp = 1.0
+    assert w._supplemental() is False
+    assert w._edit_key("crs") is None
+    w._fplstate = hsi.FPLSTATE_OBS
+    assert w._gps_obs() is False
+    assert "GPS2" in w._SOURCE_TAB_LABELS
+    w.paintEvent(QPaintEvent(w.rect()))
+
+
+def test_hsi_tap_on_gps2_goes_to_nav1(fix, qtbot, monkeypatch):
+    """The source tap cycles GPS -> NAV1 -> NAV2 -> GPS; GPS2 is not in the
+    cycle, and a tap on it goes to NAV1 as from GPS (it went to NAV2)."""
+    w = _mk_hsi(qtbot, cdi_enabled=True)
+    fix.db.define_item("NAVSRC", "NAVSRC", "float", 0.0, 3.0, "", 0, "")
+    w.navsrcdb = object()
+    w._navsrc = 3
+    w.paintEvent(QPaintEvent(w.rect()))
+    written = []
+    monkeypatch.setattr(hsi.fix.db, "queue_out", lambda b: written.append(
+        tuple(b.decode().split(";")[:2])))
+    r = w._source_label_rect
+    w.mousePressEvent(_Tap(r[0] + r[2] // 2, r[1] + r[3] // 2))
+    assert written == [("NAVSRC", "0.0")]
+
+
 def test_hsi_cat_hdg_flag_on_head_fail(fix, qtbot):
     """HSI-TC-101 | HSI-ANN-001 | On HEAD fail the HSI annunciates a heading (compass)
     warning flag (IFH p.118; AC 25-11B 4.2): paintEvent sets w._showHdgFlag and draws a
@@ -616,12 +652,11 @@ def _count_colour(img, colour, xs, ys, tol=60):
     return n
 
 
-def _mk_course_hsi(qtbot, orientation="heading_up"):
+def _mk_course_hsi(qtbot):
     """A CDI-enabled HSI on heading 000, course 000, centred CDI, every signal
     valid: the course pointer runs straight up through the centre and the
     deviation bar sits on it."""
     w = _mk_hsi(qtbot, cdi_enabled=True)
-    w.orientation = orientation
     w._heading = 0.0
     w._courseSelect = 0.0
     w._courseDeviation = 0.0
@@ -664,25 +699,6 @@ def test_hsi_g66_fail_only_cdi_removes_bar_under_nav_flag(fix, qtbot):
     assert w._showCDI is False and w._showNavFlag is True
     assert _rose_pointer_head_pixels(w) > 0           # course pointer unaffected
 
-
-def test_hsi_g66_arc_fail_only_cdi_removes_bar(fix, qtbot):
-    """G66 | the arc paint path applies the same rule: on a fail-only CDI the
-    arc draws the course pointer shaft but no deviation bar."""
-    w = _mk_course_hsi(qtbot, orientation="arc")
-    ox, oy = w._arc_params()[0], w._arc_params()[2]
-
-    def lines_drawn():
-        w.paintEvent(QPaintEvent(w.rect()))           # sets _showCDI, NAV flag
-        painter = mock.Mock()
-        w._draw_arc_course(painter, ox, oy)
-        return len(painter.drawLine.call_args_list)
-
-    assert lines_drawn() == 2                         # pointer shaft + bar
-    w.setCdiFail(True)
-    assert lines_drawn() == 1                         # shaft only
-    assert w._showCDI is False and w._showNavFlag is True
-
-
 @pytest.mark.parametrize("flag", ["bad", "fail"])
 def test_hsi_g66_invalid_course_hides_pointer_bar_and_dashes_crs(fix, qtbot, flag):
     """G66 | HSI-FAIL-001 (COURSE bad/fail) | A bad or failed COURSE has no
@@ -700,21 +716,13 @@ def test_hsi_g66_invalid_course_hides_pointer_bar_and_dashes_crs(fix, qtbot, fla
     assert w._showCDI is False
     assert panels[-1][2][:2] == ("CRS", "---°")
 
-    w.orientation = "arc"
-    ox, oy = w._arc_params()[0], w._arc_params()[2]
-    w.paintEvent(QPaintEvent(w.rect()))
-    painter = mock.Mock()
-    w._draw_arc_course(painter, ox, oy)
-    assert painter.drawLine.call_count == 0 and painter.drawPolygon.call_count == 0
 
-
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
 @pytest.mark.parametrize("flag", ["bad", "fail"])
-def test_hsi_g66_invalid_course_raises_nav_flag(fix, qtbot, orientation, flag):
+def test_hsi_g66_invalid_course_raises_nav_flag(fix, qtbot, flag):
     """G66 rework (Bill, 2026-11-08) | HSI-ANN-002 | A bad or failed COURSE
     removes the pointer and the bar, so it raises the NAV flag: the CRS dashes
     alone do not say why the pointer is gone."""
-    w = _mk_course_hsi(qtbot, orientation=orientation)
+    w = _mk_course_hsi(qtbot)
     w.setCdiv(1)
     w.paintEvent(QPaintEvent(w.rect()))
     assert w._showNavFlag is False                    # control: all valid
@@ -723,25 +731,22 @@ def test_hsi_g66_invalid_course_raises_nav_flag(fix, qtbot, orientation, flag):
     assert w._showCDI is False and w._showNavFlag is True
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
-def test_hsi_g66_stale_cdi_raises_nav_flag(fix, qtbot, orientation):
+def test_hsi_g66_stale_cdi_raises_nav_flag(fix, qtbot):
     """G66 rework | A stale CDI removed the bar with no flag. It now raises NAV."""
-    w = _mk_course_hsi(qtbot, orientation=orientation)
+    w = _mk_course_hsi(qtbot)
     w.setCdiOld(True)
     w.paintEvent(QPaintEvent(w.rect()))
     assert w._showCDI is False and w._showNavFlag is True
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
 @pytest.mark.parametrize("gsv", [None, 1])
 @pytest.mark.parametrize("flag", ["old", "bad", "fail"])
-def test_hsi_g66_lost_glideslope_raises_gs_flag(fix, qtbot, orientation, gsv, flag):
+def test_hsi_g66_lost_glideslope_raises_gs_flag(fix, qtbot, gsv, flag):
     """G66 rework | HSI-ANN-003 | A stale, invalid or failed GSI with a
     glideslope expected removes the diamond and raises the GS flag. That holds
     with GSV absent (an older gateway) too, where the diamond already showed on
     its own quality but the flag needed GSV."""
     w = _mk_hsi(qtbot, cdi_enabled=True, gsi_enabled=True)
-    w.orientation = orientation
     w._GsiOld = w._GsiBad = w._GsiFail = False
     w._gsv = gsv
     w.paintEvent(QPaintEvent(w.rect()))
@@ -751,12 +756,10 @@ def test_hsi_g66_lost_glideslope_raises_gs_flag(fix, qtbot, orientation, gsv, fl
     assert w._showGSI is False and w._showGsFlag is True
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
 @pytest.mark.parametrize("flag", ["bad", "fail"])
-def test_hsi_g66_failed_heading_raises_hdg_flag(fix, qtbot, orientation, flag):
-    """G66 rework | HSI-ANN-001 | A bad or failed HEAD raises the HDG flag on
-    both layouts."""
-    w = _mk_course_hsi(qtbot, orientation=orientation)
+def test_hsi_g66_failed_heading_raises_hdg_flag(fix, qtbot, flag):
+    """G66 rework | HSI-ANN-001 | A bad or failed HEAD raises the HDG flag."""
+    w = _mk_course_hsi(qtbot)
     w._HeadOld = w._HeadBad = w._HeadFail = False
     w.paintEvent(QPaintEvent(w.rect()))
     assert w._showHdgFlag is False
@@ -806,14 +809,12 @@ def test_hsi_g66_rose_hdg_flag_clear_of_the_readouts(fix, qtbot, layout):
                                 w.fontSize, w.fontSize).contains(QPointF(x, y)), field
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
-def test_hsi_g66_no_symbol_removed_without_its_flag(fix, qtbot, orientation):
+def test_hsi_g66_no_symbol_removed_without_its_flag(fix, qtbot):
     """G66 rework invariant | Over every combination of CDI, COURSE, CDIV, GSI
     and GSV quality, the deviation bar is never removed without the NAV flag,
     and an expected GS diamond never without the GS flag."""
     import itertools
     w = _mk_hsi(qtbot, cdi_enabled=True, gsi_enabled=True)
-    w.orientation = orientation
     states = {"valid": (False, False, False), "old": (True, False, False),
               "bad": (False, True, False), "fail": (False, False, True)}
     for cdi, crs, cdiv, gsi, gsv in itertools.product(
@@ -852,20 +853,6 @@ def test_hsi_cdiv_read_from_the_fix_key(fix, qtbot):
     assert w._cdiv == 1.0
     fix.db.set_value("CDIV", 0.0)
     assert w._cdiv == 0.0
-
-
-def test_hsi_arc_layout_gates_cdi_on_cdiv(fix, qtbot):
-    """The arc (ND-style) paint path applies the same CDIV gate as the rose."""
-    w = _mk_hsi(qtbot, cdi_enabled=True)
-    w.orientation = "arc"
-    w._CdiOld = w._CdiBad = w._CdiFail = False
-    w.setCdiv(0)
-    w.paintEvent(QPaintEvent(w.rect()))
-    assert w._showCDI is False and w._showNavFlag is True
-    w.setCdiv(1)
-    w.paintEvent(QPaintEvent(w.rect()))
-    assert w._showCDI is True and w._showNavFlag is False
-
 
 def test_hsi_cat_gs_flag_on_gs_lost(fix, qtbot):
     """HSI-TC-103 | HSI-ANN-003 | When a glideslope is expected (present) but its signal
@@ -1220,6 +1207,10 @@ def test_bearing_source_label_text(fix, qtbot):
     assert widget._bearing_src_label(1) == "1 VOR2"
     widget._brgSrc[2] = 1.0
     assert widget._bearing_src_label(2) == "2 VOR2"
+    widget._brgSrc[1] = 2.0
+    assert widget._bearing_src_label(1) == "1 GPS"
+    widget._brgSrc[1] = 3.0                      # ENUM2: GPS2 had no name
+    assert widget._bearing_src_label(1) == "1 GPS2"
     widget._brgSrc[1] = None
     assert widget._bearing_src_label(1) == ""
 
@@ -1261,235 +1252,6 @@ def test_bearing_construct_and_paint_never_raises_without_keys(fix, qtbot):
     widget.paintEvent(event)                       # must not raise
     assert widget._bearing_visible(1) is False
     assert widget._bearing_visible(2) is False
-
-
-# --- HSI arc orientation mode (P5b.3) ----------------------------------------
-
-def test_hsi_orientation_default_is_heading_up(fix, qtbot):
-    """Default orientation renders the existing rose (non-arc), so every existing
-    rotation/paint test exercises the unchanged path."""
-    widget = hsi.HSI()
-    qtbot.addWidget(widget)
-    assert widget.orientation == "heading_up"
-
-
-def test_arc_rel_angle_wraps_shortest(fix, qtbot):
-    """_rel_angle is the shortest signed delta in (-180, 180]."""
-    f = hsi.HSI._rel_angle
-    assert f(90, 0) == 90
-    assert f(0, 30) == -30
-    assert f(10, 350) == 20            # wrap forward
-    assert f(350, 10) == -20           # wrap back
-    assert f(0, 180) == 180
-
-
-def test_arc_geometry_lubber_symmetry_and_scale(fix, qtbot):
-    """Arc band: rel=0 sits at the top lubber; +/-rel are mirror images; the
-    forward sector is clipped at +/-ARC_HALF_DEG; and the arc angular scale is
-    EXPANDED relative to the full rose (proof of the 'new scale factor')."""
-    import math
-    widget = hsi.HSI()                             # default font -> fontSize 15
-    qtbot.addWidget(widget)
-    widget.orientation = "arc"
-    widget.resize(300, 300)
-    widget.show()
-    qtbot.waitExposed(widget)
-    widget._heading = 0.0
-
-    cx, top_y, own_y, half_w, sag = widget._arc_params()
-    # straight ahead -> top lubber
-    x0, y0 = widget._arc_band_point(0.0)
-    assert abs(x0 - cx) < 1e-6 and abs(y0 - top_y) < 1e-6
-    # symmetry about the lubber
-    xr, yr = widget._arc_band_point(30.0)
-    xl, yl = widget._arc_band_point(330.0)          # -30
-    assert abs((xr - cx) + (xl - cx)) < 1e-6        # mirror in x
-    assert abs(yr - yl) < 1e-6                        # same bow
-    assert xr > cx > xl                              # +rel right, -rel left
-    # monotonic x across the sector
-    assert widget._arc_band_point(10.0)[0] < widget._arc_band_point(50.0)[0]
-    # forward clip: edge in, just past out, rear out
-    assert widget._arc_in_sector(60.0) is True
-    assert widget._arc_in_sector(61.0) is False
-    assert widget._arc_in_sector(180.0) is False
-    assert widget._arc_in_sector(300.0) is True     # -60
-    # expanded scale: arc px/deg exceeds the rose's edge scale (r * pi/180)
-    assert widget._arc_scale() > widget.r * math.pi / 180.0
-
-
-def test_arc_band_point_tracks_heading(fix, qtbot):
-    """The band is heading-referenced: a fixed world bearing moves across the arc
-    as heading changes, and a bearing at the current heading stays at the lubber."""
-    widget = hsi.HSI()
-    qtbot.addWidget(widget)
-    widget.orientation = "arc"
-    widget.resize(300, 300)
-    widget.show()
-    qtbot.waitExposed(widget)
-    cx = widget._arc_params()[0]
-    widget._heading = 90.0
-    x_ahead, _ = widget._arc_band_point(90.0)       # dead ahead
-    assert abs(x_ahead - cx) < 1e-6
-    x_right, _ = widget._arc_band_point(120.0)      # 30 deg right of nose
-    assert x_right > cx
-    assert widget._arc_in_sector(200.0) is False    # behind-ish, clipped
-
-
-def test_arc_paint_never_raises_full_panel(fix, qtbot):
-    """Arc paint with CDI+GSI, both bearing needles, heading bug and track diamond
-    all live must not raise, and the source tap rect is still set (tappable)."""
-    _define_bearing_keys(fix, brg1=45.0, src1=2.0, brg2=330.0, src2=0.0)
-    widget = hsi.HSI(cdi_enabled=True, gsi_enabled=True)
-    qtbot.addWidget(widget)
-    widget.orientation = "arc"
-    widget.bearing1_enabled = True
-    widget.bearing2_enabled = True
-    widget.heading_bug_enabled = True
-    widget.resize(320, 320)
-    widget.show()
-    qtbot.waitExposed(widget)
-    widget._HeadFail = widget._HeadBad = False
-    widget._CdiOld = widget._CdiBad = widget._CdiFail = widget._GsiOld = widget._GsiBad = widget._GsiFail = False
-    for n in (1, 2):
-        widget._brgOld[n] = widget._brgBad[n] = widget._brgFail[n] = False
-    widget.setGsv(1)
-    widget._hdgBug = 20.0
-    widget._track = 350.0
-    widget._TrackOld = widget._TrackBad = widget._TrackFail = False
-    widget.navsrcdb = object()
-    widget._navsrc = 2
-    widget.paintEvent(QPaintEvent(widget.rect()))    # must not raise
-    assert widget._showCDI is True
-    assert widget._source_label_rect is not None      # nav-source tap target set
-
-
-def test_arc_paint_never_raises_on_fail(fix, qtbot):
-    """Arc paint annunciates a failed heading (red HDG flag) and does not raise;
-    numerals are suppressed on fail, matching the rose path."""
-    widget = hsi.HSI(cdi_enabled=True)
-    qtbot.addWidget(widget)
-    widget.orientation = "arc"
-    widget.resize(300, 300)
-    widget.show()
-    qtbot.waitExposed(widget)
-    widget.setHeadFail(True)
-    widget.paintEvent(QPaintEvent(widget.rect()))    # must not raise
-    assert widget._showHdgFlag is True
-
-
-def test_arc_forward_clip_hides_rear_bearing(fix, qtbot):
-    """A bearing needle whose station is behind the aircraft is clipped out of the
-    arc (forward sector only), while a forward one is shown."""
-    _define_bearing_keys(fix, brg1=10.0, src1=0.0, brg2=180.0, src2=1.0)
-    widget = hsi.HSI()
-    qtbot.addWidget(widget)
-    widget.orientation = "arc"
-    widget.bearing1_enabled = True
-    widget.bearing2_enabled = True
-    widget.resize(300, 300)
-    widget.show()
-    qtbot.waitExposed(widget)
-    widget._HeadFail = widget._HeadBad = False
-    for n in (1, 2):
-        widget._brgOld[n] = widget._brgBad[n] = widget._brgFail[n] = False
-        widget._brgOn[n] = True
-    widget._heading = 0.0
-    assert widget._arc_in_sector(widget._brg[1]) is True     # 10 deg ahead
-    assert widget._arc_in_sector(widget._brg[2]) is False    # 180 behind
-    widget.paintEvent(QPaintEvent(widget.rect()))            # must not raise
-
-
-# --- Arc-mode CDI: course-bound, not screen-fixed (decision record, #133) ----
-
-def test_arc_cdi_is_course_bound_not_screen_fixed(fix, qtbot):
-    """Decision record for #133: this widget is an HSI, so its arc-mode CDI
-    stays COURSE-BOUND (the deviation bar runs parallel to the course line and
-    rotates with it) rather than adopting the Navigation Display idiom of a
-    screen-fixed scale at the display edge. A screen-fixed scale would draw the
-    same bar orientation regardless of the selected course; a course-bound one
-    rotates the bar as COURSE changes. Assert the latter -- if arc mode is ever
-    made screen-fixed, this test must be deliberately changed, not silently
-    broken."""
-    import math
-    widget = hsi.HSI(cdi_enabled=True)
-    qtbot.addWidget(widget)
-    widget.orientation = "arc"
-    widget.resize(300, 300)
-    widget.show()
-    qtbot.waitExposed(widget)
-    widget._heading = 0.0
-    widget._CdiOld = widget._CdiBad = False
-    widget._courseDeviation = 0.5
-    widget._showCDI = True
-    ox, oy = widget._arc_params()[0], widget._arc_params()[2]
-
-    def cdi_bar_angle(course):
-        widget.coursePointer = course
-        painter = mock.Mock()
-        widget._draw_arc_course(painter, ox, oy)
-        # The CDI bar is the second drawLine call: the first is the course
-        # pointer shaft, the second (when _showCDI) is the deviation bar --
-        # both share _draw_arc_course's local (ux, uy)/(px, py) frame.
-        line = painter.drawLine.call_args_list[1].args[0]
-        return math.atan2(line.y2() - line.y1(), line.x2() - line.x1())
-
-    angle_ahead = cdi_bar_angle(0.0)     # course dead ahead
-    angle_right = cdi_bar_angle(30.0)    # course 30 deg right of nose
-    # A screen-fixed ND-style scale would hold this angle constant across a
-    # COURSE change; course-bound HSI behaviour rotates it with the course.
-    assert abs(angle_ahead - angle_right) > 0.1
-
-
-def test_arc_bearing_label_hidden_when_pointer_clipped_out_of_sector(fix, qtbot):
-    """Regression for #133: a valid bearing pointer clipped outside the
-    forward sector must not leave its source label lit -- the label used to be
-    gated only on the pointer being enabled and its data healthy, never on
-    _arc_in_sector, so the display could read e.g. "1 VOR1" with no pointer 1
-    anywhere on screen. The label should disappear with its needle."""
-    _define_bearing_keys(fix, brg1=10.0, src1=0.0, brg2=180.0, src2=1.0)
-    widget = hsi.HSI()
-    qtbot.addWidget(widget)
-    widget.orientation = "arc"
-    widget.bearing1_enabled = True
-    widget.bearing2_enabled = True
-    widget.resize(300, 300)
-    widget.show()
-    qtbot.waitExposed(widget)
-    widget._HeadFail = widget._HeadBad = False
-    for n in (1, 2):
-        widget._brgOld[n] = widget._brgBad[n] = widget._brgFail[n] = False
-        widget._brgOn[n] = True
-    widget._heading = 0.0
-    assert widget._arc_in_sector(widget._brg[1]) is True      # pointer 1: on screen
-    assert widget._arc_in_sector(widget._brg[2]) is False     # pointer 2: clipped, valid data
-
-    widget.paintEvent(QPaintEvent(widget.rect()))     # must not raise
-
-    assert widget._brg_label_rect[1] is not None     # in-sector pointer keeps its label
-    assert widget._brg_label_rect[2] is None          # clipped-but-valid pointer: no label
-
-
-def test_arc_bearing_label_stays_when_invalid_regardless_of_sector(fix, qtbot):
-    """Invalid bearing data still annunciates ("... X") even when the stale
-    bearing happens to fall outside the forward sector -- the failure is real
-    regardless of where a stale value points, so it must not be suppressed by
-    the clipping fix above."""
-    _define_bearing_keys(fix, brg1=180.0, src1=0.0)
-    widget = hsi.HSI()
-    qtbot.addWidget(widget)
-    widget.orientation = "arc"
-    widget.bearing1_enabled = True
-    widget.resize(300, 300)
-    widget.show()
-    qtbot.waitExposed(widget)
-    widget._heading = 0.0
-    widget._brgOn[1] = True
-    widget._brgOld[1] = True                          # stale -- invalid
-    assert widget._arc_in_sector(widget._brg[1]) is False
-
-    widget.paintEvent(QPaintEvent(widget.rect()))     # must not raise
-
-    assert widget._brg_label_rect[1] is not None
 
 
 # --- Nav-source tab on the HDG | MAG | CRS panel (pyEfis#140) ---------------
@@ -1547,25 +1309,6 @@ def test_hsi_source_tab_geometry_matches_panel(fix, qtbot):
     assert rh == pytest.approx(height)
     assert left + rw == pytest.approx(px)            # right edge flush, square
 
-
-def test_hsi_source_tab_geometry_also_applies_in_arc_mode(fix, qtbot):
-    """The tab is drawn by _draw_readouts, which both paint paths call -- the
-    arc orientation must get the same tab, not the old floating label."""
-    widget = _mk_hsi(qtbot, font_percent=0.08)
-    widget.orientation = "arc"
-    widget.navsrcdb = object()
-    widget._navsrc = 0                               # VLOC1
-    widget._navtype = None
-    widget.paintEvent(QPaintEvent(widget.rect()))
-    px, top, height = _expected_tab_rect(widget)
-    r = widget._source_label_rect
-    assert r is not None
-    left, rtop, rw, rh = r
-    assert rtop == pytest.approx(top)
-    assert rh == pytest.approx(height)
-    assert left + rw == pytest.approx(px)
-
-
 @pytest.mark.parametrize("layout", ["corners", "split", "none"])
 def test_hsi_non_top_panel_layouts_keep_floating_label(fix, qtbot, layout):
     """pyEfis#140 acceptance #6: corners/split/none draw no HDG | MAG | CRS
@@ -1593,14 +1336,12 @@ def _corner_box(w, h_anchor, v_anchor):
     return QRectF(x, y, bw, bh)
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
-def test_hsi_corners_source_label_is_not_hidden_under_the_hdg_box(fix, qtbot, orientation):
+def test_hsi_corners_source_label_is_not_hidden_under_the_hdg_box(fix, qtbot):
     """In corners the HDG box owns the top-left corner. The plain source
     label used to be drawn underneath it, hidden, with its tap target over
     most of the box; it now sits below the box."""
     widget = _mk_hsi(qtbot, font_percent=0.08)
     widget.readout_layout = "corners"
-    widget.orientation = orientation
     widget.navsrcdb = object()
     widget._navsrc = 2
     widget.paintEvent(QPaintEvent(widget.rect()))
@@ -1610,13 +1351,11 @@ def test_hsi_corners_source_label_is_not_hidden_under_the_hdg_box(fix, qtbot, or
     assert label.top() >= box.bottom()
 
 
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
-def test_hsi_split_bearing_labels_are_not_hidden_under_the_bottom_boxes(fix, qtbot, orientation):
+def test_hsi_split_bearing_labels_are_not_hidden_under_the_bottom_boxes(fix, qtbot):
     """In split the CRS and HDG boxes own the bottom corners; the bearing-
     source labels now sit above them instead of underneath."""
     widget = _mk_hsi(qtbot, font_percent=0.08)
     widget.readout_layout = "split"
-    widget.orientation = orientation
     for n in (1, 2):
         setattr(widget, "bearing%d_enabled" % n, True)
         widget.brgdb[n] = object()
@@ -1668,8 +1407,7 @@ def test_hsi_source_tab_tap_target_is_whole_tab(fix, qtbot, monkeypatch):
 
 def _painted_source_label_pen(widget, px, py, ph):
     """Drive HSI._draw_source_tab directly against a real QPainter (needed for
-    real fontMetrics(), unlike the bare mock.Mock() used for _draw_arc_course
-    elsewhere in this file) and return the pen colour it left set -- drawText
+    real fontMetrics(), unlike a bare mock.Mock() painter) and return the pen colour it left set -- drawText
     for the label is the method's last painter call, so painter.pen() after
     the call is exactly the label colour it used."""
     image = QImage(400, 400, QImage.Format.Format_ARGB32)
@@ -1749,6 +1487,7 @@ def test_hsi_source_tab_width_is_constant_across_labels(fix, qtbot):
 
     widths = {
         "GPS": tab_width(2),
+        "GPS2": tab_width(3),
         "VOR1": tab_width(0, 1),
         "LOC1": tab_width(0, 2),
         "VLOC1": tab_width(0, None),
@@ -1805,15 +1544,13 @@ def test_brg_tab_only_when_a_pointer_is_available(fix, qtbot):
 
 
 @pytest.mark.parametrize("size", [(300, 300), (600, 400), (650, 1000)])
-@pytest.mark.parametrize("orientation", ["heading_up", "arc"])
 @pytest.mark.parametrize("label", ["NONE", "BRG 1", "BRG 2", "BOTH"])
-def test_brg_tab_is_the_source_tab_mirrored(fix, qtbot, orientation, size, label):
+def test_brg_tab_is_the_source_tab_mirrored(fix, qtbot, size, label):
     """HSIBRG4 (Bill: "match the one on the left, just reversed"): the BRG
     tab's rectangle is the nav-source tab's rectangle mirrored about the
     panel's centre line -- same width, height and top, the same inset from
     the panel edge -- whatever state it shows."""
     widget = _mk_brg_hsi(qtbot, fix, pointers=(1, 2))
-    widget.orientation = orientation
     widget.resize(*size)
     _step_to(widget, label)
     widget.grab()                                        # a real, active paint
@@ -2434,14 +2171,3 @@ def test_hsi_supplemental_mark_pixels(fix, qtbot, layout):
     gps_marked = w.grab().toImage()
     w.setNavsupp(0)
     assert gps_marked == w.grab().toImage()
-
-
-def test_hsi_supplemental_mark_in_arc(fix, qtbot):
-    """HSI-SRC-002 | The arc presentation carries the same mark."""
-    w = _supp_hsi(qtbot)
-    w.orientation = "arc"
-    w.resize(529, 403); w.resize(528, 403)
-    absent = w.grab().toImage()
-    w.setNavsupp(1)
-    assert _amber_pixels(absent) == 0
-    assert _amber_pixels(w.grab().toImage()) > 20

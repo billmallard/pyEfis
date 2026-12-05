@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import QWidget
 
 from pyefis import kiosk
 from pyefis.hmi import functions
+from pyefis.instruments import edit_focus
 from .menu import activateMenu
 
 log = logging.getLogger(__name__)
@@ -63,6 +64,15 @@ class ActionClass(QWidget):
     # tab if it is on a hidden one.
     flightplanWptInfo = pyqtSignal(object)
     flightplanCreateWaypoint = pyqtSignal(object)
+    # Edit focus from outside the glass (TESS2b, AER-6630). The argument is a
+    # FIX key; the visible screen gives knob control to the value that edits
+    # it, as a touch on that value would (EncoderController.focus_key).
+    focusValue = pyqtSignal(object)
+    # A step on the showing value's own scale (MAPNM1, AER-6954). The argument
+    # is "KEY, steps"; the visible screen's value that edits KEY takes the
+    # steps (EncoderController.step_key), as the map's RANGE -/+ step its
+    # own ladder.
+    stepValue = pyqtSignal(object)
 
     def __init__(self):
         super(ActionClass, self).__init__()
@@ -91,6 +101,11 @@ class ActionClass(QWidget):
             "checklist reset": self.checklistReset,
             "flightplan page": self.flightplanPage,
             "flightplan direct to": self.flightplanDirectTo,
+            "focus": self.focusValue,
+            # A plain function, as "set value" is: a binding's call queues
+            # onto the GUI thread, which owns focus (TESS7, AER-7035).
+            "release focus": edit_focus.release_owner,
+            "step value": self.stepValue,
             "exit": self.doExit,
             "evaluate": eval,
         }

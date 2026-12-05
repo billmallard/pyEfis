@@ -92,10 +92,11 @@ from pyavtools import fix as pyavtools_fix
 from pyefis.flightplan import fixbridge as fp_fixbridge
 from pyefis.flightplan import geo as fp_geo
 from pyefis.flightplan import leg_paths as fp_legs
+from pyefis.flightplan import vocab as fp_vocab
 from pyefis.flightplan.waypoints import WAYPOINT_TYPES, Waypoint
 from pyefis.instruments.map.layers import (STANDARD_PALETTE, MapLayer,
                                            find_drawn, hit_distance, qcolor,
-                                           register_layer)
+                                           range_gate, register_layer)
 
 PAST = QColor("#808080")
 ACTIVE = QColor("#ff00ff")
@@ -108,8 +109,10 @@ _ACTIVE_WIDTH = 3.0
 _SEGMENT_WIDTH = 3.0
 
 #: declutter (spec 3.6): labels off above this range, symbols stay.
+#: Default for the screen option ``flight_plan_ident_max_nm`` (DCLTR5).
 _IDENT_RANGE = 80.0
-#: nothing draws above this range except the legs.
+#: nothing draws above this range except the legs. Default for the screen
+#: option ``flight_plan_max_nm`` (DCLTR5).
 _SYMBOL_RANGE = 160.0
 
 # Appendix A codes (matches instruments/flight_plan/__init__.py's
@@ -580,12 +583,14 @@ def parse_alt_constraint(alt):
     ``[]`` for an empty or unreadable field."""
     alt = (alt or "").strip()
     try:
-        if alt[:1] == "B":
+        if alt[:1] == fp_vocab.ALT_BETWEEN:
             lo, hi = sorted(int(float(v)) for v in alt[1:].split(","))
             return [(str(hi), True, False), (str(lo), False, True)]
-        if alt[:1] in "+-@":
+        if alt[:1] and alt[:1] in fp_vocab.ALT_PREFIXES:
             n = str(int(float(alt[1:])))
-            return [(n, alt[0] in "-@", alt[0] in "+@")]
+            over = alt[0] in (fp_vocab.ALT_AT_OR_BELOW, fp_vocab.ALT_AT)
+            under = alt[0] in (fp_vocab.ALT_AT_OR_ABOVE, fp_vocab.ALT_AT)
+            return [(n, over, under)]
         if alt:
             return [(str(int(float(alt))), False, False)]
     except ValueError:
@@ -758,6 +763,7 @@ class FlightPlanLayer(MapLayer):
     label = "Flight plan"
     z = 45
     default_on = True
+    declutter_essential = True  # MAP-DCL-001: never decluttered
 
     def __init__(self):
         super().__init__()
@@ -771,9 +777,14 @@ class FlightPlanLayer(MapLayer):
         self._seen = {}
         self._clock = time.monotonic
         self._collected_at = None
+        self._ident_max_nm = _IDENT_RANGE
+        self._max_nm = _SYMBOL_RANGE
 
     def configure(self, owner):
         self._owner = owner
+        self._ident_max_nm = range_gate(owner, "flight_plan_ident_max_nm",
+                                        _IDENT_RANGE)
+        self._max_nm = range_gate(owner, "flight_plan_max_nm", _SYMBOL_RANGE)
         self._bridge = fp_fixbridge.FixBridge(pyavtools_fix)
         if self._bridge.available:
             self._relay = _BridgeRelay(owner, self._on_bridge_change, self._skips_write)
@@ -1008,9 +1019,9 @@ class FlightPlanLayer(MapLayer):
             _draw_line(p, x, lonlat, *obs)
 
         if not snap.loaded:
-            if dto is not None and _off_route_direct(engine) and x.range_nm <= _SYMBOL_RANGE:
+            if dto is not None and _off_route_direct(engine) and x.range_nm <= self._max_nm:
                 self._paint_symbols(p, x, [build_dto_symbol(route, engine, dto)],
-                                    x.range_nm <= _IDENT_RANGE)
+                                    x.range_nm <= self._ident_max_nm)
             return
 
         ext = build_extension(route, engine, self._bridge.magvar_or_none())
@@ -1022,9 +1033,9 @@ class FlightPlanLayer(MapLayer):
             p.setPen(epen)
             p.drawLine(x.to_screen(la1, lo1), x.to_screen(la2, lo2))
 
-        if x.range_nm > _SYMBOL_RANGE:
+        if x.range_nm > self._max_nm:
             return
-        show_labels = x.range_nm <= _IDENT_RANGE
+        show_labels = x.range_nm <= self._ident_max_nm
         symbols = build_symbols(route, engine)
         dsym = build_dto_symbol(route, engine, dto)
         if dsym is not None:
@@ -1204,7 +1215,7 @@ class FlightPlanLayer(MapLayer):
         """FP10: the plan's waypoint symbols within *tol_px* -- the only way
         to tap a user or map waypoint, which no database layer draws."""
         if self._bridge is None or not self._bridge.available \
-                or x.range_nm > _SYMBOL_RANGE:
+                or x.range_nm > self._max_nm:
             return []
         snap = self._snapshot
         if snap is None or not snap.loaded:

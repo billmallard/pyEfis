@@ -19,7 +19,6 @@
 # 
 import time
 import threading
-import pycond as pc
 
 from PyQt6.QtGui import *
 from PyQt6.QtCore import *
@@ -36,6 +35,8 @@ import re
 from pyefis import hmi
 import time
 from pyefis.instruments import helpers
+from pyefis.instruments import conditions
+from pyefis.instruments.helpers import bugs
 
 class Button(QWidget):
     def __init__(self, parent=None, config_file=None, config=None, font_family="DejaVu Sans Condensed",
@@ -68,7 +69,16 @@ class Button(QWidget):
         # Repalce {id} in the dbkey so we can have different 
         # button names per node without having 
         # to duplicate all buttons.
-        self._dbkey = fix.db.get_item(self.config['dbkey'].replace('{id}', str(self.parent.parent.nodeID)))
+        dbkey = self.config['dbkey'].replace('{id}', str(self.parent.parent.nodeID))
+        # A key the gateway does not define: the button still builds, so the
+        # screen around it survives, but stays disabled, since a press could
+        # reach nothing (IFLAG5).
+        try:
+            self._dbkey = fix.db.get_item(dbkey)
+            self._missing = False
+        except KeyError:
+            self._dbkey = bugs.item_or_failed(dbkey, dtype="bool")
+            self._missing = True
         time.sleep(0.01)
         #self._button.setChecked(self._dbkey.value)
 
@@ -87,6 +97,9 @@ class Button(QWidget):
             # However not using toggled for toggle buttons breaks
             # things such as encoder navigation
             self._button.toggled.connect(self.buttonToggled)
+            if hmi.data.binds(self._dbkey.key):
+                hmi.data.release(self._dbkey.key,
+                                 "a toggle button uses it ({})".format(self.config.get('text', '')))
 
         elif btype == 'simple':
             self._button.setCheckable(False)
@@ -99,7 +112,7 @@ class Button(QWidget):
             self._button.setAutoRepeatDelay(self.config.get('repeat_delay', 300))
         else:
             raise SyntaxError(f"Unknown button type '{btype}'")
-        self._button.setEnabled(True)
+        self._button.setEnabled(not self._missing)
         #self._dbkey = fix.db.get_item(self.config['dbkey'])
         #self._dbkey.valueChanged[bool].connect(self.dbkeyChanged)
 
@@ -122,49 +135,20 @@ class Button(QWidget):
         return self._button.isEnabled()
 
     def initDB(self):
-        
-        # init self._db and connect to signals
+        # init self._db and connect to signals; the state dict is the shared
+        # conditions grammar's (instruments/conditions.py)
         for key in self.condition_keys:
-            self._db[key] = fix.db.get_item(key)
+            self._db[key] = bugs.item_or_failed(key)
             # Setup connections first
-            self._db[key].valueChanged[bool].connect(lambda valueChanged, key=key, signal='value': self.dataChanged(key=key,signal=signal))
-            self._db[key].valueChanged[int].connect(lambda valueChanged, key=key, signal='value': self.dataChanged(key=key,signal=signal))
-            self._db[key].valueChanged[str].connect(lambda valueChanged, key=key, signal='value': self.dataChanged(key=key,signal=signal))
-            self._db[key].valueChanged[float].connect(lambda valueChanged, key=key, signal='value': self.dataChanged(key=key,signal=signal))
-
-            self._db[key].oldChanged.connect(lambda oldChanged, key=key, signal='old': self.dataChanged(key=key,signal=signal))
-            self._db[key].badChanged.connect(lambda badChanged, key=key, signal='bad': self.dataChanged(key=key,signal=signal))
-            self._db[key].failChanged.connect(lambda failChanged, key=key, signal='fail': self.dataChanged(key=key,signal=signal))
-            self._db[key].annunciateChanged.connect(lambda annunciateChanged, key=key, signal='annunciate': self.dataChanged(key=key,signal=signal))
-            self._db[key].auxChanged.connect(lambda auxChanged, key=key, signal='aux': self.dataChanged(key=key,signal=signal))
-
-            self._db_data[key] = self._db[key].value
-            self._db_data[f"{key}.old"] = self._db[key].old
-            self._db_data[f"{key}.bad"] = self._db[key].bad
-            self._db_data[f"{key}.fail"] = self._db[key].fail
-            self._db_data[f"{key}.annunciate"] = self._db[key].annunciate
-            for aux in self._db[key].aux:
-                self._db_data[f"{key}.aux.{aux}"] = self._db[key].aux[aux]
+            conditions.connect_item(self._db[key], lambda key, signal: self.dataChanged(key=key, signal=signal))
+            self._db_data.update(conditions.item_fields(self._db[key]))
         self._db_data[self._dbkey.key] = self._dbkey.value
         time.sleep(0.01)
 
     def dataChanged(self,key=None,signal=None):
         logger.debug(f"dataChanged key={key} signal={signal}")
-        if signal == 'value':
-            self._db_data[key] = self._db[key].value
-        elif signal == 'old':
-            self._db_data[f"{key}.old"] = self._db[key].old
-        elif signal == 'bad':
-            self._db_data[f"{key}.bad"] = self._db[key].bad
-        elif signal == 'fail':
-            self._db_data[f"{key}.fail"] = self._db[key].fail
-        elif signal == 'annunciate':
-            self._db_data[f"{key}.annunciate"] = self._db[key].annunciate
-        elif signal == 'aux':
-            for aux in self._db[key].aux:
-                self._db_data[f"{key}.aux.{aux}"] = self._db[key].aux[aux]
-        else:
-            pass
+        if key in self._db:
+            conditions.refresh_field(self._db_data, self._db[key], signal)
         self.processConditions()
 
     def resizeEvent(self,event):
@@ -188,7 +172,7 @@ class Button(QWidget):
         # Button can be toggled by _dbkey or by clicking the button
         # Make sure they stay in sync
         logger.debug(f"{self._button.text()}:buttonToggled:self._button.isChecked({self._button.isChecked()})")
-        if not self.isVisible(): return
+        if not self.isVisible() or self._missing: return
 
         # Toggle button toggled
         if self._toggle and self._button.isChecked() != self._dbkey.value:
@@ -213,14 +197,34 @@ class Button(QWidget):
         #self._dbkey.output_value()
 
         if not self.isVisible(): return
+        # A data binding on this key acts on every screen (DSP2); acting here
+        # too would step twice while the button shows.  The button still
+        # draws pressed while the key is held, as before; setDown emits no
+        # signal, so nothing runs.  A touch still acts through buttonToggled.
+        # A toggle keeps following its key.
+        if not self._toggle and hmi.data.binds(self._dbkey.key):
+            if self._repeat:
+                self._button.setDown(bool(self._dbkey.value))
+            return
         #self._db_data[self._dbkey.key] = self._dbkey.value
         if self._toggle and self._button.isChecked() == self._dbkey.value:
             #This is a recursive call do nothing
             logger.debug(f"{self._button.text()}:recursive:data={data}:self._button.isChecked({self._button.isChecked()})")
             return
+        elif self._repeat:
+            # Drive the button as a finger would: the press acts once through
+            # buttonToggled and starts the button's own auto-repeat, and the
+            # release stops it.  Acting here as well stepped three times per
+            # pulse (AER-6675).
+            # Physical button would need to only set True while button is pressed, then set to False when released
+            if self._dbkey.value:
+                event = QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(0,0), Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier);
+            else:
+                event = QMouseEvent(QEvent.Type.MouseButtonRelease, QPointF(0,0), Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier);
+            QApplication.sendEvent(self._button, event);
         else:
             logger.debug(f"{self._button.text()}:toggled:data={data}:self._button.isChecked({self._button.isChecked()})")
-            if not self._repeat and not self._toggle:
+            if not self._toggle:
                 # Only take action if changing from False to True
                 if not self._dbkey.value: 
                     logger.debug(f"Data is: {data}")
@@ -230,16 +234,8 @@ class Button(QWidget):
                 # Block signal to prevent recursive call
                 with QSignalBlocker(self._dbkey):
                     self._dbkey.value = False
-            self._button.setChecked(self._dbkey.value) 
+            self._button.setChecked(self._dbkey.value)
             self.processConditions(True)
-            if self._repeat:
-                # Send press even while true, send release event when false
-                # Physical button would need to only set True while button is pressed, then set to False when released
-                if self._dbkey.value:
-                    event = QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(0,0), Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier);
-                else:
-                    event = QMouseEvent(QEvent.Type.MouseButtonRelease, QPointF(0,0), Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier);
-                QApplication.sendEvent(self._button, event);
 
     def showEvent(self,event):
         self.processConditions()
@@ -256,8 +252,7 @@ class Button(QWidget):
         for cond in self._conditions:
             if 'when' in cond:
                 if type(cond['when']) == str:
-                    expr = pc.to_struct(pc.tokenize(cond['when'], sep=' ', brkts='[]'))
-                    if pc.pycond(expr)(state=self._db_data) == True:
+                    if conditions.evaluate(cond['when'], self._db_data):
                         self._db_data["PREVIOUS_CONDITION"] = True
                         logger.debug(f"{self.parent.parent.getRunningScreen()}:{self._dbkey.key}:{cond['when']} = True")
                         self.processActions(cond['actions'])
@@ -308,7 +303,7 @@ class Button(QWidget):
             if args.lower() == 'disable':
               self._button.setEnabled(False)
             elif args.lower() == 'enable':
-              self._button.setEnabled(True)
+              self._button.setEnabled(not self._missing)
             elif args.lower() == 'checked' and not self._button.isChecked():
                 self._button.blockSignals(True)
                 self._button.setChecked(True)

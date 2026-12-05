@@ -63,11 +63,10 @@ class Altimeter(QWidget):
         self._altimeter = 0
         self.bg_color = bg_color
         self.bg_opacity = 100  # percent (100 = solid, the default)
-        self.item = fix.db.get_item("ALT")
+        self.item = bugs.item_or_failed("ALT")
         self.item.valueChanged[float].connect(self.setAltimeter)
-        self.item.oldChanged[bool].connect(self.repaint)
-        self.item.badChanged[bool].connect(self.repaint)
-        self.item.failChanged[bool].connect(self.repaint)
+        self._quality = bugs.BugBinding("ALT", self)
+        self._quality.qualityChanged.connect(self.repaint)
 
         self.conversionFunction1 = lambda x: x
         self.conversionFunction2 = lambda x: x
@@ -94,14 +93,17 @@ class Altimeter(QWidget):
         _bg.setAlphaF(max(0.0, min(1.0, float(getattr(self, "bg_opacity", 100)) / 100.0)))
         dial.fillRect(0, 0, w, h, _bg)
         dialPen = QPen()
-        # Setup Pens
-        if self.item.old or self.item.bad:
-            warn_font = QFont(self.font_family, 30, QFont.Weight.Bold)
-            dialPen.setColor(QColor(Qt.GlobalColor.gray))
-            dialBrush = QBrush(QColor(Qt.GlobalColor.gray))
+        # Setup Pens. CERT1g: the dial follows the tapes. A failed or expired
+        # (old) altitude gets the red XXX and no needles; a suspect (bad) one
+        # keeps its reading, with needles and markings in the tape's suspect
+        # amber.
+        failed = helpers.tape_invalid(self.item)
+        if self.item.bad and not failed:
+            markColor = QColor(helpers.SUSPECT_TAPE_COLOR)
         else:
-            dialPen.setColor(QColor(Qt.GlobalColor.white))
-            dialBrush = QBrush(QColor(Qt.GlobalColor.white))
+            markColor = QColor(Qt.GlobalColor.white)
+        dialPen.setColor(markColor)
+        dialBrush = QBrush(markColor)
         dialPen.setWidth(2)
 
         # Dial Setup
@@ -139,7 +141,7 @@ class Altimeter(QWidget):
             dial.rotate(7.2)
             count += 7.2
 
-        if self.item.fail:
+        if failed:
             warn_font = QFont(self.font_family, 30, QFont.Weight.Bold)
             dial.resetTransform()
             dial.setPen(QPen(QColor(Qt.GlobalColor.red)))
@@ -183,21 +185,6 @@ class Altimeter(QWidget):
         dial.rotate(-lg_dial_angle)
         dial.rotate(outside_dial_angle)
         dial.drawPolygon(outside_dial)
-
-        """ Not sure if this is needed
-        if self.item.bad:
-            dial.resetTransform()
-            dial.setPen (QPen(QColor(255, 150, 0)))
-            dial.setBrush (QBrush(QColor(255, 150, 0)))
-            dial.setFont (warn_font)
-            dial.drawText (0,0,w,h, Qt.AlignmentFlag.AlignCenter, "BAD")
-        elif self.item.old:
-            dial.resetTransform()
-            dial.setPen (QPen(QColor(255, 150, 0)))
-            dial.setBrush (QBrush(QColor(255, 150, 0)))
-            dial.setFont (warn_font)
-            dial.drawText (0,0,w,h, Qt.AlignmentFlag.AlignCenter, "OLD")
-        """
 
     def setUnitSwitching(self):
         """When this function is called the unit switching features are used"""
@@ -295,7 +282,7 @@ class Altimeter_Tape(QGraphicsView):
             self.fontsize = fontsize
             self.pph = 0.3
 
-        self.item = fix.db.get_item(dbkey)
+        self.item = bugs.item_or_failed(dbkey)
         self._altimeter = self.item.value
         self.backgroundOpacity = 0.3
         self.foregroundOpacity = 0.6
@@ -353,11 +340,9 @@ class Altimeter_Tape(QGraphicsView):
                            "no baro setting box")
             self._baro_item = None
         if self._baro_item is not None:
-            for sig in (self._baro_item.valueChanged[float],
-                        self._baro_item.oldChanged[bool],
-                        self._baro_item.badChanged[bool],
-                        self._baro_item.failChanged[bool]):
-                sig.connect(self._baro_repaint)
+            self._baro_item.valueChanged[float].connect(self._baro_repaint)
+            self._baro_quality = bugs.BugBinding("BARO", self)
+            self._baro_quality.qualityChanged.connect(self._baro_repaint)
             self._baro_item.valueChanged[float].connect(self._baro_value_changed)
         # Selected altitude (pyEfis #310): a touch-selectable ALTSEL box at the
         # top of the tape, and the matching bug on the scale. Like the trend
@@ -1158,6 +1143,18 @@ class Altimeter_Tape(QGraphicsView):
         finally:
             self._touch_pending = None
         return True
+
+    def edit_focus_key(self, key):
+        """The ``focus`` action (EncoderController.focus_key): take focus on
+        the shown box that edits ``key``, as a touch on it would. Baro edits
+        BARO; ALTSEL edits the tape's alt_bug_dbkey."""
+        if not self._touch_edit:
+            return False
+        for which in self._edit_boxes():
+            box_key = "BARO" if which == EDIT_BARO else self.alt_bug_dbkey
+            if box_key == key:
+                return self._touch_box(which)
+        return False
 
     def _claim_pending(self):
         if self._touch_pending is not None:

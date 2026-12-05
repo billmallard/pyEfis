@@ -30,6 +30,7 @@ Nothing outside this module calls ``importlib.import_module``;
 
 import importlib
 import logging
+import os
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +57,7 @@ INSTRUMENTS = {
     "Button": "pyefis.instruments.button",
     "AutopilotPanel": "pyefis.instruments.autopilot",
     "ModeAnnunciator": "pyefis.instruments.autopilot.fma",
+    "Annunciator": "pyefis.instruments.annunciator",
     "TabSection": "pyefis.instruments.tab_section",
     # Powerplant group.
     "ArcGauge": "pyefis.instruments.gauges",
@@ -66,6 +68,7 @@ INSTRUMENTS = {
     "MovingMap": "pyefis.instruments.map",
     "FlightPlan": "pyefis.instruments.flight_plan",
     "NavStatus": "pyefis.instruments.nav_status",
+    "WeatherPage": "pyefis.instruments.weather",
     "WindDisplay": "pyefis.instruments.wind",
     "Weston": "pyefis.instruments.weston",
     "ListBox": "pyefis.instruments.listbox",
@@ -74,8 +77,22 @@ INSTRUMENTS = {
     "ValueDisplay": "pyefis.instruments.misc",
     "DataStatus": "pyefis.instruments.data_status",
     "DataAnnunciation": "pyefis.instruments.data_status",
+    "CASWindow": "pyefis.instruments.cas",
+    "CASMarker": "pyefis.instruments.cas",
+    "CASNotShownCue": "pyefis.instruments.cas",
+    "TonePlayer": "pyefis.instruments.cas.aural",
     "AboutSystem": "pyefis.instruments.about",
+    # Described types (INS9): the interpreter for user.* description files,
+    # and the placeholder a refused one builds.
+    "DescribedInstrument": "pyefis.instruments.described.widget",
+    "InvalidInstrument": "pyefis.instruments.described.widget",
 }
+
+# Where the installation's instrument description files live, relative to the
+# config directory, and the module that loads them. Not core: it is imported
+# only when that folder holds a file, so a panel with none never loads it.
+DESCRIPTIONS_DIR = "instruments"
+DESCRIPTION_LOADER = "pyefis.instruments.described.loader"
 
 
 # Background renderers the attitude widget can host (CERT12b, brief R2b):
@@ -83,6 +100,14 @@ INSTRUMENTS = {
 # The interface they implement is in instruments/ai/background.py. Not core.
 RENDERERS = {
     "svs": "pyefis.instruments.ai.svs:create_background_renderer",
+}
+
+# Navigation-data lookups a core instrument can use for presentation only:
+# kind -> "module:class", the class taking the pack path. Not core (they read
+# SQLite), so a core instrument resolves one only when its config names a
+# pack. ndb_ident: the HSI's ADF readout ident (ADF2).
+LOOKUPS = {
+    "ndb_ident": "pyefis.flightplan.ndb_ident:NdbIdentLookup",
 }
 
 
@@ -93,11 +118,34 @@ def instrument(name):
     return getattr(importlib.import_module(INSTRUMENTS[name]), name)
 
 
+def load_descriptions(config_path):
+    """Register the ``user.*`` instrument descriptions in the config
+    directory's ``instruments/`` folder (INS9). Returns the type names; a
+    folder with no ``*.yaml`` imports nothing and returns []."""
+    folder = os.path.join(config_path or "", DESCRIPTIONS_DIR)
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return []
+    if not any(n.endswith(".yaml") for n in names):
+        return []
+    log.info("loading instrument descriptions from %s", folder)
+    return importlib.import_module(DESCRIPTION_LOADER).register_dir(folder)
+
+
 def renderer(kind):
     """Return the factory for the background renderer ``kind``, importing
     its module now if no screen has needed it yet. An AI that never asks for
     one never loads it."""
     module, _, attr = RENDERERS[kind].partition(":")
+    return getattr(importlib.import_module(module), attr)
+
+
+def lookup(kind):
+    """Return the navigation-data lookup class ``kind``, importing its module
+    now if nothing has needed it yet. An instrument with no pack configured
+    never asks, so it never loads it."""
+    module, _, attr = LOOKUPS[kind].partition(":")
     return getattr(importlib.import_module(module), attr)
 
 

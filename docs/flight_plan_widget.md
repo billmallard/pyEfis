@@ -21,7 +21,11 @@ themselves). Every DB-backed object is construct-never-raises with
   cannot drift apart.
 - **`waypoints.py`** (FP3) — `WaypointIndex`: in-memory identifier index over
   the on-device `airports.sqlite`/`navaids.sqlite` packs, FastFind (`prefix`),
-  `nearest`, plus `UserWaypointStore` and `RecentList`.
+  `nearest`, plus `UserWaypointStore` and `RecentList`. Each `Waypoint`
+  carries `region` (the NASR state, else the country) and `icao_region`
+  (fixes only) from packs built since FPA5; `lookup(ident, region=)`
+  narrows by either. `RecentList` stores each pick's type and position, so
+  `recent_waypoints()` returns that place, not the first of its ident.
 - **`airways.py`** (PA2, procedures epic) — `AirwayGraph`: lookup + expansion
   over the `procedures` pack's `airways`/`airway_legs` tables. `expand()`
   emits `type="fix"` legs, each carrying the MEA of the airway leg that ends
@@ -169,6 +173,65 @@ the draft. A gateway without `FPLLDSEQ` keeps the behaviour from before the key.
 An `FPLMSG` that answers a command (a refused DTO) can land while a commit is
 pending, and it then flags that commit until `FPLLDSEQ` arrives.
 
+**A plan from an EFB is offered, never taken by itself** (EFB4b, AER-6706).
+fix-gateway's `fpl_exchange` plugin writes a `.fpl` uploaded from ForeFlight to
+the pending-import block, `FPLIMP*` (fix-gateway `doc/flightplan_keys.md`,
+"Pending import"); it never touches the route block. While a plan is pending
+(`FPLIMPSEQ > 0` and `FPLIMPDONE` differs from it) a cyan strip above the soft
+keys reads `PLAN FROM EFB: <name>` and the waypoint count, with **Review**.
+Review opens a sheet listing every fix (type icon, ident, leg distance into it,
+running total) under the note `ALTITUDES AND SPEEDS DID NOT COME ACROSS`, with
+**Accept**, **Reject** and **Later**. Accept makes it the route the way a
+catalog Activate does: a plan of TF legs, one waypoint segment per fix, source
+`efb`, committed through `FixBridge.publish`, so the engine can refuse it like
+any edit (the refused route then becomes the draft, as above). Reject leaves
+the route alone. Either way the page then writes `FPLIMPDONE = FPLIMPSEQ`,
+which clears the offer on every display. Later, or a tap off the sheet, closes
+it and keeps the offer. A newer upload replaces the offer and closes an open
+sheet. Accept re-reads the import first and refuses with `PLAN CHANGED -
+REVIEW AGAIN` if any point differs from what the sheet showed: the plugin
+overwrites the points before it bumps `FPLIMPSEQ`. A Garmin identifier can run
+to 12 characters and a route slot holds 6 (`FPLfID`). Only a user waypoint is
+that long, and it is placed by its position, so it loads cut to 6 with the
+whole identifier kept as the waypoint's name; the sheet shows both
+(`BIGBEA (BIGBEAR12)`). A gateway without the import block offers nothing
+(`FixBridge.staging`). On a read-only page (a demo kiosk) the strip shows but
+cannot be answered.
+
+**Accept is source-neutral** (PROV0, AER-6749). `FPLIMP*` is one *staging
+block*: points `<prefix>1..100 ID/LAT/LON/TYPE`, then `COUNT` and `NAME`, then
+`SEQ` last, with `DONE` the editor's answer. `fixbridge.StagingBlock` names
+one, `fixbridge.STAGING_BLOCKS` lists those the bridge reads, and
+`read_staged`, `answer_staged` and `staged_to_plan` work on any of them. A
+further block of the same shape (FPLX6 plans `XFPL*` for X-Plane's plan) is
+one more `StagingBlock`, one more name on the `# writes:` comment in
+`answer_staged`, and a register line in fix-gateway. Only the prompt text
+says where a plan came from (`STAGING_PROMPTS` in the page; `FPLIMP` reads
+"PLAN FROM EFB", since the block carries no origin key). A block with no
+entry there reads "PLAN RECEIVED". The page's offer is a plan, a title, a
+note, a `valid` check and an `answer` callback, so a pasted route (RTE2) can
+use the same sheet with no bus block. A staged plan never displaces an
+offer the pilot made on the page; it waits, and is offered once that one is
+answered.
+
+**A route string is offered the same way** (RTE1b, AER-6785). Menu **Route**
+opens the text modal (`ENTER ROUTE`, keypad plus SPACE and `.`; a USB
+keyboard types spaces and pastes with Ctrl+V, a paste joining what is typed
+as more tokens). **ENT** runs `route_string.expand` with the page's own
+WaypointIndex, AirwayGraph and ProcedureIndex, `MAGVAR` from the bus and
+`_resolve_navaid`, as `_proc_assemble` passes them. A `RunwayNeededError`
+opens a chooser of its `choices` (`<airport> <procedure> RUNWAY`) and expands
+again with the pick. Each ident in `RouteStringError.ambiguous` opens the
+existing DUPLICATE FOUND chooser over the FPL page, one at a time; the pick
+is held for that ident (`_PickedIndex`) and the route expands again. A pick
+that does not settle an ident (one that is also an airway) is not asked
+again. Any other refusal, or a cancel from either chooser, reopens the modal
+with the text kept and the reason under it. The expanded plan is offered as
+a page offer (not staged): the sheet opens on it at once, titled
+`ROUTE: <name>` with the note `ALTITUDES AND SPEEDS ARE NOT IN A ROUTE`.
+Accept commits it through `FixBridge.publish` with its airway and procedure
+segments; Reject drops it. No FIX key is added.
+
 ### Pages
 
 - **FPL** (default) — header: route name, `FPLREMDIS`/`FPLREMETE`, a state
@@ -189,7 +252,10 @@ pending, and it then flags that commit until `FPLLDSEQ` arrives.
   when the leg's from-fix is more than `ACT_CONFIRM_NM`, 500 nm, from a
   valid `LAT`/`LONG` it first asks `FROM <fix> <n> NM / ACTIVATE LEG?`,
   and No or a tap off the box sends nothing -- FPACT1, AER-5801; the same
-  applies to Show Fixes and a segment's Activate (to entry)),
+  applies to Show Fixes and a segment's Activate (to entry); a refused
+  `ACT` from any of them toasts the engine's reason in plain words, e.g.
+  `ACT N/A TURNED` reads `ALREADY TURNED TOWARD FIX: USE DIRECT-TO`, else
+  `LEG NOT ACTIVATED` -- G97, AER-6536),
   Direct To (stages + `DTO k`), **Hold...** (HOLDFIX1, AER-6210: a hold
   editor in clearance form -- side of the fix, radial or inbound course
   defaulting to the course of the leg into the fix, turns R by default, leg
@@ -198,15 +264,36 @@ pending, and it then flags that commit until `FPLLDSEQ` arrives.
   the conversion `proc_load` uses for `T010`. Insert puts an `HM` slot at
   the same fix right after it, magnetic `FPLfCRS`, in the fix's own segment
   (`FlightPlan.insert_hold`); a plain fix gets a waypoint row of its own.
-  Offered only where `hold.can_hold_at` says so), WPT Info (full detail, see below), Set Role
+  Offered only where `hold.can_hold_at` says so. **As published** (HOLDFIX3,
+  AER-6328): when `navaid_db_path`'s `holds` table has holds at the fix (same
+  ident, within 0.5 nm), a PUBLISHED row under the title fills side, inbound
+  course, turns and leg from one; with several it lists them, enroute and
+  arrival first, eight to a page. NASR publishes no leg time, so a timed hold
+  gets the AIM time for `ALT` and the leg is marked STD TIME in amber until
+  the pilot types a time. The fields go through the same checks as a typed
+  clearance, so a published hold whose side contradicts its inbound course is
+  refused), WPT Info (full detail, see below), Set Role
   (None/IAF/FAF/MAP/MAHP — refused with a message on a second FAF/MAP or a
   MAP before the FAF), Remove. Footer: Add Waypoint (Entry page, append),
   Direct To (the DTO page), PROC (the PROC page, PA7), Catalog (the Catalog
-  page), Menu (Invert, Store,
-  Clear, Suspend/Resume ("Exit hold", sending RESUME, while `FPLPHASE` is
+  page), Menu (Route (RTE1b, above), Invert, Store,
+  Clear, Hold at PPOS (HOLDFIX2, AER-6322: the Hold... editor on a user
+  waypoint `PPOS` at the aircraft, inbound on the present track, `TRACKM`
+  or else `TRACK` + `MAGVAR`; no valid LAT/LONG is refused with NO GPS
+  POSITION. The fix is taken where the aircraft is when Insert is pressed.
+  `PPOS` and its `HM` go in front of the active leg's TO fix
+  (`hold.ppos_insert_index`: after the slot when a hold is being flown, at
+  the start with nothing active), and `ACT` for the hold slot is sent only
+  once `FPLLDSEQ` shows the engine loaded that route with the pair in
+  place, so a refused commit activates nothing. `PPOS` lives in the plan
+  only; the user waypoint file is not written), Suspend/Resume ("Exit hold", sending RESUME, while `FPLPHASE` is
   HOLD on an `HM` slot), CDI Scale 0.3/1.0/2.0/AUTO, Delete — Clear and
   Delete both confirm and both reset the working plan; a distinct "Delete"
   semantic can be added if the guide's usage turns out to need one).
+  An accepted commit that drops the active leg (fix-gateway HOLDFIX0
+  writes `ACTIVE LEG REMOVED`, `CHANGED` or `AMBIGUOUS` on `FPLMSG` after
+  `FPLLDSEQ`) is toasted in plain words, e.g. `ACTIVE WAYPOINT REMOVED: NO
+  LEG ACTIVE`, once `FPLLDSEQ` equals `FPLSEQ` (G97, AER-6536).
   Result and error messages (STORED, NO AIRWAYS AT x, ROUTE FULL, ...) show
   as a toast that clears itself after `TOAST_MS` (4 s; each new message
   restarts it) or on the next tap anywhere on the page (pyEfis #323). On the
@@ -478,8 +565,8 @@ screen, the `checklist` broadcast precedent).
 
 | Verb | Payload |
 |------|---------|
-| `flightplan page` | `fpl` returns to the FPL page (closing any open menu/entry); `dto`/`catalog`/`proc`/`charts` open those pages |
-| `flightplan direct to` | blank opens the DTO page; an ident stages and activates direct-to that waypoint immediately (the guide's knob shortcut) |
+| `flightplan page` | `fpl` returns to the FPL page (closing any open menu/entry); `entry` opens the Entry page to append, as the footer's ADD; `menu` opens the FPL page's menu (a repeat keeps it open); `dto`/`catalog`/`proc`/`charts` open those pages. The instrument then takes the screen's knob, as a touch on it would |
+| `flightplan direct to` | blank opens the DTO page; an ident stages and activates direct-to that waypoint immediately (the guide's knob shortcut); an ident that names more than one place opens the DTO page on the duplicate chooser (FPA5) |
 
 ### From the moving map (FP10)
 

@@ -50,6 +50,7 @@ groups:
       - src/pyefis/instruments/NumericalDisplay/
       - src/pyefis/instruments/edit_focus.py
       - src/pyefis/instruments/button/
+      - src/pyefis/instruments/conditions.py
       - src/pyefis/instruments/autopilot/
       - src/pyefis/instruments/tab_section/
       - src/pyefis/common/
@@ -166,8 +167,10 @@ primary_keys:
       - src/pyefis/instruments/hsi/
       - src/pyefis/hmi/functions.py
       - src/pyefis/instruments/button/
-    # Autopilot speed and vertical-speed targets, like ALTSEL and HEADBUG.
+    # Autopilot speed and vertical-speed targets, like ALTSEL and HEADBUG: the control
+    # head writes both, and the IAS box on the airspeed tape writes IASSEL (AFC4).
     IASSEL:
+      - src/pyefis/instruments/airspeed/iassel.py
       - src/pyefis/instruments/autopilot/
       - src/pyefis/hmi/functions.py
       - src/pyefis/instruments/button/

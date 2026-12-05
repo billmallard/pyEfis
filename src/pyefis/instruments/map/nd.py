@@ -50,10 +50,9 @@ import pyavtools.fix as fix
 #: is what a button writes.
 ND_MODES = ("off", "expanded", "ctr")
 
-#: ownship screen height in EXPANDED, as a fraction of the map height -- the
-#: HSI arc's ``own_y = h * 0.82`` (hsi/__init__.py ``_arc_params``).
+#: ownship screen height in EXPANDED, as a fraction of the map height.
 EXPANDED_OWN_Y_FRAC = 0.82
-#: widest half-sector the compass arc draws, the HSI arc's ``ARC_HALF_DEG``.
+#: widest half-sector the compass arc draws (120 deg in all).
 ARC_HALF_DEG = 60.0
 #: ownship screen height in CTR MAP: the panel centre.
 CTR_OWN_Y_FRAC = 0.5
@@ -370,8 +369,9 @@ def top_right(read, now=None):
 
 
 #: (map layer id, 737 option label) for the bottom-left option list. WXR
-#: has no layer on this map; it is not listed.
-OPTION_LABELS = (("airports", "ARPT"), ("fixes", "WPT"), ("navaids", "STA"))
+#: is the FIS-B radar layer (WXD4).
+OPTION_LABELS = (("airports", "ARPT"), ("fixes", "WPT"), ("navaids", "STA"),
+                 ("nexrad", "WXR"))
 
 
 def bottom_left(enabled_layers):
@@ -443,8 +443,11 @@ class Reader:
 
 
 def enabled_layers(widget):
+    """The ids of the layers the map draws: on, and not hidden by the
+    declutter level (DCLTR1), so the option list names what is shown."""
+    visible = getattr(widget, "layer_visible", lambda layer: layer.enabled)
     return {layer.id for layer in getattr(widget, "_layers", [])
-            if layer.enabled}
+            if visible(layer)}
 
 
 def signature(widget, read):
@@ -561,7 +564,7 @@ def paint(widget, p, x, read, now=None, own=None):
                    Qt.AlignmentFlag.AlignCenter, label)
 
     # TRK box at the top centre with the lubber triangle under it.
-    trk_stale = widget._old.get("TRACKM", True)
+    trk_stale = widget._track_stale()
     col = GREY if trk_stale else WHITE
     apex_y = osp.y() - r
     box, runs, sp = trk_box(family, fs, g["box_h"], widget._track, osp.x(),
@@ -593,7 +596,7 @@ def paint(widget, p, x, read, now=None, own=None):
     pad = panel_pad(fs)
     top = 4.0 + status_chip_height(w) + 2.0
     tl_lines, arrow = top_left(read)
-    stale = widget._old.get("LAT", True) or widget._old.get("LONG", True)
+    stale = widget._stale("LAT") or widget._stale("LONG")
     chip_w = QFontMetrics(_font(family, max(9, int(w * 0.03)))) \
         .horizontalAdvance(widget._status_chip_text(stale))
     tl_bottom = top + lh * len(tl_lines) + (fs * 1.9 if arrow is not None

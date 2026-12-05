@@ -54,6 +54,13 @@ class EncoderController:
     focus (``edit_focus.claim``): only one value has focus across every
     screen, a press anywhere else releases it, and so does hiding the screen.
 
+    Focus by key (TESS2b, AER-6630): the ``focus`` HMI action names a FIX
+    key, and :meth:`focus_key` gives control to the visible screen's value
+    that edits it, so a panel key (a Tessera press on a ``TSBTN`` button) can
+    pick what the knob turns. Each instrument answers through
+    ``edit_focus_key(key)``, which takes focus by the same
+    :meth:`touch_focus` its own press uses, so everything after is a touch.
+
     Mouse (pyEfis #321): while a value has focus, the wheel over it is the
     inner knob, Shift + wheel or a horizontal wheel the outer ring, and a
     middle-click the push (:meth:`wheel_turn` / :meth:`wheel_push`, fed by
@@ -72,6 +79,7 @@ class EncoderController:
         self._long_timer.timeout.connect(self._long_press_fired)
 
     def configure_inputs(self, fix_module):
+        self._connect_step_action()
         touch = self._touch_instruments()
         if len(self.screen.encoder_list) == 0 and not touch:
             return
@@ -79,6 +87,7 @@ class EncoderController:
         # The timeout has to run for a touch focus even on a screen without
         # encoder keys (nothing would ever clear it otherwise).
         self._connect_timer()
+        self._connect_focus_action()
 
         if self.screen.encoder and self.screen.encoder_button:
             self.screen.encoder_list_sorted = [
@@ -106,6 +115,16 @@ class EncoderController:
         return [i for i in insts.values()
                 if getattr(i, "touch_edit", False)
                 and callable(getattr(i, "enc_select", None))]
+
+    def _connect_focus_action(self):
+        from pyefis import hmi
+        if hmi.actions is not None:
+            hmi.actions.focusValue.connect(self.focus_key)
+
+    def _connect_step_action(self):
+        from pyefis import hmi
+        if hmi.actions is not None:
+            hmi.actions.stepValue.connect(self.step_key)
 
     def _connect_timer(self):
         if not self._timer_connected:
@@ -143,6 +162,8 @@ class EncoderController:
     def changed(self, value=0):
         curr_time = time.time_ns() // 1000000
         if value == 0:
+            if self._holds_focus():
+                return
             if curr_time - self.screen.encoder_timeout >= self.screen.encoder_timestamp:
                 if self._has_selection():
                     self._end_control()
@@ -209,10 +230,10 @@ class EncoderController:
             self._long_press_button(value)
             return
 
-        if value and not (
+        if value and (self._holds_focus() or not (
             (time.time_ns() // 1000000) - self.screen.encoder_timeout
             >= self.screen.encoder_timestamp
-        ):
+        )):
             if self.screen.encoder_control:
                 self._after_handler(self._selected_instrument().enc_clicked())
             elif self.screen.encoder_list_sorted:
@@ -273,7 +294,21 @@ class EncoderController:
 
     def _keep_control(self):
         self.screen.encoder_timestamp = time.time_ns() // 1000000
+        if self._holds_focus():
+            # A radio's standby knob (TESS6) keeps the knob until focus moves
+            # away: a touch elsewhere, another focus, or a screen change.
+            self.screen.encoder_timer.stop()
+            return
         self.screen.encoder_timer.start(self.screen.encoder_timeout + 500)
+
+    def _holds_focus(self):
+        """True when the value in control keeps it with no edit timeout."""
+        if not self.screen.encoder_control or not self._has_selection():
+            return False
+        try:
+            return bool(getattr(self._selected_instrument(), "enc_holds_focus", False))
+        except (IndexError, KeyError, TypeError):
+            return False
 
     def _end_control(self):
         """Leave control (or a knob-walk highlight): stop the timeout, clear
@@ -315,6 +350,59 @@ class EncoderController:
             self._keep_control()
             return True
         self._end_control()
+        return False
+
+    def focus_key(self, key):
+        """The ``focus`` action: give control to the value on this screen
+        that edits FIX key ``key``, as a touch on it would. Only the visible
+        screen answers; where several values edit the key, the first
+        instrument in the screen's file wins, and one that is not showing
+        (on another tab) is passed over. Returns True when one took control;
+        a screen with none showing does nothing."""
+        key = str(key or "").strip()
+        if not key:
+            return False
+        insts = getattr(self.screen, "instruments", None) or {}
+        for inst in insts.values():
+            take = getattr(inst, "edit_focus_key", None)
+            try:
+                # False on a hidden screen as well as on a hidden tab.
+                if not callable(take) or not inst.isVisible():
+                    continue
+            except RuntimeError:   # the screen's Qt objects are gone
+                return False
+            if take(key):
+                return True
+        logger.info("focus %s: no value on screen %s edits it", key,
+                    getattr(self.screen, "screenName", "?"))
+        return False
+
+    def step_key(self, arg):
+        """The ``step value`` action, ``"KEY, steps"``: the value on this
+        screen that edits FIX key KEY takes the steps on its own scale, as
+        the map's RANGE -/+ step its ladder (MAPNM1, AER-6954). Only the
+        visible screen answers, and the first showing instrument in the
+        screen's file wins, as for ``focus``. Returns True when one took
+        them; a screen with none showing does nothing."""
+        key, _, steps = str(arg or "").partition(",")
+        key = key.strip()
+        try:
+            steps = int(steps.strip() or 1)
+        except ValueError:
+            logger.warning("step value %r: steps must be a whole number", arg)
+            return False
+        if not key or not steps:
+            return False
+        insts = getattr(self.screen, "instruments", None) or {}
+        for inst in insts.values():
+            step = getattr(inst, "edit_step_key", None)
+            try:
+                if not callable(step) or not inst.isVisible():
+                    continue
+            except RuntimeError:   # the screen's Qt objects are gone
+                return False
+            if step(key, steps):
+                return True
         return False
 
     def release_focus(self):

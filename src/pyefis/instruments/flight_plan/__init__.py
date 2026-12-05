@@ -62,7 +62,8 @@ from pyefis import display_metrics
 import os
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPen, QPolygonF
+from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QGuiApplication, QImage,
+                         QKeySequence, QPainter, QPen, QPolygonF)
 from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
@@ -79,6 +80,8 @@ from pyefis.flightplan import plates as fp_plates
 from pyefis.flightplan import proc_load as fp_proc
 from pyefis.flightplan import procedures as fp_procedures
 from pyefis.flightplan import refusal as fp_refusal
+from pyefis.flightplan import route_string as fp_route_string
+from pyefis.flightplan import vocab as fp_vocab
 from pyefis.flightplan import waypoints as fp_waypoints
 from pyefis.instruments.flight_plan import plate_render
 
@@ -94,6 +97,10 @@ DTO_TABS = ("Waypoint", "FPL", "NRST APT")
 KEYPAD_ROWS = ("ABCDEFG", "HIJKLMN", "OPQRSTU", "VWXYZ01", "23456789")
 KEYPAD_NUMERIC_ROWS = ("789", "456", "123", "0.-", "NSEW")
 KEYPAD_CTRL_ROW = ("BKSP", "CLR", "ENT")
+# A route string (RTE1b) also needs a space between its tokens and the dot
+# of FLOUT5.VTU.
+KEYPAD_ROUTE_ROWS = KEYPAD_ROWS + (" .",)
+ROUTE_MAX_LEN = 200
 
 _STATE_BADGES = {0: "", 1: "LEG", 2: "DIRECT", 3: "SUSP", 4: "OBS"}
 _STATE_SUSP = 3
@@ -143,6 +150,8 @@ TOAST_MS = 4000
 # cycle -- FPLLDSEQ when it loads the route, FPLMSG when it refuses it -- so
 # this only fires when no answer arrives at all.
 COMMIT_ANSWER_MS = 2000
+# Why a hold at present position is refused with no usable LAT/LONG.
+NO_GPS_POSITION = "NO GPS POSITION"
 # The route is read when FPLSEQ / FPLLDSEQ / the counts change, not on every
 # engine output write. This is how often, at most, a write also checks the
 # slots on the bus against the route last read, so a slot value that arrived
@@ -153,6 +162,49 @@ ROUTE_VERIFY_S = 1.0
 # FPLSEGCNT are written before FPLSEQ and are not watched; a writer that
 # breaks that order is caught by the route_verify_s check.
 _ROUTE_KEY_WRITES = frozenset(("FPLSEQ", "FPLLDSEQ"))
+# The prompt for a plan staged on the bus (EFB4b, PROV0): the only place that
+# says where a staged plan came from. Accept, Reject and the sheet are the
+# same for every staging block (fixbridge.STAGING_BLOCKS). FPLIMP holds a
+# .fpl uploaded to fix-gateway's fpl_exchange, and carries no origin key, so
+# it names the kind of device, not the app; a .fpl carries only the fixes
+# (fix-gateway doc/plugins/fpl_exchange.md, "What crosses"). "source" is the
+# model's provenance field for the accepted plan.
+STAGED_NOTE = "ALTITUDES AND SPEEDS DID NOT COME ACROSS"
+STAGING_PROMPTS = {
+    "FPLIMP": {"title": "PLAN FROM EFB", "note": STAGED_NOTE, "source": "efb"},
+}
+# A block with no entry above still gets a prompt that claims no origin.
+STAGING_PROMPT_DEFAULT = {"title": "PLAN RECEIVED", "note": STAGED_NOTE, "source": "device"}
+# A route the pilot typed or pasted on the FPL menu (RTE1b) is offered on the
+# same sheet; a route string carries no altitudes or speeds either.
+ROUTE_TITLE = "ROUTE"
+ROUTE_NOTE = "ALTITUDES AND SPEEDS ARE NOT IN A ROUTE"
+# A route string pasted on fix-gateway fpl_exchange's page (FPLRTE, RTE2):
+# a tablet's, so it is named as an EFB plan is. Review expands it as a typed
+# route is, and the same sheet offers the result.
+ROUTE_FROM_EFB_TITLE = "ROUTE FROM EFB"
+
+
+def _no_op():
+    pass
+
+
+class _PickedIndex:
+    """A WaypointIndex whose lookup of an ident the pilot has already
+    disambiguated (RTE1b) returns only the place they picked, so a route
+    string expands again with the DUPLICATE FOUND answers in it."""
+
+    def __init__(self, index, picks):
+        self._index = index
+        self._picks = picks
+
+    def lookup(self, ident, *args, **kwargs):
+        pick = self._picks.get(str(ident or "").upper())
+        return [pick] if pick is not None else self._index.lookup(ident, *args, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self._index, name)
+
 # Same orange abstract.py uses for an encoder-selected gauge.
 _ENC_FOCUS_COLOR = "#ffa500"
 
@@ -238,6 +290,14 @@ class FlightPlan(QWidget):
     # An OBS command's refusal text, re-emitted onto the GUI thread: the
     # FPLCMDACK callback runs on the gateway client's thread.
     _obs_refused = pyqtSignal(str)
+    # Hold at present position (HOLDFIX2): the ACT for the hold slot, sent
+    # from the GUI thread once the engine has loaded the route (the engine's
+    # answer arrives on the gateway client's thread), and its refusal text.
+    _send_hold_act = pyqtSignal(int)
+    _hold_act_refused = pyqtSignal(str)
+    # Activate Leg, Activate (to entry) and the far-fix Yes (G97, AER-6536):
+    # the engine's refusal of that ACT, re-emitted onto the GUI thread.
+    _act_refused = pyqtSignal(str)
 
     def __init__(self, parent=None, font_family="DejaVu Sans Condensed",
                  font_percent=None):
@@ -307,6 +367,26 @@ class FlightPlan(QWidget):
         # Activate Leg from a far from-fix (FPACT1, AER-5801): the pending
         # {"slot", "from_id", "dist_nm"} the pilot is asked about before ACT.
         self._act_confirm = None
+        # A plan offered for the pilot to accept or reject (EFB4b, AER-6706),
+        # whatever its source: a dict -- "key" (what identifies this offer),
+        # "plan" (the model.FlightPlan Accept commits), "title", "note",
+        # "staged" (True when it came from a staging block on the bus),
+        # "route_text" (a route string from the bus not yet expanded, RTE2,
+        # whose "plan" is None until Review expands it),
+        # "valid" (a callable: is it still exactly what the pilot reviewed?)
+        # and "answer" (a callable taking accepted, run after Accept's commit
+        # or on Reject) -- or None. _offer_open is True while the sheet is up.
+        self._offer = None
+        self._offer_open = False
+        # Route-string entry (RTE1b, AER-6785): the route being expanded --
+        # "text" as entered, "runways" (airport -> runway, for a SID or STAR
+        # that needs one), "picks" (ident -> the place chosen where it names
+        # two), "ident" (the one the DUPLICATE FOUND chooser is answering)
+        # and "bus_seq" (the FPLRTESEQ of a route from the bus, RTE2, or None
+        # for one typed here) -- or None. _route_runway is the RunwayNeededError the runway
+        # chooser is answering, or None.
+        self._route = None
+        self._route_runway = None
 
         # Airway insertion (PA6, AER-1605): row menu -> pick an airway through
         # the selected fix -> pick an exit fix -> AirwayGraph.expand() inserts
@@ -357,6 +437,10 @@ class FlightPlan(QWidget):
         # Hold at a fix (HOLDFIX1, AER-6210): the clearance being entered,
         # or None. See _open_hold_editor for the fields.
         self._hold_edit = None
+        # Hold at present position (HOLDFIX2, AER-6322): the hold slot to
+        # ACT once the engine loads the commit that carries it, or None.
+        # See _take_pending_hold_act.
+        self._pending_hold_act = None
 
         self._waypoint_index = None
         self._waypoint_index_key = None
@@ -439,6 +523,9 @@ class FlightPlan(QWidget):
         self._draft_open = False
         self._pending_seq = None
         self._seen_seq = None
+        # (FPLSEQ, plan) of this page's last commit: the plan as committed,
+        # with the fields the bus does not carry (_with_off_bus_fields).
+        self._committed = None
         # FixBridge.route_key() at the last plan sync: the bridge notifies
         # on every engine output write, and only a change of this is a
         # reason to read the route again (_on_bridge_change). _synced_route
@@ -454,12 +541,16 @@ class FlightPlan(QWidget):
         self._commit_timer.timeout.connect(self._on_commit_timeout)
         self._arm_commit_timer.connect(self._start_commit_timer)
         self._obs_refused.connect(self._show_obs_refusal)
+        self._send_hold_act.connect(self._act_hold_slot)
+        self._hold_act_refused.connect(self._show_hold_act_refusal)
+        self._act_refused.connect(self._show_act_refusal)
 
         self._bridge = fp_fixbridge.FixBridge(fix)
         if self._bridge.available:
             self._sync_plan_from_bridge()
             self._sync_engine_from_bridge()
             self._bridge.add_listener(self._on_bridge_change, keyed=True)
+            self._sync_staged_from_bridge()
             msg_item = self._bridge._get("FPLMSG")
             msg_item.valueWrite[msg_item.dtype].connect(self._on_fplmsg)
         self._connect_hmi()
@@ -522,6 +613,19 @@ class FlightPlan(QWidget):
             self._close_entry()
             self._page = "fpl"
             self.update()
+        elif page == "entry":
+            # The footer's ADD over a clean FPL page (TESS7: the Tessera
+            # head's ADD WPT key).
+            self._show_fpl_base()
+            self._footer_add()
+            self.update()
+        elif page == "menu":
+            # Opens, never toggles: a second press of the head's MENU key
+            # must not close what the first opened (TESS7).
+            self._show_fpl_base()
+            self._menu_open = True
+            self._confirm = None
+            self.update()
         elif page == "dto":
             self._open_dto_page()
         elif page == "catalog":
@@ -530,6 +634,25 @@ class FlightPlan(QWidget):
             self._open_proc_page()
         elif page == "charts":
             self._open_charts_page()
+        else:
+            return
+        self._take_knob()
+
+    def _take_knob(self):
+        """Take the screen's knob, as a touch on this instrument would, so a
+        turn after the verb works the page it opened (TESS7: a Tessera
+        launcher key shows this screen and opens a page; without this the
+        first turns walk the screen's instrument highlight)."""
+        if kiosk.locked() or not self.isVisible():
+            return
+        # self.parent is the config parent, not the Qt one.
+        w = self.parentWidget()
+        while w is not None:
+            ctl = getattr(w, "encoder_controller", None)
+            if ctl is not None:
+                ctl.touch_focus(self)
+                return
+            w = w.parentWidget()
 
     def _show_fpl_base(self):
         """Close every menu, overlay and entry surface and show the FPL
@@ -596,6 +719,14 @@ class FlightPlan(QWidget):
             self._bridge.command("DTO")
             self._page = "fpl"
             self.update()
+        elif matches:
+            # An ident that names two places is shown, never guessed (FPA5):
+            # the DTO page opens on its chooser, and the pick goes direct.
+            self._open_dto_page()
+            self._entry_field = ident.strip().upper()
+            self._entry_message = "DUPLICATE FOUND"
+            self._entry_dupe_choices = matches
+            self._reveal()
 
     # -- bridge sync -------------------------------------------------------
     def _sync_plan_from_bridge(self, answered=False):
@@ -622,8 +753,8 @@ class FlightPlan(QWidget):
             return
         self._synced_route = route
         self._route_checked_at = self._clock()
-        plan = fp_fixbridge.route_to_plan(route)
         seq = int(self._bridge._get("FPLSEQ").value)
+        plan = self._with_off_bus_fields(fp_fixbridge.route_to_plan(route), seq)
         first_look, self._seen_seq = self._seen_seq is None, seq
         loaded = self._loaded_seq()
         if loaded is None or loaded == seq:
@@ -631,6 +762,7 @@ class FlightPlan(QWidget):
             self._flown_plan = copy.deepcopy(plan)
             self._refusal = self._draft = self._pending_seq = None
             self._draft_open = False
+            self._take_pending_hold_act(seq)
             return
         if self._refusal is not None and self._refusal[0] == seq:
             return
@@ -644,8 +776,35 @@ class FlightPlan(QWidget):
         # and FPLMSG on the bus is the engine's answer to it.
         self._refuse(seq, plan, self._bridge._get("FPLMSG").value)
 
+    def _with_off_bus_fields(self, plan, seq):
+        """*plan*, read off the bus at *seq*, with the fields the bus does
+        not carry put back from this page's commit of it (FPA2, AER-6419):
+        each waypoint's name, alt_ft, comment and extra, each segment's
+        cycle and extra (the bus has one FPLDBCYC for the plan), and the
+        plan's comment, created, modified, source and extra. Without them
+        Store rewrote a stored route bare. Only when *seq* is that commit
+        and its fixes and segments are still the ones on the bus; a route
+        another writer committed (the map, a second display) is the bus's
+        alone. Every field the bus carries stays as read."""
+        if self._committed is None or self._committed[0] != seq:
+            return plan
+        mine = self._committed[1]
+        if ([(s.kind, s.ident, [w.id for w in s.legs]) for s in plan.segments]
+                != [(s.kind, s.ident, [w.id for w in s.legs]) for s in mine.segments]):
+            return plan
+        for seg, own in zip(plan.segments, mine.segments):
+            seg.cycle = own.cycle
+            seg.extra = dict(own.extra)
+            for wp, w in zip(seg.legs, own.legs):
+                wp.name, wp.alt_ft, wp.comment = w.name, w.alt_ft, w.comment
+                wp.extra = dict(w.extra)
+        plan.comment, plan.created, plan.modified = mine.comment, mine.created, mine.modified
+        plan.source, plan.extra = mine.source, dict(mine.extra)
+        return plan
+
     def _refuse(self, seq, plan, reason):
         self._pending_seq = None
+        self._pending_hold_act = None
         # G61a: the engine's code in plain words, naming the waypoint.
         self._refusal = (seq, fp_refusal.plain_reason(reason, plan) or "NO ENGINE ANSWER")
         self._draft = plan
@@ -666,12 +825,27 @@ class FlightPlan(QWidget):
 
     def _on_fplmsg(self, *_args):
         # The engine's answer to a commit it refused. Only a commit still
-        # waiting for an answer takes it: FPLMSG also answers commands.
-        if self._pending_seq is None:
-            return
-        self._sync_plan_from_bridge(answered=True)
-        self._sync_engine_from_bridge()
-        self.update()
+        # waiting for an answer takes it: FPLMSG also answers commands. An
+        # accepted commit's active-leg notice is toasted either way.
+        pending = self._pending_seq is not None
+        if pending:
+            self._sync_plan_from_bridge(answered=True)
+            self._sync_engine_from_bridge()
+        if self._show_active_leg_notice() or pending:
+            self.update()
+
+    def _show_active_leg_notice(self):
+        """An accepted commit that dropped the active leg says why on
+        ``FPLMSG``, after ``FPLLDSEQ`` (fix-gateway HOLDFIX0): toast it in
+        plain words (G97, AER-6536). Only once the route on the bus is the
+        one loaded, so a refusal is never read as a notice. True if shown."""
+        msg = str(self._bridge._get("FPLMSG").value or "").strip()
+        if msg not in fp_refusal.ACTIVE_LEG_NOTICES:
+            return False
+        if self._loaded_seq() != int(self._bridge._get("FPLSEQ").value):
+            return False
+        self._message = fp_refusal.plain_reason(msg)
+        return True
 
     @pyqtSlot()
     def _start_commit_timer(self):
@@ -731,6 +905,8 @@ class FlightPlan(QWidget):
                 and self._bridge.route_key() != self._synced_route_key)
                 or self._route_drifted()):
             self._sync_plan_from_bridge()
+        if key is None or key in fp_fixbridge.STAGING_WATCH_KEYS:
+            self._sync_staged_from_bridge()
         self._sync_engine_from_bridge()
         self.update()
 
@@ -751,9 +927,238 @@ class FlightPlan(QWidget):
     def _commit(self):
         if self._bridge.available:
             self._bridge.publish(self._plan)
+            self._committed = (int(self._bridge._get("FPLSEQ").value),
+                               copy.deepcopy(self._plan))
             self._sync_plan_from_bridge()
             self._sync_engine_from_bridge()
         self.update()
+
+    # -- a plan offered for acceptance (EFB4b) ------------------------------
+    def _sync_staged_from_bridge(self):
+        """Offer a plan staged on the bus, or withdraw a staged offer once it
+        is answered (here or on another display) or replaced by a newer one.
+        A staged plan never replaces the route by itself: it is only
+        offered, and only Accept commits it. An offer the pilot made on this
+        page (not staged) is never displaced: a staged plan waits behind it
+        and is offered once it is answered."""
+        current = self._offer
+        if current is not None and not current["staged"]:
+            return
+        for block in self._bridge.staging:
+            seq = self._bridge.staged_seq(block)
+            if seq is None:
+                continue
+            if current is not None and current["key"] == (block.prefix, seq):
+                return
+            offer = self._staged_offer(block)
+            if offer is not None:
+                self._set_offer(offer)
+                return
+        staged = self._bridge.staged_route()
+        if staged is not None:
+            if current is not None and current["key"] == (fp_fixbridge.FPLRTE.text, staged[0]):
+                return
+            self._set_offer(self._staged_route_offer(*staged))
+            return
+        if current is not None and current["staged"]:
+            self._set_offer(None)
+
+    def _staged_offer(self, block):
+        staged = self._bridge.read_staged(block)
+        if staged is None or not staged.points:
+            return None
+        prompt = STAGING_PROMPTS.get(block.prefix, STAGING_PROMPT_DEFAULT)
+        try:
+            plan = fp_fixbridge.staged_to_plan(staged, prompt["source"])
+        except fp_model.FlightPlanError:
+            logger.warning("flight_plan: staged plan %s %d not offered", block.prefix,
+                           staged.seq, exc_info=True)
+            return None
+        bridge = self._bridge
+        return {"key": (block.prefix, staged.seq), "plan": plan, "staged": True,
+                "title": f"{prompt['title']}: {plan.name or plan.default_name()}",
+                "note": prompt["note"],
+                "valid": lambda: bridge.read_staged(block) == staged,
+                "answer": lambda accepted: bridge.answer_staged(block, staged.seq)}
+
+    def _staged_route_offer(self, seq, text):
+        """A route string on the bus (RTE2), offered before it is expanded:
+        "plan" is None and "route_text" is the text, so the banner shows the
+        text and Review runs the route entry's expansion (_route_review).
+        Expanding it here would load the packs, and could ask for a runway,
+        on a page the pilot has not opened."""
+        bridge = self._bridge
+        return {"key": (fp_fixbridge.FPLRTE.text, seq), "plan": None, "route_text": text,
+                "staged": True, "title": ROUTE_FROM_EFB_TITLE, "note": ROUTE_NOTE,
+                "valid": lambda: bridge.staged_route() == (seq, text),
+                "answer": lambda accepted: bridge.answer_staged_route(seq)}
+
+    def _set_offer(self, offer):
+        # A newer offer replaces the one under review: the sheet closes, so
+        # the pilot never accepts a list that changed under their finger.
+        self._offer = offer
+        self._offer_open = False
+        self._menu_scroll.pop("offer", None)
+
+    def _open_offer(self):
+        offer = self._offer
+        if offer is None:
+            return
+        if offer["plan"] is None:
+            self._route_review(offer)
+            return
+        self._offer_open = True
+        self.update()
+
+    def _close_offer(self):
+        """Later: the sheet closes and the plan stays offered."""
+        self._offer_open = False
+        self.update()
+
+    def _offer_accept(self):
+        """Accept: the offered plan becomes the route, committed as any edit
+        is (publish, then the engine's answer), then the offer is answered."""
+        offer = self._offer
+        if offer is None:
+            return
+        if not offer["valid"]():
+            self._set_offer(None)
+            self._sync_staged_from_bridge()
+            self._message = "PLAN CHANGED - REVIEW AGAIN" if self._offer else ""
+            self.update()
+            return
+        self._set_offer(None)
+        self._plan = copy.deepcopy(offer["plan"])
+        self._plan_dirty = False
+        self._list_scroll = 0.0
+        self._commit()
+        offer["answer"](True)
+        self._sync_staged_from_bridge()
+        self.update()
+
+    def _offer_reject(self):
+        """Reject: the offer is answered and dropped; the route is untouched."""
+        offer = self._offer
+        if offer is None:
+            return
+        self._set_offer(None)
+        offer["answer"](False)
+        self._sync_staged_from_bridge()
+        self.update()
+
+    # -- a route typed or pasted (RTE1b) ------------------------------------
+    def _menu_route(self, text="", message="", bus_seq=None):
+        """Menu Route: enter an ATC route string. It is expanded from the
+        page's own navdata and offered on the Accept/Reject sheet; it never
+        becomes the route by itself. *bus_seq* is the FPLRTESEQ of a route
+        from the bus being fixed here (RTE2): the plan offered answers it."""
+        if kiosk.locked():
+            return
+        self._menu_open = False
+        self._modal_open("ENTER ROUTE", text, False, ROUTE_MAX_LEN,
+                         lambda value: self._route_entered(value, bus_seq),
+                         rows=KEYPAD_ROUTE_ROWS, message=message)
+
+    def _route_entered(self, text, bus_seq=None):
+        if not text.strip():
+            self._route = None
+            self.update()
+            return
+        self._route = {"text": text, "runways": {}, "picks": {}, "ident": None,
+                       "bus_seq": bus_seq}
+        self._route_expand()
+
+    def _route_review(self, offer):
+        """Review on a route string from the bus (RTE2): expanded exactly as
+        a typed one, runway and DUPLICATE FOUND choosers included, and a
+        refusal reopens the entry with the text. Backing out of any of them
+        leaves it offered, as Later does."""
+        if kiosk.locked():
+            return
+        self._route_entered(offer["route_text"], offer["key"][1])
+
+    def _route_expand(self):
+        """Expand the route as entered, with every runway and place the
+        pilot has chosen so far. A SID or STAR that needs a runway asks for
+        it; an ident that names two places opens DUPLICATE FOUND; any other
+        refusal reopens the entry with the reason, so the pilot fixes the
+        string rather than typing it again."""
+        r = self._route
+        var = self._bridge.magvar_or_none() if self._bridge.available else None
+        try:
+            hold_speed = float(self.hold_speed_kt)
+        except (TypeError, ValueError):
+            hold_speed = fp_proc.HOLD_SPEED_KT
+        if not math.isfinite(hold_speed) or hold_speed <= 0:
+            hold_speed = fp_proc.HOLD_SPEED_KT
+        try:
+            plan = fp_route_string.expand(
+                r["text"], _PickedIndex(self._ensure_waypoint_index(), r["picks"]),
+                self._ensure_airway_graph(), self._ensure_procedure_index(),
+                runways=r["runways"], magvar=0.0 if var is None else var,
+                hold_speed_kt=hold_speed, resolve_navaid=self._resolve_navaid)
+        except fp_route_string.RunwayNeededError as e:
+            self._route_runway = e
+            self.update()
+            return
+        except fp_route_string.RouteStringError as e:
+            # A pick that did not settle an ident (one that is also an
+            # airway) is not asked again: the refusal says why.
+            open_ = [k for k in e.ambiguous if k not in r["picks"]]
+            if open_:
+                r["ident"] = open_[0]
+                self._entry_message = "DUPLICATE FOUND"
+                self._entry_dupe_choices = list(e.ambiguous[open_[0]])
+                self._entry_nav_index = None
+                self.update()
+                return
+            self._route = None
+            self._menu_route(r["text"], str(e), r["bus_seq"])
+            return
+        self._route = None
+        seq = r["bus_seq"]
+        if seq is None:
+            self._set_offer({"key": ("route", r["text"]), "plan": plan, "staged": False,
+                             "title": f"{ROUTE_TITLE}: {plan.name}", "note": ROUTE_NOTE,
+                             "valid": lambda: True, "answer": lambda accepted: None})
+        else:
+            # Still the bus's offer: answered on the bus, and withdrawn when
+            # another display answers it or a newer route replaces it.
+            bridge = self._bridge
+            self._set_offer({"key": (fp_fixbridge.FPLRTE.text, seq), "plan": plan,
+                             "staged": True, "title": f"{ROUTE_FROM_EFB_TITLE}: {plan.name}",
+                             "note": ROUTE_NOTE,
+                             "valid": lambda: (bridge.staged_route() or (None,))[0] == seq,
+                             "answer": lambda accepted: bridge.answer_staged_route(seq)})
+        # The pilot just asked for it: the sheet opens on it.
+        self._open_offer()
+
+    def _route_choose_runway(self, runway):
+        e = self._route_runway
+        self._route_runway = None
+        if e is None or self._route is None:
+            self.update()
+            return
+        self._route["runways"][e.airport] = runway
+        self._route_expand()
+
+    def _route_cancel_runway(self):
+        """Back out of the runway chooser: to the entry, the text kept."""
+        r = self._route
+        self._route_runway = None
+        self._route = None
+        self._menu_route(r["text"] if r else "", bus_seq=r["bus_seq"] if r else None)
+
+    def _route_choose_place(self, wp):
+        r = self._route
+        r["picks"][r["ident"]] = wp
+        r["ident"] = None
+        self._route_expand()
+
+    def _route_cancel_place(self):
+        r = self._route
+        self._route = None
+        self._menu_route(r["text"], "TWO PLACES NAMED: " + r["ident"], r["bus_seq"])
 
     def _engine_value(self, key, default=None):
         if self._engine_stale:
@@ -959,12 +1364,7 @@ class FlightPlan(QWidget):
         idx = self._ensure_waypoint_index()
         types = TYPE_FILTERS.get(self._entry_type_filter)
         if self._entry_tab == "Recent":
-            out = []
-            for ident in idx.recent.list():
-                matches = idx.lookup(ident)
-                if matches and (not types or matches[0].type in types):
-                    out.append(matches[0])
-            return out
+            return idx.recent_waypoints(types)
         if self._entry_tab == "Nearest":
             ref_lat, ref_lon = self._entry_ref()
             return [r[0] for r in idx.nearest(ref_lat, ref_lon, types=types)]
@@ -1030,10 +1430,16 @@ class FlightPlan(QWidget):
 
     def _choose_duplicate(self, wp):
         self._entry_dupe_choices = None
+        if self._route is not None and self._route["ident"]:
+            self._route_choose_place(wp)
+            return
         self._select_waypoint(wp)
 
     def _cancel_dupe_chooser(self):
         self._entry_dupe_choices = None
+        if self._route is not None and self._route["ident"]:
+            self._route_cancel_place()
+            return
         self.update()
 
     def _select_entry_tab(self, tab):
@@ -1061,12 +1467,12 @@ class FlightPlan(QWidget):
         new_wp = fp_model.Waypoint(id=wp.id, type=wp.type, lat=wp.lat, lon=wp.lon,
                                     name=getattr(wp, "name", "") or "")
         if kind == "proc_airport":
-            self._ensure_waypoint_index().recent.push(wp.id)
+            self._ensure_waypoint_index().recent.push(wp.id, wp)
             self._close_entry()
             self._proc_set_airport(wp.id)
             return
         if kind == "charts_airport":
-            self._ensure_waypoint_index().recent.push(wp.id)
+            self._ensure_waypoint_index().recent.push(wp.id, wp)
             self._close_entry()
             self._charts_set_airport(wp.id)
             return
@@ -1088,7 +1494,7 @@ class FlightPlan(QWidget):
             self._entry_message = str(e)
             self.update()
             return
-        self._ensure_waypoint_index().recent.push(wp.id)
+        self._ensure_waypoint_index().recent.push(wp.id, wp)
         self._plan_dirty = True
         self._commit()
         self._close_entry()
@@ -1139,13 +1545,27 @@ class FlightPlan(QWidget):
                 self._act_confirm = {"slot": slot, "from_id": frm.id, "dist_nm": dist}
                 self.update()
                 return
-        self._bridge.command("ACT", slot)
+        self._send_act(slot)
 
     def _act_confirm_yes(self):
         c = self._act_confirm
         self._act_confirm = None
         if c is not None and self._bridge.available:
-            self._bridge.command("ACT", c["slot"])
+            self._send_act(c["slot"])
+        self.update()
+
+    def _send_act(self, slot):
+        """``ACT slot``; a refusal shows the engine's reason in plain words,
+        as the PPOS hold's ACT does (G97, AER-6536)."""
+        self._bridge.command("ACT", slot, on_ack=self._on_act_ack)
+
+    def _on_act_ack(self, _seq, ok, msg):
+        if not ok:
+            self._act_refused.emit(str(msg or ""))
+
+    @pyqtSlot(str)
+    def _show_act_refusal(self, msg):
+        self._message = fp_refusal.plain_reason(msg) or "LEG NOT ACTIVATED"
         self.update()
 
     def _act_confirm_no(self):
@@ -1224,7 +1644,7 @@ class FlightPlan(QWidget):
 
     def _open_airway_picker(self, i, wp):
         graph = self._ensure_airway_graph()
-        idents = graph.airways_through_fix(wp.id)
+        idents = graph.airways_through_fix(wp.id, at=(wp.lat, wp.lon))
         if not idents:
             self._message = f"NO AIRWAYS AT {wp.id}"
             self.update()
@@ -1253,7 +1673,9 @@ class FlightPlan(QWidget):
         picker = self._airway_picker
         graph = self._ensure_airway_graph()
         try:
-            expansion = graph.expand(picker["ident"], picker["entry_wp"].id, exit_fix_id)
+            entry = picker["entry_wp"]
+            expansion = graph.expand(picker["ident"], entry.id, exit_fix_id,
+                                     entry_at=(entry.lat, entry.lon))
         except fp_airways.AirwayError as e:
             picker["message"] = str(e)
             self.update()
@@ -1353,7 +1775,8 @@ class FlightPlan(QWidget):
     @staticmethod
     def _mea_text(wp):
         alt = (wp.alt or "").strip()
-        return alt.lstrip("+") if alt.startswith("+") else alt
+        above = fp_vocab.ALT_AT_OR_ABOVE
+        return alt.lstrip(above) if alt.startswith(above) else alt
 
     def _segment_mea(self, k):
         """Highest leg minimum inside the segment -- the altitude that keeps
@@ -1590,7 +2013,14 @@ class FlightPlan(QWidget):
         (a compass point), ``ref`` (``radial`` or ``inbound``, what
         ``course`` is), ``typed`` (the pilot entered the course; until then
         a new direction moves it), ``turn``, ``leg`` and ``unit``
-        (``MIN``/``NM``), and ``message`` (why Insert refused)."""
+        (``MIN``/``NM``), and ``message`` (why Insert refused).
+
+        As published (HOLDFIX3, AER-6328): ``published`` lists the NASR
+        holds at the fix (``fp_hold.published_holds``), ``choosing`` is
+        True while the pilot picks one of several, ``page`` is the chooser
+        page, ``applied`` is the hold the fields were filled from (None
+        once the pilot changes one), and ``std_time`` says the leg is the
+        AIM standard time because NASR publishes none."""
         if not fp_hold.can_hold_at(self._plan, i):
             self._message = "NO HOLD HERE"
             self.update()
@@ -1604,12 +2034,58 @@ class FlightPlan(QWidget):
             direction = fp_hold.nearest_direction(crs + 180.0)
             ref, course = "inbound", crs
         self._hold_edit = {
-            "index": i, "fix": self._plan.waypoints[i].id, "direction": direction,
+            "index": i, "ppos": False, "fix": self._plan.waypoints[i].id,
+            "direction": direction,
             "ref": ref, "course": course, "typed": False, "turn": fp_hold.DEFAULT_TURN,
             "leg": fp_hold.default_leg_minutes(self._aircraft_altitude()), "unit": "MIN",
             "message": "",
+            "published": fp_hold.published_holds(self.navaid_db_path,
+                                                 self._plan.waypoints[i]),
+            "choosing": False, "page": 0, "applied": None, "std_time": False,
         }
         self.update()
+
+    def _hold_published(self):
+        """PUBLISHED: fill the fields from the fix's one published hold, or
+        list them when there are several."""
+        e = self._hold_edit
+        if len(e["published"]) == 1:
+            self._hold_apply_published(e["published"][0])
+        elif e["published"]:
+            e["choosing"], e["page"] = True, 0
+            self.update()
+
+    def _hold_apply_published(self, ph):
+        """The clearance as NASR publishes it: side, inbound course, turns,
+        and the leg in miles, or for a timed hold the AIM standard time for
+        the present altitude, marked STD TIME."""
+        e = self._hold_edit
+        e.update(direction=ph.direction, ref="inbound", course=ph.inbound, typed=True,
+                 turn=ph.turn, choosing=False, applied=ph, message="")
+        if ph.leg_nm is not None:
+            e.update(leg=ph.leg_nm, unit="NM", std_time=False)
+        else:
+            e.update(leg=fp_hold.default_leg_minutes(self._aircraft_altitude()),
+                     unit="MIN", std_time=True)
+        self.update()
+
+    def _hold_close_chooser(self):
+        self._hold_edit["choosing"] = False
+        self.update()
+
+    def _hold_chooser_more(self):
+        e = self._hold_edit
+        e["page"] = (e["page"] + 1) % self._hold_chooser_pages()
+        self.update()
+
+    def _hold_chooser_pages(self):
+        per = self._HOLD_CHOOSER_ROWS
+        return max(1, -(-len(self._hold_edit["published"]) // per))
+
+    def _hold_changed(self):
+        """A field the pilot changed: the hold is no longer the published
+        one it was filled from."""
+        self._hold_edit["applied"] = None
 
     def _close_hold_editor(self):
         self._hold_edit = None
@@ -1618,6 +2094,7 @@ class FlightPlan(QWidget):
 
     def _hold_set_direction(self, direction):
         e = self._hold_edit
+        self._hold_changed()
         e["direction"] = direction
         if not e["typed"]:
             radial = fp_hold.DIRECTION_BEARING[direction]
@@ -1652,10 +2129,13 @@ class FlightPlan(QWidget):
         else:
             e["course"] = fp_hold.norm_course(course)
             e["typed"] = True
+            self._hold_changed()
             e["message"] = ""
         self.update()
 
     def _hold_set_turn(self, turn):
+        if turn != self._hold_edit["turn"]:
+            self._hold_changed()
         self._hold_edit["turn"] = turn
         self.update()
 
@@ -1676,6 +2156,8 @@ class FlightPlan(QWidget):
         else:
             e["leg"] = leg
             e["message"] = ""
+            e["std_time"] = False       # the pilot's time, not the standard
+            self._hold_changed()
         self.update()
 
     def _hold_toggle_unit(self):
@@ -1700,8 +2182,14 @@ class FlightPlan(QWidget):
             else:
                 inbound = fp_hold.inbound_course(e["direction"], inbound=e["course"])
             dst = fp_hold.leg_nm(e["leg"], e["unit"], self._hold_speed())
-            wp = fp_hold.hold_waypoint(self._plan.waypoints[e["index"]], inbound,
-                                       e["turn"], dst)
+            if e["ppos"]:
+                pos = self._valid_aircraft_position()
+                if pos is None:
+                    return None, NO_GPS_POSITION
+                at = fp_hold.present_position_waypoint(*pos)
+            else:
+                at = self._plan.waypoints[e["index"]]
+            wp = fp_hold.hold_waypoint(at, inbound, e["turn"], dst)
         except (fp_hold.HoldError, IndexError) as ex:
             return None, str(ex)
         return wp, None
@@ -1717,6 +2205,9 @@ class FlightPlan(QWidget):
             e["message"] = error
             self.update()
             return
+        if e["ppos"]:
+            self._hold_insert_ppos(wp)
+            return
         try:
             self._plan.insert_hold(e["index"], wp)
         except fp_model.FlightPlanError as ex:
@@ -1727,6 +2218,121 @@ class FlightPlan(QWidget):
         self._message = f"HOLD AT {wp.id}"
         self._plan_dirty = True
         self._commit()
+
+    # -- FPL page: hold at present position (HOLDFIX2, AER-6322) ----------------
+    def _menu_hold_ppos(self):
+        self._menu_open = False
+        self._open_ppos_hold_editor()
+
+    def _present_track(self):
+        """The ground track now, magnetic: ``TRACKM``, else ``TRACK`` with
+        ``MAGVAR``. None when neither is usable."""
+        for key in ("TRACKM", "TRACK"):
+            try:
+                item = fix.db.get_item(key)
+            except KeyError:
+                continue
+            if item.fail or item.old:
+                continue
+            try:
+                trk = float(item.value)
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(trk):
+                continue
+            if key == "TRACK":
+                var = self._bridge.magvar_or_none() if self._bridge.available else None
+                if var is None:
+                    return None
+                trk += var
+            return fp_hold.norm_course(trk)
+        return None
+
+    def _open_ppos_hold_editor(self):
+        """The hold editor for a hold at present position, prefilled to
+        hold on the present track: inbound on it, the pattern on the far
+        side, right turns and the AIM leg time. The fix is ``PPOS`` where
+        the aircraft is when Insert is pressed, so the hold starts with a
+        direct entry at once. No usable GPS position: refused with a
+        message. With no track, the pattern lies north on the 360 radial,
+        as for a fix with no leg into it. A draft on the page gives way to
+        the flown plan: the hold is built on the route being flown."""
+        if self._valid_aircraft_position() is None:
+            self._message = NO_GPS_POSITION
+            self.update()
+            return
+        if self._draft_open:
+            self._show_flown_plan()
+        trk = self._present_track()
+        if trk is None:
+            direction, ref, course = "N", "radial", fp_hold.DIRECTION_BEARING["N"]
+        else:
+            direction = fp_hold.nearest_direction(trk + 180.0)
+            ref, course = "inbound", trk
+        self._hold_edit = {
+            "index": None, "ppos": True, "fix": fp_hold.PPOS_IDENT, "direction": direction,
+            "ref": ref, "course": course, "typed": False, "turn": fp_hold.DEFAULT_TURN,
+            "leg": fp_hold.default_leg_minutes(self._aircraft_altitude()), "unit": "MIN",
+            "message": "",
+            # Present position has no published hold (AER-6328).
+            "published": [], "choosing": False, "page": 0, "applied": None,
+            "std_time": False,
+        }
+        self.update()
+
+    def _hold_insert_ppos(self, wp):
+        """Put the ``PPOS`` fix and its hold slot *wp* in front of the
+        active leg's TO fix (:func:`fp_hold.ppos_insert_index`), commit, and
+        ACT the hold slot once the engine has loaded the route."""
+        e = self._hold_edit
+        at = fp_hold.present_position_waypoint(wp.lat, wp.lon)
+        active = self._active_index()
+        plan = copy.deepcopy(self._plan)
+        i = fp_hold.ppos_insert_index(plan, None if active is None else active + 1)
+        try:
+            plan.insert_before(i, at)
+            plan.insert_hold(i, wp)
+        except fp_model.FlightPlanError as ex:
+            e["message"] = str(ex)
+            self.update()
+            return
+        self._plan = plan
+        self._hold_edit = None
+        self._message = f"HOLD AT {at.id}"
+        self._plan_dirty = True
+        if self._bridge.available:
+            self._pending_hold_act = {"slot": i + 2, "fix": at,
+                                      "after_seq": self._bridge._get("FPLSEQ").value}
+        self._commit()
+
+    def _take_pending_hold_act(self, seq):
+        """The engine loaded route *seq*: ACT the PPOS hold slot if this is
+        the commit that carries it. A slot number means nothing on another
+        route, so it is sent only when the loaded plan has this PPOS fix
+        and its hold there. A refused commit (``_refuse``) or any other
+        route drops it; nothing is activated on a route the pilot did not
+        build. A route seen before the commit landed (*seq* still the one
+        before it) leaves it waiting."""
+        p = self._pending_hold_act
+        if p is None or seq == p["after_seq"]:
+            return
+        self._pending_hold_act = None
+        if fp_hold.is_ppos_pair(self._plan, p["slot"] - 2, p["fix"]):
+            self._send_hold_act.emit(p["slot"])
+
+    @pyqtSlot(int)
+    def _act_hold_slot(self, slot):
+        if self._bridge.available:
+            self._bridge.command("ACT", slot, on_ack=self._on_hold_act_ack)
+
+    def _on_hold_act_ack(self, _seq, ok, msg):
+        if not ok:
+            self._hold_act_refused.emit(str(msg or ""))
+
+    @pyqtSlot(str)
+    def _show_hold_act_refusal(self, msg):
+        self._message = fp_refusal.plain_reason(msg) or "HOLD NOT ACTIVATED"
+        self.update()
 
     # -- FPL page: footer / menu ---------------------------------------------
     def _footer_add(self):
@@ -2445,9 +3051,33 @@ class FlightPlan(QWidget):
         self.update()
 
     # -- generic modal text/numeric entry (Catalog Copy, user waypoints) -----
-    def _modal_open(self, title, value, numeric, max_len, on_enter):
+    def _modal_open(self, title, value, numeric, max_len, on_enter, rows=None, message=""):
+        """*rows* replaces the keypad's rows (a route needs a space key);
+        *message* is shown under the value until the next key."""
         self._modal = {"title": title, "value": value, "numeric": numeric,
-                        "max_len": max_len, "on_enter": on_enter}
+                        "max_len": max_len, "on_enter": on_enter, "rows": rows,
+                        "message": message}
+        self.update()
+
+    def _modal_spaces(self):
+        """Whether the open modal takes a space (a route string)."""
+        m = self._modal
+        return m is not None and m.get("rows") is not None and " " in "".join(m["rows"])
+
+    def _modal_paste(self, text):
+        """A paste into the open modal: upper case, line breaks as spaces,
+        cut to what it holds. Into a route, a paste is more tokens: it is
+        kept apart from what was already typed."""
+        m = self._modal
+        if m is None:
+            return
+        words = str(text or "").upper().split()
+        if self._modal_spaces():
+            value = " ".join(([m["value"].rstrip()] if m["value"].strip() else []) + words)
+        else:
+            value = m["value"] + "".join(words)
+        m["value"] = value[:m["max_len"]]
+        m["message"] = ""
         self.update()
 
     def _modal_key(self, ch):
@@ -2456,6 +3086,7 @@ class FlightPlan(QWidget):
             return
         if len(m["value"]) < m["max_len"]:
             m["value"] += ch
+        m["message"] = ""
         self.update()
 
     def _modal_backspace(self):
@@ -2463,6 +3094,7 @@ class FlightPlan(QWidget):
         if m is None:
             return
         m["value"] = m["value"][:-1]
+        m["message"] = ""
         self.update()
 
     def _modal_clear(self):
@@ -2470,6 +3102,7 @@ class FlightPlan(QWidget):
         if m is None:
             return
         m["value"] = ""
+        m["message"] = ""
         self.update()
 
     def _modal_enter(self):
@@ -2618,6 +3251,9 @@ class FlightPlan(QWidget):
             return False
         if self._modal is not None:
             return True
+        if self._entry_dupe_choices:
+            # The route's DUPLICATE FOUND (RTE1b) opens over the FPL page.
+            return True
         if self._page == "entry":
             return True
         if self._page == "dto" and self._dto_tab == "Waypoint":
@@ -2702,8 +3338,14 @@ class FlightPlan(QWidget):
             self._keyboard_nav(1)
         elif key == Qt.Key.Key_Tab:
             self._keyboard_tab()
+        elif event.matches(QKeySequence.StandardKey.Paste) and self._modal_spaces():
+            # A route pasted from an EFB or a clearance (RTE1b). Before the
+            # characters: Ctrl+V can carry the text "v".
+            self._modal_paste(QGuiApplication.clipboard().text())
         elif text and (text.isalnum() or text in ".-") and len(text) == 1:
             self._keyboard_char(text.upper())
+        elif text == " " and self._modal_spaces():
+            self._keyboard_char(" ")
         else:
             event.ignore()
             super().keyPressEvent(event)
@@ -2844,7 +3486,7 @@ class FlightPlan(QWidget):
                 self._dto_target is not None, self._seg_menu, self._seg_fixes,
                 self._seg_fix_menu, None if self._proc is None else self._proc["kind"],
                 self._proc_picker, self._act_confirm is not None,
-                self._hold_edit is not None,
+                self._hold_edit is not None, self._offer_open, self._route_runway is not None,
                 None if self._charts is None else (self._charts["airport"],
                                                    self._charts["plate"]))
 
@@ -2949,12 +3591,18 @@ class FlightPlan(QWidget):
         """Returns False when there is nothing left to back out of."""
         if self._modal is not None:
             self._modal_do_cancel()
+        elif self._hold_edit is not None and self._hold_edit["choosing"]:
+            self._hold_close_chooser()
         elif self._hold_edit is not None:
             self._close_hold_editor()
         elif self._entry_dupe_choices:
             self._cancel_dupe_chooser()
+        elif self._route_runway is not None:
+            self._route_cancel_runway()
         elif self._act_confirm is not None:
             self._act_confirm_no()
+        elif self._offer_open:
+            self._close_offer()
         elif self._row_menu_index is not None:
             self._close_row_menu()
         elif self._seg_menu is not None:
@@ -3409,9 +4057,11 @@ class FlightPlan(QWidget):
         banner_h = footer_h if bus and self._suspended_at_map() else 0
         # A refused commit (G61): its strip sits above that one.
         refusal_h = footer_h if bus and self._plan_refused() else 0
+        # A plan offered for acceptance (EFB4b): its strip sits above both.
+        offer_h = footer_h if bus and self._offer is not None else 0
 
         self._paint_header(p, w, header_h, bus)
-        self._paint_list(p, w, header_h, h - footer_h - banner_h - refusal_h,
+        self._paint_list(p, w, header_h, h - footer_h - banner_h - refusal_h - offer_h,
                          self._row_h_cap(), interactive)
         self._paint_footer(p, w, h - footer_h, footer_h, interactive)
         overlay_open = (self._row_menu_index is not None or self._seg_menu is not None
@@ -3419,7 +4069,10 @@ class FlightPlan(QWidget):
                         or self._wpt_info is not None or self._seg_fix_menu is not None
                         or self._airway_picker is not None
                         or self._act_confirm is not None
-                        or self._hold_edit is not None)
+                        or self._hold_edit is not None
+                        or (self._offer_open and self._offer is not None)
+                        or self._modal is not None or self._route_runway is not None
+                        or bool(self._entry_dupe_choices))
         if overlay_open:
             # The list under an overlay neither scrolls nor takes a press.
             self._list_view = None
@@ -3430,6 +4083,9 @@ class FlightPlan(QWidget):
         if refusal_h:
             self._paint_refusal_banner(p, w, h - footer_h - banner_h, refusal_h,
                                        interactive and not overlay_open)
+        if offer_h:
+            self._paint_offer_banner(p, w, h - footer_h - banner_h - refusal_h, offer_h,
+                                     interactive and not overlay_open)
 
         if self._row_menu_index is not None:
             self._paint_row_menu(p, w, h)
@@ -3457,11 +4113,20 @@ class FlightPlan(QWidget):
             self._paint_hold_editor(p, w, h)
             if self._modal is not None:
                 self._paint_modal(p, w, h)
+        elif self._offer_open and self._offer is not None:
+            self._paint_offer_sheet(p, w, h, interactive)
+        elif self._modal is not None:
+            # Route entry (RTE1b), opened from the menu.
+            self._paint_modal(p, w, h)
+        elif self._route_runway is not None:
+            self._paint_route_runway(p, w, h)
+        elif self._entry_dupe_choices:
+            self._paint_dupe_chooser(p, w, h)
 
         if self._message:
             # Above the soft keys and any alert strip, never on the header
             # (AER-6156): drawn over the bottom of the list while it is up.
-            self._paint_message_strip(p, w, h - footer_h - banner_h - refusal_h,
+            self._paint_message_strip(p, w, h - footer_h - banner_h - refusal_h - offer_h,
                                       footer_h, self._message)
 
     def _paint_message_strip(self, p, w, bottom, strip_h, text):
@@ -3504,16 +4169,22 @@ class FlightPlan(QWidget):
             leg = f"{e['leg']:g} MIN = {leg}"
         return f"INBOUND {fp_hold.course_text(wp.crs)}  {wp.turn} TURNS  {leg}", "#ffffff"
 
+    #: Published holds listed per chooser page (BGQ has ten in 2611).
+    _HOLD_CHOOSER_ROWS = 8
+    #: The STD TIME mark on a timed published hold's leg (Bill, AER-6328).
+    _HOLD_STD_TIME_COLOR = "#ffaa00"
+
     def _paint_hold_editor(self, p, w, h):
         """The hold clearance, in the order ATC gives it: the side of the
         fix (a compass rose around it), the radial or inbound course, the
         turns and the leg. Every field is a tap; the line above Insert says
-        what will be flown."""
+        what will be flown. When the fix has published holds, a PUBLISHED
+        row under the title fills the fields from one (AER-6328)."""
         self._paint_overlay_backdrop(p, w, h)
         e = self._hold_edit
         box_w = w * 0.9
         box_x = (w - box_w) / 2
-        rows = 9
+        rows = 10 if e["published"] else 9
         row_h = max(1.0, min(self._row_h_cap(), h * 0.84 / rows))
         box_h = row_h * rows
         box_y = (h - box_h) / 2
@@ -3543,8 +4214,35 @@ class FlightPlan(QWidget):
         y = box_y
         p.setPen(QPen(QColor("#ffffff")))
         p.drawText(QRectF(box_x, y, box_w, row_h), Qt.AlignmentFlag.AlignCenter,
-                   f"HOLD AT {e['fix']}")
+                   f"PUBLISHED HOLDS AT {e['fix']}" if e["choosing"] else f"HOLD AT {e['fix']}")
         y += row_h
+
+        if e["choosing"]:
+            per = self._HOLD_CHOOSER_ROWS
+            shown = e["published"][e["page"] * per:(e["page"] + 1) * per]
+            for ph in shown:
+                button(box_x, y, box_w, fp_hold.published_text(ph),
+                       (lambda ph=ph: self._hold_apply_published(ph)), color="#ffffff")
+                y += row_h
+            y = box_y + row_h * (rows - 1)
+            if self._hold_chooser_pages() > 1:
+                button(box_x, y, box_w / 2, "More", self._hold_chooser_more, color="#ffffff")
+                button(box_x + box_w / 2, y, box_w / 2, "Back", self._hold_close_chooser,
+                       color="#ff8080")
+            else:
+                button(box_x, y, box_w, "Back", self._hold_close_chooser, color="#ff8080")
+            return
+
+        if e["published"]:
+            if e["applied"] is not None:
+                text = f"PUBLISHED: {fp_hold.published_text(e['applied'])}"
+            elif len(e["published"]) > 1:
+                text = f"PUBLISHED ({len(e['published'])})"
+            else:
+                text = "PUBLISHED"
+            button(box_x, y, box_w, text, self._hold_published,
+                   selected=e["applied"] is not None)
+            y += row_h
 
         # The side of the fix: a 3 x 3 rose with the fix in the middle.
         label(y + row_h, "SIDE")
@@ -3575,7 +4273,14 @@ class FlightPlan(QWidget):
                    (lambda t=turn: self._hold_set_turn(t)), selected=turn == e["turn"])
         y += row_h
 
-        label(y, "LEG")
+        if e["std_time"]:
+            # NASR publishes no leg time: say the time is the standard one.
+            label(y - row_h * 0.22, "LEG")
+            p.setPen(QPen(QColor(self._HOLD_STD_TIME_COLOR)))
+            p.drawText(QRectF(box_x + 10, y + row_h * 0.22, label_w - 10, row_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "STD TIME")
+        else:
+            label(y, "LEG")
         button(box_x + label_w, y, half, f"{e['leg']:g}", self._hold_edit_leg)
         button(box_x + label_w + half, y, half, e["unit"], self._hold_toggle_unit,
                color="#ffffff")
@@ -3655,6 +4360,151 @@ class FlightPlan(QWidget):
         p.drawText(QRectF(*btn), Qt.AlignmentFlag.AlignCenter, label)
         if tappable:
             self._tap(*btn, action, "soft")
+
+    def _paint_offer_banner(self, p, w, bottom, banner_h, tappable):
+        """A plan offered for acceptance (EFB4b): name it above the soft keys,
+        with Review under a finger. Not an alert: nothing has changed until
+        the pilot accepts it."""
+        offer = self._offer
+        top = bottom - banner_h
+        p.setBrush(QBrush(QColor("#002830")))
+        p.setPen(QPen(QColor("#00ffff"), 2))
+        p.drawRect(QRectF(1, top, w - 2, banner_h - 1))
+        f = QFont(self.font_family)
+        f.setPixelSize(self._px(int(banner_h * 0.34), 9))
+        p.setFont(f)
+        text_w = w * 0.64 - 8
+        if offer["plan"] is None:
+            # A route string not yet expanded (RTE2): the text, cut to the line.
+            detail = QFontMetrics(f).elidedText(offer["route_text"], Qt.TextElideMode.ElideRight,
+                                                int(text_w))
+        else:
+            n = offer["plan"].count
+            detail = f"{n} WAYPOINT{'S' if n != 1 else ''}"
+        p.drawText(QRectF(8, top, text_w, banner_h),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                   | Qt.TextFlag.TextWordWrap,
+                   f"{offer['title']}\n{detail}")
+        btn = (w * 0.66, top + banner_h * 0.12, w * 0.34 - 6, banner_h * 0.76)
+        p.setBrush(QBrush(QColor("#00ffff")))
+        p.drawRect(QRectF(*btn))
+        p.setPen(QPen(QColor("#000000")))
+        p.drawText(QRectF(*btn), Qt.AlignmentFlag.AlignCenter, "Review")
+        if tappable:
+            self._tap(*btn, self._open_offer, "soft")
+
+    def _offer_scroll_by(self, delta):
+        self._menu_scroll_by("offer", delta)
+
+    def _paint_offer_sheet(self, p, w, h, interactive):
+        """The offered plan, read-only, before the pilot takes it: every
+        fix with its type, the leg distance into it and the total, the note
+        on what did not cross, and Accept / Reject / Later. A tap off the
+        sheet is Later: the soft keys under it must not take a press while
+        it is up, and the plan stays offered."""
+        offer = self._offer
+        plan = offer["plan"]
+        wps = plan.waypoints
+
+        row_h = self._row_h_cap()
+        box_x, box_w = w * 0.04, w * 0.92
+        box_top = h * 0.04
+        box_h = h * 0.92
+        # Both under the backdrop, so the encoder ring holds only the
+        # sheet's own buttons; a tap on a fix row does nothing.
+        self._tap(0, 0, w, h, self._close_offer)
+        self._tap(box_x, box_top, box_w, box_h, _no_op)
+        self._paint_overlay_backdrop(p, w, h)
+        title_h = row_h
+        note_h = row_h * 0.6
+        head_h = row_h * 0.5
+        foot_h = row_h
+        list_top = box_top + title_h + note_h + head_h
+        list_h = box_h - title_h - note_h - head_h - foot_h
+        n = len(wps)
+        fit = max(1, int(list_h // row_h))
+        scrollable = n > fit
+        visible = max(1, fit - 1) if scrollable else n
+        stored_n, offset = self._menu_scroll.get("offer", (n, 0))
+        offset = max(0, min(offset if stored_n == n else 0, n - visible))
+        self._menu_scroll["offer"] = (n, offset)
+
+        p.setPen(QPen(QColor("#00ffff")))
+        p.setBrush(QBrush(QColor("#202020")))
+        p.drawRect(QRectF(box_x, box_top, box_w, box_h))
+
+        f = QFont(self.font_family)
+        f.setPixelSize(self._px(int(row_h * 0.5), 9))
+        bold = QFont(f)
+        bold.setBold(True)
+        small = QFont(f)
+        small.setPixelSize(self._px(int(row_h * 0.36), 8))
+        p.setFont(bold)
+        p.setPen(QPen(QColor("#00ffff")))
+        p.drawText(QRectF(box_x + 12, box_top, box_w - 24, title_h),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, offer["title"])
+        p.setFont(small)
+        p.setPen(QPen(QColor("#ffaa00")))
+        p.drawText(QRectF(box_x + 12, box_top + title_h, box_w - 24, note_h),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, offer["note"])
+
+        col_x = [box_x + box_w * f_ for f_ in (0.58, 0.76)]
+        col_w = box_w * 0.18
+        hy = box_top + title_h + note_h
+        ir, icx, lx = self._row_icon_geometry(row_h)
+        p.setPen(QPen(QColor("#9a9a9a")))
+        p.drawText(QRectF(box_x + lx, hy, box_w * 0.3, head_h),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "FIX")
+        for x, label in zip(col_x, ("DIS", "CUM")):
+            p.drawText(QRectF(x, hy, col_w, head_h),
+                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, label)
+        p.setPen(QPen(QColor("#333333")))
+        p.drawLine(QPointF(box_x, hy + head_h - 1), QPointF(box_x + box_w, hy + head_h - 1))
+
+        y = list_top
+        for i in range(offset, offset + visible):
+            wp = wps[i]
+            dist = plan.leg(i - 1)[1] if i > 0 else None
+            p.setFont(f)
+            p.setPen(QPen(QColor("#ffffff")))
+            self._draw_type_icon(p, box_x + icx, y + row_h / 2, ir * 0.85, wp.type)
+            # An ident longer than a route slot holds loads cut short; the
+            # whole one is shown beside it.
+            label = f"{wp.id} ({wp.name})" if wp.name else wp.id
+            p.drawText(QRectF(box_x + lx, y, box_w * 0.58 - lx, row_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
+            texts = ("", "") if dist is None else (f"{dist:.0f}", f"{plan.cumulative(i):.0f}")
+            for x, text in zip(col_x, texts):
+                p.drawText(QRectF(x, y, col_w, row_h),
+                           Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, text)
+            y += row_h
+
+        if scrollable:
+            half = box_w / 2
+            can_up, can_down = offset > 0, offset + visible < n
+            for n_, (label, ok, d) in enumerate((("\u25b2", can_up, -visible),
+                                                 ("\u25bc", can_down, visible))):
+                rx = box_x + n_ * half
+                p.setPen(QPen(QColor("#00ffff" if ok else "#505050")))
+                p.drawText(QRectF(rx, y, half, row_h), Qt.AlignmentFlag.AlignCenter, label)
+                if ok:
+                    self._tap(rx, y, half, row_h, (lambda dd=d: self._offer_scroll_by(dd)))
+
+        fy = box_top + box_h - foot_h
+        p.setPen(QPen(QColor("#333333")))
+        p.drawLine(QPointF(box_x, fy), QPointF(box_x + box_w, fy))
+        p.setFont(f)
+        third = box_w / 3
+        for k, (label, color, action) in enumerate((
+                ("Accept", "#80ff80", self._offer_accept),
+                ("Reject", "#ff8080", self._offer_reject),
+                ("Later", "#ffffff", self._close_offer))):
+            rx = box_x + k * third
+            p.setPen(QPen(QColor(color)))
+            p.drawText(QRectF(rx, fy, third, foot_h), Qt.AlignmentFlag.AlignCenter, label)
+            # Read-only (a demo kiosk): the sheet can be closed, not answered.
+            if interactive or k == 2:
+                self._tap(rx, fy, third, foot_h, action)
 
     def _paint_header(self, p, w, header_h, interactive):
         f = QFont(self.font_family)
@@ -4385,9 +5235,11 @@ class FlightPlan(QWidget):
             return
         susp_label = self._suspend_label()
         items = [
+            ("Route", self._menu_route),
             ("Invert", self._menu_invert),
             ("Store", self._menu_store),
             ("Clear", self._menu_clear_request),
+            ("Hold at PPOS", self._menu_hold_ppos),
             (susp_label, self._menu_suspend_resume),
             (self._obs_label(), self._menu_obs),
             (f"CDI Scale ({self._cdi_scale_choice})", self._menu_cdi_scale),
@@ -5066,9 +5918,23 @@ class FlightPlan(QWidget):
         p.setPen(QPen(QColor("#ffffff")))
         p.drawText(QRectF(box_x, box_y + 2, box_w, box_h * 0.1),
                    Qt.AlignmentFlag.AlignCenter, m["title"])
+        value_rect = QRectF(box_x + 8, box_y + box_h * 0.1, box_w - 16, box_h * 0.12)
+        if m.get("rows") is not None:
+            # A route runs long: wrapped, in a font small enough to fit.
+            fv = QFont(f)
+            while fv.pixelSize() > 8 and QFontMetrics(fv).boundingRect(
+                    value_rect.toRect(), Qt.TextFlag.TextWordWrap,
+                    m["value"] or " ").height() > value_rect.height():
+                fv.setPixelSize(fv.pixelSize() - 1)
+            p.setFont(fv)
         p.setPen(QPen(QColor("#00ffff")))
-        p.drawText(QRectF(box_x, box_y + box_h * 0.1, box_w, box_h * 0.12),
-                   Qt.AlignmentFlag.AlignCenter, m["value"] or " ")
+        p.drawText(value_rect, Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
+                   m["value"] or " ")
+        p.setFont(f)
+        if m.get("message"):
+            p.setPen(QPen(QColor("#ff0000")))
+            p.drawText(QRectF(box_x + 8, box_y + box_h * 0.22, box_w - 16, box_h * 0.06),
+                       Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, m["message"])
 
         cancel_size = box_h * 0.08
         cancel_rect = (box_x, box_y + 2, cancel_size, cancel_size)
@@ -5076,9 +5942,11 @@ class FlightPlan(QWidget):
         p.drawText(QRectF(*cancel_rect), Qt.AlignmentFlag.AlignCenter, "X")
         self._tap(*cancel_rect, self._modal_do_cancel)
 
-        rows = KEYPAD_NUMERIC_ROWS if m["numeric"] else KEYPAD_ROWS
-        kp_top = box_y + box_h * 0.24
-        kp_h = box_h * 0.76
+        rows = m.get("rows") or (KEYPAD_NUMERIC_ROWS if m["numeric"] else KEYPAD_ROWS)
+        # A route's modal makes room for its refusal under the value.
+        kp_frac = 0.28 if m.get("rows") is not None else 0.24
+        kp_top = box_y + box_h * kp_frac
+        kp_h = box_h * (1 - kp_frac)
         n_rows = len(rows) + 1
         row_h = kp_h / n_rows
         fk = QFont(self.font_family)
@@ -5092,7 +5960,8 @@ class FlightPlan(QWidget):
                 p.setPen(QPen(QColor("#333333")))
                 p.drawRect(QRectF(x + 1, y + 1, seg - 2, row_h - 2))
                 p.setPen(QPen(QColor("#ffffff")))
-                p.drawText(QRectF(x, y, seg, row_h), Qt.AlignmentFlag.AlignCenter, ch)
+                p.drawText(QRectF(x, y, seg, row_h), Qt.AlignmentFlag.AlignCenter,
+                           "SPACE" if ch == " " else ch)
                 self._tap(x, y, seg, row_h, (lambda c=ch: self._modal_key(c)))
             y += row_h
         seg = box_w / len(KEYPAD_CTRL_ROW)
@@ -5230,9 +6099,20 @@ class FlightPlan(QWidget):
             p.drawText(QRectF(x, y, seg, row_h), Qt.AlignmentFlag.AlignCenter, label)
             self._tap(x, y, seg, row_h, callbacks[label], "key")
 
+    def _paint_route_runway(self, p, w, h):
+        """A SID or STAR in the route needs a runway (RTE1b): its choices,
+        and the route expands again with the one picked."""
+        self._paint_overlay_backdrop(p, w, h)
+        e = self._route_runway
+        items = [(rw, (lambda r=rw: self._route_choose_runway(r))) for rw in e.choices]
+        self._paint_menu_list(p, w, h, items, self._route_cancel_runway,
+                              scroll_key="route_runway",
+                              title=f"{e.airport} {e.procedure} RUNWAY")
+
     def _paint_dupe_chooser(self, p, w, h):
         self._paint_overlay_backdrop(p, w, h)
-        items = [(f"{wp.id} {wp.type} {wp.name or ''}".strip(),
+        items = [(" ".join(t for t in (wp.id, wp.type, getattr(wp, "region", ""),
+                                       wp.name or "") if t),
                   (lambda w_=wp: self._choose_duplicate(w_)))
                  for wp in self._entry_dupe_choices]
         self._paint_menu_list(p, w, h, items, self._cancel_dupe_chooser, scroll_key="dupe_chooser")

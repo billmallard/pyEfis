@@ -125,6 +125,26 @@ def merge_dict(dest,override):
         else:
             dest[k] = override[k]
 
+def save_screenshot(target, path):
+    """Grab *target* (the main window, or a screen) to *path* and return
+    whether the save worked.
+
+    AER-6639: on the Beelink (xcb), grab() renders each QOpenGLWidget
+    through Qt's own grab path, and after it the window composes that
+    widget black the next time anything over it repaints -- a touch on a
+    readout, a focus ring. The SVS AI only repaints when its data changes,
+    so on a static bus the attitude stayed black until restart. Asking
+    every GL widget to repaint right after the grab redraws it before it
+    can be composed black."""
+    pix = target.grab() if hasattr(target, "grab") else target.grabWindow(0)
+    ok = pix.save(path, "PNG")
+    find = getattr(target, "findChildren", None)
+    if find is not None:
+        from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+        for glw in find(QOpenGLWidget):
+            glw.update()
+    return ok
+
 def main():
     global config_path
     global preferences
@@ -224,6 +244,8 @@ def main():
         log.setLevel(logging.DEBUG)
     log.info("Starting pyEFIS")
 
+    # NFX1: send each write's quality flags in the Net-FIX order.
+    fix_watchdog.use_spec_flag_order()
     fix.initialize(config)
     pyefis_ver = fix.db.get_item('PYEFIS_VERSION')
 
@@ -313,14 +335,15 @@ def main():
             return
         try:
             target = gui.mainWindow if gui.mainWindow else app.primaryScreen()
-            pix = target.grab() if hasattr(target, "grab") \
-                else target.grabWindow(0)
-            ok = pix.save("/tmp/pyefis_screenshot.png", "PNG")
+            ok = save_screenshot(target, "/tmp/pyefis_screenshot.png")
             log.info(f"screenshot save -> /tmp/pyefis_screenshot.png ({ok})")
         except Exception as e:
             log.warning(f"screenshot failed: {e}")
+    _screenshot_timer = None
+    _sigusr1_armed = False
     try:
-        _signal_mod.signal(_signal_mod.SIGUSR1, _on_sigusr1)
+        _prev_sigusr1 = _signal_mod.signal(_signal_mod.SIGUSR1, _on_sigusr1)
+        _sigusr1_armed = True
         _screenshot_timer = _QTimer()
         _screenshot_timer.setInterval(100)
         _screenshot_timer.timeout.connect(_maybe_screenshot)
@@ -335,7 +358,21 @@ def main():
         log.warning(f"could not install SIGUSR1 screenshot handler: {e}")
 
     # Main program loop
-    result = app.exec()
+    try:
+        result = app.exec()
+    finally:
+        # AER-7217: the timer is parentless and the handler process-wide, so
+        # neither dies with the app. Tests run main() with exec() stubbed, and
+        # a live timer then fired _maybe_screenshot inside a later test, on
+        # torn-down Qt objects, and segfaulted the xdist worker. Disarm both.
+        if _screenshot_timer is not None:
+            _screenshot_timer.stop()
+            _screenshot_timer.timeout.disconnect(_maybe_screenshot)
+        if _sigusr1_armed:
+            # None means the old handler was not set from Python.
+            _signal_mod.signal(
+                _signal_mod.SIGUSR1,
+                _signal_mod.SIG_DFL if _prev_sigusr1 is None else _prev_sigusr1)
 
     # Clean up and get out
     if link_watchdog is not None:

@@ -1,5 +1,11 @@
 # AER-4669 size-scaled water vertex cap: what it costs, what it buys
 
+> **Retired by AER-7164.** `--large-ring-cap` scaled the cap by area and
+> missed long, thin reservoirs. Inland rings are now bounded by
+> `--inland-tolerance-m` (see `../aer7164/README.md`), and the builder
+> refuses the old flag. The regenerate steps below need a builder from
+> before that change.
+
 Measurement only. Nothing here changes a published pack. `build_water_db.py`
 gains an opt-in `--large-ring-cap N` (default 0 = off, output unchanged):
 an inland ring larger than `--large-ring-area-km2` (default 10) keeps

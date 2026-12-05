@@ -6,7 +6,9 @@
 
 import math
 import threading
+import time
 
+from PyQt6 import sip
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import (QColor, QFont, QImage, QPainter, QPainterPath,
                          QPen, QPolygonF, QTransform)
@@ -29,6 +31,20 @@ _RANGE_BUCKET_BASE = 1.12
 def range_bucket(range_nm):
     """Geometric range-bucket index for a layer's window/snapshot key."""
     return round(math.log(max(1e-6, float(range_nm))) / math.log(_RANGE_BUCKET_BASE))
+
+
+def range_gate(owner, name, default):
+    """DCLTR5 (CAP-217): a layer's range gate in NM from the screen option
+    *name*, or *default* (the layer's old constant) when the option is
+    absent or unreadable. Never below 0; 0 means the gated part never
+    draws."""
+    value = getattr(owner, name, None)
+    if value is None or value == "":
+        return float(default)
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        return float(default)
 
 
 def format_range_nm(nm):
@@ -356,6 +372,19 @@ class MapLayer:
     label = "Layer"
     z = 0
     default_on = True
+    #: DCLTR1 (CAP-217 section 4): the lowest map declutter level that hides
+    #: this layer; 0 = never hidden. A screen's ``declutter_levels`` option
+    #: may move it (MovingMap.layer_visible).
+    declutter_level = 0
+    #: MAP-DCL-001: the route, traffic and the terrain caution are never
+    #: hidden by declutter, and ``declutter_levels`` cannot move them.
+    declutter_essential = False
+    #: DCLTR4 (CAP-217 section 4 item 2): the pilot turns this layer on and
+    #: off from the map's layer panel, and a bound ``layer_keys`` prefix
+    #: carries the state on the key ``<prefix><ID>`` (MAPROADS). The route,
+    #: traffic and terrain never get a toggle (MAP-DCL-001); the radar keeps
+    #: its own control.
+    pilot_toggle = False
 
     def __init__(self):
         self.enabled = self.default_on
@@ -371,6 +400,12 @@ class MapLayer:
 
     def on_toggle(self, on):
         self.enabled = on
+
+    def paint_overlay(self, painter, xform, targets):
+        """Screen-space parts drawn over every layer on each frame, whether
+        or not this layer is enabled (a legend, a toggle key). *targets* is
+        the frame's list of ``(QRectF, callback)`` tap targets. Default:
+        nothing."""
 
     def is_settled(self, xform):
         """MP6 (settle latency, brief section 4): True once this layer's
@@ -388,6 +423,184 @@ class MapLayer:
         range gates, the same snapshot, nothing off screen -- and like
         ``paint()`` it never queries a database. Default: nothing."""
         return []
+
+
+class WorkerLayer(MapLayer):
+    """A layer whose data is built on its own worker thread (MAPWORK1,
+    pyEfis #728). The base owns the thread, the Event it sleeps on, the
+    stop when the widget is destroyed and the repaint: a worker never
+    touches the widget but through ``request_frame``, which only sets a
+    flag the GUI thread's frame clock reads. ``QWidget.update()`` is GUI
+    thread only. Subclasses supply ``_worker_loop``; it returns once
+    ``_stopped`` is set or ``_frame`` says the widget is gone."""
+
+    def __init__(self):
+        super().__init__()
+        self._owner = None
+        self._worker = None
+        self._wake = threading.Event()
+        self._stopped = False
+
+    def _start_worker(self):
+        """Start the worker thread once; the caller wakes it."""
+        if self._worker is None and not self._stopped:
+            self._worker = threading.Thread(
+                target=self._worker_loop, name="map-" + self.id, daemon=True)
+            self._worker.start()
+
+    def stop(self):
+        """End the worker: it returns at its next wake, which this is.
+        MovingMap calls it on every layer when the widget is destroyed."""
+        self._stopped = True
+        self._wake.set()
+
+    def _worker_loop(self):
+        raise NotImplementedError
+
+    def _frame(self):
+        """Ask the owner for a repaint on its frame clock; False once the
+        widget is gone or the layer stopped. An owner without a frame
+        clock (a test stub) gets no call: a worker never calls update()."""
+        if self._stopped:
+            return False
+        owner = self._owner
+        if owner is None:
+            return True
+        if isinstance(owner, sip.simplewrapper) and sip.isdeleted(owner):
+            return False
+        request = getattr(owner, "request_frame", None)
+        if request is not None:
+            request()
+        return True
+
+
+class JobWorkerLayer(WorkerLayer):
+    """The newest-wins window worker (AER-588) shared by terrain, roads,
+    airports and the navaid layers. ``paint`` posts a job tuple whose first
+    item is its window key through ``_post``; the worker builds the newest
+    job with ``_work``, and ``_store`` publishes the result under the lock
+    -- always, even when a newer job replaced ``_job`` meanwhile: paint
+    blits a stale result by its own key and re-requests on a mismatch, so a
+    finished build is never wasted. That race is counted as
+    ``jobs_superseded``. Between jobs the worker blocks on the Event."""
+
+    #: the log's name for a failed ``_work``: "render" or "collect"
+    _WORK_NOUN = "render"
+
+    def __init__(self):
+        super().__init__()
+        self._job = None            # latest requested job
+        self._lock = threading.Lock()
+
+    def _post(self, job):
+        """Queue *job* unless a job for the same window is already queued
+        or in flight. The tuple carries the raw (unsnapped) pose, so a
+        same-key repost would make the worker discard every finished
+        result while the aircraft moves -- an endless build loop that
+        never updated the display (#89)."""
+        with self._lock:
+            if self._job is not None and self._job[0] == job[0]:
+                return
+            self._job = job
+            perf = getattr(self._owner, "perf", None)
+            if perf is not None:
+                perf.layer(self.id).jobs_requested += 1
+            self._start_worker()
+        self._wake.set()
+
+    def _worker_loop(self):
+        last = None
+        while not self._stopped:
+            # Clear before reading the slot: a _post after the read sets
+            # the Event again, so the wait below cannot miss it.
+            self._wake.clear()
+            with self._lock:
+                job = self._job
+            if job is None or job == last:
+                self._wake.wait()
+                continue
+            self._process_job(job)
+            last = job
+            if not self._frame():
+                return
+
+    def _process_job(self, job):
+        perf = getattr(self._owner, "perf", None)
+        ls = perf.layer(self.id) if perf is not None else None
+        if ls is not None:
+            ls.jobs_started += 1
+        t0 = time.perf_counter()
+        try:
+            result = self._work(job)
+            ms = (time.perf_counter() - t0) * 1000.0
+            with self._lock:
+                superseded = self._job != job
+                self._store(job, result)
+            if ls is not None:
+                ls.record_render_ms(ms)
+                ls.jobs_published += 1
+                if superseded:
+                    ls.jobs_superseded += 1
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception(
+                "map %s %s failed", self.id, self._WORK_NOUN)
+            with self._lock:
+                if self._job == job:
+                    self._job = None   # let the next paint re-request
+
+    def _work(self, job):
+        """Build *job*'s result (worker thread)."""
+        raise NotImplementedError
+
+    def _store(self, job, result):
+        """Publish *result* for *job* (worker thread, under the lock)."""
+        raise NotImplementedError
+
+
+class PollWorkerLayer(WorkerLayer):
+    """The FIS-B worker shared by the radar and flight-category layers: it
+    wakes every ``_POLL_S`` seconds, or at once on a ``_wake.set()`` (a new
+    window, the layer turned on), runs ``_step(state)`` and repaints only
+    when that says what the map shows moved. The period is the clock the
+    gateway refresh and the staleness check run on."""
+
+    _POLL_S = 0.25
+
+    def _poll_state(self):
+        """The dict ``_step`` carries between passes."""
+        return {}
+
+    def _step(self, state):
+        raise NotImplementedError
+
+    def _worker_loop(self):
+        state = self._poll_state()
+        while not self._stopped:
+            self._wake.wait(self._POLL_S)
+            self._wake.clear()
+            if self._stopped:
+                return
+            try:
+                changed = self._step(state)
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception(
+                    "map %s worker step failed", self.id)
+                changed = False
+                time.sleep(1.0)
+            if changed and not self._frame():
+                return
+
+
+def stop_workers(layers):
+    """Stop every worker layer in *layers* (the widget's destroyed signal).
+    A module function, not a MovingMap method: the slot must not need the
+    widget it outlives."""
+    for layer in layers:
+        stop = getattr(layer, "stop", None)
+        if stop is not None:
+            stop()
 
 
 def hit_distance(xform, lat, lon, x, y, tol_px):
@@ -417,6 +630,19 @@ def mark_drawn(xform, ident, pos, below, labelled):
     if drawn is None:
         drawn = xform.drawn_points = {}
     drawn.setdefault(ident.upper(), []).append((pos, below, labelled))
+
+
+def mark_airport(xform, ident, anchor, r):
+    """Record on this frame's transform that the airports layer drew
+    *ident*'s symbol (or its true-size runways) with its upper-right edge at
+    screen point *anchor*, at symbol radius *r* px. The flight-category
+    layer puts its mark there (WXD6): only on an airport actually drawn."""
+    if not ident:
+        return
+    drawn = getattr(xform, "drawn_airports", None)
+    if drawn is None:
+        drawn = xform.drawn_airports = []
+    drawn.append((ident.upper(), anchor, r))
 
 
 def find_drawn(xform, ident, pos):

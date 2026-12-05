@@ -304,7 +304,7 @@ class AI(QGraphicsView):
             self._AIOld[p] = True
             self._AIBad[p] = True
             self._AIFail[p] = True
-        pitch = fix.db.get_item("PITCH")
+        pitch = bugs.item_or_failed("PITCH")
         pitch.valueChanged[float].connect(self.setPitchAngle)
         pitch.oldChanged[bool].connect(self.setAIOldPitch)
         pitch.badChanged[bool].connect(self.setAIBadPitch)
@@ -313,7 +313,7 @@ class AI(QGraphicsView):
         self._AIBad['PITCH'] = pitch.bad
         self._AIFail['PITCH'] = pitch.fail
         self._pitchAngle = pitch.value
-        roll = fix.db.get_item("ROLL")
+        roll = bugs.item_or_failed("ROLL")
         roll.valueChanged[float].connect(self.setRollAngle)
         roll.oldChanged[bool].connect(self.setAIOldRoll)
         roll.badChanged[bool].connect(self.setAIBadRoll)
@@ -322,7 +322,7 @@ class AI(QGraphicsView):
         self._AIOld['ROLL'] = roll.old
         self._AIBad['ROLL'] = roll.bad
         self._AIFail['ROLL'] = roll.fail
-        alat = fix.db.get_item("ALAT")
+        alat = bugs.item_or_failed("ALAT")
         alat.valueChanged[float].connect(self.setLateralAcceleration)
         alat.oldChanged[bool].connect(self.setAIOldLAcc)
         alat.badChanged[bool].connect(self.setAIBadLAcc)
@@ -331,7 +331,7 @@ class AI(QGraphicsView):
         self._AIBad['ALAT'] = alat.bad
         self._AIFail['ALAT'] = alat.fail
         self._latAccel = alat.value
-        tas = fix.db.get_item("TAS")
+        tas = bugs.item_or_failed("TAS")
         tas.valueChanged[float].connect(self.setTrueAirspeed)
         tas.oldChanged[bool].connect(self.setAIOldTAS)
         tas.badChanged[bool].connect(self.setAIBadTAS)
@@ -355,10 +355,12 @@ class AI(QGraphicsView):
         # the missing-key guard below.
         # A VPATH that nothing writes is old, not failed: it sits at 0.0
         # and would pin the marker to the horizon, so old VPATH falls back
-        # too (AER-5799). Only VPATH tracks old; the four required keys
-        # keep their fail/bad gating unchanged.
+        # too (AER-5799). The four required keys track old as well (INS5,
+        # AER-6588): a stale one draws the marker in its degraded amber, as
+        # a bad one does, rather than as a live solution.
         self._fpm_fail = {k: True for k in ('VS', 'GS', 'TRACK', 'HEAD', 'VPATH')}
         self._fpm_bad  = {k: False for k in ('VS', 'GS', 'TRACK', 'HEAD', 'VPATH')}
+        self._fpm_old  = {k: False for k in ('VS', 'GS', 'TRACK', 'HEAD')}
         self._fpm_vpath_old = True
         self._fpm_vs    = 0.0
         self._fpm_gs    = 0.0
@@ -378,13 +380,20 @@ class AI(QGraphicsView):
             if key == 'VPATH':
                 _item.oldChanged[bool].connect(self._fpmVpathOldChanged)
                 self._fpm_vpath_old = _item.old
+            else:
+                _item.oldChanged[bool].connect(
+                    lambda o, k=key: self._fpmOldChanged(k, o))
+                self._fpm_old[key] = _item.old
             self._fpm_fail[key] = _item.fail
             self._fpm_bad[key]  = _item.bad
             setattr(self, f'_fpm_{key.lower()}', _item.value)
 
-        # SVS position inputs: LAT, LONG, ALT (disabled by default; renderer
+        # SVS position inputs: LAT, LONG, TALT (disabled by default; renderer
         # set via set_svs_config). Missing keys leave the SVS position at 0
         # and the renderer's ready gate will skip drawing if no tiles match.
+        # SVSALT1 (AER-6458): the camera height is TALT, the GPS/EKF MSL
+        # height, never ALT. ALT is indicated altitude and moves with the
+        # baro setting: 1 inHg off puts the terrain about 900 ft wrong.
         self._svs_lat  = 0.0
         self._svs_lon  = 0.0
         self._svs_alt  = 0.0
@@ -392,15 +401,17 @@ class AI(QGraphicsView):
         # AER-4243: position quality. A LAT/LONG that is old, bad or failed
         # removes the terrain (SVS UNAVAIL), the way a GL failure does --
         # terrain held at a frozen position while the aircraft flies on is
-        # hazardously misleading. A missing key counts as invalid.
+        # hazardously misleading. A missing key counts as invalid. TALT is
+        # gated the same way (Bill's ruling, SVSALT1): no silent fallback to
+        # ALT, so an install with no TALT writer shows SVS UNAVAIL.
         self._svs_pos_flags = {k: {"old": True, "bad": True, "fail": True}
-                               for k in ("LAT", "LONG")}
-        for key, attr in (("LAT", "_svs_lat"), ("LONG", "_svs_lon"), ("ALT", "_svs_alt")):
+                               for k in ("LAT", "LONG", "TALT")}
+        for key, attr in (("LAT", "_svs_lat"), ("LONG", "_svs_lon"), ("TALT", "_svs_alt")):
             try:
                 _item = fix.db.get_item(key)
             except KeyError:
                 log.warning(
-                    f"AI: FIX key '{key}' not defined — SVS will use 0.0 for {attr}")
+                    f"AI: FIX key '{key}' not defined — SVS will show SVS UNAVAIL")
                 continue
             _item.valueChanged[float].connect(
                 lambda v, k=key: self._positionValueChanged(k, v))
@@ -421,13 +432,26 @@ class AI(QGraphicsView):
         # constant rotational offset equal to local variation — small
         # error in low-variation regions, larger near the magnetic
         # poles.
+        #
+        # A bad or failed MAGVAR turns the terrain by an unknown amount, so it
+        # removes the SVS (SVS UNAVAIL) the way an invalid position does, and
+        # puts the FPM (whose drift uses it) in its degraded amber (INS5,
+        # AER-6588). An old one keeps its last value: variation moves about a
+        # degree per 60 NM, and a MAGVAR nothing writes ages to old at 0.0,
+        # which is the "not published" case above -- gating on old would
+        # remove the SVS on every install without a MAGVAR writer.
         self._magvar = 0.0
+        self._magvar_flags = {"bad": False, "fail": False}
         try:
             _item = fix.db.get_item("MAGVAR")
             _item.valueChanged[float].connect(
                 lambda v: (setattr(self, "_magvar", v),
                            setattr(self, "_frame_dirty", True)))
             self._magvar = _item.value
+            for flag in ("bad", "fail"):
+                getattr(_item, f"{flag}Changed")[bool].connect(
+                    lambda s, f=flag: self._magvarFlagChanged(f, s))
+                self._magvar_flags[flag] = getattr(_item, flag)
         except KeyError:
             log.warning(
                 "AI: FIX key 'MAGVAR' not defined — SVS heading "
@@ -824,6 +848,16 @@ class AI(QGraphicsView):
         # tracks the current scene rather than being orphaned on the old one.
         self._attach_svs_item_if_ready()
 
+        # setFail acts only on a change, so a fail already set when the
+        # screen is built (a source that boots failed, the watchdog's
+        # mark_all_fail) never reached it: the normal scene set above
+        # showed a live-looking attitude frozen at the initial pose. Apply
+        # the current state here, as the sky and land brushes already are
+        # (IFLAG6).
+        if self.getAIFail():
+            self.resetTransform()
+            self.setScene(self.fail_scene)
+
         self.redraw()
 
     def set_svs_config(self, config: dict):
@@ -944,7 +978,7 @@ class AI(QGraphicsView):
             device_pixel_ratio=vp.devicePixelRatioF(),
             roll_pivot_px=offset_px,
             lens_shift_px=offset_px,
-            position_valid=self._svs_position_valid())
+            position_valid=self._svs_geometry_valid())
 
     def _attach_svs_item_if_ready(self):
         """Idempotently add the background renderer's scene item to the
@@ -998,6 +1032,29 @@ class AI(QGraphicsView):
         if self.isVisible():
             self.update()
 
+    def _fpmOldChanged(self, key, old):
+        self._fpm_old[key] = old
+        if self.isVisible():
+            self.update()
+
+    def _magvarFlagChanged(self, flag, state):
+        """MAGVAR bad/fail. Repaint at once, like the position flags: the
+        terrain goes and SVS UNAVAIL shows."""
+        self._magvar_flags[flag] = state
+        self._frame_dirty = True
+        self._update_land_brush()
+        if self.isVisible():
+            self.update()
+
+    def _magvar_valid(self):
+        """False while MAGVAR is bad or failed (old is still usable)."""
+        return not any(self._magvar_flags.values())
+
+    def _svs_geometry_valid(self):
+        """What the SVS needs to place terrain: a valid position and a
+        usable MAGVAR for the true heading."""
+        return self._svs_position_valid() and self._magvar_valid()
+
     def _fpmVpathOldChanged(self, old):
         self._fpm_vpath_old = old
         if self.isVisible():
@@ -1012,9 +1069,9 @@ class AI(QGraphicsView):
         self.viewport().update()
 
     def _positionValueChanged(self, key, value):
-        """GPS/baro position inputs: store raw and timestamp into the
-        pose source, if a renderer brought one. The frame clock samples
-        the interpolated pose."""
+        """GPS position inputs (LAT, LONG, TALT): store raw and timestamp
+        into the pose source, if a renderer brought one. The frame clock
+        samples the interpolated pose."""
         pose = self._pose
         if key == "LAT":
             self._svs_lat = value
@@ -1024,14 +1081,14 @@ class AI(QGraphicsView):
             self._svs_lon = value
             if pose is not None:
                 pose.set_position(self._svs_lat, value)
-        elif key == "ALT":
+        elif key == "TALT":
             self._svs_alt = value
             if pose is not None:
                 pose.set_altitude(value)
         self._frame_dirty = True
 
     def _positionFlagChanged(self, key, flag, state):
-        """LAT/LONG old/bad/fail. Repaint at once, like the attitude flags:
+        """LAT/LONG/TALT old/bad/fail. Repaint at once, like the attitude flags:
         dropping the terrain is an alert, not a frame-clock sample."""
         self._svs_pos_flags[key][flag] = state
         self._frame_dirty = True
@@ -1040,7 +1097,8 @@ class AI(QGraphicsView):
             self.update()
 
     def _svs_position_valid(self):
-        """True when LAT and LONG are both current, not bad and not failed."""
+        """True when LAT, LONG and TALT are all current, not bad and not
+        failed."""
         return not any(any(f.values()) for f in self._svs_pos_flags.values())
 
     def _aoaValueChanged(self, value):
@@ -1174,7 +1232,7 @@ class AI(QGraphicsView):
         return (getattr(s, "enabled", False)
                 and getattr(s, "ready", False)
                 and not getattr(s, "gl_failed", False)
-                and self._svs_position_valid()
+                and self._svs_geometry_valid()
                 and getattr(s, "drew_terrain", False))
 
     def _update_land_brush(self):
@@ -1217,7 +1275,8 @@ class AI(QGraphicsView):
         if not self.show_fpm or not self._fpm_solution_valid():
             return
         required = ('VS', 'GS', 'TRACK', 'HEAD')
-        fpm_bad = any(self._fpm_bad[k] for k in required)
+        fpm_bad = (any(self._fpm_bad[k] or self._fpm_old[k] for k in required)
+                   or not self._magvar_valid())
 
         # Vertical flight path angle. Prefer the authoritative VPATH
         # FIX key when the source publishes it (X-Plane idx 18 slot 3
@@ -1491,7 +1550,8 @@ class AI(QGraphicsView):
         # up with the SVS terrain (the magnetic variation cancels out).
         if not getattr(self, "horizon_heading_marks", False):
             return
-        if self._fpm_bad.get("HEAD") or self._fpm_fail.get("HEAD"):
+        if self._fpm_bad.get("HEAD") or self._fpm_fail.get("HEAD") \
+                or self._fpm_old.get("HEAD"):
             return
         ppd = getattr(self, "pixelsPerDeg",
                       self.height() / self.pitchDegreesShown)
@@ -1641,6 +1701,13 @@ class AI(QGraphicsView):
         if scene is None:
             return
         self.resetTransform()
+        # The XXX scene is not an attitude: hold it level and centred, as
+        # setFail shows it, rather than tilting it by the frozen roll on the
+        # next frame some other input (TAS, ALAT) dirties (IFLAG6).
+        _fail_scene = self.__dict__.get("fail_scene")
+        if _fail_scene is not None and QGraphicsView.scene(self) is _fail_scene:
+            self.centerOn(_fail_scene.width() / 2, _fail_scene.height() / 2)
+            return
         # Raise the whole attitude reference per horizon_position. The view
         # rotates roll about the viewport CENTRE, so a plain vertical centre
         # offset would make the raised horizon swing around the centre (the
@@ -1770,20 +1837,29 @@ class AI(QGraphicsView):
         # as if terrain awareness were available. Resolve the renderer
         # clobber-safe (self.svs is often the YAML config DICT, on which
         # every getattr returns False — which would suppress this warning).
-        # A LAT/LONG that is old, bad or failed removes the terrain too
-        # (AER-4243), so it gets the same annunciation.
+        # A LAT/LONG/TALT that is old, bad or failed removes the terrain too
+        # (AER-4243, SVSALT1), so it gets the same annunciation.
         _svs = self._live_svs()
-        if (_svs is not None
-                and getattr(_svs, "enabled", False)
-                and (getattr(_svs, "gl_failed", False)
-                     or not self._svs_position_valid())):
+        # SVS HGT (SVSFLOOR1): the renderer lifted the camera more than the
+        # silent band to keep it above the surface it draws, so the height
+        # input disagrees with the terrain or runway data. The terrain stays
+        # drawn; the tag says the picture's height is not the input's.
+        # ``is True``: a stand-in renderer's unset attribute is not a tag.
+        _svs_tag = None
+        if _svs is not None and getattr(_svs, "enabled", False):
+            if (getattr(_svs, "gl_failed", False)
+                    or not self._svs_geometry_valid()):
+                _svs_tag = "SVS UNAVAIL"
+            elif getattr(_svs, "height_tag", False) is True:
+                _svs_tag = "SVS HGT"
+        if _svs_tag is not None:
             p.save()
             _af = QFont(self.font_family, -1, QFont.Weight.Bold)
             _af.setPixelSize(max(12, qRound(self.fontSize * 0.9)))
             p.setFont(_af)
             p.setPen(QPen(QColor(255, 176, 0)))
             p.drawText(QRectF(0, h * 0.18, w, h * 0.12),
-                       Qt.AlignmentFlag.AlignCenter, "SVS UNAVAIL")
+                       Qt.AlignmentFlag.AlignCenter, _svs_tag)
             p.restore()
 
         pen = QPen(Qt.GlobalColor.white)
@@ -1801,7 +1877,13 @@ class AI(QGraphicsView):
         # (AC 25-11B App A A.2.6: caution). Excessive bank
         # (AC 25-11B App A A.2.5): amber scale + pointer past the
         # threshold, before stall buffet.
-        self._excessive_slip = abs(self._latAccel) >= self.excessiveSlip
+        # No excessive-slip caution from an ALAT that is old, bad or
+        # failed: the turn coordinator already withholds it (tc
+        # paintEvent), and the two ALAT indications must agree (IFLAG6).
+        self._excessive_slip = (
+            abs(self._latAccel) >= self.excessiveSlip
+            and not (self._AIOld['ALAT'] or self._AIBad['ALAT']
+                     or self._AIFail['ALAT']))
         self._excessive_bank = abs(self._rollAngle) > self.excessiveBankDeg
 
         # bankOpacity (0..1): the whole bank-angle cluster -- slip/skid
@@ -2190,7 +2272,10 @@ class AI(QGraphicsView):
         if old != self._AIOld[item]:
             self._AIOld[item] = old
             if hasattr(self, 'sky_rect'):
-                if self.getAIOld():
+                # Old and bad grey the sky together, as the land brush
+                # does: clearing old while a key is still bad must not
+                # turn the sky blue again (IFLAG6).
+                if self.getAIOld() or self.getAIBad():
                     self.sky_rect.setBrush (self.gray_sky)
                     #self.old_text.show()
                 else:
@@ -2219,7 +2304,9 @@ class AI(QGraphicsView):
         if bad != self._AIBad[item]:
             self._AIBad[item] = bad
             if hasattr(self, 'sky_rect'):
-                if self.getAIBad():
+                # As setOld: clearing bad while a key is still old keeps
+                # the sky grey (IFLAG6).
+                if self.getAIOld() or self.getAIBad():
                     self.sky_rect.setBrush (self.gray_sky)
                     #self.bad_text.show()
                 else:

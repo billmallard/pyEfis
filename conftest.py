@@ -10,6 +10,21 @@ sys.modules["pyavtools.fix.client"] = tests.mock_db.client
 sys.modules["pyavtools.scheduler"] = tests.mock_db.scheduler
 
 
+@pytest.fixture(autouse=True)
+def _drop_a_deleted_hmi_actions():
+    # CIFAST: pyefis.hmi.actions is a module global. A test that tears down the Qt
+    # object behind it leaves the next test on that worker a dead ActionClass
+    # ("wrapped C/C++ object ... has been deleted"). Serially the next test in file
+    # order usually re-initialises it; under pytest-xdist the order changes, so a
+    # deleted one is cleared here and the test sees "no actions", as on a fresh start.
+    hmi = sys.modules.get("pyefis.hmi")
+    if hmi is not None and hmi.actions is not None:
+        from PyQt6 import sip
+        if sip.isdeleted(hmi.actions):
+            hmi.actions = None
+    yield
+
+
 
 @pytest.fixture
 def fix():
@@ -110,6 +125,21 @@ def fix():
     fix.db.set_value("ALT", 0)
     fix.db.get_item("ALT").bad = False 
     fix.db.get_item("ALT").fail = False
+
+    # The SVS camera height (SVSALT1): geometric MSL, not indicated ALT.
+    fix.db.define_item(
+        "TALT",
+        "True Altitude",
+        "float",
+        -2000.0,
+        60000.0,
+        "ft",
+        50000,
+        ""
+    )
+    fix.db.set_value("TALT", 0)
+    fix.db.get_item("TALT").bad = False
+    fix.db.get_item("TALT").fail = False
 
 
     fix.db.define_item(

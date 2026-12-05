@@ -280,6 +280,13 @@ def parse_args(argv=None):
         "--terrain-only",
     )
     look.add_argument(
+        "--terrain-shading",
+        choices=("relief", "clearance"),
+        default=None,
+        help="the SVS terrain_shading option (SVSSHADE2). Omitted: the "
+        "renderer's default (relief)",
+    )
+    look.add_argument(
         "--msaa",
         type=int,
         default=1,
@@ -746,6 +753,8 @@ def seed_mock_fix(args):
         ("LAT", "Lat", -90.0, 90.0, "deg"),
         ("LONG", "Lon", -180.0, 180.0, "deg"),
         ("ALT", "Alt", -2000, 60000, "ft"),
+        # The SVS camera height (SVSALT1); ALT feeds only the altimeter.
+        ("TALT", "True Alt", -2000, 60000, "ft"),
         ("MAGVAR", "MagVar", -30.0, 30.0, "deg"),
     ):
         fix.db.define_item(key, desc, "float", lo, hi, units, 50000, "")
@@ -767,6 +776,7 @@ def seed_mock_fix(args):
         "LAT": args.lat,
         "LONG": args.lon,
         "ALT": args.alt,
+        "TALT": args.alt,
         "MAGVAR": args.magvar,
     }
     if getattr(args, "bank_bug", None) is not None:
@@ -958,6 +968,8 @@ def main(argv=None):
         "terrain_texture": 0.0 if args.flat else 0.35,
         "terrain_grid": 0.0 if args.flat else 0.35,
     }
+    if args.terrain_shading:
+        svs_config["terrain_shading"] = args.terrain_shading
 
     # show_fpm follows terrain_only today; --symbology-only leaves it True
     # (the same as the plain default capture) because the FPM is real

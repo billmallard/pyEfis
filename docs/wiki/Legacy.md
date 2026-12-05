@@ -44,6 +44,13 @@ status and aircraft ID, trim controls and a dimmer. Most parts are switched by
 an `enabled:` flag. Synthetic vision is off in this include; with it off, the
 attitude display shows the plain sky/ground attitude.
 
+Every stock screen except Data Status and About carries a CAS marker
+(`cas_marker`), near the top on most. It draws nothing until there is an
+alert; see [System & Containers](Widgets-System#cas_marker). No stock screen
+carries the full CAS window. The stock screens expect fix-gateway's crew
+alerting keys: without them, the marker shows a flashing amber `CAUTION`
+(`CAS FAIL`) 5 seconds after start.
+
 ## The screens
 
 ### PFD
@@ -57,7 +64,8 @@ flag sits at the top left.
 
 ### AI-only PFD
 
-The attitude bundle across the full width, keeping only the `DATA` flag. Set
+The attitude bundle across the full width, keeping only the `DATA` flag and the
+CAS marker. Set
 `defaultScreen: PFD_AI_ONLY` to boot it.
 
 ![The stock AI-only PFD with sample data](../images/screen_pfd_ai_only.png)
@@ -68,7 +76,7 @@ The attitude bundle, narrower, with two arc columns and the engine strips along
 the bottom: EGT and CHT bars, a fuel strip, a power group, and the EGT mode
 buttons ([Engine Monitoring](Engine-Monitoring#leaning-egt-modes)).
 
-![The stock EMS with sample data](../images/screen_ems.png)
+![The stock EMS with sample data and four cylinders, one EGT and one CHT bar each. The attitude bundle at the top left is not drawn in this offscreen render](../images/legacy/screen_ems.png)
 
 ### EMS2
 

@@ -11,38 +11,23 @@
 #  when map + SVS run on one screen.
 
 import math
-import threading
-import time
 
 import numpy as np
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import (QBrush, QColor, QImage, QPainter, QPainterPath,
                          QPolygonF)
 
+from pyefis.instruments.ai import terrain_shading
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
 from pyefis.instruments.map import raster
-from pyefis.instruments.map.layers import (STANDARD_PALETTE, MapLayer,
-                                           RenderHistory, map_style, palette,
+from pyefis.instruments.map.layers import (STANDARD_PALETTE,
+                                           JobWorkerLayer, RenderHistory, map_style, palette,
                                            paint_window_images, range_bucket,
                                            register_layer)
 
-# Hypsometric stops: (elevation ft, r, g, b) -- sectional-inspired.
-_STOPS = [
-    (-1000, 60, 110, 160),      # water sentinel band
-    (0,     92, 130,  82),
-    (1000, 110, 145,  88),
-    (2000, 150, 160,  95),
-    (4000, 185, 160, 100),
-    (7000, 170, 130,  90),
-    (10000, 160, 120, 105),
-    (14000, 235, 235, 235),
-]
-
-
-_STOP_E = np.array([s[0] for s in _STOPS], np.float64)
-_STOP_R = np.array([s[1] for s in _STOPS], np.float64)
-_STOP_G = np.array([s[2] for s in _STOPS], np.float64)
-_STOP_B = np.array([s[3] for s in _STOPS], np.float64)
+# Hypsometric colour lookup (elev in FEET). The stops moved to
+# terrain_shading.HYPSO_STOPS (SVSSHADE2), the base the SVS paints too.
+_palette = terrain_shading.hypso_rgb
 
 
 def _decimate_to_pixel_grid(xs, ys, ring_ends):
@@ -90,27 +75,13 @@ def _decimate_to_pixel_grid(xs, ys, ring_ends):
     return xs[keep], ys[keep], new_ring_ends
 
 
-def _palette(elev_ft):
-    """Vectorised hypsometric colour lookup (elev in FEET).
-
-    Piecewise-linear over _STOPS via np.interp -- one C pass per
-    channel (np.interp clamps to the end stops, matching the old
-    per-segment masking). #89: the masked-segment version was ~24% of
-    the terrain worker's GIL time."""
-    e = elev_ft.ravel()
-    shape = elev_ft.shape
-    r = np.interp(e, _STOP_E, _STOP_R).astype(np.float32).reshape(shape)
-    g = np.interp(e, _STOP_E, _STOP_G).astype(np.float32).reshape(shape)
-    b = np.interp(e, _STOP_E, _STOP_B).astype(np.float32).reshape(shape)
-    return r, g, b
-
-
 @register_layer
-class TerrainLayer(MapLayer):
+class TerrainLayer(JobWorkerLayer):
     id = "terrain"
     label = "Terrain"
     z = 0
     default_on = True
+    declutter_essential = True  # MAP-DCL-001: relief, water, caution
 
     #: metres of travel before the window re-anchors (hysteresis)
     _SNAP_FRAC = 0.15
@@ -164,21 +135,37 @@ class TerrainLayer(MapLayer):
         self._mode = "relief"
         self._img = None            # (QImage, key, meta)
         self._history = RenderHistory()   # MP13: recent images, pinch-out
-        self._job = None            # latest requested key
-        self._worker = None
-        self._lock = threading.Lock()
         self._alt_ft = 0.0
         self._water = None          # WaterDB (set in configure)
         # G12 (#135): map_style nav_only renders WATER ONLY -- no relief,
         # land left transparent so the widget's plain background shows.
         self._flat = False
         self._water_rgba = STANDARD_PALETTE["water"]
+        # Caution mode's airport collapse (SVSSHADE2): own NASR handle, the
+        # gate (MSL ft or None) and the ownship cell it was computed for.
+        self._apt_db = None
+        self._apt_gate = None
+        self._apt_cell = None
 
     def configure(self, owner):
         tile_path = str(getattr(owner, "tile_path", "") or "")
         self._mode = str(getattr(owner, "terrain_mode", "relief"))
         self._flat = map_style(owner) == "nav_only"
         self._water_rgba = palette(owner)["water"]
+        # Same airport source and filter as the SVS (make_airport_db:
+        # nasr_db_path, paved_only by default). Caution mode only.
+        self._apt_db = None
+        self._apt_gate = None
+        self._apt_cell = None
+        nasr_path = str(getattr(owner, "nasr_db_path", "") or "")
+        if self._mode == "caution" and nasr_path:
+            try:
+                from pyefis.instruments.ai.airport_db import NASRAirportDB
+                self._apt_db = NASRAirportDB(nasr_path, paved_only=True)
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception(
+                    "map airport db unavailable")
         if tile_path:
             from pathlib import Path
             from pyefis.instruments.ai.svs import TileCache
@@ -207,12 +194,53 @@ class TerrainLayer(MapLayer):
         # Ownship altitude only shapes the image in caution mode (TAWS
         # tint). Keying on it in relief mode forced a full re-render
         # every 500 ft of climb/descent for an identical image (#89).
-        alt_band = (round(self._alt_ft / 500.0)
-                    if self._mode == "caution" and not self._flat else 0)
+        caution = self._caution()
+        alt_band = round(self._alt_ft / 500.0) if caution else 0
+        # The airport-collapse gate (MSL ft, or None) is the LAST element:
+        # _render reads it from the job's key, so an image is always
+        # painted with the gate it was keyed on. The mode is element 6, for
+        # the same reason: caution mode without TALT keys (and paints) as
+        # relief.
+        gate = self._apt_gate if caution else None
+        mode = "flat" if self._flat else ("caution" if caution else "relief")
         return (round(x.lat0 * M_PER_DEG_LAT / snap),
                 round(x.lon0 * M_PER_DEG_LAT / snap),
                 range_bucket(x.range_nm), round(x.w), round(x.cover_h), round(x.range_px),
-                "flat" if self._flat else self._mode, alt_band)
+                mode, alt_band, gate)
+
+    def _caution(self):
+        """Caution mode is configured and its altitude is usable: the owner
+        has a current, valid TALT (MAPALT1; INS5's quality rule, AER-6588,
+        applied to TALT). Without one -- or an owner that
+        cannot say -- the hazard bands are not drawn, since bands measured
+        from a wrong height are worse than none; the relief stays."""
+        if self._mode != "caution" or self._flat:
+            return False
+        ok = getattr(getattr(self, "_owner", None),
+                     "terrain_caution_available", None)
+        return bool(ok()) if callable(ok) else False
+
+    def _update_airport_gate(self):
+        """Caution mode: recompute the airport-collapse gate when ownship
+        moves to another 0.01 deg cell (the SVS's near_airport key), with
+        the rule the SVS uses (terrain_shading.nearest_field)."""
+        if self._apt_db is None:
+            self._apt_gate = None
+            return
+        o = self._owner
+        lat = float(getattr(o, "_lat", 0.0) or 0.0)
+        lon = float(getattr(o, "_lon", 0.0) or 0.0)
+        cell = (round(lat / 0.01), round(lon / 0.01))
+        if cell == self._apt_cell:
+            return
+        near, elev = terrain_shading.nearest_field(
+            self._apt_db, lat, lon,
+            float(getattr(o, "airport_proximity_nm",
+                          terrain_shading.AIRPORT_PROXIMITY_NM)))
+        self._apt_gate = terrain_shading.collapse_gate_ft(
+            near, elev, float(getattr(o, "airport_gate_agl_ft",
+                                      terrain_shading.AIRPORT_GATE_AGL_FT)))
+        self._apt_cell = cell
 
     def _has_source(self):
         """Something to draw: tiles, or (nav_only) a water pack alone --
@@ -234,6 +262,8 @@ class TerrainLayer(MapLayer):
         if not self._has_source():
             return
         self._alt_ft = float(getattr(self._owner, "_alt_ft", 0.0) or 0.0)
+        if self._caution():
+            self._update_airport_gate()
         key = self._key(x)
         with self._lock:
             img = self._img
@@ -245,75 +275,18 @@ class TerrainLayer(MapLayer):
         # the relief blit stays nearest-neighbour (G12).
         paint_window_images(p, x, img, self._history, key, smooth=self._flat)
 
-    # --- async build --------------------------------------------------------
+    # --- async build (JobWorkerLayer: newest wins, AER-588) ---------------
     def _request(self, key, x):
-        job = (key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h, x.range_px)
-        with self._lock:
-            # Same window already queued/in flight: do NOT refresh the
-            # job. The tuple carries the raw (unsnapped) pose, so each
-            # repaint used to post a same-key-different-pose job; the
-            # worker's latest-wins check then threw away every finished
-            # image while the aircraft moved -- an endless render loop
-            # that never updated the display (#89).
-            if self._job is not None and self._job[0] == key:
-                return
-            self._job = job
-            perf = getattr(self._owner, "perf", None)
-            if perf is not None:
-                perf.layer(self.id).jobs_requested += 1
-            if self._worker is None:
-                self._worker = threading.Thread(
-                    target=self._worker_loop, name="map-terrain",
-                    daemon=True)
-                self._worker.start()
+        self._post((key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
+                    x.range_px))
 
-    def _worker_loop(self):
-        last = None
-        while True:
-            with self._lock:
-                job = self._job
-            if job is None or job == last:
-                time.sleep(0.05)
-                continue
-            self._process_job(job)
-            last = job
-            try:
-                self._owner.update()
-            except RuntimeError:
-                return                        # widget destroyed
+    def _work(self, job):
+        return self._render(job)
 
-    def _process_job(self, job):
-        """Render *job* and publish it unconditionally -- MP6
-        instrumentation around the newest-wins publish rule (AER-588):
-        paint() already blits a stale image by its own meta and
-        re-requests on key mismatch, so a finished render is always
-        used even if a newer job replaced ``_job`` while it ran. That
-        race is still counted as ``jobs_superseded`` (published, but
-        already stale by the time it landed)."""
-        perf = getattr(self._owner, "perf", None)
-        ls = perf.layer(self.id) if perf is not None else None
-        if ls is not None:
-            ls.jobs_started += 1
-        t0 = time.perf_counter()
-        try:
-            img, meta = self._render(job)
-            ms = (time.perf_counter() - t0) * 1000.0
-            with self._lock:
-                superseded = self._job != job
-                self._img = (img, job[0], meta)
-            self._history.add(self._img)
-            if ls is not None:
-                ls.record_render_ms(ms)
-                ls.jobs_published += 1
-                if superseded:
-                    ls.jobs_superseded += 1
-        except Exception:
-            import logging
-            logging.getLogger(__name__).exception(
-                "map terrain render failed")
-            with self._lock:
-                if self._job == job:
-                    self._job = None   # let the next paint re-request
+    def _store(self, job, result):
+        img, meta = result
+        self._img = (img, job[0], meta)
+        self._history.add(self._img)
 
     def _window(self, job):
         """Window image geometry for *job*: ``(n, mpp, lat_cos, lats,
@@ -350,19 +323,39 @@ class TerrainLayer(MapLayer):
                                                       lats, lons)
         elev_ft = elev_m * 3.28084
         r, g, b = _palette(elev_ft)
-        if self._mode == "caution":
-            # TAWS-style: amber within 1000 ft below ownship, red above
-            # -100 ft relative. Keeps relief under the tint.
-            rel = self._alt_ft - elev_ft
-            amber = (rel < 1000) & (rel >= 100) & ~water
-            red = (rel < 100) & ~water
-            r[amber], g[amber], b[amber] = 220, 160, 40
-            r[red], g[red], b[red] = 200, 50, 40
+        bands = None
+        # The key carries the mode the image was keyed for: relief while
+        # TALT is missing, stale, bad or failed (see _key).
+        if len(key) > 6 and key[6] == "caution":
+            # The SVS hazard bands over the relief (SVSSHADE2): one rule,
+            # thresholds, palette and airport collapse shared with the
+            # SVS via terrain_shading. The gate is the key's last element.
+            # Water is repainted after the hillshade, so it never shows a
+            # band (water is not a terrain hazard surface).
+            o = self._owner
+            bands = terrain_shading.band(
+                self._alt_ft - elev_ft, elev_ft, key[-1] if key else None,
+                float(getattr(o, "clearance_green_ft",
+                              terrain_shading.CLEARANCE_GREEN_FT)),
+                float(getattr(o, "clearance_yellow_ft",
+                              terrain_shading.CLEARANCE_YELLOW_FT)))
+            pal = terrain_shading.palette_rgb(
+                getattr(o, "terrain_palette",
+                        terrain_shading.DEFAULT_PALETTE))
+            for idx, rgb in ((terrain_shading.BAND_CAUTION, pal[1]),
+                             (terrain_shading.BAND_WARNING, pal[2]),
+                             (terrain_shading.BAND_CONFLICT, pal[3])):
+                m = bands == idx
+                r[m], g[m], b[m] = rgb
         # Hillshade: NW light, central differences on the sampled grid.
         gy, gx = np.gradient(elev_m, mpp)
         shade = 0.75 + 0.25 * np.clip(
             (-gx + gy) / np.maximum(1e-3, np.hypot(gx, gy) + 8.0) + 0.5,
             0, 1)
+        if bands is not None:
+            # The hazard lighting floor; a no-op while the hillshade
+            # stays >= 0.75, applied so both views share one rule.
+            shade = terrain_shading.hazard_light(bands, shade)
         r *= shade; g *= shade; b *= shade
         r[water], g[water], b[water] = 60, 110, 160
         rgbx = np.empty((n, n, 4), np.uint8)

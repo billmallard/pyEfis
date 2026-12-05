@@ -44,7 +44,8 @@ def test_table_names_modules_only_as_strings():
     imported = {a.name for n in ast.walk(tree)
                 if isinstance(n, (ast.Import, ast.ImportFrom))
                 for a in n.names}
-    assert imported == {"importlib", "logging"}
+    # os: load_descriptions lists the config folder before importing anything.
+    assert imported == {"importlib", "logging", "os"}
 
 
 def _factory_import_targets():

@@ -71,7 +71,9 @@ from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
 from pyefis.instruments import edit_focus, helpers
+from pyefis.instruments.airspeed import iassel
 from pyefis.instruments.altimeter.altsel import AltSelEditor, round_to_step
+from pyefis.instruments.autopilot.state import APState
 from pyefis.instruments.helpers import bugs
 
 logger = logging.getLogger(__name__)
@@ -88,8 +90,10 @@ DEFAULT_BUTTONS = ",".join(b for b in ALL_BUTTONS if b != "TRK")
 
 REQUEST_KEY = "APCMD"
 SEQUENCE_KEY = "APCMDSEQ"
-#: The state and health keys. Any of them old, bad, failed or undefined puts
-#: the panel in the "no autopilot data" state.
+#: The state and health keys, read through :class:`state.APState`. Any of
+#: them old, bad, failed or undefined puts the panel in the "no autopilot
+#: data" state. The panel also reads FDENG, APCAPS and APMSG, which the mode
+#: annunciation does not.
 STATE_KEYS = ("APENG", "FDENG", "YDENG", "APLAT", "APLATARM", "APVERT",
               "APVERTARM", "APALTCAP", "APCAPS", "APMSG")
 
@@ -97,6 +101,15 @@ STATE_KEYS = ("APENG", "FDENG", "YDENG", "APLAT", "APLATARM", "APVERT",
 NAV_LATERAL = ("GPS", "VOR", "LOC", "BC")
 #: Vertical approach guidance an APR press produces.
 APPROACH_VERTICAL = ("GS", "GP")
+#: Reported modes that light no key: the autopilot holding the attitude it
+#: was given, with no mode selected. The mode annunciation still names them.
+#: Every other name fix-gateway declares (``fixgw/autopilot_names.py``)
+#: lights a key (tests/instruments/autopilot/test_mode_enums.py, ENUM1).
+NO_KEY_LATERAL = ("ROL",)
+NO_KEY_VERTICAL = ("PIT",)
+#: Requests no key here sends. ``DISC`` is the mode annunciation's tap, to
+#: disconnect or acknowledge (fma.py).
+NO_KEY_REQUESTS = ("DISC",)
 
 OFF = "off"
 ARMED = "armed"
@@ -131,8 +144,8 @@ BOX_LABELS = {BOX_HDG: "HDG", BOX_VS: "VS", BOX_IAS: "IAS",
               BOX_ALT: "ALT SEL"}
 #: The aircraft value a push syncs each target to.
 SYNC_KEYS = {BOX_HDG: "HEAD", BOX_VS: "VS", BOX_IAS: "IAS", BOX_ALT: "ALT"}
-#: (inner, outer) knob steps.
-BOX_STEPS = {BOX_HDG: (1, 10), BOX_VS: (100, 500), BOX_IAS: (1, 5),
+#: (inner, outer) knob steps. IAS matches the airspeed tape, 1 and 10 kt (G98).
+BOX_STEPS = {BOX_HDG: (1, 10), BOX_VS: (100, 500), BOX_IAS: (1, 10),
              BOX_ALT: (100, 1000)}
 #: The vertical mode whose box carries the active accent.
 BOX_ACCENT_MODE = {BOX_VS: "VS", BOX_IAS: "IAS"}
@@ -226,16 +239,21 @@ class TargetEditor:
     ``current`` returns ``(value, valid)`` for the push sync. ``wrap`` makes
     the value wrap through 0..359 (the heading bug, as the HSI writes it).
     ``unset`` is the value that means "no target" (``IASSEL`` 0): it draws
-    dashes, and the first knob step starts from the synced value."""
+    dashes, and the first knob step starts from the synced value; with no
+    synced value either, a step writes nothing. ``floor`` is the lowest value
+    ever written, over the key's own min: the IAS box passes 1 so it never
+    writes ``IASSEL`` 0 and unsets the autopilot's target (G98, pyEfis #556,
+    the airspeed tape's rule in :mod:`airspeed.iassel`)."""
 
     def __init__(self, binding, current, sync_round=1, wrap=False,
-                 unset=None, limits=(None, None)):
+                 unset=None, limits=(None, None), floor=None):
         self.binding = binding
         self.current = current
         self.sync_round = sync_round
         self.wrap = wrap
         self.unset = unset
         self._limits = limits
+        self.floor = floor
 
     @property
     def writable(self):
@@ -255,7 +273,10 @@ class TargetEditor:
         lo = getattr(item, "min", None)
         hi = getattr(item, "max", None)
         dlo, dhi = self._limits
-        return (dlo if lo is None else lo), (dhi if hi is None else hi)
+        lo = dlo if lo is None else lo
+        if self.floor is not None:
+            lo = self.floor if lo is None else max(self.floor, lo)
+        return lo, (dhi if hi is None else hi)
 
     def clamp(self, value):
         if self.wrap:
@@ -280,6 +301,8 @@ class TargetEditor:
         if base is None:
             base = self.synced_value()
             if base is None:
+                if self.unset is not None:
+                    return False
                 base = 0
         self.write(base + delta)
         return True
@@ -298,7 +321,9 @@ class TargetEditor:
         item.bad = False
         item.fail = False
         item.value = self.clamp(value)
-        item.output_value()
+        # The HDG, VS and IAS boxes' keys (BOX_KEYS; ALT uses AltSelEditor),
+        # which fix-gateway's writer scan cannot follow here (ARCHG2b).
+        item.output_value()  # writes: HEADBUG, VSSEL, IASSEL
 
 
 class TargetBox(QWidget):
@@ -512,15 +537,8 @@ class AutopilotPanel(QWidget):
         self._timer.setInterval(_TICK_MS)
         self._timer.timeout.connect(self._tick)
 
-        self._items = {}
-        for key in STATE_KEYS:
-            item = self._get_item(key)
-            if item is None:
-                continue
-            self._items[key] = item
-            item.valueChanged[item.dtype].connect(self._state_changed)
-            for sig in (item.oldChanged, item.badChanged, item.failChanged):
-                sig.connect(self._state_changed)
+        self._state = APState(STATE_KEYS, self)
+        self._state.changed.connect(self._state_changed)
         self._cmd = self._get_item(REQUEST_KEY)
         self._seq = self._get_item(SEQUENCE_KEY)
 
@@ -543,7 +561,8 @@ class AutopilotPanel(QWidget):
                     limits=(-30000, 30000))
             else:
                 self._editors[box] = TargetEditor(
-                    binding, current, unset=0, limits=(0, 999.9))
+                    binding, current, unset=0, limits=(0, 999.9),
+                    floor=iassel.MIN_SET_KT)
         for item in self._sync_items.values():
             if item is not None:
                 item.failChanged.connect(self._repaint_boxes)
@@ -609,12 +628,10 @@ class AutopilotPanel(QWidget):
 
     def has_data(self):
         """Every state and health key defined and fresh."""
-        if len(self._items) != len(STATE_KEYS):
-            return False
-        return not any(i.old or i.bad or i.fail for i in self._items.values())
+        return self._state.fresh
 
     def snapshot(self):
-        v = {k: i.value for k, i in self._items.items()}
+        v = {k: self._state.value(k) for k in STATE_KEYS}
         return Snapshot(ap=v.get("APENG"), fd=v.get("FDENG"),
                         yd=v.get("YDENG"), lat=v.get("APLAT"),
                         latarm=v.get("APLATARM"), vert=v.get("APVERT"),
@@ -657,7 +674,7 @@ class AutopilotPanel(QWidget):
             return NO_DATA_TEXT, QColor(self.caution_color)
         self._expire()
         now = self._clock()
-        msg = self._items["APMSG"].value or ""
+        msg = self._state.value("APMSG") or ""
         refused = [b for b, r in self._requests.items()
                    if now - r.at >= PENDING_S]
         if refused:
@@ -897,6 +914,14 @@ class AutopilotPanel(QWidget):
         finally:
             self._touch_pending = None
         return True
+
+    def edit_focus_key(self, key):
+        """The ``focus`` action (EncoderController.focus_key): take focus on
+        the shown target box that edits ``key``, as a touch on it would."""
+        for which in BOXES:
+            if BOX_KEYS[which] == key and self.box_editable(which):
+                return self._touch_box(which)
+        return False
 
     def _active_box(self):
         if self._edit_box is not None:

@@ -14,6 +14,7 @@
 #  along with this program; if not, write to the Free Software
 #  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
+import logging
 import os
 
 from PyQt6.QtCore import qRound
@@ -26,6 +27,8 @@ from pyefis.screens.instrument_table import instrument
 from pyefis.screens.instrument_spec import (
     ENCODER_ORDER, Binding, ContainerSlot, EncoderSupport, InstrumentSpec, Prop,
     FixValue)
+
+log = logging.getLogger(__name__)
 
 
 def build_weston(screen, config, font_percent=None, font_family=None, replace=None):
@@ -249,6 +252,13 @@ def build_nav_status(screen, config, font_percent=None, font_family=None, replac
     return instrument("NavStatus")(screen, font_family=font_family,
                                    font_percent=font_percent)
 
+def build_weather_page(screen, config, font_percent=None, font_family=None,
+                       replace=None):
+    # font_percent is a multiplier on the page's height-derived text sizes,
+    # the reading build_nav_status gives it.
+    return instrument("WeatherPage")(screen, font_family=font_family,
+                                     font_percent=font_percent)
+
 def build_autopilot_panel(screen, config, font_percent=None, font_family=None,
                           replace=None):
     # font_percent is a multiplier on the panel's box-derived text sizes, the
@@ -275,11 +285,12 @@ INSTRUMENT_DEFAULT_OPTIONS = {}
 # config properties (category 1), the FIX-database values the instrument reads
 # (category 2), twin preview hints (category 3), and the editor flags. The
 # editor schema exporter and (by derivation) the configurator twins read from
-# here -- so the three mirrors can no longer drift. Instruments not yet
-# migrated fall back to the curated metadata in pyefis.editor.schema.
+# here -- so the three mirrors can no longer drift. Every instrument type has a
+# record; the curated dicts in pyefis.editor.schema are empty.
 #
-# Migration pattern (see docs/adding_an_instrument.md): move an instrument's
-# entries out of the curated dicts in editor/schema.py and into a record here.
+# A new instrument gets a record here and nowhere else (see
+# docs/adding_an_instrument.md). A bindable Prop is restated by the widget's
+# _live_binding_specs(); tests/editor/test_registry.py holds them together.
 # ---------------------------------------------------------------------------
 REGISTRY: dict[str, InstrumentSpec] = {}
 
@@ -325,6 +336,21 @@ def _gauge_encoder_props():
         Prop("encoder_coarse_multiplier", "number", default=10,
              label="Outer ring step factor",
              help="the outer ring steps the value by knob step x this"),
+        Prop("encoder_set_scale", "number", default=1,
+             label="Knob key scale",
+             help="the knob writes the value times this, whole for an int "
+                  "key: 1000 sends a MHz frequency to a kHz key"),
+        Prop("encoder_radio_spacing", "string", default="",
+             label="Radio channel spacing",
+             help="25 or 8.33: the knob tunes a radio's standby live, outer "
+                  "ring 1 MHz wrapping 118-136, inner one channel wrapping "
+                  "in the MHz; it keeps the knob (no timeout). Blank = off"),
+        Prop("encoder_push_command", "fixkey", label="Knob push command key",
+             help="radio tuning: the knob's push writes \"<seq> VERB\" to "
+                  "this command key, e.g. COMCMD1"),
+        Prop("encoder_push_verb", "string", default="SWAP",
+             label="Knob push command",
+             help="radio tuning: the command the push sends"),
         Prop("encoder_set_real_time", "boolean", default=False,
              label="Write while turning",
              help="send each step to the FIX key as the knob turns; a "
@@ -502,9 +528,18 @@ def _svs_props():
              enum=["clearance", "subdued", "high_contrast"], apply="special",
              label="Terrain palette",
              help="clearance-band colour scheme" + dev),
+        # SVSSHADE2: defaults mirror pyefis.instruments.ai.terrain_shading
+        # (screens/ is core and may not import it); a test pins them equal.
+        Prop("svs_terrain_shading", "enum", default="relief",
+             enum=["relief", "clearance"], apply="special",
+             label="Terrain shading",
+             help="relief = the moving map's elevation colours, with amber, "
+                  "red and magenta only where clearance is low; clearance = "
+                  "every patch coloured by its clearance" + dev),
         Prop("svs_clearance_green_ft", "number", default=1000, apply="special",
              label="Safe clearance (ft)",
-             help="green at/above this height over terrain"),
+             help="amber below this height over terrain (green at/above "
+                  "it under clearance shading)"),
         Prop("svs_clearance_yellow_ft", "number", default=500, apply="special",
              label="Caution clearance (ft)", help="amber above this; red below"),
         Prop("svs_terrain_grid", "number", default=0.35, minimum=0.0, maximum=1.0,
@@ -635,6 +670,32 @@ def _tank_prop():
                 label="Tank", help="Bind to a tank from the aircraft page")
 
 
+# Unit switching (AER-6586, INS3). screenbuilder_options switches an option's
+# units only on a type whose record declares it, so these declarations decide
+# which instruments switch. The readout starts in the first unit named here
+# unless the preferences ``units:`` block names the other.
+_UNIT_SWITCH_LABELS = {
+    "temperature": ("Switch temperature units", "deg F and deg C"),
+    "temperature_difference": ("Switch temperature-difference units",
+                               "deg F and deg C, as a difference (a span)"),
+    "pressure": ("Switch pressure units", "inHg and hPa"),
+    "altitude": ("Switch altitude units", "feet and metres"),
+}
+
+
+def _unit_switch_prop(name):
+    label, units = _UNIT_SWITCH_LABELS[name]
+    return Prop(name, "boolean", default=False, apply="special", label=label,
+                help=f"the Units button switches the readout between {units}")
+
+
+def _egt_mode_prop():
+    return Prop("egt_mode_switching", "boolean", default=False,
+                apply="special", label="EGT mode buttons",
+                help="respond to the EGT mode buttons (Normalize, Peak, "
+                     "Lean)")
+
+
 _register(InstrumentSpec(
     type="arc_gauge",
     label="Arc Gauge",
@@ -658,6 +719,8 @@ _register(InstrumentSpec(
         Prop("name_location", "enum", default="top", enum=["top", "right"],
              label="Name location",
              help="where the name label sits relative to the gauge"),
+        _unit_switch_prop("temperature"),
+        _unit_switch_prop("pressure"),
         _tank_prop(),
         *_gauge_encoder_props(),
     ],
@@ -776,7 +839,7 @@ _register(InstrumentSpec(
              replace=None: instrument("Altimeter")(screen, font_family=font_family)),
     dbkeys=["ALT"],
     keep_aspect=True,
-    properties=[_bg_opacity_prop()],
+    properties=[_bg_opacity_prop(), _unit_switch_prop("altitude")],
     preview={"value": 3500},
 ))
 
@@ -840,7 +903,10 @@ _register(InstrumentSpec(
              label="Altitude capture color", apply="special",
              help="selected-altitude box border while the autopilot "
                   "captures it (APALTCAP)"),
-        Prop("vs_bug", "boolean", default=True, label="VSSEL bug",
+        # Off, matching the widget for the default ALT tape (G99, pyEfis
+        # #557): the editor shows this default, and a `vs_bug: true` it
+        # writes would put an ft/min bug on an altitude scale.
+        Prop("vs_bug", "boolean", default=False, label="VSSEL bug",
              apply="special",
              help="on a VS tape, the VSSEL bug while the autopilot reports "
                   "VS active (on for a VS tape, off for an ALT tape)"),
@@ -851,6 +917,7 @@ _register(InstrumentSpec(
              label="Selected-VS key", apply="special",
              help="FIX key holding the selected vertical speed "
                   "(default VSSEL)"),
+        _unit_switch_prop("altitude"),
         _encoder_order_prop(),
     ],
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
@@ -983,30 +1050,43 @@ _register(InstrumentSpec(
              help="soft drop shadow on the static elements -- the rose disc "
                   "and the readout panel -- for a raised, layered look; off "
                   "by default"),
-        Prop("orientation", "enum", default="heading_up",
-             enum=["heading_up", "north_up", "track_up", "arc"],
-             label="Orientation",
-             help="compass presentation. heading_up/north_up/track_up show the "
-                  "full 360 rotating rose (today's look); arc shows an expanded "
-                  "forward ~120 sector (finer resolution on the tracked heading, "
-                  "decluttered of the rear rose)"),
         Prop("bearing1_enabled", "boolean", default=False,
              label="Bearing pointer 1",
              help="make the single-bar RMI bearing needle (BRG1) available. "
-                  "It points at VOR1 only (BRG1SRC). It starts Off; the BRG "
-                  "tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on "
-                  "the CDI's own source"),
+                  "It points at its one source, VOR1 or the ADF (Bearing "
+                  "pointer 1 source). It starts Off; the BRG tab steps NONE, "
+                  "BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own "
+                  "source"),
+        Prop("bearing1_source", "enum", default="vor1",
+             enum=["vor1", "adf1"], label="Bearing pointer 1 source",
+             help="what the single-bar pointer points at, fixed for this "
+                  "installation: VOR1 (NAV1), or ADF1 for an aircraft with an "
+                  "ADF. An ADF pointer's readout shows ADF, the tuned "
+                  "frequency and the NDB ident looked up from the navaid db "
+                  "(not decoded); ANT mode shows ANT and no needle"),
         Prop("bearing2_enabled", "boolean", default=False,
              label="Bearing pointer 2",
              help="make the double-bar RMI bearing needle (BRG2) available. "
-                  "It points at VOR2 only (BRG2SRC). It starts Off; the BRG "
-                  "tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on "
-                  "the CDI's own source"),
+                  "It points at its one source, VOR2 or the ADF (Bearing "
+                  "pointer 2 source). It starts Off; the BRG tab steps NONE, "
+                  "BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own "
+                  "source"),
+        Prop("bearing2_source", "enum", default="vor2",
+             enum=["vor2", "adf1"], label="Bearing pointer 2 source",
+             help="what the double-bar pointer points at, fixed for this "
+                  "installation: VOR2 (NAV2), or ADF1 -- the usual choice for "
+                  "a panel with one NAV and one ADF"),
         Prop("bearing_color", "color", default="#00ffff",
              label="Bearing pointer color",
              help="colour of both bearing needles, their labels and the BRG "
                   "tab, whatever the source (source colour is the CDI's)",
              token="nav.reference"),
+        Prop("navaid_db_path", "string", default="", label="Navaid db path",
+             help="navaids.sqlite (tools/build_navaid_db.py; on the Pi "
+                  "/data/makerplane-data/navaids/current/navaids.sqlite), for "
+                  "the ident of the NDB an ADF pointer is tuned to: the "
+                  "nearest NDB on that frequency within 75 NM. Empty: no "
+                  "ident is shown"),
     ],
     encoder=EncoderSupport(editable=True, outer_ring=True),
     preview={"heading": 87, "course": 110, "track": 78, "gs": 120,
@@ -1053,6 +1133,9 @@ def _bar_gauge_props():
              help="append the FIX key's engineering units to the readout"),
         Prop("segments", "integer", default=0, label="Segments",
              help="0 = solid bar; >0 draws a segmented (LED-style) bar"),
+        _unit_switch_prop("temperature"),
+        _unit_switch_prop("temperature_difference"),
+        _unit_switch_prop("pressure"),
         _tank_prop(),
         *_gauge_encoder_props(),
     ]
@@ -1078,7 +1161,7 @@ _register(InstrumentSpec(
     builder=(lambda screen, config, font_percent=None, font_family=None,
              replace=None: instrument("VerticalBar")(
                  screen, min_size=False, font_family=font_family)),
-    properties=_bar_gauge_props(),
+    properties=[*_bar_gauge_props(), _egt_mode_prop()],
     fix_values=_gauge_fix_values(),
     preview={"value": "72", "fill": 0.72},
     encoder=_GAUGE_KNOB,
@@ -1112,6 +1195,9 @@ _register(InstrumentSpec(
              help="widest string the readout reserves space for (sizing)"),
         Prop("show_units", "boolean", default=False, label="Show units",
              help="append the FIX key's engineering units to the readout"),
+        _unit_switch_prop("temperature"),
+        _unit_switch_prop("pressure"),
+        _unit_switch_prop("altitude"),
         *_gauge_encoder_props(),
     ],
     fix_values=_gauge_fix_values(),
@@ -1253,13 +1339,14 @@ _register(InstrumentSpec(
              label="Range (NM)",
              help="distance from the ownship anchor to the top edge (to "
                   "the compass arc in ND mode)",
-             bindable=Binding("index_ladder", key_option="range_key",
-                              ladder_option="range_ladder")),
+             bindable=Binding("scalar", key_option="range_key",
+                              step="step value")),
         Prop("range_key", "fixkey", default="",
              label="Range control key",
-             help="optional FIX key that cycles the range at runtime (a button "
-                  "'change value wrap' / the knob steps the ladder index). "
-                  "Empty = fixed range"),
+             help="optional FIX key that carries the range in NM at runtime "
+                  "(MAPRANGE): the map publishes its range there, lands a "
+                  "write on its nearest rung, and RANGE -/+ ('step value') "
+                  "step its ladder. Empty = fixed range"),
         Prop("range_ladder", "string", default="2,5,10,20,40,80,160",
              label="Range ladder",
              help="comma list of ranges the range buttons step through"),
@@ -1296,6 +1383,39 @@ _register(InstrumentSpec(
              label="ND mode control key",
              help="optional FIX key that switches the ND mode at runtime "
                   "(0=off, 1=expanded, 2=ctr). Empty = fixed"),
+        Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3, 4],
+             label="Declutter level",
+             help="0 = the map as configured; 1 hides roads and rivers; "
+                  "2 also airways; 3 also fixes; 4 also navaids and "
+                  "airports, with their flight-category dots. "
+                  "The route, traffic, terrain, radar and range rings "
+                  "stay. A layer that is off stays off at every level",
+             bindable=Binding("enum", key_option="declutter_key")),
+        Prop("declutter_key", "fixkey", default="",
+             label="Declutter control key",
+             help="optional FIX key that sets the declutter level at "
+                  "runtime (0-4; outside that is clamped). Empty = fixed"),
+        Prop("declutter_levels", "string", default="",
+             label="Declutter table override",
+             help="comma list of layer:level moving a layer in the "
+                  "declutter table, e.g. 'airports:2,roads:2'; level 0 = "
+                  "never hidden. The route, traffic and terrain cannot be "
+                  "moved"),
+        Prop("layer_panel", "boolean", default=False,
+             label="Layer panel",
+             help="a LAYERS key at the bottom left of the map opens a "
+                  "panel of one-tap toggles: airports, waypoints, navaids, "
+                  "airways, roads, rivers. Filled = on, outline = off, "
+                  "dimmed with DCLTR = on but hidden by the declutter "
+                  "level. The route, traffic and terrain get no toggle"),
+        Prop("layer_keys", "string", default="",
+             label="Layer control key prefix",
+             help="optional FIX key prefix that carries each toggle "
+                  "layer's on/off at runtime: MAP binds MAPAIRPORTS, "
+                  "MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS and "
+                  "MAPRIVERS. The map publishes a toggle there, follows a "
+                  "write, and adopts a value restored before it starts. "
+                  "Empty = each layer_<id> option stays local to this map"),
         Prop("touch_gestures", "boolean", default=True,
              label="Touch gestures",
              help="two-finger pinch=zoom, drag=pan, twist=rotate; mouse wheel "
@@ -1388,8 +1508,13 @@ _register(InstrumentSpec(
         Prop("layer_roads", "boolean", default=True,
              label="Layer: roads",
              help="roads from the highways pack, LOD by range: interstates "
-                  "when zoomed out (<=80 NM), arterials added as you zoom "
-                  "in (primary <=20 NM, secondary <=5 NM)"),
+                  "when zoomed out (<= roads_max_nm), arterials added as "
+                  "you zoom in (trunk <=40 NM, primary <=20 NM, secondary "
+                  "<=5 NM)"),
+        Prop("roads_max_nm", "number", default=80.0, minimum=0,
+             maximum=320, step=5, label="Roads: max range (NM)",
+             help="roads hidden above this range; interstates alone draw from "
+                  "40 NM out to it. The closer-in class bands do not move"),
         Prop("highway_db_path", "string", default="",
              label="Roads db path",
              help="highways.sqlite (the SVS highway_db_path; on the Pi "
@@ -1409,6 +1534,11 @@ _register(InstrumentSpec(
              help="rivers/waterways as lines from the rivers pack (#92), "
                   "LOD by range: major rivers when zoomed out, canals and "
                   "streams added close in"),
+        Prop("rivers_max_nm", "number", default=60.0, minimum=0,
+             maximum=320, step=5, label="Rivers: max range (NM)",
+             help="rivers hidden above this range; major rivers alone draw "
+                  "from 25 NM out to it. The closer-in class bands do not "
+                  "move"),
         Prop("river_db_path", "string", default="",
              label="Rivers db path",
              help="rivers.sqlite (shares the highways schema; on the Pi "
@@ -1422,6 +1552,24 @@ _register(InstrumentSpec(
              label="Layer: airports",
              help="FAA sectional airport symbols with ident labels "
                   "(declutters by zoom)"),
+        Prop("airports_max_nm", "number", default=80.0, minimum=0,
+             maximum=320, step=5, label="Airports: max range (NM)",
+             help="all airport symbols shown at/below this range; above "
+                  "it only long hard runways draw, out to the far range"),
+        Prop("airports_far_max_nm", "number", default=250.0, minimum=0,
+             maximum=320, step=5, label="Airports: far range (NM)",
+             help="airports with a long hard runway draw as symbols "
+                  "without idents from the max range out to this range; "
+                  "at or below the max range, no airports draw past it"),
+        Prop("airports_far_min_rwy_ft", "number", default=5000.0,
+             minimum=0, maximum=15000, step=100,
+             label="Airports: far runway length (ft)",
+             help="shortest hard runway an airport needs to draw past the "
+                  "max range"),
+        Prop("airports_ident_max_nm", "number", default=40.0, minimum=0,
+             maximum=320, step=5, label="Airports: ident range (NM)",
+             help="airport ident labels shown at/below this range; symbols "
+                  "alone above it"),
         Prop("nasr_db_path", "string", default="",
              label="Airport db path",
              help="NASR airports.sqlite (the SVS nasr_db_path; on the "
@@ -1430,12 +1578,31 @@ _register(InstrumentSpec(
         Prop("layer_navaids", "boolean", default=True,
              label="Layer: navaids",
              help="VOR/NDB symbols with ident and frequency"),
+        Prop("navaids_max_nm", "number", default=160.0, minimum=0,
+             maximum=320, step=5, label="Navaids: max range (NM)",
+             help="navaid symbols hidden above this range"),
+        Prop("navaids_freq_max_nm", "number", default=40.0, minimum=0,
+             maximum=320, step=5, label="Navaids: frequency range (NM)",
+             help="navaid frequencies shown beside the ident at/below this "
+                  "range; ident alone above it"),
         Prop("layer_fixes", "boolean", default=False,
              label="Layer: waypoints",
-             help="named fixes as open triangles (shown at/below 20 NM)"),
+             help="named fixes as open triangles (shown at/below "
+                  "fixes_max_nm)"),
+        Prop("fixes_max_nm", "number", default=20.0, minimum=0,
+             maximum=320, step=5, label="Waypoints: max range (NM)",
+             help="named fixes hidden above this range (at most 400 drawn at "
+                  "any range)"),
         Prop("layer_airways", "boolean", default=False,
              label="Layer: airways",
              help="victor/T-route segments with idents"),
+        Prop("airways_max_nm", "number", default=160.0, minimum=0,
+             maximum=320, step=5, label="Airways: max range (NM)",
+             help="airway lines hidden above this range"),
+        Prop("airways_label_max_nm", "number", default=80.0, minimum=0,
+             maximum=320, step=5, label="Airways: ident range (NM)",
+             help="airway idents shown at/below this range; lines alone above "
+                  "it"),
         Prop("navaid_db_path", "string", default="",
              label="Navaid db path",
              help="navaids.sqlite (tools/build_navaid_db.py; on the Pi "
@@ -1445,16 +1612,66 @@ _register(InstrumentSpec(
              help="active route: past/active/future legs, waypoint symbols, "
                   "direct-to and the suspended-at-MAP extended final course "
                   "(FP6; no database, reads the FIX flight-plan bus)"),
+        Prop("flight_plan_max_nm", "number", default=160.0, minimum=0,
+             maximum=320, step=5, label="Flight plan: symbol range (NM)",
+             help="waypoint symbols hidden above this range; the legs always "
+                  "draw"),
+        Prop("flight_plan_ident_max_nm", "number", default=80.0, minimum=0,
+             maximum=320, step=5, label="Flight plan: ident range (NM)",
+             help="waypoint idents shown at/below this range; symbols alone "
+                  "above it"),
         Prop("layer_traffic", "boolean", default=True,
              label="Layer: traffic",
              help="ADS-B traffic from the FIX TFC block: relative altitude "
                   "(needs PALT), trend arrow, alerted targets flash yellow, "
                   "degraded targets drawn open, stale ones grey; TFC FAIL "
                   "when a working receiver stops (no database)"),
+        Prop("layer_nexrad", "boolean", default=False,
+             label="Layer: radar",
+             help="FIS-B NEXRAD radar from the gateway's @xnexrad request "
+                  "(needs a stratux plugin with fisb: true): green, yellow, "
+                  "red, magenta from 20 dBZ, a legend with the oldest "
+                  "block's time; whether the map starts with it on"),
+        Prop("nexrad_control", "boolean", default=False,
+             label="Radar toggle on the map",
+             help="a RADAR key at the bottom right: tap the legend to turn "
+                  "the radar off, RADAR OFF to turn it on (pilot declutter)"),
+        Prop("nexrad_refresh_s", "number", default=15,
+             label="Radar refresh (s)",
+             help="how often the map asks the gateway for the radar; with "
+                  "no answer for three periods the radar is taken off and "
+                  "the legend says NOT UPDATED"),
+        Prop("layer_flight_category", "boolean", default=False,
+             label="Layer: flight category",
+             help="METAR flight category from the gateway's @xstations "
+                  "request (needs a stratux plugin with fisb: true): a dot "
+                  "on each airport drawn, VFR green, MVFR blue, IFR red, "
+                  "LIFR magenta, with a legend; no current METAR, no dot"),
+        Prop("flight_category_refresh_s", "number", default=30,
+             label="Flight category refresh (s)",
+             help="how often the map asks the gateway for the categories; "
+                  "with no answer for three periods the dots are taken off "
+                  "and the legend says NOT UPDATED"),
         Prop("terrain_mode", "enum", default="relief",
              enum=["relief", "caution"], label="Terrain mode",
-             help="relief = sectional-style hypsometric; caution = "
-                  "TAWS-style amber/red relative to altitude"),
+             help="relief = sectional-style hypsometric; caution = the "
+                  "same relief with the SVS hazard bands over it: amber "
+                  "and red by clearance below ownship, magenta above. "
+                  "Needs TALT (GPS MSL height); without it, relief and "
+                  "TERR UNAVAIL"),
+        Prop("terrain_palette", "enum", default="clearance",
+             enum=["clearance", "subdued", "high_contrast"],
+             label="Terrain hazard palette",
+             help="caution-mode band colours; the same schemes as the "
+                  "SVS palette"),
+        Prop("clearance_green_ft", "number", default=1000,
+             label="Caution clearance (ft)",
+             help="caution mode: amber below this height over terrain "
+                  "(the SVS default)"),
+        Prop("clearance_yellow_ft", "number", default=500,
+             label="Warning clearance (ft)",
+             help="caution mode: red below this height over terrain "
+                  "(the SVS default)"),
         Prop("water_db_path", "string", default="",
              label="Water db path",
              help="water.sqlite (the SVS water_db_path; on the Pi "
@@ -1486,6 +1703,8 @@ _register(InstrumentSpec(
              label="Perf: overlay chip",
              help="draw a small on-screen perf stats chip (dev only)"),
     ],
+    # The knob by the focus action only (TESS2, AER-6622): not in the walk.
+    encoder=EncoderSupport(editable=True, outer_ring=True),
 ))
 
 _register(InstrumentSpec(
@@ -1711,6 +1930,39 @@ _register(InstrumentSpec(
              "waypoints": [{"id": "KSBA"}, {"id": "GVO"}, {"id": "KSMX"}]},
 ))
 
+# `weather_page` (WXD2, CAP-402, billmallard/pyEfis#655): one station's
+# FIS-B text weather by kind, read from the gateway through
+# pyefis.weather_client (the @xweather request, not FIX keys). Spec:
+# docs/weather_page_spec.md. The constructor starts nothing; the request
+# worker starts when the page is shown, so it builds in isolation.
+_register(InstrumentSpec(
+    type="weather_page",
+    label="Weather (FIS-B)",
+    category="navigation",
+    builder=build_weather_page,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["LAT", "LONG", "FPLCOUNT", "FPLSEQ"],
+    properties=[
+        Prop("station_source", "enum", default="nearest",
+             enum=["nearest", "destination", "typed"], label="Station",
+             help="station shown first: the nearest airport, the active "
+                  "flight plan's destination airport, or the typed station "
+                  "below; the pilot can change it on the page"),
+        Prop("station", "string", default="", label="Typed station",
+             help="station identifier used when Station is typed (KSBA)"),
+        Prop("nasr_db_path", "string", default="", label="Airport db path",
+             help="NASR airports.sqlite for the nearest airport (same path "
+                  "as the flight plan's nasr_db_path); blank: NRST shows no "
+                  "station"),
+        Prop("refresh_s", "number", default=30.0, minimum=5.0, maximum=300.0,
+             step=5.0, label="Refresh (s)",
+             help="how often the page asks the gateway again; the page is "
+                  "drawn old after three periods with no answer"),
+    ],
+    preview={"station": "KCVG"},
+))
+
 # `nav_status` (FP7, billmallard/pyEfis#189): the GNX 375 from-to-next field
 # (guide 3-41/3-42) as a one-line chip -- WPFROM > WPNAME > WPNEXT, the
 # FPLSTATE badge, optional WPDIS/WPETE and FPLPHASE, the loaded procedure's
@@ -1808,6 +2060,157 @@ _register(InstrumentSpec(
     ],
     preview={"lat": "HDG", "lat_arm": "GPS", "ap": "AP", "yd": "YD",
              "vert": "VS +500", "vert_arm": "ALT"},
+))
+
+# ANN1 (makerplane BACKLOG): a block of lamps, each bound to one FIX key by a
+# Button-grammar condition, one of the key's own flags, or an enum-to-text map.
+# Reads only. Red and amber light only from the key's own annunciate flag
+# (Bill, 2026-11-22); a local condition asking for them draws at advisory.
+def build_annunciator(screen, config, font_percent=None, font_family=None,
+                      replace=None):
+    opts = config.get("options", {}) or {}
+    return instrument("Annunciator")(screen, font_family=font_family,
+                                     font_percent=font_percent,
+                                     tiles=opts.get("tiles") or [])
+
+
+_register(InstrumentSpec(
+    type="annunciator",
+    label="Annunciator",
+    category="text",
+    builder=build_annunciator,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    properties=[
+        # Structured option (a list of tile mappings); represented as a
+        # single config value until the Prop model grows a list/object kind,
+        # as checklist's `checklists`. The configurator edits it with the
+        # Button's conditions editor (ANN2).
+        Prop("tiles", "string", default=None, apply="setter:setTiles",
+             label="Tiles",
+             help="list of lamps: label, key, and at most one of when (a "
+                  "Button-grammar condition), flag (annunciate, old, bad, "
+                  "fail) or enum (value -> text); plus on_text, off_text, "
+                  "level and flash_on_change seconds. Red/amber levels only "
+                  "with flag: annunciate"),
+        Prop("rows", "integer", default=1, minimum=1, maximum=12, step=1,
+             label="Rows", help="rows of tiles"),
+        Prop("cols", "integer", default=0, minimum=0, maximum=12, step=1,
+             label="Columns",
+             help="columns of tiles; 0 = as many as the tiles need"),
+        Prop("gap_px", "integer", default=4, minimum=0, maximum=40, step=1,
+             label="Tile gap (px)", help="space between and around tiles"),
+        Prop("border_width", "integer", default=2, minimum=1, maximum=20,
+             step=1, label="Tile outline (px)",
+             help="tile outline thickness; doubled while a change flashes"),
+        Prop("corner_radius", "integer", default=4, minimum=0, maximum=40,
+             step=1, label="Corner radius (px)",
+             help="tile corner rounding; 0 = square"),
+        Prop("bg_color", "color", default="#000000",
+             label="Background colour", help="the block's fill",
+             token="surface.base"),
+        Prop("bg_opacity", "integer", default=75, minimum=0, maximum=100,
+             step=1, label="Background opacity (%)",
+             help="0 = transparent (show what's behind), 100 = solid"),
+        Prop("status_color", "color", default="#00ff00",
+             label="Status colour", help="level status: on, normal",
+             token="state.valid"),
+        Prop("advisory_color", "color", default="#ffffff",
+             label="Advisory colour", help="level advisory",
+             token="ink.primary"),
+        Prop("info_color", "color", default="#00ffff",
+             label="Info colour", help="level info", token="accent"),
+        Prop("off_color", "color", default="#aaaaaa",
+             label="Off colour", help="a tile that is off",
+             token="ink.muted"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Caution colour",
+             help="level caution (flag: annunciate only)",
+             token="state.caution"),
+        Prop("warning_color", "color", default="#ff0000",
+             label="Warning colour",
+             help="level warning (flag: annunciate only)",
+             token="state.warning"),
+    ],
+    preview={"tiles": [
+        {"text": "GEAR DN", "level": "status"},
+        {"text": "PITOT HT", "level": "advisory"},
+        {"text": "FUEL PUMP", "level": "off"},
+        {"text": "ALT2 ON", "level": "status"},
+        {"text": "TRIM", "level": "caution"},
+        {"text": "GPS", "level": "info"},
+    ]},
+))
+
+# CAS3 (makerplane brief crew_alerting.md section 6): the crew alerting
+# window and its compact marker. Both read the CAS2 list (fix-gateway
+# database/cas.yaml) and write CASACK only, to acknowledge.
+def build_cas_window(screen, config, font_percent=None, font_family=None,
+                     replace=None):
+    return instrument("CASWindow")(screen, font_family=font_family,
+                                   font_percent=font_percent)
+
+
+def build_cas_marker(screen, config, font_percent=None, font_family=None,
+                     replace=None):
+    return instrument("CASMarker")(screen, font_family=font_family,
+                                   font_percent=font_percent)
+
+
+_CAS_DBKEYS = ["CASMSG{}".format(n) for n in range(1, 13)] + [
+    "CASCNT", "CASTOP", "CASSEQ", "CASACK"]
+
+
+def _cas_props():
+    return [
+        Prop("warning_color", "color", default="#ff0000",
+             label="Warning colour",
+             help="warning lines (red; AC 25.1322-1 reserves it)"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Caution colour",
+             help="caution lines (amber; AC 25.1322-1 reserves it)"),
+        Prop("advisory_color", "color", default="#ffffff",
+             label="Advisory colour",
+             help="advisory lines (white, as G3X and SkyView)"),
+        Prop("background_color", "color", default="#000000",
+             label="Background colour",
+             help="the fill behind the lines while any is shown"),
+        Prop("background_opacity", "number", default=0.75,
+             label="Background opacity", help="0 (clear) to 1 (opaque)"),
+        Prop("status_path", "string", default="~/.makerplane/pyefis/status.json",
+             label="Updater status file",
+             help="the updater's status.json, read for CATALOG REFUSED"),
+    ]
+
+
+_register(InstrumentSpec(
+    type="cas_window",
+    label="CAS Window",
+    category="system",
+    builder=build_cas_window,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=_CAS_DBKEYS,
+    properties=[
+        Prop("lines", "integer", default=4, minimum=1, maximum=12, step=1,
+             label="Lines",
+             help="message lines the window holds; past that the last line "
+                  "is +k, and a touch on it opens the full list"),
+    ] + _cas_props(),
+    preview={"lines": ["3|0|APLINK|AP LINK LOST|", "2|0|NAVFAIL|NAV FAIL|",
+                       "1|1|CASTEST|CAS TEST|"]},
+))
+
+_register(InstrumentSpec(
+    type="cas_marker",
+    label="CAS Marker",
+    category="system",
+    builder=build_cas_marker,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=_CAS_DBKEYS,
+    properties=_cas_props(),
+    preview={"level": "caution", "text": "CAUTION"},
 ))
 
 # The autopilot mode controller (AFC3, brief autopilot_control_head_plan.md
@@ -1929,7 +2332,7 @@ _register(InstrumentSpec(
     builder=build_virtual_vfr,
     # The attitude keys plus the position keys the SVS camera reads. COURSE
     # went with the legacy CIFP overlay (VVFR1, AER-5417), its only reader.
-    dbkeys=["PITCH", "LAT", "LONG", "ALT", "ROLL", "ALAT", "TAS"],
+    dbkeys=["PITCH", "LAT", "LONG", "TALT", "ROLL", "ALAT", "TAS"],
     svs_capable=True,
     offscreen_renderable=False,   # QOpenGLWidget SVS terrain; hangs offscreen
     builds_in_isolation=False,    # GL widget needs a real screen
@@ -2057,10 +2460,40 @@ for _t, _spec in REGISTRY.items():
         INSTRUMENT_DEFAULTS[_t] = list(_spec.dbkeys)
 
 
+# Described types (INS9): ``user.*`` instruments loaded at startup from the
+# config directory's description files by pyefis.instruments.described.loader.
+# They join the registry under their own namespace only, so they can never
+# replace a shipped type.
+USER_PREFIX = "user."
+
+
+def register_described(spec: InstrumentSpec) -> InstrumentSpec:
+    if not spec.type.startswith(USER_PREFIX):
+        raise ValueError(f"a described type is named user.*, not {spec.type!r}")
+    REGISTRY[spec.type] = spec
+    INSTRUMENT_FACTORIES[spec.type] = spec.builder
+    if spec.dbkeys:
+        INSTRUMENT_DEFAULTS[spec.type] = list(spec.dbkeys)
+    return spec
+
+
+def unregister_described():
+    """Drop every described type (tests, and a reload)."""
+    for table in (REGISTRY, INSTRUMENT_FACTORIES, INSTRUMENT_DEFAULTS):
+        for t in [t for t in table if t.startswith(USER_PREFIX)]:
+            del table[t]
+
+
 def create_instrument(
     screen, config, font_percent=None, font_family=None, replace=None
 ):
     factory = INSTRUMENT_FACTORIES.get(config["type"])
+    if factory is None and str(config["type"]).startswith(USER_PREFIX):
+        # A screen names a described type no description file provides: the
+        # placeholder, not a screen that fails to build.
+        log.error("instrument type '%s': no description file provides it; "
+                  "showing INVALID INSTRUMENT", config["type"])
+        return instrument("InvalidInstrument")(screen, config["type"], "")
     if factory is None:
         raise ValueError(f"Unknown instrument type '{config['type']}'")
     return factory(

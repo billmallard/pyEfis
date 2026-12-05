@@ -17,11 +17,14 @@ class RiversLayer(RoadsLayer):
     label = "Rivers"
     z = 9                       # under roads (z=10), over terrain relief
     default_on = True
+    declutter_level = 1         # DCLTR1: land data goes first
+    pilot_toggle = True         # DCLTR4
 
     _DB_OPTION = "river_db_path"
     _COLOR_OPTION = "river_color"
     _DEFAULT_COLOR = "#4a6d8c"  # muted water blue
     _PALETTE_DEFAULT_KEY = "river_default"
+    _MAX_OPTION = "rivers_max_nm"      # DCLTR5: the last band's outer edge
     _EXPAND_LINKS = False       # waterways have no _link ramps
     # RD2's true-scale roads do not apply: the class width table is roads
     # only, and a river keeps its tier pen and no casing at every range.

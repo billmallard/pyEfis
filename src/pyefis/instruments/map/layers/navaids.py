@@ -10,39 +10,48 @@
 #  fixes off (70k fixes need range-gating, <=20 NM only).
 
 import math
-import sqlite3
-import threading
-import time
 
 import numpy as np
 from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QFont, QPen, QPolygonF
 
+from pyefis.common.pack_reader import open_pack
 from pyefis.flightplan.waypoints import Waypoint
-from pyefis.instruments.map.layers import (STANDARD_PALETTE, MapLayer,
-                                           hit_distance, mark_drawn, qcolor,
-                                           range_bucket, register_layer)
+from pyefis.instruments.map.layers import (STANDARD_PALETTE,
+                                           JobWorkerLayer, hit_distance, mark_drawn, qcolor,
+                                           range_bucket, range_gate,
+                                           register_layer)
 
 BLUE = qcolor(STANDARD_PALETTE["navaid"])
 DARKBLUE = qcolor(STANDARD_PALETTE["fix"])
 
 
-class _DbLayer(MapLayer):
+class _DbLayer(JobWorkerLayer):
     """Shared windowed-sqlite snapshot machinery."""
 
     _SNAP_FRAC = 0.25
+    #: DCLTR5: the screen option that overrides ``_MAX_RANGE`` (NM)
+    _MAX_OPTION = None
+    #: the navaids.sqlite table this layer queries (PACKRD1)
+    _TABLE = None
 
     def __init__(self):
         super(_DbLayer, self).__init__()
         self._path = ""
+        self._max_range = self._MAX_RANGE
         self._snap = None
-        self._job = None
-        self._worker = None
-        self._lock = threading.Lock()
+        self._con = None        # opened read-only by configure (PACKRD1)
 
     def configure(self, owner):
         self._owner = owner
+        # PACKRD1: open (read-only) and check the pack once, here. A missing
+        # or bad pack disables the layer with one log line -- a bare
+        # connect created a missing file as an empty database and the
+        # worker then failed, with a traceback, on every frame.
         self._path = str(getattr(owner, "navaid_db_path", "") or "")
+        self._con = open_pack(self._path, (self._TABLE,), ("navaids",),
+                              name="map " + self.id) if self._path else None
+        self._max_range = range_gate(owner, self._MAX_OPTION, self._MAX_RANGE)
 
     def _key(self, x):
         snap = max(1.0, x.range_nm * self._SNAP_FRAC)
@@ -50,7 +59,8 @@ class _DbLayer(MapLayer):
                 range_bucket(x.range_nm))
 
     def is_settled(self, x):
-        if not self._path or x.range_nm > self._MAX_RANGE:
+        if (not self._path or self._con is None
+                or x.range_nm > self._max_range):
             return True
         key = self._key(x)
         with self._lock:
@@ -63,30 +73,17 @@ class _DbLayer(MapLayer):
         key = self._key(x)
         with self._lock:
             snap = self._snap
-            if snap is not None and snap[0] == key:
-                return snap[1]
-            if getattr(x, "defer_render", False):
-                return snap[1] if snap else None
-            # Don't refresh an in-flight job for the same window: the
-            # tuple carries the raw pose, so a same-key repost makes
-            # the worker's latest-wins check discard the finished
-            # snapshot every time the aircraft is moving (#89).
-            if self._job is None or self._job[0] != key:
-                self._job = (key, x.lat0, x.lon0, x.range_nm)
-                perf = getattr(self._owner, "perf", None)
-                if perf is not None:
-                    perf.layer(self.id).jobs_requested += 1
-            if self._worker is None:
-                self._worker = threading.Thread(
-                    target=self._worker_loop,
-                    name="map-" + self.id, daemon=True)
-                self._worker.start()
+        if snap is not None and snap[0] == key:
+            return snap[1]
+        # No usable pack (refused at configure): nothing to collect.
+        if self._con is not None and not getattr(x, "defer_render", False):
+            self._post((key, x.lat0, x.lon0, x.range_nm))
         return snap[1] if snap else None
 
     def _painted_rows(self, x):
         """FP10 hit-test: the rows the last ``paint()`` drew from, under
         the same range gate -- never a new query."""
-        if not self._path or x.range_nm > self._MAX_RANGE:
+        if not self._path or x.range_nm > self._max_range:
             return []
         with self._lock:
             snap = self._snap
@@ -102,56 +99,16 @@ class _DbLayer(MapLayer):
             cached = self._cols = (rows, arrs)
         return cached[1]
 
-    def _worker_loop(self):
-        last = None
-        con = None
-        while True:
-            with self._lock:
-                job = self._job
-            if job is None or job == last:
-                time.sleep(0.05)
-                continue
-            con = self._process_job(job, con)
-            last = job
-            try:
-                self._owner.update()
-            except RuntimeError:
-                return
+    # --- worker (JobWorkerLayer: newest wins, AER-588) ---------------------
+    _WORK_NOUN = "collect"
 
-    def _process_job(self, job, con):
-        """MP6 instrumentation around the same latest-wins collect/publish
-        the other layers use (AER-588): a finished collect is always
-        published, even if a newer job replaced ``_job`` while it ran --
-        see terrain.py's ``_process_job`` for the rationale. That race is
-        still counted as ``jobs_superseded`` (published, but already
-        stale by the time it landed). Returns the sqlite connection so
-        the loop can keep reusing it."""
-        perf = getattr(self._owner, "perf", None)
-        ls = perf.layer(self.id) if perf is not None else None
-        if ls is not None:
-            ls.jobs_started += 1
-        t0 = time.perf_counter()
-        try:
-            if con is None:
-                con = sqlite3.connect(self._path)
-            rows = self._query(con, *job[1:])
-            ms = (time.perf_counter() - t0) * 1000.0
-            with self._lock:
-                superseded = self._job != job
-                self._snap = (job[0], rows)
-            if ls is not None:
-                ls.record_render_ms(ms)
-                ls.jobs_published += 1
-                if superseded:
-                    ls.jobs_superseded += 1
-        except Exception:
-            import logging
-            logging.getLogger(__name__).exception(
-                "map %s collect failed", self.id)
-            with self._lock:
-                if self._job == job:
-                    self._job = None   # let the next paint re-request
-        return con
+    def _work(self, job):
+        # The read-only connection configure opened (check_same_thread off);
+        # only this worker queries it.
+        return self._query(self._con, *job[1:])
+
+    def _store(self, job, result):
+        self._snap = (job[0], result)
 
     @staticmethod
     def _bbox(lat0, lon0, range_nm):
@@ -163,10 +120,23 @@ class _DbLayer(MapLayer):
 @register_layer
 class NavaidsLayer(_DbLayer):
     id = "navaids"
+    _TABLE = "navaids"
     label = "Navaids"
     z = 40
     default_on = True
+    declutter_level = 4         # DCLTR1; DCLTR3 moved it from 3
+    pilot_toggle = True         # DCLTR4
     _MAX_RANGE = 160.0
+    _MAX_OPTION = "navaids_max_nm"
+    #: frequencies label the idents at/below this range (NM); default for
+    #: the screen option ``navaids_freq_max_nm`` (DCLTR5)
+    _FREQ_RANGE = 40.0
+    _freq_max_nm = _FREQ_RANGE
+
+    def configure(self, owner):
+        super(NavaidsLayer, self).configure(owner)
+        self._freq_max_nm = range_gate(owner, "navaids_freq_max_nm",
+                                       self._FREQ_RANGE)
 
     def _query(self, con, lat0, lon0, range_nm):
         a, b, c, d = self._bbox(lat0, lon0, range_nm)
@@ -187,14 +157,14 @@ class NavaidsLayer(_DbLayer):
         return out
 
     def paint(self, p, x):
-        rows = self._snapshot(x, self._MAX_RANGE)
+        rows = self._snapshot(x, self._max_range)
         if not rows:
             return
         r = max(5.0, min(12.0, x.w * 0.014))
         f = QFont(x.font_family)
         f.setPixelSize(max(8, int(x.w * 0.022)))
         p.setFont(f)
-        show_freq = x.range_nm <= 40
+        show_freq = x.range_nm <= self._freq_max_nm
         blue = qcolor(getattr(x, "palette", STANDARD_PALETTE)["navaid"])
         for nid, ntype, freq, lat, lon in rows:
             c = x.to_screen(lat, lon)
@@ -236,10 +206,14 @@ class NavaidsLayer(_DbLayer):
 @register_layer
 class FixesLayer(_DbLayer):
     id = "fixes"
+    _TABLE = "fixes"
     label = "Waypoints"
     z = 38
     default_on = False
+    declutter_level = 3         # DCLTR3: after the airways, its own step
+    pilot_toggle = True         # DCLTR4
     _MAX_RANGE = 20.0           # range-gated: fixes are dense
+    _MAX_OPTION = "fixes_max_nm"
 
     def _query(self, con, lat0, lon0, range_nm):
         a, b, c, d = self._bbox(lat0, lon0, range_nm)
@@ -257,7 +231,7 @@ class FixesLayer(_DbLayer):
         return out
 
     def paint(self, p, x):
-        rows = self._snapshot(x, self._MAX_RANGE)
+        rows = self._snapshot(x, self._max_range)
         if not rows:
             return
         s = max(3.0, x.w * 0.008)
@@ -288,10 +262,23 @@ class FixesLayer(_DbLayer):
 @register_layer
 class AirwaysLayer(_DbLayer):
     id = "airways"
+    _TABLE = "awy_segments"
     label = "Airways"
     z = 25
     default_on = False
+    declutter_level = 2         # DCLTR3: the first nav layer to go
+    pilot_toggle = True         # DCLTR4
     _MAX_RANGE = 160.0
+    _MAX_OPTION = "airways_max_nm"
+    #: airway idents label the segments at/below this range (NM); default
+    #: for the screen option ``airways_label_max_nm`` (DCLTR5)
+    _LABEL_RANGE = 80.0
+    _label_max_nm = _LABEL_RANGE
+
+    def configure(self, owner):
+        super(AirwaysLayer, self).configure(owner)
+        self._label_max_nm = range_gate(owner, "airways_label_max_nm",
+                                        self._LABEL_RANGE)
 
     def _query(self, con, lat0, lon0, range_nm):
         a, b, c, d = self._bbox(lat0, lon0, range_nm)
@@ -302,7 +289,7 @@ class AirwaysLayer(_DbLayer):
             (a, b, c, d, a, b, c, d)).fetchall()
 
     def paint(self, p, x):
-        rows = self._snapshot(x, self._MAX_RANGE)
+        rows = self._snapshot(x, self._max_range)
         if not rows:
             return
         pen = QPen(qcolor(getattr(x, "palette", STANDARD_PALETTE)["airway"]))
@@ -320,7 +307,8 @@ class AirwaysLayer(_DbLayer):
         m = pen.widthF() + 2.0
         off = (((x1 < -m) & (x2 < -m)) | ((x1 > x.w + m) & (x2 > x.w + m))
                | ((y1 < -m) & (y2 < -m)) | ((y1 > x.h + m) & (y2 > x.h + m)))
-        first = self._first_rows(rows) if x.range_nm <= 80 else ()
+        first = self._first_rows(rows) if x.range_nm <= self._label_max_nm \
+            else ()
         p.setPen(pen)
         for i in np.flatnonzero(~off).tolist():
             a, b, c, d = x1[i], y1[i], x2[i], y2[i]

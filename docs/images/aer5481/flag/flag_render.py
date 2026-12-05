@@ -13,7 +13,7 @@ pend = dict(live, panel_change={"pending": True, "config_hash": "9f2c4b7a01de" +
             "config_version": 8, "changed": "2026-11-14T01:40:00Z", "trigger": "boot"})
 out = os.path.expanduser("~/bench-scratch/aer5481")
 for name, doc in (("flag_pending", pend), ("flag_no_change", live)):
-    p = tempfile.mktemp(suffix=".json"); open(p, "w").write(json.dumps(doc))
+    fd, p = tempfile.mkstemp(suffix=".json"); os.write(fd, json.dumps(doc).encode()); os.close(fd)
     host = QWidget(); host.setStyleSheet("background:#3A6EA5;"); host.resize(233, 89)
     a = data_status.DataAnnunciation(host, status_path=p); a.setGeometry(30, 20, 173, 49)
     host.show(); app.processEvents()

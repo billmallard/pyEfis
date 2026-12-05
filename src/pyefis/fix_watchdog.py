@@ -49,6 +49,8 @@ from PyQt6.QtCore import QEvent, QObject, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
+import pyavtools.fix
+
 log = logging.getLogger(__name__)
 
 # Input keys the gateway is expected to carry, tried in order.  The ping
@@ -64,6 +66,8 @@ OFF_START_FAILED = "start-failed"   # start raised (bad FixLinkTimeout, ...)
 OFF_DISABLED = "disabled"           # FixLinkTimeout <= 0
 OFF_NO_PING_KEY = "no-ping-key"     # no ping candidate in the FIX database
 off_reason = None
+# The watchdog start() made, or None; read by link_lost().
+running = None
 
 # The cue's wording and look are a safety-cue decision for Bill (AER-5983);
 # this is the proposal on that card.
@@ -146,6 +150,39 @@ def choose_ping_key(db, candidates):
     return None
 
 
+# Quality flags on every pyEfis write (NFX1, AER-6833).
+#
+# The Net-FIX client sentence is ``ID;value;abfs``: annunciate, bad, fail,
+# secondary fail (fix-gateway doc/appendix/netfixascii.rst), and that is how
+# the gateway parses it.  The pinned pyavtools DB_Item.output_value sends
+# annunciate, a literal 0 where the server-to-client sentence has old, then
+# bad and fail, so every flag after the first lands one place late: a write
+# with bad set records fail on the gateway, and one with fail set records
+# secfail and clears the gateway's own fail.  pyEfis cannot fix the library
+# (no fork; pyproject.toml pins makerplane/pyAvTools), so it replaces that one
+# method with the spec's order.  Secondary fail is not sent: pyEfis holds no
+# secondary-fail state, so the fourth flag stays 0, as before.
+# test_upstream_output_value_still_misorders pins the library's defect, so a
+# pyavtools bump that fixes it says this override can go.
+
+def _output_value_abfs(self):
+    if self.block_output:
+        # Do not send data we just received (as pyavtools does)
+        self.block_output = False
+        return
+    flags = "".join("1" if f else "0"
+                    for f in (self.annunciate, self.bad, self.fail, False))
+    pyavtools.fix.db.queue_out(
+        "{0};{1};{2}\n".format(self.key, self.value, flags).encode())
+
+
+def use_spec_flag_order():
+    """Make every DB_Item write send its flags in the Net-FIX ``abfs`` order.
+    Call before ``fix.initialize``: the interval outputs bind
+    ``item.output_value`` when the gateway defines each item."""
+    pyavtools.fix.DB_Item.output_value = _output_value_abfs
+
+
 def start(db, config):
     """Start the watchdog from the ``main`` config section.
 
@@ -155,13 +192,21 @@ def start(db, config):
     Returns the running watchdog, or None with ``off_reason`` saying why.
     Never raises: a watchdog that cannot start must not stop the display.
     """
-    global off_reason
+    global off_reason, running
     try:
         watchdog, off_reason = _start(db, config)
     except Exception:
         log.critical("FIX link watchdog failed to start", exc_info=True)
         watchdog, off_reason = None, OFF_START_FAILED
+    running = watchdog
     return watchdog
+
+
+def link_lost():
+    """True while the running watchdog has tripped (CAS3: the display's
+    GATEWAY LINK LOST alert). False when it is not running: that case has its
+    own cue, LINK MON OFF."""
+    return running is not None and bool(running.tripped)
 
 
 def _start(db, config):

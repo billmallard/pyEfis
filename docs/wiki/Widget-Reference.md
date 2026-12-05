@@ -50,9 +50,8 @@ README beside it has the command.
 **Options outside the tables.** An option the registry does not declare is
 still set on the instrument, and pyEFIS logs a warning that it "is applied but
 may have no effect". Where such an option does work, the reference page says
-so. A few are handled for every instrument: `temperature: true`,
-`pressure: true` and `altitude: true` (unit switching, on the types their
-pages name), and `egt_mode_switching` on vertical bars.
+so. The unit switches (`temperature`, `temperature_difference`, `pressure`, `altitude`) and
+`egt_mode_switching` work only on the types whose tables list them.
 
 **Ganged instruments.** A `ganged_` prefix on a type (`ganged_vertical_bar_gauge`)
 repeats it across groups; the stock screens build their cylinder rows this way.
@@ -72,9 +71,14 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `altimeter_dial` | Altimeter Dial | altitude | `ALT` | [Flight Instruments](Widgets-Flight-Instruments#altimeter_dial) |
 | `altimeter_tape` | Altimeter Tape | altitude | `ALT` | [Flight Instruments](Widgets-Flight-Instruments#altimeter_tape) |
 | `altimeter_trend_tape` | Altimeter Trend Tape | altitude | `VS` | [Flight Instruments](Widgets-Flight-Instruments#altimeter_trend_tape) |
+| `annunciator` | Annunciator | text | -- | [Text & Interactive](Widgets-Text-and-Interactive#annunciator) |
+| `ap_annunciator` | Autopilot Mode Annunciator | attitude | `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `VSSEL`, `IASSEL` | -- |
 | `arc_gauge` | Arc Gauge | gauge | -- | [Engine & Data Gauges](Widgets-Engine-Gauges#arc_gauge) |
 | `atitude_indicator` | Attitude Indicator | attitude | `PITCH`, `ROLL`, `ALAT`, `TAS` | [Attitude & SVS](Widgets-Attitude-and-SVS#atitude_indicator) |
+| `autopilot_panel` | Autopilot Panel | navigation | `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT` | -- |
 | `button` | Button | control | -- | [Text & Interactive](Widgets-Text-and-Interactive#button) |
+| `cas_marker` | CAS Marker | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_marker) |
+| `cas_window` | CAS Window | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_window) |
 | `checklist` | Checklist | list | -- | [Text & Interactive](Widgets-Text-and-Interactive#checklist) |
 | `data_annunciation` | Data Annunciation | system | -- | [System & Containers](Widgets-System#data_annunciation) |
 | `data_status` | Data Status (hidden) | system | -- | [System & Containers](Widgets-System#data_status) |
@@ -92,9 +96,10 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `turn_coordinator` | Turn Coordinator | attitude | `ROT`, `ALAT` | [Flight Instruments](Widgets-Flight-Instruments#turn_coordinator) |
 | `value_text` | Value Text | text | -- | [Text & Interactive](Widgets-Text-and-Interactive#value_text) |
 | `vertical_bar_gauge` | Vertical Bar Gauge | gauge | -- | [Engine & Data Gauges](Widgets-Engine-Gauges#vertical_bar_gauge) |
-| `virtual_vfr` | Virtual VFR / Synthetic Vision | attitude | `PITCH`, `LAT`, `LONG`, `ALT`, `ROLL`, `ALAT`, `TAS` | [Attitude & SVS](Widgets-Attitude-and-SVS#virtual_vfr) |
+| `virtual_vfr` | Virtual VFR / Synthetic Vision | attitude | `PITCH`, `LAT`, `LONG`, `TALT`, `ROLL`, `ALAT`, `TAS` | [Attitude & SVS](Widgets-Attitude-and-SVS#virtual_vfr) |
 | `vsi_dial` | VSI Dial | vertical_speed | `VS` | [Flight Instruments](Widgets-Flight-Instruments#vsi_dial) |
 | `vsi_pfd` | VSI (PFD) | vertical_speed | `VS` | [Flight Instruments](Widgets-Flight-Instruments#vsi_pfd) |
+| `weather_page` | Weather (FIS-B) | navigation | `LAT`, `LONG`, `FPLCOUNT`, `FPLSEQ` | [Navigation](Widgets-Navigation#weather_page) |
 | `weston` | Weston | system | -- | [System & Containers](Widgets-System#weston) |
 | `wind_display` | Wind Display | wind | `HWIND`, `XWIND` | [Flight Instruments](Widgets-Flight-Instruments#wind_display) |
 
@@ -102,5 +107,8 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 
 **Hidden** types are not in the configurator's palette but still load, so
 panels that use them keep working.
+
+Types named `user.` come from your own description files; see
+[Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#described-instruments).
 
 The FIX keys themselves are described on [FIX Database Keys](FIX-Database-Keys).

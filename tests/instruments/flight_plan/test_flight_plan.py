@@ -818,6 +818,45 @@ def test_flightplan_page_verb_respects_hmi_group(fix, qtbot):
     assert w._page == "fpl"
 
 
+def _verb_widget(fix, qtbot):
+    _define_all_fp1_keys(fix)
+    hmi.initialize({})
+    w = flight_plan.FlightPlan(None)
+    qtbot.addWidget(w)
+    return w
+
+
+def test_flightplan_page_entry_opens_the_append_entry_page(fix, qtbot):
+    """TESS7: the Tessera head's ADD WPT key, as the footer's ADD."""
+    w = _verb_widget(fix, qtbot)
+    w._open_row_menu(0)
+    hmi.actions.trigger("flightplan page", "entry")
+    assert w._page == "entry"
+    assert w._entry_mode == {"kind": "append", "index": None}
+    assert w._row_menu_index is None
+
+
+def test_flightplan_page_menu_opens_the_fpl_menu_and_a_repeat_keeps_it(fix, qtbot):
+    """TESS7: the head's MENU key opens the FPL page's menu from any page,
+    and a second press does not toggle it shut."""
+    w = _verb_widget(fix, qtbot)
+    w._open_dto_page()
+    hmi.actions.trigger("flightplan page", "menu")
+    assert w._page == "fpl" and w._menu_open
+    hmi.actions.trigger("flightplan page", "menu")
+    assert w._page == "fpl" and w._menu_open
+
+
+@pytest.mark.parametrize("page", ["entry", "menu"])
+def test_flightplan_page_entry_and_menu_are_refused_on_a_locked_kiosk(
+        fix, qtbot, monkeypatch, page):
+    w = _verb_widget(fix, qtbot)
+    w._page = "fpl"
+    monkeypatch.setattr(flight_plan.kiosk, "locked", lambda: True)
+    hmi.actions.trigger("flightplan page", page)
+    assert w._page == "fpl" and not w._menu_open
+
+
 # ---------------------------------------------------------------------------
 # Direct To (DTO) page (FP5b)
 # ---------------------------------------------------------------------------

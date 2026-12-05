@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "6a7c5814",
+ "run": "local: tools/render_flag_states.py --out <scratch> --types weather_page, then --sheets (AER-6952)",
+ "device": "Qt offscreen platform, render_instrument mock FIX db",
+ "sha256": "bbb3d8533e11bcf2c56173e0ddf0e87ed1deffbec39c39b77caa1c3b649d8603",
+ "created_utc": "2026-11-30T02:53:23Z"
+}

@@ -1,0 +1,42 @@
+# ADF1 control head (ADF3, CAP-216): the mode on the left, the frequency on
+# the right, the way a panel ADF reads ("ADF 362.0").
+#
+# Roadmap 9.1's ADF block: ADF1FREQ is kHz, 190.0-1799.5, in 0.5 kHz steps.
+# The pilot tunes it here and the receiver echoes its active frequency back;
+# ADF1MODE (0 OFF, 1 ANT, 2 ADF, 3 BFO) is the receiver's, and the mode key
+# asks the receiver to change it. On the sim bench fix-gateway's X-Plane ADF
+# adapter takes both requests to the sim.
+#
+# Frequency: push (or touch) to edit, then the digits one at a time, as on
+# the COM displays. Only digits that give a 0.5 kHz step inside the key's
+# range are offered, so 190.0 is the lowest and 1799.5 the highest entry.
+# The map's TUNE ADF (tap an NDB) writes the same key.
+#
+# Grid: 8 rows by 29 columns; place it with that span to keep its shape.
+instruments:
+  - type: button
+    row: 0
+    column: 0
+    span:
+      rows: 8
+      columns: 8
+    options:
+      config: buttons/adf1-mode.yaml
+  - type: numeric_display
+    row: 0
+    column: 9
+    span:
+      rows: 8
+      columns: 20
+    preferences: TEXT1
+    options:
+      clipping: True
+      font_mask: "0000.0"
+      font_family: DejaVu Sans Mono
+      decimal_places: 1
+      dbkey: ADF1FREQ
+      encoder_order: 400040
+      encoder_multiplier: 0.5
+      encoder_num_enforce_multiplier: true
+      encoder_num_mask: "0000.0"
+      touch_edit: true

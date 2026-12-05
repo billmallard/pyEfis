@@ -37,11 +37,10 @@ class VSI_Dial(QWidget):
         self._roc = 0
         self.maxRange = 2000
         self.maxAngle = 170.0
-        self.item = fix.db.get_item("VS")
+        self.item = bugs.item_or_failed("VS")
         self.item.valueChanged[float].connect(self.setROC)
-        self.item.oldChanged[bool].connect(self.repaint)
-        self.item.badChanged[bool].connect(self.repaint)
-        self.item.failChanged[bool].connect(self.repaint)
+        self._quality = bugs.BugBinding("VS", self)
+        self._quality.qualityChanged.connect(self.repaint)
 
     def getRatio(self):
         # Return X for 1:x specifying the ratio for this instrument
@@ -209,11 +208,10 @@ class VSI_PFD(QWidget):
         self.marks = [(500,"500"),(1000,"1000"),(1500,"1500"),(2000,"2000")]
         self.scaleRoot = 0.8
         self._value = 0
-        self.item = fix.db.get_item("VS")
+        self.item = bugs.item_or_failed("VS")
         self.item.valueChanged[float].connect(self.setValue)
-        self.item.oldChanged[bool].connect(self.repaint)
-        self.item.badChanged[bool].connect(self.repaint)
-        self.item.failChanged[bool].connect(self.repaint)
+        self._quality = bugs.BugBinding("VS", self)
+        self._quality.qualityChanged.connect(self.repaint)
         # VSSEL bug (AFC4, brief section 5.5 item 5): on the scale while VS is
         # the active autopilot vertical mode on a fresh reading, gone when the
         # autopilot state goes old.
@@ -391,7 +389,7 @@ class AS_Trend_Tape(QGraphicsView):
         self._rate = 0.0
         self.scene = None
 
-        self.item = fix.db.get_item("IAS")
+        self.item = bugs.item_or_failed("IAS")
         self._airspeed = self.item.value
         self._bad = self.item.bad
         self._old = self.item.old
@@ -490,7 +488,7 @@ class Alt_Trend_Tape(QGraphicsView):
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
-        self.item = fix.db.get_item("VS")
+        self.item = bugs.item_or_failed("VS")
         self._vs = self.item.value
         # Display options (screen YAML / configurator). AC 23.1311-1C 8.11 /
         # AC 25-11B A.6: the VS scale should suit the airplane's climb and

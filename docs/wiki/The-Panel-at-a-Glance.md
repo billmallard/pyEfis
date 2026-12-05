@@ -9,7 +9,7 @@ knob. The instruments each have their own page, linked below.
 > instruments, not in place of them. It shows what fix-gateway feeds it. When
 > a source is lost it flags the value, but it cannot invent data.
 
-![The bench panel climbing out on the missed approach at about 94 kt and 720 ft/min: synthetic vision with the airspeed tape, altitude tape and VSI, the wind readout, the HSI bottom centre, and the tab column on the right showing the moving map](../images/panel/bench_panel_climb.png)
+![The bench panel climbing out on the missed approach at about 96 kt and 650 ft/min: synthetic vision with the mode strip across the top, the airspeed tape, altitude tape and VSI, the HSI bottom centre, the autopilot panel beside it, and the tab column on the right showing the moving map toward HANNU](../images/panel/bench_panel_climb.png)
 
 ## What is where
 
@@ -95,7 +95,7 @@ the screen you are on:
 |---|---|
 | **Data Status** | Opens the [Data Status](Data-Status-Updates-and-Notices#the-data-status-screen) screen. **Continue** brings you back to the screen you were on. |
 | **About** | Opens the [About](Data-Status-Updates-and-Notices#the-about-screen) screen. **Back** brings you back to the screen you were on. |
-| **Screens** | Lists every flight screen; the one you are on is outlined. Touch one to go there. |
+| **Screens** | Lists every loaded screen except Data Status and About, which have their own entries; the one you are on is outlined. Touch one to go there. Above 6 screens the list is two columns. **Back** returns to the menu. |
 | **Close** | Closes the menu. |
 
 A touch anywhere outside the menu closes it too, and it closes by itself after
@@ -104,7 +104,10 @@ and on the ground: every entry only shows information or changes the screen,
 and the Data Status **Update** button keeps its own rules.
 
 The swipe has to start within about 8 mm of the top edge and 25 mm of the right
-edge, move at least 15 mm down and 4 mm left, and finish within 1.5 seconds. A
+edge, move at least 15 mm down and 4 mm left, and finish within 1.5 seconds.
+On a small screen the corner is capped at a quarter of the width and 12% of
+the height. A swipe that goes more than twice as far left as down is not the
+menu. A
 tap on a button in that corner is still a tap, and a pan or pinch on the map or
 a scroll on the flight plan page does not open the menu. A gateway key opens
 the same menu, so a control head or a knob can be set up to open it too
@@ -124,6 +127,10 @@ That means the knob now changes it.
 - **Touching anywhere else** also clears it, and that touch still acts on
   whatever it lands on. Changing screens clears it too.
 - Only one value is selected at a time. Touching another value moves the ring.
+- A panel key can select a value as a touch would: the stock **HDG BUG**,
+  **BARO** and **MAP RNG** buttons (`TSBTN{id}32`, `TSBTN{id}36`,
+  `TSBTN{id}39`) select the heading bug, the altimeter setting and the map
+  range. See [the `focus` action](Widgets-Text-and-Interactive#actions).
 
 | Value | Inner knob | Outer ring | Push |
 |---|---|---|---|
@@ -168,7 +175,7 @@ The wind readout shows two components, as whole knots:
 - `RX` crosswind from the right or `LX` from the left, from `XWIND`.
 
 A grey `---` means the wind has failed or is not published; an orange `X` means
-it is flagged bad.
+it is flagged bad or has stopped updating (old).
 
 ## When a value is flagged
 
@@ -183,10 +190,13 @@ Every value carries fix-gateway's quality flags, and each instrument shows them.
 | A red **XXX** in a readout | That value has failed. |
 | A grey selected altitude, altimeter setting or bug | That value is old or bad. |
 | An amber **SVS UNAVAIL** | Synthetic vision is on but has no usable position, so the ground is drawn plain brown. |
+| An amber **SVS HGT** | The GPS altitude put the synthetic-vision view more than 30 ft under the terrain or runway drawn there; the view is lifted above it. See [Attitude and Synthetic Vision](Attitude-and-Synthetic-Vision#when-data-is-missing). |
 | A red value on a gauge | That item is annunciating. See [Engine Monitoring](Engine-Monitoring). |
+| An amber **LINK MON OFF** box at the top centre of every screen | The FIX link watchdog is not running, so pyEFIS would not flag the values if fix-gateway stopped answering. It stays until pyEFIS restarts with the watchdog running, and touches pass through it. See the [link watchdog](Customizing-Beyond-the-Configurator#the-data). |
+| A white **CAS NOT SHOWN** box at the bottom centre of every screen | fix-gateway is publishing crew alerts but no screen carries a CAS window or marker, so no alert can show. Touches pass through it. See [System & Containers](Widgets-System#cas_window). |
 
-These come from the data, not from the display: check the sensor or its
-fix-gateway plugin. If every value fails at once, pyEFIS has heard nothing from
+Apart from **LINK MON OFF** and **CAS NOT SHOWN**, these come from the data, not from the display:
+check the sensor or its fix-gateway plugin. If every value fails at once, pyEFIS has heard nothing from
 fix-gateway for 2 s (the default); see the
 [link watchdog](Customizing-Beyond-the-Configurator#the-data).
 

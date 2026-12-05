@@ -206,18 +206,30 @@ def _rdp(points, tol_deg):
     return points[keep]
 
 
-def _decimate(vertices, max_vertices):
-    """Simplify a polygon ring to <= ``max_vertices`` with Douglas-Peucker,
-    escalating the tolerance until it fits. Replaces the old stride decimation,
-    which connected every Nth perimeter point and, on long/winding/branching
-    water features (rivers, reservoir systems), cut chords across the feature
-    and rendered a huge solid blob over dry land. The render side
-    (WaterDB._decode_vertices) caps at this same 32, so a stored ring already
-    <= the cap is never re-decimated (and re-blobbed) at draw time."""
+def _decimate(vertices, max_vertices, tol_deg=None):
+    """Simplify a polygon ring with Douglas-Peucker.
+
+    Two modes:
+
+    - ``tol_deg`` given (inland water, AER-7164): bound the simplification
+      by GEOMETRIC ERROR. Every source vertex stays within ``tol_deg`` of
+      the stored outline, however many vertices that takes. A ring of
+      ``max_vertices`` or fewer is stored untouched, as in the cap mode.
+      The old vertex cap forced a long, thin, dendritic reservoir (Fort
+      Loudoun Lake: 8,920 source vertices, a small area) down to 32
+      vertices per ring by raising the DP tolerance until it fit, which
+      cut chords across every cove and drew the arms as triangles.
+    - ``tol_deg`` None (the ocean layer, the text format): simplify to
+      <= ``max_vertices``, escalating the tolerance until it fits.
+
+    The render side (WaterDB._decode_vertices) caps an UNTESSELLATED row at
+    this same 32; a row that carries triangles is drawn as stored."""
     n = len(vertices)
     if max_vertices is None or n <= max_vertices:
         return vertices
     pts = np.asarray(vertices, dtype=np.float64)
+    if tol_deg is not None:
+        return _simplify_to_tolerance(vertices, pts, tol_deg)
     tol = _BASE_TOL_DEG
     out = pts
     for _ in range(24):                 # escalate tolerance until under the cap
@@ -230,6 +242,26 @@ def _decimate(vertices, max_vertices):
     step = (len(out) - 1) / (max_vertices - 1)
     return [(float(out[int(round(k * step))][0]), float(out[int(round(k * step))][1]))
             for k in range(max_vertices)]
+
+
+# A tolerance-bounded ring must keep at least this many distinct vertices.
+# DP at 40 m crushes an islet under ~80 m across to a line; the line is then
+# dropped as a degenerate hole and the islet is painted as water (#44). Below
+# this the tolerance halves, and past _MIN_RING_TOL_STEPS the source is kept.
+_MIN_RING_DISTINCT = 4
+_MIN_RING_TOL_STEPS = 6
+
+
+def _simplify_to_tolerance(vertices, pts, tol_deg):
+    """DP at ``tol_deg``, guarded so a small ring never collapses below
+    ``_MIN_RING_DISTINCT`` distinct vertices (see above)."""
+    tol = tol_deg
+    for _ in range(_MIN_RING_TOL_STEPS):
+        out = [(float(p[0]), float(p[1])) for p in _rdp(pts, tol)]
+        if _distinct_ring_len(out) >= _MIN_RING_DISTINCT:
+            return out
+        tol /= 2.0
+    return vertices
 
 
 def ring_signed_area(vertices):
@@ -491,6 +523,10 @@ def group_rings(rings):
 # verification fails: the cap doubles up to this value, then the raw
 # source rings are used. Bounded so a pathological shape cannot loop.
 _MAX_ESCALATED_CAP = 512
+# The tolerance-mode ladder (AER-7164): the tolerance halves this many
+# times (40 m -> 2.5 m), then the raw source rings are used -- the same
+# number of retries as the cap ladder (32 -> 512 -> raw).
+_MAX_TOL_HALVINGS = 4
 
 
 def _distinct_ring_len(ring):
@@ -514,23 +550,8 @@ def _distinct_ring_len(ring):
     return count
 
 
-def size_scaled_cap(base, area0_km2, max_cap):
-    """Per-ring cap that grows with the ring's own area (AER-4669): ``base``
-    below ``area0_km2``, then ``base * sqrt(area / area0_km2)`` -- vertices
-    in proportion to perimeter for a fixed shape -- up to ``max_cap``.
-    Returns a function of the SOURCE ring, for ``insert_polygon(cap_fn=)``."""
-    import math
-
-    def cap_fn(ring):
-        a = ring_area_km2(ring)
-        if a <= area0_km2:
-            return base
-        return int(min(max_cap, round(base * math.sqrt(a / area0_km2))))
-    return cap_fn
-
-
 def insert_polygon(con, kind, elev_ft, vertices, max_vertices=None,
-                   holes=None, stats=None, cap_fn=None):
+                   holes=None, stats=None, tolerance_m=None):
     """Insert one water polygon: ``vertices`` is the OUTER ring,
     ``holes`` an optional list of interior (island) rings subtracted
     from the fill. Returns False if the outer ring is degenerate.
@@ -540,42 +561,39 @@ def insert_polygon(con, kind, elev_ft, vertices, max_vertices=None,
     per-ring decimation runs before earcut sees the rings, and an
     aggressively simplified ring can self-intersect or cross its outer
     ring — earcut then fills the hole instead of subtracting it
-    (#44: seen on Florida Keys hole rings). On a failed verification the decimation cap
-    escalates (doubling up to _MAX_ESCALATED_CAP, then the raw source
-    rings); if the raw rings still fail, fill triangles whose centroid
-    lands in a hole are stripped as a last resort — biased toward
-    land, since painting an island as water is the dangerous direction
-    for an EFIS. ``stats`` (a dict, optional) accumulates 'escalated'
-    / 'stripped' / 'unresolved' row counts for the caller's summary.
+    (#44: seen on Florida Keys hole rings). On a failed verification the
+    simplification tightens (cap mode: the cap doubles up to
+    _MAX_ESCALATED_CAP; tolerance mode: the tolerance halves
+    _MAX_TOL_HALVINGS times), then the raw source rings are used; if the
+    raw rings still fail, fill triangles that cover a hole's interior
+    are stripped as a last resort — biased toward land, since painting
+    an island as water is the dangerous direction for an EFIS. ``stats``
+    (a dict, optional) accumulates 'escalated' / 'stripped' /
+    'unresolved' row counts for the caller's summary.
 
-    ``cap_fn`` (optional, ``size_scaled_cap``) raises the cap ring by ring
-    from the source ring's own area; escalation still doubles the base
-    cap, and each ring keeps the larger of the two."""
+    ``tolerance_m`` (AER-7164) bounds each ring's simplification by
+    geometric error instead of by vertex count: a ring over
+    ``max_vertices`` is simplified with DP at that tolerance, and keeps as
+    many vertices as its shoreline needs (see ``_decimate``). None keeps
+    the vertex-cap mode, which the ocean layer uses."""
     if len(vertices) < 3:
         return False
     src_holes = [h for h in (holes or []) if _distinct_ring_len(h) >= 3]
     cap = max_vertices
-    if cap_fn is not None and cap is not None:
-        out_floor = cap_fn(vertices)
-        hole_floors = [cap_fn(h) for h in src_holes]
-    else:
-        out_floor = 0
-        hole_floors = [0] * len(src_holes)
-
-    def ring_cap(floor):
-        return None if cap is None else max(cap, floor)
+    tol_deg = None if tolerance_m is None else tolerance_m / _M_PER_DEG
+    halvings = 0
     escalated = stripped = unresolved = False
     while True:
         # Decimate at build time so the BLOBs stored on disk are small.
         # Reading a 50-100 KB BLOB per polygon at query time was the
         # dominant cost in the perf log; with a 32-vertex cap each BLOB
         # is ~512 bytes and the query is bound by index scanning rather
-        # than disk I/O. Multi-ring: the cap applies PER RING (outer and
-        # each hole) — the reader skips its own decimation for multi-ring
-        # rows, so the build-time cap is the only bound.
-        out_ring = _decimate(vertices, ring_cap(out_floor))
-        dec_holes = [h for h in (_decimate(h, ring_cap(f))
-                                 for h, f in zip(src_holes, hole_floors))
+        # than disk I/O. Multi-ring: simplification applies PER RING
+        # (outer and each hole) — the reader skips its own decimation for
+        # rows with triangles, so the build-time bound is the only one.
+        out_ring = _decimate(vertices, cap, tol_deg)
+        dec_holes = [h for h in (_decimate(h, cap, tol_deg)
+                                 for h in src_holes)
                      if _distinct_ring_len(h) >= 3]
         all_verts = list(out_ring)
         ring_ends = [len(out_ring)]
@@ -598,7 +616,13 @@ def insert_polygon(con, kind, elev_ft, vertices, max_vertices=None,
                                               tri_idx)):
             break               # verified: every hole interior is dry
         if cap is not None:
-            cap = cap * 2 if cap * 2 <= _MAX_ESCALATED_CAP else None
+            if tol_deg is None:
+                cap = cap * 2 if cap * 2 <= _MAX_ESCALATED_CAP else None
+            elif halvings < _MAX_TOL_HALVINGS:
+                tol_deg /= 2.0
+                halvings += 1
+            else:
+                cap = None
             escalated = True
             continue
         # Raw source rings and the fill still covers a hole (or earcut
@@ -673,7 +697,7 @@ def ring_area_km2(vertices):
 
 
 def import_shapefile(con, path, kind, max_vertices, elev_ft=None,
-                     min_area_km2=0.0, keep_fclass=None, cap_fn=None):
+                     min_area_km2=0.0, keep_fclass=None, tolerance_m=None):
     """Import every polygon from a shapefile into the water_polygons
     table. Multi-ring shapes are grouped by winding + containment
     (``group_rings``): one row per OUTER ring, with its interior (hole)
@@ -687,7 +711,10 @@ def import_shapefile(con, path, kind, max_vertices, elev_ft=None,
     when the shapefile has an ``fclass`` field — used to keep still open water
     (``water``, ``reservoir``) and drop ``riverbank`` (rivers render as filled
     lake-blobs, not rivers) and ``wetland*``. Shapefiles without an ``fclass``
-    field (the ocean coastline) are never filtered."""
+    field (the ocean coastline) are never filtered.
+
+    ``tolerance_m`` bounds ring simplification by geometric error instead
+    of by ``max_vertices`` (AER-7164; see ``insert_polygon``)."""
     try:
         import shapefile  # pyshp
     except ImportError:
@@ -731,7 +758,8 @@ def import_shapefile(con, path, kind, max_vertices, elev_ft=None,
                 dropped += 1
                 continue
             if insert_polygon(con, kind, elev_ft, outer, max_vertices,
-                              holes=holes, stats=hole_stats, cap_fn=cap_fn):
+                              holes=holes, stats=hole_stats,
+                              tolerance_m=tolerance_m):
                 n += 1
                 holes_kept += len(holes)
     notes = []
@@ -890,11 +918,22 @@ def main():
                         "Polyline decimation is shape-preserving, so this "
                         "only drops sub-resolution jitter")
     p.add_argument("--max-vertices", type=int, default=32,
-                   help="cap polygons to this many vertices via stride "
-                        "decimation; on-disk BLOBs shrink ~150x for OSM "
-                        "coastlines and per-frame water.query goes from "
-                        "~50ms to under 1ms. Default 32 (matches "
-                        "WaterDB.DEFAULT_MAX_VERTICES). Pass 0 to disable.")
+                   help="rings of this many vertices or fewer are stored "
+                        "untouched. Larger inland rings are simplified to "
+                        "--inland-tolerance-m; larger ocean rings are "
+                        "simplified to at most this many vertices. Default "
+                        "32 (matches WaterDB.DEFAULT_MAX_VERTICES). Pass 0 "
+                        "to store every ring raw.")
+    p.add_argument("--inland-tolerance-m", type=float, default=40.0,
+                   help="Douglas-Peucker tolerance (metres) for inland "
+                        "rings (--lake/--river/--osm-water, outer and "
+                        "holes) over --max-vertices: every source vertex "
+                        "stays within this distance of the stored outline, "
+                        "however many vertices that takes (AER-7164). A "
+                        "vertex cap cut chords across the coves of long "
+                        "dendritic reservoirs. Hole verification halves it "
+                        "on failure. Pass 0 for the old per-ring vertex cap. "
+                        "Default 40")
     p.add_argument("--min-area-km2", type=float, default=0.0,
                    help="drop inland-water rings smaller than this area "
                         "(km^2) to declutter tiny ponds. Applies to "
@@ -915,21 +954,19 @@ def main():
                         "polygons are complex enough to use the cap; open ocean "
                         "simplifies to a few verts regardless, so matching the "
                         "inland cap is nearly free (~+10pct).")
-    p.add_argument("--large-ring-cap", type=int, default=0,
-                   help="size-scaled inland cap (AER-4669): a ring larger "
-                        "than --large-ring-area-km2 gets --max-vertices * "
-                        "sqrt(area / that area) vertices, up to this value. "
-                        "Applies to --lake/--river/--osm-water rings "
-                        "(outer and holes), never the ocean. Default 0 "
-                        "disables (every ring capped at --max-vertices).")
-    p.add_argument("--large-ring-area-km2", type=float, default=10.0,
-                   help="ring area (km^2) above which --large-ring-cap "
-                        "scales the cap. Default 10")
+    # Retired by AER-7164: the size-scaled cap grew with AREA, and the
+    # rings it missed are long and thin. Refuse loudly rather than build
+    # a pack the caller believes is size-scaled.
+    for retired in ("--large-ring-cap", "--large-ring-area-km2"):
+        p.add_argument(retired, default=None, help=argparse.SUPPRESS)
     args = p.parse_args()
+    if args.large_ring_cap is not None or args.large_ring_area_km2 is not None:
+        p.error("--large-ring-cap / --large-ring-area-km2 were retired by "
+                "AER-7164: inland rings are now bounded by "
+                "--inland-tolerance-m (default 40 m)")
     max_verts = args.max_vertices if args.max_vertices > 0 else None
-    cap_fn = (size_scaled_cap(max_verts, args.large_ring_area_km2,
-                              args.large_ring_cap)
-              if max_verts and args.large_ring_cap > max_verts else None)
+    inland_tol = (args.inland_tolerance_m
+                  if args.inland_tolerance_m > 0 else None)
     ov = args.ocean_max_vertices if args.ocean_max_vertices is not None else args.max_vertices
     ocean_verts = ov if ov > 0 else None
     min_area = args.min_area_km2
@@ -948,15 +985,15 @@ def main():
     for path in args.lake:
         total += import_shapefile(con, path, "lake", max_verts,
                                   min_area_km2=min_area, keep_fclass=keep_fclass,
-                                  cap_fn=cap_fn)
+                                  tolerance_m=inland_tol)
     for path in args.river:
         total += import_shapefile(con, path, "river", max_verts,
                                   min_area_km2=min_area, keep_fclass=keep_fclass,
-                                  cap_fn=cap_fn)
+                                  tolerance_m=inland_tol)
     for path in args.osm_water:
         total += import_shapefile(con, path, "water", max_verts,
                                   min_area_km2=min_area, keep_fclass=keep_fclass,
-                                  cap_fn=cap_fn)
+                                  tolerance_m=inland_tol)
     for path in args.text:
         total += import_text(con, path, max_verts)
     waterway_classes = (args.waterway_classes if args.waterway_classes
@@ -970,9 +1007,8 @@ def main():
     con.close()
     filt = f", min-area={min_area} km^2" if min_area > 0 else ""
     ocn = f", ocean cap={ocean_verts}" if ocean_verts != max_verts else ""
-    if cap_fn is not None:
-        ocn += (f", large-ring cap={args.large_ring_cap} above "
-                f"{args.large_ring_area_km2} km^2")
+    if inland_tol is not None and max_verts is not None:
+        ocn += f", inland tolerance={inland_tol:g} m"
     wline = f", {lines} waterway lines" if args.waterway else ""
     print(f"-> {out} ({total} polygons{wline}, "
           f"vertex cap={max_verts}{ocn}{filt})")

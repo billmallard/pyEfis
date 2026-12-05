@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import *
 
 import pyavtools.fix as fix
 from pyefis.instruments import helpers
+from pyefis.instruments.helpers import bugs
 
 
 class StaticText(QWidget):
@@ -313,7 +314,7 @@ class ValueDisplay(QWidget):
         return self._dbkey
 
     def setDbkey(self, key):
-        self.item = fix.db.get_item(key)
+        self.item = bugs.item_or_failed(key)
         self.item.reportReceived.connect(self.setupGauge)
         self.item.annunciateChanged.connect(self.annunciateFlag)
         self.item.oldChanged.connect(self.oldFlag)
@@ -338,13 +339,14 @@ class ValueDisplay(QWidget):
         # set the axuliiary data and the value
         self.setValue(self.item.value)
 
-        try:
-            self.item.valueChanged[float].disconnect(self.setValue)
-            self.item.valueChanged[int].disconnect(self.setValue)
-            self.item.valueChanged[bool].disconnect(self.setValue)
-            self.item.valueChanged[str].disconnect(self.setValue)
-        except TypeError:
-            pass  # One will probably fail all the time
+        # One try per overload: only the dtype's overload is connected, so the
+        # others always raise, and a shared try would skip the real disconnect
+        # and stack another connection on every report (AER-6519).
+        for dtype in (float, int, bool, str):
+            try:
+                self.item.valueChanged[dtype].disconnect(self.setValue)
+            except TypeError:
+                pass
 
         self.item.valueChanged[self.item.dtype].connect(self.setValue)
 

@@ -4,6 +4,8 @@ The horizontal situation indicator (HSI) shows heading, the selected course and
 how far you are off it, for whichever nav source you have selected: the GPS
 flight plan or a NAV radio. On the bench panel it sits bottom centre, under the
 synthetic vision. The instrument type is `horizontal_situation_indicator`.
+The card is always heading-up. For a forward compass arc, use the moving map's
+[ND EXPANDED MAP](Moving-Map#nd-mode-expanded-map).
 
 ![The HSI on a GPS leg, HANNU to WINCH, flying a 1 nm offset right of course: GPS source tab, HDG / MAG / CRS readouts, course pointer at 296 with the deviation bar well left of centre and the TO triangle, magenta track diamond and cyan heading bug on the rim, and the BRG tab with both bearing pointers off](../images/hsi/bench_gps_leg_off_course.png)
 
@@ -19,9 +21,9 @@ fix-gateway, for scenes that flight did not fly. The
 
 | Element | What it shows |
 |---|---|
-| **Source tab** (left of the readouts) | The selected nav source: `GPS` (magenta) or `VLOC1` / `VLOC2` (green). Tap it to change source. |
+| **Source tab** (left of the readouts) | The selected nav source: `GPS` or `GPS2` (magenta) or `VLOC1` / `VLOC2` (green). Tap it to change source. |
 | **HDG** (cyan) | The selected heading, the heading bug's value (`HEADBUG`). |
-| **MAG** (white) | Your magnetic heading (`HEAD`). |
+| **MAG** (white) | Your magnetic heading (`HEAD`). A red `XXX` under a red label when the heading is old or failed; blank under an orange label when it is bad. See [When data is missing](#when-data-is-missing). |
 | **CRS** (source colour) | The selected course of the selected source (`COURSE`). |
 | **Rose** | A compass card that turns so your heading is under the lubber mark at the top. The numerals stay upright as it turns. |
 | **Aircraft symbol** | Fixed at the centre of the rose. |
@@ -32,9 +34,9 @@ fix-gateway, for scenes that flight did not fly. The
 | **Heading bug** (cyan) | On the rim, at the selected heading. |
 | **Track diamond** (magenta) | On the rim, at your GPS ground track. Shown at or above `track_min_speed` (20 kt on the bench panel, 5 kt by default). |
 | **Turn-rate trend** (magenta arc, white marks) | Just outside the rim, from the lubber mark to the heading you will reach in 6 seconds at your present rate of turn (`ROT`). The short white marks are half rate (9 degrees) and the long ones standard rate (18 degrees), each side. See [Turn rate](#turn-rate). |
-| **Bearing pointers** (cyan) | Pointer 1 is a single bar and points at VOR1 (NAV 1); pointer 2 is a double bar and points at VOR2 (NAV 2). GPS is never a bearing pointer: it shows as the course pointer when the source tab selects it. Both are cyan: magenta and green belong to the course pointer. Each is off until you turn it on, and never on the course pointer's own source. |
+| **Bearing pointers** (cyan) | Pointer 1 is a single bar and points at VOR1 (NAV 1); pointer 2 is a double bar and points at VOR2 (NAV 2). Either can point at the ADF instead, fixed for the aircraft by `bearing1_source` / `bearing2_source` (see [ADF](#adf)). GPS is never a bearing pointer: it shows as the course pointer when the source tab selects it. Both are cyan: magenta and green belong to the course pointer. Each is off until you turn it on, and never on the course pointer's own source (an ADF pointer never is: an ADF has no course). |
 | **BRG tab** (right of the HDG / MAG / CRS panel) | The left source tab's mirror image, same size. It reads the pointers that are on: `NONE`, `BRG 1`, `BRG 2` or `BOTH`. Tap it to step NONE, BRG 1, BRG 2, BOTH, NONE. It skips a pointer on the course pointer's source: with VLOC1 selected the tab offers only NONE and BRG 2; with VLOC2, NONE and BRG 1. If you switch the source onto a pointer's VOR, that pointer turns off (BOTH becomes the other one). Filled cyan while a needle is on. |
-| **Bearing labels** (bottom corners) | `1 VOR1` and `2 VOR2`, in cyan, while a pointer is on. Without the top panel an off pointer reads `1 OFF`; tapping either label steps the same cycle as the BRG tab. |
+| **Bearing labels** (bottom corners) | `1 VOR1` and `2 VOR2`, in cyan, while a pointer is on; an ADF pointer reads `2 ADF 338` and the looked-up NDB ident (see [ADF](#adf)). Without the top panel, an off pointer that can be turned on reads `1 OFF` (a pointer on the course pointer's source shows no label); tapping either label steps the same cycle as the BRG tab. |
 | **Glideslope scale** (right of centre) | Shown only when the source has vertical guidance. The diamond is your glidepath. |
 
 ## Nav sources
@@ -44,6 +46,11 @@ The tap writes `NAVSRC` (`0` NAV1, `1` NAV2, `2` GPS). fix-gateway's
 `compute` plugin then routes that source's course, deviation, TO/FROM and
 glideslope into the keys the HSI draws (`COURSE`, `CDI`, `TOFROM`, `GSI`,
 `GSV`, `CDIV`).
+
+`NAVSRC` `3` is a second GPS. The HSI shows it as `GPS2`, in the GPS colour,
+but nothing in pyEFIS selects it: the tap cycles 0 to 2, and a tap on `GPS2`
+goes to VLOC1. CRS cannot be edited on `GPS2`, and [GPS OBS](#gps-obs) works
+only on `GPS`.
 
 ![VOR1 selected, flying TO the station with the course 2 dots to the right; both bearing pointers off, so the green course pointer is the only needle](../images/hsi/vor1_to.png)
 
@@ -58,10 +65,44 @@ glideslope into the keys the HSI draws (`COURSE`, `CDI`, `TOFROM`, `GSI`,
 - **Colour follows the source** (`source_auto_color`, on by default): the
   course pointer, deviation bar, CRS readout and glideslope diamond are
   magenta for GPS and green for a NAV radio.
+- **SUPP** (amber) under the source tab or label means the selected NAV radio
+  is a supplemental receiver, not a certified one. The gateway says so by
+  setting `NAVSUPP` to 1. It never shows on GPS, and it goes with the source
+  label when `source_label_enabled` is off.
 - With a NAV radio selected, the course is yours to set (below). On GPS it is
-  the desired track of the active leg, and CRS cannot be edited.
+  the desired track of the active leg, and CRS cannot be edited, except in
+  [GPS OBS](#gps-obs).
 
 ![VOR1 selected, outbound: the triangle points to the tail of the course pointer (FROM)](../images/hsi/vor1_from.png)
+
+### ADF
+
+An aircraft with an ADF puts it on a bearing pointer in the panel's
+configuration, not with a tap: `bearing2_source: adf1` (the usual panel with
+one NAV and one ADF) or `bearing1_source: adf1`. That pointer then points at the
+ADF all the time, and the BRG tab steps NONE, BRG 1, BRG 2, BOTH as before.
+Turning it on writes `4` (ADF1) to its `BRGnSRC`, so fix-gateway routes
+`ADF1BRG` into it.
+
+- The needle is the magnetic bearing to the station, your heading plus the
+  receiver's relative bearing (FAA-H-8083-15B ch. 9: MH + RB = MB). On the card
+  it sits where a fixed-card ADF needle would.
+- The label reads `2 ADF 338`: the source and the tuned frequency in kHz
+  (`ADF1FREQ`), so you know what to identify by ear. `---` when the frequency
+  is unknown.
+- After it, in a dimmer mid cyan, is the ident of the nearest NDB on that
+  frequency within 75 NM (the class HH service volume, AIM table 1-1-2),
+  looked up from the navaid pack (`navaid_db_path`). It is a lookup, not a
+  decode: the receiver does not read the Morse ident, so the label never says
+  the station was identified. Listening to it is still yours. No pack, or no
+  position: no ident.
+- No station heard (`ADF1BRG` bad): the needle goes and the label turns amber
+  with an `X`, keeping the frequency.
+- ANT mode measures no bearing: the label reads `2 ANT 338`, in cyan, and there
+  is no needle.
+- The receiver switched off: the label reads `2 ADF OFF`, in cyan, with no
+  frequency, no ident and no needle. Off is your selection, not a fault, so it
+  does not look like the amber no-station label.
 
 ## How far off course: CDI scaling
 
@@ -161,7 +202,7 @@ the outer ring 10 degrees.
 - **CRS** sets the course on the selected NAV radio (`NAV1CRS` or `NAV2CRS`).
   Push sets it to the bearing to the station, which centres the bar with a TO
   indication. On a localizer, or with no usable bearing, push just ends the
-  edit. On GPS, CRS cannot be selected.
+  edit. On GPS, CRS can be selected only in [GPS OBS](#gps-obs).
 - Every step takes effect as you turn. Leaving the knob alone ends the edit and
   keeps the value.
 - Changing the nav source ends a CRS edit, so the knob is never left on a radio
@@ -173,6 +214,24 @@ The knob, the ring and the timeout work the same on every value you can set:
 see [Touch a value, then turn the knob](The-Panel-at-a-Glance#touch-a-value-then-turn-the-knob).
 On the X-Plane bench, X-Plane also drives `HEADBUG`, `NAV1CRS` and `NAV2CRS`,
 so it can overwrite a value you set here.
+
+### GPS OBS
+
+In OBS you choose the course the flight plan guides you on. Turn it on and off
+with **OBS** / **OBS Off** in the flight-plan menu
+([Flight Plan](Flight-Plan#the-menu)). OBS starts on the current desired track,
+so the needle does not move until you turn CRS. While it is on, CRS can be set
+on GPS:
+
+- It works only with pyEFIS's own flight plan (`GPSSRC` 0, or no `GPSSRC`),
+  while the engine reports OBS (`FPLSTATE` 4).
+- The inner knob steps 1 degree and the outer ring 10 degrees. The readout
+  follows at once; the course goes to the engine as an `FPLCMD` at most every
+  quarter second, and the last value is always sent when the edit ends.
+- Push sets the course to the bearing to the active waypoint (`GPSBRG`). With
+  no valid bearing, push just ends the edit.
+- The edit ends if OBS ends, `GPSSRC` moves to an external navigator, or you
+  change the nav source.
 
 ## Turn rate
 
@@ -189,10 +248,9 @@ if the rate holds.
   arrowhead. It is no longer a prediction, only "faster than this".
 
 The marks are fixed to the lubber, not the card, so they read the same at any
-heading. In the [arc view](#arc-view) the arc and marks run along the compass
-band, under the lubber.
+heading.
 
-![Turn-rate trend at standard rate, left and right, on the rose (top_panel and corners layouts) and in the arc view](../images/hsi/turn_rate_trend.png)
+![Turn-rate trend at standard rate, left and right, on the rose (top_panel and corners layouts)](../images/hsi/turn_rate_trend.png)
 
 ## When data is missing
 
@@ -200,17 +258,19 @@ The HSI never shows a needle it cannot trust.
 
 | Flag (red) | Shown when | What else changes |
 |---|---|---|
-| `HDG` | the heading is failed or bad | The bearing pointers are hidden. |
+| `HDG` | the heading is old, failed or bad | The rose numerals, heading bug, track diamond and bearing pointers are hidden. MAG reads a red `XXX` (old or failed) or goes blank under an orange label (bad). |
 | `NAV` | the selected source's deviation is old, failed or bad, the radio is receiving no lateral signal (`CDIV` 0), or the course (`COURSE`) is failed or bad | The deviation bar and TO/FROM triangle go. With a failed or bad course the course pointer and deviation dots go too, and the CRS readout shows dashes. |
 | `GS` | the source has a glidepath but its deviation is old, failed or bad | The diamond goes. |
 
-- The rose numerals are hidden while the heading or course is bad, or the
-  deviation or glidepath has failed.
+- The rose numerals are hidden only while the heading is invalid. A nav fault
+  does not take them.
 - Treat a `NAV` flag as no guidance, whatever the course pointer shows.
 - A bearing pointer whose source is invalid is hidden, and its label turns
-  orange with an `X`: `2 VOR1 X`.
-- The track diamond hides when the track is invalid or you are below the
-  speed gate.
+  orange with an `X`: `2 VOR2 X`.
+- The track diamond hides when the track or the groundspeed (`GS`) is old,
+  bad or failed, or you are below the speed gate.
+- An old or bad selected heading (`HEADBUG`) draws the bug and the HDG readout
+  grey; a failed one removes the bug and the readout reads `---°`.
 - The turn-rate arc and its marks hide when `ROT` is old, failed or bad, or
   nothing publishes it. No flag is raised: the turn coordinator owns that
   annunciation. A failed heading does not hide the arc, because it hangs off
@@ -219,18 +279,6 @@ The HSI never shows a needle it cannot trust.
 | Localizer tuned, no signal | No valid data at all (bench, simulator not running) |
 |---|---|
 | ![LOC1 with no signal: NAV flag, no deviation bar, no glideslope](../images/hsi/loc1_no_signal.png) | ![The bench HSI with nothing feeding it, over a blank synthetic vision: NAV flag, no numerals, CRS dashed, and the BRG tab with both pointers off](../images/hsi/bench_no_data.png) |
-
-## Arc view
-
-`orientation: arc` shows the forward 120 degrees of the rose spread across the
-instrument, for finer heading resolution. The course pointer, deviation bar,
-bug, track diamond, turn-rate trend and bearing pointers all draw on the arc, and the deviation
-bar stays on the course pointer, as on a G1000 or G3X arc HSI.
-
-![Arc orientation on the leg to VTU. Bearing pointer 1 is on, but GVO is behind the aircraft, outside the arc, so it is not drawn](../images/hsi/gps_arc_orientation.png)
-
-`heading_up`, `north_up` and `track_up` are all offered, but today all three
-draw the same heading-up rose.
 
 ## Customizing
 
@@ -246,7 +294,6 @@ last column where it differs.
 | CDI (`cdi_enabled`) | on | | Draw the deviation bar. |
 | Glideslope (`gsi_enabled`) | on | | Draw the glideslope scale and diamond. |
 | Readout layout (`readout_layout`) | `top_panel` | | `top_panel`: one HDG / MAG / CRS panel above the rose, with the source tab. `corners`: HDG and CRS boxes in the top corners. `split`: MAG above the rose, CRS and HDG in the bottom corners. `none`: no readouts. Without `top_panel` the source label is plain text in the top-left. |
-| Orientation (`orientation`) | `heading_up` | | `arc` for the [arc view](#arc-view). |
 | Heading bug (`heading_bug_enabled`) | off | on | Draw the cyan bug at `HEADBUG`. Turn it on once something publishes a selected heading. |
 | Heading bug color (`heading_bug_color`) | `#00ffff` | | |
 | Touch to set HDG / CRS (`touch_edit`) | on | | The [knob edit](#setting-heading-and-course). |
@@ -303,8 +350,9 @@ The HSI needs fix-gateway's `compute` plugin to turn the per-source keys into
 the ones it draws. The shipped `connections/compute.yaml` already does this:
 `GPSSRC` picks the GPS source, `NAVSRC` picks the source the HSI shows, and
 `BRG1SRC` / `BRG2SRC` pick what each bearing pointer points at (the HSI's BRG
-tab writes VOR1 to `BRG1SRC` and VOR2 to `BRG2SRC`; any other value turns that
-pointer off on the HSI). A sensor or
+tab writes each pointer's own source: VOR1 to `BRG1SRC` and VOR2 to `BRG2SRC`,
+or ADF1, `4`, for a pointer set to the ADF; any other value turns that pointer
+off on the HSI). A sensor or
 radio plugin only has to write the per-source keys:
 
 | To show | Write |
@@ -313,9 +361,12 @@ radio plugin only has to write the per-source keys:
 | Track diamond | `TRACK` (true) and `MAGVAR`; `compute` makes `TRACKM`. `GS` for the speed gate. |
 | NAV1 / NAV2 | `NAV1CRS`, `NAV1CDI`, `NAV1TF`, `NAV1DH` (localizer or VOR received), `NAV1GSI`, `NAV1GSF` (glideslope flag), and the same for `NAV2` |
 | VOR bearing (pointers, push-to-centre) | `VOR1BRG`, `VOR2BRG` (magnetic, to the station) |
+| ADF pointer | `ADF1RB` (relative bearing; `compute` makes `ADF1BRG` from `HEAD`), `ADF1FREQ` (kHz), `ADF1MODE` (0 OFF, 1 ANT, 2 ADF, 3 BFO). `LAT` / `LONG` for the ident lookup. |
 | External GPS navigator | `EXTCRS`, `EXTCDI`, `EXTTF`, with `GPSSRC` 1 |
 | Selected heading | `HEADBUG` |
 | Turn-rate trend | `ROT` (degrees a second, positive for a right turn), from the AHRS |
+| SUPP mark | `NAVSUPP` (1 when the selected NAV radio is a supplemental receiver) |
+| GPS OBS | `FPLSTATE` (4 is OBS) and `GPSSRC` from fix-gateway; the HSI sends the course as `FPLCMD`, and push syncs to `GPSBRG` |
 
 The internal flight plan writes its own guidance (`FPLCRS`, `FPLCDI`, `FPLTF`)
 and the active waypoint (`WPLAT`, `WPLON`), from which `compute` makes the GPS

@@ -14,14 +14,21 @@
 #  along with this program; if not, write to the Free Software
 #  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
+import time
+
 from PyQt6.QtGui import *
 from PyQt6.QtCore import *
 from PyQt6.QtWidgets import *
+
+import logging
 
 import pyavtools.fix as fix
 import pyefis.hmi as hmi
 from pyefis import common
 from pyefis.instruments import edit_focus
+from pyefis.instruments.gauges import radio_tuning
+
+log = logging.getLogger(__name__)
 
 def drawCircle(p, x, y, r, start, end):
     rect = QRectF(x - r, y - r, r * 2, r * 2)
@@ -85,8 +92,26 @@ class AbstractGauge(QWidget):
         self.touch_edit = False
         self.encoder_coarse_multiplier = 10
         self.enc_has_outer = False
+        # A request key (TESS6): the knob writes encoder_set_key, a key the
+        # radio acts on, while the gauge shows what the radio reports.  It is
+        # sent as the shown value times encoder_set_scale (1000 for a MHz
+        # display and a kHz key), whole for an int key.
+        self.encoder_set_scale = 1
+        # Radio tuning (TESS6, radio_tuning.py): 25 or 8.33 makes the knob
+        # tune a radio's standby live, outer ring 1 MHz, inner one channel.
+        # The gauge then keeps the knob (no edit timeout), and a push writes
+        # "<seq> encoder_push_verb" to encoder_push_command, if set.
+        self.encoder_radio_spacing = None
+        self.encoder_push_command = None
+        self.encoder_push_verb = "SWAP"
+        self._tuner = None
+        self._tune_timer = None
+        self._radio_clock = time.monotonic
  
-        self.encoder_num_mask = False # defines what digits can be set ie 000.0000
+        # Digits that can be set, ie 000.0000; blank = step the whole value.
+        # A str default, not False: apply_options coerces a YAML string to
+        # the default's type, and a bool default turned "000.000" into False.
+        self.encoder_num_mask = ""
         self.encoder_num_mask_blank_character = " "
         self.encoder_num_digit = 0 # current digit the user is setting
         self.encoder_num_selectors = dict() # dict that defines calid selections, used with multipl option
@@ -194,7 +219,10 @@ class AbstractGauge(QWidget):
                 else:
                     # Return normal value
                     return self.encoder_num_string
-            elif self.encoder_selected:
+            elif self._radio_target_shown():
+                return self._format_value(
+                    self._tuner.display_mhz(self._radio_clock(), self.value))
+            elif self.encoder_selected and self._tuner is None:
                 # Return normal value, in the same field width as at rest so
                 # the digits do not jump when an edit starts.
                 if self.font_mask != None:
@@ -208,6 +236,11 @@ class AbstractGauge(QWidget):
                     return '{0:.{1}f}'.format(float(self.value), self.decimal_places)
 
     valueText = property(getValueText)
+
+    def _format_value(self, value):
+        if self.font_mask != None:
+            return '{0:{1}.{2}f}'.format(float(value), len(self.font_mask), self.decimal_places)
+        return '{0:.{1}f}'.format(float(value), self.decimal_places)
 
     def setHighlightValue(self,value):
         self._highlightValue = value
@@ -236,7 +269,15 @@ class AbstractGauge(QWidget):
     def setDbkey(self, key):
         if self.unbound:
             return
-        item = fix.db.get_item(key)
+        try:
+            item = fix.db.get_item(key)
+        except KeyError:
+            # A key the gateway does not define: the unbound look, which is
+            # this gauge's fail look, instead of losing the screen (IFLAG5).
+            log.warning("FIX key %s not in the database; shown as failed", key)
+            self._dbkey = key
+            self.setUnbound()
+            return
         item.auxChanged.connect(self.setAuxData)
         item.reportReceived.connect(self.setupGauge)
         item.annunciateChanged.connect(self.annunciateFlag)
@@ -470,15 +511,20 @@ class AbstractGauge(QWidget):
         else:
             # Timed out to final value selected
             self.selectColor = None
-            if self.encoder_selected:
+            if self.encoder_selected and self._radio():
+                # Nothing to commit or revert: every detent was sent, and a
+                # held-back last target still goes out on its timer.
+                self.encoder_selected = False
+            elif self.encoder_selected:
                 if self.encoder_revert:
-                    # Timed out making selection, set value back to what it was before
-                    self.encoder_item.value = self.encoder_start_value
+                    # Timed out making selection, set value back to what it
+                    # was before.  A request key was never sent anything
+                    # unless the knob wrote while turning: nothing to undo.
+                    if not self._encoder_requests() or self.encoder_set_real_time:
+                        self._encoder_write(self.encoder_start_value)
                 else:
                     # Set to value user selected
-                    self.encoder_item.value = self.encoder_set_value
-                # output the value to fix gateway
-                self.encoder_item.output_value()
+                    self._encoder_write(self.encoder_set_value)
                 # Reset the states
                 self.encoder_selected = False
                 self.encoder_num_blink_timer.stop()
@@ -494,6 +540,11 @@ class AbstractGauge(QWidget):
             self.selectColor = None
             self.setColors()
         self.encoder_item = fix.db.get_item(self.encoder_set_key)
+        if self._radio():
+            # Live tuning: no pending value to commit or revert.
+            self.encoder_selected = True
+            self.update()
+            return True
         # Save current value so it can be reverted
         self.encoder_start_value = self.value #encoder_item.value
         self.encoder_revert = True
@@ -515,6 +566,8 @@ class AbstractGauge(QWidget):
 
 
     def enc_changed(self,data):
+        if self._radio():
+            return self._radio_detent(inner=data)
         if self.encoder_num_mask:
             if len(self.encoder_num_digit_options) == 0:
                 # We can only get here if confirm is required and while waiting for
@@ -545,24 +598,104 @@ class AbstractGauge(QWidget):
 
     def _encoder_step(self, delta):
         # Set the value
+        value = self.encoder_set_value + delta
         if self.clipping:
-            self.encoder_set_value = common.bounds(self.lowRange, self.highRange, self.encoder_set_value + delta)
+            self.encoder_set_value = common.bounds(self.lowRange, self.highRange, value)
         else:
-            self.encoder_set_value = self.encoder_set_value + delta
+            self.encoder_set_value = value
         self.update()
         if self.encoder_set_real_time:
-            self.encoder_item.value = self.encoder_set_value
-            # output the value to fix gateway
-            self.encoder_item.output_value()
+            self._encoder_write(self.encoder_set_value)
         return True
 
+    # --- radio tuning (TESS6) -------------------------------------------
+
+    def _radio(self):
+        """True when this gauge tunes a radio live (encoder_radio_spacing)."""
+        if self.encoder_radio_spacing in (None, ""):
+            return False
+        if self._tuner is None:
+            spacing = float(self.encoder_radio_spacing)
+            spacing = radio_tuning.SPACING_833 if spacing < 10 else radio_tuning.SPACING_25
+            self._tuner = radio_tuning.Tuner(spacing)
+            self._tune_timer = QTimer(self)
+            self._tune_timer.setSingleShot(True)
+            self._tune_timer.timeout.connect(self._radio_tick)
+        return True
+
+    @property
+    def enc_holds_focus(self):
+        """A radio's standby knob keeps the knob until focus moves away: the
+        encoder controller starts no edit timeout for it."""
+        return self._radio()
+
+    def _radio_target_shown(self):
+        return (self._tuner is not None
+                and self._tuner.active(self._radio_clock()))
+
+    def _radio_detent(self, inner=0, outer=0):
+        if not (inner or outer):
+            return True
+        self._tuner.detent(self._radio_clock(), self.value, inner=inner, outer=outer)
+        self._radio_tick()
+        return True
+
+    def _radio_tick(self):
+        """Send the newest target if it is due, repaint, and wake again for
+        a held-back send or the display going back to the report."""
+        now = self._radio_clock()
+        khz = self._tuner.due(now)
+        if khz is not None:
+            self._encoder_write(khz / 1000.0)
+        self.update()
+        wait = self._tuner.next_wake(now)
+        if wait is not None:
+            self._tune_timer.start(int(wait * 1000) + 1)
+
+    def _radio_push(self):
+        """The knob's push: a command to the radio (SWAP, by default)."""
+        if self.encoder_push_command:
+            item = fix.db.get_item(self.encoder_push_command)
+            item.value = radio_tuning.command_line(item.value, self.encoder_push_verb)
+            item.output_value()
+        return True
+
+    def _encoder_requests(self):
+        """True when the knob writes a key other than the one shown: a
+        request to a device that reports the shown key."""
+        return self.encoder_set_key not in (None, getattr(self, "_dbkey", None))
+
+    def _encoder_write(self, value):
+        """Send `value`, on the gauge's own scale, to the knob's key."""
+        item = self.encoder_item
+        value = value * self.encoder_set_scale
+        if item.dtype is int:
+            value = int(round(value))
+        item.value = value
+        # output the value to fix gateway
+        item.output_value()
+
     def enc_outer_changed(self, data):
+        if self._radio():
+            return self._radio_detent(outer=data)
         # Outer ring = coarse step. In digit-mask mode it moves through the
         # digit choices exactly as the inner knob does.
         if self.encoder_num_mask:
             return self.enc_changed(data)
         return self._encoder_step(
             self.encoder_multiplier * self.encoder_coarse_multiplier * data)
+
+    def edit_focus_key(self, key):
+        """The ``focus`` action (EncoderController.focus_key): take the knob
+        when this gauge edits ``key``, as a touch on it would.  It edits the
+        key it shows and the one its knob writes.  Only a touch-edit gauge
+        answers, the same gauges a touch gives the knob to."""
+        if not (self.touch_edit and self.encoder_set_key and key):
+            return False
+        if key not in (self.encoder_set_key, getattr(self, "_dbkey", None)):
+            return False
+        ctl = self._encoder_controller()
+        return ctl is not None and bool(ctl.touch_focus(self))
 
     def mousePressEvent(self, event):
         if self.touch_edit and self.encoder_set_key:
@@ -592,6 +725,8 @@ class AbstractGauge(QWidget):
             focused=self.encoder_selected, bounds=QRectF(self.rect()))
 
     def enc_clicked(self):
+        if self._radio():
+            return self._radio_push()
         if self.encoder_num_mask:
             # make the selection permenant
             if self.encoder_num_confirmed:

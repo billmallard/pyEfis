@@ -10,7 +10,7 @@ handles Direct-To, holds and suspend. Every edit you make here is sent to the
 engine at once. How the engine works is in the fix-gateway wiki:
 [Flight Plan Engine](https://github.com/billmallard/fix-gateway/wiki/Flight-Plan-Engine).
 
-![The bench's Flight Plan tab in the WINCH hold on the KSMX RNAV 30 with GVO transition: header with the plan name, LEG and the remaining 2 NM and 0:01, MISSED in green; the leg list with the flown legs grey and the active leg WINCH MAHP magenta; DTK, DIS and CUM columns; the four soft keys along the bottom](../images/flightplan/bench_fpl_tab_hold.png)
+![The bench's Flight Plan tab in the WINCH hold on the KSMX RNAV 30 with GVO transition: header with the plan name, LEG and the remaining 2 NM and 0:01, MISSED in green, and RNAV AIRAC 2611 EXPIRED in amber; the flown approach grey and the missed approach to WINCH MAHP magenta; DTK, DIS and CUM columns; the five soft keys along the bottom](../images/flightplan/bench_fpl_tab_hold.png)
 
 ## Reading the page
 
@@ -22,6 +22,7 @@ a state badge in orange, and the remaining distance and time in cyan.
 | `LEG` | Flying the plan leg by leg. |
 | `DIRECT` | Flying a Direct-To. |
 | `SUSP` | Sequencing is suspended: the engine holds the current leg and does not move on. |
+| `OBS` | GPS OBS: you set the course through the waypoint you are flying to. See [the menu](#the-menu). |
 
 **Header, second line**, in green: the approach state, `APR ARM`, `LNAV` or
 `MISSED`. A red `LOI` means the GPS has lost integrity. On the right, in grey,
@@ -54,7 +55,7 @@ starts the missed approach.
 
 ## Building a plan
 
-![An empty plan: NO FLT PLAN, NO WAYPOINTS, and the soft keys ADD WPT, DIRECT TO, CATALOG and MENU](../images/flightplan/bench_fpl_empty.png) ![ADD WPT: the ident field, the Recent / Nearest / FPL / User tabs with bearing and distance to each, and the keypad](../images/flightplan/bench_add_wpt.png)
+![A plan suspended at the missed approach point: VXV-PENCE, SUSP and LNAV in the header, the RNAV 10 approach with RW10 MAP active in magenta, the missed approach below, the SUSP AT MAP strip with Fly the missed, and the soft keys ADD WPT, DIRECT TO, PROC, CATALOG and MENU](../images/flightplan/bench_fpl_susp_map.png) ![ADD WPT: the ident field, the Recent / Nearest / FPL / User tabs with bearing and distance to each, and the keypad](../images/flightplan/bench_add_wpt.png)
 
 1. Touch **ADD WPT**. The entry page opens.
 2. Type the ident on the keypad, or pick it from a tab: **Recent**, **Nearest**,
@@ -64,7 +65,15 @@ starts the missed approach.
    it would go.
 3. Touch **ENT**. The waypoint is added to the end of the plan and sent to the
    engine, and the page goes back to the list. `NO MATCHES` means nothing has
-   that ident; `DUPLICATE FOUND` gives you a list to pick from.
+   that ident; `DUPLICATE FOUND` gives you a list to pick from, each row
+   with the state (or the country) the place is in: `BR ndb TX Depoo`.
+   The **Recent** tab remembers the place you picked, not just its ident.
+   `<ident> IS ALREADY THE PREVIOUS FIX` (or `NEXT FIX`) means that fix is
+   already right beside the place it would go.
+   An airport goes by its ICAO ident (`PANC`, `KSBA`), and its FAA ident
+   (`ANC`) finds it too. An airport with no ICAO ident keeps its FAA ident. An
+   airports pack built before ICAO idents were added names every three-letter
+   airport K plus the ident.
 4. Repeat. Touch **X** to leave the entry page without adding anything.
 
 There is no separate step to activate a plan: each change is sent as you make
@@ -79,34 +88,93 @@ reads `DRAFT - NOT LOADED:` and its button, **Flown plan**, goes back. The draft
 ends when the engine loads a change. This needs an engine that publishes
 `FPLLDSEQ`.
 
+A plan sent from ForeFlight (*Send To*, then the panel's upload page or the
+*Send to Panel* shortcut) does not replace your route. A cyan strip above the
+soft keys reads `PLAN FROM EFB:` with its name and number of waypoints. Touch
+**Review** to see every fix, then **Accept** to make it your route, **Reject**
+to drop it, or **Later** to keep it waiting. Altitudes and speeds do not come
+across from ForeFlight, as the sheet says (`ALTITUDES AND SPEEDS DID NOT COME
+ACROSS`), and airways and procedures arrive as plain fixes. A user waypoint with a name longer than 6 characters loads with
+the first 6, and the sheet shows the full name beside it. If a newer plan
+arrives while you are reviewing, the sheet closes and the strip shows the new
+one. If the plan changed after you reviewed it, **Accept** does not load it and
+says `PLAN CHANGED - REVIEW AGAIN`.
+
+A route typed or pasted into the route box on the same page arrives the same
+way: the strip reads `ROUTE FROM EFB` and the route's text. **Review** builds it
+from the navigation data on the display, as the menu's **Route** does: it asks
+for a runway or a **DUPLICATE FOUND** pick there, and a route that cannot be
+built opens the route entry with your text and the reason. The sheet then reads
+`ROUTE FROM EFB: <name>`, and **Accept**, **Reject** and **Later** work as for a
+plan. Accepting or rejecting on one display clears the offer on every display.
+This needs a fix-gateway that publishes `FPLRTE`.
+
+Other messages, such as `STORED`, `ROUTE FULL`, an OBS refusal, a refused
+Activate (`ALREADY TURNED TOWARD FIX: USE DIRECT-TO`) or a change that left no
+leg active (`ACTIVE WAYPOINT REMOVED: NO LEG ACTIVE`), show in a
+strip just above the soft keys: yellow text and border on a dark yellow fill.
+The strip clears after 4 seconds, or at your next tap anywhere. A tap on the
+strip itself only clears it.
+
 **Touch a waypoint row** for its menu:
 
 | Item | What it does |
 |---|---|
 | Insert Before / Insert After | Open the entry page to add a waypoint there. |
 | Load Airway | Pick an airway through this waypoint, then its exit fix. The whole airway is inserted. |
-| Activate Leg | Fly the leg to this waypoint now. |
+| Activate Leg | Fly the leg to this waypoint now. If the leg starts more than 500 NM from you, it asks first: `FROM <ident> <n> NM`, `ACTIVATE LEG?`. If the engine refuses, the message strip says why, or `LEG NOT ACTIVATED`. |
 | Direct To | Fly direct to this waypoint. |
-| Hold... | Build a hold here the way ATC gives it: the side of the fix, the radial or inbound course, the turns and the leg in minutes or miles. It is inserted right after the fix as a **HOLD** row. |
+| Hold... | Build a hold here the way ATC gives it: the side of the fix, the radial or inbound course, the turns and the leg in minutes or miles. It is inserted right after the fix as a **HOLD** row. When the fix has a published hold, **PUBLISHED** at the top fills it in for you; with several, pick one from the list. A published hold with no leg time gets the standard time (1 minute at or below 14,000 ft, 1.5 above), marked **STD TIME** in amber: check the chart. See [Building a hold](#building-a-hold). |
 | WPT Info | Its details: position, elevation, frequency, bearing and distance from you. |
 | Set Role | Mark it `IAF`, `FAF`, `MAP`, `MAHP` or none. |
 | Remove | Take it out of the plan. |
 
 A fix inside an airway or procedure offers **Hold...** too, and a hold you
-built there offers **Remove Hold**. While you fly a hold you built, the
-menu's Suspend item reads **Exit hold**: the hold ends at the next pass over
-the fix.
+built there offers **Remove Hold**. While you fly a hold that ends only when
+you end it (`HM`), whether you built it or it came with a procedure such as a
+missed approach, the menu's Suspend item reads **Exit hold**: the hold ends at
+the next pass over the fix. In the list and its menus, a hold you built reads
+`<fix> HOLD`.
 
 Touch an airway row for **Change Exit**, **Change Entry**, **Show Fixes**
-(each fix with its course, distance and MEA), **Activate to** its entry, and
-**Remove Airway**.
+(each fix with its course, distance and MEA), **Load Airway at** its exit
+fix (to join another airway there), **Activate to** its entry, and **Remove
+Airway**.
 
 A plan holds up to 100 waypoints. An airway that will not fit is refused with
 `ROUTE FULL`.
 
 Touch a departure, arrival or approach row for **Show Fixes**, **Activate
-to** its first fix, **Select** another of that kind, and **Remove** it. An
-approach and its missed approach are removed together.
+to** its first fix, **Select** another of that kind (the item reads, for
+example, **Select Departure**), and **Remove** it (**Remove Departure**). A
+departure also offers **Load Airway at** its last fix. An approach and its
+missed approach are removed together.
+
+**Activate to** asks the same far-fix question as Activate Leg. The question
+is not asked without a valid GPS position, or for the first waypoint. A tap
+off the box, or a long push of the knob, is No.
+
+### Building a hold
+
+The hold editor opens as `HOLD AT <fix>`, set up to hold as you arrive:
+inbound on the course of the leg into the fix, right turns, and a 1 minute
+leg (1.5 minutes above 14,000 ft on `ALT`). Change any field by touching it:
+
+- **SIDE:** the side of the fix the pattern lies on, on a compass rose around
+  the fix.
+- **RADIAL** / **INBOUND:** touch to switch which one the course is, then the
+  course itself.
+- **TURNS:** **LEFT** or **RIGHT**.
+- **LEG:** the length, and **MIN** / **NM**. Switching the unit converts the
+  length at the hold speed (`hold_speed_kt`).
+
+The line above **Insert** shows the hold as it will be flown, or in red why it
+cannot be, for example `RADIAL 130° IS NOT N OF THE FIX`. **Cancel** leaves
+without a hold.
+
+**PUBLISHED** shows only when the navaids pack carries published holds and
+the fix has one; an older pack shows no such row. With several, the list
+`PUBLISHED HOLDS AT <fix>` shows 8 a page.
 
 ## Departures, arrivals and approaches
 
@@ -161,16 +229,51 @@ active waypoint already chosen, so a second push flies direct to it.
 You can also go direct from the map: touch the waypoint there and choose
 **DIRECT TO** on its banner. See [Moving Map](Moving-Map#tap-something).
 
+## Charts
+
+With a plates pack set (`plates_path`), a **CHARTS** soft key sits between
+**CATALOG** and **MENU**. It opens the loaded approach's chart when exactly
+one chart matches that approach. Otherwise it opens the chart list for the
+airport the approach serves, with `NO SINGLE PLATE FOR <approach>` in red.
+With no approach loaded, the list is for the plan's last airport, or the
+nearest airport when the plan has none.
+
+The list starts with the airport diagram, then approaches, departures,
+arrivals and the other charts. Each row gives the chart's name and its kind:
+`DIAGRAM`, `APPROACH`, `DEPARTURE`, `OBST DP`, `ARRIVAL`, `MINIMUMS`,
+`HOT SPOTS`, `LAHSO` or `ALT MIN`. **AIRPORT** picks another airport; an
+airport with no ICAO ident is found by its FAA ident. The arrow keys page
+through the list. `NO CHARTS FOR <airport>` means the pack has none for it;
+`NO CHARTS DATABASE` means no pack could be opened.
+
+Touch a chart to view it, fitted to the pane. The line under its name gives
+the airport, the amendment and the AIRAC cycle, in amber with `EXPIRED` once
+the cycle has expired; an expired chart still opens. **ZOOM -** and **ZOOM +**
+step through 1, 1.5, 2 and 3 times the fitted size, **FIT** goes back to the
+whole page, and when zoomed in you drag to pan. **LIST** returns to the list.
+Your position is not drawn on any chart.
+
+`PLATE RENDERER NOT INSTALLED (python3-pyqt6.qtpdf)` means the PDF renderer
+is missing; see [Running from Source](Running-from-Source#troubleshooting).
+`CHART CANNOT BE DRAWN` means the renderer is there but could not draw this
+chart.
+
+**X** at the top right goes back to the flight plan page. With the knob, a
+long push goes from a chart to the list, then to the flight plan page.
+
 ## The menu
 
-![MENU: Invert, Store, Clear, Suspend, CDI Scale (AUTO), Delete and Cancel](../images/flightplan/bench_fpl_menu.png)
+![MENU, with the plan suspended at the missed approach point: Route, Invert, Store, Clear, Hold at PPOS, Fly the missed, OBS, CDI Scale (AUTO), Delete and Cancel](../images/flightplan/bench_fpl_menu.png)
 
 | Item | What it does |
 |---|---|
+| **Route** | Type or paste an ATC route, such as `KSBA FLOUT VTU V485 OHIGH TTE V459 LHS KPMD`, and press **ENT**. It is built from the navigation data on the display, airways and SID/STAR included. A SID or STAR that needs a runway asks which one. An ident that names two places opens **DUPLICATE FOUND**, as on ADD WPT. Anything else that cannot be built (`NOT FOUND: XYZZY`) reopens the entry with your text and the reason, so you fix only that token. The route then opens on the same review sheet as a plan from an EFB: **Accept** makes it the flight plan, **Reject** drops it, **Later** keeps it offered. It never replaces the flight plan by itself. A USB keyboard types spaces into it, and Ctrl+V pastes. |
 | **Invert** | Reverse the plan. |
 | **Store** | Save it to the catalog. |
 | **Clear** | Empty the plan, after a confirmation. |
-| **Suspend** / **Resume** | Stop or restart sequencing. At the missed approach point, Resume reads **Fly the missed**; in a hold you built (`HM`), it reads **Exit hold**. |
+| **Hold at PPOS** | Hold where you are now. The hold editor opens on `PPOS`, inbound on your present track (with no track, on the 360 radial, north of the fix), right turns. **Insert** makes a waypoint named `PPOS` where you are at that moment and puts it, with its hold, ahead of the waypoint you were flying to (after the hold you are in, if any; at the start of the plan with no active leg), and starts the hold at once. Exiting the hold flies on to that waypoint. If the engine does not start the hold, the message strip gives its reason or `HOLD NOT ACTIVATED`. Without a GPS position it says `NO GPS POSITION`. |
+| **Suspend** / **Resume** | Stop or restart sequencing. At the missed approach point, Resume reads **Fly the missed**; in a hold that ends only when you end it (`HM`), it reads **Exit hold**. |
+| **OBS** / **OBS Off** | GPS OBS: fly a course of your choice through the waypoint you are flying to. **OBS** starts on the present desired track, so the needle does not move; then, with the HSI on GPS, turn CRS to set the course. See [The HSI](The-HSI). **OBS Off** goes back to the plan. If the engine refuses, the message strip says why, for example `OBS NOT AVAILABLE ON FINAL APPROACH`, or `OBS REFUSED`. The map draws the course; see [Moving Map](Moving-Map#the-flight-plan). |
 | **CDI Scale** | Step the HSI's full-scale deflection through 0.3, 1.0 and 2.0 nm and back to **AUTO**, which scales by phase of flight. See [The HSI](The-HSI#how-far-off-course-cdi-scaling). |
 | **Delete** | Delete the plan, after a confirmation. |
 
@@ -183,8 +286,10 @@ to the first waypoint, number of waypoints and any comment. A lock marks a
 route that is managed for you; it cannot be edited or deleted here.
 
 Touch a route for **Activate**, **Invert & Activate**, **Edit** (load it
-without flying it), **Copy** and **Delete**. **NEW** starts a new plan, asking first if the current one has unsaved edits;
-**DELETE ALL** removes every unlocked route.
+without flying it), **Copy** and **Delete**. **NEW** starts a new plan;
+**DELETE ALL** removes every unlocked route. **Activate**, **Invert &
+Activate** and **NEW** ask first if the current plan has unsaved edits, and
+**Delete** and **DELETE ALL** always ask. **No** leaves everything as it was.
 
 Routes live in `<flightplan_dir>/routes/` as JSON files, beside
 `user_waypoints.json` and `recent.json`. With no directory set, the catalog
@@ -218,7 +323,8 @@ The bench panel does not have one.
 
 It reads `[BADGE] FROM > TO > NEXT   distance  time  PHASE`:
 
-- The badge is `LEG` (white), `DIRECT` (magenta) or `SUSP` (yellow). With no
+- The badge is `LEG` (white), `DIRECT` (magenta), `SUSP` (yellow) or `OBS`
+  (white). With no
   plan there is no badge and the idents show as `____`.
 - The waypoint you are flying to is magenta.
 - Distance is in nm; time is `H:MM`, or a grey `--:--` when it is unknown.
@@ -284,15 +390,20 @@ From the bench panel:
 ```
 
 A screen button can open the page with the action `flightplan page` (`fpl`,
-`dto`, `proc`, `catalog` or `charts`), or start a Direct-To with `flightplan direct to <ident>`.
+`entry`, `dto`, `proc`, `catalog`, `charts`, or `menu` for the FPL page's
+menu), after which the knob works that page, or start a Direct-To with `flightplan direct to <ident>`.
+An ident that names more than one place opens the Direct To page on the
+duplicate list instead; pick one and the Direct-To starts.
 
 ### Feeding it
 
 The page needs fix-gateway's flight-plan engine. It writes the whole route
 (`FPL1ID`..., `FPLCOUNT`, `FPLNAME`, then `FPLSEQ` last) on every edit, the
 Direct-To target (`DTOID`, `DTOLAT`, `DTOLON`, `DTOTYPE`), and commands to
-`FPLCMD`: `ACT`, `DTO`, `DTOX`, `SUSP`, `RESUME` and `SCALE`. It reads the
-engine's state back (`FPLSTATE`, `FPLACTLEG`, `FPLAPR`, `FPLINTEG`,
+`FPLCMD`: `ACT`, `DTO`, `DTOX`, `SUSP`, `RESUME`, `SCALE` and `OBS` (`OBS
+<course>` to enter GPS OBS, `OBS OFF` to leave it). It answers a plan or
+route offered from an EFB with `FPLIMPDONE` or `FPLRTEDONE`. It reads the
+engine's state back (`FPLSTATE`, `FPLACTLEG`, `FPLAPR`, `FPLINTEG`, `FPLCRS`,
 `FPLREMDIS`, `FPLREMETE`, `WPETE`, `FPLSUSPMAP`, `FPLLDSEQ`, `FPLMSG`). Without the engine's keys the
 page shows the plan read-only, with `FPL: GATEWAY KEYS MISSING` in red. See
 [FIX Database Keys](FIX-Database-Keys).

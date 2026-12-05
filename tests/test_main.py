@@ -31,6 +31,11 @@ class FakeApp:
 class FakeFixItem:
     def __init__(self):
         self.value = None
+        # Real FIX items always carry the quality flags; gui's CAS-not-shown
+        # watch reads them on every poll.
+        self.old = False
+        self.bad = False
+        self.fail = False
 
 
 class FakeResource:
@@ -68,6 +73,8 @@ def patched_runtime(monkeypatch):
     monkeypatch.setattr(main_module, "QApplication", FakeApp)
     monkeypatch.setattr(main_module.fix, "initialize", mock.Mock())
     monkeypatch.setattr(main_module.fix, "stop", mock.Mock())
+    # The real one patches pyavtools' DB_Item class for the rest of the session.
+    monkeypatch.setattr(main_module.fix_watchdog, "use_spec_flag_order", mock.Mock())
     fake_db = types.SimpleNamespace(get_item=mock.Mock(return_value=version_item))
     monkeypatch.setattr(
         main_module.fix, "db", fake_db, raising=False
@@ -137,6 +144,25 @@ def test_main_with_config_file_runs_startup_and_shutdown(
     main_module.hooks.initialize.assert_called_once_with(config["hooks"])
     main_module.fix.stop.assert_called_once_with()
     patched_runtime.fms.stop.assert_called_once_with()
+
+
+def test_main_sets_the_flag_order_before_the_fix_client_starts(
+    monkeypatch, config_files, patched_runtime
+):
+    # NFX1: the interval outputs bind output_value when the gateway defines
+    # each item, inside fix.initialize, so the override has to come first.
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    order = main_module.fix_watchdog.use_spec_flag_order
+    main_module.fix.initialize.side_effect = lambda config: (
+        None if order.called else pytest.fail("fix.initialize ran before use_spec_flag_order"))
+
+    with pytest.raises(SystemExit):
+        main_module.main()
+
+    order.assert_called_once_with()
+    main_module.fix.initialize.assert_called_once()
 
 
 def test_main_in_kiosk_mode_loads_no_keybindings(
@@ -215,6 +241,95 @@ def test_main_sigusr1_screenshot_armed_normally_off_eglfs(
 
     messages = "\n".join(r.message for r in caplog.records)
     assert "SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed" in messages
+
+
+def test_main_disarms_the_sigusr1_screenshot_when_exec_returns(
+    qapp, monkeypatch, config_files, patched_runtime
+):
+    # AER-7217: the screenshot QTimer is parentless and the SIGUSR1 handler
+    # process-wide. With exec() stubbed (as every test here does) both used
+    # to outlive main(), and the timer fired _maybe_screenshot inside a later
+    # test on the same xdist worker and segfaulted it. Once exec() returns,
+    # the timer must be stopped and disconnected and the handler restored.
+    # qapp: a real QApplication, as on a CI worker, so the timer really runs.
+    import signal
+    import PyQt6.QtCore as qtcore
+
+    timers = []
+
+    class RecordingTimer(qtcore.QTimer):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            timers.append(self)
+
+        def timeout_receivers(self):
+            return self.receivers(self.timeout)
+
+    monkeypatch.setattr(qtcore, "QTimer", RecordingTimer)
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    before = signal.getsignal(signal.SIGUSR1)
+
+    with pytest.raises(SystemExit):
+        main_module.main()
+
+    assert FakeApp.instances[0].exec.called
+    assert len(timers) == 1
+    assert timers[0].interval() == 100
+    assert not timers[0].isActive()
+    assert timers[0].timeout_receivers() == 0
+    assert signal.getsignal(signal.SIGUSR1) is before
+
+
+def test_save_screenshot_repaints_the_gl_viewport_after_the_grab(qtbot, tmp_path):
+    # AER-6639: on the Beelink, the grab left the AI's GL viewport to be
+    # composed black at the next repaint of anything over it (a touch on the
+    # HDG readout or the baro box), and a static bus never repainted the AI.
+    # The screenshot must ask every GL widget to repaint once the grab is done.
+    from PyQt6.QtGui import QPixmap
+    from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+    from PyQt6.QtWidgets import QGraphicsView, QWidget
+
+    events = []
+
+    class Viewport(QOpenGLWidget):
+        def update(self):
+            events.append("repaint")
+
+    window = QWidget()
+    qtbot.addWidget(window)
+    ai = QGraphicsView(window)       # the AI's shape: a view on a GL viewport
+    ai.setViewport(Viewport())
+
+    def grab():
+        events.append("grab")
+        pix = QPixmap(4, 4)
+        pix.fill()
+        return pix
+
+    window.grab = grab
+    path = tmp_path / "shot.png"
+
+    assert main_module.save_screenshot(window, str(path)) is True
+    assert path.exists()
+    assert events == ["grab", "repaint"]
+
+
+def test_save_screenshot_of_a_screen_saves_without_repainting(tmp_path):
+    # app.primaryScreen() is the fallback target before the main window
+    # exists; a screen has no widgets to repaint.
+    from PyQt6.QtGui import QPixmap
+
+    pix = QPixmap(4, 4)
+    pix.fill()
+    screen = mock.Mock(spec=["grabWindow"])
+    screen.grabWindow.return_value = pix
+    path = tmp_path / "shot.png"
+
+    assert main_module.save_screenshot(screen, str(path)) is True
+    screen.grabWindow.assert_called_once_with(0)
+    assert path.exists()
 
 
 def test_main_config_search_checks_multiple_paths_before_match(
