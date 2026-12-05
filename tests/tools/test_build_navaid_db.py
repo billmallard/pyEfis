@@ -139,6 +139,9 @@ def test_navaids_and_fixes_carry_their_region(tmp_path):
             "LAT_DECIMAL", "LONG_DECIMAL"],
            [("GOLET", "K2", "CA", "US", "RP", "34.28135", "-119.864375")])
     _write(d / "AWY_BASE.csv", ["AWY_DESIGNATION", "AWY_ID", "AIRWAY_STRING"], [])
+    _write(d / "HPF_BASE.csv", HPF_BASE_HDR, [])
+    _write(d / "HPF_SPD_ALT.csv", ["HP_NAME", "HP_NO", "SPEED_RANGE", "ALTITUDE"], [])
+    _write(d / "HPF_CHRT.csv", ["HP_NAME", "HP_NO", "CHARTING_TYPE_DESC"], [])
     out = tmp_path / "navaids.sqlite"
     bn.main(["--nasr-dir", str(d), "-o", str(out)])
     con = sqlite3.connect(out)
@@ -371,7 +374,9 @@ def test_existing_tables_unchanged_by_holds(tmp_path):
     cols = {t: [r[1] for r in con.execute(f"PRAGMA table_info({t})")]
             for t in ("navaids", "fixes", "awy_segments")}
     assert cols == {
-        "navaids": ["id", "type", "name", "freq", "elev_ft", "lat", "lon"],
-        "fixes": ["id", "use_code", "lat", "lon"],
+        "navaids": ["id", "type", "name", "freq", "elev_ft", "lat", "lon",
+                    "state", "country"],
+        "fixes": ["id", "use_code", "lat", "lon", "icao_region", "state",
+                  "country"],
         "awy_segments": ["awy_id", "seq", "p1", "lat1", "lon1",
                          "p2", "lat2", "lon2"]}
