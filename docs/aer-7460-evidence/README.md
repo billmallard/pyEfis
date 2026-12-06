@@ -45,6 +45,39 @@ scp -i $K fgw.tgz pyefis.tgz docs/aer-7460-evidence/run_private.sh pyefis@10.110
 ssh -i $K pyefis@10.110.10.241 'sh ~/bench-scratch/aer7460/run_private.sh'
 ```
 
-These are widget paints, not kiosk grabs. The kiosk pass (the branch staged, the keys
-bound in the live screen, the RADAR key tapped on the glass) follows once the bench is
-free.
+These are widget paints, not kiosk grabs; `beelink_glass/` below is the kiosk.
+
+## `beelink_glass/`: the kiosk
+
+X11 grabs (`ffmpeg -f x11grab`, 1920x1080) of the Beelink kiosk on 2026-12-06,
+23:05-23:07Z. `*_map.png` is the map panel cut from the same frame.
+
+- **pyEfis:** this branch at `5e518a91`, staged with
+  `bench-deploy.sh --ref aer-7460/mapctl2-map-keys --owner AVIONICS --issue AER-7460`.
+- **The gateway:** the bench's own fixgw, neither restarted nor edited. Its fix-gateway
+  checkout was staged for AER-7458 at `97c8d5c` (which has MAPCTL1's keys) and was left
+  alone, as agreed on that issue. WX_ONLINE stayed off and X-Plane was not flying, so
+  the radar and METAR legends say `NO FIS-B: no receiver on the gateway`, and the map
+  says `NO POS`. `beelink_private_gateway/` above shows the live data path.
+- **The live screen** (`screens/managed.yaml`, the Map tab) was given `layer_keys: MAP`,
+  `map_style_key: MAPSTYLE`, `nexrad_key: MAPRADAR` and `flight_category_key: MAPMETAR`
+  for the run. It already carries `layer_nexrad`, `nexrad_control`,
+  `layer_flight_category` and `declutter: 2`.
+- **The writes** came from a netfix client on the bench (`glass.sh write`, `@wKEY;value`
+  to `127.0.0.1:3490`). The taps are real X clicks on the kiosk (`glass.sh tap`, xdotool).
+
+| Frame | After | Shows |
+|---|---|---|
+| `1_standard` | `MAPSTYLE 0`, `MAPRADAR 0`, `MAPMETAR 0` | The standard map, `RADAR OFF` key |
+| `2_nav_only` | `MAPSTYLE 1` | Nav only: black land, flat water, the nav palette; no restart |
+| `3_radar_on` | `MAPSTYLE 0`, `MAPRADAR 1` | The radar legend |
+| `4_radar_and_metar_on` | `MAPMETAR 1` | The METAR legend above it |
+| `5_radar_tapped_off` | a click on the radar legend | Radar off; MAPRADAR read `True` before and `False` after |
+| `6_radar_tapped_on` | a click on `RADAR OFF` | Radar on; MAPRADAR read `True` |
+| `7_MAPAIRPORTS_0`, `7_MAPFIXES_0`, `7_MAPNAVAIDS_0` | that key 0 | The layer gone (2563, 5113 and 2094 map pixels differ from frame 6) |
+| `8_panel_before`, `8_panel_three_off`, `8_panel_compare` | `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS` 0 | `declutter: 2` already hides those three, so the map itself does not change; the LAYERS panel shows each go from on but hidden by DCLTR to off |
+
+Every key was written back to the value it held before. Then `glass.sh restore` put the
+live screen and `~/.bench-claim` back (both checked with `cmp`), and
+`bench-deploy.sh --restore=pyEfis` returned pyEfis to `dev` (`b2810d21`) and restarted it.
+fix-gateway stayed on `97c8d5c` throughout.
