@@ -266,6 +266,23 @@ def build_autopilot_panel(screen, config, font_percent=None, font_family=None,
     return instrument("AutopilotPanel")(screen, font_family=font_family,
                                         font_percent=font_percent)
 
+def build_com_radio(screen, config, font_percent=None, font_family=None,
+                    replace=None):
+    # The panel-wide 8khz preference reaches the radio here: its
+    # channel_spacing "auto" follows it (instruments/radio resolve_spacing).
+    return instrument("ComRadio")(screen, font_family=font_family,
+                                  font_percent=font_percent,
+                                  preference_8khz=_preference_8khz(screen))
+
+
+def _preference_8khz(screen):
+    """The panel's ``8khz`` style preference (``preferences.yaml``), False
+    when the screen carries no preferences (a render, a test host)."""
+    parent = getattr(screen, "parent", None)
+    prefs = None if callable(parent) else getattr(parent, "preferences", None)
+    style = prefs.get("style") if isinstance(prefs, dict) else None
+    return bool(style.get("8khz", False)) if isinstance(style, dict) else False
+
 # Every instrument type is migrated -- these legacy lookup tables are populated
 # entirely from REGISTRY by the fold-back below. They remain (empty here) for
 # existing consumers that import them.
@@ -2307,6 +2324,75 @@ _register(InstrumentSpec(
     preview={"hdg": "270", "vs": "+500", "ias": "---", "altsel": "8500",
              "active": ["AP", "FD", "HDG", "VS"], "armed": ["ALT", "NAV"],
              "unavailable": ["VNAV"], "message": ""},
+))
+
+# One COM radio (TESS6c, pyEfis #750), the glass twin of the Tessera COM
+# page. It reads the COM contract (fix-gateway database/com_radio.yaml) and
+# writes only COMSTDFREQSETd (the knob) and COMCMDd (SWAP).
+_register(InstrumentSpec(
+    type="com_radio",
+    label="COM Radio",
+    category="navigation",
+    builder=build_com_radio,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["COMACTFREQ1", "COMACTNAME1", "COMSTDFREQ1", "COMSTDNAME1",
+            "COMACTTX1", "COMACTRX1", "COMSTDRX1", "COMRXVOL1",
+            "COMSQUELCH1", "COMSTDFREQSET1", "COMCMD1"],
+    properties=[
+        Prop("radio_id", "integer", default=1, minimum=1, maximum=9, step=1,
+             label="Radio",
+             help="which COM radio: 1 reads COMACTFREQ1, COMSTDFREQ1 and "
+                  "the rest, and tunes through COMSTDFREQSET1 and COMCMD1"),
+        Prop("channel_spacing", "enum", default="auto",
+             enum=["auto", "25", "8.33"], label="Channel spacing",
+             help="the knob's inner step: 25 kHz, or 8.33 kHz through the "
+                  "ICAO channel names; auto follows the panel's 8khz "
+                  "preference (25 kHz while it is off), and 25 or 8.33 "
+                  "overrides it for this radio"),
+        Prop("show_volume", "boolean", default=False, label="Show volume",
+             help="a row under the frequencies with the radio's RX volume "
+                  "(COMRXVOLd)"),
+        Prop("show_squelch", "boolean", default=False, label="Show squelch",
+             help="the squelch (COMSQUELCHd) in the same row"),
+        Prop("touch_edit", "boolean", default=True, label="Touch to tune",
+             help="touch the standby frequency to give it the knob: outer "
+                  "ring 1 MHz, inner one channel, push to flip-flop"),
+        Prop("active_color", "color", default="#ffffff",
+             label="Active colour", help="the active frequency",
+             token="ink.primary"),
+        Prop("standby_color", "color", default="#00ffff",
+             label="Standby colour", help="the standby frequency",
+             token="nav.reference"),
+        Prop("lamp_color", "color", default="#00ff00", label="Lamp colour",
+             help="a lit TX or RX lamp, and the outline of an unlit one",
+             token="state.valid"),
+        Prop("label_color", "color", default="#aaaaaa", label="Label colour",
+             help="the COM and STBY labels, the names, and a lamp with no "
+                  "fresh report",
+             token="ink.muted"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Caution colour",
+             help="a frequency or name the radio reports as bad",
+             token="state.caution"),
+        Prop("warning_color", "color", default="#ff0000",
+             label="Fail colour",
+             help="the XXX that replaces a frequency with no fresh report",
+             token="state.warning"),
+        Prop("key_color", "color", default="#101418", label="Key colour",
+             help="the flip-flop key face", token="surface.raised"),
+        Prop("line_color", "color", default="#ffffff", label="Line colour",
+             help="the flip-flop key and the standby box borders",
+             token="line.border"),
+        Prop("bg_color", "color", default="#000000", label="Background",
+             help="ground behind the radio", token="surface.base"),
+        _encoder_order_prop(),
+    ],
+    encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
+    preview={"active": "121.500", "active_name": "GUARD",
+             "standby": "124.775", "standby_name": "SBA ATIS",
+             "tx": False, "rx": True, "standby_rx": False,
+             "volume": "6", "squelch": "2"},
 ))
 
 _register(InstrumentSpec(
