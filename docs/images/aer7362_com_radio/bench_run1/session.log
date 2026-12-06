@@ -1,0 +1,5 @@
+2026-12-06T05:00:55Z start: bench-deploy --ref aer-7362/com-radio-instrument rc=0 (2481eb1f)
+2026-12-06T05:01:21Z start: RADIO screen swapped, binding in, pyEfis restarted (active)
+2026-12-06T05:01:23Z start: tess6c.py pid 3299838
+2026-12-06T05:16:51Z stop: radio.yaml and bindings restored
+2026-12-06T05:17:35Z stop: bench-deploy --restore rc=0 (fc9e16d8); 7 PASS, 0 FAIL
