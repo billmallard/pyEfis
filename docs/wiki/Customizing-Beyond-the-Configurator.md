@@ -530,7 +530,21 @@ device, or the device unplugged, pyEFIS logs it and the visual alerts work as
 before. It keeps trying the device every 5 seconds. A muted mixer, a pulled
 audio cable or an intercom input turned down is not detected by pyEFIS: the
 power-up chime is how you find out, so listen for it with your headset on at
-every start. A fault after power-up is not detected.
+every start. A fault after power-up is not detected. A chime heard later in
+flight means the audio device has just come back after a fault.
+
+**Check the level when you install it.** The chime normally plays before
+engine start, so the daily check proves the audio is connected, not that it is
+loud enough over the engine. At installation, and after any change to the
+audio wiring or the intercom: run the engine, put your headset on, set the
+intercom to its flight setting, restart the display (or pyEFIS), and confirm
+the chime is clearly heard over the engine.
+
+**At power-up**, the intercom (or audio panel) and your headset must be
+powered and on when the display starts. If the intercom is on the avionics
+master and comes on after the display, or you missed the chime, restart the
+display to hear it again. If you heard no chime with the intercom on, check
+the mixer, the cable and the intercom input before you rely on alert tones.
 
 | Key | Default | What it does |
 |---|---|---|
