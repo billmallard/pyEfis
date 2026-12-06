@@ -260,3 +260,25 @@ def test_moving_map_module_exposes_the_options(fix, qtbot):
     assert (m.map_style_key, m.nexrad_key, m.flight_category_key) == (
         "", "", "")
 
+
+def test_a_head_pulse_reaches_the_map_through_the_stock_bindings(fix, qtbot):
+    """End to end: a head pulses the STYLE and RADAR slots (what
+    fix-gateway's ``{pulse: KEY}`` writes); the stock data bindings toggle
+    the keys, and the bound map follows both."""
+    import yaml
+    import pyefis.hmi as hmi
+    m = _bound(qtbot, fix)
+    for slot in (59, 60):
+        key = "TSBTN1%d" % slot
+        fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
+        fix.db.set_value(key, False)
+    with open("src/pyefis/config/databindings/default.yaml") as f:
+        bindings = yaml.safe_load(f)["items"]
+    hmi.initialize({"databindings": bindings, "main": {"nodeID": 1}})
+    for key in ("TSBTN159", "TSBTN160"):
+        fix.db.set_value(key, True)
+        fix.db.set_value(key, False)
+    qtbot.waitUntil(lambda: m.map_style == "nav_only"
+                    and _layer(m, "nexrad").enabled, timeout=2000)
+    assert fix.db.get_item("MAPSTYLE").value == 1
+    assert fix.db.get_item("MAPRADAR").value is True

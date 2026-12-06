@@ -215,6 +215,47 @@ items:
     condition: True
     action: focus
     args: COMSTDFREQ2
+  # The map's toggles (MAPCTL2, CAP-217): a head pulses 53 to 61, and each
+  # writes only its key, which every map bound to it follows.  62 is
+  # reserved for TRAFFIC (MAPCTL3).  They need a fix-gateway with 62
+  # touchscreen buttons a node and the MAPSTYLE, MAPRADAR and MAPMETAR keys
+  # (MAPCTL1); an older one lacks them, and these bindings are then skipped.
+  - key: TSBTN{id}53    # buttons/map-airports.yaml
+    condition: True
+    action: toggle bit
+    args: MAPAIRPORTS
+  - key: TSBTN{id}54    # buttons/map-waypoints.yaml
+    condition: True
+    action: toggle bit
+    args: MAPFIXES
+  - key: TSBTN{id}55    # buttons/map-navaids.yaml
+    condition: True
+    action: toggle bit
+    args: MAPNAVAIDS
+  - key: TSBTN{id}56    # buttons/map-airways.yaml
+    condition: True
+    action: toggle bit
+    args: MAPAIRWAYS
+  - key: TSBTN{id}57    # buttons/map-roads.yaml
+    condition: True
+    action: toggle bit
+    args: MAPROADS
+  - key: TSBTN{id}58    # buttons/map-rivers.yaml
+    condition: True
+    action: toggle bit
+    args: MAPRIVERS
+  - key: TSBTN{id}59    # buttons/map-style.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPSTYLE, 1, 2"
+  - key: TSBTN{id}60    # buttons/map-radar.yaml
+    condition: True
+    action: toggle bit
+    args: MAPRADAR
+  - key: TSBTN{id}61    # buttons/map-metar.yaml
+    condition: True
+    action: toggle bit
+    args: MAPMETAR
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.
