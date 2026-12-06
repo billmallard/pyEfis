@@ -99,6 +99,7 @@ slice), **gap** (planned elsewhere).
 | CASW-AUR-004 | One tone at a time (R9): a higher level interrupts at once; a lower one waits until every higher one is gone; two of one level (disconnect and warning) take turns, each finishing its sound first | AC 25.1322-1 §8b; AC 23.1311-1C §18.5; brief 7 | shipped |
 | CASW-AUR-005 | The inputs: `APDISC` on a fresh autopilot reading (the mode strip's rule, `APState.disconnected`); the gateway's `CASTOP`, read only while the list is shown (never during link loss or `CAS FAIL`); this display's unacknowledged local alerts. CAS tones only where CAS is in use (a window or marker on the panel, or `CASSEQ` seen good) | brief 5.4 (the engine decides, the display reads), 6.4, C4; BACKLOG CAS4 | shipped |
 | CASW-AUR-006 | The player never stops the display: with no audio library or device it logs once and retries every 5 s; `AuralEnabled: false` turns it off; a fault building it is logged and boot goes on | FHA A3; repo convention (construct-never-raises loaders) | shipped |
+| CASW-AUR-007 | Power-up chime: when the player is built it plays one chime, once per start, through the same device at the same `AuralVolume` peak as the alerts, without waiting for `CASSEQ`. It rises in pitch where every alert tone holds or falls, and it is the lowest level, so any alert interrupts it; cut off, or lost to a device that is missing or fails under it, it plays again from its start once the device opens, until heard whole once. `AuralEnabled: false` plays none. The pilot hearing it is the check that the path from pyEfis to the headset works (FHA CAS-8) | FHA CAS-8, O11(b); Safety and Compliance weekly inputs 2026-11-28 and 2026-12-05; BACKLOG CASCHIME1 (pyEfis#759; Bill, 2026-12-06) | shipped (CASCHIME1). The player is built at boot on a panel with a CAS window or marker (every shipped panel); on one without, when `CASSEQ` or `APDISC` is first read good (CASW-AUR-006), so the chime plays then, and a panel that never builds the player has no alert tone and plays no chime |
 | CASW-RCL-001 | Acknowledged messages can be cleared from view and recalled, with a stored indication | AC 25.1322-1 §9 (p.12) | gap: slice 1 has no clear; every active message stays listed (brief 5.2). Planned with recall, brief 12.1 |
 
 ## 5. Notes and deviations
@@ -108,8 +109,10 @@ slice), **gap** (planned elsewhere).
   disconnect, three falling sweeps (1600 to 800 Hz, 0.16 s each), every 1.1 s; the warning,
   three 1000 Hz beeps (0.12 s), every 1.2 s; the caution, a falling two-note chime (1100 Hz
   then 880 Hz), every 5 s. All sit in 500 to 2000 Hz, where a headset and intercom pass the
-  most, with an odd harmonic against engine noise. Changing a sound is a data change in
-  `tones.TONES`; the scheduler does not depend on it.
+  most, with an odd harmonic against engine noise. The power-up chime (CASW-AUR-007) is a
+  rising three-note arpeggio, 784, 988 then 1175 Hz (0.14, 0.14 and 0.45 s, each dying away),
+  played once. Changing a sound is a data change in `tones.TONES`; the scheduler does not
+  depend on it.
 - **The tones play on the host's ALSA output through `libasound`, by ctypes.** No Python
   package and no command-line player is needed; the Beelink bench has the library and no
   `aplay`. The display user needs access to the sound device (the `audio` group on a kiosk
@@ -119,8 +122,10 @@ slice), **gap** (planned elsewhere).
   on the CAS window does not acknowledge it.
 - **The tone's own loss is not annunciated.** A missing audio device or a pulled USB adapter is
   logged and retried (CASW-AUR-006). A muted or zero mixer, a pulled audio cable, or a fault in
-  the intercom or headset is not detected at all: the tone is written and nothing is heard. The
-  visual cues work as before in every case, which is the slice-1 baseline. See FHA CAS-8.
+  the intercom or headset is not detected by pyEfis: the tone is written and nothing is heard.
+  The power-up chime (CASW-AUR-007) makes the pilot the detector at power-up: no chime means
+  no alert tones. A loss after power-up is still not detected. The visual cues work as before
+  in every case, which is the slice-1 baseline. See FHA CAS-8.
 
 - **CAS TEST timing (found on the private bench, AER-6346).** The gateway raises `CAS TEST`
   for about 5 s from plugin start. A display that is still starting, or that boots the

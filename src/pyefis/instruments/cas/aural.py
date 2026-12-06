@@ -26,6 +26,13 @@ the set of tones whose condition holds, every :data:`POLL_MS`.
 With no audio device the player logs it once, keeps trying every
 :data:`RETRY_S`, and the display runs as before: the visual cue is the
 baseline (FHA CAS-1, CAS-2).
+
+When it is built, the player plays the power-up chime once (CASW-AUR-007,
+FHA CAS-8), through the same device at the same ``AuralVolume`` as the
+alerts, whatever the bus says: it proves the path from pyEfis to the headset,
+not the CAS list, and the pilot hearing it is the check. A device that is not
+there yet, or fails under the chime, gets the chime again from the start once
+it opens; once heard whole, it is not played again in this run.
 """
 
 import logging
@@ -90,6 +97,11 @@ class AuralPlayer:
             self._active = ids
             self._wake.set()
 
+    def chime(self):
+        """Queue the power-up chime (CASW-AUR-007) and wake the thread."""
+        self.scheduler.play_once(tones.CHIME)
+        self._wake.set()
+
     def step(self):
         """One chunk. Returns the tone id written, or None when idle."""
         ident, data, flush = self.scheduler.next_chunk(self._active)
@@ -101,7 +113,15 @@ class AuralPlayer:
             self._playing = ident
         if ident is None:
             return None
-        self.sink.write(data)
+        try:
+            ok = self.sink.write(data)
+        except Exception:
+            self.scheduler.retry(ident)
+            raise
+        if ok is False:
+            # The sink closed itself; a one-shot tone is played again whole
+            # once it reopens.
+            self.scheduler.retry(ident)
         return ident
 
     def run(self):
@@ -174,6 +194,8 @@ class TonePlayer(QObject):
         self.cas_live = _CASLive(cas_on_panel, self._lookup)
         self.player = AuralPlayer(sink or alsa.AlsaSink(device, tones.RATE),
                                   volume=volume)
+        # CASW-AUR-007: once per start, before and whatever the bus says.
+        self.player.chime()
         self._timer = QTimer(self)
         self._timer.setInterval(POLL_MS)
         self._timer.timeout.connect(self._tick)

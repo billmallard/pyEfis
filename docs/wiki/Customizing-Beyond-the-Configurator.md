@@ -505,12 +505,17 @@ restarts with the watchdog running. Touches pass through it.
 
 pyEFIS plays the crew alert tones on the computer's own audio output: the
 headphone jack, HDMI audio, or a USB audio adapter. Feed it into the intercom
-or a speaker. There are three tones:
+or a speaker. There are three alert tones and a power-up chime:
 
 - **Autopilot disconnect**: three falling sweeps, repeating until the
   disconnect is acknowledged (a tap on the autopilot mode strip).
 - **Warning**: three quick beeps, repeating until acknowledged.
 - **Caution**: a two-note chime every 5 seconds until acknowledged.
+- **Power-up chime**: three rising notes, once each time pyEFIS starts. It
+  plays on the same output at the same level as the alerts, so it is the
+  check that the alerts will be heard. **Listen for the chime at power-up; no
+  chime means no alert tones.** It rises where every alert holds or falls, and
+  any alert cuts it off (it then plays once the alert is acknowledged).
 
 Advisories have no tone. One tone plays at a time: a warning cuts a caution
 off, and a caution waits for every warning to be acknowledged. The disconnect
@@ -523,12 +528,27 @@ state fix-gateway publishes (`CASTOP`, `APDISC`). The display's own alerts,
 The tones are not a replacement for the CAS window and marker: with no audio
 device, or the device unplugged, pyEFIS logs it and the visual alerts work as
 before. It keeps trying the device every 5 seconds. A muted mixer, a pulled
-audio cable or an intercom input turned down is not detected at all, so listen
-for a tone when you install it.
+audio cable or an intercom input turned down is not detected by pyEFIS: the
+power-up chime is how you find out, so listen for it with your headset on at
+every start. A fault after power-up is not detected. A chime heard later in
+flight means the audio device has just come back after a fault.
+
+**Check the level when you install it.** The chime normally plays before
+engine start, so the daily check proves the audio is connected, not that it is
+loud enough over the engine. At installation, and after any change to the
+audio wiring or the intercom: run the engine, put your headset on, set the
+intercom to its flight setting, restart the display (or pyEFIS), and confirm
+the chime is clearly heard over the engine.
+
+**At power-up**, the intercom (or audio panel) and your headset must be
+powered and on when the display starts. If the intercom is on the avionics
+master and comes on after the display, or you missed the chime, restart the
+display to hear it again. If you heard no chime with the intercom on, check
+the mixer, the cable and the intercom input before you rely on alert tones.
 
 | Key | Default | What it does |
 |---|---|---|
-| `AuralEnabled` | `true` | `false` turns the tones off on this display |
+| `AuralEnabled` | `true` | `false` turns the tones, and the power-up chime, off on this display |
 | `AuralDevice` | `default` | The ALSA device to play on. `default` follows PipeWire or PulseAudio when they run. `aplay -L` lists the others |
 | `AuralVolume` | `0.8` | Tone level, `0.0` to `1.0`, before the system mixer |
 

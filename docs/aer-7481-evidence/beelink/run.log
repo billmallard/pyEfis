@@ -1,0 +1,5 @@
+21:54:26.440 root built TonePlayer on 'aer7481tap' in 0.139 s; CAS live: False
+21:54:26.444 pyefis.instruments.cas.alsa aural: playing on ALSA device 'aer7481tap'
+21:54:26.444 pyefis.instruments.cas.aural aural: chime tone
+21:54:27.246 pyefis.instruments.cas.aural aural: silent
+21:54:30.484 root pending after 4 s: []

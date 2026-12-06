@@ -143,6 +143,18 @@ screen before you touch. A screen that never showed it has lost its window or
 marker, or is clipping it off the glass. The gateway holds `CAS TEST` until it
 is acknowledged, for up to 10 minutes after it starts.
 
+Listen too: **listen for the chime at power-up; no chime means no alert
+tones.** The display that plays the alert tones plays three rising notes
+through your headset each time it starts (see *Customizing Beyond the
+Configurator*, **Alert tones**). `CAS TEST` is an advisory and has no tone, so
+the chime is the only power-up check of the audio path. It counts only if your
+intercom and headset are powered and on when the display starts: if the
+intercom comes on later (for example on the avionics master), or you missed
+the chime, restart the display to hear it again. If you heard no chime with
+the intercom on, check the mixer, the cable and the intercom input before you
+rely on alert tones. The level over engine noise is checked at installation
+(same page as above).
+
 If your panel runs no crew alerting and no warning or caution lamps, this
 requirement does not apply. Each instrument still shows its own failure flags.
 

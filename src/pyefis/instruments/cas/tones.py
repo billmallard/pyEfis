@@ -15,7 +15,10 @@ R5 and R9:
   once; an equal or lower one waits.
 
 A tone repeats while its condition holds. Each cycle is the sound, then a
-silent gap. Two tones of one level (a CAS warning and a disconnect) take
+silent gap. The one exception is the power-up chime (:data:`CHIME`,
+CASW-AUR-007): it plays once, at the lowest level, so any alert tone
+interrupts it, and it is played again from the start if it was cut off or the
+device failed under it, until it has been heard whole once. Two tones of one level (a CAS warning and a disconnect) take
 turns: the second starts in the first one's gap, :data:`MIN_GAP_S` after its
 sound ends, so the pilot hears both. A lower level waits until every higher
 one is gone.
@@ -41,17 +44,21 @@ RAMP_S = 0.005
 DISCONNECT = "disconnect"
 WARNING = "warning"
 CAUTION = "caution"
+CHIME = "chime"
 
 
 class Tone:
     """One repeating tone: ``notes`` is a list of ``(start_hz, end_hz,
     seconds, decay)``; ``start_hz`` 0 is a rest. ``decay`` 0 holds the level,
     otherwise the note dies away exponentially with that time constant (a
-    chime). ``period_s`` is the full cycle, sound and gap."""
+    chime). ``period_s`` is the full cycle, sound and gap. A tone with
+    ``repeat`` false plays one cycle and is done (the power-up chime)."""
 
-    def __init__(self, ident, level, notes, period_s, harmonics=((1, 1.0),)):
+    def __init__(self, ident, level, notes, period_s, harmonics=((1, 1.0),),
+                 repeat=True):
         self.id = ident
         self.level = level
+        self.repeat = bool(repeat)
         self.notes = tuple(notes)
         self.period_s = float(period_s)
         self.harmonics = tuple(harmonics)
@@ -114,6 +121,13 @@ TONES = (
     # acknowledged.
     Tone(CAUTION, 2, [(1100, 1100, 0.35, 0.15), (880, 880, 0.5, 0.2)],
          period_s=5.0, harmonics=((1, 1.0), (2, 0.3))),
+    # Power-up chime (CASW-AUR-007): one rising three-note arpeggio, once per
+    # start. Every alert above holds or falls in pitch, so a rising figure
+    # cannot be taken for one. Level 1, below the caution: any alert
+    # interrupts it.
+    Tone(CHIME, 1, [(784, 784, 0.14, 0.1), (988, 988, 0.14, 0.1),
+                    (1175, 1175, 0.45, 0.2)],
+         period_s=0.9, harmonics=((1, 1.0), (2, 0.2)), repeat=False),
 )
 
 
@@ -136,6 +150,27 @@ class Scheduler:
         self.current = None
         self.pos = 0                    # frames into the current cycle
         self._last = {}                 # level -> id last started there
+        self._once = set()              # one-shot tones still to be heard
+
+    def play_once(self, ident):
+        """Queue a one-shot tone (the power-up chime). It counts as active
+        until one whole cycle of it has been handed out."""
+        if ident in self.tones:
+            self._once.add(ident)
+
+    def retry(self, ident):
+        """The device lost *ident*'s audio (a write failed or raised). A
+        one-shot tone is queued again and starts from the beginning; a
+        repeating tone needs nothing, it comes round again."""
+        if ident in self.tones and not self.tones[ident].repeat:
+            self._once.add(ident)
+            if self.current == ident:
+                self._start(None)
+
+    @property
+    def pending(self):
+        """The one-shot tones not yet heard whole."""
+        return frozenset(self._once)
 
     def level(self, ident):
         return self.tones[ident].level
@@ -162,7 +197,7 @@ class Scheduler:
             self._last[self.level(ident)] = ident
 
     def next_chunk(self, active):
-        active = set(i for i in active if i in self.tones)
+        active = set(i for i in active if i in self.tones) | self._once
         flush = False
         cur = self.current
         if cur is not None and cur not in active:
@@ -181,6 +216,10 @@ class Scheduler:
             tone = self.tones[cur]
             nxt = self._pick(active)
             if self.pos >= tone.period_frames:
+                if not tone.repeat:
+                    self._once.discard(cur)
+                    active.discard(cur)
+                    nxt = self._pick(active)
                 self._start(nxt)
             elif nxt != cur and self.pos >= tone.sound_frames + int(
                     MIN_GAP_S * RATE):
