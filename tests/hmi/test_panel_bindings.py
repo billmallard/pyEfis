@@ -36,6 +36,27 @@ SPIKE_PAGE = {
 }
 
 
+#: The map's stock buttons (MAPCTL2): slot -> (button file, the key it
+#: writes). 62 is reserved for TRAFFIC (MAPCTL3).
+MAP_BUTTONS = {
+    53: ("map-airports.yaml", "MAPAIRPORTS"),
+    54: ("map-waypoints.yaml", "MAPFIXES"),
+    55: ("map-navaids.yaml", "MAPNAVAIDS"),
+    56: ("map-airways.yaml", "MAPAIRWAYS"),
+    57: ("map-roads.yaml", "MAPROADS"),
+    58: ("map-rivers.yaml", "MAPRIVERS"),
+    59: ("map-style.yaml", "MAPSTYLE"),
+    60: ("map-radar.yaml", "MAPRADAR"),
+    61: ("map-metar.yaml", "MAPMETAR"),
+}
+#: fix-gateway's initial for each map key (DCLTR8, MAPCTL1).
+MAP_KEY_INITIAL = {
+    "MAPAIRPORTS": True, "MAPFIXES": False, "MAPNAVAIDS": True,
+    "MAPAIRWAYS": False, "MAPROADS": True, "MAPRIVERS": True,
+    "MAPSTYLE": 0, "MAPRADAR": False, "MAPMETAR": False,
+}
+
+
 def _stock_bindings():
     with open(BINDINGS) as f:
         return yaml.safe_load(f)["items"]
@@ -66,7 +87,8 @@ def _pulse(key):
 
 @pytest.fixture
 def panel_keys(fix):
-    for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39, 40, 41, 42, 43, 50]:
+    for n in (list(range(1, 12)) + list(range(27, 34))
+              + [36, 37, 38, 39, 40, 41, 42, 43, 50] + list(MAP_BUTTONS)):
         for node in (1, 2):
             key = f"TSBTN{node}{n}"
             fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
@@ -95,6 +117,16 @@ def panel_keys(fix):
     fix.db.set_value("MAPDCLTR", 0)
     fix.db.get_item("MAPDCLTR").bad = False
     fix.db.get_item("MAPDCLTR").fail = False
+    # fix-gateway database/custom.yaml: the map's layer keys (DCLTR8) and
+    # its style, radar and METAR keys (MAPCTL1), at their initials.
+    for key, initial in MAP_KEY_INITIAL.items():
+        if key == "MAPSTYLE":
+            fix.db.define_item(key, key, "int", 0, 1, "index", 0, "")
+        else:
+            fix.db.define_item(key, key, "bool", None, None, "", 0, "")
+        fix.db.set_value(key, initial)
+        fix.db.get_item(key).bad = False
+        fix.db.get_item(key).fail = False
     fix.db.set_value("HEAD", 123.0)
     return fix
 
@@ -159,10 +191,10 @@ def test_each_binding_is_its_button_files_command():
         if cmd and cmd[0].startswith("TSBTN{id}"):
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
-    # 29 one-action buttons (the COM standby focus pair is TESS6's), and the
-    # six two-action flight plan launchers (TESS7): one binding per action,
-    # in the file's order.
-    assert len(bindings) == 29 + 6 * 2
+    # 29 one-action buttons (the COM standby focus pair is TESS6's), the nine
+    # map toggles (MAPCTL2), and the six two-action flight plan launchers
+    # (TESS7): one binding per action, in the file's order.
+    assert len(bindings) == 29 + 9 + 6 * 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
@@ -181,7 +213,8 @@ def test_each_binding_is_its_button_files_command():
     names = ("*-invisible.yaml", "heading-bug-*.yaml", "cdi-source.yaml",
              "baro-focus.yaml", "map-range-*.yaml", "altsel-focus.yaml",
              "*-target-focus.yaml", "release-focus.yaml", "fpl-launch-*.yaml",
-             "map-declutter.yaml", "com*-standby-focus.yaml")
+             "map-declutter.yaml", "com*-standby-focus.yaml") + tuple(
+                 name for name, _key in MAP_BUTTONS.values())
     expected = {
         _button_command(p)[0]
         for name in names
@@ -212,6 +245,69 @@ def test_declutter_binding_is_skipped_on_a_gateway_without_slot_50(fix, caplog):
     assert not data.binds("TSBTN150")
     assert data.binds("TSBTN138")
     assert "Data binding on TSBTN150 skipped" in caplog.text
+
+
+#: Every value key the panel fixture defines: a press must leave all of them
+#: but its own key alone.
+WATCHED = ("TRIMP", "TRIMR", "TRIMY", "DIM", "HEADBUG", "NAVSRC", "BARO",
+           "MAPRANGE", "MAPDCLTR") + tuple(MAP_KEY_INITIAL)
+
+
+def _watched(fix):
+    return {k: fix.db.get_item(k).value for k in WATCHED}
+
+
+def _changed(before, after):
+    return {k for k in before if before[k] != after[k]}
+
+
+@pytest.mark.parametrize("slot", sorted(MAP_BUTTONS))
+def test_each_map_pulse_toggles_only_its_key(panel_keys, slot):
+    # MAPCTL2: a head pulses TSBTN1<slot> on any screen, with no map and no
+    # button showing; the press writes its own key and nothing else, and a
+    # second press puts it back.
+    _name, key = MAP_BUTTONS[slot]
+    _start()
+    before = _watched(panel_keys)
+    _pulse(f"TSBTN1{slot}")
+    after = _watched(panel_keys)
+    assert _changed(before, after) == {key}
+    _pulse(f"TSBTN1{slot}")
+    assert _watched(panel_keys) == before
+
+
+@pytest.mark.parametrize("slot", sorted(MAP_BUTTONS))
+def test_each_map_button_file_writes_only_its_key(panel_keys, qtbot, slot):
+    # A touch on the stock button file itself, with no bindings loaded: it
+    # writes only its key (never a layer attribute; there is no map here).
+    name, key = MAP_BUTTONS[slot]
+    hmi.initialize({"main": {"nodeID": 1}})
+    w = _button(qtbot, name, visible=True)
+    before = _watched(panel_keys)
+    qtbot.mouseClick(w._button, Qt.MouseButton.LeftButton)
+    assert _changed(before, _watched(panel_keys)) == {key}
+
+
+def test_style_pulse_cycles_standard_and_nav_only(panel_keys):
+    # MAPSTYLE runs 0 to 1; the explicit span 2 makes the press leave 0.
+    _start()
+    style = panel_keys.db.get_item("MAPSTYLE")
+    seen = []
+    for _ in range(3):
+        _pulse("TSBTN159")
+        seen.append(style.value)
+    assert seen == [1, 0, 1]
+
+
+def test_map_bindings_are_skipped_on_a_gateway_without_their_slots(fix, caplog):
+    # A fix-gateway older than MAPCTL2's slot bump has 52 touchscreen slots:
+    # the nine map bindings are skipped with a log line, the rest still load.
+    fix.db.define_item("TSBTN138", "Touch Button", "bool", None, None, "", 0, "")
+    _start()
+    assert data.binds("TSBTN138")
+    for slot in MAP_BUTTONS:
+        assert not data.binds(f"TSBTN1{slot}")
+    assert "Data binding on TSBTN153 skipped" in caplog.text
 
 
 def test_visible_button_and_binding_step_once_per_press(panel_keys, qtbot):

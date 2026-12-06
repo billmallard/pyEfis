@@ -1,0 +1,24 @@
+type: simple
+text: "AIRWAYS"
+dbkey: TSBTN{id}56
+fg_color: "#ffffff"
+# Turns the moving map's airways layer on and off (MAPCTL2, CAP-217).
+# MAPAIRWAYS is the layer's state, shared by every map and head. A map
+# follows it only if its layer_keys names MAP; its layer panel writes the
+# same key. The button writes only MAPAIRWAYS, never the layer, and shows
+# the state: green on, grey off. A control head pulses this slot (the
+# data binding beside it), so a press acts on every screen.
+condition_keys:
+  - MAPAIRWAYS
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - toggle bit: "MAPAIRWAYS"
+  - when: "MAPAIRWAYS"
+    actions:
+      - set bg color: "#1f6b1f"
+    continue: true
+  - when: "not MAPAIRWAYS"
+    actions:
+      - set bg color: "#3a3a3a"
+    continue: true

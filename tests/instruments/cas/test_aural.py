@@ -474,3 +474,163 @@ def test_gui_player_fault_never_reaches_boot(qtbot, monkeypatch, caplog):
     w = gui._TonePlayerWatch({}, {"PFD": 1})
     assert w.player is None
     assert "alerts are visual only" in caplog.text
+
+
+# -- CASW-AUR-007: the power-up chime ------------------------------------------
+
+# By name, so on a tree without the chime each test fails on its own.
+K = getattr(tn, "CHIME", "chime")
+ALERTS = [t for t in tn.TONES if t.id != K]
+
+
+def _sounding(tone):
+    return [(f0, f1, dur) for f0, f1, dur, _ in tone.notes if f0 > 0]
+
+
+def test_chime_is_unlike_every_alert_tone():
+    """CASW-AUR-007: the chime's pitches and cadence differ from every alert
+    tone's, it rises where each of them holds or falls, it plays once, and it
+    peaks at the alert level, so hearing it means the alerts are loud enough
+    to hear."""
+    from array import array
+    chime = TONE[K]
+    assert not chime.repeat and all(t.repeat for t in ALERTS)
+    starts = [n[0] for n in _sounding(chime)]
+    assert starts == sorted(set(starts)) and len(starts) >= 2
+    for t in ALERTS:
+        notes = _sounding(t)
+        assert {n[0] for n in notes}.isdisjoint(starts), t.id
+        assert [n[2] for n in notes] != [n[2] for n in _sounding(chime)]
+        # No alert rises, within a note or from one note to the next.
+        assert all(f1 <= f0 for f0, f1, _ in notes), t.id
+        assert all(b[0] <= a[0] for a, b in zip(notes, notes[1:])), t.id
+    assert chime.level < min(t.level for t in ALERTS)
+    for v in (0.5, 0.8):
+        s = tn.Scheduler(volume=v)
+        peak = {i: max(abs(x) for x in array("h", s.cycles[i]))
+                for i in (K, W, C, D)}
+        assert peak[K] == peak[W] == peak[C] == peak[D]
+
+
+def _chunks(tone):
+    return -(-tone.period_frames // tn.CHUNK_FRAMES)
+
+
+def test_player_chimes_once_at_start_and_not_again(qtbot):
+    """CASW-AUR-007: a new player plays one whole chime, with no CASSEQ ever
+    seen and no CAS on the panel, and never a second one in that run."""
+    tp, ap = _player(qtbot, cas_on_panel=False)
+    assert not tp.cas_live() and tp.poll() == set()
+    got = [tp.player.step() for _ in range(int(round(4.0 / CHUNK_S)))]
+    assert got[:_chunks(TONE[K])] == [K] * _chunks(TONE[K])
+    assert got.count(K) == _chunks(TONE[K])
+    assert set(got[_chunks(TONE[K]):]) == {None}
+    assert tp.player.scheduler.pending == frozenset()
+    # A later tone and its acknowledge bring no chime back.
+    ap.disconnected = True
+    tp.poll()
+    later = [tp.player.step() for _ in range(int(round(2.0 / CHUNK_S)))]
+    ap.disconnected = False
+    tp.poll()
+    later += [tp.player.step() for _ in range(int(round(2.0 / CHUNK_S)))]
+    assert K not in later and D in later
+
+
+def test_an_alert_cuts_the_chime_off_and_it_plays_whole_after():
+    """CASW-AUR-007 with CASW-AUR-004: the chime is the lowest level, so an
+    alert at start interrupts it at once; it is heard whole once the alert
+    is gone, and only once."""
+    s = tn.Scheduler()
+    s.play_once(K)
+    first = run(s, set(), 0.2)
+    assert {i for i, _ in first} == {K}
+    cut = run(s, {C}, 0.1)
+    assert cut[0] == (C, True)
+    rest = run(s, set(), 3.0)
+    ids = [i for i, _ in rest]
+    # The caution goes (a flush), then the chime from its beginning.
+    assert rest[0] == (K, True)
+    assert ids.count(K) == _chunks(TONE[K])
+    assert set(ids[_chunks(TONE[K]):]) == {None}
+
+
+class RaisingSink(FakeSink):
+    """Raises on its first *fails* writes, then records every byte."""
+
+    def __init__(self, fails=1):
+        super().__init__()
+        self.fails = fails
+        self.data = []
+
+    def write(self, data):
+        if self.fails:
+            self.fails -= 1
+            raise OSError("device gone")
+        self.data.append(bytes(data))
+        return True
+
+
+def test_a_sink_that_raises_stops_neither_display_nor_alerts(
+        qtbot, monkeypatch, caplog):
+    """CASW-AUR-007 with CASW-AUR-006: the device raising under the chime
+    is logged and retried: the player is built (the display goes on), the
+    chime is then heard whole from its start, and a later warning still
+    sounds."""
+    monkeypatch.setattr(aural, "RETRY_S", 0.01)
+    sink = RaisingSink(fails=2)
+    model = FakePolled(0)
+    tp = aural.TonePlayer(cas_on_panel=True, sink=sink, ap=FakeAP(),
+                          cas_model=model, start=True)
+    try:
+        chime = tp.player.scheduler.cycles[K]
+        qtbot.waitUntil(lambda: len(b"".join(sink.data)) >= len(chime),
+                        timeout=5000)
+        assert b"".join(sink.data)[:len(chime)] == chime
+        assert "player step failed" in caplog.text
+        model.level = cm.WARNING
+        warning = tp.player.scheduler.cycles[W]
+        qtbot.waitUntil(lambda: any(d and d in warning
+                                    for d in sink.data[-3:]), timeout=5000)
+    finally:
+        tp.stop()
+
+
+def test_a_failed_write_plays_the_chime_again_from_its_start():
+    """CASW-AUR-007: a write the sink reports failed (it closed itself)
+    puts the chime back to its beginning for when the device reopens."""
+    class Once(FakeSink):
+        fail = True
+
+        def write(self, data):
+            self.log.append(len(data))
+            if self.fail:
+                self.fail = False
+                return False
+            return True
+    p = aural.AuralPlayer(Once())
+    p.chime()
+    for _ in range(5):
+        assert p.step() == K
+    p.sink.fail = True
+    assert p.step() == K
+    assert p.scheduler.current is None and K in p.scheduler.pending
+    got = [p.step() for _ in range(_chunks(TONE[K]) + 3)]
+    assert got.count(K) == _chunks(TONE[K])
+
+
+def test_gui_aural_host_chimes_and_aural_off_does_not(qtbot, monkeypatch):
+    """CASW-AUR-007, CASW-AUR-006: the aural host's player has the chime
+    queued from the moment it is built; with AuralEnabled false nothing is
+    built, so nothing plays."""
+    from pyefis import gui
+    w = gui._TonePlayerWatch({"AuralDevice": "pyefis_no_such_device"},
+                             {"PFD": 1})
+    try:
+        assert w.player.player.scheduler.pending == frozenset({K})
+    finally:
+        w.stop()
+    built = []
+    monkeypatch.setattr(gui.instrument_table, "instrument",
+                        lambda n: built.append(n))
+    off = gui._TonePlayerWatch({"AuralEnabled": False}, {"PFD": 1})
+    assert off.player is None and built == []
