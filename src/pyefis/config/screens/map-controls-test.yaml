@@ -30,6 +30,13 @@ MAP_CTL_TEST:
         terrain_key: MAPTERRAIN
         nd_mode_key: MAPNDMODE
         declutter_key: MAPDCLTR
+        # The layer toggles, the style, the radar and the METAR dots
+        # (MAPCTL2): the stock map buttons (buttons/map-*.yaml) and a
+        # control head drive these.
+        layer_keys: MAP
+        map_style_key: MAPSTYLE
+        nexrad_key: MAPRADAR
+        flight_category_key: MAPMETAR
         range_ladder: "2,5,10,20,40,80,160"
         # tile_path: /data/makerplane-data/terrain/tiles   # set to see terrain
 

@@ -259,6 +259,11 @@ class MovingMap(LiveBindingMixin, QWidget):
         # relief off whatever layer_terrain says, nav layers repainted for
         # a plain black background, water drawn flat under layer_water.
         self.map_style = "standard"
+        # MAPCTL2: map_style_key names a FIX key (MAPSTYLE) holding the
+        # style's index in map_layers.MAP_STYLES; a write restyles the map
+        # on the next frame (_sync_style), with no screen reload.
+        self.map_style_key = ""
+        self._style_applied = None             # the style the layers hold
         self.layer_water = True                # nav_only only (see above)
         self.layer_range_rings = True
         # Range-ring options (G13, #136); defaults = the original half/full
@@ -335,6 +340,11 @@ class MovingMap(LiveBindingMixin, QWidget):
         # screen turns it on, like the radar.
         self.layer_flight_category = False
         self.flight_category_refresh_s = 30.0
+        # MAPCTL2: nexrad_key (MAPRADAR) and flight_category_key (MAPMETAR)
+        # carry those two layers on the bus, as layer_keys does the
+        # pilot-toggle layers; the RADAR key on the map writes MAPRADAR.
+        self.nexrad_key = ""
+        self.flight_category_key = ""
         # Control-binding keys (control_bindings.md): when an <x>_key option
         # names a FIX key, a control (button/knob) drives that setting at
         # runtime. Empty = the setting stays a static config option.
@@ -786,8 +796,8 @@ class MovingMap(LiveBindingMixin, QWidget):
                 round(self._pan_e), round(self._pan_n),
                 round(self._rot_offset * 4.0),
                 map_nd.normalize_mode(self.nd_mode), self._declutter,
-                tuple(layer.enabled for layer in self._layers
-                      if layer.pilot_toggle))
+                map_layers.map_style(self),
+                tuple(layer.enabled for layer in self._layers))
 
     # --- layer plumbing ---------------------------------------------------
     def _build_layers(self):
@@ -807,6 +817,7 @@ class MovingMap(LiveBindingMixin, QWidget):
             layer.enabled = self.layer_enabled(lid, cls.default_on)
             layer.configure(self)
             self._layers.append(layer)
+        self._style_applied = map_layers.map_style(self)
         # MAPWORK1: the layer workers sleep on an Event; end them with the
         # widget. The slot holds the list, not the widget it outlives.
         layers = list(self._layers)
@@ -823,20 +834,37 @@ class MovingMap(LiveBindingMixin, QWidget):
             return bool(self.layer_water)
         return bool(getattr(self, "layer_" + layer_id, default_on))
 
+    def _sync_style(self):
+        """Restyle the built layers when ``map_style`` has changed since
+        they took it (MAPCTL2: a MAPSTYLE write sets the plain attribute on
+        the FIX thread). GUI thread, from paintEvent. The terrain layer
+        swaps relief for the flat water fill and follows ``layer_water``
+        under nav_only, ``layer_terrain`` under standard, as at build."""
+        style = map_layers.map_style(self)
+        if not self._layers_built or style == self._style_applied:
+            return
+        self._style_applied = style
+        for layer in self._layers:
+            layer.restyle(self)
+            if layer.id == "terrain":
+                layer.enabled = self.layer_enabled("terrain")
+
     def set_layer(self, layer_id, on=None):
-        """HMI hook: toggle (or set) a layer at runtime. A pilot-toggle layer
-        publishes its new state to its bound key (``layer_keys``), as
-        range_nm does to range_key."""
+        """HMI hook: toggle (or set) a layer at runtime. A layer with a bound
+        key publishes its new state there, as range_nm does to range_key:
+        a pilot-toggle layer to ``<layer_keys><ID>``, the radar to
+        ``nexrad_key`` (its RADAR key on the map comes here, MAPCTL2)."""
         for layer in self._layers:
             if layer.id == layer_id:
                 layer.on_toggle((not layer.enabled) if on is None else on)
                 _b, item = self._live_bind_and_item("layer_" + layer_id)
-                if item is not None and layer.pilot_toggle:
-                    # The key is <layer_keys><ID>, built at run time, so the
+                if item is not None:
+                    # The key is <layer_keys><ID> built at run time, or a
+                    # screen's nexrad_key or flight_category_key, so the
                     # write is declared for the writer scan (DCLTR8).
                     with self._live_writeback_echo("layer_" + layer_id):
                         item.value = bool(layer.enabled)
-                        item.output_value()  # writes: MAPAIRPORTS, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS
+                        item.output_value()  # writes: MAPAIRPORTS, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS, MAPRADAR, MAPMETAR
                 self.update()
                 return True
         return False
@@ -866,6 +894,18 @@ class MovingMap(LiveBindingMixin, QWidget):
         for layer in self._layers:
             if layer.id == layer_id and layer.pilot_toggle:
                 layer.enabled = bool(on)
+                return
+
+    def _apply_worker_layer_key(self, layer_id, on):
+        """A ``nexrad_key`` or ``flight_category_key`` write (MAPCTL2). Runs
+        on the FIX thread, through the layer's on_toggle, as the RADAR key
+        on the map does: on_toggle sets ``enabled`` and wakes the layer's
+        worker (a threading.Event), so the first reply is asked for at
+        once; no Qt call. The frame clock's pose carries ``enabled``."""
+        for layer in self._layers:
+            if layer.id == layer_id:
+                if bool(layer.enabled) != bool(on):
+                    layer.on_toggle(bool(on))
                 return
 
     def toggle_layer_panel(self, open_=None):
@@ -1064,8 +1104,11 @@ class MovingMap(LiveBindingMixin, QWidget):
 
         The pilot-toggle layers bind through ``layer_keys`` (DCLTR4): the apply
         sets ``layer.enabled``, a plain attribute in the clock's pose, never
-        on_toggle. Terrain and the radar stay unbound (the radar's on_toggle
-        wakes its worker)."""
+        on_toggle. The style, the radar and the METAR flight category bind
+        through their own keys (MAPCTL2): the style is a plain attribute
+        that paintEvent applies (_sync_style), and the two weather layers
+        apply through on_toggle, which wakes their workers. Terrain stays
+        unbound."""
         return [
             LiveBind("range_nm", "scalar", "range_key",
                      apply=lambda w, nm: w._apply_range_key(nm)),
@@ -1075,6 +1118,18 @@ class MovingMap(LiveBindingMixin, QWidget):
             LiveBind("declutter", "enum", "declutter_key",
                      enum=tuple(range(self.DECLUTTER_MAX + 1)),
                      apply=lambda w, level: w._apply_declutter_key(level)),
+            # MAPCTL2 (fix-gateway MAPCTL1): MAPSTYLE's initial is 0,
+            # standard; MAPRADAR's and MAPMETAR's are off, each layer's
+            # default_on. A key holding anything else was restored and wins.
+            LiveBind("map_style", "enum", "map_style_key",
+                     enum=map_layers.MAP_STYLES, initial=0),
+            LiveBind("layer_nexrad", "bool", "nexrad_key", initial=False,
+                     apply=lambda w, on:
+                         w._apply_worker_layer_key("nexrad", on)),
+            LiveBind("layer_flight_category", "bool", "flight_category_key",
+                     initial=False,
+                     apply=lambda w, on:
+                         w._apply_worker_layer_key("flight_category", on)),
         ] + [
             # One option binds every pilot-toggle layer (DCLTR4): layer_keys
             # MAP -> MAPAIRPORTS ... MAPRIVERS. The key's initial is the
@@ -1897,6 +1952,7 @@ class MovingMap(LiveBindingMixin, QWidget):
             # emissions) and can touch layers; doing that inside paintEvent risks
             # re-entering the painter. singleShot(0) runs it after this paint.
             QTimer.singleShot(0, self._init_live_bindings_once)
+        self._sync_style()
         self._ui_targets = []
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)

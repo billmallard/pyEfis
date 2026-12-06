@@ -1,0 +1,24 @@
+type: simple
+text: "RIVERS"
+dbkey: TSBTN{id}58
+fg_color: "#ffffff"
+# Turns the moving map's rivers layer on and off (MAPCTL2, CAP-217).
+# MAPRIVERS is the layer's state, shared by every map and head. A map
+# follows it only if its layer_keys names MAP; its layer panel writes the
+# same key. The button writes only MAPRIVERS, never the layer, and shows
+# the state: green on, grey off. A control head pulses this slot (the
+# data binding beside it), so a press acts on every screen.
+condition_keys:
+  - MAPRIVERS
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - toggle bit: "MAPRIVERS"
+  - when: "MAPRIVERS"
+    actions:
+      - set bg color: "#1f6b1f"
+    continue: true
+  - when: "not MAPRIVERS"
+    actions:
+      - set bg color: "#3a3a3a"
+    continue: true

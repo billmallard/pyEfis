@@ -318,6 +318,16 @@ background, the substrate for the Navigation Display mode (#134):
   `instruments/map/layers/__init__.py`. Airspace (section 6) adds its
   keys to both when it lands. The computed ratios are a bound; the
   device check is the glass.
+- **On a key (MAPCTL2, #755).** `map_style_key` (default empty) binds the
+  style to a FIX key holding its index in `map_layers.MAP_STYLES`, normally
+  `MAPSTYLE` (0 standard, 1 nav only; fix-gateway MAPCTL1, persisted). A
+  write sets `map_style` on the FIX thread, a plain attribute; the style
+  is part of the frame clock's pose, and the next paint restyles the built
+  layers (`MapLayer.restyle`: the terrain layer's relief or flat water,
+  the road and river colours) with no screen reload. The terrain layer
+  then follows `layer_water` under nav only and `layer_terrain` under
+  standard, as at build. The STYLE button (5.13) cycles the key. Startup as
+  for the layer keys (5.12).
 
 ### 5.7 Navigation Display mode (`nd_mode`, G11a/G11b, billmallard/pyEfis#134)
 
@@ -431,7 +441,12 @@ DDHHMMZ`, never `NO FIS-B`. A source the display does not know is shown as sent.
 
 - Props `layer_nexrad` (default **off**), `nexrad_control` (the pilot's RADAR toggle on
   the map, default off), `nexrad_refresh_s` (default 15).
-- No FIX key and no database: it needs a fix-gateway with `@xnexrad` and a `stratux`
+- `nexrad_key` (default empty) binds the layer to a bool FIX key, normally `MAPRADAR`
+  (fix-gateway MAPCTL1, persisted; MAPCTL2, #755). A write turns the layer on or off
+  through its `on_toggle` on the FIX thread, which wakes its worker, so the first reply is
+  asked for at once. The RADAR key on the map writes the same key through `set_layer`, so
+  the glass, the RADAR button (5.13) and a control head agree. Unbound, the radar stays
+  local to the map. No database: it needs a fix-gateway with `@xnexrad` and a `stratux`
   plugin with `fisb: true`, and says so in the legend when either is missing.
 - `MapLayer.paint_overlay(p, x, targets)`, new with this layer, draws screen-space parts
   over every layer on each frame whether or not the layer is enabled (the legend, the
@@ -451,6 +466,9 @@ WX-CAT-001 to -011,
 is in [`weather_category_spec.md`](weather_category_spec.md).
 
 - Props `layer_flight_category` (default **off**), `flight_category_refresh_s` (default 30).
+- `flight_category_key` (default empty) binds the layer to a bool FIX key, normally
+  `MAPMETAR` (fix-gateway MAPCTL1, persisted; MAPCTL2, #755), applied through `on_toggle`
+  as the radar's is. The METAR button (5.13) toggles it; the map has no toggle of its own.
 - `layers.mark_airport(x, ident, anchor, r)` is how the airports layer records each symbol
   it draws on the frame's transform (`x.drawn_airports`); `x.legend_floor` is the top of the
   lowest bottom-right legend drawn so far this frame, reset by `paintEvent`.
@@ -583,7 +601,8 @@ toggle (MAP-DCL-001), and the radar keeps its own RADAR key (5.9).
   differs, is overwritten by the screen.
 - The toggle and the level stay separate: a level never writes
   `layer.enabled` or a layer key (MAP-DCL-002).
-- No Tessera key carries the layers yet (Architecture, AER-7097).
+- The stock buttons (5.13) toggle the same keys, for a panel or a control
+  head; the Tessera map page that pulses them is TESS9.
 
 | ID | Requirement | Verified by |
 |---|---|---|
@@ -592,6 +611,41 @@ toggle (MAP-DCL-001), and the radar keeps its own RADAR key (5.9).
 
 MAP-DCL-002 is also verified through the panel by
 `tests/instruments/test_map_layer_toggles.py::test_a_level_never_turns_a_layer_on`.
+
+### 5.13 Map control buttons (MAPCTL2, CAP-217, billmallard/pyEfis#755)
+
+One stock button file per map toggle, so a control head reaches every
+toggle the glass has. A head pulses the button's `TSBTN{id}NN` slot; the
+stock data binding on that slot (`databindings/default.yaml`) runs the
+button's command on any screen, so pyEfis stays the one writer of the map
+keys. Each button writes only its key, never a layer, and shows the key's
+state (green on, grey off; STYLE shows STD or NAV). A map follows a key
+only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
+`nexrad_key`, `flight_category_key`); the shipped map screens
+(`FLIGHTPLAN`, `MAP_CTL_TEST`) bind all four.
+
+| Slot | Button file | Key | Command |
+|---|---|---|---|
+| 53 | `map-airports.yaml` | `MAPAIRPORTS` | toggle |
+| 54 | `map-waypoints.yaml` | `MAPFIXES` | toggle |
+| 55 | `map-navaids.yaml` | `MAPNAVAIDS` | toggle |
+| 56 | `map-airways.yaml` | `MAPAIRWAYS` | toggle |
+| 57 | `map-roads.yaml` | `MAPROADS` | toggle |
+| 58 | `map-rivers.yaml` | `MAPRIVERS` | toggle |
+| 59 | `map-style.yaml` | `MAPSTYLE` | cycle STD, NAV |
+| 60 | `map-radar.yaml` | `MAPRADAR` | toggle |
+| 61 | `map-metar.yaml` | `MAPMETAR` | toggle |
+| 62 | reserved: TRAFFIC (MAPCTL3) | `MAPTRAFFIC` | |
+
+The slots need a fix-gateway with 62 touchscreen buttons a node; on an
+older one each binding on a missing slot is skipped with a log line, and
+the rest load.
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-CTL-001** | A write to a bound `MAPSTYLE`, `MAPRADAR` or `MAPMETAR` drives the map's style or layer, with no Qt call on the FIX thread and no screen reload; a value restored before the map binds wins over the screen. | `tests/instruments/test_map_control_keys.py::test_a_style_write_restyles_the_map_without_a_reload`, `::test_a_style_write_off_the_gui_thread_makes_no_qt_call`, `::test_a_weather_key_drives_its_layer_and_wakes_its_worker`, `::test_a_restored_style_wins_over_the_screen` |
+| **MAP-CTL-002** | The RADAR key on the map writes `MAPRADAR`, so the glass and a head agree. | `tests/instruments/test_map_control_keys.py::test_the_radar_key_on_the_map_writes_mapradar` |
+| **MAP-CTL-003** | Each map button, pressed on the glass or pulsed by a head, writes only its own key. | `tests/hmi/test_panel_bindings.py::test_each_map_pulse_toggles_only_its_key`, `::test_each_map_button_file_writes_only_its_key` |
 
 ## 6. Future layers (design targets for the provider seam)
 

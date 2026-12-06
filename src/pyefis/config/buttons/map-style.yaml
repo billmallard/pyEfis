@@ -1,0 +1,26 @@
+type: simple
+text: "STD"
+dbkey: TSBTN{id}59
+bg_color: "#101418"
+fg_color: "#00ffff"
+# Cycles the moving map's style, standard and nav only (MAPCTL2, CAP-217).
+# MAPSTYLE is the style's index in map_layers.MAP_STYLES: 0 standard (the
+# terrain map), 1 nav only (relief off, the nav layers on black). A map
+# follows it only if its map_style_key names MAPSTYLE, and repaints at once.
+# The label shows the style: STD or NAV. The span 2 is explicit, as on the
+# DCLTR button: MAPSTYLE runs 0 to 1, and the default span (max - min = 1)
+# would never leave 0.
+condition_keys:
+  - MAPSTYLE
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - change value wrap: "MAPSTYLE, 1, 2"
+  - when: "MAPSTYLE eq 1"
+    actions:
+      - set text: "NAV"
+    continue: true
+  - when: "MAPSTYLE ne 1"
+    actions:
+      - set text: "STD"
+    continue: true
