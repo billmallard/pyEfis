@@ -1,0 +1,22 @@
+name: tess6c-v27-com-radio
+description: >
+  AER-7362 (TESS6c): V27 from 3 nm before HENER at 7,000 ft. The driver only
+  engages the autopilot; two com_radio instruments on the glass, the knob and a sim command then tune and swap
+  X-Plane's COM1 and COM2 (the hook, tess6c.py, needs about 3 minutes once X-Plane reports).
+
+departure: KSBA
+destination: KSMX
+
+cifp:
+  cycle: "2611"
+  file: cifp/FAACIFP18-2611-V27-GVO-AVOLS
+
+aircraft: {tas_kt: 110}
+
+start: {fix: HENER, before_nm: 3.0, alt_ft: 7000, heading: on_course}
+
+route:
+  - waypoint: GVO
+  - airway: {id: V27, exit: AVOLS}
+
+end: {after_fix: DOYLE, max_s: 900}
