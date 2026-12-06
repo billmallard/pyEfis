@@ -392,6 +392,11 @@ class MapLayer:
     def configure(self, config):
         pass
 
+    def restyle(self, owner):
+        """The owner's ``map_style`` changed at run time (MAPCTL2): refresh
+        whatever ``configure`` took from the style. GUI thread. Default:
+        nothing, for a layer that reads ``xform.palette`` as it paints."""
+
     def collect(self, xform):
         pass
 

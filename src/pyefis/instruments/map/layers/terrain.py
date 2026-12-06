@@ -150,8 +150,7 @@ class TerrainLayer(JobWorkerLayer):
     def configure(self, owner):
         tile_path = str(getattr(owner, "tile_path", "") or "")
         self._mode = str(getattr(owner, "terrain_mode", "relief"))
-        self._flat = map_style(owner) == "nav_only"
-        self._water_rgba = palette(owner)["water"]
+        self.restyle(owner)
         # Same airport source and filter as the SVS (make_airport_db:
         # nasr_db_path, paved_only by default). Caution mode only.
         self._apt_db = None
@@ -186,6 +185,12 @@ class TerrainLayer(JobWorkerLayer):
                 logging.getLogger(__name__).exception(
                     "map water db unavailable")
         self._owner = owner
+
+    def restyle(self, owner):
+        """Relief, or nav_only's flat water fill. The window key carries
+        the mode, so the next paint asks for an image in the new style."""
+        self._flat = map_style(owner) == "nav_only"
+        self._water_rgba = palette(owner)["water"]
 
     # --- window key: snapped centre + range bucket ------------------------
     def _key(self, x):

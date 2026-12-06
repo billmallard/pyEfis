@@ -1458,7 +1458,14 @@ _register(InstrumentSpec(
              help="standard = terrain map; nav_only = terrain relief off "
                   "(whatever layer_terrain says) and the nav layers "
                   "repainted for a plain black background. Water follows "
-                  "layer_water, every other layer keeps its own switch"),
+                  "layer_water, every other layer keeps its own switch",
+             bindable=Binding("enum", key_option="map_style_key")),
+        Prop("map_style_key", "fixkey", default="",
+             label="Map style control key",
+             help="optional FIX key that switches the style at runtime "
+                  "(0=standard, 1=nav_only), normally MAPSTYLE: the STYLE "
+                  "button (buttons/map-style.yaml) cycles it and the map "
+                  "repaints at once. Empty = fixed"),
         Prop("layer_water", "boolean", default=True,
              label="Layer: water (nav_only)",
              help="under map_style nav_only: lakes and coastline as a flat "
@@ -1631,7 +1638,15 @@ _register(InstrumentSpec(
              help="FIS-B NEXRAD radar from the gateway's @xnexrad request "
                   "(needs a stratux plugin with fisb: true): green, yellow, "
                   "red, magenta from 20 dBZ, a legend with the oldest "
-                  "block's time; whether the map starts with it on"),
+                  "block's time; whether the map starts with it on",
+             bindable=Binding("bool", key_option="nexrad_key")),
+        Prop("nexrad_key", "fixkey", default="",
+             label="Radar control key",
+             help="optional FIX key that carries the radar's on/off at "
+                  "runtime, normally MAPRADAR: the RADAR button "
+                  "(buttons/map-radar.yaml) toggles it, the map follows a "
+                  "write, and the RADAR key on the map publishes there. "
+                  "Empty = the radar stays local to this map"),
         Prop("nexrad_control", "boolean", default=False,
              label="Radar toggle on the map",
              help="a RADAR key at the bottom right: tap the legend to turn "
@@ -1646,7 +1661,14 @@ _register(InstrumentSpec(
              help="METAR flight category from the gateway's @xstations "
                   "request (needs a stratux plugin with fisb: true): a dot "
                   "on each airport drawn, VFR green, MVFR blue, IFR red, "
-                  "LIFR magenta, with a legend; no current METAR, no dot"),
+                  "LIFR magenta, with a legend; no current METAR, no dot",
+             bindable=Binding("bool", key_option="flight_category_key")),
+        Prop("flight_category_key", "fixkey", default="",
+             label="Flight category control key",
+             help="optional FIX key that carries the flight category dots' "
+                  "on/off at runtime, normally MAPMETAR: the METAR button "
+                  "(buttons/map-metar.yaml) toggles it and the map follows "
+                  "a write. Empty = fixed"),
         Prop("flight_category_refresh_s", "number", default=30,
              label="Flight category refresh (s)",
              help="how often the map asks the gateway for the categories; "

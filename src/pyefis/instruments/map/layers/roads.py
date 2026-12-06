@@ -229,6 +229,20 @@ class RoadsLayer(JobWorkerLayer):
         self._owner = owner
         self._max_nm = range_gate(owner, self._MAX_OPTION,
                                   self._BAND_BASE[-1][0])
+        self.restyle(owner)
+        path = str(getattr(owner, self._DB_OPTION, "") or "")
+        if path:
+            try:
+                from pyefis.instruments.ai.highway_db import HighwayDB
+                self._db = HighwayDB(path)   # own connection, not the SVS's
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception(
+                    "map %s db unavailable", self.id)
+
+    def restyle(self, owner):
+        """The line colours under the owner's ``map_style``. They are
+        painted into the window image, so the window key carries them."""
         self._color = str(getattr(owner, self._COLOR_OPTION, "")
                           or self._DEFAULT_COLOR)
         # A map_style swaps the DEFAULT colour only; a colour the screen
@@ -243,15 +257,6 @@ class RoadsLayer(JobWorkerLayer):
             if (self._casing_color.strip().lower()
                     == self._DEFAULT_CASING_COLOR):
                 self._casing_color = palette(owner)[self._PALETTE_CASING_KEY]
-        path = str(getattr(owner, self._DB_OPTION, "") or "")
-        if path:
-            try:
-                from pyefis.instruments.ai.highway_db import HighwayDB
-                self._db = HighwayDB(path)   # own connection, not the SVS's
-            except Exception:
-                import logging
-                logging.getLogger(__name__).exception(
-                    "map %s db unavailable", self.id)
 
     # --- LOD ---------------------------------------------------------------
     def _classes_for_range(self, range_nm):
@@ -281,7 +286,8 @@ class RoadsLayer(JobWorkerLayer):
         snap = span_m * self._SNAP_FRAC
         return (round(x.lat0 * M_PER_DEG_LAT / snap),
                 round(x.lon0 * M_PER_DEG_LAT / snap),
-                range_bucket(x.range_nm), round(x.w), round(x.cover_h), round(x.range_px))
+                range_bucket(x.range_nm), round(x.w), round(x.cover_h), round(x.range_px),
+                self._color, self._casing_color)
 
     def is_settled(self, x):
         if self._db is None or not self._db.ready \
