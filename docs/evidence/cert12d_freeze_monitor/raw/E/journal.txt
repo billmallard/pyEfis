@@ -1,0 +1,15 @@
+Dec 06 17:29:19.768536 pyefis python[148108]: INFO:20261206-17:29:19:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:29:32.680821 pyefis python[148108]: INFO:20261206-17:29:32:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:29:37.922470 pyefis python[148108]: INFO:20261206-17:29:37:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.86 s (longest so far)
+Dec 06 17:29:44.363399 pyefis python[148108]: INFO:20261206-17:29:44:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:29:57.379443 pyefis python[148108]: INFO:20261206-17:29:57:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:30:09.025475 pyefis python[148108]: INFO:20261206-17:30:09:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:30:22.008286 pyefis python[148108]: INFO:20261206-17:30:22:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:30:33.545607 pyefis python[148108]: INFO:20261206-17:30:33:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:30:46.512948 pyefis python[148108]: INFO:20261206-17:30:46:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:30:59.456450 pyefis python[148108]: INFO:20261206-17:30:59:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:31:11.153507 pyefis python[148108]: INFO:20261206-17:31:11:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:31:24.220148 pyefis python[148108]: INFO:20261206-17:31:24:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:31:35.842610 pyefis python[148108]: INFO:20261206-17:31:35:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:31:48.772958 pyefis python[148108]: INFO:20261206-17:31:48:pyefis.system_menu - system menu: opened by SYSMENU
+Dec 06 17:32:00.286246 pyefis python[148108]: INFO:20261206-17:32:00:pyefis.system_menu - system menu: opened by SYSMENU

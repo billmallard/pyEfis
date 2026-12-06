@@ -1,0 +1,1 @@
+Dec 06 17:18:39.312614 pyefis python[145989]: pyefis frame supervisor: no frame for 3.00 s: killing pyEfis (pid 145962) for a restart
