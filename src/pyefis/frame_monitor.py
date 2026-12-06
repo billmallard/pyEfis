@@ -25,8 +25,8 @@
 # followed by a restart (Bill, 2026-12-06: N = 3 s, kill and restart).
 #
 # Bill's safeguards, all part of the definition of done:
-#   1. Startup grace: the monitor arms only after the first paint of the
-#      main window and then GRACE_S of kicks with no gap of TIMEOUT_S or
+#   1. Startup grace: the monitor arms only after the first paint of a
+#      widget in the main window and then GRACE_S of kicks with no gap of TIMEOUT_S or
 #      more.  A stall during grace restarts the grace clock.
 #   2. Crash-loop guard: the supervisor records every kill in a state file
 #      that survives the restart.  LOOP_LIMIT kills within LOOP_WINDOW_S of
@@ -53,7 +53,8 @@ import subprocess
 import sys
 import time
 
-from PyQt6.QtCore import QEvent, QObject, QTimer, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, QObject, QTimer, pyqtSignal
+from PyQt6.QtWidgets import QWidget
 
 from pyefis import fix_watchdog
 from pyefis import frame_supervisor
@@ -153,8 +154,14 @@ class FrameMonitor(QObject):
         self._timer = QTimer(self)
         self._timer.setInterval(int(kick_s * 1000))
         self._timer.timeout.connect(self.tick)
+        # The first paint is caught by an application-wide filter, removed
+        # once it fires: under eglfs the top-level window itself never gets a
+        # Paint event (its children cover it), only the widgets inside it do.
+        self._app = None
         if window is not None and not self.painted:
-            window.installEventFilter(self)
+            self._app = QCoreApplication.instance()
+            if self._app is not None:
+                self._app.installEventFilter(self)
 
     # --- lifecycle ---
     def start(self):
@@ -169,6 +176,7 @@ class FrameMonitor(QObject):
         """Disarm and let the supervisor go: called on a normal exit, before
         the slow teardown that would otherwise read as a hang."""
         self._timer.stop()
+        self._drop_paint_filter()
         self._send(b"d")
         proc, self.proc = self.proc, None
         if proc is not None:
@@ -181,10 +189,16 @@ class FrameMonitor(QObject):
 
     # --- the kick ---
     def eventFilter(self, obj, event):
-        if obj is self.window and event.type() == QEvent.Type.Paint:
+        if (event.type() == QEvent.Type.Paint and isinstance(obj, QWidget)
+                and (obj is self.window or self.window.isAncestorOf(obj))):
             self.painted = True
-            self.window.removeEventFilter(self)
+            self._drop_paint_filter()
         return False
+
+    def _drop_paint_filter(self):
+        if self._app is not None:
+            self._app.removeEventFilter(self)
+            self._app = None
 
     def tick(self):
         now = self.clock()

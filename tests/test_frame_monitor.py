@@ -567,6 +567,29 @@ def test_arms_only_after_first_paint_and_30_s_of_kicks(qtbot):
     assert b"a" in procs[-1].received()
 
 
+def test_first_paint_of_a_child_opens_the_gate(qtbot):
+    """Under eglfs only the widgets inside the window are painted, never the
+    top-level itself (found on the Pi 5 bench): a child's paint counts, and
+    a paint of a widget outside the window does not."""
+    from PyQt6.QtCore import QRect
+    from PyQt6.QtGui import QPaintEvent
+    from PyQt6.QtWidgets import QApplication
+    w = QWidget()
+    child = QWidget(w)
+    other = QWidget()
+    qtbot.addWidget(w)
+    qtbot.addWidget(other)
+    mon, procs, clock = make(w)
+    mon.start()
+    QApplication.sendEvent(other, QPaintEvent(QRect(0, 0, 10, 10)))
+    assert not mon.painted
+    QApplication.sendEvent(child, QPaintEvent(QRect(0, 0, 10, 10)))
+    assert mon.painted
+    assert mon._app is None         # the app-wide filter is gone
+    run_ticks(mon, clock, procs, frame_monitor.GRACE_S + 1)
+    assert mon.state == frame_monitor.ARMED
+
+
 def test_a_stall_in_grace_restarts_the_grace_clock():
     mon, procs, clock = make()
     mon.start()
