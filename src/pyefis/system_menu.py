@@ -438,10 +438,12 @@ class SystemMenu(QWidget):
         else:
             self._cols = 1
             self._title("System")
-            for label, slot in (("Data Status", self.go_data_status),
-                                ("About", self.go_about),
-                                ("Screens", self._to_screens),
-                                ("Close", self.close_menu)):
+            rows = [("Data Status", self.go_data_status),
+                    ("About", self.go_about),
+                    ("Screens", self._to_screens)]
+            rows += self._freeze_monitor_rows()
+            rows.append(("Close", self.close_menu))
+            for label, slot in rows:
                 self._layout.addWidget(self._button(label, slot))
         # Widgets added to a visible card are shown by a queued call, and a
         # layout sizes only visible widgets: show them now, so the card's
@@ -452,6 +454,36 @@ class SystemMenu(QWidget):
         if self.isVisible():
             self._place_panel()
         self.touched()
+
+    # CERT12d safeguard 4: the pilot disarms the freeze monitor here, at any
+    # time (its startup grace included), and re-arms it. The window carries
+    # the FREEZE MONITOR OFF cue while it is off. The wording is Bill's look.
+    FREEZE_DISARM = "Disarm Freeze Monitor"
+    FREEZE_ARM = "Arm Freeze Monitor"
+
+    def _freeze_monitor_rows(self):
+        mon = getattr(self.window, "frameMonitor", None)
+        if mon is None:
+            return []
+        try:
+            if mon.can_disarm():
+                return [(self.FREEZE_DISARM, self.disarm_freeze_monitor)]
+            if mon.can_arm():
+                return [(self.FREEZE_ARM, self.arm_freeze_monitor)]
+        except Exception:
+            log.error("system menu: freeze monitor state unreadable",
+                      exc_info=True)
+        return []
+
+    def disarm_freeze_monitor(self):
+        log.info("system menu: freeze monitor disarmed by the pilot")
+        self.window.frameMonitor.disarm()
+        self.close_menu()
+
+    def arm_freeze_monitor(self):
+        log.info("system menu: freeze monitor re-armed by the pilot")
+        self.window.frameMonitor.arm()
+        self.close_menu()
 
     def _to_screens(self):
         self.show_page(self.SCREENS)

@@ -1,0 +1,408 @@
+#  Copyright (c) 2026 MakerPlane
+#
+#  This program is free software; you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation; either version 2 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+
+# Frame-liveness (freeze) monitor (CERT12d, AER-7482).
+#
+# Every value on the PFD is drawn by one GUI thread.  If that thread hangs,
+# the glass keeps the last frame with every flag still good, and the link
+# watchdog (fix_watchdog.py) cannot help: it is a Qt timer on the same
+# thread (FHA section 3.1.1, O8).
+#
+# This monitor moves the check off the GUI thread.  A timer on the GUI
+# thread kicks a supervisor PROCESS (frame_supervisor.py) every 250 ms; the
+# supervisor, once armed, kills pyEfis after TIMEOUT_S without a kick, and
+# systemd restarts it.  A hung GUI thread cannot paint a flag, and under
+# eglfs nothing else can paint over it, so the failed look is a dark screen
+# followed by a restart (Bill, 2026-12-06: N = 3 s, kill and restart).
+#
+# Bill's safeguards, all part of the definition of done:
+#   1. Startup grace: the monitor arms only after the first paint of the
+#      main window and then GRACE_S of kicks with no gap of TIMEOUT_S or
+#      more.  A stall during grace restarts the grace clock.
+#   2. Crash-loop guard: the supervisor records every kill in a state file
+#      that survives the restart.  LOOP_LIMIT kills within LOOP_WINDOW_S of
+#      one boot and the next start comes up disarmed, and stays disarmed
+#      (latched) until a power cycle (new boot id) or a pilot re-arm.
+#   3. Disarmed is shown: whenever the monitor is off after grace (loop
+#      guard, pilot, supervisor dead or stuck, not supervised) the window
+#      carries a steady amber FREEZE MONITOR OFF cue.
+#   4. Pilot override: the system menu disarms it at any time, grace
+#      included, with the same cue, and re-arms it.
+#   5. Narrow blast radius: SIGKILL to the pyEfis process only.
+#   6. Margin: both halves measure the longest GUI-thread stall (the log
+#      here, the stats file from the supervisor) for the bench.
+#
+# Without a supervisor to restart pyEfis a kill would only leave the screen
+# dark, which is worse than a frozen one.  So ``FrameMonitor: auto`` (the
+# default) arms only under systemd (INVOCATION_ID set); off it, the monitor
+# is off and shows the cue.  Never raises into boot: a monitor that cannot
+# start costs the monitor, and shows the cue.
+
+import logging
+import os
+import subprocess
+import sys
+import time
+
+from PyQt6.QtCore import QEvent, QObject, QTimer, pyqtSignal
+
+from pyefis import fix_watchdog
+from pyefis import frame_supervisor
+
+log = logging.getLogger(__name__)
+
+TIMEOUT_S = 3.0         # Bill, 2026-12-06
+GRACE_S = 30.0          # safeguard 1
+LOOP_WINDOW_S = 900.0   # safeguard 2: two kills in 15 min
+LOOP_LIMIT = 2
+KICK_S = 0.25
+DEAD_AFTER_S = 3.0      # supervisor heartbeats missing this long: dead
+
+GRACE = "grace"
+ARMED = "armed"
+OFF = "off"
+
+OFF_DISABLED = "disabled"            # FrameMonitor: false
+OFF_NO_SUPERVISOR = "no-supervisor"  # auto, and not running under systemd
+OFF_LOOP_GUARD = "loop-guard"        # two kills in 15 min this boot
+OFF_PILOT = "pilot"                  # disarmed from the system menu
+OFF_DEAD = "monitor-dead"            # supervisor exited or stopped beating
+OFF_START_FAILED = "start-failed"
+# The pilot can arm from these; the others need a config change or systemd.
+REARMABLE = (OFF_LOOP_GUARD, OFF_PILOT, OFF_DEAD)
+
+# The wording and look are Bill's (safeguard 3); this is the proposal.
+OFF_CUE_TEXT = "FREEZE MONITOR OFF"
+
+SUPERVISOR_PATH = frame_supervisor.__file__
+
+
+def default_state_path():
+    base = os.environ.get("XDG_STATE_HOME") or os.path.join(
+        os.path.expanduser("~"), ".local", "state")
+    return os.path.join(base, "pyefis", "frame_monitor.json")
+
+
+def spawn_supervisor(pid, timeout, state_path, stats_path):
+    """Start frame_supervisor.py as a child process.  ``-I``: it is
+    standard-library only, so no PYTHONPATH or user site can break it."""
+    cmd = [sys.executable, "-I", SUPERVISOR_PATH, "--pid", str(pid),
+           "--timeout", repr(float(timeout)), "--state", state_path]
+    if stats_path:
+        cmd += ["--stats", stats_path]
+    return subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            bufsize=0, close_fds=True)
+
+
+def _close_pipes(proc):
+    for f in (proc.stdin, proc.stdout):
+        try:
+            f.close()
+        except Exception:
+            pass
+
+
+class FrameMonitor(QObject):
+    changed = pyqtSignal()
+
+    def __init__(self, window, state_path, supervised=True,
+                 timeout=TIMEOUT_S, grace=GRACE_S, kick_s=KICK_S,
+                 loop_window=LOOP_WINDOW_S, loop_limit=LOOP_LIMIT,
+                 dead_after=DEAD_AFTER_S, stats_path=None,
+                 spawn=spawn_supervisor, clock=time.monotonic,
+                 boot_clock=frame_supervisor.boot_clock,
+                 boot_id=frame_supervisor.boot_id, off_reason=None,
+                 parent=None):
+        super().__init__(parent)
+        self.window = window
+        self.state_path = state_path
+        self.stats_path = stats_path
+        self.supervised = supervised
+        self.timeout = float(timeout)
+        self.grace = float(grace)
+        # Still in grace this long after the first kick (no first paint, or
+        # stalls keeping the grace clock from running out): show the cue.
+        self.grace_cue = 2 * self.grace
+        self.loop_window = float(loop_window)
+        self.loop_limit = int(loop_limit)
+        self.dead_after = float(dead_after)
+        self.spawn = spawn
+        self.clock = clock
+        self.boot_clock = boot_clock
+        self.boot_id = boot_id
+        self.proc = None
+        self.state = OFF if off_reason else GRACE
+        self.off_reason = off_reason
+        self.painted = window is None
+        self.max_gap = 0.0
+        self.cue = None
+        self._first_tick = None
+        self._last_tick = None
+        self._grace_start = None
+        self._grace_used = False    # cue shows in grace after a re-arm
+        self._last_beat = None
+        self._timer = QTimer(self)
+        self._timer.setInterval(int(kick_s * 1000))
+        self._timer.timeout.connect(self.tick)
+        if window is not None and not self.painted:
+            window.installEventFilter(self)
+
+    # --- lifecycle ---
+    def start(self):
+        if self.state == GRACE and self._latched():
+            self._go_off(OFF_LOOP_GUARD)
+        if self.state != OFF or self.off_reason in REARMABLE:
+            self._spawn()
+        self._timer.start()
+        self._update_cue()
+
+    def stop(self):
+        """Disarm and let the supervisor go: called on a normal exit, before
+        the slow teardown that would otherwise read as a hang."""
+        self._timer.stop()
+        self._send(b"d")
+        proc, self.proc = self.proc, None
+        if proc is not None:
+            try:
+                proc.stdin.close()
+                proc.wait(timeout=1.0)
+            except Exception:
+                proc.kill()
+            _close_pipes(proc)
+
+    # --- the kick ---
+    def eventFilter(self, obj, event):
+        if obj is self.window and event.type() == QEvent.Type.Paint:
+            self.painted = True
+            self.window.removeEventFilter(self)
+        return False
+
+    def tick(self):
+        now = self.clock()
+        if self._first_tick is None:
+            self._first_tick = now
+        gap = 0.0 if self._last_tick is None else now - self._last_tick
+        self._last_tick = now
+        if gap > self.max_gap:
+            self.max_gap = gap
+            if gap > 0.5:
+                log.info("frame monitor: GUI thread stalled %.2f s "
+                         "(longest so far)", gap)
+        if self.proc is not None:
+            self._check_supervisor(now)
+            self._send(b"k")
+        if self.state == GRACE:
+            self._grace_tick(now, gap)
+        self._update_cue()
+
+    def _grace_tick(self, now, gap):
+        if not self.painted or self.proc is None:
+            return
+        if self._grace_start is None or gap >= self.timeout:
+            self._grace_start = now
+        if now - self._grace_start >= self.grace:
+            self._send(b"a")
+            if self.proc is not None:
+                self.state = ARMED
+                log.warning("frame monitor armed: %.1f s without a frame "
+                            "kills pyEfis for a restart", self.timeout)
+                self.changed.emit()
+
+    # --- the supervisor ---
+    def _spawn(self):
+        if not self.supervised or self.spawn is None:
+            return
+        try:
+            self.proc = self.spawn(os.getpid(), self.timeout, self.state_path,
+                                   self.stats_path)
+            os.set_blocking(self.proc.stdin.fileno(), False)
+            os.set_blocking(self.proc.stdout.fileno(), False)
+            self._last_beat = self.clock()
+        except Exception:
+            log.critical("frame monitor: supervisor failed to start",
+                         exc_info=True)
+            self.proc = None
+            self._go_off(OFF_DEAD)
+
+    def _check_supervisor(self, now):
+        try:
+            while True:
+                data = os.read(self.proc.stdout.fileno(), 4096)
+                if not data:
+                    return self._supervisor_dead("closed its pipe")
+                self._last_beat = now
+        except BlockingIOError:
+            pass
+        except OSError:
+            return self._supervisor_dead("pipe error")
+        if self.proc.poll() is not None:
+            return self._supervisor_dead(
+                "exited with %s" % self.proc.returncode)
+        if now - self._last_beat > self.dead_after:
+            return self._supervisor_dead(
+                "silent for %.1f s" % (now - self._last_beat))
+
+    def _send(self, byte):
+        if self.proc is None:
+            return
+        try:
+            os.write(self.proc.stdin.fileno(), byte)
+        except BlockingIOError:
+            self._supervisor_dead("not reading its pipe")
+        except (OSError, ValueError):
+            self._supervisor_dead("pipe closed")
+
+    def _supervisor_dead(self, why):
+        log.critical("frame monitor: supervisor %s; the freeze monitor is "
+                     "OFF", why)
+        proc, self.proc = self.proc, None
+        if proc is not None:
+            if proc.poll() is None:
+                proc.kill()     # a stuck supervisor must never fire later
+            _close_pipes(proc)
+        self._go_off(OFF_DEAD)
+
+    def _go_off(self, reason):
+        changed = self.state != OFF or self.off_reason != reason
+        self.state = OFF
+        self.off_reason = reason
+        if changed:
+            log.warning("frame monitor off (%s): showing %s",
+                        reason, OFF_CUE_TEXT)
+            self.changed.emit()
+
+    # --- the loop guard ---
+    def _latched(self):
+        """True when this start must come up disarmed.  Never raises: an
+        unreadable state file is no history."""
+        try:
+            state = frame_supervisor.load_state(self.state_path)
+            if state.get("boot_id") != self.boot_id():
+                return False    # a power cycle clears the guard
+            if state.get("latched"):
+                log.error("frame monitor: latched off by the loop guard "
+                          "earlier this boot")
+                return True
+            now = self.boot_clock()
+            recent = [k for k in state.get("kills", [])
+                      if isinstance(k, (int, float))
+                      and now - k <= self.loop_window]
+            if len(recent) < self.loop_limit:
+                return False
+            state["latched"] = True
+            frame_supervisor.save_state(self.state_path, state)
+            log.error("frame monitor: %d freeze restarts in %.0f min; "
+                      "coming up disarmed", len(recent),
+                      self.loop_window / 60)
+            return True
+        except Exception:
+            log.error("frame monitor: could not read %s", self.state_path,
+                      exc_info=True)
+            return False
+
+    # --- the pilot ---
+    def can_disarm(self):
+        return self.state in (GRACE, ARMED)
+
+    def can_arm(self):
+        return self.state == OFF and self.off_reason in REARMABLE
+
+    def disarm(self):
+        """Pilot override (safeguard 4)."""
+        if not self.can_disarm():
+            return
+        self._send(b"d")
+        log.warning("frame monitor disarmed by the pilot")
+        self._go_off(OFF_PILOT)
+        self._update_cue()
+
+    def arm(self):
+        """A deliberate re-arm: clears the loop guard's latch, then runs the
+        grace period again (the cue stays until it arms)."""
+        if not self.can_arm():
+            return
+        try:
+            frame_supervisor.save_state(self.state_path, {
+                "boot_id": self.boot_id(), "kills": [], "latched": False})
+        except Exception:
+            log.error("frame monitor: could not clear %s", self.state_path,
+                      exc_info=True)
+        self.state = GRACE
+        self.off_reason = None
+        self._grace_start = None
+        self._grace_used = True
+        if self.proc is None:
+            self._spawn()
+        log.warning("frame monitor re-armed by the pilot; arming after "
+                    "%.0f s of frames", self.grace)
+        self.changed.emit()
+        self._update_cue()
+
+    # --- the cue ---
+    def cue_visible(self):
+        if self.state == OFF:
+            return True
+        if self.state == GRACE:
+            if self._grace_used:
+                return True
+            return (self._first_tick is not None
+                    and self.clock() - self._first_tick >= self.grace_cue)
+        return False
+
+    def _update_cue(self):
+        if self.window is None:
+            return
+        show = self.cue_visible()
+        try:
+            if show and self.cue is None:
+                self.cue = fix_watchdog.LinkMonitorOffCue(
+                    self.window, self.off_reason, text=OFF_CUE_TEXT, row=1)
+            if self.cue is not None:
+                self.cue.reason = self.off_reason
+                self.cue.setVisible(show)
+        except Exception:
+            log.error("could not show the %s cue", OFF_CUE_TEXT, exc_info=True)
+
+
+def start(window, config, state_path=None, environ=os.environ, **kw):
+    """Start the freeze monitor from the ``main`` config section.
+
+    ``FrameMonitor``: ``auto`` (default) arms under systemd only, ``true``
+    arms under any supervisor, ``false`` turns it off (with the cue).
+    ``FrameMonitorStateFile`` moves the loop guard's state file.
+    Returns the monitor; never raises."""
+    try:
+        mode = config.get("FrameMonitor", "auto")
+        path = state_path or config.get("FrameMonitorStateFile") \
+            or default_state_path()
+        stats = os.path.join(os.path.dirname(path), "frame_monitor_stats.json")
+        reason = None
+        if mode is False or str(mode).lower() in ("false", "off", "no"):
+            reason = OFF_DISABLED
+        elif str(mode).lower() == "auto" and not environ.get("INVOCATION_ID"):
+            reason = OFF_NO_SUPERVISOR
+        if reason:
+            log.warning("frame monitor off (%s)", reason)
+        mon = FrameMonitor(window, path, supervised=reason is None,
+                           stats_path=stats, off_reason=reason, **kw)
+        mon.start()
+        return mon
+    except Exception:
+        log.critical("frame monitor failed to start", exc_info=True)
+        try:
+            mon = FrameMonitor(window, os.devnull, supervised=False,
+                               spawn=None, off_reason=OFF_START_FAILED)
+            mon._update_cue()
+            return mon
+        except Exception:
+            log.critical("frame monitor cue failed too", exc_info=True)
+            return None

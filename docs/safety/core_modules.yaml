@@ -56,6 +56,10 @@ groups:
       - src/pyefis/common/
       - src/pyefis/display_metrics.py
       - src/pyefis/fix_watchdog.py
+      # The freeze monitor (CERT12d): main.py starts it, and its supervisor process
+      # runs from the file beside it, standard library only.
+      - src/pyefis/frame_monitor.py
+      - src/pyefis/frame_supervisor.py
       - src/pyefis/main.py
       - src/pyefis/gui.py
       - src/pyefis/cfg.py
