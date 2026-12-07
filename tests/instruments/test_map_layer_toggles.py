@@ -34,15 +34,17 @@ from tests.instruments.test_map_declutter import (
 W, H = 320, 240
 
 #: The panel's toggles, in order, and the key each binds (fix-gateway DCLTR8).
-TOGGLES = ["airports", "fixes", "navaids", "airways", "roads", "rivers"]
+#: Traffic joined them with MAPCTL3 (MAP-DCL-001 as rewritten), last.
+TOGGLES = ["airports", "fixes", "navaids", "airways", "roads", "rivers",
+           "traffic"]
 KEYS = {lid: "MAP" + lid.upper() for lid in TOGGLES}
 #: Each key's database initial: the layer's default_on (DCLTR8).
 INITIAL = {"airports": True, "fixes": False, "navaids": True,
-           "airways": False, "roads": True, "rivers": True}
+           "airways": False, "roads": True, "rivers": True, "traffic": True}
 
 
 def _define_keys(fix, **values):
-    """The six layer keys at their gateway initial, or at *values*."""
+    """The seven layer keys at their gateway initial, or at *values*."""
     for lid, key in KEYS.items():
         fix.db.define_item(key, key, "bool", 0, 1, "", 50000, "")
         fix.db.set_value(key, values.get(lid, INITIAL[lid]))
@@ -81,14 +83,17 @@ def bound_map(fix, qtbot):
 
 # --- what the panel offers ------------------------------------------------
 
-def test_panel_offers_the_six_layers_and_never_an_essential_one(fix, qtbot):
-    """MAP-DCL-001: the route, traffic and terrain get no toggle; the radar
+def test_panel_offers_the_seven_layers_and_no_route_or_terrain(fix, qtbot):
+    """MAP-DCL-001 (MAPCTL3): the route and terrain get no toggle; traffic
+    does, and stays essential, so declutter still never hides it; the radar
     keeps its own control."""
     m = _new_map(qtbot, layer_panel=True)
     assert [la.id for la in m.pilot_toggle_layers()] == TOGGLES
     for layer in m._layers:
-        if layer.declutter_essential or layer.id in ("nexrad", "range_rings"):
+        if layer.id in ("flight_plan", "terrain", "nexrad", "range_rings"):
             assert not layer.pilot_toggle, layer.id
+    traffic = _layer(m, "traffic")
+    assert traffic.pilot_toggle and traffic.declutter_essential
 
 
 def test_layer_keys_binds_one_key_per_toggle_layer(bound_map):
@@ -114,7 +119,7 @@ def test_a_tap_toggles_the_layer_and_publishes_it(bound_map):
     assert {la.id: la.enabled for la in m._layers
             if la.id in TOGGLES and la.id != "roads"} == {
         "airports": True, "fixes": True, "navaids": True,
-        "airways": True, "rivers": True}
+        "airways": True, "rivers": True, "traffic": True}
 
 
 def test_a_tap_works_unbound_and_stays_map_local(fix, qtbot):

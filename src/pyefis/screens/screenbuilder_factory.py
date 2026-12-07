@@ -1422,15 +1422,16 @@ _register(InstrumentSpec(
              label="Layer panel",
              help="a LAYERS key at the bottom left of the map opens a "
                   "panel of one-tap toggles: airports, waypoints, navaids, "
-                  "airways, roads, rivers. Filled = on, outline = off, "
-                  "dimmed with DCLTR = on but hidden by the declutter "
-                  "level. The route, traffic and terrain get no toggle"),
+                  "airways, roads, rivers, traffic. Filled = on, outline = "
+                  "off, dimmed with DCLTR = on but hidden by the declutter "
+                  "level. The route and terrain get no toggle; traffic off "
+                  "shows TFC OFF and still draws alerted targets"),
         Prop("layer_keys", "string", default="",
              label="Layer control key prefix",
              help="optional FIX key prefix that carries each toggle "
                   "layer's on/off at runtime: MAP binds MAPAIRPORTS, "
-                  "MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS and "
-                  "MAPRIVERS. The map publishes a toggle there, follows a "
+                  "MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS "
+                  "and MAPTRAFFIC. The map publishes a toggle there, follows a "
                   "write, and adopts a value restored before it starts. "
                   "Empty = each layer_<id> option stays local to this map"),
         Prop("touch_gestures", "boolean", default=True,
@@ -1649,7 +1650,11 @@ _register(InstrumentSpec(
              help="ADS-B traffic from the FIX TFC block: relative altitude "
                   "(needs PALT), trend arrow, alerted targets flash yellow, "
                   "degraded targets drawn open, stale ones grey; TFC FAIL "
-                  "when a working receiver stops (no database)"),
+                  "when a working receiver stops (no database). Off: the "
+                  "chip shows TFC OFF and alerted targets still draw. The "
+                  "TRAFFIC button (buttons/map-traffic.yaml) and the layer "
+                  "panel toggle it through layer_keys (MAPTRAFFIC); "
+                  "declutter never hides it"),
         Prop("layer_nexrad", "boolean", default=False,
              label="Layer: radar",
              help="FIS-B NEXRAD radar from the gateway's @xnexrad request "

@@ -381,8 +381,9 @@ class MapLayer:
     declutter_essential = False
     #: DCLTR4 (CAP-217 section 4 item 2): the pilot turns this layer on and
     #: off from the map's layer panel, and a bound ``layer_keys`` prefix
-    #: carries the state on the key ``<prefix><ID>`` (MAPROADS). The route,
-    #: traffic and terrain never get a toggle (MAP-DCL-001); the radar keeps
+    #: carries the state on the key ``<prefix><ID>`` (MAPROADS). The route
+    #: and terrain never get a toggle (MAP-DCL-001); traffic does (MAPCTL3),
+    #: and still draws its alerts while off (``paint_off``); the radar keeps
     #: its own control.
     pilot_toggle = False
 
@@ -405,6 +406,12 @@ class MapLayer:
 
     def on_toggle(self, on):
         self.enabled = on
+
+    def paint_off(self, painter, xform):
+        """What the layer still draws into the layer image while the pilot
+        has it off (MAPCTL3: the traffic layer's alerted targets,
+        MAP-DCL-007). Not called while declutter hides an enabled layer.
+        Default: nothing."""
 
     def paint_overlay(self, painter, xform, targets):
         """Screen-space parts drawn over every layer on each frame, whether
