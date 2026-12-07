@@ -35,7 +35,7 @@
 # be this process's parent).  Never the process group, never the host, never
 # fix-gateway (Bill's ruling, safeguard 5).  systemd's Restart=always brings
 # pyEfis back.  Before it kills, it appends the kill to the state file, so
-# the next start can see two kills in 15 minutes and come up disarmed
+# the next start can see two kills this boot and come up disarmed
 # (safeguard 2).
 
 import argparse

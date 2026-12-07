@@ -177,8 +177,7 @@ class Clock:
         return self.t
 
 
-def make(window=None, state_path=None, clock=None, boot_clock=None,
-         boot="boot-a", **kw):
+def make(window=None, state_path=None, clock=None, boot="boot-a", **kw):
     procs = []
     if state_path is None:
         state_path = os.path.join(tempfile.mkdtemp(), "fm.json")
@@ -192,7 +191,7 @@ def make(window=None, state_path=None, clock=None, boot_clock=None,
     clock = clock or Clock()
     mon = frame_monitor.FrameMonitor(
         window, str(state_path), spawn=spawn, clock=clock,
-        boot_clock=boot_clock or Clock(5000.0), boot_id=lambda: boot, **kw)
+        boot_id=lambda: boot, **kw)
     return mon, procs, clock
 
 
@@ -321,7 +320,7 @@ def test_stop_disarms_before_teardown(tmp_path):
     assert json.loads(state.read_text())["kills"] == []    # never killed
 
 
-def test_two_hangs_in_15_min_come_up_disarmed_with_the_cue(tmp_path):
+def test_two_hangs_in_one_boot_come_up_disarmed_with_the_cue(tmp_path):
     """Two real freeze kills, recorded by the real supervisor: the third
     start comes up disarmed (loop guard), and stays latched."""
     state = tmp_path / "fm.json"
@@ -626,8 +625,8 @@ def test_grace_that_never_completes_shows_the_cue(window):
 
 @pytest.mark.parametrize("saved,latched", [
     ({"boot_id": "boot-a", "kills": [4990.0]}, False),          # one kill
-    ({"boot_id": "boot-a", "kills": [4000.0, 4990.0]}, False),  # one in window
-    ({"boot_id": "boot-a", "kills": [4200.0, 4990.0]}, True),   # two in 15 min
+    ({"boot_id": "boot-a", "kills": [10.0, 4990.0]}, True),     # two, 83 min apart
+    ({"boot_id": "boot-a", "kills": [4200.0, 4990.0]}, True),   # two this boot
     ({"boot_id": "boot-b", "kills": [4900.0, 4990.0]}, False),  # power cycled
     ({"boot_id": "boot-b", "latched": True}, False),            # power cycled
     ({"boot_id": "boot-a", "kills": [], "latched": True}, True),  # still latched
@@ -640,6 +639,52 @@ def test_loop_guard_rules(tmp_path, saved, latched):
     mon.start()
     assert (mon.off_reason == frame_monitor.OFF_LOOP_GUARD) is latched
     assert mon.proc is not None     # re-armable: the supervisor is up
+
+
+def test_restarts_20_min_apart_latch_on_the_second(tmp_path):
+    """Bill, 2026-12-07 (AER-7491 D1): the cap is two per boot. A stall
+    that recurs every 20 min does not restart the PFD a third time, and
+    the latch is written so it holds."""
+    state = tmp_path / "fm.json"
+    state.write_text(json.dumps(
+        {"boot_id": "boot-a", "kills": [1000.0, 2200.0], "latched": False}))
+    mon, procs, clock = make(None, state)
+    mon.start()
+    assert mon.off_reason == frame_monitor.OFF_LOOP_GUARD
+    assert json.loads(state.read_text())["latched"] is True
+
+
+def test_cue_shows_in_grace_after_a_freeze_restart(window, tmp_path):
+    """Bill, 2026-12-07 (AER-7491 D2): after one freeze restart the cue is
+    up through the whole grace, so a hang that recurs there freezes with
+    the cue on it. It goes once the monitor arms."""
+    state = tmp_path / "fm.json"
+    state.write_text(json.dumps(
+        {"boot_id": "boot-a", "kills": [4990.0], "latched": False}))
+    mon, procs, clock = make(window, state)
+    mon.painted = True
+    mon.start()
+    assert mon.state == frame_monitor.GRACE
+    assert_cue_painted(window, mon)
+    run_ticks(mon, clock, procs, frame_monitor.GRACE_S - 1)
+    assert mon.state == frame_monitor.GRACE and mon.cue.isVisible()
+    run_ticks(mon, clock, procs, 1.5)
+    assert mon.state == frame_monitor.ARMED
+    assert not mon.cue.isVisible()
+
+
+def test_no_cue_in_grace_after_a_power_cycle(window, tmp_path):
+    """A kill from an earlier boot is no restart: the first 60 s of grace
+    stay clean (FMON-2)."""
+    state = tmp_path / "fm.json"
+    state.write_text(json.dumps(
+        {"boot_id": "boot-old", "kills": [4990.0], "latched": False}))
+    mon, procs, clock = make(window, state)
+    mon.painted = True
+    mon.start()
+    run_ticks(mon, clock, procs, 5)
+    assert mon.state == frame_monitor.GRACE
+    assert mon.cue is None or not mon.cue.isVisible()
 
 
 def test_unwritable_state_file_keeps_the_monitor_off(window, tmp_path):

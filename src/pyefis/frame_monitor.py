@@ -29,12 +29,16 @@
 #      widget in the main window and then GRACE_S of kicks with no gap of TIMEOUT_S or
 #      more.  A stall during grace restarts the grace clock.
 #   2. Crash-loop guard: the supervisor records every kill in a state file
-#      that survives the restart.  LOOP_LIMIT kills within LOOP_WINDOW_S of
-#      one boot and the next start comes up disarmed, and stays disarmed
-#      (latched) until a power cycle (new boot id) or a pilot re-arm.
+#      that survives the restart.  LOOP_LIMIT kills in one boot and the
+#      next start comes up disarmed, and stays disarmed (latched) until a
+#      power cycle (new boot id) or a pilot re-arm (Bill, 2026-12-07: per
+#      boot, not per 15 min, so a stall that recurs every 20 min cannot
+#      blank the PFD again and again).
 #   3. Disarmed is shown: whenever the monitor is off after grace (loop
 #      guard, pilot, supervisor dead or stuck, not supervised) the window
-#      carries a steady amber FREEZE MONITOR OFF cue.
+#      carries a steady amber FREEZE MONITOR OFF cue.  It also shows during
+#      the grace after a freeze restart (Bill, 2026-12-07), so a hang that
+#      recurs inside that grace freezes with the cue on it.
 #   4. Pilot override: the system menu disarms it at any time, grace
 #      included, with the same cue, and re-arms it.
 #   5. Narrow blast radius: SIGKILL to the pyEfis process only.
@@ -63,8 +67,7 @@ log = logging.getLogger(__name__)
 
 TIMEOUT_S = 3.0         # Bill, 2026-12-06
 GRACE_S = 30.0          # safeguard 1
-LOOP_WINDOW_S = 900.0   # safeguard 2: two kills in 15 min
-LOOP_LIMIT = 2
+LOOP_LIMIT = 2          # safeguard 2: two kills per boot
 KICK_S = 0.25
 DEAD_AFTER_S = 3.0      # supervisor heartbeats missing this long: dead
 
@@ -74,7 +77,7 @@ OFF = "off"
 
 OFF_DISABLED = "disabled"            # FrameMonitor: false
 OFF_NO_SUPERVISOR = "no-supervisor"  # auto, and not running under systemd
-OFF_LOOP_GUARD = "loop-guard"        # two kills in 15 min this boot
+OFF_LOOP_GUARD = "loop-guard"        # two kills this boot
 OFF_PILOT = "pilot"                  # disarmed from the system menu
 OFF_DEAD = "monitor-dead"            # supervisor exited or stopped beating
 OFF_START_FAILED = "start-failed"
@@ -118,10 +121,9 @@ class FrameMonitor(QObject):
 
     def __init__(self, window, state_path, supervised=True,
                  timeout=TIMEOUT_S, grace=GRACE_S, kick_s=KICK_S,
-                 loop_window=LOOP_WINDOW_S, loop_limit=LOOP_LIMIT,
+                 loop_limit=LOOP_LIMIT,
                  dead_after=DEAD_AFTER_S, stats_path=None,
                  spawn=spawn_supervisor, clock=time.monotonic,
-                 boot_clock=frame_supervisor.boot_clock,
                  boot_id=frame_supervisor.boot_id, off_reason=None,
                  parent=None):
         super().__init__(parent)
@@ -134,12 +136,10 @@ class FrameMonitor(QObject):
         # Still in grace this long after the first kick (no first paint, or
         # stalls keeping the grace clock from running out): show the cue.
         self.grace_cue = 2 * self.grace
-        self.loop_window = float(loop_window)
         self.loop_limit = int(loop_limit)
         self.dead_after = float(dead_after)
         self.spawn = spawn
         self.clock = clock
-        self.boot_clock = boot_clock
         self.boot_id = boot_id
         self.proc = None
         self.state = OFF if off_reason else GRACE
@@ -150,7 +150,8 @@ class FrameMonitor(QObject):
         self._first_tick = None
         self._last_tick = None
         self._grace_start = None
-        self._grace_used = False    # cue shows in grace after a re-arm
+        # The cue shows in grace after a pilot re-arm or a freeze restart.
+        self._grace_used = False
         self._last_beat = None
         self._timer = QTimer(self)
         self._timer.setInterval(int(kick_s * 1000))
@@ -168,8 +169,13 @@ class FrameMonitor(QObject):
     def start(self):
         if self.state == GRACE and not self._state_writable():
             self._go_off(OFF_STATE_UNWRITABLE)
-        if self.state == GRACE and self._latched():
+        kills = self._kills_this_boot() if self.state == GRACE else 0
+        if kills >= self.loop_limit:
             self._go_off(OFF_LOOP_GUARD)
+        elif kills:
+            self._grace_used = True
+            log.warning("frame monitor: %d freeze restart(s) this boot; "
+                        "showing %s until armed", kills, OFF_CUE_TEXT)
         if self.state != OFF or self.off_reason in REARMABLE:
             self._spawn()
         self._timer.start()
@@ -320,33 +326,42 @@ class FrameMonitor(QObject):
                          self.state_path, exc_info=True)
             return False
 
-    def _latched(self):
-        """True when this start must come up disarmed.  Never raises: an
-        unreadable state file is no history."""
+    def _load_this_boot(self):
+        """The state file's record for this boot, or None (a power cycle,
+        or an unreadable file: no history).  Never raises."""
         try:
             state = frame_supervisor.load_state(self.state_path)
-            if state.get("boot_id") != self.boot_id():
-                return False    # a power cycle clears the guard
-            if state.get("latched"):
-                log.error("frame monitor: latched off by the loop guard "
-                          "earlier this boot")
-                return True
-            now = self.boot_clock()
-            recent = [k for k in state.get("kills", [])
-                      if isinstance(k, (int, float))
-                      and now - k <= self.loop_window]
-            if len(recent) < self.loop_limit:
-                return False
-            state["latched"] = True
-            frame_supervisor.save_state(self.state_path, state)
-            log.error("frame monitor: %d freeze restarts in %.0f min; "
-                      "coming up disarmed", len(recent),
-                      self.loop_window / 60)
-            return True
         except Exception:
             log.error("frame monitor: could not read %s", self.state_path,
                       exc_info=True)
-            return False
+            return None
+        if not isinstance(state, dict) or state.get("boot_id") != self.boot_id():
+            return None
+        return state
+
+    def _kills_this_boot(self):
+        """Freeze kills recorded this boot; a latched record counts as the
+        limit.  At LOOP_LIMIT the latch is written, so a later start stays
+        off even if the kill list is lost."""
+        state = self._load_this_boot()
+        if state is None:
+            return 0
+        if state.get("latched"):
+            log.error("frame monitor: latched off by the loop guard "
+                      "earlier this boot")
+            return self.loop_limit
+        kills = [k for k in state.get("kills", [])
+                 if isinstance(k, (int, float))]
+        if len(kills) >= self.loop_limit:
+            log.error("frame monitor: %d freeze restarts this boot; "
+                      "coming up disarmed", len(kills))
+            state["latched"] = True
+            try:
+                frame_supervisor.save_state(self.state_path, state)
+            except Exception:
+                log.error("frame monitor: could not latch %s",
+                          self.state_path, exc_info=True)
+        return len(kills)
 
     # --- the pilot ---
     def can_disarm(self):
