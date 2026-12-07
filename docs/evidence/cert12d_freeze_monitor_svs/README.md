@@ -1,7 +1,7 @@
 # CERT12d: the freeze-monitor margin with the SVS rendering, bench Pi 5
 
 Measured 2026-12-07 on the Pi 5 hardware bench (`pyefis`, 10.110.10.199, eglfs, 1920x1200),
-board issue AER-7495, follow-up to pyEfis#765 (AER-7482). pyEfis `dev` at `9e545c76` (the #765
+follow-up to pyEfis#765. pyEfis `dev` at `9e545c76` (the #765
 merge), deployed with `bench-deploy.sh --bench pi5`. The monitor ran as shipped: 3 s threshold,
 30 s grace, armed under systemd. The method is the one in `../cert12d_freeze_monitor/README.md`
 (margin, safeguard 6). The figure is the supervisor's own record of the longest gap between
@@ -63,7 +63,7 @@ From a host holding the Pi key (`PI5_SSH_KEY`). Each phase holds `/tmp/pyefis-be
 the phase scripts use `evin.py`, `fixio.py` and `grab.sh` from `../cert12d_freeze_monitor/tools/`:
 
 ```sh
-bench-deploy.sh --bench pi5 --owner AVIONICS --issue AER-7495        # dev with #765
+bench-deploy.sh --bench pi5 --owner <you> --issue <board id>  # dev with #765
 scp tools/* ../cert12d_freeze_monitor/tools/{evin.py,fixio.py,grab.sh} \
     wpballard@10.110.10.199:bench-scratch/aer7495/
 ssh ... 'flock -w 300 /tmp/pyefis-bench.lock sh ~/bench-scratch/aer7495/phase1_cold.sh'
