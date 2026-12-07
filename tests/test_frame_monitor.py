@@ -15,6 +15,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 import pytest
@@ -176,9 +177,11 @@ class Clock:
         return self.t
 
 
-def make(window=None, state_path=os.devnull, clock=None, boot_clock=None,
+def make(window=None, state_path=None, clock=None, boot_clock=None,
          boot="boot-a", **kw):
     procs = []
+    if state_path is None:
+        state_path = os.path.join(tempfile.mkdtemp(), "fm.json")
 
     def spawn(pid, timeout, state, stats):
         p = FakeProc()
@@ -306,7 +309,7 @@ def test_startup_stall_inside_the_grace_period_does_not_trip(tmp_path):
     out = finish(p)
     assert p.returncode == 0, out
     assert "STATE grace None" in out
-    assert not state.exists()
+    assert json.loads(state.read_text())["kills"] == []    # never killed
 
 
 def test_stop_disarms_before_teardown(tmp_path):
@@ -315,7 +318,7 @@ def test_stop_disarms_before_teardown(tmp_path):
     p = victim("stop-then-wait", state)
     out = finish(p)
     assert p.returncode == 0, out
-    assert not state.exists()
+    assert json.loads(state.read_text())["kills"] == []    # never killed
 
 
 def test_two_hangs_in_15_min_come_up_disarmed_with_the_cue(tmp_path):
@@ -537,10 +540,11 @@ def test_stuck_supervisor_is_killed_and_shows_the_cue(window):
     assert_cue_painted(window, mon)
 
 
-def test_supervisor_that_cannot_start_shows_the_cue(window):
+def test_supervisor_that_cannot_start_shows_the_cue(window, tmp_path):
     def spawn(*a):
         raise OSError("no python")
-    mon = frame_monitor.FrameMonitor(window, os.devnull, spawn=spawn)
+    mon = frame_monitor.FrameMonitor(window, str(tmp_path / "fm.json"),
+                                     spawn=spawn)
     mon.start()
     assert mon.off_reason == frame_monitor.OFF_DEAD
     assert_cue_painted(window, mon)
@@ -636,6 +640,36 @@ def test_loop_guard_rules(tmp_path, saved, latched):
     mon.start()
     assert (mon.off_reason == frame_monitor.OFF_LOOP_GUARD) is latched
     assert mon.proc is not None     # re-armable: the supervisor is up
+
+
+def test_unwritable_state_file_keeps_the_monitor_off(window, tmp_path):
+    """Safety and Compliance R1 on #765: if the loop guard cannot record a
+    kill, the next start would re-arm with no history and the cap would be
+    gone. A state file that cannot be written means off, with the cue, and
+    no supervisor that could kill."""
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x")
+    mon, procs, clock = make(window, blocker / "fm.json")
+    mon.painted = True
+    mon.start()
+    assert mon.state == frame_monitor.OFF
+    assert mon.off_reason == frame_monitor.OFF_STATE_UNWRITABLE
+    assert procs == [] and mon.proc is None
+    assert not mon.can_arm() and not mon.can_disarm()
+    run_ticks(mon, clock, procs, frame_monitor.GRACE_S + 5)
+    assert mon.state == frame_monitor.OFF
+    assert_cue_painted(window, mon)
+
+
+def test_writable_state_file_is_probed_before_arming(tmp_path):
+    """The probe writes the file (fresh boot: an empty history) and arms."""
+    state = tmp_path / "sub" / "fm.json"
+    mon, procs, clock = make(None, state)
+    mon.start()
+    assert json.loads(state.read_text()) == {
+        "boot_id": "boot-a", "kills": [], "latched": False}
+    run_ticks(mon, clock, procs, frame_monitor.GRACE_S + 1)
+    assert mon.state == frame_monitor.ARMED
 
 
 def test_record_kill_resets_on_a_new_boot(tmp_path, monkeypatch):

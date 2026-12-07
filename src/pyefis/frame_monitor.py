@@ -78,6 +78,7 @@ OFF_LOOP_GUARD = "loop-guard"        # two kills in 15 min this boot
 OFF_PILOT = "pilot"                  # disarmed from the system menu
 OFF_DEAD = "monitor-dead"            # supervisor exited or stopped beating
 OFF_START_FAILED = "start-failed"
+OFF_STATE_UNWRITABLE = "state-unwritable"  # the loop guard could not record
 # The pilot can arm from these; the others need a config change or systemd.
 REARMABLE = (OFF_LOOP_GUARD, OFF_PILOT, OFF_DEAD)
 
@@ -165,6 +166,8 @@ class FrameMonitor(QObject):
 
     # --- lifecycle ---
     def start(self):
+        if self.state == GRACE and not self._state_writable():
+            self._go_off(OFF_STATE_UNWRITABLE)
         if self.state == GRACE and self._latched():
             self._go_off(OFF_LOOP_GUARD)
         if self.state != OFF or self.off_reason in REARMABLE:
@@ -295,6 +298,28 @@ class FrameMonitor(QObject):
             self.changed.emit()
 
     # --- the loop guard ---
+    def _state_writable(self):
+        """Write the state file and read it back before arming.  The
+        supervisor records each kill there just before it sends it; if that
+        write fails it kills anyway, and the next start would find no
+        history and re-arm, so the loop guard would fail open (Safety and
+        Compliance R1 on #765: a read-only home or a full card).  A monitor
+        whose guard cannot record stays off, with the cue."""
+        try:
+            state = frame_supervisor.load_state(self.state_path)
+            if state.get("boot_id") != self.boot_id():
+                state = {"boot_id": self.boot_id(), "kills": [],
+                         "latched": False}
+            frame_supervisor.save_state(self.state_path, state)
+            if frame_supervisor.load_state(self.state_path) != state:
+                raise OSError("read back differs")
+            return True
+        except Exception:
+            log.critical("frame monitor: cannot write %s, so the loop guard "
+                         "cannot record a kill; the freeze monitor is OFF",
+                         self.state_path, exc_info=True)
+            return False
+
     def _latched(self):
         """True when this start must come up disarmed.  Never raises: an
         unreadable state file is no history."""
