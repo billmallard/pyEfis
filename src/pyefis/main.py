@@ -51,6 +51,7 @@ import pyavtools.fix as fix
 
 import pyefis.hooks as hooks
 import pyefis.fix_watchdog as fix_watchdog
+import pyefis.frame_monitor as frame_monitor
 import pyefis.hmi as hmi
 import pyefis.gui as gui
 import pyefis.kiosk as kiosk
@@ -281,6 +282,18 @@ def main():
     # Do this after the widgets subscribe to the item
     pyefis_ver.value = __version__
 
+    # CERT12d: a hung GUI thread must not leave a frozen PFD flagged good.
+    # The check runs in a supervisor process; after a startup grace it kills
+    # pyEfis 3 s after the last frame and systemd restarts it. Built before
+    # the kiosk strip and the system menu so both stack above its cue; the
+    # system menu reads it from the window for the pilot override.
+    frame_mon = frame_monitor.start(gui.mainWindow, config.get("main") or {})
+    try:
+        gui.mainWindow.frameMonitor = frame_mon
+    except Exception:
+        log.error("frame monitor: no pilot override on this window",
+                  exc_info=True)
+
     # DEMO4: the DEMO marking on every install, the page follower in kiosk
     # mode. After the screens and the startup notice, so it stacks on top.
     kiosk.initialize(gui.mainWindow, fix, gui.screens)
@@ -361,6 +374,10 @@ def main():
     try:
         result = app.exec()
     finally:
+        # CERT12d: disarm first. The teardown below can outlast 3 s (the SVS
+        # takes up to 90 s to stop), and must not read as a hang.
+        if frame_mon is not None:
+            frame_mon.stop()
         # AER-7217: the timer is parentless and the handler process-wide, so
         # neither dies with the app. Tests run main() with exec() stubbed, and
         # a live timer then fired _maybe_screenshot inside a later test, on

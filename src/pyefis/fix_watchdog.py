@@ -233,12 +233,18 @@ def _start(db, config):
 class LinkMonitorOffCue(QWidget):
     """The persistent cue that the link watchdog is not running.  Transparent
     to touch, stacked over every screen, refitted when the window resizes.
-    It sits just below the DEMO strip's band so the two never overlap."""
+    It sits just below the DEMO strip's band so the two never overlap.
 
-    def __init__(self, parent, reason, font_family="DejaVu Sans Condensed"):
+    ``text`` and ``row`` let the freeze monitor (frame_monitor.py) use the
+    same cue one row down, so both can show at once."""
+
+    def __init__(self, parent, reason, font_family="DejaVu Sans Condensed",
+                 text=OFF_CUE_TEXT, row=0):
         super().__init__(parent)
         self.reason = reason
         self.font_family = font_family
+        self.text = text
+        self.row = row
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         parent.installEventFilter(self)
@@ -258,7 +264,9 @@ class LinkMonitorOffCue(QWidget):
         w, h = p.size().width(), p.size().height()
         top = max(18, int(h * 0.035)) + 4   # kiosk.DemoMarking's height
         bh = max(22, int(h * 0.05))
-        bw = max(bh * 7, int(w * 0.2))
+        top += self.row * (bh + 4)
+        bw = max(int(round(bh * 7 * len(self.text) / len(OFF_CUE_TEXT))),
+                 int(w * 0.2))
         self.setGeometry(int((w - bw) / 2), top, bw, bh)
 
     def paintEvent(self, event):
@@ -272,7 +280,7 @@ class LinkMonitorOffCue(QWidget):
         font.setPixelSize(max(12, int(self.height() * 0.6)))
         font.setBold(True)
         qp.setFont(font)
-        qp.drawText(r, Qt.AlignmentFlag.AlignCenter, OFF_CUE_TEXT)
+        qp.drawText(r, Qt.AlignmentFlag.AlignCenter, self.text)
 
 
 def show_off_cue(parent, reason):

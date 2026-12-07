@@ -1,0 +1,5 @@
+Dec 06 17:19:47.312450 pyefis python[146804]: pyefis frame supervisor: no frame for 3.00 s: killing pyEfis (pid 146504) for a restart
+Dec 06 17:19:54.621554 pyefis python[147415]: ERROR:20261206-17:19:54:pyefis.frame_monitor - frame monitor: 2 freeze restarts in 15 min; coming up disarmed
+Dec 06 17:19:54.622522 pyefis python[147415]: WARNING:20261206-17:19:54:pyefis.frame_monitor - frame monitor off (loop-guard): showing FREEZE MONITOR OFF
+Dec 06 17:19:54.631016 pyefis python[147415]: INFO:20261206-17:19:54:pyefis.system_menu - system menu: corner swipe on (start x >= 1828, y <= 29 px; 3.7 px/mm)
+Dec 06 17:21:01.147589 pyefis python[147415]: INFO:20261206-17:21:01:pyefis.system_menu - system menu: opened by SYSMENU
