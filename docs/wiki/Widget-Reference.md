@@ -53,6 +53,11 @@ may have no effect". Where such an option does work, the reference page says
 so. The unit switches (`temperature`, `temperature_difference`, `pressure`, `altitude`) and
 `egt_mode_switching` work only on the types whose tables list them.
 
+**A FIX key the gateway does not define.** The instrument still builds and
+draws its own fail look, as if the key had failed, and pyEFIS logs a warning
+naming the key. The rest of the screen is unaffected. A `button` whose `dbkey`
+is missing is drawn but cannot be pressed.
+
 **Ganged instruments.** A `ganged_` prefix on a type (`ganged_vertical_bar_gauge`)
 repeats it across groups; the stock screens build their cylinder rows this way.
 See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
@@ -80,6 +85,7 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `cas_marker` | CAS Marker | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_marker) |
 | `cas_window` | CAS Window | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_window) |
 | `checklist` | Checklist | list | -- | [Text & Interactive](Widgets-Text-and-Interactive#checklist) |
+| `com_radio` | COM Radio | navigation | `COMACTFREQ1`, `COMACTNAME1`, `COMSTDFREQ1`, `COMSTDNAME1`, `COMACTTX1`, `COMACTRX1`, `COMSTDRX1`, `COMRXVOL1`, `COMSQUELCH1`, `COMSTDFREQSET1`, `COMCMD1` | [Text & Interactive](Widgets-Text-and-Interactive#com_radio) |
 | `data_annunciation` | Data Annunciation | system | -- | [System & Containers](Widgets-System#data_annunciation) |
 | `data_status` | Data Status (hidden) | system | -- | [System & Containers](Widgets-System#data_status) |
 | `flight_plan` | Flight Plan | navigation | `FPLCOUNT`, `FPLNAME`, `FPLSEQ`, `FPLSTATE`, `FPLACTLEG`, `FPLAPR`, `FPLINTEG` | [Navigation](Widgets-Navigation#flight_plan) |

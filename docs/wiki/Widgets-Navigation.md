@@ -216,9 +216,16 @@ text exactly as sent, wrapped to the width. `current` and `future` products
 are white; `old` ones, and any state the page does not know, are grey. For a
 station the page asks for both forms of its name (`KCVG` and `CVG`), because
 FIS-B files METARs, TAFs and NOTAMs under the first and PIREPs and winds aloft
-under the second. An empty section other than `AIR/SIG` reads `No ... received
-for` the station. NOTAM carries a note that TFRs have no station, and AIR/SIG
-one that AIRMET, SIGMET and CWA have no station and are not sent on this page.
+under the second. An empty section reads `No ... received for` the station.
+
+TFRs, AIRMETs, SIGMETs and CWAs carry no station in FIS-B. The gateway sends
+every one it holds with each answer, whatever the station, and the page lists
+them under `NOTAM` and `AIR/SIG`. They are not filtered by location: the top of
+`NOTAM` reads `TFRs: all received, not filtered by location`, and the top of
+`AIR/SIG` reads `All received, not filtered by location`. An empty one reads
+`No ... received`, without a station. A gateway too old to send them gets
+`TFRs: not available from this gateway` under `NOTAM` and `AIRMET, SIGMET and
+CWA: not available from this gateway` under `AIR/SIG`, never `none received`.
 `UP` and `DN` in the footer, or the mouse wheel, scroll one product at a time.
 
 **When there is nothing to show.**
@@ -230,6 +237,8 @@ one that AIRMET, SIGMET and CWA have no station and are not sent on this page.
 | `NO POSITION`, `NO AIRPORT DATABASE`, `NO AIRPORT NEARBY` | `NRST` could not pick a station. |
 | `NO FLIGHT PLAN`, `NO DESTINATION AIRPORT IN THE PLAN` | `DEST` could not pick a station. |
 | `NOT UPDATED: last answer ...`, everything grey | No answer for three refresh periods. The footer reads `NOT UPDATED` instead of `FIS-B`. |
+| `NO FIS-B: last uplink DDHHMMZ`, in the body and the footer | The gateway answers but says FIS-B is not being received. The products it holds stay listed, each with its own state. `NO FIS-B: no uplink since the gateway started` when it has had none. |
+| `FIS-B reception: not available` in the footer | The gateway does not report reception, so the page cannot say whether FIS-B is being received. |
 
 A failed refresh never leaves the previous answer's products on the page. The
 page asks the gateway only once it has been shown.

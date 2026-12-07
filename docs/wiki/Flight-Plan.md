@@ -30,6 +30,14 @@ the type of the loaded approach and the AIRAC cycle its procedures came from,
 for example `RNAV  AIRAC 2611`. Once that cycle has expired the text turns
 amber and reads `RNAV  AIRAC 2609 EXPIRED`.
 
+Where fix-gateway sends the plan to X-Plane (crossfill), its message sits
+between the two: cyan when it only informs (`XP SENT 15`), amber when the
+simulator is not flying this plan or cannot be reached (`XP NO APPROACH`,
+`XP NO FIX <fix>`, `XP NO LINK`). In step, or with crossfill off, there is no
+message. The message is always drawn whole when it fits: if it and the
+approach type and cycle do not both fit, the type and cycle give way. With
+too little room it is cut short.
+
 **The list.** Each row is a waypoint: a symbol for its type, the ident and any
 procedure role (`IAF`, `FAF`, `MAP`, `MAHP`), then the columns.
 
@@ -404,7 +412,8 @@ Direct-To target (`DTOID`, `DTOLAT`, `DTOLON`, `DTOTYPE`), and commands to
 <course>` to enter GPS OBS, `OBS OFF` to leave it). It answers a plan or
 route offered from an EFB with `FPLIMPDONE` or `FPLRTEDONE`. It reads the
 engine's state back (`FPLSTATE`, `FPLACTLEG`, `FPLAPR`, `FPLINTEG`, `FPLCRS`,
-`FPLREMDIS`, `FPLREMETE`, `WPETE`, `FPLSUSPMAP`, `FPLLDSEQ`, `FPLMSG`). Without the engine's keys the
+`FPLREMDIS`, `FPLREMETE`, `WPETE`, `FPLSUSPMAP`, `FPLLDSEQ`, `FPLMSG`), and
+the X-Plane crossfill's `XFSTAT` and `XFMSG` where the gateway has them. Without the engine's keys the
 page shows the plan read-only, with `FPL: GATEWAY KEYS MISSING` in red. See
 [FIX Database Keys](FIX-Database-Keys).
 

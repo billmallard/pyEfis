@@ -49,6 +49,10 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
 | `encoder_multiplier` | Knob step | `1` |  | value change per inner-knob detent |
 | `encoder_coarse_multiplier` | Outer ring step factor | `10` |  | the outer ring steps the value by knob step x this |
+| `encoder_set_scale` | Knob key scale | `1` |  | the knob writes the value times this, whole for an int key: 1000 sends a MHz frequency to a kHz key |
+| `encoder_radio_spacing` | Radio channel spacing | empty |  | 25 or 8.33: the knob tunes a radio's standby live, outer ring 1 MHz wrapping 118-136, inner one channel wrapping in the MHz; it keeps the knob (no timeout). Blank = off |
+| `encoder_push_command` | Knob push command key | unset | FIX key | radio tuning: the knob's push writes "<seq> VERB" to this command key, e.g. COMCMD1 |
+| `encoder_push_verb` | Knob push command | `SWAP` |  | radio tuning: the command the push sends |
 | `encoder_set_real_time` | Write while turning | off | on / off | send each step to the FIX key as the knob turns; a timeout before push still reverts it. Ignored with a digit mask |
 | `touch_edit` | Touch to edit | off | on / off | touch the gauge to give it the knob; it then marks focus with a ring and edit icon |
 | `encoder_num_mask` | Digit mask | unset |  | set the value one digit at a time, e.g. 000.000 for a radio frequency; push moves to the next digit. Blank = step the whole value |
@@ -100,6 +104,10 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
 | `encoder_multiplier` | Knob step | `1` |  | value change per inner-knob detent |
 | `encoder_coarse_multiplier` | Outer ring step factor | `10` |  | the outer ring steps the value by knob step x this |
+| `encoder_set_scale` | Knob key scale | `1` |  | the knob writes the value times this, whole for an int key: 1000 sends a MHz frequency to a kHz key |
+| `encoder_radio_spacing` | Radio channel spacing | empty |  | 25 or 8.33: the knob tunes a radio's standby live, outer ring 1 MHz wrapping 118-136, inner one channel wrapping in the MHz; it keeps the knob (no timeout). Blank = off |
+| `encoder_push_command` | Knob push command key | unset | FIX key | radio tuning: the knob's push writes "<seq> VERB" to this command key, e.g. COMCMD1 |
+| `encoder_push_verb` | Knob push command | `SWAP` |  | radio tuning: the command the push sends |
 | `encoder_set_real_time` | Write while turning | off | on / off | send each step to the FIX key as the knob turns; a timeout before push still reverts it. Ignored with a digit mask |
 | `touch_edit` | Touch to edit | off | on / off | touch the gauge to give it the knob; it then marks focus with a ring and edit icon |
 | `encoder_num_mask` | Digit mask | unset |  | set the value one digit at a time, e.g. 000.000 for a radio frequency; push moves to the next digit. Blank = step the whole value |
@@ -162,6 +170,10 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
 | `encoder_multiplier` | Knob step | `1` |  | value change per inner-knob detent |
 | `encoder_coarse_multiplier` | Outer ring step factor | `10` |  | the outer ring steps the value by knob step x this |
+| `encoder_set_scale` | Knob key scale | `1` |  | the knob writes the value times this, whole for an int key: 1000 sends a MHz frequency to a kHz key |
+| `encoder_radio_spacing` | Radio channel spacing | empty |  | 25 or 8.33: the knob tunes a radio's standby live, outer ring 1 MHz wrapping 118-136, inner one channel wrapping in the MHz; it keeps the knob (no timeout). Blank = off |
+| `encoder_push_command` | Knob push command key | unset | FIX key | radio tuning: the knob's push writes "<seq> VERB" to this command key, e.g. COMCMD1 |
+| `encoder_push_verb` | Knob push command | `SWAP` |  | radio tuning: the command the push sends |
 | `encoder_set_real_time` | Write while turning | off | on / off | send each step to the FIX key as the knob turns; a timeout before push still reverts it. Ignored with a digit mask |
 | `touch_edit` | Touch to edit | off | on / off | touch the gauge to give it the knob; it then marks focus with a ring and edit icon |
 | `encoder_num_mask` | Digit mask | unset |  | set the value one digit at a time, e.g. 000.000 for a radio frequency; push moves to the next digit. Blank = step the whole value |
@@ -212,6 +224,10 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
 | `encoder_multiplier` | Knob step | `1` |  | value change per inner-knob detent |
 | `encoder_coarse_multiplier` | Outer ring step factor | `10` |  | the outer ring steps the value by knob step x this |
+| `encoder_set_scale` | Knob key scale | `1` |  | the knob writes the value times this, whole for an int key: 1000 sends a MHz frequency to a kHz key |
+| `encoder_radio_spacing` | Radio channel spacing | empty |  | 25 or 8.33: the knob tunes a radio's standby live, outer ring 1 MHz wrapping 118-136, inner one channel wrapping in the MHz; it keeps the knob (no timeout). Blank = off |
+| `encoder_push_command` | Knob push command key | unset | FIX key | radio tuning: the knob's push writes "<seq> VERB" to this command key, e.g. COMCMD1 |
+| `encoder_push_verb` | Knob push command | `SWAP` |  | radio tuning: the command the push sends |
 | `encoder_set_real_time` | Write while turning | off | on / off | send each step to the FIX key as the knob turns; a timeout before push still reverts it. Ignored with a digit mask |
 | `touch_edit` | Touch to edit | off | on / off | touch the gauge to give it the knob; it then marks focus with a ring and edit icon |
 | `encoder_num_mask` | Digit mask | unset |  | set the value one digit at a time, e.g. 000.000 for a radio frequency; push moves to the next digit. Blank = step the whole value |

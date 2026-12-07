@@ -91,6 +91,21 @@ The attitude bundle and the arc columns, with the combined MGL V16 radio panel
 (active and standby frequencies, volumes and a frequency list). A second radio
 entry is present but `disabled: true`, as an example.
 
+The standby frequency tunes the radio live: touch it, or push the knob on it,
+then the outer ring steps 1 MHz and the inner knob one 25 kHz channel (8.33
+kHz with the `8khz` style). The knob writes `COMSTDFREQSET1` and the display
+shows what the radio reports in `COMSTDFREQ1`; a push asks the radio to swap
+(`COMCMD1`). It keeps the knob until you touch elsewhere or change screens.
+
+Under the standby frequency, in `screens/radio.yaml` only (not its portrait or
+left-buttons layouts), is an ADF head (`includes/radio/adf1.yaml`): a
+mode key on the left and the frequency in kHz on the right. The key shows the
+receiver's mode (`ADF1MODE`: `OFF`, `ANT`, `ADF` or `BFO`) and a press asks
+for the next of ANT, ADF and BFO, or ADF from OFF (`buttons/adf1-mode.yaml`,
+`TSBTN{id}18`). The frequency (`ADF1FREQ`) is set digit by digit, as on the COM
+displays, from 190.0 to 1799.5 kHz in 0.5 kHz steps. The map's **TUNE ADF**
+writes the same key.
+
 ![The stock Radio screen with sample data](../images/screen_radio.png)
 
 ### Flight Plan

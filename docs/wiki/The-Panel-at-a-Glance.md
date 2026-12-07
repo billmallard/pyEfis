@@ -123,14 +123,20 @@ That means the knob now changes it.
 - **Inner knob:** small steps. **Outer ring:** big steps.
 - **Push the knob:** each value has its own push action, listed below.
 - **Leave it alone for about 10 seconds** and the ring goes away by itself, so a
-  knob bumped later cannot change anything.
+  knob bumped later cannot change anything. A radio's standby frequency is
+  the exception: it keeps the knob until you touch elsewhere or change
+  screens, as on a real radio.
 - **Touching anywhere else** also clears it, and that touch still acts on
   whatever it lands on. Changing screens clears it too.
 - Only one value is selected at a time. Touching another value moves the ring.
 - A panel key can select a value as a touch would: the stock **HDG BUG**,
   **BARO** and **MAP RNG** buttons (`TSBTN{id}32`, `TSBTN{id}36`,
   `TSBTN{id}39`) select the heading bug, the altimeter setting and the map
-  range. See [the `focus` action](Widgets-Text-and-Interactive#actions).
+  range. The stock **ALT SEL**, **VS SEL** and **IAS SEL** buttons
+  (`TSBTN{id}41` to `TSBTN{id}43`) select the autopilot targets, and **COM1
+  STBY** and **COM2 STBY** (`TSBTN{id}51`, `TSBTN{id}52`) a radio's standby
+  frequency. **KNOB FREE** (`TSBTN{id}40`) lets go of whatever holds the knob.
+  See [the `focus` action](Widgets-Text-and-Interactive#actions).
 
 | Value | Inner knob | Outer ring | Push |
 |---|---|---|---|
@@ -138,9 +144,11 @@ That means the knob now changes it.
 | HSI **CRS** (NAV radio only) | 1° | 10° | Course to the station, TO |
 | **Selected altitude** | 100 ft | 1000 ft | Current altitude, rounded to 100 ft |
 | **Altimeter setting** | 0.01 inHg / 1 hPa | 0.10 inHg / 10 hPa | Standard; push again to undo |
+| COM **standby frequency** | One channel (25 or 8.33 kHz) | 1 MHz | Asks the radio to swap active and standby |
 
-The details are on [The HSI](The-HSI#setting-heading-and-course) and
-[Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed).
+The details are on [The HSI](The-HSI#setting-heading-and-course),
+[Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed)
+and [`com_radio`](Widgets-Text-and-Interactive#com_radio).
 
 While nothing is selected, the same icon shows **dimmed** on every value you can
 select, so you can see where the knob can go. A panel turns this off with
