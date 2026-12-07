@@ -1,0 +1,8 @@
+A_PFD_AI_ONLY t=1796654098.709 pid=188555 stat=Ssl restarts=0 gw=@rROLL;-11.4082;00000
+A_60s t=1796654167.062 pid=188555 stat=Ssl restarts=0 gw=@rROLL;-1.6709;00000
+A_180s t=1796654287.456 pid=188555 stat=Rsl restarts=0 gw=@rROLL;-2.8281;00000
+A_230s t=1796654337.714 pid=188555 stat=Rsl restarts=0 gw=@rROLL;-0.4386;00000
+A_260s t=1796654367.845 pid=188555 stat=Ssl restarts=0 gw=@rROLL;2.9355;00000
+A_300s t=1796654407.006 pid=188555 stat=Ssl restarts=0 gw=@rROLL;-2.0544;00000
+A_340s t=1796654447.218 pid=188555 stat=Ssl restarts=0 gw=@rROLL;-2.1416;00000
+pid=188555 restarts=0
