@@ -74,6 +74,12 @@ An amber **TFC FAIL** at the bottom left means the traffic source has failed or
 stopped reporting after it was working, so an empty map does not mean an empty
 sky. An installation that has never had traffic shows nothing.
 
+You can turn traffic off: the **TRAFFIC** button (`buttons/map-traffic.yaml`),
+the Traffic key in the layer panel, or a control head's TRAFFIC key. While it
+is off the chip at the top left says **TFC OFF**, and a target in alert is still
+drawn, flashing yellow, as is **TFC FAIL**. Turning traffic off removes the
+picture, never an alert. Declutter never hides traffic.
+
 ### Weather
 
 Two weather layers come from the fix-gateway the display is connected to, over
@@ -188,19 +194,20 @@ panel under the TRK box, clear of the deviation scale.
 - **Map buttons:** one stock button per toggle turns a layer, the style, the
   radar or the METAR dots on and off: `buttons/map-airports.yaml`,
   `map-waypoints`, `map-navaids`, `map-airways`, `map-roads`, `map-rivers`,
-  `map-style`, `map-radar` and `map-metar`. Each writes one shared
-  key (`MAPAIRPORTS` ... `MAPRIVERS`, `MAPSTYLE`, `MAPRADAR`, `MAPMETAR`). A
+  `map-style`, `map-radar`, `map-metar` and `map-traffic`. Each writes one
+  shared key (`MAPAIRPORTS` ... `MAPRIVERS`, `MAPSTYLE`, `MAPRADAR`,
+  `MAPMETAR`, `MAPTRAFFIC`). A
   toggle lights green while it is on; the style button reads STD or NAV. A
   control head reaches the same toggles by pulsing the button's slot
-  (`TSBTN{id}53` to `TSBTN{id}61`), so the head and the glass always agree. The map
+  (`TSBTN{id}53` to `TSBTN{id}62`), so the head and the glass always agree. The map
   follows a key only if it is bound (`layer_keys: MAP`, `map_style_key`,
   `nexrad_key`, `flight_category_key`); the stock map screens bind all four.
 - **Layer panel:** with `layer_panel` on, a **LAYERS** key at the bottom left
-  opens one-tap toggles for airports, waypoints, navaids, airways, roads and
-  rivers. A filled key is on, an outline is off, and a dimmed key tagged
-  `DCLTR` is on but hidden by the declutter level. With `layer_keys: MAP` the
-  panel writes the same keys as the map buttons. The route, traffic and
-  terrain have no toggle.
+  opens one-tap toggles for airports, waypoints, navaids, airways, roads,
+  rivers and traffic. A filled key is on, an outline is off, and a dimmed key
+  tagged `DCLTR` is on but hidden by the declutter level. With
+  `layer_keys: MAP` the panel writes the same keys as the map buttons. The
+  route and terrain have no toggle; traffic off shows `TFC OFF`.
 - **Radar on the map:** with `nexrad_control` on, a tap on the radar legend
   turns the radar off and leaves a **RADAR OFF** key that turns it back on.
 
@@ -260,7 +267,7 @@ used, with defaults and the bench panel's value where it differs:
 | Orientation control key (`orientation_key`) | | | A FIX key: 0 track up, 1 north up. |
 | ND mode (`nd_mode`) | `off` | | `expanded` draws the [ND EXPANDED MAP](#nd-mode-expanded-map); `ctr` draws [CTR MAP](#ctr-map). |
 | ND mode control key (`nd_mode_key`) | | | A FIX key: 0 off, 1 expanded, 2 ctr. |
-| Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also airways, 3 also fixes, 4 also navaids and airports. The route, traffic, terrain and radar always stay. |
+| Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also airways, 3 also fixes, 4 also navaids and airports. The route, traffic, terrain and radar always stay; only traffic's own toggle turns it off. |
 | Declutter control key (`declutter_key`) | | | A FIX key: the level, 0 to 4, normally `MAPDCLTR`. The DCLTR button (`buttons/map-declutter.yaml`) and the Tessera map page's DECLUTTER key step it 0, 1, 2, 3, 4, 0. |
 | Declutter table override (`declutter_levels`) | | | Moves a layer in that table, e.g. `airports:2`. |
 | Layer panel (`layer_panel`) | off | | The LAYERS key and its panel of toggles. |

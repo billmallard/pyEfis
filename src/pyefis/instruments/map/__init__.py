@@ -864,7 +864,7 @@ class MovingMap(LiveBindingMixin, QWidget):
                     # write is declared for the writer scan (DCLTR8).
                     with self._live_writeback_echo("layer_" + layer_id):
                         item.value = bool(layer.enabled)
-                        item.output_value()  # writes: MAPAIRPORTS, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS, MAPRADAR, MAPMETAR
+                        item.output_value()  # writes: MAPAIRPORTS, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS, MAPTRAFFIC, MAPRADAR, MAPMETAR
                 self.update()
                 return True
         return False
@@ -872,15 +872,17 @@ class MovingMap(LiveBindingMixin, QWidget):
     # --- layer toggles (DCLTR4, CAP-217) -----------------------------------
     #: The panel's order, ForeFlight's quick-filter order on our layer ids;
     #: a pilot-toggle layer not listed (a later one) follows these.
+    #: Traffic (MAPCTL3) goes last, apart from the chart layers.
     PILOT_TOGGLE_ORDER = ("airports", "airspace", "fixes", "navaids",
-                          "airways", "roads", "rivers")
+                          "airways", "roads", "rivers", "traffic")
 
     def pilot_toggle_layers(self):
         """The layers the panel offers, in panel order: each layer that
-        declares ``pilot_toggle``, never an essential one (MAP-DCL-001)."""
+        declares ``pilot_toggle``. Of the essential layers only traffic
+        declares it (MAP-DCL-001 as rewritten by MAPCTL3): declutter still
+        never hides it, but the pilot may turn it off."""
         order = {lid: i for i, lid in enumerate(self.PILOT_TOGGLE_ORDER)}
-        found = [layer for layer in self._layers
-                 if layer.pilot_toggle and not layer.declutter_essential]
+        found = [layer for layer in self._layers if layer.pilot_toggle]
         return sorted(found, key=lambda la: order.get(la.id, len(order)))
 
     def layer_hidden_by_declutter(self, layer):
@@ -1104,7 +1106,8 @@ class MovingMap(LiveBindingMixin, QWidget):
 
         The pilot-toggle layers bind through ``layer_keys`` (DCLTR4): the apply
         sets ``layer.enabled``, a plain attribute in the clock's pose, never
-        on_toggle. The style, the radar and the METAR flight category bind
+        on_toggle; traffic is one of them (MAPCTL3, ``MAPTRAFFIC``). The
+        style, the radar and the METAR flight category bind
         through their own keys (MAPCTL2): the style is a plain attribute
         that paintEvent applies (_sync_style), and the two weather layers
         apply through on_toggle, which wakes their workers. Terrain stays
@@ -1132,7 +1135,8 @@ class MovingMap(LiveBindingMixin, QWidget):
                          w._apply_worker_layer_key("flight_category", on)),
         ] + [
             # One option binds every pilot-toggle layer (DCLTR4): layer_keys
-            # MAP -> MAPAIRPORTS ... MAPRIVERS. The key's initial is the
+            # MAP -> MAPAIRPORTS ... MAPRIVERS, and MAPTRAFFIC (MAPCTL3,
+            # initial on). The key's initial is the
             # layer's default_on (fix-gateway DCLTR8), so a key holding
             # anything else was restored or set elsewhere and wins.
             LiveBind("layer_" + layer.id, "bool", "layer_keys",
@@ -1929,9 +1933,10 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     def _status_chip_text(self, stale):
         """The top-left status chip: range + orientation (+ NO POS, + TERR
-        UNAVAIL while caution mode is configured and TALT is unusable, + DCLTR
-        -n while a declutter level hides layers, MAP-DCL-003). DCLTR goes last
-        so a chip clipped by a narrow map loses it before the cautions."""
+        UNAVAIL while caution mode is configured and TALT is unusable, + TFC
+        OFF while the pilot has traffic off, MAP-DCL-006, + DCLTR -n while a
+        declutter level hides layers, MAP-DCL-003). DCLTR goes last so a chip
+        clipped by a narrow map loses it before the cautions and TFC OFF."""
         mode = "TRK UP" if self.view_orientation() == "track_up" else "NORTH UP"
         chip = "%s NM  %s" % (map_layers.format_range_nm(self.range_nm), mode)
         if stale:
@@ -1939,9 +1944,17 @@ class MovingMap(LiveBindingMixin, QWidget):
         if (self.terrain_caution_wanted()
                 and not self.terrain_caution_available()):
             chip += "  TERR UNAVAIL"
+        if self.traffic_off():
+            chip += "  TFC OFF"
         if self._declutter:
             chip += "  DCLTR -%d" % self._declutter
         return chip
+
+    def traffic_off(self):
+        """True while the traffic layer is off: the pilot's toggle, the
+        ``MAPTRAFFIC`` key or the screen's ``layer_traffic`` (MAP-DCL-006)."""
+        return any(layer.id == "traffic" and not layer.enabled
+                   for layer in self._layers)
 
     def paintEvent(self, event):
         _perf_t0 = time.perf_counter()
@@ -2108,6 +2121,12 @@ class MovingMap(LiveBindingMixin, QWidget):
             if self.layer_visible(layer):
                 lp.save()
                 layer.paint(lp, x)
+                lp.restore()
+            elif not layer.enabled:
+                # Off by the pilot: a layer may still owe the frame
+                # something (traffic's alerted targets, MAP-DCL-007).
+                lp.save()
+                layer.paint_off(lp, x)
                 lp.restore()
         lp.end()
         self._layer_img, self._layer_x, self._layer_key = img, x, key

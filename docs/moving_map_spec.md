@@ -420,6 +420,15 @@ fills from GDL90 (`layers/traffic.py`). The contract is
 - Not yet: absolute-altitude mode, air/ground and emitter-category symbols,
   the audible alert, `TFCDROP` display, call-sign labels, hit-test.
 - Prop `layer_traffic` (default on).
+- The pilot's toggle (MAPCTL3, billmallard/pyEfis#756): traffic is a
+  pilot-toggle layer (5.12), bound to `MAPTRAFFIC` through `layer_keys`
+  and toggled by the TRAFFIC button (5.13), and it stays
+  `declutter_essential`: only the toggle turns it off, never a level
+  (MAP-DCL-001). While it is off the status chip says `TFC OFF`
+  (MAP-DCL-006), and `paint_off` still draws every alerted target, flashing
+  as with the layer on, and the `TFC FAIL` chip, since a failed source can
+  raise no alert (MAP-DCL-007). The flash timer runs while an alert is up,
+  on or off.
 
 ### 5.9 FIS-B NEXRAD radar (`nexrad`, WXD4, #656)
 
@@ -490,6 +499,11 @@ table is cumulative. Airways and fixes are separate steps, airways first
 | 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports) |
 | never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
 
+Never hidden by a level is not never off. The pilot may turn traffic off
+with its own toggle (MAPCTL3, 5.8 and 5.12; Bill, 2026-12-05: pilots expect
+it, and ForeFlight and Garmin both offer it). The route and terrain have no
+toggle.
+
 - `declutter` (0-4, default 0) is the level; a value outside 0-4 is clamped.
   `declutter_key` optionally binds it to a FIX key (`enum`), the
   `nd_mode_key` precedent: the binding sets a plain attribute on the FIX
@@ -505,8 +519,9 @@ table is cumulative. Airways and fixes are separate steps, airways first
   (`screens/map-controls-test.yaml`), the shipped screen whose map follows
   `MAPRANGE`, sets `declutter_key: MAPDCLTR` and places the button.
 - The status chip ends with `DCLTR -n` while the level is not 0 (MAP-DCL-003).
-  It goes after `NO POS` and `TERR UNAVAIL`, so a chip clipped by a narrow
-  map loses the readback before a caution.
+  It goes after `NO POS`, `TERR UNAVAIL` and `TFC OFF` (MAP-DCL-006), so a
+  chip clipped by a narrow map loses the readback before a caution or the
+  traffic state.
 - `declutter_levels` (`roads:2,airports:2`, or a YAML mapping) moves a
   layer in the table for one screen.
 - `MovingMap.layer_visible(layer)` is the one rule: the layer is on AND the
@@ -520,9 +535,11 @@ table is cumulative. Airways and fixes are separate steps, airways first
 
 | ID | Requirement | Verified by |
 |---|---|---|
-| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden` |
+| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). The pilot may turn traffic off with its own toggle (MAPCTL3); the route and terrain have none. | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden`, `tests/instruments/test_map_traffic_toggle.py::test_declutter_still_never_hides_traffic`, `::test_a_maptraffic_write_turns_traffic_off_and_on`, `::test_a_tap_on_the_traffic_toggle_publishes_maptraffic`, `tests/instruments/test_map_layer_toggles.py::test_panel_offers_the_seven_layers_and_no_route_or_terrain` |
 | **MAP-DCL-002** | Declutter never enables a layer: a layer that is off stays off at every level, and declutter never writes `layer.enabled`. | `tests/instruments/test_map_declutter.py::test_map_dcl_002_declutter_never_enables_a_layer` |
 | **MAP-DCL-003** | While the declutter level is not 0, the status chip shows `DCLTR -n` (n the level), whether the level came from the screen, the glass button or another head on the key; at level 0 it shows nothing. | `tests/instruments/test_map_declutter.py::test_map_dcl_003_a_nonzero_level_is_on_the_chip`, `::test_map_dcl_003_chip_follows_the_key` |
+| **MAP-DCL-006** | While traffic is off, the status chip shows `TFC OFF`, whether it was turned off by the layer panel, the TRAFFIC button, another head or a restore on `MAPTRAFFIC`, or the screen's `layer_traffic`; with traffic on it shows nothing. `TFC OFF` goes before `DCLTR -n`. | `tests/instruments/test_map_traffic_toggle.py::test_map_dcl_006_tfc_off_on_the_chip_while_traffic_is_off`, `::test_map_dcl_006_a_screen_with_traffic_off_says_so`, `::test_map_dcl_006_tfc_off_goes_before_dcltr`, `::test_map_dcl_006_the_chip_is_painted` |
+| **MAP-DCL-007** | With traffic off, a target in alert (`TFCkALRT = 1`) is still drawn, as it would be with traffic on and flashing, including an alert raised after traffic was turned off; other targets are not drawn; `TFC FAIL` is still shown. A declutter level never draws a hidden layer this way. | `tests/instruments/test_map_traffic_toggle.py::test_map_dcl_007_an_alerted_target_draws_with_traffic_off`, `::test_map_dcl_007_a_new_alert_draws_with_traffic_off`, `::test_map_dcl_007_the_alert_flashes_with_traffic_off`, `::test_map_dcl_007_off_only_an_alert_keeps_the_flash_running`, `::test_map_dcl_007_tfc_fail_shows_with_traffic_off`, `::test_map_dcl_007_declutter_never_reaches_paint_off` |
 
 ### 5.11 Range gates (DCLTR5, CAP-217, billmallard/pyEfis#691)
 
@@ -573,9 +590,12 @@ minimum 0 (0 = that part never draws), compared with the selected range
 
 One-tap toggles beside the declutter levels, ForeFlight's quick-filter
 pattern. A layer class that sets `pilot_toggle` gets one: `airports`,
-`fixes` (shown as WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`, and
-`airspace` when CAP-204 adds it. The route, traffic and terrain never get a
-toggle (MAP-DCL-001), and the radar keeps its own RADAR key (5.9).
+`fixes` (shown as WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`,
+`traffic` (MAPCTL3, last in the panel), and `airspace` when CAP-204 adds it.
+The route and terrain never get a toggle (MAP-DCL-001), and the radar keeps
+its own RADAR key (5.9). Traffic is the one essential layer with a toggle:
+a level never hides it, its toggle can, and then `TFC OFF` and its alerts
+still show (5.8, MAP-DCL-006, MAP-DCL-007).
 
 - `layer_panel` (default false) puts a LAYERS key at the bottom left of the
   map. A tap opens a panel above it, one touch-sized key per toggle layer,
@@ -588,7 +608,8 @@ toggle (MAP-DCL-001), and the radar keeps its own RADAR key (5.9).
   but the declutter level hides it (`layer_hidden_by_declutter`).
 - `layer_keys` (default empty) names a FIX key prefix: `MAP` binds each
   toggle layer to `MAP` + its id in capitals (`MAPAIRPORTS` ... `MAPRIVERS`,
-  fix-gateway DCLTR8), the bool keys the gateway persists. A toggle
+  fix-gateway DCLTR8; `MAPTRAFFIC`, MAPCTL1, initial on), the bool keys the
+  gateway persists. A toggle
   publishes there, as `range_nm` does to `range_key`. A key write sets
   `layer.enabled` on the FIX thread, a plain attribute with no Qt call and
   no `on_toggle`; the enabled set is part of the frame clock's pose, so the
@@ -635,7 +656,7 @@ only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
 | 59 | `map-style.yaml` | `MAPSTYLE` | cycle STD, NAV |
 | 60 | `map-radar.yaml` | `MAPRADAR` | toggle |
 | 61 | `map-metar.yaml` | `MAPMETAR` | toggle |
-| 62 | reserved: TRAFFIC (MAPCTL3) | `MAPTRAFFIC` | |
+| 62 | `map-traffic.yaml` (MAPCTL3) | `MAPTRAFFIC` | toggle |
 
 The slots need a fix-gateway with 62 touchscreen buttons a node; on an
 older one each binding on a missing slot is skipped with a log line, and
