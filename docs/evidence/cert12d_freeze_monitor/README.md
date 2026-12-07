@@ -79,6 +79,11 @@ same boot id). The next start logged `2 freeze restarts in 15 min; coming up dis
 the state file, and showed the cue. It was still not armed 65 s later. It does not arm while
 latched; the supervisor runs but is never sent `a`.
 
+This capture predates the project owner's 2026-12-07 calls (AER-7491). The cap is now two kills
+per boot, not per 15 minutes, so the log line reads `2 freeze restarts this boot`. The cue also
+now shows through the grace after the first kill. Those changes are pinned by unit tests only;
+this bench run was not repeated.
+
 ![cue at 1:1](cue_1to1.png)
 
 The cue at 1:1 on the 1920x1200 panel (crop). Proposed wording `FREEZE MONITOR OFF`, steady
