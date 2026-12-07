@@ -37,19 +37,22 @@ stay on the glass as valid. The process stays up and systemd's `NRestarts` stays
 watchdog cannot trip, because it runs on the hung thread. The display recovered when the hang
 ended.
 
-## After (the branch): killed 3 s after the last frame, then restarted
+## After (the branch): killed 3 s after the last kick, then restarted
 
 ![after](after_branch.png)
 
-Left to right:
-1. 1 s into the same hang, still frozen.
-2. What the HDMI shows while no pyEfis holds the display: the Linux console on tty1.
-   **This frame was not grabbed during the kill window** (a grab there takes DRM master, see
-   above). It is the same fbcon console, grabbed earlier in the run while pyEfis was headless.
-   debugfs shows the console's plane (`allocated by [fbcon]`) for the whole gap
-   (`raw/B/timeline.txt`).
-3. 9.5 s after the kill: the new pyEfis is back, with its startup notice.
-4. 20 s after the kill.
+Left to right: 1 s into the same hang, still frozen; 9.5 s after the kill, the new pyEfis back
+with its startup notice; 20 s after the kill.
+
+**The gap between the kill and the new PFD was not photographed.** An earlier version of this
+strip had a second panel captioned as the console. It showed a pyEfis PFD instead: the file had
+been overwritten by a later grab after a clean restart (Safety and Compliance R4 on #765). The
+panel is removed. What the gap looks like rests on debugfs: the output's plane is
+`allocated by [fbcon]` from 2.98 s to 10.2 s (`raw/B/timeline.txt`). A screen grab cannot
+replace that evidence, because a grab in the gap takes DRM master (see above). The proof needs a
+camera photo of the panel during the gap. Earlier in the run, while pyEfis was headless, one
+kmsgrab frame did show the tty1 console with its login text. That frame was lost to the same
+overwrite.
 
 Timeline (`raw/B/timeline.txt`, `raw/B/journal.txt`):
 
@@ -62,8 +65,9 @@ Timeline (`raw/B/timeline.txt`, `raw/B/journal.txt`):
 | 10.2 s | new pyEfis owns the plane: the PFD is back, 7.5 s after the kill |
 | 40.5 s | re-armed (17:19:17.06), after the 30 s grace from its first paint |
 
-**The failed look on the Pi is the Linux console, not black.** pyEfis cannot change that.
-Blanking it is an OS-image setting: the tty1 getty and fbcon on that output.
+**Per debugfs, the failed look on the Pi is the fbcon console, not black.** It has not been
+photographed. pyEfis cannot change it: blanking it is an OS-image setting (the tty1 getty and
+fbcon on that output).
 
 Over five runs in the CI-style subprocess test, the supervisor fired at 3.01 to 3.02 s after the
 last kick (`tests/test_frame_monitor.py`).
