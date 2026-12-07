@@ -317,8 +317,10 @@ style:
 
 The shipped styles are `basic`, `segmented` (LED-like segmented gauges),
 `dseg` (a segmented digital font), `ghost` (faint unlit segments, with `dseg`),
-`8khz` (8.33 kHz radio channel spacing) and `radio_confirm` (confirm a radio
-frequency after typing it).
+`8khz` (8.33 kHz radio channel spacing: digit entry shows 8.33 kHz channels,
+the stock COM standby knob steps the ICAO 8.33 kHz channel names, and a
+`com_radio` with `channel_spacing: auto` follows it) and `radio_confirm`
+(confirm a radio frequency after typing it).
 
 `styles:` says what each style changes, per gauge family:
 
@@ -604,6 +606,9 @@ Gauge editing options:
 | `encoder_coarse_multiplier` | Outer-ring step, as a multiple (10). |
 | `encoder_set_real_time` | Write each step at once (still put back on timeout). |
 | `encoder_num_mask` | Digit-by-digit entry with a mask such as `"000.000"`, for radio tuning. |
+| `encoder_set_scale` | The knob writes the value times this (1). `1000` sends a MHz display to a kHz key. |
+| `encoder_radio_spacing` | `25` or `8.33`: the knob tunes a radio's standby frequency live, outer ring 1 MHz (wrapping 118 to 136), inner one channel (wrapping inside the MHz). The gauge keeps the knob with no timeout. Blank is off. |
+| `encoder_push_command`, `encoder_push_verb` | With radio tuning, the push writes `"<seq> VERB"` to this key (`SWAP` by default), for example `COMCMD1`. |
 | `clipping` | Keep the value inside the key's range. |
 | `touch_edit` | Allow selecting it by touch too. |
 

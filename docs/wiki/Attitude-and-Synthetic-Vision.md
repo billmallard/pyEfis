@@ -23,7 +23,7 @@ terrain is `atitude_indicator`.
 | **Bank scale** | An arc with marks at 10, 20, 30, 45 and 60 degrees, a fixed white datum at the top and a pointer that turns with the aircraft. Both turn amber past the **Excessive-bank caution** setting, 60° of bank by default, so a 45° or 50° steep turn does not light it. |
 | **Bank bug** | Optional. A cyan arrow outside the bank scale at the target bank you set, on both sides, with a cyan band 5° either side of it over the scale. Hold the turn with the white pointer inside the band. Set it by touching the bank scale and turning the knob; 0 is off. Hidden past 65° of bank with the other de-clutter. See [below](#bank-bug). |
 | **Standard-rate marks** | Two small diamonds on the arc at the bank for a standard-rate turn (3° per second) at your true airspeed, capped at **Max indicated bank** (25°). See [Flying training turns](#flying-training-turns). |
-| **Slip/skid indicator** | The ball just under the bank pointer. It moves sideways with `ALAT` and turns amber at 0.25 g and beyond. |
+| **Slip/skid indicator** | The ball just under the bank pointer. It moves sideways with `ALAT` and turns amber at 0.25 g and beyond, but not while `ALAT` is old, bad or failed. |
 | **Flight path marker** | A green circle with wings: where the aircraft is actually going, from GPS track, groundspeed and vertical speed. See [below](#flight-path-marker). |
 | **Horizon heading marks** | Optional compass ticks along the horizon line, with labels: `N`, `E`, `S`, `W`, or the heading in tens (`33` is 330). |
 | **Recovery chevrons** | Three amber chevrons pointing back to the horizon at an unusual attitude. |
@@ -202,7 +202,7 @@ what its data holds, in the arc ahead.
 | You see | It means |
 |---|---|
 | A grey sky and dark grey ground | An attitude input (`PITCH`, `ROLL`, `ALAT` or `TAS`) is old or bad. Terrain still draws over the ground. |
-| A dark grey display with a red **XXX** | An attitude input has failed. |
+| A dark grey display with a red **XXX** | An attitude input has failed, including one already failed, or not in the database, when the screen is built. The XXX stays level and centred. |
 | An amber **SVS UNAVAIL** and no terrain | Synthetic vision is on, but `LAT`, `LONG` or the GPS altitude `TALT` is old, bad, failed or missing, `MAGVAR` is bad or failed, or the graphics could not start. |
 | An amber **SVS HGT**, terrain still drawn | The GPS altitude put the view more than 30 ft under the terrain or the runway drawn there. The view is lifted to 5 ft above that surface, so the picture's height is not the input's. Check the height source. The message clears once the error is back under 25 ft. Below 30 ft the view is lifted without a message. |
 | No terrain and no message | No terrain tiles were found at the **Terrain tile path**. |

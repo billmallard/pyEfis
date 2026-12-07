@@ -11,7 +11,7 @@ right-hand tab column. The instrument type is `moving_map`.
 | Element | What it shows |
 |---|---|
 | **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale, `TERR UNAVAIL` when `terrain_mode` is `caution` and there is no usable GPS altitude (`TALT`), and `DCLTR -1` to `DCLTR -4` last while a declutter level hides layers. |
-| **Ownship** | An arrow pointing along your ground track, yellow by default. It turns grey when the position or the ground track is old, bad or failed. |
+| **Ownship** | An arrow pointing along your ground track, yellow by default. It turns grey when the position or the ground track is old, bad or failed. While the radar is on, a dark ring outlines it so it stands out on every radar colour. |
 | **Range rings** | Rings at half and full range by default, labelled with their distance in nm. |
 | **Terrain** | Shaded relief coloured by elevation, from green at sea level to white at 14,000 ft, lit from the north-west. Water is blue. |
 | **Roads** | Grey, wider and bolder for bigger roads. |
@@ -74,6 +74,46 @@ An amber **TFC FAIL** at the bottom left means the traffic source has failed or
 stopped reporting after it was working, so an empty map does not mean an empty
 sky. An installation that has never had traffic shows nothing.
 
+### Weather
+
+Two weather layers come from the fix-gateway the display is connected to, over
+the same link as the [weather page](Widgets-Navigation#weather_page). They need
+a gateway running a weather source: FIS-B from a `stratux` plugin with
+`fisb: true`, or the internet from its `wx_online` plugin. Both are off by
+default. A screen turns them on with `layer_nexrad` and
+`layer_flight_category`; on a map that binds `nexrad_key` and
+`flight_category_key`, the RADAR and METAR buttons switch them.
+
+**Radar.** NEXRAD radar, drawn under every symbol: over the terrain, rivers and roads,
+under the range rings, airways, airports, navaids, the route and traffic.
+Precipitation from 20 dBZ is green, from 30 yellow, from 40 red and from 50
+magenta; below 20 dBZ nothing is drawn. A legend at the bottom right shows the
+colours, `RADAR` and the observation time of the oldest block on screen
+(`RADAR 300854Z`), and `Echoes may be older than shown`. Only blocks the
+gateway marks current are drawn. Declutter never hides the radar.
+
+**Flight category.** A dot on each airport the airports layer draws, from that
+station's newest current METAR: VFR green, MVFR blue, IFR red, LIFR magenta,
+each inside a dark ring. An airport with no current METAR gets no dot; no dot
+never means VFR. A legend reading `METAR` and the four categories sits at the
+bottom right, above the radar legend. The dots go with the airports: where the
+airports are hidden by range or declutter, so are the dots.
+
+| On a legend | Means |
+|---|---|
+| `RADAR: waiting for gateway`, `CATEGORIES: waiting for gateway` | No answer yet. |
+| `RADAR: no blocks in view` | The gateway answered with no radar for this area. |
+| `PARTIAL: zoom in for all` | The gateway cut the radar at its block limit. Only part of the picture is drawn. |
+| `NO FIS-B: last uplink DDHHMMZ` | The gateway says FIS-B is not being received. What it still holds is current by its own rule and stays drawn. |
+| `NO NET WX: last fetch DDHHMMZ` | The same, for the internet source's fetches. |
+| `RADAR NOT UPDATED`, `CATEGORIES NOT UPDATED` | No good answer for three refresh periods (`nexrad_refresh_s`, 15 s, and `flight_category_refresh_s`, 30 s). The radar or the dots are taken off. |
+| `NO FIS-B: no receiver on the gateway` | The gateway has no weather source. Nothing is drawn. |
+| `NO RADAR: ...`, `NO CATEGORIES: ...` | The gateway is too old for the request, did not answer, sent an answer that could not be read, or refused the request. |
+
+With the internet source the legends read `RADAR (NET)` and `METAR (NET)`.
+Neither layer gives a distance, bearing or time to a cell, and neither draws an
+alert: radar on the map is for strategic avoidance.
+
 ### What hides as you zoom out
 
 | Item | Shown at or below |
@@ -84,8 +124,12 @@ sky. An installation that has never had traffic shows nothing.
 | Navaids, airways, flight-plan symbols | 160 nm |
 | Roads | 5 nm for secondary roads up to 80 nm for motorways |
 
-Where airports crowd together, the two with the longest runways in each patch
-of the map are kept.
+Above 80 nm, airports with a hard runway of at least 5,000 ft still draw, as
+symbols without idents, out to 250 nm. Where airports crowd together, the two
+with the longest runways in each patch of the map are kept. Every range in this
+table is a map option (`airports_max_nm`, `airports_far_max_nm`,
+`navaids_max_nm` and so on); see
+[the full option list](Widgets-Navigation#moving_map).
 
 ### ND mode: EXPANDED MAP
 
@@ -102,7 +146,7 @@ arc instead of the top edge.
 | **TRK box** | `TRK`, the magnetic track and `MAG` over the top of the arc, with a pointer under it. Grey when `TRACKM`, or `TRACK` where the gateway publishes it, is old, bad or failed. |
 | **Top left** | `GS` and `TAS`, then the wind as direction°/speed with an arrow pointing the way it blows. |
 | **Top right** | The active waypoint in magenta, its ETA in UTC (`HHMM.Mz`, now plus `WPETE`) and its distance in NM. Only while a plan is active (`FPLSTATE` not 0); ETA and distance are left out in the `VECTORS` phase. |
-| **Bottom left** | The map layers that are on, in cyan: `ARPT` (airports), `WPT` (waypoints), `STA` (navaids). |
+| **Bottom left** | The map layers that are drawn, in cyan: `ARPT` (airports), `WPT` (waypoints), `STA` (navaids), `WXR` (radar). A layer the declutter level hides is not listed. |
 | **Vertical deviation scale** | Right edge, from `GSI`, with a magenta diamond pointer. Hidden when `GSV` is published and below 0.5 (no glidepath). When the scale is up and `GSI` is stale, bad or failed, the diamond is removed and a red `GS` flag shows, as on the HSI. This includes an older gateway that publishes no `GSV`. |
 
 A failed value in a data block reads red `XXX`; an old or bad one is grey. A
@@ -137,16 +181,28 @@ panel under the TRK box, clear of the deviation scale.
 - **Orientation** is track up or north up. It is set in the configurator, or
   switched by a key bound to the map. Track up puts the true ground track
   (`TRACK`) at the top, so your path over the ground runs straight up the
-  screen; the ownship arrow points along the true track in north up.
+  screen; the ownship arrow points along the true track in north up. Below
+  5 kt `GS` the track is noise, so the map, the ownship arrow and the ND's TRK
+  box hold the last track from above 5 kt, and follow again above it. A `GS`
+  that is missing, old, bad or failed holds nothing.
 - **Map buttons:** one stock button per toggle turns a layer, the style, the
   radar or the METAR dots on and off: `buttons/map-airports.yaml`,
   `map-waypoints`, `map-navaids`, `map-airways`, `map-roads`, `map-rivers`,
-  `map-style` (STD or NAV), `map-radar` and `map-metar`. Each writes one shared
-  key (`MAPAIRPORTS` ... `MAPRIVERS`, `MAPSTYLE`, `MAPRADAR`, `MAPMETAR`) and
-  lights green while it is on. A control head reaches the same toggles by
-  pulsing the button's slot, so the head and the glass always agree. The map
+  `map-style`, `map-radar` and `map-metar`. Each writes one shared
+  key (`MAPAIRPORTS` ... `MAPRIVERS`, `MAPSTYLE`, `MAPRADAR`, `MAPMETAR`). A
+  toggle lights green while it is on; the style button reads STD or NAV. A
+  control head reaches the same toggles by pulsing the button's slot
+  (`TSBTN{id}53` to `TSBTN{id}61`), so the head and the glass always agree. The map
   follows a key only if it is bound (`layer_keys: MAP`, `map_style_key`,
   `nexrad_key`, `flight_category_key`); the stock map screens bind all four.
+- **Layer panel:** with `layer_panel` on, a **LAYERS** key at the bottom left
+  opens one-tap toggles for airports, waypoints, navaids, airways, roads and
+  rivers. A filled key is on, an outline is off, and a dimmed key tagged
+  `DCLTR` is on but hidden by the declutter level. With `layer_keys: MAP` the
+  panel writes the same keys as the map buttons. The route, traffic and
+  terrain have no toggle.
+- **Radar on the map:** with `nexrad_control` on, a tap on the radar legend
+  turns the radar off and leaves a **RADAR OFF** key that turns it back on.
 
 ### Tap something
 
@@ -164,7 +220,7 @@ position.
 | **INSERT** | Insert it into the flight plan, in the nearest leg. A toast says `INSERTED <ident>`. After the engine refuses a change, the route on the bus is not the one being flown: nothing is inserted, the banner stays, and the toast reads `ROUTE NOT LOADED: SEE FPL`; the [Flight Plan](Flight-Plan) page shows why. Needs an engine that publishes `FPLLDSEQ`. |
 | **CREATE WPT** | Make a user waypoint here, on the Flight Plan tab. |
 | **INFO** | Open its details on the Flight Plan tab. |
-| **TUNE ADF** | NDBs only: tune the ADF to its frequency. A toast says `ADF <ident> <kHz> KHZ`. The key shows only when the gateway has the ADF keys and the frequency is one an ADF can tune (190.0 to 1799.5 kHz, in 0.5 kHz steps). |
+| **TUNE ADF** | NDBs only: tune the ADF to its frequency, written to `ADF1FREQ`. A toast says `ADF <ident> <kHz> KHZ`, the kHz to one decimal. The key shows only when the gateway has `ADF1FREQ` and the frequency is one an ADF can tune (190.0 to 1799.5 kHz, in 0.5 kHz steps). |
 | **X** | Close the banner. |
 
 **DIRECT TO** and **INSERT** need fix-gateway's flight-plan engine; without it
@@ -180,9 +236,12 @@ See [Flight Plan](Flight-Plan).
   drawn; the plain relief stays.
 - **A layer is empty:** first look for `DCLTR -n` on the status chip: a
   declutter level hides that layer (DCLTR steps it back to 0). Otherwise its
-  navdata pack is not installed, or its path is not
-  set. The map does not say which; check
-  [Data Status](Data-Status-Updates-and-Notices).
+  navdata pack is not installed, its path is not set, or the pack is
+  damaged or the wrong kind. The map does not say which; check
+  [Data Status](Data-Status-Updates-and-Notices). A damaged or wrong pack is
+  refused when the map starts, with one line in the log:
+  `<reader>: refusing <path>: <reason> -- disabled`.
+- **No radar or METAR dots:** read the legend; see [Weather](#weather).
 
 ## Customizing
 
@@ -204,6 +263,11 @@ used, with defaults and the bench panel's value where it differs:
 | Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also airways, 3 also fixes, 4 also navaids and airports. The route, traffic, terrain and radar always stay. |
 | Declutter control key (`declutter_key`) | | | A FIX key: the level, 0 to 4, normally `MAPDCLTR`. The DCLTR button (`buttons/map-declutter.yaml`) and the Tessera map page's DECLUTTER key step it 0, 1, 2, 3, 4, 0. |
 | Declutter table override (`declutter_levels`) | | | Moves a layer in that table, e.g. `airports:2`. |
+| Layer panel (`layer_panel`) | off | | The LAYERS key and its panel of toggles. |
+| Layer control key prefix (`layer_keys`) | | | `MAP` binds the toggle layers to `MAPAIRPORTS`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS` and `MAPRIVERS`. |
+| Layer: radar (`layer_nexrad`), Radar control key (`nexrad_key`) | off | | The radar, and the key that carries its on/off, normally `MAPRADAR`. |
+| Radar toggle on the map (`nexrad_control`) | off | | The legend and RADAR OFF key turn the radar off and on. |
+| Layer: flight category (`layer_flight_category`), Flight category control key (`flight_category_key`) | off | | The METAR dots, and the key that carries their on/off, normally `MAPMETAR`. |
 | Touch gestures (`touch_gestures`) | on | | Off ignores every touch and the wheel. |
 | Gesture auto-revert (`gesture_timeout`) | 30 s | | 0 stays where you leave it. |
 | Ownship position (`ownship_position`) | 50 | | Percent up from the bottom; 30 shows more ahead. |
@@ -242,14 +306,17 @@ Trimmed from the bench panel:
 
 ### Feeding it
 
-The map reads `LAT`, `LONG`, `TRACK`, `TRACKM`, `TALT` (caution mode's height) and `MAGVAR`, and the flight-plan
-keys fix-gateway's flight-plan engine publishes. ND mode also reads `GS`, `TAS`,
+The map reads `LAT`, `LONG`, `TRACK`, `TRACKM`, `GS` (to hold the track when
+slow), `TALT` (caution mode's height) and `MAGVAR`, and the flight-plan
+keys fix-gateway's flight-plan engine publishes. ND mode also reads `TAS`,
 `WINDDIR`, `WINDSPD`, `WPDIS`, `WPETE`, `GSI` and `GSV`. The traffic layer
 reads fix-gateway's traffic block (`TFCCOUNT` and the `TFCn...` slot keys) and
 `PALT`; the fly-by arcs come from `FPLfTA`. The map writes `DTOID`, `DTOLAT`,
 `DTOLON`, `DTOTYPE` and `FPLCMD` for a Direct-To, the route block for an
-insert, and its range in NM to `range_key` when one is set. See
-[FIX Database Keys](FIX-Database-Keys).
+insert, its range in NM to `range_key` when one is set, and its declutter
+level and layer toggles to their keys when they are bound. The radar and the
+METAR dots are not FIX keys: the map asks the gateway for them over netfix
+(`@xnexrad`, `@xstations`). See [FIX Database Keys](FIX-Database-Keys).
 
 ## See also
 

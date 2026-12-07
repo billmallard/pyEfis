@@ -124,6 +124,13 @@ On the knob walk the panel is one stop, and it starts on the first box.
   altitude tape.
 - The VS or IAS box gets a green label and border while that is the active
   vertical mode.
+- A panel key can give a box the knob, as a touch would: the stock
+  `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and
+  `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run the `focus`
+  action on `ALTSEL`, `VSSEL` and `IASSEL`, and so do the stock bindings on
+  those keys. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) does the same
+  for `HEADBUG`. See
+  [Actions](Widgets-Text-and-Interactive#actions).
 - `touch_edit: false` turns touch editing off.
 
 These are the same keys the HSI, the airspeed tape and the altitude tape set,
