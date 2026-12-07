@@ -37,7 +37,7 @@ SPIKE_PAGE = {
 
 
 #: The map's stock buttons (MAPCTL2): slot -> (button file, the key it
-#: writes). 62 is reserved for TRAFFIC (MAPCTL3).
+#: writes); 62 is TRAFFIC (MAPCTL3).
 MAP_BUTTONS = {
     53: ("map-airports.yaml", "MAPAIRPORTS"),
     54: ("map-waypoints.yaml", "MAPFIXES"),
@@ -48,12 +48,13 @@ MAP_BUTTONS = {
     59: ("map-style.yaml", "MAPSTYLE"),
     60: ("map-radar.yaml", "MAPRADAR"),
     61: ("map-metar.yaml", "MAPMETAR"),
+    62: ("map-traffic.yaml", "MAPTRAFFIC"),
 }
 #: fix-gateway's initial for each map key (DCLTR8, MAPCTL1).
 MAP_KEY_INITIAL = {
     "MAPAIRPORTS": True, "MAPFIXES": False, "MAPNAVAIDS": True,
     "MAPAIRWAYS": False, "MAPROADS": True, "MAPRIVERS": True,
-    "MAPSTYLE": 0, "MAPRADAR": False, "MAPMETAR": False,
+    "MAPSTYLE": 0, "MAPRADAR": False, "MAPMETAR": False, "MAPTRAFFIC": True,
 }
 
 
@@ -191,10 +192,11 @@ def test_each_binding_is_its_button_files_command():
         if cmd and cmd[0].startswith("TSBTN{id}"):
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
-    # 29 one-action buttons (the COM standby focus pair is TESS6's), the nine
-    # map toggles (MAPCTL2), and the six two-action flight plan launchers
-    # (TESS7): one binding per action, in the file's order.
-    assert len(bindings) == 29 + 9 + 6 * 2
+    # 29 one-action buttons (the COM standby focus pair is TESS6's), the ten
+    # map toggles (MAPCTL2, and TRAFFIC from MAPCTL3), and the six two-action
+    # flight plan launchers (TESS7): one binding per action, in the file's
+    # order.
+    assert len(bindings) == 29 + 10 + 6 * 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
@@ -301,7 +303,7 @@ def test_style_pulse_cycles_standard_and_nav_only(panel_keys):
 
 def test_map_bindings_are_skipped_on_a_gateway_without_their_slots(fix, caplog):
     # A fix-gateway older than MAPCTL2's slot bump has 52 touchscreen slots:
-    # the nine map bindings are skipped with a log line, the rest still load.
+    # the ten map bindings are skipped with a log line, the rest still load.
     fix.db.define_item("TSBTN138", "Touch Button", "bool", None, None, "", 0, "")
     _start()
     assert data.binds("TSBTN138")
