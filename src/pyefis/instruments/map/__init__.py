@@ -310,6 +310,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.river_color = "#4a6d8c"
         self.layer_airports = True
         self.nasr_db_path = ""                 # NASR airports.sqlite
+        self.layer_airspace = True             # AIRSP4 (CAP-204)
+        self.airspace_db_path = ""             # airspace pack (AIRSP4)
         self.layer_navaids = True
         self.layer_fixes = False
         self.layer_airways = False
@@ -321,6 +323,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.airports_max_nm = 80.0
         self.airports_far_max_nm = 250.0       # DCLTR7 far band
         self.airports_far_min_rwy_ft = 5000.0
+        self.airspace_max_nm = 160.0
+        self.airspace_d_max_nm = 80.0
+        self.airspace_label_max_nm = 40.0
         self.navaids_max_nm = 160.0
         self.navaids_freq_max_nm = 40.0
         self.fixes_max_nm = 20.0
@@ -802,6 +807,7 @@ class MovingMap(LiveBindingMixin, QWidget):
     # --- layer plumbing ---------------------------------------------------
     def _build_layers(self):
         from pyefis.instruments.map.layers import airports  # noqa: F401
+        from pyefis.instruments.map.layers import airspace  # noqa: F401
         from pyefis.instruments.map.layers import flight_category  # noqa: F401
         from pyefis.instruments.map.layers import flight_plan  # noqa: F401
         from pyefis.instruments.map.layers import navaids  # noqa: F401
@@ -864,7 +870,7 @@ class MovingMap(LiveBindingMixin, QWidget):
                     # write is declared for the writer scan (DCLTR8).
                     with self._live_writeback_echo("layer_" + layer_id):
                         item.value = bool(layer.enabled)
-                        item.output_value()  # writes: MAPAIRPORTS, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS, MAPTRAFFIC, MAPRADAR, MAPMETAR
+                        item.output_value()  # writes: MAPAIRPORTS, MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS, MAPTRAFFIC, MAPRADAR, MAPMETAR
                 self.update()
                 return True
         return False
