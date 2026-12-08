@@ -115,8 +115,98 @@ def create_config_dir(basedir):
                 else:
                     # Copy file but with .dist added to the filename.
                     copy_file(each.as_posix(), filepath, ".dist")
+                    if filename.startswith("config/databindings/") and filename.endswith(".yaml"):
+                        merge_stock_bindings(each.as_posix(), filepath)
 
     copy_dir('config')
+
+
+def _binding_items(text):
+    """The `items` sequence node of a bindings file, or None."""
+    root = yaml.compose(text)
+    if not isinstance(root, yaml.MappingNode):
+        return None
+    for k, v in root.value:
+        if k.value == "items" and isinstance(v, yaml.SequenceNode) and not v.flow_style:
+            return v
+    return None
+
+
+def merge_stock_bindings(stock_path, active_path):
+    """Append to an edited bindings file each stock binding whose key it lacks.
+
+    AER-7606: an edited file is never replaced, so a binding added to the
+    stock file after the edit never reached the install (the MAPCTL2 map
+    keys, TSBTN{id}53-62, were dead on a bench whose file had been edited
+    for something else).  The user's own entries and edits are left as they
+    are; each missing stock entry is copied with its comment, below a dated
+    note.  A key with any binding in the active file counts as present, so a
+    user's own binding on a stock key wins.  Returns the keys added."""
+    with open(stock_path) as f:
+        stock_text = f.read()
+    with open(active_path) as f:
+        active_text = f.read()
+    try:
+        stock_items = _binding_items(stock_text)
+        active_items = _binding_items(active_text)
+        active = yaml.safe_load(active_text)
+    except yaml.YAMLError as e:
+        print(f"Bindings not merged, {active_path} does not parse: {e}")
+        return []
+    if stock_items is None or active_items is None or not active_items.value:
+        print(f"Bindings not merged, no block 'items:' list in {active_path}")
+        return []
+    have = {str(i.get("key")) for i in active["items"] if isinstance(i, dict)}
+
+    stock_lines = stock_text.splitlines()
+    shift = active_items.start_mark.column - stock_items.start_mark.column
+    added = []
+    blocks = []
+    for node in stock_items.value:
+        keys = [v.value for k, v in node.value if k.value == "key"] \
+            if isinstance(node, yaml.MappingNode) else []
+        if not keys or keys[0] in have:
+            continue
+        # The node ends where the next token starts: on the next entry's
+        # line, or after the last value when the file has no final newline.
+        end = node.end_mark.line
+        if end < len(stock_lines) and stock_lines[end][:node.end_mark.column].strip():
+            end += 1
+        block = stock_lines[node.start_mark.line:end]
+        # Comment lines heading the next stock group belong to it, not here.
+        while block and block[-1].strip()[:1] in ("", "#"):
+            block.pop()
+        if shift > 0:
+            block = [" " * shift + line for line in block]
+        elif shift < 0:
+            block = [line[-shift:] for line in block]
+        added.append(keys[0])
+        blocks.extend(block)
+    if not added:
+        return []
+
+    merged = active_text if active_text.endswith("\n") else active_text + "\n"
+    note = " " * active_items.start_mark.column + \
+        f"# Added from the stock bindings by pyEfis {__version__} on " \
+        f"{time.strftime('%Y-%m-%d')} (AER-7606)"
+    merged += "\n".join([note] + blocks) + "\n"
+    # Only write a result that is the old list plus the new entries; a file
+    # whose items list is not last, or is laid out unusually, is left alone.
+    stock = yaml.safe_load(stock_text)
+    want = active["items"] + [i for i in stock["items"]
+                              if isinstance(i, dict) and str(i.get("key")) in added]
+    try:
+        ok = yaml.safe_load(merged).get("items") == want
+    except yaml.YAMLError:
+        ok = False
+    if not ok:
+        print(f"Bindings not merged, could not append to {active_path}; "
+              f"missing stock bindings: {', '.join(added)}")
+        return []
+    with open(active_path, "w") as f:
+        f.write(merged)
+    print(f"Added stock bindings to {active_path}: {', '.join(added)}")
+    return added
 
 
 def merge_dict(dest,override):
