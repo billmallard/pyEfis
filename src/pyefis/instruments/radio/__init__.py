@@ -53,6 +53,10 @@ state when its key is not fresh: it draws as the annunciator's stale tile
 (ANN-STALE-001), a muted dashed outline, neither lit nor dark. X-Plane has no
 COM transmit or receive state, so on the sim bench the lamps are always in
 that look.
+
+The ``nav_radio`` instrument (NAVR3, :class:`NavRadio`, at the end of this
+module) is the same radio on the NAVR1 keys: this drawing, these IFLAG
+looks, this knob and flip-flop, with a VOR or LOC tag in place of the lamps.
 """
 
 import logging
