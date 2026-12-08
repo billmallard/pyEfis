@@ -5,4 +5,4 @@
 # To bump it, replace the one line below and open a one-line PR; the CI step
 # "Every FIX key pyEfis writes is declared ..." runs against the new commit.
 # docs/key_writers.md says when and how.
-63f8ffb5c18466dfc0abfcaf28bac99d52bf4f88
+068691f5815c14a4788d52f00f75ab696e2fcaf1
