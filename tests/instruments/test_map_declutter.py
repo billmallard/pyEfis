@@ -40,11 +40,11 @@ HIDDEN = {
     2: {"roads", "rivers", "airways"},
     3: {"roads", "rivers", "airways", "fixes"},
     4: {"roads", "rivers", "fixes", "airways", "navaids", "airports",
-        "flight_category"},
+        "flight_category", "airspace"},
 }
 ALL_IDS = {"terrain", "rivers", "roads", "nexrad", "range_rings", "airways",
            "airports", "flight_category", "fixes", "navaids", "flight_plan",
-           "traffic"}
+           "traffic", "airspace"}
 NEVER = {"flight_plan", "traffic", "terrain", "nexrad", "range_rings"}
 
 

@@ -66,7 +66,7 @@ MAP_STYLES = ("standard", "nav_only")
 #: Per-style palette, read by every layer through :func:`palette`. Colours
 #: are (r, g, b, a). STANDARD reproduces the pre-G12 constants exactly --
 #: a screen with no ``map_style`` must render byte-identical to before.
-#: A layer added later (airspace, CAP-204) adds its keys to BOTH tables;
+#: A layer adds its keys to BOTH tables (airspace did, AIRSP4);
 #: tests/instruments/test_map_nav_only.py fails if the tables' keys differ.
 STANDARD_PALETTE = {
     "background": (16, 24, 32, 255),
@@ -82,6 +82,16 @@ STANDARD_PALETTE = {
     "road_default": "#c0c0c0",
     "road_casing": "#5a5a5a",
     "river_default": "#4a6d8c",
+    # Airspace (AIRSP4): the sectional's blue and magenta, lifted so a line
+    # reads over the relief, with a dark casing under it that keeps it off
+    # the water fill (the line is >= 6:1 against its casing).
+    "airspace_b": (100, 155, 255, 255),
+    "airspace_c": (235, 80, 190, 255),
+    "airspace_d": (100, 155, 255, 255),
+    "airspace_sua_blue": (100, 155, 255, 255),
+    "airspace_sua_magenta": (225, 90, 200, 255),
+    "airspace_casing": (0, 0, 0, 150),
+    "airspace_label_box": (0, 0, 0, 150),
 }
 
 #: Tuned against a black background (the panel's own darkest state, so
@@ -110,6 +120,15 @@ NAV_ONLY_PALETTE = {
     # #5a5a5a it outlines the dimmed fill brighter than the road it frames.
     "road_casing": "#3c3c3c",
     "river_default": "#4088a8",
+    # Airspace (AIRSP4): >= 3:1 against black and the water fill, like
+    # every symbol here (7.8:1 and 4.3:1 at the lowest, the magenta).
+    "airspace_b": (110, 165, 255, 255),
+    "airspace_c": (255, 95, 205, 255),
+    "airspace_d": (110, 165, 255, 255),
+    "airspace_sua_blue": (110, 165, 255, 255),
+    "airspace_sua_magenta": (235, 110, 220, 255),
+    "airspace_casing": (0, 0, 0, 255),
+    "airspace_label_box": (0, 0, 0, 170),
 }
 
 _PALETTES = {"standard": STANDARD_PALETTE, "nav_only": NAV_ONLY_PALETTE}
