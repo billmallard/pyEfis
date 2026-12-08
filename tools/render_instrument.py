@@ -190,12 +190,29 @@ _DEMO_COM = [
 ]
 
 
+# The NAV radio (NAVR3) reads the NAVR1 keys (fix-gateway
+# doc/nav_radio_keys.md), the radio id inside the name. The values are the
+# record's preview: RZS (San Marcos VORTAC) on 114.90, a VOR.
+_DEMO_NAV = [
+    ("NAV{}FREQ", "float", 0.0, 117.95, 114.9),
+    ("NAV{}STDFREQ", "float", 0.0, 117.95, 110.3),
+    ("NAV{}ID", "str", None, None, "RZS"),
+    ("NAV{}TYPE", "float", 0.0, 3.0, 1.0),
+    ("NAV{}STDFREQSET", "int", 0, 300000, 0),
+    ("NAVCMD{}", "str", None, None, ""),
+]
+
+
 def _demo_com_radio(instrument_type, options):
-    if instrument_type != "com_radio":
+    if instrument_type == "com_radio":
+        table = [("%s{}" % base,) + tuple(rest) for base, *rest in _DEMO_COM]
+    elif instrument_type == "nav_radio":
+        table = _DEMO_NAV
+    else:
         return
     radio = int(options.get("radio_id", 1) or 1)
-    for base, dtype, lo, hi, value in _DEMO_COM:
-        key = "%s%d" % (base, radio)
+    for base, dtype, lo, hi, value in table:
+        key = base.format(radio)
         fix.db.define_item(key, key, dtype, lo, hi, "", 50000, "")
         it = fix.db.get_item(key)
         it.value = value
