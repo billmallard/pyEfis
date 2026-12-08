@@ -275,6 +275,12 @@ def build_com_radio(screen, config, font_percent=None, font_family=None,
                                   preference_8khz=_preference_8khz(screen))
 
 
+def build_nav_radio(screen, config, font_percent=None, font_family=None,
+                    replace=None):
+    return instrument("NavRadio")(screen, font_family=font_family,
+                                  font_percent=font_percent)
+
+
 def _preference_8khz(screen):
     """The panel's ``8khz`` style preference (``preferences.yaml``), False
     when the screen carries no preferences (a render, a test host)."""
@@ -2398,6 +2404,63 @@ _register(InstrumentSpec(
              "standby": "124.775", "standby_name": "SBA ATIS",
              "tx": False, "rx": True, "standby_rx": False,
              "volume": "6", "squelch": "2"},
+))
+
+# One NAV radio (NAVR3, pyEfis #763), the glass twin of the Tessera NAV
+# page, in the module and the drawing of com_radio. It reads the NAVR1 keys
+# (fix-gateway doc/nav_radio_keys.md) and writes only NAVnSTDFREQSET (the
+# knob, 50 kHz on 108.00-117.95) and NAVCMDn (SWAP).
+_register(InstrumentSpec(
+    type="nav_radio",
+    label="NAV Radio",
+    category="navigation",
+    builder=build_nav_radio,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["NAV1FREQ", "NAV1STDFREQ", "NAV1ID", "NAV1TYPE",
+            "NAV1STDFREQSET", "NAVCMD1"],
+    properties=[
+        Prop("radio_id", "integer", default=1, minimum=1, maximum=2, step=1,
+             label="Radio",
+             help="which NAV radio: 1 reads NAV1FREQ, NAV1STDFREQ, NAV1ID and "
+                  "NAV1TYPE, and tunes through NAV1STDFREQSET and NAVCMD1"),
+        Prop("touch_edit", "boolean", default=True, label="Touch to tune",
+             help="touch the standby frequency to give it the knob: outer "
+                  "ring 1 MHz, inner one 50 kHz channel, push to flip-flop"),
+        Prop("active_color", "color", default="#ffffff",
+             label="Active colour", help="the active frequency",
+             token="ink.primary"),
+        Prop("standby_color", "color", default="#00ffff",
+             label="Standby colour", help="the standby frequency",
+             token="nav.reference"),
+        Prop("tag_color", "color", default="#00ff00", label="Tag colour",
+             help="the VOR or LOC tag of the tuned station, as the HSI's "
+                  "VOR/LOC source colour",
+             token="state.valid"),
+        Prop("label_color", "color", default="#aaaaaa", label="Label colour",
+             help="the NAV and STBY labels, the station ident, and a tag "
+                  "with no fresh report",
+             token="ink.muted"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Caution colour",
+             help="a frequency, ident or tag the radio reports as bad",
+             token="state.caution"),
+        Prop("warning_color", "color", default="#ff0000",
+             label="Fail colour",
+             help="the XXX that replaces a frequency with no fresh report",
+             token="state.warning"),
+        Prop("key_color", "color", default="#101418", label="Key colour",
+             help="the flip-flop key face", token="surface.raised"),
+        Prop("line_color", "color", default="#ffffff", label="Line colour",
+             help="the flip-flop key and the standby box borders",
+             token="line.border"),
+        Prop("bg_color", "color", default="#000000", label="Background",
+             help="ground behind the radio", token="surface.base"),
+        _encoder_order_prop(),
+    ],
+    encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
+    preview={"active": "114.90", "ident": "RZS", "type": "VOR",
+             "standby": "110.30"},
 ))
 
 _register(InstrumentSpec(
