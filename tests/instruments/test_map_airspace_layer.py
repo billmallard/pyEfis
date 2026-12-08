@@ -199,15 +199,30 @@ def _settled_frame(m, qtbot):
     return m.grab().toImage()
 
 
-def _blue_pixels(img):
-    """Pixels close to the standard Class B blue anywhere in the frame."""
-    a = img.convertToFormat(QImage.Format.Format_RGBA8888)
-    buf = a.constBits()
-    buf.setsize(a.sizeInBytes())
-    px = np.frombuffer(buf, np.uint8).reshape(a.height(), a.bytesPerLine() // 4,
-                                              4)[:, :a.width(), :3]
-    want = np.array(STD["airspace_b"][:3])
-    return int((np.abs(px.astype(int) - want).max(axis=2) <= 30).sum())
+def _b_drawn(m, img):
+    """Whether the Class B rings (3 and 6 NM about ownship) are drawn in
+    the frame: the fraction of their on-screen points with the Class B blue
+    within 2 px, on the frame's own transform. Only the rings are looked
+    at: another part of the frame may hold a stray near-blue pixel (CI's
+    fonts gave 11 anywhere in the frame with the layer off)."""
+    x = m._layer_x
+    rgb = STD["airspace_b"][:3]
+    on_screen = hits = 0
+    for r_nm in (3.0, 6.0):
+        for i in range(180):
+            a = 2 * math.pi * i / 180
+            c = x.to_screen(LAT + r_nm / 60.0 * math.cos(a),
+                            LON + r_nm / 60.0 * math.sin(a)
+                            / math.cos(math.radians(LAT)))
+            xi, yi = int(round(c.x())), int(round(c.y()))
+            if not (3 <= xi < img.width() - 3 and 3 <= yi < img.height() - 3):
+                continue
+            on_screen += 1
+            if any(_near(_rgba(img.pixelColor(xi + dx, yi + dy)), rgb, 30)
+                   for dx in range(-2, 3) for dy in range(-2, 3)):
+                hits += 1
+    assert on_screen >= 100, on_screen
+    return hits / on_screen
 
 
 def test_layer_keys_binds_airspace_to_mapairspace(fix, qtbot, pack):
@@ -219,14 +234,14 @@ def test_layer_keys_binds_airspace_to_mapairspace(fix, qtbot, pack):
 
 def test_a_mapairspace_write_turns_the_layer_off_and_on(fix, qtbot, pack):
     m = _bound(qtbot, fix, pack)
-    assert _blue_pixels(_settled_frame(m, qtbot)) > 100
+    assert _b_drawn(m, _settled_frame(m, qtbot)) > 0.9
     fix.db.set_value("MAPAIRSPACE", False)
     assert not _airspace(m).enabled
     m.update()
-    assert _blue_pixels(m.grab().toImage()) == 0
+    assert _b_drawn(m, m.grab().toImage()) == 0.0
     fix.db.set_value("MAPAIRSPACE", True)
     assert _airspace(m).enabled
-    assert _blue_pixels(_settled_frame(m, qtbot)) > 100
+    assert _b_drawn(m, _settled_frame(m, qtbot)) > 0.9
 
 
 def test_a_mapairspace_write_off_the_gui_thread_makes_no_qt_call(fix, qtbot,
@@ -268,7 +283,7 @@ def test_declutter_level_4_hides_airspace(fix, qtbot, pack, level, drawn):
     m.declutter = level
     m.update()
     img = m.grab().toImage()
-    assert (_blue_pixels(img) > 100) is drawn
+    assert _b_drawn(m, img) == (pytest.approx(1.0, abs=0.1) if drawn else 0.0)
     assert _airspace(m).enabled         # declutter never writes enabled
 
 
