@@ -315,8 +315,8 @@ background, the substrate for the Navigation Display mode (#134):
   least 3:1 against the background only. `road_color` and `river_color`
   swap to the style's default only when left at the standard default;
   an explicit colour still wins. Both tables live in
-  `instruments/map/layers/__init__.py`. Airspace (section 6) adds its
-  keys to both when it lands. The computed ratios are a bound; the
+  `instruments/map/layers/__init__.py`. Airspace (5.14) added its keys
+  to both. The computed ratios are a bound; the
   device check is the glass.
 - **On a key (MAPCTL2, #755).** `map_style_key` (default empty) binds the
   style to a FIX key holding its index in `map_layers.MAP_STYLES`, normally
@@ -496,7 +496,7 @@ table is cumulative. Airways and fixes are separate steps, airways first
 | 1 | land data | `roads`, `rivers` |
 | 2 | + airways | `airways` |
 | 3 | + fixes | `fixes` |
-| 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports) |
+| 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports), `airspace` (5.14) |
 | never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
 
 Never hidden by a level is not never off. The pilot may turn traffic off
@@ -535,7 +535,7 @@ toggle.
 
 | ID | Requirement | Verified by |
 |---|---|---|
-| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). The pilot may turn traffic off with its own toggle (MAPCTL3); the route and terrain have none. | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden`, `tests/instruments/test_map_traffic_toggle.py::test_declutter_still_never_hides_traffic`, `::test_a_maptraffic_write_turns_traffic_off_and_on`, `::test_a_tap_on_the_traffic_toggle_publishes_maptraffic`, `tests/instruments/test_map_layer_toggles.py::test_panel_offers_the_seven_layers_and_no_route_or_terrain` |
+| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). The pilot may turn traffic off with its own toggle (MAPCTL3); the route and terrain have none. | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden`, `tests/instruments/test_map_traffic_toggle.py::test_declutter_still_never_hides_traffic`, `::test_a_maptraffic_write_turns_traffic_off_and_on`, `::test_a_tap_on_the_traffic_toggle_publishes_maptraffic`, `tests/instruments/test_map_layer_toggles.py::test_panel_offers_the_eight_layers_and_no_route_or_terrain` |
 | **MAP-DCL-002** | Declutter never enables a layer: a layer that is off stays off at every level, and declutter never writes `layer.enabled`. | `tests/instruments/test_map_declutter.py::test_map_dcl_002_declutter_never_enables_a_layer` |
 | **MAP-DCL-003** | While the declutter level is not 0, the status chip shows `DCLTR -n` (n the level), whether the level came from the screen, the glass button or another head on the key; at level 0 it shows nothing. | `tests/instruments/test_map_declutter.py::test_map_dcl_003_a_nonzero_level_is_on_the_chip`, `::test_map_dcl_003_chip_follows_the_key` |
 | **MAP-DCL-006** | While traffic is off, the status chip shows `TFC OFF`, whether it was turned off by the layer panel, the TRAFFIC button, another head or a restore on `MAPTRAFFIC`, or the screen's `layer_traffic`; with traffic on it shows nothing. `TFC OFF` goes before `DCLTR -n`. | `tests/instruments/test_map_traffic_toggle.py::test_map_dcl_006_tfc_off_on_the_chip_while_traffic_is_off`, `::test_map_dcl_006_a_screen_with_traffic_off_says_so`, `::test_map_dcl_006_tfc_off_goes_before_dcltr`, `::test_map_dcl_006_the_chip_is_painted` |
@@ -565,6 +565,9 @@ minimum 0 (0 = that part never draws), compared with the selected range
 | `flight_plan_ident_max_nm` | 80 | `flight_plan` | symbols without idents |
 | `roads_max_nm` | 80 | `roads` | no roads |
 | `rivers_max_nm` | 60 | `rivers` | no rivers |
+| `airspace_max_nm` | 160 | `airspace` | no airspace (5.14) |
+| `airspace_d_max_nm` | 80 | `airspace` | no Class D |
+| `airspace_label_max_nm` | 40 | `airspace` | outlines without floor/ceiling labels |
 
 - `roads_max_nm` and `rivers_max_nm` move only the outer edge of the last
   LOD band (motorways, major rivers); the inner class bands do not move. A
@@ -590,8 +593,9 @@ minimum 0 (0 = that part never draws), compared with the selected range
 
 One-tap toggles beside the declutter levels, ForeFlight's quick-filter
 pattern. A layer class that sets `pilot_toggle` gets one: `airports`,
-`fixes` (shown as WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`,
-`traffic` (MAPCTL3, last in the panel), and `airspace` when CAP-204 adds it.
+`airspace` (AIRSP4, second in the panel, 5.14), `fixes` (shown as
+WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`, and `traffic`
+(MAPCTL3, last in the panel).
 The route and terrain never get a toggle (MAP-DCL-001), and the radar keeps
 its own RADAR key (5.9). Traffic is the one essential layer with a toggle:
 a level never hides it, its toggle can, and then `TFC OFF` and its alerts
@@ -608,8 +612,8 @@ still show (5.8, MAP-DCL-006, MAP-DCL-007).
   but the declutter level hides it (`layer_hidden_by_declutter`).
 - `layer_keys` (default empty) names a FIX key prefix: `MAP` binds each
   toggle layer to `MAP` + its id in capitals (`MAPAIRPORTS` ... `MAPRIVERS`,
-  fix-gateway DCLTR8; `MAPTRAFFIC`, MAPCTL1, initial on), the bool keys the
-  gateway persists. A toggle
+  fix-gateway DCLTR8; `MAPTRAFFIC`, MAPCTL1, initial on; `MAPAIRSPACE`,
+  AIRSP4, initial on), the bool keys the gateway persists. A toggle
   publishes there, as `range_nm` does to `range_key`. A key write sets
   `layer.enabled` on the FIX thread, a plain attribute with no Qt call and
   no `on_toggle`; the enabled set is part of the frame clock's pose, so the
@@ -668,12 +672,83 @@ the rest load.
 | **MAP-CTL-002** | The RADAR key on the map writes `MAPRADAR`, so the glass and a head agree. | `tests/instruments/test_map_control_keys.py::test_the_radar_key_on_the_map_writes_mapradar` |
 | **MAP-CTL-003** | Each map button, pressed on the glass or pulsed by a head, writes only its own key. | `tests/hmi/test_panel_bindings.py::test_each_map_pulse_toggles_only_its_key`, `::test_each_map_button_file_writes_only_its_key` |
 
+### 5.14 Airspace (`airspace`, z=15, default on, AIRSP4, CAP-204, billmallard/pyEfis#757)
+
+Class B, C and D and special-use airspace, outlines only, in the sectional
+chart's styles (FAA Aeronautical Chart User's Guide). Not in this layer:
+NOTAM and TFR airspace, Class A and E, and any filtering by the aircraft's
+altitude.
+
+- **Source.** The `airspace` pack: makerplane-data's `airspace-conus`, built
+  from FAA CIFP section U (`packtools/build/airspace_cifp.py`; the openAIP
+  builder writes the same `airspaces` table). `airspace_db_path` names the
+  file. On the device that is `/data/makerplane-data/airspace/current/airspace.sqlite`
+  once the updater installs the kind (it does not yet, see below); empty or
+  unreadable, the layer draws nothing.
+- **Reader** (`instruments/map/airspace_db.py`, `AirspaceDB`). A PACKRD1
+  reader: construction never raises, and a missing, truncated or wrong-kind
+  pack (`pack_meta.kind` not `airspace`) is refused at open with one log
+  line. The geometry is read once, on the layer's worker, the first time it
+  is needed; window queries after that are numpy over the sector boxes. One
+  row is one sector, and Class B and C airspace is several sectors of one
+  designation. Zero-height sectors (`properties_json.zero_height`, the
+  CIFP's hole markers) are dropped: they mark a hole, not airspace. Class A,
+  E, F and G rows are not drawn.
+- **Styles.** Class B solid blue, Class C solid magenta, Class D dashed
+  blue. Prohibited, restricted, warning and danger areas get a blue hatched
+  band inside the outline; MOAs, alert areas and the CIFP's "unspecified"
+  type (SFRAs, flight-free zones) a magenta one. Under every outline is a
+  dark casing 1 px each side, so a line reads over relief and over water
+  (each standard colour is at least 6:1 against its casing; the nav-only
+  colours are at least 3:1 against black and the water fill, as 5.6 asks).
+  Paint order, bottom first: magenta special use, blue special use, D, C, B.
+- **Range bands.** Nothing above `airspace_max_nm` (160, the ladder top);
+  Class D only at or below `airspace_d_max_nm` (80, the airports' range);
+  floor and ceiling labels only at or below `airspace_label_max_nm` (40,
+  the airports' ident range). All three are 5.11 range gates.
+- **Labels**, as the chart prints them. Class B and C: the ceiling over the
+  floor in hundreds of feet MSL, with a bar between (`100` over `SFC`).
+  Class D: the ceiling alone in a dashed box. Special use: the name over
+  `ceiling/floor`. A ceiling written one foot under a hundred, the source's
+  "up to but not including", reads with a minus (`2999` is `-30`); a height
+  above ground is in feet with `AGL`; `UNL`, `FL180`. One label per
+  airspace and distinct floor and ceiling, inside its largest sector and off
+  the lower-floor sectors of the same airspace (the CIFP draws a Class B
+  shelf as a full disk under its inner sectors). Labels are drawn upright in
+  screen space, Class B first, and one that would overlap a label already
+  placed is skipped; at most 40.
+- **Threading and caching.** The roads layer's contract: a JobWorkerLayer
+  worker renders a north-up window image (outlines and bands) and finds the
+  label anchors; paint rotate-blits the image and blits each label from a
+  small image built once per label text. The window key carries the style's
+  colours and the range bands, so a restyle or a band crossing rebuilds it.
+- **Toggle and declutter.** `pilot_toggle`, second in the layer panel; bound
+  through `layer_keys` to `MAPAIRSPACE` (fix-gateway AIRSP4: bool, initial
+  on, persisted). Declutter level 4 hides it, with the navaids and airports:
+  airspace is awareness of where you may not go, so it outlasts the
+  airways and fixes, but it is not a threat the way weather and traffic are.
+- **Not yet.** The updater (`pyefis_data`) has no install path for the
+  airspace kind, so a device gets the pack only by hand until makerplane-data
+  adds one; and the ACC-001 device probe that ends the pack gate's
+  "no reader" exemption is AIRSP4b (makerplane-data#306). The Tessera
+  AIRSPACE key is AIRSP5.
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-ASP-001** | The reader opens a good airspace pack, and refuses a missing, truncated, wrong-kind or tableless one at open without raising; with no usable pack the layer draws nothing, posts no work and never holds the settle. | `tests/instruments/test_map_airspace_db.py::test_a_good_pack_is_ready`, `::test_a_missing_file_is_not_ready_and_is_not_created`, `::test_a_truncated_pack_is_refused`, `::test_a_pack_of_another_kind_is_refused`, `::test_a_pack_without_the_table_is_refused`, `tests/instruments/test_map_airspace_layer.py::test_without_a_pack_the_layer_draws_nothing` |
+| **MAP-ASP-002** | Class B draws solid blue, Class C solid magenta, Class D dashed blue; prohibited, restricted, warning and danger areas a blue hatched band inside the outline, other special use a magenta one; a zero-height hole marker draws nothing; nav-only uses its own palette. | `tests/instruments/test_map_airspace_layer.py::test_class_b_is_solid_blue`, `::test_class_c_is_solid_magenta`, `::test_class_d_is_dashed_blue`, `::test_special_use_has_a_hatched_band_inside_its_outline`, `::test_a_zero_height_hole_is_not_drawn`, `::test_nav_only_uses_its_own_palette`, `tests/instruments/test_map_airspace_db.py::test_category` |
+| **MAP-ASP-003** | Nothing draws above `airspace_max_nm`, Class D only at or below `airspace_d_max_nm`, labels only at or below `airspace_label_max_nm`; each option moves its gate. | `tests/instruments/test_map_airspace_layer.py::test_default_range_bands`, `::test_range_band_options_move_the_gates`, `::test_class_d_is_not_drawn_past_its_band`, `::test_nothing_past_the_max_range`, `::test_no_labels_past_the_label_range` |
+| **MAP-ASP-004** | Labels read as the chart prints them (ceiling over floor in hundreds MSL, `SFC`, a minus for "up to but not including", `AGL` in feet, `UNL`), sit inside their sector and off the lower-floor sectors of the same airspace, stay upright on a rotated map, and never overlap. | `tests/instruments/test_map_airspace_db.py::test_limit_text`, `::test_label_point_is_inside_an_arc_shelf`, `::test_label_point_avoids_the_lower_floor_sectors_of_its_airspace`, `tests/instruments/test_map_airspace_layer.py::test_labels_read_as_the_chart_prints_them`, `::test_the_shelf_label_sits_on_the_shelf`, `::test_labels_are_painted_upright_and_an_overlap_is_dropped` |
+| **MAP-ASP-005** | The layer is second in the layer panel; a tap toggles it and publishes `MAPAIRSPACE`; a `MAPAIRSPACE` write turns it off and on with no Qt call on the FIX thread; a restored off wins over the screen; declutter level 4 hides it and never writes `enabled`. | `tests/instruments/test_map_airspace_layer.py::test_airspace_is_second_in_the_layer_panel`, `::test_a_tap_on_the_airspace_toggle_publishes_mapairspace`, `::test_a_mapairspace_write_turns_the_layer_off_and_on`, `::test_a_mapairspace_write_off_the_gui_thread_makes_no_qt_call`, `::test_a_restored_airspace_off_wins_over_the_screen`, `::test_declutter_level_4_hides_airspace` |
+| **MAP-ASP-006** | The palette tables carry the airspace keys in both styles, and each nav-only airspace colour is at least 3:1 against black and the water fill. | `tests/instruments/test_map_nav_only.py::test_palette_tables_have_the_same_keys`, `tests/instruments/test_map_airspace_layer.py::test_nav_only_colours_clear_3_to_1_on_black_and_water`, `::test_each_standard_outline_clears_6_to_1_on_its_casing` |
+| **MAP-ASP-007** | With the published pack, the worker render at 160 NM is within 600 ms and the paint p95 with labels at 40 NM within 15 ms (section 9), at Los Angeles, Washington and the Nellis ranges; label text is drawn once per label and blitted after that. | `tests/perf/test_map_airspace_budget.py` (the timed rows need `PYEFIS_AIRSPACE_PACK`; without it they skip) |
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
 section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `flight_category` (shipped as
 section 5.9a), `lightning`,
-`airspace` (NASR CLS_ARSP/SUA — high value, data build like 5.3),
+`airspace` (shipped as section 5.14, from FAA CIFP rather than NASR),
 `obstacles` (DOF, already on-device), `sectional_raster` (FAA VFR
 chart tiles; mine pyAvMap), and graphical editing on the map (FP10:
 hit-test a waypoint -> Direct To / Insert). Each is "a provider +
