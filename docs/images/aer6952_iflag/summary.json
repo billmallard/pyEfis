@@ -1461,6 +1461,62 @@
    }
   }
  },
+ "nav_radio": {
+  "keys": [
+   "NAV1FREQ",
+   "NAV1STDFREQ",
+   "NAV1ID",
+   "NAV1TYPE",
+   "NAV1STDFREQSET",
+   "NAVCMD1"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 6330,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 6330,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 6615,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 6615,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 9681,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 6616,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 6615,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 6615,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 4286,
+    "kind": "render"
+   }
+  }
+ },
  "nav_status": {
   "keys": [
    "FPLSTATE",
