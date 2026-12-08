@@ -76,6 +76,56 @@ def test_the_first_detent_seeds_from_the_report_on_the_grid():
     assert khz(t833) == 119005
 
 
+# --- the NAV band (NAVR3, pyEfis #763) -------------------------------------
+
+def test_50_khz_grid_has_20_channels_a_mhz():
+    offs = rt.channel_offsets(rt.SPACING_50)
+    assert len(offs) == 20 and offs[:3] == (0, 50, 100) and offs[-1] == 950
+
+
+def nav():
+    return Tuner(rt.SPACING_50, rt.NAV_BAND)
+
+
+def test_nav_inner_knob_steps_50_khz_and_wraps_inside_the_mhz():
+    t = nav()
+    t.detent(0.0, 113.900, inner=1)
+    assert khz(t) == 113950
+    t.detent(0.1, 113.900, inner=1)          # 113.95 up wraps to 113.00
+    assert khz(t) == 113000
+    t.detent(0.2, 113.900, inner=-1)
+    assert khz(t) == 113950
+
+
+@pytest.mark.parametrize("start, outer, want", [
+    (117.950, 1, 108950),     # 117 up wraps to 108
+    (108.100, -1, 117100),    # 108 down wraps to 117
+    (110.300, 3, 113300),
+    (110.300, 10, 110300),    # 10 MHz is the whole band
+])
+def test_nav_outer_ring_wraps_at_the_nav_band_edges(start, outer, want):
+    t = nav()
+    t.detent(0.0, start, outer=outer)
+    assert khz(t) == want
+
+
+def test_nav_seed_snaps_to_the_50_khz_grid():
+    t = nav()
+    t.detent(0.0, 113.92, inner=1)           # nearest channel 113.90
+    assert khz(t) == 113950
+
+
+@pytest.mark.parametrize("tuner, report, want", [
+    (nav, 0.0, 108050),        # no frequency: from 108.00, one channel up
+    (nav, 121.5, 117000),      # above the band: from 117.95, wraps in the MHz
+    (Tuner, 0.0, 118025),      # the COM band the same way
+])
+def test_a_report_outside_the_band_seeds_from_the_nearer_edge(tuner, report, want):
+    t = tuner()
+    t.detent(0.0, report, inner=1)
+    assert khz(t) == want
+
+
 def test_a_fast_spin_lands_exactly_n_steps_from_the_start():
     """30 detents in 0.3 s, while the report never moves (it lags): the
     target is 30 channels on, the display never goes backwards, and the
