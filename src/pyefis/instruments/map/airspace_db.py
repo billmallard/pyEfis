@@ -358,8 +358,14 @@ def _subtract(intervals, cut):
     return out
 
 
-#: fractions of a latitude span tried as label scanlines, best first
-_SCAN_FRACTIONS = (0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9)
+#: fractions of a latitude span tried as label scanlines, in order of
+#: preference: a third of the way in before the middle, because the middle
+#: line of a surface area runs through its airport, whose symbol (and, on
+#: the ground there, ownship) would cover the label (AER-7590, KBUR)
+_SCAN_FRACTIONS = (0.35, 0.65, 0.5, 0.2, 0.8, 0.1, 0.9)
+#: a chord at least this fraction of the widest counts as wide enough, so
+#: the preference order decides between them
+_WIDE_ENOUGH = 0.8
 
 
 def label_points(sector, covering=(), box=None):
@@ -369,7 +375,9 @@ def label_points(sector, covering=(), box=None):
     which take the area where they sit on it). With *box* ``(lat_min,
     lat_max, lon_min, lon_max)`` the lines and chords are cut to it, so the
     points fall in the part of a big sector a window shows. Each is
-    ``(lat, lon)``; empty when there is no room.
+    ``(lat, lon)``; empty when there is no room. The chords nearly as wide
+    as the widest come first, in ``_SCAN_FRACTIONS`` order; the rest
+    follow, widest first.
 
     A chord midpoint is always inside the polygon, unlike a centroid, which
     an arc-shaped shelf puts in its hole."""
@@ -382,7 +390,7 @@ def label_points(sector, covering=(), box=None):
             return []
     span = lat_max - lat_min
     found = []
-    for f in _SCAN_FRACTIONS:
+    for rank, f in enumerate(_SCAN_FRACTIONS):
         y = lat_min + f * span
         iv = _scan(sector.rings, y)
         for other in covering:
@@ -392,9 +400,13 @@ def label_points(sector, covering=(), box=None):
         iv = [(a, b) for a, b in iv if b > a]
         if iv:
             a, b = max(iv, key=lambda ab: ab[1] - ab[0])
-            found.append((b - a, (y, 0.5 * (a + b))))
-    found.sort(key=lambda wp: -wp[0])
-    return [p for _w, p in found]
+            found.append((b - a, rank, (y, 0.5 * (a + b))))
+    if not found:
+        return []
+    widest = max(w for w, _r, _p in found)
+    found.sort(key=lambda wrp: (0, wrp[1]) if wrp[0] >= _WIDE_ENOUGH * widest
+               else (1, -wrp[0]))
+    return [p for _w, _r, p in found]
 
 
 def label_point(sector, covering=()):

@@ -289,3 +289,18 @@ def test_label_point_none_for_a_degenerate_sector():
     s = adb.Sector("F", "", "F", adb.CLASS_D, 0, "SFC", "25",
                    [(flat, np.array([LON, LON + 0.1, LON + 0.2, LON]))])
     assert adb.label_point(s) is None
+
+
+def test_a_surface_areas_label_is_off_its_airport():
+    """Found on the bench glass (AER-7590, KBUR): the widest chord of a
+    surface area runs through its airport, where the airport symbol and,
+    on the field, ownship cover the label. A chord nearly as wide, a third
+    of the way in, comes first."""
+    s = adb.Sector("A", "", "KBUR", adb.CLASS_C, 0, "SFC", "48",
+                   adb._rings(json.dumps({"type": "Polygon",
+                                          "coordinates": [circle(LAT, LON, 5)]})))
+    lat, lon = adb.label_points(s)[0]
+    off_nm = math.hypot((lat - LAT) * 60,
+                        (lon - LON) * 60 * math.cos(math.radians(LAT)))
+    assert 1.0 < off_nm < 4.0
+    assert _inside(s.rings, lat, lon)
