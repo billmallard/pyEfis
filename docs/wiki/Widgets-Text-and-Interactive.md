@@ -195,12 +195,37 @@ panel key or a GPIO button that writes the key works whatever screen is up. A
 press acts once while the button shows; touching the button still acts, as
 before. A `toggle` on a bound key keeps the key: the binding is switched off,
 with an error in the log, because a toggle left on would read as a press held
-forever. An install whose `databindings/default.yaml` predates these bindings
-keeps the old behaviour until the file is replaced. A binding whose key the
+forever. A binding whose key the
 gateway does not define, such as `TSBTN{id}61` on a gateway with fewer button
 slots, is skipped with an error in the log. A binding's `key` takes
 `{id}` as a button's `dbkey` does; `repeat_delay` and `repeat_interval` (ms) on
 a binding with a `condition` repeat its action while the condition stays true.
+
+#### New stock bindings and an edited bindings file
+
+An edited `databindings/default.yaml` is never replaced (the new version is
+written beside it as `default.yaml.dist`), so at start pyEFIS adds each stock
+binding whose key your file has no entry on. Keys are compared after `{id}` is
+filled in, so `TSBTN153` on display 1 counts as `TSBTN{id}53`. The log has one
+INFO line for each key added, such as
+`Data binding on TSBTN153 added from the stock bindings`. Your file is not
+changed.
+
+- **A key in your file is yours.** Where your file has any entry on a key,
+  none of the stock entries on that key is added, so your own command on a key
+  runs alone.
+- **To remove a stock binding,** give its key an entry with `action: none`. It
+  binds nothing, and the stock binding does not come back:
+
+  ```yaml
+    - key: TSBTN{id}53
+      action: none
+  ```
+
+- **Watch the log after an update.** A `simple` or `repeat` button of your own
+  on a key that a new stock binding now uses leaves the key to that binding (see
+  above). If you use that key for something else, add an entry for it, or
+  `action: none`.
 
 ### Conditions
 

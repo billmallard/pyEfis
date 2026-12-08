@@ -1,6 +1,14 @@
 # Data bindings allow mapping data changes to actions
 # If you have an idea for some defaults we should include here
 # pull requests on github are welcome!
+#
+# Once you edit this file it is never replaced, so at start pyEFIS adds each
+# stock binding whose key (after {id} is filled in) has no entry here, and logs
+# one INFO line per key added.  Where this file has an entry on a key, the
+# stock entries on that key are not added.  To remove a stock binding for
+# good, give its key an entry with action: none:
+#   - key: TSBTN{id}53
+#     action: none
 
 items:
 # Panel controls (DSP2).  Each line below is the command of the button file

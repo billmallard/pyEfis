@@ -14,6 +14,10 @@ start it copies the shipped configuration there:
 - A file you have not edited is replaced with the new shipped version.
 - A file you have edited is kept, and the new shipped version is written beside
   it as `<file>.dist`, for you to compare.
+- Data bindings are the exception: you still get new shipped ones. At start
+  pyEFIS adds every shipped binding whose key your edited
+  `databindings/default.yaml` lacks, and logs each one. See
+  [Data bindings and an edited file](Widgets-Text-and-Interactive#new-stock-bindings-and-an-edited-bindings-file).
 
 Run with `--config-file <path>` to use another file instead; nothing is copied
 then, and `preferences.yaml` must sit beside it.
