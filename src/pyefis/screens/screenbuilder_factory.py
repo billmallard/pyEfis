@@ -1605,8 +1605,9 @@ _register(InstrumentSpec(
              help="Class B, C and D and special-use outlines from the "
                   "airspace pack, in the sectional's styles (B solid blue, "
                   "C solid magenta, D dashed blue, special use a hatched "
-                  "border), with floor/ceiling labels close in. The layer "
-                  "panel toggles it through layer_keys (MAPAIRSPACE); "
+                  "border), with floor/ceiling labels close in. The "
+                  "AIRSPACE button (buttons/map-airspace.yaml) and the "
+                  "layer panel toggle it through layer_keys (MAPAIRSPACE); "
                   "declutter level 4 hides it"),
         Prop("airspace_max_nm", "number", default=160.0, minimum=0,
              maximum=320, step=5, label="Airspace: max range (NM)",

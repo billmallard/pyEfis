@@ -661,8 +661,9 @@ only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
 | 60 | `map-radar.yaml` | `MAPRADAR` | toggle |
 | 61 | `map-metar.yaml` | `MAPMETAR` | toggle |
 | 62 | `map-traffic.yaml` (MAPCTL3) | `MAPTRAFFIC` | toggle |
+| 63 | `map-airspace.yaml` (AIRSP5) | `MAPAIRSPACE` | toggle |
 
-The slots need a fix-gateway with 62 touchscreen buttons a node; on an
+The slots need a fix-gateway with 63 touchscreen buttons a node; on an
 older one each binding on a missing slot is skipped with a log line, and
 the rest load.
 
