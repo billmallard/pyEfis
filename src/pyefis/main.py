@@ -121,6 +121,16 @@ def create_config_dir(basedir):
     copy_dir('config')
 
 
+# What the config seed did to an edited file, held until logging is set up
+# (create_config_dir runs before it, and under xinit stdout reaches no log).
+seed_notes = []
+
+
+def _seed_note(msg):
+    print(msg)
+    seed_notes.append(msg)
+
+
 def _binding_items(text):
     """The `items` sequence node of a bindings file, or None."""
     root = yaml.compose(text)
@@ -151,10 +161,10 @@ def merge_stock_bindings(stock_path, active_path):
         active_items = _binding_items(active_text)
         active = yaml.safe_load(active_text)
     except yaml.YAMLError as e:
-        print(f"Bindings not merged, {active_path} does not parse: {e}")
+        _seed_note(f"Bindings not merged, {active_path} does not parse: {e}")
         return []
     if stock_items is None or active_items is None or not active_items.value:
-        print(f"Bindings not merged, no block 'items:' list in {active_path}")
+        _seed_note(f"Bindings not merged, no block 'items:' list in {active_path}")
         return []
     have = {str(i.get("key")) for i in active["items"] if isinstance(i, dict)}
 
@@ -200,12 +210,12 @@ def merge_stock_bindings(stock_path, active_path):
     except yaml.YAMLError:
         ok = False
     if not ok:
-        print(f"Bindings not merged, could not append to {active_path}; "
+        _seed_note(f"Bindings not merged, could not append to {active_path}; "
               f"missing stock bindings: {', '.join(added)}")
         return []
     with open(active_path, "w") as f:
         f.write(merged)
-    print(f"Added stock bindings to {active_path}: {', '.join(added)}")
+    _seed_note(f"Added stock bindings to {active_path}: {', '.join(added)}")
     return added
 
 
@@ -333,6 +343,9 @@ def main():
         log.setLevel(logging.INFO)
     if args.debug:
         log.setLevel(logging.DEBUG)
+    for note in seed_notes:
+        log.warning(note)
+    seed_notes.clear()
     log.info("Starting pyEFIS")
 
     # NFX1: send each write's quality flags in the Net-FIX order.

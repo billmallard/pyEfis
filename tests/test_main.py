@@ -1,3 +1,4 @@
+import logging
 import os
 import importlib
 import importlib.resources
@@ -385,6 +386,28 @@ def test_main_without_config_file_creates_user_config_and_uses_basic_logging(
     main_module.logging.basicConfig.assert_called_once_with()
     main_module.hmi.keys.initialize.assert_not_called()
     main_module.instrument_table.external_module.assert_not_called()
+
+
+def test_main_logs_what_the_config_seed_added(monkeypatch, tmp_path, patched_runtime, caplog):
+    # AER-7606: the seed runs before logging is set up, and under the bench's
+    # xinit its print reaches no log, so main logs the notes afterwards.
+    config_dir = tmp_path / "makerplane" / "pyefis" / "config"
+    config_dir.mkdir(parents=True)
+    (config_dir / "default.yaml").write_text("main: {}\n")
+    (config_dir / "preferences.yaml").write_text("{}\n")
+    monkeypatch.setattr(main_module, "user_home", str(tmp_path))
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis"])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    note = "Added stock bindings to x/databindings/default.yaml: TSBTN{id}53"
+    main_module.create_config_dir.side_effect = \
+        lambda _: main_module._seed_note(note)
+
+    with caplog.at_level(logging.WARNING), pytest.raises(SystemExit):
+        main_module.main()
+
+    assert [r.getMessage() for r in caplog.records
+            if r.levelno == logging.WARNING and "stock bindings" in r.getMessage()] == [note]
+    assert main_module.seed_notes == []
 
 
 def test_main_merges_custom_preferences_and_configures_logging_dict(
