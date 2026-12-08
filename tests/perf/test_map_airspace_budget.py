@@ -86,11 +86,10 @@ def _xform(lat, lon, range_nm):
 
 
 def _render_ms(lay, x, repeats=3):
-    """Median worker render time, label anchors recomputed each time."""
+    """Median worker render time."""
     key = lay._key(x)
     times = []
     for _ in range(repeats):
-        lay._anchors.clear()
         t0 = time.perf_counter()
         result = lay._render((key, x.lat0, x.lon0, x.range_nm, x.w,
                               x.cover_h, x.range_px))

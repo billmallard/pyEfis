@@ -358,31 +358,49 @@ def _subtract(intervals, cut):
     return out
 
 
-#: fractions of a sector's latitude span tried as label scanlines
-_SCAN_FRACTIONS = (0.5, 0.35, 0.65, 0.2, 0.8)
+#: fractions of a latitude span tried as label scanlines, best first
+_SCAN_FRACTIONS = (0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9)
 
 
-def label_point(sector, covering=()):
-    """``(lat, lon)`` inside *sector* for its label, clear of the
-    *covering* sectors (the lower-floor sectors of the same airspace, which
-    take the area where they sit on it), or None when none is found.
+def label_points(sector, covering=(), box=None):
+    """Points inside *sector* for its label, widest room first: on each of
+    a few lines of latitude, the midpoint of the widest inside chord, clear
+    of the *covering* sectors (the lower-floor sectors of the same airspace,
+    which take the area where they sit on it). With *box* ``(lat_min,
+    lat_max, lon_min, lon_max)`` the lines and chords are cut to it, so the
+    points fall in the part of a big sector a window shows. Each is
+    ``(lat, lon)``; empty when there is no room.
 
-    The midpoint of the widest inside chord along a few lines of latitude:
-    always inside the polygon, unlike a centroid, which an arc-shaped shelf
-    puts in its hole."""
+    A chord midpoint is always inside the polygon, unlike a centroid, which
+    an arc-shaped shelf puts in its hole."""
     lat_min, lat_max = sector.bbox[0], sector.bbox[1]
+    lon_min, lon_max = -math.inf, math.inf
+    if box is not None:
+        lat_min, lat_max = max(lat_min, box[0]), min(lat_max, box[1])
+        lon_min, lon_max = box[2], box[3]
+        if lat_max <= lat_min:
+            return []
     span = lat_max - lat_min
-    best, best_w = None, 0.0
+    found = []
     for f in _SCAN_FRACTIONS:
         y = lat_min + f * span
         iv = _scan(sector.rings, y)
         for other in covering:
             if other.bbox[0] <= y <= other.bbox[1]:
                 iv = _subtract(iv, _scan(other.rings, y))
-        for a, b in iv:
-            if b - a > best_w:
-                best, best_w = (y, 0.5 * (a + b)), b - a
-    return best
+        iv = [(max(a, lon_min), min(b, lon_max)) for a, b in iv]
+        iv = [(a, b) for a, b in iv if b > a]
+        if iv:
+            a, b = max(iv, key=lambda ab: ab[1] - ab[0])
+            found.append((b - a, (y, 0.5 * (a + b))))
+    found.sort(key=lambda wp: -wp[0])
+    return [p for _w, p in found]
+
+
+def label_point(sector, covering=()):
+    """The best of :func:`label_points`, or None when there is no room."""
+    points = label_points(sector, covering)
+    return points[0] if points else None
 
 
 def covering_sectors(sector, candidates):

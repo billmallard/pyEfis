@@ -90,7 +90,6 @@ class AirspaceLayer(JobWorkerLayer):
         self._img = None            # (QImage, key, meta)
         self._labels = None         # (key, [label, ...])
         self._history = RenderHistory()
-        self._anchors = {}          # worker only: sector id -> (lat, lon)
         self._label_images = {}     # GUI only: label key -> QImage
 
     @staticmethod
@@ -229,7 +228,10 @@ class AirspaceLayer(JobWorkerLayer):
 
         labels = []
         if self.labels_for_range(range_nm):
-            labels = self._labels_for(sectors)
+            dlat = half_diag_m / M_PER_DEG_LAT
+            dlon = dlat / max(0.05, math.cos(math.radians(lat0)))
+            labels = self._labels_for(sectors, (lat0 - dlat, lat0 + dlat,
+                                                lon0 - dlon, lon0 + dlon))
         return img, (lat0, lon0, mpp), labels
 
     @staticmethod
@@ -273,10 +275,12 @@ class AirspaceLayer(JobWorkerLayer):
         stroke_outlines(p, paths, casing, line)
 
     # --- labels -------------------------------------------------------------
-    def _labels_for(self, sectors):
-        """``[(lat, lon, category, lines), ...]``: one label per airspace and
-        distinct floor/ceiling, at a point inside its largest sector clear of
-        the lower-floor sectors of the same airspace (worker thread)."""
+    def _labels_for(self, sectors, box):
+        """``[(points, category, lines), ...]``: one label per airspace and
+        distinct floor/ceiling, from its largest sector. *points* are the
+        places it may go inside that sector, best first, cut to the window
+        *box* and clear of the lower-floor sectors of the same airspace;
+        paint takes the first that is on screen and free (worker thread)."""
         best = {}
         for s in sectors:
             if s.category == adb.CLASS_D:
@@ -289,17 +293,13 @@ class AirspaceLayer(JobWorkerLayer):
                 best[k] = (size, s)
         out = []
         for _size, s in best.values():
-            anchor = self._anchors.get(s.id)
-            if anchor is None:
-                cover = adb.covering_sectors(s, sectors) \
-                    if s.category in (adb.CLASS_B, adb.CLASS_C) else ()
-                anchor = adb.label_point(s, cover) or (None, None)
-                self._anchors[s.id] = anchor
-            if anchor[0] is None:
-                continue
-            out.append((anchor[0], anchor[1], s.category, label_lines(s)))
+            cover = adb.covering_sectors(s, sectors) \
+                if s.category in (adb.CLASS_B, adb.CLASS_C) else ()
+            points = adb.label_points(s, cover, box)
+            if points:
+                out.append((tuple(points), s.category, label_lines(s)))
         rank = {c: i for i, c in enumerate(_LABEL_ORDER)}
-        out.sort(key=lambda lab: rank[lab[2]])
+        out.sort(key=lambda lab: rank[lab[1]])
         return out
 
     def _paint_labels(self, p, x, labels):
@@ -314,7 +314,7 @@ class AirspaceLayer(JobWorkerLayer):
         if len(self._label_images) > 400:
             self._label_images.clear()
         taken = []
-        for lat, lon, cat, lines in labels:
+        for points, cat, lines in labels:
             if len(taken) >= _MAX_LABELS:
                 break
             k = (lines, cat, px, dpr, x.font_family,
@@ -327,15 +327,17 @@ class AirspaceLayer(JobWorkerLayer):
                     qcolor(pal["airspace_label_box"]))
             tw = img.width() / dpr
             th = img.height() / dpr
-            c = x.to_screen(lat, lon)
-            rect = QRectF(c.x() - tw / 2.0, c.y() - th / 2.0, tw, th)
-            if (rect.right() < 0 or rect.left() > x.w or rect.bottom() < 0
-                    or rect.top() > x.h):
-                continue
-            if any(rect.intersects(t) for t in taken):
-                continue
-            taken.append(rect)
-            p.drawImage(rect.topLeft(), img)
+            for lat, lon in points:
+                c = x.to_screen(lat, lon)
+                rect = QRectF(c.x() - tw / 2.0, c.y() - th / 2.0, tw, th)
+                if (rect.left() < 0 or rect.right() > x.w or rect.top() < 0
+                        or rect.bottom() > x.h):
+                    continue        # wholly on screen, or try the next
+                if any(rect.intersects(t) for t in taken):
+                    continue
+                taken.append(rect)
+                p.drawImage(rect.topLeft(), img)
+                break
 
 
 def label_image(lines, cat, px, dpr, family, color, box):

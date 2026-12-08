@@ -426,7 +426,7 @@ def test_nothing_past_the_max_range(pack):
 
 def test_labels_read_as_the_chart_prints_them(pack):
     _img, _meta, labels = _render(_layer(pack), _xform(range_nm=20.0))
-    by_lines = {lab[3]: lab[2] for lab in labels}
+    by_lines = {lab[2]: lab[1] for lab in labels}
     assert by_lines[("100", "SFC")] == adb.CLASS_B      # core
     assert by_lines[("100", "20")] == adb.CLASS_B       # shelf
     assert by_lines[("40", "SFC")] == adb.CLASS_C
@@ -434,16 +434,17 @@ def test_labels_read_as_the_chart_prints_them(pack):
     assert by_lines[("R-2501A", "UNL/SFC")] == adb.SUA_BLUE
     assert by_lines[("BIRCH MOA", "-180/500 AGL")] == adb.SUA_MAGENTA
     # Class B first: it wins an overlap.
-    assert labels[0][2] == adb.CLASS_B
+    assert labels[0][1] == adb.CLASS_B
 
 
 def test_the_shelf_label_sits_on_the_shelf(pack):
     _img, _meta, labels = _render(_layer(pack), _xform(range_nm=20.0))
-    (lat, lon), = [(a, b) for a, b, _c, lines in labels
-                   if lines == ("100", "20")]
-    r = math.hypot((lat - LAT) * 60,
-                   (lon - LON) * 60 * math.cos(math.radians(LAT)))
-    assert 3.0 < r < 6.0
+    points, = [pts for pts, _c, lines in labels if lines == ("100", "20")]
+    assert points
+    for lat, lon in points:         # every place offered is on the shelf
+        r = math.hypot((lat - LAT) * 60,
+                       (lon - LON) * 60 * math.cos(math.radians(LAT)))
+        assert 3.0 < r < 6.0
 
 
 def test_no_labels_past_the_label_range(pack):
@@ -471,9 +472,9 @@ def _box_at(img, x, lat, lon):
 def test_labels_are_painted_upright_and_an_overlap_is_dropped(pack):
     lay = _layer(pack)
     x = _xform(range_nm=20.0)
-    labels = [(LAT, LON, adb.CLASS_B, ("100", "SFC")),
-              (LAT, LON + 0.001, adb.CLASS_C, ("40", "SFC")),
-              (LAT + 0.1, LON, adb.CLASS_D, ("-30",))]
+    labels = [(((LAT, LON),), adb.CLASS_B, ("100", "SFC")),
+              (((LAT, LON + 0.001),), adb.CLASS_C, ("40", "SFC")),
+              (((LAT + 0.1, LON),), adb.CLASS_D, ("-30",))]
     img = _painted(lay, x, labels)
     # the B label drew; the C label on top of it did not (no magenta)
     a = img.convertToFormat(QImage.Format.Format_RGBA8888)
@@ -488,6 +489,41 @@ def test_labels_are_painted_upright_and_an_overlap_is_dropped(pack):
     xr = moving_map.MapTransform(LAT, LON, 20.0, 90.0, W, H, 0.5)
     img_r = _painted(lay, xr, labels[:1])
     assert _box_at(img_r, xr, LAT, LON) != QColor(0, 0, 0, 255)
+
+
+def test_a_label_takes_its_next_place_when_the_first_is_off_screen(pack):
+    """Found on the bench glass (AER-7590): on a narrow 10 NM map the LA
+    Class B labels' best places were off screen, and nothing showed."""
+    lay = _layer(pack)
+    x = _xform(range_nm=20.0)
+    off = (LAT + 5.0, LON)                      # far off the top
+    labels = [((off, (LAT, LON)), adb.CLASS_B, ("100", "SFC"))]
+    img = _painted(lay, x, labels)
+    assert _box_at(img, x, LAT, LON) != QColor(0, 0, 0, 255)
+    # A place whose box would hang off the edge is passed over too.
+    c = x.to_screen(LAT, LON)
+    hang_lon = LON - (c.x() - 2.0) / x._px_per_m / (
+        M_PER_DEG_LAT * math.cos(math.radians(LAT)))
+    labels = [(((LAT, hang_lon), (LAT, LON)), adb.CLASS_B, ("100", "SFC"))]
+    img = _painted(lay, x, labels)
+    assert _box_at(img, x, LAT, LON) != QColor(0, 0, 0, 255)
+
+
+def test_a_big_sectors_label_places_are_cut_to_the_window(tmp_path):
+    """A sector far bigger than the window (a MOA, an outer shelf): its
+    places lie inside the window, not at its own widest chord."""
+    p = make_pack(tmp_path / "big.sqlite", [
+        # its south edge 6 NM south of ownship: every line of latitude
+        # across the whole sector is off this 10 NM screen
+        row("BIG", circle(LAT + 1.4, LON, 90, n=180), icao_class="8",
+            name="BIG MOA")])
+    lay = _layer(p)
+    x = _xform(range_nm=10.0)
+    _img, _meta, labels = _render(lay, x)
+    (points, _cat, _lines), = labels
+    on = [pt for pt in points
+          if 0 <= x.to_screen(*pt).x() <= W and 0 <= x.to_screen(*pt).y() <= H]
+    assert on, points
 
 
 # --- no pack: inert (MAP-ASP-001) ------------------------------------------
