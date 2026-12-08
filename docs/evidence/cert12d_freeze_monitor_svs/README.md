@@ -47,7 +47,7 @@ Gap times in the stats files are boot-clock seconds, the same clock as `actions.
 (`/proc/uptime`). A gap is stamped at the kick that ends it.
 
 **The worst normal stall was 1.340 s, the first switch to PFD. That is over the 1 s target and
-1.66 s under the 3 s threshold.** Four screens cross 1 s, each on its first visit only. The A/B run
+1.66 s under the 3 s threshold.** The project owner kept the 3 s threshold on these numbers (2026-12-08); bringing each screen's first build under 1 s is a follow-up. Four screens cross 1 s, each on its first visit only. The A/B run
 puts all four over 1 s after a warm restart too, so cold disk does not cause them. The cost is the
 first build of each screen.
 
