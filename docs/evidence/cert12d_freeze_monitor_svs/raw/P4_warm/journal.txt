@@ -1,0 +1,24 @@
+Dec 07 08:54:30.448664 pyefis python[195015]: INFO:20261207-08:54:30:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:54:30.466771 pyefis python[195015]: INFO:20261207-08:54:30:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:54:30.686526 pyefis python[195015]: INFO:20261207-08:54:30:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:54:30.726258 pyefis python[195015]: INFO:20261207-08:54:30:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601
+Dec 07 08:55:01.849151 pyefis python[195064]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+Dec 07 08:55:01.849511 pyefis python[195015]: WARNING:20261207-08:55:01:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+Dec 07 08:55:06.754141 pyefis python[195015]: INFO:20261207-08:55:06:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:55:06.763046 pyefis python[195015]: INFO:20261207-08:55:06:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:55:06.996216 pyefis python[195015]: INFO:20261207-08:55:06:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:55:07.033927 pyefis python[195015]: INFO:20261207-08:55:07:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601
+Dec 07 08:55:07.868956 pyefis python[195015]: INFO:20261207-08:55:07:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.27 s (longest so far)
+Dec 07 08:55:23.756879 pyefis python[195015]: INFO:20261207-08:55:23:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:55:23.764248 pyefis python[195015]: INFO:20261207-08:55:23:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:55:23.991195 pyefis python[195015]: INFO:20261207-08:55:23:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:55:24.028413 pyefis python[195015]: INFO:20261207-08:55:24:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601
+Dec 07 08:55:39.552331 pyefis python[195015]: INFO:20261207-08:55:39:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:55:39.559715 pyefis python[195015]: INFO:20261207-08:55:39:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:55:39.782638 pyefis python[195015]: INFO:20261207-08:55:39:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:55:39.820044 pyefis python[195015]: INFO:20261207-08:55:39:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601
+Dec 07 08:55:40.610406 pyefis python[195015]: INFO:20261207-08:55:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.29 s (longest so far)
+Dec 07 08:55:56.528643 pyefis python[195015]: INFO:20261207-08:55:56:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:55:56.536310 pyefis python[195015]: INFO:20261207-08:55:56:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:55:56.756615 pyefis python[195015]: INFO:20261207-08:55:56:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:55:56.796057 pyefis python[195015]: INFO:20261207-08:55:56:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601

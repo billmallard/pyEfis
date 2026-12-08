@@ -1,0 +1,7 @@
+no stats file at armed
+W_PFD t=1796655316.662 pid=195015 stat=Ssl restarts=0 gw=@rROLL;-14.8661;00000
+W_PFD_AI_ONLY t=1796655333.666 pid=195015 stat=Ssl restarts=0 gw=@rROLL;13.6211;00000
+W_RADIO t=1796655349.515 pid=195015 stat=Ssl restarts=0 gw=@rROLL;7.6949;00000
+W_EMS t=1796655366.464 pid=195015 stat=Rsl restarts=0 gw=@rROLL;-12.8495;00000
+pid=195015 restarts=0
+{"boot_id": "0a5a6922-0fb9-4360-834b-576e73ba323a", "kills": [], "latched": false}

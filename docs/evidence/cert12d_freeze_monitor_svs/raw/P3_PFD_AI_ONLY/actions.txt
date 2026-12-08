@@ -1,0 +1,3 @@
+302251.47 show PFD_AI_ONLY
+302266.78 approach start
+302627.27 end

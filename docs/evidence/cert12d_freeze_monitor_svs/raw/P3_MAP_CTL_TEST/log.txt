@@ -1,0 +1,8 @@
+A_MAP_CTL_TEST t=1796654485.019 pid=188555 stat=Ssl restarts=0 gw=@rROLL;-11.1189;00000
+A_60s t=1796654554.294 pid=188555 stat=Ssl restarts=0 gw=@rROLL;-2.9894;00000
+A_180s t=1796654674.701 pid=188555 stat=Rsl restarts=0 gw=@rROLL;-1.073;00000
+A_230s t=1796654724.966 pid=188555 stat=Ssl restarts=0 gw=@rROLL;1.9752;00000
+A_260s t=1796654754.073 pid=188555 stat=Rsl restarts=0 gw=@rROLL;2.9562;00000
+A_300s t=1796654794.256 pid=188555 stat=Rsl restarts=0 gw=@rROLL;0.3346;00000
+A_340s t=1796654834.421 pid=188555 stat=Ssl restarts=0 gw=@rROLL;-2.9994;00000
+pid=188555 restarts=0
