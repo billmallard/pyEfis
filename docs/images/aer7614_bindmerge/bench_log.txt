@@ -1,0 +1,51 @@
+Beelink bench, 2026-12-08, AVIONICS (AER-7614). Live databindings/default.yaml
+edited by setup.sh to drop the ten MAPCTL2 entries (TSBTN{id}53..62); the
+Tessera MAP page made the panel's first page (temporary, restored after).
+
+--- Phase A: pyEfis dev 68a728fa (control)
+bindings keys left: 45; MAPCTL2 lines: 0
+pyefis restarted at 2026-12-08 21:59:57
+Dec 08 22:00:00 xinit[3732869]: INFO:20261208-22:00:00:pyefis.hmi - Initializing Actions
+tessera status: "Page": "MAP", "Presses": 0
+MAPAIRPORTS before: @rMAPAIRPORTS;True;00000
+ 2.946 AD_PRESS 7
+ 2.948 netfix TSBTN153;True;00000
+ 2.948 netfix TSBTN153;False;00000
+MAPAIRPORTS after: @rMAPAIRPORTS;True;00000
+
+--- Phase B: pyEfis aer-7614/bindmerge1 8a2a9d9b (staged with bench-deploy.sh --ref)
+pyefis up since Tue 2026-12-08 22:00:58 UTC
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi - Initializing Actions
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi.data - Data binding on TSBTN153 added from the stock bindings: the databindings file has no entry on the key
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi.data - Data binding on TSBTN154 added from the stock bindings: the databindings file has no entry on the key
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi.data - Data binding on TSBTN155 added from the stock bindings: the databindings file has no entry on the key
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi.data - Data binding on TSBTN156 added from the stock bindings: the databindings file has no entry on the key
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi.data - Data binding on TSBTN157 added from the stock bindings: the databindings file has no entry on the key
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi.data - Data binding on TSBTN158 added from the stock bindings: the databindings file has no entry on the key
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi.data - Data binding on TSBTN159 added from the stock bindings: the databindings file has no entry on the key
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi.data - Data binding on TSBTN160 added from the stock bindings: the databindings file has no entry on the key
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi.data - Data binding on TSBTN161 added from the stock bindings: the databindings file has no entry on the key
+Dec 08 22:01:00 xinit[3735813]: INFO:20261208-22:01:00:pyefis.hmi.data - Data binding on TSBTN162 added from the stock bindings: the databindings file has no entry on the key
+tessera status: "Page": "MAP", "Presses": 1
+MAPAIRPORTS before: @rMAPAIRPORTS;True;00000
+ 1.923 AD_PRESS 7
+ 1.925 netfix TSBTN153;True;00000
+ 1.925 netfix TSBTN153;False;00000
+ 1.927 netfix MAPAIRPORTS;False;00000
+MAPAIRPORTS after: @rMAPAIRPORTS;False;00000
+
+--- Second press (puts the layer back)
+MAPAIRPORTS before: @rMAPAIRPORTS;False;00000
+ 1.933 AD_PRESS 7
+ 1.937 netfix MAPAIRPORTS;True;00000
+MAPAIRPORTS after: @rMAPAIRPORTS;True;00000
+
+--- Pixel diffs (PIL ImageChops.difference bbox, 1920x1080)
+dev before vs after, x11grab:     none (identical)
+dev before vs after, SIGUSR1:     none (identical)
+branch before vs after, x11grab:  (1265, 721, 1541, 1042)  -- KSBA symbol and ARPT chip
+branch before vs after, SIGUSR1:  (1265, 721, 1541, 1042)
+branch before vs second-press after, x11grab: none (layer back)
+
+--- Restore: restore.sh put both config files back byte for byte (cmp), then
+bench-deploy.sh --restore returned pyEfis to dev 68a728fa.
