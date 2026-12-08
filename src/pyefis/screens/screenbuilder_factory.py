@@ -1606,6 +1606,31 @@ _register(InstrumentSpec(
              help="NASR airports.sqlite (the SVS nasr_db_path; on the "
                   "Pi /data/makerplane-data/navdata/current/"
                   "airports.sqlite)"),
+        Prop("layer_airspace", "boolean", default=True,
+             label="Layer: airspace",
+             help="Class B, C and D and special-use outlines from the "
+                  "airspace pack, in the sectional's styles (B solid blue, "
+                  "C solid magenta, D dashed blue, special use a hatched "
+                  "border), with floor/ceiling labels close in. The layer "
+                  "panel toggles it through layer_keys (MAPAIRSPACE); "
+                  "declutter level 4 hides it"),
+        Prop("airspace_max_nm", "number", default=160.0, minimum=0,
+             maximum=320, step=5, label="Airspace: max range (NM)",
+             help="no airspace drawn above this range"),
+        Prop("airspace_d_max_nm", "number", default=80.0, minimum=0,
+             maximum=320, step=5, label="Airspace: Class D range (NM)",
+             help="Class D drawn at/below this range; B, C and special use "
+                  "out to the max range"),
+        Prop("airspace_label_max_nm", "number", default=40.0, minimum=0,
+             maximum=320, step=5, label="Airspace: label range (NM)",
+             help="floor/ceiling labels shown at/below this range; outlines "
+                  "alone above it"),
+        Prop("airspace_db_path", "string", default="",
+             label="Airspace db path",
+             help="the airspace pack (makerplane-data airspace-conus, FAA "
+                  "CIFP; on the Pi /data/makerplane-data/airspace/current/"
+                  "airspace.sqlite once the updater installs the kind). "
+                  "Empty or unreadable: the layer draws nothing"),
         Prop("layer_navaids", "boolean", default=True,
              label="Layer: navaids",
              help="VOR/NDB symbols with ident and frequency"),

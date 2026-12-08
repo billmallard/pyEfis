@@ -73,6 +73,11 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `airports_far_min_rwy_ft` | Airports: far runway length (ft) | `5000` | 0 to 15000, step 100 | shortest hard runway an airport needs to draw past the max range |
 | `airports_ident_max_nm` | Airports: ident range (NM) | `40` | 0 to 320, step 5 | airport ident labels shown at/below this range; symbols alone above it |
 | `nasr_db_path` | Airport db path | empty |  | NASR airports.sqlite (the SVS nasr_db_path; on the Pi /data/makerplane-data/navdata/current/airports.sqlite) |
+| `layer_airspace` | Layer: airspace | on | on / off | Class B, C and D and special-use outlines from the airspace pack, in the sectional's styles (B solid blue, C solid magenta, D dashed blue, special use a hatched border), with floor/ceiling labels close in. The layer panel toggles it through layer_keys (MAPAIRSPACE); declutter level 4 hides it |
+| `airspace_max_nm` | Airspace: max range (NM) | `160` | 0 to 320, step 5 | no airspace drawn above this range |
+| `airspace_d_max_nm` | Airspace: Class D range (NM) | `80` | 0 to 320, step 5 | Class D drawn at/below this range; B, C and special use out to the max range |
+| `airspace_label_max_nm` | Airspace: label range (NM) | `40` | 0 to 320, step 5 | floor/ceiling labels shown at/below this range; outlines alone above it |
+| `airspace_db_path` | Airspace db path | empty |  | the airspace pack (makerplane-data airspace-conus, FAA CIFP; on the Pi /data/makerplane-data/airspace/current/airspace.sqlite once the updater installs the kind). Empty or unreadable: the layer draws nothing |
 | `layer_navaids` | Layer: navaids | on | on / off | VOR/NDB symbols with ident and frequency |
 | `navaids_max_nm` | Navaids: max range (NM) | `160` | 0 to 320, step 5 | navaid symbols hidden above this range |
 | `navaids_freq_max_nm` | Navaids: frequency range (NM) | `40` | 0 to 320, step 5 | navaid frequencies shown beside the ident at/below this range; ident alone above it |

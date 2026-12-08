@@ -34,17 +34,18 @@ from tests.instruments.test_map_declutter import (
 W, H = 320, 240
 
 #: The panel's toggles, in order, and the key each binds (fix-gateway DCLTR8).
-#: Traffic joined them with MAPCTL3 (MAP-DCL-001 as rewritten), last.
-TOGGLES = ["airports", "fixes", "navaids", "airways", "roads", "rivers",
-           "traffic"]
+#: Traffic joined them with MAPCTL3 (MAP-DCL-001 as rewritten), last;
+#: airspace with AIRSP4, second (MAPAIRSPACE).
+TOGGLES = ["airports", "airspace", "fixes", "navaids", "airways", "roads",
+           "rivers", "traffic"]
 KEYS = {lid: "MAP" + lid.upper() for lid in TOGGLES}
 #: Each key's database initial: the layer's default_on (DCLTR8).
-INITIAL = {"airports": True, "fixes": False, "navaids": True,
+INITIAL = {"airports": True, "airspace": True, "fixes": False, "navaids": True,
            "airways": False, "roads": True, "rivers": True, "traffic": True}
 
 
 def _define_keys(fix, **values):
-    """The seven layer keys at their gateway initial, or at *values*."""
+    """The eight layer keys at their gateway initial, or at *values*."""
     for lid, key in KEYS.items():
         fix.db.define_item(key, key, "bool", 0, 1, "", 50000, "")
         fix.db.set_value(key, values.get(lid, INITIAL[lid]))
@@ -83,7 +84,7 @@ def bound_map(fix, qtbot):
 
 # --- what the panel offers ------------------------------------------------
 
-def test_panel_offers_the_seven_layers_and_no_route_or_terrain(fix, qtbot):
+def test_panel_offers_the_eight_layers_and_no_route_or_terrain(fix, qtbot):
     """MAP-DCL-001 (MAPCTL3): the route and terrain get no toggle; traffic
     does, and stays essential, so declutter still never hides it; the radar
     keeps its own control."""
@@ -118,7 +119,7 @@ def test_a_tap_toggles_the_layer_and_publishes_it(bound_map):
     # The other layers did not move.
     assert {la.id: la.enabled for la in m._layers
             if la.id in TOGGLES and la.id != "roads"} == {
-        "airports": True, "fixes": True, "navaids": True,
+        "airports": True, "airspace": True, "fixes": True, "navaids": True,
         "airways": True, "rivers": True, "traffic": True}
 
 

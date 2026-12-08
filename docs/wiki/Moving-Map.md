@@ -20,9 +20,10 @@ right-hand tab column. The instrument type is `moving_map`.
 | **Navaids** | A VOR is a hexagon with a centre dot, an NDB a stippled disc. The label is the ident, with the frequency at 40 nm and below. |
 | **Waypoints** | Open triangles with idents, at 20 nm and below, when the layer is on. |
 | **Airways** | Blue lines, with each airway's ident at 80 nm and below, when the layer is on. |
+| **Airspace** | As on the sectional: Class B solid blue, Class C solid magenta, Class D dashed blue, special-use areas with a hatched border inside the line (blue for prohibited, restricted and warning areas, magenta for MOAs and the rest). At 40 nm and below each sector is labelled: Class B and C the ceiling over the floor in hundreds of feet, Class D the ceiling in a dashed box, special use its name over ceiling/floor. Class D shows at 80 nm and below, the rest at 160 nm and below. Needs the airspace pack (`airspace_db_path`). |
 
-Towered and untowered airports look the same today; there is no airspace or
-obstacle layer on the map.
+Towered and untowered airports look the same today; there is no obstacle
+layer on the map, and the airspace layer has no NOTAM or TFR airspace.
 
 ### The flight plan
 
@@ -203,8 +204,8 @@ panel under the TRK box, clear of the deviation scale.
   follows a key only if it is bound (`layer_keys: MAP`, `map_style_key`,
   `nexrad_key`, `flight_category_key`); the stock map screens bind all four.
 - **Layer panel:** with `layer_panel` on, a **LAYERS** key at the bottom left
-  opens one-tap toggles for airports, waypoints, navaids, airways, roads,
-  rivers and traffic. A filled key is on, an outline is off, and a dimmed key
+  opens one-tap toggles for airports, airspace, waypoints, navaids, airways,
+  roads, rivers and traffic. A filled key is on, an outline is off, and a dimmed key
   tagged `DCLTR` is on but hidden by the declutter level. With
   `layer_keys: MAP` the panel writes the same keys as the map buttons. The
   route and terrain have no toggle; traffic off shows `TFC OFF`.
