@@ -1,3 +1,4 @@
+import logging
 import os
 import importlib
 import importlib.resources
@@ -387,6 +388,28 @@ def test_main_without_config_file_creates_user_config_and_uses_basic_logging(
     main_module.instrument_table.external_module.assert_not_called()
 
 
+def test_main_logs_what_the_config_seed_added(monkeypatch, tmp_path, patched_runtime, caplog):
+    # AER-7606: the seed runs before logging is set up, and under the bench's
+    # xinit its print reaches no log, so main logs the notes afterwards.
+    config_dir = tmp_path / "makerplane" / "pyefis" / "config"
+    config_dir.mkdir(parents=True)
+    (config_dir / "default.yaml").write_text("main: {}\n")
+    (config_dir / "preferences.yaml").write_text("{}\n")
+    monkeypatch.setattr(main_module, "user_home", str(tmp_path))
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis"])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    note = "Added stock bindings to x/databindings/default.yaml: TSBTN{id}53"
+    main_module.create_config_dir.side_effect = \
+        lambda _: main_module._seed_note(note)
+
+    with caplog.at_level(logging.WARNING), pytest.raises(SystemExit):
+        main_module.main()
+
+    assert [r.getMessage() for r in caplog.records
+            if r.levelno == logging.WARNING and "stock bindings" in r.getMessage()] == [note]
+    assert main_module.seed_notes == []
+
+
 def test_main_merges_custom_preferences_and_configures_logging_dict(
     monkeypatch, config_files, patched_runtime
 ):
@@ -612,6 +635,125 @@ def test_create_config_dir_copies_new_changed_and_user_modified_files(
     assert existing_same.read_text() == "same"
     assert (tmp_path / "out" / "config" / "custom.yaml.dist").read_text() == "custom source"
     assert (tmp_path / "out" / "config" / "nested" / "child.yaml").read_text() == "new"
+
+
+STOCK_BINDINGS = os.path.join(
+    os.path.dirname(main_module.__file__), "config", "databindings", "default.yaml")
+MAPCTL2_KEYS = ["TSBTN{id}%d" % n for n in range(53, 63)]
+
+
+def drop_bindings(text, keys):
+    """The stock bindings text without the entries on *keys*, as an install
+    edited before those entries shipped would have it."""
+    out, skip = [], False
+    for line in text.splitlines(keepends=True):
+        if line.startswith("  - key: "):
+            skip = line.split()[2] in keys
+        elif not line.startswith("    "):
+            skip = False
+        if not skip:
+            out.append(line)
+    return "".join(out)
+
+
+def run_bindings_seed(monkeypatch, tmp_path, active_text):
+    """Seed an install whose databindings/default.yaml is an edited
+    *active_text*, then run create_config_dir over the real stock file."""
+    active = tmp_path / "out" / "config" / "databindings" / "default.yaml"
+    active.parent.mkdir(parents=True)
+    active.write_text(active_text)
+    bindings = FakeResource(
+        "databindings", children=[FakeResource("default.yaml", STOCK_BINDINGS)])
+    root = FakeResource("config", children=[bindings])
+
+    def files(package):
+        return {"pyefis.config": root,
+                "pyefis.config.databindings": bindings}[package]
+
+    monkeypatch.setattr(importlib.resources, "files", files)
+    main_module.create_config_dir(str(tmp_path / "out"))
+    return active
+
+
+def test_edited_bindings_file_gets_new_stock_bindings(monkeypatch, tmp_path, capsys):
+    # AER-7606: the Beelink's file was edited before MAPCTL2 shipped, so it
+    # never got TSBTN{id}53-62 and every map page key did nothing.
+    with open(STOCK_BINDINGS) as f:
+        stock_text = f.read()
+    edited = drop_bindings(stock_text, MAPCTL2_KEYS)
+    assert "TSBTN{id}53" not in edited
+    # The user's own edits: a stock binding changed, and a binding of their own.
+    edited = edited.replace('args: "BARO, -0.01"', 'args: "BARO, -0.02"')
+    edited = edited.replace(
+        "items:\n",
+        "items:\n  - key: OILP1\n    condition: < 25\n    action: Show Screen\n"
+        "    args: EMS\n", 1)
+    before = yaml.safe_load(edited)["items"]
+
+    active = run_bindings_seed(monkeypatch, tmp_path, edited)
+
+    merged = yaml.safe_load(active.read_text())["items"]
+    stock = yaml.safe_load(stock_text)["items"]
+    assert merged[:len(before)] == before
+    assert [b["key"] for b in merged[len(before):]] == MAPCTL2_KEYS
+    assert merged[len(before):] == [b for b in stock if b["key"] in MAPCTL2_KEYS]
+    assert {"key": "TSBTN{id}53", "condition": True, "action": "toggle bit",
+            "args": "MAPAIRPORTS"} in merged
+    assert merged[1]["args"] == "BARO, -0.02"
+    # The stock comment naming each button file comes along.
+    assert "  - key: TSBTN{id}53    # buttons/map-airports.yaml\n" in active.read_text()
+    # ...but not the stock file's closing comment block after the last entry.
+    assert active.read_text().count("# Currently the hmi action class:") == 1
+    assert (active.parent / "default.yaml.dist").read_text() == stock_text
+    assert "TSBTN{id}53" in capsys.readouterr().out
+
+    # A second start finds nothing missing and leaves the file alone.
+    text = active.read_text()
+    main_module.create_config_dir(str(tmp_path / "out"))
+    assert active.read_text() == text
+
+
+def test_user_binding_on_stock_key_is_kept_not_duplicated(monkeypatch, tmp_path):
+    with open(STOCK_BINDINGS) as f:
+        stock_text = f.read()
+    edited = drop_bindings(stock_text, MAPCTL2_KEYS[1:]).replace(
+        "args: MAPAIRPORTS", "args: MAPROADS")
+
+    active = run_bindings_seed(monkeypatch, tmp_path, edited)
+
+    merged = yaml.safe_load(active.read_text())["items"]
+    on53 = [b for b in merged if b["key"] == "TSBTN{id}53"]
+    assert on53 == [{"key": "TSBTN{id}53", "condition": True,
+                     "action": "toggle bit", "args": "MAPROADS"}]
+    assert [b["key"] for b in merged[-9:]] == MAPCTL2_KEYS[1:]
+
+
+def test_bindings_at_column_zero_get_stock_entries_at_column_zero(monkeypatch, tmp_path):
+    edited = ("items:\n- key: TSBTN{id}1\n  condition: True\n"
+              "  action: change value\n  args: \"BARO, -0.05\"\n")
+
+    active = run_bindings_seed(monkeypatch, tmp_path, edited)
+
+    merged = yaml.safe_load(active.read_text())["items"]
+    assert merged[0]["args"] == "BARO, -0.05"
+    assert "TSBTN{id}53" in [b["key"] for b in merged]
+    assert "\n- key: TSBTN{id}53" in active.read_text()
+
+
+@pytest.mark.parametrize("edited", [
+    # items is not the last top-level key: appending would land elsewhere.
+    "items:\n  - key: TSBTN{id}1\n    condition: True\n    action: exit\n"
+    "other:\n  a: 1\n",
+    # a flow-style list cannot take an appended block entry.
+    "items: [{key: TSBTN{id}1, condition: True, action: exit}]\n",
+    "items: [\n",
+])
+def test_bindings_file_that_cannot_take_an_append_is_left_alone(
+        monkeypatch, tmp_path, capsys, edited):
+    active = run_bindings_seed(monkeypatch, tmp_path, edited)
+
+    assert active.read_text() == edited
+    assert "Bindings not merged" in capsys.readouterr().out
 
 
 def import_main_with_path_state(monkeypatch, path, env=None, isdir=None):
