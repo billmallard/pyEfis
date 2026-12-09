@@ -274,3 +274,89 @@ def test_the_radio_screen_carries_the_adf_head():
     insts = yaml.safe_load(_RADIO.read_text())["RADIO"]["instruments"]
     adf = [i for i in insts if i.get("type") == "include,includes/radio/adf1.yaml"]
     assert len(adf) == 1 and not adf[0].get("disabled")
+
+
+# --- preferences (billmallard/pyEfis#766) -------------------------------------
+#
+# The frequency box once named the COM active-frequency preference (TEXT1),
+# so the stock radio_confirm style made ADF entry wait for a confirming push
+# and the 8khz style turned it into an 8.33 kHz COM channel entry. These
+# resolve the include through the shipped preferences.yaml, as the screen
+# builder does, under every combination of the radio styles.
+
+from pyefis.screens import screenbuilder_preferences
+
+_PREFERENCES = _CONFIG / "preferences.yaml"
+_RADIO_STYLES = ("8khz", "radio_confirm")
+
+
+def _resolved(inst_type, **style):
+    prefs = yaml.safe_load(_PREFERENCES.read_text())
+    prefs["style"].update(style)
+    entry = yaml.safe_load(yaml.safe_dump(_include_entry(inst_type)))
+    screenbuilder_preferences.apply_preferences(entry, prefs)
+    return entry["options"]
+
+
+def test_the_frequency_box_does_not_share_a_com_preference():
+    pref = _include_entry("numeric_display").get("preferences")
+    gauges = yaml.safe_load(_PREFERENCES.read_text())["gauges"]
+    assert pref not in ("TEXT1", "TEXT5")
+    assert pref is None or pref in gauges
+
+
+@pytest.mark.parametrize("eight", [False, True])
+@pytest.mark.parametrize("confirm", [False, True])
+def test_adf1freq_keeps_half_khz_steps_under_every_radio_style(eight, confirm):
+    opts = _resolved("numeric_display", **{"8khz": eight,
+                                           "radio_confirm": confirm})
+    assert opts["dbkey"] == "ADF1FREQ"
+    assert opts["encoder_multiplier"] == pytest.approx(0.5)
+    assert opts["encoder_num_enforce_multiplier"] is True
+    assert opts["encoder_num_mask"] == "0000.0"
+    assert not opts.get("encoder_num_require_confirm", False)
+    assert not opts.get("encoder_num_8khz_channels", False)
+    assert "encoder_radio_spacing" not in opts
+
+
+def test_the_ghost_mask_fits_the_adf_readout():
+    opts = _resolved("numeric_display", ghost=True)
+    assert len(opts["font_ghost_mask"]) == len(opts["font_mask"]) == 6
+    assert opts["font_ghost_mask"].index(".") == opts["font_mask"].index(".")
+
+
+def test_the_com_active_preference_still_carries_the_radio_styles():
+    """The split is ADF-only: a COM box naming TEXT1 keeps both styles."""
+    prefs = yaml.safe_load(_PREFERENCES.read_text())
+    prefs["style"].update({"8khz": True, "radio_confirm": True})
+    entry = {"type": "numeric_display", "preferences": "TEXT1",
+             "options": {"encoder_multiplier": 0.025}}
+    screenbuilder_preferences.apply_preferences(entry, prefs)
+    assert entry["options"]["encoder_num_require_confirm"] is True
+    assert entry["options"]["encoder_num_8khz_channels"] is True
+    assert entry["options"]["encoder_multiplier"] == pytest.approx(0.008333333333)
+
+
+def test_the_built_widget_tunes_half_khz_with_every_radio_style_on(qtbot, adf_bus,
+                                                                    hmi_actions):
+    """Through the real screen path, with the shipped preferences file."""
+    prefs = yaml.safe_load(_PREFERENCES.read_text())
+    prefs["style"].update({"8khz": True, "radio_confirm": True})
+    entry = _include_entry("numeric_display")
+    parent = _Parent({
+        "layout": {"rows": 10, "columns": 10},
+        "instruments": [{"type": "numeric_display", "row": 0, "column": 0,
+                         "span": {"rows": 4, "columns": 4},
+                         "preferences": entry["preferences"],
+                         "options": dict(entry["options"])}],
+        "encoder": None, "encoder_button": None, "encoder_timeout": None,
+    })
+    parent.preferences = prefs
+    screen = Screen(parent)
+    qtbot.addWidget(screen)
+    screen.resize(800, 480)
+    screen.init_screen()
+    w = screen.instruments[0]
+    assert w.encoder_multiplier == pytest.approx(0.5)
+    assert not w.encoder_num_require_confirm
+    assert not w.encoder_num_8khz_channels

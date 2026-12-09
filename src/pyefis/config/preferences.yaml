@@ -658,3 +658,15 @@ gauges:
     styles:
       ghost:
         font_ghost_mask: "~~~~~~~~~~~~" 
+
+  TEXT7:
+    #ADF1 Freq (includes/radio/adf1.yaml). Its own entry, not TEXT1: the
+    #radio_confirm and 8khz styles are VHF COM tuning and must not reach a
+    #kHz ADF entry in 0.5 kHz steps (billmallard/pyEfis#766). The looks
+    #follow the COM displays.
+    styles:
+      ghost:
+        font_ghost_mask: "~~~~.~"
+      dseg:
+        encoder_num_mask_blank_character: "!"
+        font_family: "DSEG14 Classic"
