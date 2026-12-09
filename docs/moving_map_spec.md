@@ -641,7 +641,7 @@ MAP-DCL-002 is also verified through the panel by
 
 One stock button file per map toggle, so a control head reaches every
 toggle the glass has. A head pulses the button's `TSBTN{id}NN` slot; the
-stock data binding on that slot (`databindings/default.yaml`) runs the
+stock data binding on that slot (`databindings/stock.yaml`) runs the
 button's command on any screen, so pyEfis stays the one writer of the map
 keys. Each button writes only its key, never a layer, and shows the key's
 state (green on, grey off; STYLE shows STD or NAV). A map follows a key
