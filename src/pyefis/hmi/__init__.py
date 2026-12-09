@@ -31,9 +31,6 @@ def initialize(config):
     log.info("Initializing Actions")
     actions = actionclass.ActionClass()
 
-    # Always called, so a restart without bindings clears the last set.  The
-    # stock bindings fill keys an edited bindings file lacks (BINDMERGE1).
-    bindings = config.get("databindings")
-    data.initialize(bindings,
-                    (config.get("main") or {}).get("nodeID", 1),
-                    stock=data.stock_bindings() if bindings is not None else None)
+    # Always called, so a restart without bindings clears the last set
+    data.initialize(config.get("databindings"),
+                    (config.get("main") or {}).get("nodeID", 1))

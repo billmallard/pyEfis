@@ -34,11 +34,7 @@ def test_initialize_with_databindings(log_mock):
             # Check that ActionClass was instantiated
             mock_action_class.assert_called_once()
             # Check that data.initialize was called with correct config
-            mock_data_initialize.assert_called_once()
-            args, kwargs = mock_data_initialize.call_args
-            assert args == (config["databindings"], 1)
-            # The packaged stock bindings ride along, to fill missing keys
-            assert kwargs["stock"] == data.stock_bindings()
+            mock_data_initialize.assert_called_once_with(config["databindings"], 1)
 
 
 def test_initialize_without_databindings(log_mock):
@@ -57,4 +53,4 @@ def test_initialize_without_databindings(log_mock):
             # Check that ActionClass was instantiated
             mock_action_class.assert_called_once()
             # data.initialize still runs, to clear the last set of bindings
-            mock_data_initialize.assert_called_once_with(None, 1, stock=None)
+            mock_data_initialize.assert_called_once_with(None, 1)

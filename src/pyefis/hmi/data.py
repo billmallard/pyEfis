@@ -161,9 +161,9 @@ class DataBinding(object):
         return(s)
 
 
-#: The action of a builder's entry that removes a stock binding (BINDMERGE1):
-#: ``- key: TSBTN{id}53`` with ``action: none`` binds nothing on the key, and
-#: keeps the stock binding on it from being added back at load.
+#: The action of an entry that removes the bindings an earlier layer has on
+#: its key (BINDMERGE1): ``- key: TSBTN{id}53`` with ``action: none`` in the
+#: builder's databindings/default.yaml removes the stock binding on it.
 NO_ACTION = "none"
 
 
@@ -171,53 +171,46 @@ def _binding_key(x, node_id):
     return str(x['key']).replace('{id}', str(node_id))
 
 
-def stock_bindings():
-    """The bindings the package ships (config/databindings/default.yaml), the
-    file create_config_dir seeds from.  Never raises: an unreadable file is an
-    empty list, so a broken package cannot stop the display."""
-    import importlib.resources as ir
-    import yaml
-    try:
-        text = ir.files('pyefis.config').joinpath(
-            'databindings', 'default.yaml').read_text()
-        return list((yaml.safe_load(text) or {}).get('items') or [])
-    except Exception as e:
-        log.warning("Stock data bindings not read: {}".format(e))
-        return []
+def resolve_layers(config, node_id=1):
+    """The bindings left once each layer has replaced the one before it.
+
+    Each entry's ``layer`` comes from its file's top-level ``layer:`` (cfg
+    tags it); databindings/stock.yaml is ``layer: stock`` and loads first, and
+    entries with no layer form the builder's layer.  A layer's entries on a key
+    replace every entry an earlier layer has on that key; keys are compared
+    after {id} substitution, so on node 1 TSBTN153 replaces TSBTN{id}53.
+    Entries within one layer all stand (a launcher has two on its key).  Logs
+    one INFO line per stock key a later layer overrides or removes."""
+    layers = []
+    for x in config:
+        name = x.get('layer') if isinstance(x, dict) else None
+        if not layers or layers[-1][0] != name:
+            layers.append((name, []))
+        layers[-1][1].append(x)
+    resolved = []
+    for name, entries in layers:
+        keys = {}
+        for x in entries:
+            keys.setdefault(_binding_key(x, node_id), []).append(x)
+        kept = [x for x in resolved if _binding_key(x, node_id) not in keys]
+        for key in sorted({_binding_key(x, node_id) for x in resolved
+                           if x.get('layer') == 'stock'} & set(keys)):
+            if all(str(y.get('action', '')).lower() == NO_ACTION
+                   for y in keys[key]):
+                log.info("Stock data binding on {} removed by action: none "
+                         "in the databindings file".format(key))
+            else:
+                log.info("Stock data binding on {} overridden by the "
+                         "databindings file".format(key))
+        resolved = kept + entries
+    return resolved
 
 
-def merge_stock(config, stock, node_id=1):
-    """config with every stock binding added whose key it lacks (BINDMERGE1).
-
-    create_config_dir never updates a bindings file the builder has edited,
-    so a new stock binding (a new panel key) would never reach that install.
-    Keys are compared after {id} substitution.  Where config has any entry on
-    a key, every stock entry on that key is left out, so the builder's entries
-    win; an entry with action: none removes a stock binding for good.  The
-    builder's file is not changed."""
-    if not stock or not isinstance(config, list):
-        return config
-    have = {_binding_key(x, node_id) for x in config}
-    merged = list(config)
-    added = []
-    for x in stock:
-        key = _binding_key(x, node_id)
-        if key in have:
-            continue
-        merged.append(x)
-        if key not in added:
-            added.append(key)
-    for key in added:
-        log.info("Data binding on {} added from the stock bindings: the "
-                 "databindings file has no entry on the key".format(key))
-    return merged
-
-
-def initialize(config, node_id=1, stock=None):
+def initialize(config, node_id=1):
     del __bindings[:]
     _bound_keys.clear()
     if config is None: return
-    config = merge_stock(config, stock, node_id)
+    config = resolve_layers(config, node_id)
     for x in config:
         if str(x.get('action', '')).lower() == NO_ACTION:
             continue

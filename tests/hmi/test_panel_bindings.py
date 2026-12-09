@@ -20,7 +20,7 @@ from pyefis.hmi import data
 from pyefis.instruments import button
 
 CONFIG = "src/pyefis/config"
-BINDINGS = os.path.join(CONFIG, "databindings/default.yaml")
+BINDINGS = os.path.join(CONFIG, "databindings/stock.yaml")
 
 # The keys fix-gateway's TESS1 spike page pulses (config/tessera/page.yaml,
 # keys 2, 3, 5, 6, 7 and 9), with the key each press must change.  RANGE -
