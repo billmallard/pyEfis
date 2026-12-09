@@ -227,11 +227,15 @@ overrides or removes, such as
 
 **Upgrading an install that had edited `default.yaml`.** Before the split,
 `default.yaml` held the stock bindings themselves. On the first start after
-the upgrade, pyEFIS removes from it each entry that is identical to a stock
-one, keeps your changed and added entries and the comments, saves the old
-file as `default.yaml.bak`, and logs the keys it removed. It does this once;
-`databindings/.stock-layer-migrated` records that it ran, and your file is
-never written again. If your top-level `default.yaml` was edited and has no
+the upgrade, pyEFIS removes from it each key whose entries are a copy of
+stock's entries on that key, from the current release or any earlier one.
+A key where you changed any entry keeps all of its entries (both halves of a
+launcher pair, for example), and so do your own keys and the comments. The
+old file is saved as `default.yaml.bak`, and the log names the keys removed.
+It does this once; `databindings/.stock-layer-migrated` records that it ran,
+and your file is never written again. If the file cannot be migrated (it
+does not parse, or its list is not a plain `items:` list), nothing is
+written, the log says why, and pyEFIS tries again at the next start. If your top-level `default.yaml` was edited and has no
 `- include: DATABINDING_STOCK` line under `databindings:`, pyEFIS loads
 `stock.yaml` first anyway and logs a warning asking you to add the line.
 
