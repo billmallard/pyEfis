@@ -166,6 +166,9 @@ class DataBinding(object):
 #: builder's databindings/default.yaml removes the stock binding on it.
 NO_ACTION = "none"
 
+#: The layer name of databindings/stock.yaml (its top-level ``layer:``).
+STOCK_LAYER = "stock"
+
 
 def _binding_key(x, node_id):
     return str(x['key']).replace('{id}', str(node_id))
@@ -175,7 +178,8 @@ def resolve_layers(config, node_id=1):
     """The bindings left once each layer has replaced the one before it.
 
     Each entry's ``layer`` comes from its file's top-level ``layer:`` (cfg
-    tags it); databindings/stock.yaml is ``layer: stock`` and loads first, and
+    tags it); databindings/stock.yaml is ``layer: stock`` (STOCK_LAYER) and
+    loads first, and
     entries with no layer form the builder's layer.  A layer's entries on a key
     replace every entry an earlier layer has on that key; keys are compared
     after {id} substitution, so on node 1 TSBTN153 replaces TSBTN{id}53.
@@ -194,7 +198,7 @@ def resolve_layers(config, node_id=1):
             keys.setdefault(_binding_key(x, node_id), []).append(x)
         kept = [x for x in resolved if _binding_key(x, node_id) not in keys]
         for key in sorted({_binding_key(x, node_id) for x in resolved
-                           if x.get('layer') == 'stock'} & set(keys)):
+                           if x.get('layer') == STOCK_LAYER} & set(keys)):
             if all(str(y.get('action', '')).lower() == NO_ACTION
                    for y in keys[key]):
                 log.info("Stock data binding on {} removed by action: none "

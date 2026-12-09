@@ -694,6 +694,9 @@ def run_bindings_seed(monkeypatch, tmp_path, active_text=None, stock_text=None):
     return folder
 
 
+from pyefis.hmi.stock_bindings_history import STOCK_KEY_HISTORY
+
+
 def stock_items():
     with open(STOCK_BINDINGS) as f:
         return yaml.safe_load(f)["items"]
@@ -770,7 +773,7 @@ def test_edited_stock_file_is_replaced_and_kept_as_bak(monkeypatch, tmp_path, ca
 
 @pytest.mark.parametrize("edited", [
     # a flow-style list: no entry lines to remove.
-    "items: [{key: TSBTN{id}4, condition: True, action: set value, args: 'TRIMP,0'}]\n",
+    "items: [{key: 'TSBTN{id}4', condition: True, action: set value, args: 'TRIMP,0'}]\n",
     "items: [\n",
 ])
 def test_bindings_file_that_cannot_be_migrated_is_left_alone(
@@ -779,6 +782,50 @@ def test_bindings_file_that_cannot_be_migrated_is_left_alone(
 
     assert (folder / "default.yaml").read_text() == edited
     assert "Bindings not migrated" in capsys.readouterr().out
+    # No marker: the next start tries again, and says so again
+    assert not (folder / main_module.STOCK_LAYER_MARKER).exists()
+    main_module.create_config_dir(str(tmp_path / "out"))
+    assert (folder / "default.yaml").read_text() == edited
+    assert "Bindings not migrated" in capsys.readouterr().out
+
+
+def test_an_edited_half_of_a_launcher_pair_keeps_the_other_half(monkeypatch, tmp_path):
+    # TSBTN{id}44 is two entries: show the screen, then the page.  Layering
+    # replaces a key whole, so the migration must too: removing the unedited
+    # half would leave the key with only the edited one.
+    edited = old_bindings_file().replace("    args: fpl\n", "    args: dto\n", 1)
+    on44 = [b for b in yaml.safe_load(edited)["items"] if b["key"] == "TSBTN{id}44"]
+    assert [b["args"] for b in on44] == ["FLIGHTPLAN", "dto"]
+
+    folder = run_bindings_seed(monkeypatch, tmp_path, edited)
+
+    left = yaml.safe_load((folder / "default.yaml").read_text())["items"]
+    assert [b for b in left if b["key"] == "TSBTN{id}44"] == on44
+    assert [b["key"] for b in left] == ["TSBTN{id}44", "TSBTN{id}44"]
+
+
+def test_a_copy_of_an_older_stock_entry_is_removed(monkeypatch, tmp_path, capsys):
+    # A file edited before AER-6954 holds RANGE -/+ as `change value MAPRANGE`;
+    # stock is `step value` now.  It is a stock copy too, or it would shadow
+    # the stock layer for good.
+    old37 = [v for v in STOCK_KEY_HISTORY["TSBTN{id}37"]
+             if v[0]["action"] == "change value"]
+    assert old37 and "MAPRANGE" in old37[0][0]["args"]
+    current37 = [b for b in stock_items() if b["key"] == "TSBTN{id}37"]
+    assert old37[0] != current37
+    entry = old37[0][0]
+    edited = "items:\n" + "".join(
+        "  - " + "\n    ".join("%s: %s" % (k, yaml.safe_dump(v, default_flow_style=True).strip().rstrip(".").strip())
+                              for k, v in e.items()) + "\n"
+        for e in old37[0])
+    edited += "  - key: OILP1\n    action: Show Screen\n    args: EMS\n"
+    assert yaml.safe_load(edited)["items"][0] == entry
+
+    folder = run_bindings_seed(monkeypatch, tmp_path, edited)
+
+    assert yaml.safe_load((folder / "default.yaml").read_text())["items"] == [
+        {"key": "OILP1", "action": "Show Screen", "args": "EMS"}]
+    assert "TSBTN{id}37" in capsys.readouterr().out
 
 
 def test_config_without_the_stock_include_still_loads_the_stock_layer(tmp_path):
