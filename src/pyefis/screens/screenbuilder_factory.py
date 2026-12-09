@@ -1683,10 +1683,12 @@ _register(InstrumentSpec(
                   "declutter never hides it"),
         Prop("layer_nexrad", "boolean", default=False,
              label="Layer: radar",
-             help="FIS-B NEXRAD radar from the gateway's @xnexrad request "
-                  "(needs a stratux plugin with fisb: true): green, yellow, "
-                  "red, magenta from 20 dBZ, a legend with the oldest "
-                  "block's time; whether the map starts with it on",
+             help="NEXRAD radar from the gateway's @xnexrad request "
+                  "(needs a weather source on the gateway: FIS-B from a "
+                  "stratux plugin with fisb: true, or the internet from its "
+                  "wx_online plugin): green, yellow, red, magenta from "
+                  "20 dBZ, a legend with the oldest block's time; whether "
+                  "the map starts with it on",
              bindable=Binding("bool", key_option="nexrad_key")),
         Prop("nexrad_key", "fixkey", default="",
              label="Radar control key",
@@ -1707,9 +1709,11 @@ _register(InstrumentSpec(
         Prop("layer_flight_category", "boolean", default=False,
              label="Layer: flight category",
              help="METAR flight category from the gateway's @xstations "
-                  "request (needs a stratux plugin with fisb: true): a dot "
-                  "on each airport drawn, VFR green, MVFR blue, IFR red, "
-                  "LIFR magenta, with a legend; no current METAR, no dot",
+                  "request (needs a weather source on the gateway: FIS-B "
+                  "from a stratux plugin with fisb: true, or the internet "
+                  "from its wx_online plugin): a dot on each airport drawn, "
+                  "VFR green, MVFR blue, IFR red, LIFR magenta, with a "
+                  "legend; no current METAR, no dot",
              bindable=Binding("bool", key_option="flight_category_key")),
         Prop("flight_category_key", "fixkey", default="",
              label="Flight category control key",
