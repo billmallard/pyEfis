@@ -5,7 +5,7 @@
 # (the live glass).
 import os, select, shutil, socket, subprocess, sys, time
 LABEL = sys.argv[1]
-OUT = os.path.expanduser("~/bench-scratch/aer7614")
+OUT = os.path.expanduser("~/bench-scratch/aer7614b")
 env = dict(os.environ, DISPLAY=":0")
 geom = subprocess.check_output(["xdotool", "getdisplaygeometry"], env=env).decode().split()
 pid = subprocess.check_output(["systemctl", "--user", "show", "-p", "MainPID", "--value",
@@ -63,15 +63,15 @@ def drain(seconds):
 print("pyefis pids:", kids, "unit MainPID", pid)
 st = ask("@xstatus", "@xstatus"); i = st.find("tessera")
 print("tessera status:", st[i:i + 500] if i >= 0 else "(none)")
-print("MAPAIRPORTS before:", ask("@rMAPAIRPORTS", "@rMAPAIRPORTS"))
-ask("@sMAPAIRPORTS", "@sMAPAIRPORTS"); ask("@sTSBTN153", "@sTSBTN153")
+print("before:", ask("@rMAPAIRPORTS", "@rMAPAIRPORTS"), ask("@rMAPFIXES", "@rMAPFIXES"))
+ask("@sMAPAIRPORTS", "@sMAPAIRPORTS"); ask("@sMAPFIXES", "@sMAPFIXES"); ask("@sTSBTN153", "@sTSBTN153")
 x11(LABEL + "-before"); usr1(LABEL + "-before"); x11(LABEL + "-before-post-grab")
 drain(1.0)
 port = os.open("/dev/tessera", os.O_WRONLY | os.O_NOCTTY)
 print(stamp(), "AD_PRESS 7", flush=True)
 os.write(port, b"AD_PRESS 7\n"); os.close(port)
 drain(3.0)
-print("MAPAIRPORTS after:", ask("@rMAPAIRPORTS", "@rMAPAIRPORTS"))
+print("after:", ask("@rMAPAIRPORTS", "@rMAPAIRPORTS"), ask("@rMAPFIXES", "@rMAPFIXES"))
 x11(LABEL + "-after"); usr1(LABEL + "-after")
 st = ask("@xstatus", "@xstatus"); i = st.find("tessera")
 print("tessera status after:", st[i:i + 500] if i >= 0 else "(none)")

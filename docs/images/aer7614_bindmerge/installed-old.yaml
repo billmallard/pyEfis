@@ -1,0 +1,270 @@
+# Data bindings allow mapping data changes to actions
+# If you have an idea for some defaults we should include here
+# pull requests on github are welcome!
+
+items:
+# Panel controls (DSP2).  Each line below is the command of the button file
+# named beside it, on that button's TSBTN key, so a panel key or a GPIO
+# button that writes the key acts on every screen, not only while the button
+# shows.  A button on a bound key leaves the key to its binding (it still
+# answers a touch), so a press acts once either way.  {id} is the display's
+# nodeID, as in the button files.  The repeat timing is the button's: a key
+# held true repeats as the button does while held.  The centre commands set a
+# value, so they fire once and do not repeat.
+  - key: TSBTN{id}1    # buttons/baro-down-invisible.yaml
+    condition: True
+    action: change value
+    args: "BARO, -0.01"
+    repeat_delay: 300
+    repeat_interval: 100
+  - key: TSBTN{id}2    # buttons/baro-up-invisible.yaml
+    condition: True
+    action: change value
+    args: "BARO, 0.01"
+    repeat_delay: 300
+    repeat_interval: 100
+  - key: TSBTN{id}3    # buttons/trim-up-invisible.yaml
+    condition: True
+    action: change value
+    args: "TRIMP,0.1"
+    repeat_delay: 50
+    repeat_interval: 5
+  - key: TSBTN{id}4    # buttons/trim-center-invisible.yaml
+    condition: True
+    action: set value
+    args: "TRIMP,0"
+  - key: TSBTN{id}5    # buttons/trim-down-invisible.yaml
+    condition: True
+    action: change value
+    args: "TRIMP,-0.1"
+    repeat_delay: 50
+    repeat_interval: 5
+  - key: TSBTN{id}6    # buttons/trim-roll-left-invisible.yaml
+    condition: True
+    action: change value
+    args: "TRIMR,-0.1"
+    repeat_delay: 50
+    repeat_interval: 5
+  - key: TSBTN{id}7    # buttons/trim-roll-center-invisible.yaml
+    condition: True
+    action: set value
+    args: "TRIMR,0"
+  - key: TSBTN{id}8    # buttons/trim-roll-right-invisible.yaml
+    condition: True
+    action: change value
+    args: "TRIMR,0.1"
+    repeat_delay: 50
+    repeat_interval: 5
+  - key: TSBTN{id}9    # buttons/trim-yaw-left-invisible.yaml
+    condition: True
+    action: change value
+    args: "TRIMY,-0.1"
+    repeat_delay: 50
+    repeat_interval: 5
+  - key: TSBTN{id}10    # buttons/trim-yaw-center-invisible.yaml
+    condition: True
+    action: set value
+    args: "TRIMY,1"
+  - key: TSBTN{id}11    # buttons/trim-yaw-right-invisible.yaml
+    condition: True
+    action: change value
+    args: "TRIMY,0.1"
+    repeat_delay: 50
+    repeat_interval: 5
+  - key: TSBTN{id}27    # buttons/dimmer-up-invisible.yaml
+    condition: True
+    action: change value
+    args: "DIM,1"
+    repeat_delay: 100
+    repeat_interval: 50
+  - key: TSBTN{id}28    # buttons/dimmer-down-invisible.yaml
+    condition: True
+    action: change value
+    args: "DIM,-1"
+    repeat_delay: 100
+    repeat_interval: 50
+  - key: TSBTN{id}29    # buttons/heading-bug-down.yaml
+    condition: True
+    action: change value wrap
+    args: "HEADBUG, -1, 360"
+    repeat_delay: 300
+    repeat_interval: 60
+  - key: TSBTN{id}30    # buttons/heading-bug-sync.yaml
+    condition: True
+    action: sync value
+    args: "HEADBUG, HEAD"
+  - key: TSBTN{id}31    # buttons/heading-bug-up.yaml
+    condition: True
+    action: change value wrap
+    args: "HEADBUG, 1, 360"
+    repeat_delay: 300
+    repeat_interval: 60
+  - key: TSBTN{id}32    # buttons/heading-bug-focus.yaml
+    condition: True
+    action: focus
+    args: HEADBUG
+  - key: TSBTN{id}33    # buttons/cdi-source.yaml
+    condition: True
+    action: change value wrap
+    args: "NAVSRC, 1"
+  - key: TSBTN{id}36    # buttons/baro-focus.yaml
+    condition: True
+    action: focus
+    args: BARO
+  - key: TSBTN{id}37    # buttons/map-range-down.yaml
+    condition: True
+    action: step value
+    args: "MAPRANGE, -1"
+  - key: TSBTN{id}38    # buttons/map-range-up.yaml
+    condition: True
+    action: step value
+    args: "MAPRANGE, 1"
+  - key: TSBTN{id}39    # buttons/map-range-focus.yaml
+    condition: True
+    action: focus
+    args: MAPRANGE
+  # The Tessera autopilot page's target keys (TESS5).  41 to 43 need a
+  # fix-gateway with 43 touchscreen buttons a node; an older one lacks them,
+  # and these three bindings are then skipped.
+  - key: TSBTN{id}41    # buttons/altsel-focus.yaml
+    condition: True
+    action: focus
+    args: ALTSEL
+  - key: TSBTN{id}42    # buttons/vs-target-focus.yaml
+    condition: True
+    action: focus
+    args: VSSEL
+  - key: TSBTN{id}43    # buttons/ias-target-focus.yaml
+    condition: True
+    action: focus
+    args: IASSEL
+  - key: TSBTN{id}40    # buttons/release-focus.yaml
+    condition: True
+    action: release focus
+    args: ""
+  # The Tessera flight plan page's launcher keys (TESS7).  Each shows the
+  # FLIGHTPLAN screen, then opens a page of the flight_plan instrument there,
+  # which takes the knob.  Two bindings on one key run in this order.  44 to
+  # 49 need a fix-gateway with 49 touchscreen buttons a node; an older one
+  # lacks them, and these bindings are then skipped.
+  - key: TSBTN{id}44    # buttons/fpl-launch-fpl.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}44
+    condition: True
+    action: flightplan page
+    args: fpl
+  - key: TSBTN{id}45    # buttons/fpl-launch-dto.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}45
+    condition: True
+    action: flightplan page
+    args: dto
+  - key: TSBTN{id}46    # buttons/fpl-launch-proc.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}46
+    condition: True
+    action: flightplan page
+    args: proc
+  - key: TSBTN{id}47    # buttons/fpl-launch-catalog.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}47
+    condition: True
+    action: flightplan page
+    args: catalog
+  - key: TSBTN{id}48    # buttons/fpl-launch-entry.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}48
+    condition: True
+    action: flightplan page
+    args: entry
+  - key: TSBTN{id}49    # buttons/fpl-launch-menu.yaml
+    condition: True
+    action: show screen
+    args: FLIGHTPLAN
+  - key: TSBTN{id}49
+    condition: True
+    action: flightplan page
+    args: menu
+  # The map's declutter level (DCLTR3, CAP-217).  The Tessera map page's
+  # DECLUTTER key pulses 50.  It needs a fix-gateway with 50 touchscreen
+  # buttons a node and the MAPDCLTR key (DCLTR2); an older one lacks the slot,
+  # and this binding is then skipped.
+  - key: TSBTN{id}50    # buttons/map-declutter.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPDCLTR, 1, 5"
+  # The Tessera COM pages' STANDBY keys pulse 51 and 52 (TESS6): the knob
+  # takes the radio's standby frequency, if a value on the showing screen
+  # edits it.  They need a fix-gateway with 52 touchscreen buttons a node;
+  # an older one lacks the slots, and these bindings are then skipped.
+  - key: TSBTN{id}51    # buttons/com1-standby-focus.yaml
+    condition: True
+    action: focus
+    args: COMSTDFREQ1
+  - key: TSBTN{id}52    # buttons/com2-standby-focus.yaml
+    condition: True
+    action: focus
+    args: COMSTDFREQ2
+
+# These button examples map BTN1 and BTN2 to activating
+# the button of the legacy menu.
+# Since the legacy menu is disabled by default so are 
+# these mappings:
+#  - key: BTN1
+#    condition: True
+#    action: Activate Menu Item
+#    args: 1
+#  - key: BTN2
+#    condition: True
+#    action: Activate Menu Item
+#    args: 2
+
+# This encoder example is also for the legacy menu
+#  - key: ENC1
+#    action: Menu Encoder
+#    args: <VALUE>   # This sends the data value to the action
+
+# This is an example that could still be useful
+# Currently the EMS button is set to turn red under 
+# some conditions, a low oil pressure like this 
+# could be added to that button.
+# The button could also, instead of turning red take you to the 
+# EMS screen like this configuration would do
+# Basically this is just an alternative way to
+# do the same things we can do within buttons
+#  - key: OILP1
+#    condition: < 25
+#    action: Show Screen
+#    args: EMS
+
+# Currently the hmi action class:
+# pyefis/hmi/actionclass.py
+# Supports the following actions that could be used here:
+# "set airspeed mode":self.setAirspeedMode,
+# "set egt mode":self.setEgtMode,
+# "show screen":self.showScreen,
+# "show next screen":self.showNextScreen,
+# "show previous screen":self.showPrevScreen,
+# "set value":functions.setValue,
+# "change value":functions.changeValue,
+# "toggle bit":functions.toggleBool,
+# "activate menu item":self.activateMenuItem,
+# "activate menu":activateMenu,
+# "menu encoder":self.menuEncoder,
+# "set menu focus":self.setMenuFocus,
+# "set instrument units":self.setInstUnits,
+# "focus":self.focusValue,
+# "exit":self.doExit,
+#
+# The button instrument can also call these as actions
+
