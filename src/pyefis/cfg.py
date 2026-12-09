@@ -9,6 +9,7 @@ import os
 #
 # test:
 #  - include: some.yaml <- supported, when inside a list the included yaml needs to return a list inside items {items:[]}
+#    A `layer: NAME` key beside `items:` adds `layer: NAME` to each item (a mapping) that lacks one
 #
 # testing:
 #  include: some.yaml <- supported, the keys inside some.yaml will be nested under testing
@@ -128,6 +129,12 @@ def from_yaml(fname, bpath=None, cfg=None, bc=None, preferences=None):
                                         if isinstance(litems["items"], dict):
                                             new[key].append({ap: litems["items"][ap]})
                                         else:
+                                            # A file's top-level `layer:` tags
+                                            # each of its items, so a later
+                                            # layer can replace an earlier
+                                            # one's (BINDMERGE1).
+                                            if "layer" in litems and isinstance(ap, dict):
+                                                ap.setdefault("layer", litems["layer"])
                                             new[key].append(ap)
                             else:
                                 raise SyntaxError(

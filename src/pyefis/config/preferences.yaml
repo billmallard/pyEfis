@@ -131,7 +131,10 @@ includes:
   MAIN_CONFIG: main/default.yaml
   # The keybinding section of the configuration
   KEYBINDING_CONFIG: keybindings/default.yaml
-  # The databinding section of the configuration
+  # The stock data bindings, replaced at every upgrade (do not edit)
+  DATABINDING_STOCK: databindings/stock.yaml
+  # The databinding section of the configuration: your bindings, loaded
+  # after the stock ones
   DATABINDING_CONFIG: databindings/default.yaml
   # The outputs section of the configuration:
   OUTPUTS_CONFIG: outputs/default.yaml

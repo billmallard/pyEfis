@@ -32,6 +32,8 @@ import hashlib
 
 from pyefis import cfg
 from pyefis import __version__
+from pyefis.hmi.data import STOCK_LAYER
+from pyefis.hmi.stock_bindings_history import STOCK_KEY_HISTORY
 
 if "pyAvTools" not in ''.join(sys.path):
     neighbor_tools = os.path.join('..', 'pyAvTools')
@@ -107,6 +109,19 @@ def create_config_dir(basedir):
                 if not os.path.exists(filepath): 
                     copy_file(each.as_posix(), filepath)
                     continue
+                # The stock bindings layer is replaced at every upgrade, even
+                # when edited: changes belong in the builder's default.yaml
+                # (BINDMERGE1).  An edited copy is kept as .bak.
+                if filename == STOCK_BINDINGS:
+                    if not sha256sum(filepath) == sha256sum(each.as_posix()):
+                        if os.path.getmtime(filepath) != 350039106.789:
+                            shutil.copy(filepath, filepath + ".bak")
+                            _seed_note(f"{filepath} was edited; replaced with the "
+                                       f"stock version, the edited copy kept as "
+                                       f"{filepath}.bak.  Put changes in "
+                                       f"databindings/default.yaml")
+                        copy_file(each.as_posix(), filepath)
+                    continue
                 # If file has specific timestamp, it has not been edited by the user
                 if os.path.getmtime(filepath) == 350039106.789:
                     # If the file is not identical to the one in this version, replace it
@@ -115,11 +130,15 @@ def create_config_dir(basedir):
                 else:
                     # Copy file but with .dist added to the filename.
                     copy_file(each.as_posix(), filepath, ".dist")
-                    if filename.startswith("config/databindings/") and filename.endswith(".yaml"):
-                        merge_stock_bindings(each.as_posix(), filepath)
 
     copy_dir('config')
+    migrate_bindings_to_stock_layer(basedir + "/config")
 
+
+# The stock bindings layer (BINDMERGE1), replaced at every upgrade, and the
+# marker beside it that records the one-time migration of the builder's file.
+STOCK_BINDINGS = "config/databindings/stock.yaml"
+STOCK_LAYER_MARKER = ".stock-layer-migrated"
 
 # What the config seed did to an edited file, held until logging is set up
 # (create_config_dir runs before it, and under xinit stdout reaches no log).
@@ -142,81 +161,129 @@ def _binding_items(text):
     return None
 
 
-def merge_stock_bindings(stock_path, active_path):
-    """Append to an edited bindings file each stock binding whose key it lacks.
+def migrate_bindings_to_stock_layer(config_dir):
+    """Once, drop from the builder's databindings/default.yaml each key whose
+    entries are a copy of stock's entries on that key (BINDMERGE1).
 
-    AER-7606: an edited file is never replaced, so a binding added to the
-    stock file after the edit never reached the install (the MAPCTL2 map
-    keys, TSBTN{id}53-62, were dead on a bench whose file had been edited
-    for something else).  The user's own entries and edits are left as they
-    are; each missing stock entry is copied with its comment, below a dated
-    note.  A key with any binding in the active file counts as present, so a
-    user's own binding on a stock key wins.  Returns the keys added."""
+    Before the stock layer, default.yaml held the stock bindings themselves,
+    so an install whose file was edited still carries copies of them, from
+    whichever release it was edited at.  The builder's layer replaces the
+    stock layer key by key, so a copy would keep an old stock command on its
+    key for good.  The comparison is per key, as layering is: a key's entries
+    go only when, in order, they equal stock's entries on that key in the
+    current stock.yaml or in any earlier release (STOCK_KEY_HISTORY).  A key
+    with any entry the builder changed keeps all of its entries, so an edited
+    half of a launcher pair keeps the other half.  The file's other text is
+    kept, and the old file is kept as default.yaml.bak.  A marker file records
+    that the migration ran, so the builder's file is never written again; a
+    failed attempt writes nothing, leaves no marker and is retried (and logged)
+    at the next start.  Returns the keys removed."""
+    stock_path = os.path.join(config_dir, STOCK_BINDINGS.split("/", 1)[1])
+    active_path = os.path.join(os.path.dirname(stock_path), "default.yaml")
+    marker = os.path.join(os.path.dirname(stock_path), STOCK_LAYER_MARKER)
+    if os.path.exists(marker) or not os.path.exists(stock_path):
+        return []
+
+    def done():
+        with open(marker, "w") as f:
+            f.write(f"Bindings migrated to the stock layer by pyEfis "
+                    f"{__version__} on {time.strftime('%Y-%m-%d')} (BINDMERGE1).\n"
+                    f"Delete this file to run the migration again.\n")
+
+    if not os.path.exists(active_path):
+        done()
+        return []
     with open(stock_path) as f:
-        stock_text = f.read()
+        stock = (yaml.safe_load(f) or {}).get("items") or []
     with open(active_path) as f:
-        active_text = f.read()
+        text = f.read()
     try:
-        stock_items = _binding_items(stock_text)
-        active_items = _binding_items(active_text)
-        active = yaml.safe_load(active_text)
-    except yaml.YAMLError as e:
-        _seed_note(f"Bindings not merged, {active_path} does not parse: {e}")
+        items = _binding_items(text)
+        active = (yaml.safe_load(text) or {}).get("items") or []
+    except (yaml.YAMLError, AttributeError) as e:
+        _seed_note(f"Bindings not migrated, {active_path} does not parse: {e}")
         return []
-    if stock_items is None or active_items is None or not active_items.value:
-        _seed_note(f"Bindings not merged, no block 'items:' list in {active_path}")
+    if not active:
+        done()
         return []
-    have = {str(i.get("key")) for i in active["items"] if isinstance(i, dict)}
+    if items is None or len(items.value) != len(active):
+        _seed_note(f"Bindings not migrated, no block 'items:' list in {active_path}")
+        return []
 
-    stock_lines = stock_text.splitlines()
-    shift = active_items.start_mark.column - stock_items.start_mark.column
-    added = []
-    blocks = []
-    for node in stock_items.value:
-        keys = [v.value for k, v in node.value if k.value == "key"] \
-            if isinstance(node, yaml.MappingNode) else []
-        if not keys or keys[0] in have:
+    def per_key(entries):
+        out = {}
+        for x in entries:
+            if isinstance(x, dict):
+                out.setdefault(str(x.get("key")), []).append(x)
+        return out
+
+    known = {k: list(v) for k, v in STOCK_KEY_HISTORY.items()}
+    for key, entries in per_key(stock).items():
+        known.setdefault(key, []).append(entries)
+    removed = [key for key, entries in per_key(active).items()
+               if entries in known.get(key, [])]
+    if not removed:
+        done()
+        return []
+
+    lines = text.splitlines(True)
+    drop = set()
+    keep = []
+    for node, entry in zip(items.value, active):
+        if not (isinstance(entry, dict) and str(entry.get("key")) in removed):
+            keep.append(entry)
             continue
         # The node ends where the next token starts: on the next entry's
         # line, or after the last value when the file has no final newline.
         end = node.end_mark.line
-        if end < len(stock_lines) and stock_lines[end][:node.end_mark.column].strip():
+        if end < len(lines) and lines[end][:node.end_mark.column].strip():
             end += 1
-        block = stock_lines[node.start_mark.line:end]
-        # Comment lines heading the next stock group belong to it, not here.
-        while block and block[-1].strip()[:1] in ("", "#"):
-            block.pop()
-        if shift > 0:
-            block = [" " * shift + line for line in block]
-        elif shift < 0:
-            block = [line[-shift:] for line in block]
-        added.append(keys[0])
-        blocks.extend(block)
-    if not added:
-        return []
-
-    merged = active_text if active_text.endswith("\n") else active_text + "\n"
-    note = " " * active_items.start_mark.column + \
-        f"# Added from the stock bindings by pyEfis {__version__} on " \
-        f"{time.strftime('%Y-%m-%d')} (AER-7606)"
-    merged += "\n".join([note] + blocks) + "\n"
-    # Only write a result that is the old list plus the new entries; a file
-    # whose items list is not last, or is laid out unusually, is left alone.
-    stock = yaml.safe_load(stock_text)
-    want = active["items"] + [i for i in stock["items"]
-                              if isinstance(i, dict) and str(i.get("key")) in added]
+        drop.update(range(node.start_mark.line, end))
+    # Comment and blank lines are kept (a group's heading, the next group's
+    # heading after an entry): only the entries' own lines go.
+    drop = {n for n in drop if lines[n].strip()[:1] not in ("", "#")}
+    migrated = "".join(line for n, line in enumerate(lines) if n not in drop)
     try:
-        ok = yaml.safe_load(merged).get("items") == want
+        ok = ((yaml.safe_load(migrated) or {}).get("items") or []) == keep
     except yaml.YAMLError:
         ok = False
     if not ok:
-        _seed_note(f"Bindings not merged, could not append to {active_path}; "
-              f"missing stock bindings: {', '.join(added)}")
+        _seed_note(f"Bindings not migrated, could not remove the stock copies "
+                   f"from {active_path}")
         return []
+    shutil.copy(active_path, active_path + ".bak")
     with open(active_path, "w") as f:
-        f.write(merged)
-    _seed_note(f"Added stock bindings to {active_path}: {', '.join(added)}")
-    return added
+        f.write(migrated)
+    done()
+    _seed_note(f"Removed {len(removed)} stock binding copies from {active_path} "
+               f"(the stock layer, databindings/stock.yaml, now provides them; "
+               f"the old file is kept as {active_path}.bak): {', '.join(removed)}")
+    return removed
+
+
+def add_stock_bindings_layer(config, config_path, preferences):
+    """Load the stock bindings first when the config file does not.
+
+    A top-level default.yaml edited before the stock layer existed has no
+    DATABINDING_STOCK include, while its databindings/default.yaml may now be
+    the near-empty builder's file: without this, that install would have no
+    bindings at all.  Only a config directory that holds the stock file gets
+    it, so a hand-made config elsewhere is left as it is."""
+    bindings = config.get("databindings")
+    if not isinstance(bindings, list):
+        return
+    if any(isinstance(b, dict) and b.get("layer") == STOCK_LAYER for b in bindings):
+        return
+    stock = os.path.join(config_path, preferences["includes"]["DATABINDING_STOCK"])
+    if not os.path.exists(stock):
+        return
+    layer = cfg.from_yaml(stock, preferences=preferences)
+    items = [dict(i, layer=layer.get("layer", STOCK_LAYER))
+             for i in (layer.get("items") or []) if isinstance(i, dict)]
+    config["databindings"] = items + bindings
+    _seed_note(f"The config does not load the stock bindings layer; loaded "
+               f"{stock} first.  Add '- include: DATABINDING_STOCK' before "
+               f"DATABINDING_CONFIG under databindings: in the config file")
 
 
 def merge_dict(dest,override):
@@ -302,7 +369,13 @@ def main():
             custom = yaml.safe_load(cf)
         merge_dict(preferences,custom)
 
+    # BINDMERGE1: an older or edited preferences.yaml lacks the stock layer's
+    # include name; the stock file is always databindings/stock.yaml.
+    preferences.setdefault("includes", {}).setdefault(
+        "DATABINDING_STOCK", "databindings/stock.yaml")
+
     config = cfg.from_yaml(config_file,preferences=preferences)
+    add_stock_bindings_layer(config, config_path, preferences)
 
     # If running under systemd
     if environ.get('INVOCATION_ID', False):
