@@ -124,6 +124,16 @@ def test_the_fpl_footer_opens_the_proc_page(page, how):
     assert page._proc["kind"] == "approach" and page._proc["airport"] == "KSBA"
 
 
+def test_the_weather_pages_dest_is_the_approach_airport(page):
+    """BRF8: one destination rule. A plan whose only airport is its
+    departure offers it on the PROC page and names it on the weather page's
+    DEST alike."""
+    from pyefis.instruments.weather import model as wx_model
+    page._plan = fp_model.FlightPlan(waypoints=[KSBA.copy(), RZS.copy()])
+    page._open_proc_page("approach")
+    assert page._proc["airport"] == wx_model.destination(page._plan) == "KSBA"
+
+
 def test_the_hmi_page_verb_opens_it(page):
     page._act_page("proc")
     assert page._page == "proc"

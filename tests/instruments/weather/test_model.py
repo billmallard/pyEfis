@@ -161,14 +161,14 @@ def _plan(*fixes):
 @pytest.mark.parametrize("fixes,dest", [
     ([("KSBA", "airport"), ("GVO", "vor"), ("KSMX", "airport")], "KSMX"),
     ([("KSBA", "airport"), ("KSMX", "airport"), ("GVO", "vor")], "KSMX"),
-    ([("KSBA", "airport"), ("GVO", "vor")], None),
+    ([("KSBA", "airport"), ("GVO", "vor")], "KSBA"),
     ([("KSBA", "airport")], "KSBA"),
     ([("GVO", "vor"), ("RZS", "vor")], None),
     ([], None),
 ])
-def test_destination_is_the_last_airport_never_the_departure(fixes, dest):
-    """WX-PAGE-007: DEST is the plan's last airport; a departure airport is
-    never offered as the destination."""
+def test_destination_is_the_fpl_pages_destination(fixes, dest):
+    """WX-PAGE-007: DEST is the FPL page's destination, the plan's last
+    plain airport, which is the departure when that is the only one (BRF8)."""
     assert model.destination(_plan(*fixes)) == dest
     assert model.destination(None) is None
 

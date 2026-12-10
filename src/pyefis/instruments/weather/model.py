@@ -20,6 +20,7 @@
 from dataclasses import dataclass, field
 
 from pyefis import weather_client
+from pyefis.flightplan import model as fp_model
 from pyefis.flightplan import vocab
 
 # The page's sections, in order: (key, tab label, title).  WX-PAGE-001.
@@ -242,25 +243,10 @@ def status_text(status):
 
 
 def destination(plan):
-    """The destination airport of a flight plan read from the bus, or None.
-
-    The rule the FPL page uses for its PROC page: the last airport among the
-    plan's plain waypoint segments.  The first fix of a plan with more than
-    one is its departure and is never the destination, so a plan whose only
-    airport is the departure has none (WX-PAGE-007).
+    """The destination airport's ident of a flight plan read from the bus, or
+    None: the FPL page's own rule (``flightplan.model.destination_airport``),
+    the last airport among the plan's plain waypoint segments.  A plan whose
+    only airport is the departure names the departure (WX-PAGE-007).
     """
-    if plan is None:
-        return None
-    slots = []
-    for seg in getattr(plan, "segments", []) or []:
-        if seg.kind == "waypoint":
-            slots.extend(seg.legs)
-    first = plan.waypoints[0] if getattr(plan, "waypoints", None) else None
-    several = len(getattr(plan, "waypoints", []) or []) > 1
-    for wp in reversed(slots):
-        if wp.type != "airport":
-            continue
-        if several and wp is first:
-            return None
-        return wp.id
-    return None
+    wp = fp_model.destination_airport(plan)
+    return wp.id if wp is not None else None

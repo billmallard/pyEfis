@@ -217,6 +217,20 @@ def same_fix(a: Waypoint, b: Waypoint) -> bool:
     return bool(a.id) and a.id == b.id and geo.distance_nm(a.lat, a.lon, b.lat, b.lon) < SAME_FIX_NM
 
 
+def destination_airport(plan) -> Waypoint | None:
+    """The plan's destination airport: the last airport among its plain
+    waypoint segments, or None. A procedure segment's fixes are never it.
+
+    The one copy of the rule (BRF8): the FPL page's PROC and CHARTS pages
+    offer it, and the weather page's DEST asks for its weather. A plan whose
+    only airport is the departure names the departure."""
+    if plan is None:
+        return None
+    airports = [seg.legs[0] for seg in getattr(plan, "segments", None) or []
+                if seg.kind == "waypoint" and seg.legs[0].type == "airport"]
+    return airports[-1] if airports else None
+
+
 _norm = vocab.norm
 
 

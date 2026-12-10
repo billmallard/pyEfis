@@ -77,7 +77,7 @@ reply (WX-PAGE-014), which is the display's own link state, not a product's age.
 | **WX-PAGE-004** | A product whose state is `old`, or any word other than `current` or `future`, is drawn in the old colour, heading and text both. It is never drawn as current. | AC 23.1311-1C §18.1 (PDF p.45, "not to provide any misleading information") | shipped |
 | **WX-PAGE-005** | The page computes no product age: how a product is drawn follows its state in the reply alone, not its times. | Roadmap section 9, governing rule; CAP-402 §4 | shipped |
 | **WX-PAGE-006** | A product's text is drawn as the gateway sent it: its own line breaks are kept, and wrapping at the page width breaks a line without changing a character. | CAP-402 §4.1 | shipped |
-| **WX-PAGE-007** | The station is the nearest airport to `LAT`/`LONG` (`NRST`), the active flight plan's destination airport (`DEST`: the last airport among its plain waypoints, never the departure fix), or a typed identifier (`ENTER`). With no valid position, no plan or no destination airport, the page says which, and asks for nothing. The station is always shown. | CAP-402 §4.1 | shipped |
+| **WX-PAGE-007** | The station is the nearest airport to `LAT`/`LONG` (`NRST`), the active flight plan's destination airport (`DEST`: the FPL page's own destination, the last airport among its plain waypoints, which is the departure when that is the plan's only airport), or a typed identifier (`ENTER`). With no valid position, no plan or no destination airport, the page says which, and asks for nothing. The station is always shown. | CAP-402 §4.1 | shipped |
 | **WX-PAGE-008** | For a station, the page asks for each form FIS-B files under: an ICAO K or P identifier and its three-letter form (PIREPs and winds aloft use three letters), or a three-character FAA identifier and its K form (`06C` and `K06C`), by the rule the map and the waypoint index share. | fix-gateway `doc/plugins/netfix.rst`, FIS-B weather request | shipped |
 | **WX-PAGE-009** | When no form gets a reply, the page shows `NO FIS-B` and the reason (no receiver running, a gateway too old for the request, no answer, an unreadable answer), and no product from an earlier reply. An empty reply is not a failure: the section says none was received for the station. | CAP-402 §9 ("A lost receiver shows no FIS-B"); AIM 7-1-9 e.3 (PDF p.541, "indications of system failure") | shipped |
 | **WX-PAGE-010** | When the gateway says FIS-B is not being received (`fisb.receiving` false), the page shows `NO FIS-B` and the time of the last uplink, in the body and the footer, and the stored products stay listed with their own states. The page takes reception from that flag alone. A gateway that sends no `fisb` gets `FIS-B reception: not available`, never `NO FIS-B`. | CAP-402 §9; fix-gateway `doc/plugins/netfix.rst` (AER-6962 addition) | shipped |
@@ -101,7 +101,7 @@ recording, 963 uplinks, 2020-10-30). `data/make_goldens.py` regenerates them.
 | WX-PAGE-004 | `test_only_current_and_future_are_drawn_live`, `test_an_old_golden_metar_is_drawn_old`, `test_golden_pireps_old_and_current_side_by_side`, `test_golden_future_winds_are_live_and_say_future` |
 | WX-PAGE-005 | `test_states_are_the_gateways`, `test_the_page_never_ages_a_product_itself` |
 | WX-PAGE-006 | `test_text_is_drawn_as_sent`, `test_wrap_breaks_lines_without_changing_them` |
-| WX-PAGE-007 | `test_destination_is_the_last_airport_never_the_departure`, `test_nearest_is_the_nearest_airport_to_the_position`, `test_nearest_with_no_valid_position_asks_nothing`, `test_destination_comes_from_the_plan_on_the_bus`, `test_typed_station_from_the_keypad`, `test_a_tap_on_dest_selects_the_destination` |
+| WX-PAGE-007 | `test_destination_is_the_fpl_pages_destination`, `test_nearest_is_the_nearest_airport_to_the_position`, `test_nearest_with_no_valid_position_asks_nothing`, `test_destination_comes_from_the_plan_on_the_bus`, `test_typed_station_from_the_keypad`, `test_a_tap_on_dest_selects_the_destination` |
 | WX-PAGE-008 | `test_station_forms`, `test_three_letter_form_brings_the_pireps_and_winds`, `test_goldens_through_the_real_client` |
 | WX-PAGE-009 | `test_a_failed_refresh_lists_nothing`, `test_one_form_answering_is_enough`, `test_an_empty_reply_is_not_a_failure`, `test_no_fisb_replaces_every_product` |
 | WX-PAGE-010 | `test_lost_receiver_shows_the_last_uplink`, `test_a_lost_receiver_hides_no_product`, `test_reception_follows_the_gateway_flag_alone`, `test_an_older_gateway_reports_reception_not_available`, `test_lost_and_area_come_from_the_reply` |
@@ -129,7 +129,8 @@ recording, 963 uplinks, 2020-10-30). `data/make_goldens.py` regenerates them.
    station needs the gateway's station list (WXD5).
 3. `DEST` cannot name an airport the plan reaches only through an approach procedure
    with no airport fix: the bus carries no airport for an approach segment. The page
-   then says there is no destination airport, rather than guess.
+   then names the last airport among the plain waypoints (the departure, when it is the
+   only one), as the FPL page's PROC page does, or says there is none, rather than guess.
 4. A three-character FAA identifier is also asked for with K in front, which is wrong for
    Alaska, Hawaii and the territories (PANC, not KANC). A pack with ICAO identifiers
    (FPA4 onward) gives the right form.
