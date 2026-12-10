@@ -340,13 +340,25 @@ def test_a_bound_key_value_outside_0_to_4_is_clamped(bound_map, raw, want):
 
 def test_seed_and_step_publish_the_level(fix, qtbot):
     fix.db.define_item("MAPDCLTR", "MAPDCLTR", "int", 0, 4, "", 50000, "")
-    fix.db.set_value("MAPDCLTR", 3)
+    fix.db.set_value("MAPDCLTR", 0)                 # the key's initial
     m = _new_map(qtbot, declutter_key="MAPDCLTR", declutter=1)
     m.init_live_bindings(m._live_binding_specs())
     assert fix.db.get_item("MAPDCLTR").value == 1   # config default seeds
     m.declutter_step(1)
     assert fix.db.get_item("MAPDCLTR").value == 2
     assert m.declutter == 2
+
+
+def test_brf3_a_restored_level_beats_the_screen_default(fix, qtbot):
+    """BRF3: state_persist restored MAPDCLTR to 3 before the map bound. The
+    key is off its initial (0), so the map adopts 3 instead of seeding its
+    screen default (1) over the pilot's level."""
+    fix.db.define_item("MAPDCLTR", "MAPDCLTR", "int", 0, 4, "", 50000, "")
+    fix.db.set_value("MAPDCLTR", 3)                 # the restore
+    m = _new_map(qtbot, declutter_key="MAPDCLTR", declutter=1)
+    m.init_live_bindings(m._live_binding_specs())
+    assert fix.db.get_item("MAPDCLTR").value == 3
+    assert m.declutter == 3
 
 
 def test_unbound_declutter_stays_static(fix, qtbot):
