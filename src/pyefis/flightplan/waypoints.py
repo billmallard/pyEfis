@@ -178,8 +178,11 @@ def airport_idents(raw: str, icao_id=None, *,
     if not legacy:
         canonical = _norm_ident(icao_id) or norm
         return canonical, [norm] if norm and norm != canonical else []
-    if len(norm) == 3 and norm.isalpha():
-        return "K" + norm, [norm]
+    k = vocab.k_form(norm)
+    if k.isalpha():
+        # An ICAO ident only when all letters: 06C stays 06C (K06C is a
+        # METAR station name, not an airport ident).
+        return k, [norm]
     if len(norm) == 4 and norm[0] == "K" and norm[1:].isalpha():
         return norm, [norm[1:]]
     return norm, []

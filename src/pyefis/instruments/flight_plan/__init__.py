@@ -2572,14 +2572,13 @@ class FlightPlan(QWidget):
         self._open_proc_page(kind)
 
     def _proc_default_airport(self, kind):
-        plain = [seg.legs[0] for seg in self._plan.segments if seg.kind == "waypoint"]
-        airports = [w for w in plain if w.type == "airport"]
+        dest = fp_model.destination_airport(self._plan)
         if kind == "departure":
             wps = self._plan.waypoints
             if wps and wps[0].type == "airport":
                 return wps[0].id
-        elif airports:
-            return airports[-1].id
+        elif dest is not None:
+            return dest.id
         lat, lon = self._aircraft_position()
         near = self._ensure_waypoint_index().nearest(lat, lon, types=frozenset({"airport"}))
         return near[0][0].id if near else ""
