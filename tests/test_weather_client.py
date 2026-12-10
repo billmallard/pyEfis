@@ -278,6 +278,59 @@ def test_concurrent_requests_each_get_their_own_answer(gateway):
     assert results["KNONE"].reply["station"] == "KNONE"
 
 
+def test_a_stalled_radar_request_does_not_hold_up_the_text_page(gateway):
+    # BRF12 (pyEfis #793): the weather page, radar and flight categories
+    # share one client, so a request must never wait out another's timeout.
+    stalled = threading.Event()
+
+    def answer(line):
+        if line.startswith("@xnexrad;"):
+            stalled.set()
+            return None  # the radar request is never answered
+        return _current(line)
+
+    g = gateway(answer)
+    c = _client(g, timeout=2.0)
+    radar = {}
+    t = threading.Thread(target=lambda: radar.update(
+        r=c.request_nexrad(37, -122.5, 38.5, -120)))
+    t.start()
+    assert stalled.wait(1.0)
+    t0 = time.monotonic()
+    r = c.request("KSBA")
+    took = time.monotonic() - t0
+    assert r.ok and r.reply == REPLY
+    assert took < 0.5, "the text page waited %.2f s on the radar" % took
+    t.join()
+    assert radar["r"].status == wc.NO_GATEWAY
+    # The text page's connection is kept; the radar's, which timed out, is
+    # not, so its late answer can never be read.
+    assert c.request("KSBA").ok
+    assert g.connections == 2
+
+
+def test_a_connection_in_use_when_the_client_closes_is_not_kept(gateway):
+    release = threading.Event()
+
+    def answer(line):
+        release.wait(2.0)
+        return _current(line)
+
+    g = gateway(answer)
+    c = _client(g, timeout=3.0)
+    out = {}
+    t = threading.Thread(target=lambda: out.update(r=c.request("KSBA")))
+    t.start()
+    while not g.lines:
+        time.sleep(0.01)
+    c.close()
+    release.set()
+    t.join()
+    assert out["r"].ok
+    assert c.request("KSBA").ok
+    assert g.connections == 2
+
+
 def test_shared_module_uses_a_configured_gateway(gateway):
     g = gateway(_current)
     wc.configure("127.0.0.1", g.port, 1.0)
