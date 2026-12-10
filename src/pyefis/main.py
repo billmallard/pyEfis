@@ -423,128 +423,141 @@ def main():
 
     # NFX1: send each write's quality flags in the Net-FIX order.
     fix_watchdog.use_spec_flag_order()
-    fix.initialize(config)
-    pyefis_ver = fix.db.get_item('PYEFIS_VERSION')
-
-    # CERT1: a gateway that hangs with the socket open must not leave the
-    # last values on the glass as good.  start() never raises, so it cannot
-    # stop the display; when it is off, gui shows that on the glass.
-    link_watchdog = fix_watchdog.start(fix.db, config.get("main") or {})
-
-    hmi.initialize(config)
-
-    if 'FMS' in config:
-        sys.path.insert(0, config["FMS"]["module_dir"])
-        fms = instrument_table.external_module("FixIntf")
-        fms.start(config["FMS"]["aircraft_config"])
-
-    # DEMO4: the kiosk lock is read by instruments as they build and paint.
-    kiosk.configure(config.get("kiosk"))
-
+    # STARTGUARD1: fix.initialize()/hmi.initialize() start non-daemon
+    # background threads that block forever waiting on the FIX bus. If any
+    # startup step after that lets an exception unwind normally, the main
+    # thread dies but those threads keep the process alive (0% CPU, stuck
+    # in the interpreter's non-daemon-thread join at shutdown) -- a
+    # permanently black display that no supervisor can see or restart: the
+    # frame monitor never armed, because nothing ever painted. os._exit()
+    # skips that join and kills the process outright so systemd's
+    # Restart=always can actually fire. The guard therefore spans every
+    # step from the FIX client to app.exec(), not just the GUI build.
+    step = "FIX client"
     try:
+        fix.initialize(config)
+        pyefis_ver = fix.db.get_item('PYEFIS_VERSION')
+
+        # CERT1: a gateway that hangs with the socket open must not leave the
+        # last values on the glass as good.  start() never raises, so it cannot
+        # stop the display; when it is off, gui shows that on the glass.
+        link_watchdog = fix_watchdog.start(fix.db, config.get("main") or {})
+
+        step = "HMI"
+        hmi.initialize(config)
+
+        if 'FMS' in config:
+            sys.path.insert(0, config["FMS"]["module_dir"])
+            fms = instrument_table.external_module("FixIntf")
+            fms.start(config["FMS"]["aircraft_config"])
+
+        # DEMO4: the kiosk lock is read by instruments as they build and paint.
+        kiosk.configure(config.get("kiosk"))
+
+        step = "GUI"
         gui.initialize(config,config_path,preferences)
-    except Exception:
-        # fix.initialize()/hmi.initialize() above have already started
-        # non-daemon background threads that block forever waiting on the
-        # FIX bus. If we let this exception unwind normally, the main
-        # thread dies but those threads keep the process alive (0% CPU,
-        # stuck in the interpreter's non-daemon-thread join at shutdown) --
-        # a permanently black display that no supervisor can see or
-        # restart. os._exit() skips that join and kills the process
-        # outright so systemd's Restart=always can actually fire.
-        log.critical("Fatal error initializing GUI - exiting", exc_info=True)
-        os._exit(1)
 
-    # Do this after the widgets subscribe to the item
-    pyefis_ver.value = __version__
+        # Do this after the widgets subscribe to the item
+        pyefis_ver.value = __version__
 
-    # CERT12d: a hung GUI thread must not leave a frozen PFD flagged good.
-    # The check runs in a supervisor process; after a startup grace it kills
-    # pyEfis 3 s after the last frame and systemd restarts it. Built before
-    # the kiosk strip and the system menu so both stack above its cue; the
-    # system menu reads it from the window for the pilot override.
-    frame_mon = frame_monitor.start(gui.mainWindow, config.get("main") or {})
-    try:
-        gui.mainWindow.frameMonitor = frame_mon
-    except Exception:
-        log.error("frame monitor: no pilot override on this window",
-                  exc_info=True)
-
-    # DEMO4: the DEMO marking on every install, the page follower in kiosk
-    # mode. After the screens and the startup notice, so it stacks on top.
-    kiosk.initialize(gui.mainWindow, fix, gui.screens)
-
-    # MENU1: the system menu (Data Status, About, Screens), opened by the
-    # top-right corner swipe or the SYSMENU key. Built last so it stacks on
-    # top of every screen and banner.
-    system_menu.initialize(gui.mainWindow, fix, gui.screens)
-
-    # A kiosk has no keyboard, and a key must not reach exit (brief 6.2).
-    if "keybindings" in config and kiosk.locked():
-        log.info("kiosk: keybindings not loaded")
-    elif "keybindings" in config:
-        hmi.keys.initialize(gui.mainWindow, config["keybindings"])
-    hooks.initialize(config['hooks'])
-
-    # SIGUSR1 -> dump screenshot of mainWindow to /tmp/pyefis_screenshot.png.
-    # Signal-handler runs in the main thread but outside the Qt event loop,
-    # so calling QWidget.grab() directly from inside the handler is unsafe.
-    # The signal just flips a flag; a QTimer in Qt's loop does the real work.
-    #
-    # AER-2002: on the Pi 5 (eglfs), grabbing a window that contains a
-    # QOpenGLWidget (the SVS AI viewport) forces Qt's internal GL-widget
-    # grab path (an FBO resize/readback it owns, not something pyEfis code
-    # can hook into or retry). The Pi's CMA pool is chronically ~0 free in
-    # steady state (confirmed live: CmaTotal 65536 kB, CmaFree 16 kB with no
-    # screenshot involved) -- corroborated independently by
-    # /tmp/svs_gl_failure.log entries from days before this issue showing
-    # the V3D driver returning a genuine GL_OUT_OF_MEMORY with no screenshot
-    # anywhere near them. Any extra GL allocation on this box is a coin
-    # flip, and Qt's own grab path has no failure recovery: a failed
-    # allocation there leaves the widget's surface black with no exception
-    # pyEfis can catch, unlike svs.py's own draw() errors (which retry and
-    # fall back to the brown "SVS UNAVAIL" ground). There is no safe way to
-    # make that Qt-internal path GL-safe from here, so skip it entirely
-    # under eglfs rather than gamble with the live display.
-    _is_eglfs = app.platformName() == "eglfs"
-    import signal as _signal_mod
-    from PyQt6.QtCore import QTimer as _QTimer
-    _screenshot_pending = [False]
-    def _on_sigusr1(_signum, _frame):
-        _screenshot_pending[0] = True
-    def _maybe_screenshot():
-        if not _screenshot_pending[0]:
-            return
-        _screenshot_pending[0] = False
-        if _is_eglfs:
-            log.warning(
-                "SIGUSR1 screenshot skipped: eglfs platform (AER-2002 -- "
-                "grabbing the SVS QOpenGLWidget here can black it out "
-                "until restart, see pyEfis/CLAUDE.md)")
-            return
+        # CERT12d: a hung GUI thread must not leave a frozen PFD flagged good.
+        # The check runs in a supervisor process; after a startup grace it kills
+        # pyEfis 3 s after the last frame and systemd restarts it. Built before
+        # the kiosk strip and the system menu so both stack above its cue; the
+        # system menu reads it from the window for the pilot override.
+        step = "frame monitor"
+        frame_mon = frame_monitor.start(gui.mainWindow, config.get("main") or {})
         try:
-            target = gui.mainWindow if gui.mainWindow else app.primaryScreen()
-            ok = save_screenshot(target, "/tmp/pyefis_screenshot.png")
-            log.info(f"screenshot save -> /tmp/pyefis_screenshot.png ({ok})")
+            gui.mainWindow.frameMonitor = frame_mon
+        except Exception:
+            log.error("frame monitor: no pilot override on this window",
+                      exc_info=True)
+
+        # DEMO4: the DEMO marking on every install, the page follower in kiosk
+        # mode. After the screens and the startup notice, so it stacks on top.
+        step = "kiosk"
+        kiosk.initialize(gui.mainWindow, fix, gui.screens)
+
+        # MENU1: the system menu (Data Status, About, Screens), opened by the
+        # top-right corner swipe or the SYSMENU key. Built last so it stacks on
+        # top of every screen and banner.
+        step = "system menu"
+        system_menu.initialize(gui.mainWindow, fix, gui.screens)
+
+        step = "keybindings"
+        # A kiosk has no keyboard, and a key must not reach exit (brief 6.2).
+        if "keybindings" in config and kiosk.locked():
+            log.info("kiosk: keybindings not loaded")
+        elif "keybindings" in config:
+            hmi.keys.initialize(gui.mainWindow, config["keybindings"])
+        step = "hooks"
+        # A hand-written config may have no hooks: key at all.
+        hooks.initialize(config.get("hooks") or {})
+
+        # SIGUSR1 -> dump screenshot of mainWindow to /tmp/pyefis_screenshot.png.
+        # Signal-handler runs in the main thread but outside the Qt event loop,
+        # so calling QWidget.grab() directly from inside the handler is unsafe.
+        # The signal just flips a flag; a QTimer in Qt's loop does the real work.
+        #
+        # AER-2002: on the Pi 5 (eglfs), grabbing a window that contains a
+        # QOpenGLWidget (the SVS AI viewport) forces Qt's internal GL-widget
+        # grab path (an FBO resize/readback it owns, not something pyEfis code
+        # can hook into or retry). The Pi's CMA pool is chronically ~0 free in
+        # steady state (confirmed live: CmaTotal 65536 kB, CmaFree 16 kB with no
+        # screenshot involved) -- corroborated independently by
+        # /tmp/svs_gl_failure.log entries from days before this issue showing
+        # the V3D driver returning a genuine GL_OUT_OF_MEMORY with no screenshot
+        # anywhere near them. Any extra GL allocation on this box is a coin
+        # flip, and Qt's own grab path has no failure recovery: a failed
+        # allocation there leaves the widget's surface black with no exception
+        # pyEfis can catch, unlike svs.py's own draw() errors (which retry and
+        # fall back to the brown "SVS UNAVAIL" ground). There is no safe way to
+        # make that Qt-internal path GL-safe from here, so skip it entirely
+        # under eglfs rather than gamble with the live display.
+        step = "screenshot handler"
+        _is_eglfs = app.platformName() == "eglfs"
+        import signal as _signal_mod
+        from PyQt6.QtCore import QTimer as _QTimer
+        _screenshot_pending = [False]
+        def _on_sigusr1(_signum, _frame):
+            _screenshot_pending[0] = True
+        def _maybe_screenshot():
+            if not _screenshot_pending[0]:
+                return
+            _screenshot_pending[0] = False
+            if _is_eglfs:
+                log.warning(
+                    "SIGUSR1 screenshot skipped: eglfs platform (AER-2002 -- "
+                    "grabbing the SVS QOpenGLWidget here can black it out "
+                    "until restart, see pyEfis/CLAUDE.md)")
+                return
+            try:
+                target = gui.mainWindow if gui.mainWindow else app.primaryScreen()
+                ok = save_screenshot(target, "/tmp/pyefis_screenshot.png")
+                log.info(f"screenshot save -> /tmp/pyefis_screenshot.png ({ok})")
+            except Exception as e:
+                log.warning(f"screenshot failed: {e}")
+        _screenshot_timer = None
+        _sigusr1_armed = False
+        try:
+            _prev_sigusr1 = _signal_mod.signal(_signal_mod.SIGUSR1, _on_sigusr1)
+            _sigusr1_armed = True
+            _screenshot_timer = _QTimer()
+            _screenshot_timer.setInterval(100)
+            _screenshot_timer.timeout.connect(_maybe_screenshot)
+            _screenshot_timer.start()
+            if _is_eglfs:
+                log.info(
+                    "SIGUSR1 handler armed (eglfs: screenshot disabled, "
+                    "AER-2002 -- see pyEfis/CLAUDE.md)")
+            else:
+                log.info("SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed")
         except Exception as e:
-            log.warning(f"screenshot failed: {e}")
-    _screenshot_timer = None
-    _sigusr1_armed = False
-    try:
-        _prev_sigusr1 = _signal_mod.signal(_signal_mod.SIGUSR1, _on_sigusr1)
-        _sigusr1_armed = True
-        _screenshot_timer = _QTimer()
-        _screenshot_timer.setInterval(100)
-        _screenshot_timer.timeout.connect(_maybe_screenshot)
-        _screenshot_timer.start()
-        if _is_eglfs:
-            log.info(
-                "SIGUSR1 handler armed (eglfs: screenshot disabled, "
-                "AER-2002 -- see pyEfis/CLAUDE.md)")
-        else:
-            log.info("SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed")
-    except Exception as e:
-        log.warning(f"could not install SIGUSR1 screenshot handler: {e}")
+            log.warning(f"could not install SIGUSR1 screenshot handler: {e}")
+    except Exception:
+        log.critical("Fatal error initializing %s - exiting", step,
+                     exc_info=True)
+        os._exit(1)
 
     # Main program loop
     try:
