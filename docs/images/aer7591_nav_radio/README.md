@@ -25,5 +25,12 @@
   NAV adapter for the session only, since the bench's runtime
   `connections/xplane.yaml` predates it.
 
+- `bench_run1/frames/`, `seq.out`, `steps.jsonl`: the X-Plane run, sim-bench
+  session `c0ab6a9cc17c`, 2026-12-09 05:16-05:33Z, on the Beelink with this
+  branch at `14deb9a4` staged. `seq.out` is `navr3.py`'s verdict log (9 PASS,
+  0 FAIL); each case is judged on X-Plane's reports on the bus, and each
+  frame is an x11grab (1920x1080) taken right after its case. `sheet.png` is
+  six of them, left half only, at 1:2 (`python bench_run1/make_sheet.py`).
+
 - The IFLAG contact sheet is `../aer6952_iflag/nav_radio.png`
   (`tools/render_flag_states.py`, the command is in its sidecar).
