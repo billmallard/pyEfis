@@ -6,7 +6,7 @@ Experimental Amateur-Built use. A severity in this document describes the worst 
 a failure in an airplane; it is not a classification of the software, and it is not a software
 level. The classification of any real installation is the installer's, made per airplane.
 
-**Maintained by:** Safety and Compliance. **Edition:** 5, 2026-11-21. Edition 4 was dated 2026-11-18, edition 3 earlier the same day, edition 2 2026-11-10 and the first edition 2026-11-07. A living document: a change that adds a display function adds or updates
+**Maintained by:** Safety and Compliance. **Edition:** 6, 2026-12-10. Edition 5 was dated 2026-11-21, edition 4 2026-11-18, edition 3 earlier the same day, edition 2 2026-11-10 and the first edition 2026-11-07. A living document: a change that adds a display function adds or updates
 a row here (section 6). Evidence added between editions is noted in section 8.
 
 ---
@@ -32,7 +32,8 @@ a row here (section 6). Evidence added between editions is noted in section 8.
   section 5.
 - **Read against:** pyEfis `dev` at 5bb6dec2 (2026-11-18), plus the fixes named in the rows. What
   edition 5 adds or changes (A8, PFD-9 to PFD-15, CFG-2, GW-5, section 4 item 3) was read against
-  pyEfis `dev` at bb2d25be and fix-gateway `dev` at 10c0f768 (both 2026-11-21).
+  pyEfis `dev` at bb2d25be and fix-gateway `dev` at 10c0f768 (both 2026-11-21). What edition 6
+  adds (A9) was read against pyEfis `dev` at 2b431744 (2026-12-10).
 
 ## 2. Architecture assumptions
 
@@ -90,6 +91,46 @@ puts an amber number on the glass where a red XXX belongs. fix-gateway holds to 
 comes from a source's quality bit (CAN-FIX, netfix) or is carried by `compute.py` from a bad input;
 no shipped computed output writes `IAS`, `ALT` or `VS`. A source or computed key that sets `bad`
 for data it knows is invalid breaks this assumption, and is raised before it is built.
+
+**A9. The primary-flight code is separate from the rest, as code (added in edition 6).** Two
+rules, over the core named in `docs/safety/core_modules.yaml` (the `primary-flight` group and
+the groups beside it):
+
+- **Core modules import no non-core code.** A core module imports only core modules, the
+  standard library and the third-party packages that file names.
+- **Non-core code writes no primary key.** No pyEfis code writes a sensed or computed primary
+  key (`PITCH`, `ROLL`, `IAS`, `ALT`, `HEAD`, `VS` and the like), and a pilot-set key that
+  changes what a primary value means (`BARO`, `ALTSEL`, `HEADBUG`, `NAV1CRS` and the like) is
+  written only from its core paths. Flight-plan keys are neither class; they are assessed under
+  NAV-2 and A4.
+
+The evidence is three checks in CI, each a ratchet over the same file, and every one of its
+allowlists is empty: the static import check (`tools/core_imports.py check`, every literal
+import, including those inside a function), the runtime check (`tests/safety/test_core_boot.py`,
+a core-only screen boots with no non-core module in `sys.modules`, which also catches an import
+made by name on that boot), and the write audit (`tests/safety/test_core_writes.py`, the shipped default config
+booted and driven). A new crossing fails the build.
+
+The assumption is about code, and its limits are part of it:
+
+- **It is not fault isolation.** Core and non-core code run in one process, one interpreter and
+  one GUI thread on one host, so A6 still applies. A non-core crash (a segfault in a GL driver,
+  numpy or sqlite) takes the whole process, and PFD-1, 3, 5 and 7 are lost together: an L event
+  that only the standby meets (A1, A2). A non-core hang on the GUI thread freezes every PFD value
+  with valid flags (section 3.1.1); the freeze monitor (H5) is the mitigation for the hang, and
+  only while it is running (FMON-2). A9 lowers neither event.
+- **It is not memory isolation.** Nothing at run time stops non-core code in the same process from
+  reaching a core object; the checks find imports and writes to the bus, not every path by which
+  one Python object can touch another.
+- **The write audit covers the shipped configs only.** An installer's own screen config can make
+  a gauge an editor (CFG-2) or name any key in a button file (a configuration fault, as CFG-1),
+  and paths no default screen places (`NAVSRC`, `NAV2CRS`, `IASSEL`, `VSSEL`, `BANKBUG`) have
+  their allowed writers listed in that file, but no default screen drives them.
+- **It says nothing about other writers on the bus.** Two sources on one key is A5.
+
+A change that adds an import or a write the checks reject is a change to this assumption, and is
+raised before it is built (section 6). So is a change to the groups, the third-party list or the
+key classes in `core_modules.yaml`.
 
 ## 3. The assessment
 
@@ -337,7 +378,7 @@ repository's `dev` branch with tests; this document does not say which release c
 | O5 | No interlock against two sources on one key | GW-3 | Source selection on the fix-gateway roadmap |
 | O6 | CAN-FIX requirements bind senders only: nothing specifies that a receiver flags a silent node or an out-of-range frame | CAN-1, CAN-2 | fix-gateway CAN-FIX plugin |
 | O7 | No data quality requirements per pack kind (accuracy, resolution, completeness, timeliness) | TER-2, PKG-3 | makerplane-data check catalogue |
-| O8 | **Narrowed 2026-12-06 (CERT12d, H5; reviewed by Safety and Compliance on pyEfis#765).** The freeze monitor kills pyEfis 3 s after the last GUI-thread kick (the project owner's N) and is shown off when it is not running (FMON-1, FMON-2). As first written: a hung GUI thread freezes every PFD value with valid flags, and the client watchdog cannot trip because it runs on that thread (section 3.1.1). Candidate remedy: a frame-liveness check off the GUI thread, for example a separate thread or a service-manager watchdog fed from the paint loop, that blanks or flags the display after N seconds without a repaint. N is a safety-cue threshold and is the project owner's decision. Also held here: an assumption A9, that the primary-flight code is separable from the rest, is entered in section 2 only once the import check that enforces it has no exceptions left; until then it would be false | PFD-2, PFD-4, PFD-6, PFD-8, GW-2 | pyEfis maintainers, with Safety and Compliance |
+| O8 | **Narrowed 2026-12-06 (CERT12d, H5; reviewed by Safety and Compliance on pyEfis#765).** The freeze monitor kills pyEfis 3 s after the last GUI-thread kick (the project owner's N) and is shown off when it is not running (FMON-1, FMON-2). As first written: a hung GUI thread freezes every PFD value with valid flags, and the client watchdog cannot trip because it runs on that thread (section 3.1.1). Candidate remedy: a frame-liveness check off the GUI thread, for example a separate thread or a service-manager watchdog fed from the paint loop, that blanks or flags the display after N seconds without a repaint. N is a safety-cue threshold and is the project owner's decision. The assumption once held here, that the primary-flight code is separate from the rest, was entered in edition 6 as A9, when the core checks had no exceptions left; it separates code only and does not narrow this item | PFD-2, PFD-4, PFD-6, PFD-8, GW-2 | pyEfis maintainers, with Safety and Compliance |
 | O9 | A blocked pitot or static port, shared with the standby, gives both the same wrong air data with valid flags (section 3.1.2). Candidate cue: a GPS plausibility check, `GPS_ELLIPSOID_ALT` against `ALT` and `GS` against `IAS`. Its thresholds and presentation are safety-cue choices and are the project owner's decision | ADS-1, PFD-4, PFD-6, PFD-10 | pyEfis maintainers, with Safety and Compliance |
 | O10 | **Narrowed 2026-12-09 (PSET1, H6; the project owner's ruling of 2026-12-06).** The offset is off the baro knob, bounded to -10 to +10 deg, held and persisted, and not applied while invalid. Still open: a non-zero offset is shown on no PFD, so an offset set wrong within the bound biases `PITCH` with valid flags and only the standby cross-check catches it (A1). A PFD cue for a non-zero offset was a candidate and was not chosen; it is a safety-cue choice and the project owner's. As first written: a pitch offset set on a gateway encoder biases `PITCH` with valid flags, and the same knob sets `BARO` when pushed (GW-5) | GW-5, PFD-2 | fix-gateway maintainers, with Safety and Compliance; the pilot's setting is PSET2 (pyEfis maintainers) |
 | O11 | **Narrowed 2026-11-23 (CAS4).** Warnings and cautions now sound a tone on every display host with an audio output (brief section 7; CASW-AUR-001), so the second sense no longer rests on where the window is placed. The visual condition stands for reading the message. The window is on its own screen or absent on the benches and the shipped panel, by the project owner's ruling that placement is the builder's, so the placement condition is restated around the marker: a `cas_marker` or `cas_window`, and any warning or caution `annunciator` lamp, in the primary field of view of every screen the pilot flies from (Safety and Compliance review of CAS3). It is discharged as a stated **installation requirement on the builder, not a pyEfis check** (project owner's ruling, 2026-11-23): wiki *Designing Your Panel*, section **Installation requirement: crew alerts in your primary field of view**; `cas_widget_spec.md` §7; `annunciator_widget_spec.md` §8; basis in `avionics_reference.md` §14.5. Still open: (a) a display host with no audio output (the Pi 5 bench today: its monitor has no speakers) stays one sense, and so, by design since DSP1, does every display that is not the aircraft's aural host for its own local alerts (`GATEWAY LINK LOST`, `CAS FAIL`; CAS-1); (b) loss of the tone is not annunciated (CAS-8): a missing device or adapter is logged, but a muted mixer or a pulled cable is not detected by pyEfis. **Narrowed 2026-12-06 (CASCHIME1, project owner's decision on pyEfis#759):** the aural host plays a power-up chime through the alert path at the alert level (CASW-AUR-007), so the whole audio chain is proven by ear at each start, and the pilot hearing it is the check. Still open: a loss after power-up, and a local `AURAL FAIL` advisory, which would cover only the logged cases; (c) `HDG FAIL` and `NAV FAIL` should rise above caution when that source is coupled to the autopilot on an approach (phase-of-flight re-levelling, R2), which the first slice leaves out | CAS-1, CAS-2, CAS-8 | pyEfis maintainers, with Safety and Compliance; the project owner for the tone sounds and for audio hardware |
@@ -390,8 +431,8 @@ repository's `dev` branch with tests; this document does not say which release c
 
 ## 8. Edition notes
 
-Evidence added since the current edition. A note changes no row, severity or open item unless it
-says so.
+Evidence added between editions, each note dated. A note changes no row, severity or open item
+unless it says so.
 
 ### 2026-11-25: display timing under sustained load on the bench Pi 5 (CERT20b)
 
