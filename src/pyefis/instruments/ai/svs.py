@@ -32,6 +32,8 @@ import struct
 import threading
 import logging
 import time
+import weakref
+from collections import OrderedDict
 from pathlib import Path
 
 
@@ -284,20 +286,77 @@ def elevation_at(tile: np.ndarray, tile_lat: int, tile_lon: int,
 # Terrain cache — keeps recently used tiles in memory
 # ---------------------------------------------------------------------------
 
+class _ByteLRU:
+    """Least-recently-used map bounded by the bytes of its values
+    (``ndarray.nbytes``; a cached ``None`` counts 0) and, optionally, an
+    entry count. Not thread-safe: TileCache calls it under its lock."""
+
+    def __init__(self, max_bytes, max_items=None):
+        self.max_bytes = int(max_bytes)
+        self.max_items = max_items
+        self.nbytes = 0
+        self._d = OrderedDict()
+
+    def __contains__(self, key):
+        return key in self._d
+
+    def __len__(self):
+        return len(self._d)
+
+    def get(self, key):
+        """The value for *key*, marked most recent. Caller checks ``in``."""
+        self._d.move_to_end(key)
+        return self._d[key]
+
+    def put(self, key, value):
+        """Insert *key* unless present; evict oldest past either cap. The
+        newest entry always stays, even when it alone exceeds the cap."""
+        if key in self._d:
+            return
+        self._d[key] = value
+        self.nbytes += getattr(value, "nbytes", 0)
+        while len(self._d) > 1 and (
+                self.nbytes > self.max_bytes
+                or (self.max_items is not None
+                    and len(self._d) > self.max_items)):
+            _k, old = self._d.popitem(last=False)
+            self.nbytes -= getattr(old, "nbytes", 0)
+
+
+#: Native-tile budget: nine tiles, and never more than nine GLO-30 tiles'
+#: bytes (3601 x 3601 float32, 52 MB each). The SVS heightmap patch reads
+#: 2 x 2 tiles and a map window near the aircraft a few more; the count
+#: keeps a shared cache of smaller SRTM3 tiles from growing past what one
+#: of the old per-widget caches held.
+NATIVE_TILE_COUNT = 9
+NATIVE_TILE_BYTES = 9 * 3601 * 3601 * 4
+#: Pyramid-tile budget. A map window's working set at any level is a few
+#: tens of MB (docs/terrain_mip_pyramid.md); the old 512-tile count cap
+#: allowed about 1.6 GB at L2.
+MIP_TILE_BYTES = 256 * 1024 * 1024
+#: Water-mask budget (one bool per pyramid node, a quarter of the
+#: elevation tile it shadows). The entry cap bounds the cached Nones a
+#: pack edition with no masks leaves behind.
+MASK_TILE_BYTES = 64 * 1024 * 1024
+MASK_TILE_ITEMS = 4096
+
+
 class TileCache:
-    def __init__(self, tile_root: Path, max_tiles: int = 9):
+    def __init__(self, tile_root: Path,
+                 max_tiles: int | None = NATIVE_TILE_COUNT,
+                 max_bytes: int = NATIVE_TILE_BYTES,
+                 mip_max_bytes: int = MIP_TILE_BYTES,
+                 mask_max_bytes: int = MASK_TILE_BYTES):
         self.tile_root = tile_root
-        self.max_tiles = max_tiles
-        self._cache: dict[tuple, np.ndarray] = {}
-        self._order: list[tuple] = []
+        # Bounded by bytes (BRF10) as well as by count: max_tiles keeps
+        # the working set, max_bytes the memory whatever the tile size.
+        self._tiles = _ByteLRU(max_bytes, max_tiles)
         # The async water collector samples elevations from a worker
         # thread while the render thread also reads tiles.
         self._lock = threading.Lock()
         # Coarse pyramid tiles are tiny (a whole national window fits), so
         # cache far more of them than native tiles (terrain_mip_pyramid.md).
-        self._mip: dict[tuple, np.ndarray] = {}
-        self._mip_order: list[tuple] = []
-        self._mip_max = 512
+        self._mip = _ByteLRU(mip_max_bytes)
         # Coarse whole-extent mosaics (one memmap per level) -- wide-range
         # renders slice these instead of opening hundreds of per-degree files
         # (docs/map_wide_range_perf_plan.md). Lazily loaded, kept resident.
@@ -306,26 +365,32 @@ class TileCache:
         # co-registered with _mip/_mosaic at the same keys. A value of None
         # is cached too (older pack edition with no .wmask sibling) so a
         # missing mask is not re-probed on disk every render.
-        self._wmask: dict[tuple, np.ndarray | None] = {}
-        self._wmask_order: list[tuple] = []
+        self._wmask = _ByteLRU(mask_max_bytes, MASK_TILE_ITEMS)
         self._mosaic_mask: dict[int, np.ndarray | None] = {}
+
+    @property
+    def _cache(self):
+        """Native tiles held, keyed (lat, lon)."""
+        return self._tiles._d
+
+    def clear(self):
+        """Drop every cached tile, mask and mosaic (a cold-cache benchmark)."""
+        with self._lock:
+            for lru in (self._tiles, self._mip, self._wmask):
+                lru._d.clear()
+                lru.nbytes = 0
+            self._mosaic.clear()
+            self._mosaic_mask.clear()
 
     def get(self, lat: int, lon: int) -> np.ndarray | None:
         key = (lat, lon)
         with self._lock:
-            if key in self._cache:
-                self._order.remove(key)
-                self._order.append(key)
-                return self._cache[key]
+            if key in self._tiles:
+                return self._tiles.get(key)
         tile = load_tile(self.tile_root, lat, lon)
         if tile is not None:
             with self._lock:
-                if key not in self._cache:
-                    self._cache[key] = tile
-                    self._order.append(key)
-                    if len(self._order) > self.max_tiles:
-                        evict = self._order.pop(0)
-                        del self._cache[evict]
+                self._tiles.put(key, tile)
         return tile
 
     def get_mip(self, lat: int, lon: int, level: int) -> np.ndarray | None:
@@ -343,19 +408,12 @@ class TileCache:
         key = (lat, lon, level)
         with self._lock:
             if key in self._mip:
-                self._mip_order.remove(key)
-                self._mip_order.append(key)
-                return self._mip[key]
+                return self._mip.get(key)
         tile = load_tile(self.tile_root / ".mip" / str(level), lat, lon)
         if tile is None:
             return self.get(lat, lon)          # no pyramid here -> native
         with self._lock:
-            if key not in self._mip:
-                self._mip[key] = tile
-                self._mip_order.append(key)
-                if len(self._mip_order) > self._mip_max:
-                    evict = self._mip_order.pop(0)
-                    del self._mip[evict]
+            self._mip.put(key, tile)
         return tile
 
     def get_mask(self, lat: int, lon: int, level: int) -> np.ndarray | None:
@@ -372,18 +430,11 @@ class TileCache:
         key = (lat, lon, level)
         with self._lock:
             if key in self._wmask:
-                self._wmask_order.remove(key)
-                self._wmask_order.append(key)
-                return self._wmask[key]
+                return self._wmask.get(key)
         hgt_path = _hgt_path(self.tile_root / ".mip" / str(level), lat, lon)
         mask = load_mask(hgt_path) if hgt_path is not None else None
         with self._lock:
-            if key not in self._wmask:
-                self._wmask[key] = mask
-                self._wmask_order.append(key)
-                if len(self._wmask_order) > self._mip_max:
-                    evict = self._wmask_order.pop(0)
-                    del self._wmask[evict]
+            self._wmask.put(key, mask)
         return mask
 
     def get_mosaic_mask(self, level: int) -> np.ndarray | None:
@@ -458,6 +509,29 @@ class TileCache:
         if tile is None:
             return 0.0
         return elevation_at(tile, tile_lat, tile_lon, lat, lon)
+
+
+_shared_tile_caches: "weakref.WeakValueDictionary" = (
+    weakref.WeakValueDictionary())
+_shared_tile_caches_lock = threading.Lock()
+
+
+def shared_tile_cache(tile_root) -> TileCache:
+    """The process's one ``TileCache`` for the tile tree at *tile_root*
+    (BRF10, audit SM8). The SVS and the map's terrain layer read the
+    same tree; each holding its own cache kept up to two copies of the
+    same 52 MB tiles. The cache lives while any reader holds it."""
+    root = Path(tile_root)
+    try:
+        key = str(root.resolve())
+    except OSError:
+        key = str(root)
+    with _shared_tile_caches_lock:
+        cache = _shared_tile_caches.get(key)
+        if cache is None:
+            cache = TileCache(root)
+            _shared_tile_caches[key] = cache
+        return cache
 
 
 # ---------------------------------------------------------------------------
@@ -547,7 +621,8 @@ class SVSRenderer:
         # closure cue available. Value = darkening amplitude, 0 = off.
         self.terrain_grid = float(config.get("terrain_grid", 0.35))
         tile_path         = config.get("tile_path", "")
-        self.cache        = TileCache(Path(tile_path)) if tile_path else None
+        self.cache        = (shared_tile_cache(tile_path) if tile_path
+                             else None)
 
         # Optional airport / runway database: the NASR pack (plus any
         # provider packs), with widths/markings/displaced thresholds for

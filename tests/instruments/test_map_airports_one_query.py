@@ -112,15 +112,18 @@ def test_the_statement_count_is_half_the_two_query_collect(pack):
     lay = _layer(pack)
     one = _trace(lay)
     _collect(lay, 40.0)
+    n_one = len(one)
 
+    # The paved reader shares the pack's connection; trace it from here.
     paved = NASRAirportDB(str(pack), paved_only=True)
     two = []
     paved._con.set_trace_callback(two.append)
     list(paved.airports_in_range(LAT0, LON0, 40.0 * 2.2))
+    paved._con.set_trace_callback(None)
     # The second pass the old collect made was this read, statement for
     # statement: dropping it halves the collect.
-    assert len(two) == len(one)
-    assert len(one) > 300
+    assert len(two) == n_one
+    assert n_one > 300
 
 
 def _two_query_reference(pack, range_nm, far_min_rwy_ft, far):
