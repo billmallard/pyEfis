@@ -39,7 +39,9 @@ The menu is an overlay over whichever screen is up: Data Status, About,
 Screens, Setup, Close. It closes on Close, on a tap outside its panel, or
 after ``IDLE_TIMEOUT_S`` with no touch on it. It works in flight and on the
 ground: every entry is read-only or already safe in flight (Data Status's
-Update button keeps its own rule).
+Update button keeps its own rule), except Setup's pitch offset, which writes
+only on Confirm and is permitted in flight by the project owner's ruling
+(FHA GW-5, MNU-1).
 
 Setup holds the installation values, one page below the top level (PSET2,
 pyEfis#761). Its first is the AHRS pitch offset ``PITCHSET``
