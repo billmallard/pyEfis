@@ -509,6 +509,12 @@ toggle.
   `nd_mode_key` precedent: the binding sets a plain attribute on the FIX
   thread and the frame clock repaints. The key is `MAPDCLTR` (int 0-4,
   persisted by fix-gateway, DCLTR2; max 4 from billmallard/fix-gateway#375).
+  The binding declares the key's initial, 0 (BRF3, billmallard/pyEfis#784):
+  a key at 0 is seeded from the screen's `declutter`, and a key holding any
+  other level (a restore, or another head) wins and the map adopts it
+  (`tests/instruments/test_map_declutter.py::test_brf3_a_restored_level_beats_the_screen_default`).
+  Known wrong case, as for the layer keys: a restored 0, on a screen whose
+  `declutter` is not 0, is overwritten by the screen.
 - The glass control (DCLTR3, billmallard/pyEfis#690):
   `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `change value wrap:
   MAPDCLTR, 1, 5`, 0 to 4 and back to 0; the span is explicit because the
@@ -641,7 +647,7 @@ MAP-DCL-002 is also verified through the panel by
 
 One stock button file per map toggle, so a control head reaches every
 toggle the glass has. A head pulses the button's `TSBTN{id}NN` slot; the
-stock data binding on that slot (`databindings/default.yaml`) runs the
+stock data binding on that slot (`databindings/stock.yaml`) runs the
 button's command on any screen, so pyEfis stays the one writer of the map
 keys. Each button writes only its key, never a layer, and shows the key's
 state (green on, grey off; STYLE shows STD or NAV). A map follows a key
@@ -661,8 +667,9 @@ only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
 | 60 | `map-radar.yaml` | `MAPRADAR` | toggle |
 | 61 | `map-metar.yaml` | `MAPMETAR` | toggle |
 | 62 | `map-traffic.yaml` (MAPCTL3) | `MAPTRAFFIC` | toggle |
+| 63 | `map-airspace.yaml` (AIRSP5) | `MAPAIRSPACE` | toggle |
 
-The slots need a fix-gateway with 62 touchscreen buttons a node; on an
+The slots need a fix-gateway with 63 touchscreen buttons a node; on an
 older one each binding on a missing slot is skipped with a log line, and
 the rest load.
 

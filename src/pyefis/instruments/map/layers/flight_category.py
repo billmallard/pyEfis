@@ -31,6 +31,7 @@ from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QPen
 
 from pyefis import weather_client
+from pyefis.flightplan import vocab
 from pyefis.instruments.map.layers import PollWorkerLayer, register_layer
 from pyefis.instruments.map.layers.nexrad import (ALERT_COLOR, LEGEND_COLOR,
                                                   lost_line, tagged)
@@ -90,15 +91,17 @@ def category_for(ident, cats):
     (KSBA) and by its FAA ident otherwise (06C, 2G4); a METAR names the
     station in ICAO form, which for an airport with no ICAO ident in the
     contiguous US is K plus the FAA ident (K06C). So an exact match first,
-    then K plus a three-character FAA ident. FAA idents are unique across
+    then the K form (``vocab.k_form``, the rule the waypoint index and the
+    weather page share). FAA idents are unique across
     the US, so K plus one can only be that airport; anywhere it is not the
     METAR's form (Alaska's P idents), there is no match and no mark."""
     ident = (ident or "").strip().upper()
     if not ident:
         return None
     cat = cats.get(ident)
-    if cat is None and len(ident) == 3:
-        cat = cats.get("K" + ident)
+    k = vocab.k_form(ident)
+    if cat is None and k:
+        cat = cats.get(k)
     return cat
 
 

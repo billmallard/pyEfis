@@ -20,7 +20,7 @@ from pyefis.hmi import data
 from pyefis.instruments import button
 
 CONFIG = "src/pyefis/config"
-BINDINGS = os.path.join(CONFIG, "databindings/default.yaml")
+BINDINGS = os.path.join(CONFIG, "databindings/stock.yaml")
 
 # The keys fix-gateway's TESS1 spike page pulses (config/tessera/page.yaml,
 # keys 2, 3, 5, 6, 7 and 9), with the key each press must change.  RANGE -
@@ -37,7 +37,7 @@ SPIKE_PAGE = {
 
 
 #: The map's stock buttons (MAPCTL2): slot -> (button file, the key it
-#: writes); 62 is TRAFFIC (MAPCTL3).
+#: writes); 62 is TRAFFIC (MAPCTL3), 63 AIRSPACE (AIRSP5).
 MAP_BUTTONS = {
     53: ("map-airports.yaml", "MAPAIRPORTS"),
     54: ("map-waypoints.yaml", "MAPFIXES"),
@@ -49,12 +49,14 @@ MAP_BUTTONS = {
     60: ("map-radar.yaml", "MAPRADAR"),
     61: ("map-metar.yaml", "MAPMETAR"),
     62: ("map-traffic.yaml", "MAPTRAFFIC"),
+    63: ("map-airspace.yaml", "MAPAIRSPACE"),
 }
-#: fix-gateway's initial for each map key (DCLTR8, MAPCTL1).
+#: fix-gateway's initial for each map key (DCLTR8, MAPCTL1, AIRSP4).
 MAP_KEY_INITIAL = {
     "MAPAIRPORTS": True, "MAPFIXES": False, "MAPNAVAIDS": True,
     "MAPAIRWAYS": False, "MAPROADS": True, "MAPRIVERS": True,
     "MAPSTYLE": 0, "MAPRADAR": False, "MAPMETAR": False, "MAPTRAFFIC": True,
+    "MAPAIRSPACE": True,
 }
 
 
@@ -192,11 +194,11 @@ def test_each_binding_is_its_button_files_command():
         if cmd and cmd[0].startswith("TSBTN{id}"):
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
-    # 29 one-action buttons (the COM standby focus pair is TESS6's), the ten
-    # map toggles (MAPCTL2, and TRAFFIC from MAPCTL3), and the six two-action
-    # flight plan launchers (TESS7): one binding per action, in the file's
-    # order.
-    assert len(bindings) == 29 + 10 + 6 * 2
+    # 29 one-action buttons (the COM standby focus pair is TESS6's), the
+    # eleven map toggles (MAPCTL2, TRAFFIC from MAPCTL3 and AIRSPACE from
+    # AIRSP5), and the six two-action flight plan launchers (TESS7): one
+    # binding per action, in the file's order.
+    assert len(bindings) == 29 + 11 + 6 * 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
@@ -303,7 +305,7 @@ def test_style_pulse_cycles_standard_and_nav_only(panel_keys):
 
 def test_map_bindings_are_skipped_on_a_gateway_without_their_slots(fix, caplog):
     # A fix-gateway older than MAPCTL2's slot bump has 52 touchscreen slots:
-    # the ten map bindings are skipped with a log line, the rest still load.
+    # the eleven map bindings are skipped with a log line, the rest still load.
     fix.db.define_item("TSBTN138", "Touch Button", "bool", None, None, "", 0, "")
     _start()
     assert data.binds("TSBTN138")

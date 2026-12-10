@@ -39,7 +39,7 @@
 #
 # Every weather instrument asks through ``request`` here, so there is one
 # reading of that protocol in pyEfis.  The client holds its own netfix
-# connection, separate from pyavtools' FIX client, which is not changed
+# connections, separate from pyavtools' FIX client, which is not changed
 # for this.  It subscribes to nothing, so the only lines it ever receives
 # are answers to its own requests.
 #
@@ -48,7 +48,8 @@
 # this client never computes a product's age.
 #
 # ``request`` blocks for up to ``timeout`` seconds, so call it off the GUI
-# thread.  Calls from several threads are serialised on one connection.
+# thread.  Calls from several threads run side by side, each on its own
+# connection (BRF12), so none waits out another's timeout.
 
 import json
 import logging
@@ -164,15 +165,96 @@ def lost_words(source):
     return "NO " + source_name(source), "fetch"
 
 
+class _Connection:
+    """One netfix connection and its unread bytes.  Only one request uses
+    a connection at a time; the client hands them out."""
+
+    def __init__(self, host, port, timeout):
+        self.sock = socket.create_connection((host, port), timeout)
+        self.sock.settimeout(timeout)
+        self.buf = b""
+        # False once the connection's framing can no longer be trusted:
+        # it is closed, never handed to another request.
+        self.reusable = True
+
+    def close(self):
+        self.reusable = False
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+    def ask(self, command, station):
+        # A command with no argument is sent bare: "@xstations", not
+        # "@xstations;", which the gateway would refuse as an argument.
+        head = "@x{};{}".format(command, station) if station \
+            else "@x" + command
+        self.sock.sendall((head + "\n").encode())
+        prefix = head.encode()
+        # An older gateway sends its unknown-command error with no line
+        # break (fix-gateway before AER-5936), so look for it in the unended
+        # buffer too, or a line reader would wait out the timeout.
+        old_unknown = prefix + b"!001"
+        while True:
+            line = self._next_line()
+            if line is None:
+                if self.buf == old_unknown:
+                    self.close()  # its framing is gone for the next request
+                    return WeatherResult(UNKNOWN_COMMAND, station,
+                                         detail="older gateway, no line end")
+                chunk = self.sock.recv(262144)
+                if not chunk:
+                    raise ConnectionError("gateway closed the connection")
+                self.buf += chunk
+                continue
+            rest = line[len(prefix):]
+            # KSB's answer must not be read from KSBA's.
+            if not line.startswith(prefix) or rest[:1] not in (b";", b"!"):
+                log.debug("weather client skipped %r", line[:80])
+                continue
+            return _parse(station, rest)
+
+    def _next_line(self):
+        i = self.buf.find(b"\n")
+        if i < 0:
+            return None
+        line, self.buf = self.buf[:i], self.buf[i + 1:]
+        return line.rstrip(b"\r")
+
+
+def _parse(station, rest):
+    if rest.startswith(b"!"):
+        code = rest[1:].decode(errors="replace")
+        status = _ERRORS.get(code)
+        if status is None:
+            return WeatherResult(PROTOCOL_ERROR, station, detail="error !" + code)
+        return WeatherResult(status, station, detail="!" + code)
+    try:
+        reply = json.loads(rest[1:].decode())
+    except (UnicodeDecodeError, ValueError) as e:
+        return WeatherResult(PROTOCOL_ERROR, station, detail="bad JSON: %s" % e)
+    if not isinstance(reply, dict):
+        return WeatherResult(PROTOCOL_ERROR, station, detail="JSON is not an object")
+    return WeatherResult(OK, station, reply=reply)
+
+
 class WeatherClient:
     def __init__(self, host=DEFAULT_HOST, port=DEFAULT_PORT,
                  timeout=DEFAULT_TIMEOUT):
         self.host = host
         self.port = int(port)
         self.timeout = float(timeout)
-        self._sock = None
-        self._buf = b""
+        # Connections no request is using.  A request takes one, or opens
+        # its own when none is free, so a request never waits on another
+        # (BRF12, pyEfis #793): the weather page, the radar and the flight
+        # categories share this client, and a stalled radar request used to
+        # hold the text page for the radar's whole timeout.  The pool grows
+        # to the most requests ever in flight at once, one per caller thread.
+        self._idle = []
         self._lock = threading.Lock()
+        # Bumped by close(), so a connection in use when the client was
+        # closed is closed when its request ends, not kept.
+        self._generation = 0
 
     def request(self, station):
         station = str(station).strip().upper()
@@ -200,81 +282,32 @@ class WeatherClient:
 
     def _request(self, command, arg):
         with self._lock:
-            try:
-                return self._ask(command, arg)
-            except (OSError, socket.timeout) as e:
-                # Close, so an answer that arrives late can never be read
-                # as the answer to the next request.
-                self._close()
-                return WeatherResult(NO_GATEWAY, arg, detail=str(e) or type(e).__name__)
+            conn = self._idle.pop() if self._idle else None
+            generation = self._generation
+        try:
+            if conn is None:
+                conn = _Connection(self.host, self.port, self.timeout)
+            result = conn.ask(command, arg)
+        except (OSError, socket.timeout) as e:
+            # Close, so an answer that arrives late can never be read
+            # as the answer to the next request.
+            if conn is not None:
+                conn.close()
+            return WeatherResult(NO_GATEWAY, arg, detail=str(e) or type(e).__name__)
+        with self._lock:
+            if conn.reusable and generation == self._generation:
+                self._idle.append(conn)
+                conn = None
+        if conn is not None:
+            conn.close()
+        return result
 
     def close(self):
         with self._lock:
-            self._close()
-
-    def _close(self):
-        if self._sock is not None:
-            try:
-                self._sock.close()
-            except OSError:
-                pass
-        self._sock = None
-        self._buf = b""
-
-    def _ask(self, command, station):
-        if self._sock is None:
-            self._sock = socket.create_connection((self.host, self.port), self.timeout)
-            self._sock.settimeout(self.timeout)
-        # A command with no argument is sent bare: "@xstations", not
-        # "@xstations;", which the gateway would refuse as an argument.
-        head = "@x{};{}".format(command, station) if station \
-            else "@x" + command
-        self._sock.sendall((head + "\n").encode())
-        prefix = head.encode()
-        # An older gateway sends its unknown-command error with no line
-        # break (fix-gateway before AER-5936), so look for it in the unended
-        # buffer too, or a line reader would wait out the timeout.
-        old_unknown = prefix + b"!001"
-        while True:
-            line = self._next_line()
-            if line is None:
-                if self._buf == old_unknown:
-                    self._close()  # its framing is gone for the next request
-                    return WeatherResult(UNKNOWN_COMMAND, station,
-                                         detail="older gateway, no line end")
-                chunk = self._sock.recv(262144)
-                if not chunk:
-                    raise ConnectionError("gateway closed the connection")
-                self._buf += chunk
-                continue
-            rest = line[len(prefix):]
-            # KSB's answer must not be read from KSBA's.
-            if not line.startswith(prefix) or rest[:1] not in (b";", b"!"):
-                log.debug("weather client skipped %r", line[:80])
-                continue
-            return self._parse(station, rest)
-
-    def _next_line(self):
-        i = self._buf.find(b"\n")
-        if i < 0:
-            return None
-        line, self._buf = self._buf[:i], self._buf[i + 1:]
-        return line.rstrip(b"\r")
-
-    def _parse(self, station, rest):
-        if rest.startswith(b"!"):
-            code = rest[1:].decode(errors="replace")
-            status = _ERRORS.get(code)
-            if status is None:
-                return WeatherResult(PROTOCOL_ERROR, station, detail="error !" + code)
-            return WeatherResult(status, station, detail="!" + code)
-        try:
-            reply = json.loads(rest[1:].decode())
-        except (UnicodeDecodeError, ValueError) as e:
-            return WeatherResult(PROTOCOL_ERROR, station, detail="bad JSON: %s" % e)
-        if not isinstance(reply, dict):
-            return WeatherResult(PROTOCOL_ERROR, station, detail="JSON is not an object")
-        return WeatherResult(OK, station, reply=reply)
+            idle, self._idle = self._idle, []
+            self._generation += 1
+        for conn in idle:
+            conn.close()
 
 
 _client = None

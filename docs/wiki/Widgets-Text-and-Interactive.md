@@ -175,7 +175,7 @@ external YAML) or inline fields including 'dbkey:'`.
 | `repeat` | Like `simple`, but repeats while held. |
 
 A button acts on its `dbkey` only while its screen shows. The stock panel
-commands are therefore also data bindings, in `databindings/default.yaml`: baro
+commands are therefore also data bindings, in `databindings/stock.yaml`: baro
 +/-, dimmer +/-, the nine trim buttons, heading bug -/sync/+, CDI source, the
 HDG BUG, BARO and MAP RNG focus keys, map range -/+, the autopilot target
 focus keys and KNOB FREE, the six flight plan launchers, map DCLTR, the
@@ -195,12 +195,54 @@ panel key or a GPIO button that writes the key works whatever screen is up. A
 press acts once while the button shows; touching the button still acts, as
 before. A `toggle` on a bound key keeps the key: the binding is switched off,
 with an error in the log, because a toggle left on would read as a press held
-forever. An install whose `databindings/default.yaml` predates these bindings
-keeps the old behaviour until the file is replaced. A binding whose key the
+forever. A binding whose key the
 gateway does not define, such as `TSBTN{id}61` on a gateway with fewer button
 slots, is skipped with an error in the log. A binding's `key` takes
 `{id}` as a button's `dbkey` does; `repeat_delay` and `repeat_interval` (ms) on
 a binding with a `condition` repeat its action while the condition stays true.
+
+#### Stock bindings and your own: two files
+
+The data bindings load from two files, in this order:
+
+- `databindings/stock.yaml` holds the stock bindings. pyEFIS replaces it at
+  every upgrade, even if you edited it (an edited copy is kept as
+  `stock.yaml.bak`), so new stock bindings always arrive. Do not edit it.
+- `databindings/default.yaml` is yours. It ships nearly empty, and an upgrade
+  never changes it once you have edited it.
+
+An entry in your file on a key that `stock.yaml` binds replaces every stock
+entry on that key, so your command runs alone. Keys are compared after `{id}`
+is filled in, so on display 1 `TSBTN153` and `TSBTN{id}53` are the same key.
+To remove a stock binding, give its key an entry with `action: none`:
+
+```yaml
+  - key: TSBTN{id}53
+    action: none
+```
+
+The log has one INFO line at start-up for each stock binding your file
+overrides or removes, such as
+`Stock data binding on TSBTN153 overridden by the databindings file`.
+
+**Upgrading an install that had edited `default.yaml`.** Before the split,
+`default.yaml` held the stock bindings themselves. On the first start after
+the upgrade, pyEFIS removes from it each key whose entries are a copy of
+stock's entries on that key, from the current release or any earlier one.
+A key where you changed any entry keeps all of its entries (both halves of a
+launcher pair, for example), and so do your own keys and the comments. The
+old file is saved as `default.yaml.bak`, and the log names the keys removed.
+It does this once; `databindings/.stock-layer-migrated` records that it ran,
+and your file is never written again. If the file cannot be migrated (it
+does not parse, or its list is not a plain `items:` list), nothing is
+written, the log says why, and pyEFIS tries again at the next start. If your top-level `default.yaml` was edited and has no
+`- include: DATABINDING_STOCK` line under `databindings:`, pyEFIS loads
+`stock.yaml` first anyway and logs a warning asking you to add the line.
+
+**Watch the log after an update.** A `simple` or `repeat` button of your own on
+a key that a new stock binding now uses leaves the key to that binding (see
+above). If you use that key for something else, give it an entry in your file,
+or `action: none`.
 
 ### Conditions
 
