@@ -61,12 +61,12 @@ def test_section_of_each_kind(kind, section):
 
 @pytest.mark.parametrize("ident,forms", [
     ("KCVG", ["KCVG", "CVG"]), ("kcvg", ["KCVG", "CVG"]), ("PHNL", ["PHNL", "HNL"]),
-    ("SBA", ["KSBA", "SBA"]), ("L52", ["L52"]), ("EGLL", ["EGLL"]), ("", []),
+    ("SBA", ["KSBA", "SBA"]), ("L52", ["KL52", "L52"]), ("06C", ["K06C", "06C"]), ("EGLL", ["EGLL"]), ("", []),
 ])
 def test_station_forms(ident, forms):
     """WX-PAGE-008: an ICAO K or P identifier is also asked for in its
-    three-letter form (PIREP, winds aloft), and an FAA three-letter one in
-    its K form (METAR, TAF, NOTAM)."""
+    three-letter form (PIREP, winds aloft), and an FAA three-character one
+    in its K form (METAR, TAF, NOTAM), digits included (BRF8)."""
     assert model.station_forms(ident) == forms
 
 

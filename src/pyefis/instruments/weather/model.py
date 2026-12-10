@@ -20,6 +20,7 @@
 from dataclasses import dataclass, field
 
 from pyefis import weather_client
+from pyefis.flightplan import vocab
 
 # The page's sections, in order: (key, tab label, title).  WX-PAGE-001.
 SECTIONS = (
@@ -75,8 +76,9 @@ def station_forms(ident):
     FIS-B names a METAR, TAF or NOTAM-D's airport by its ICAO identifier
     (KCVG) and a PIREP or winds-aloft site by three letters (CVG), and the
     gateway matches exactly, so ask for both (WX-PAGE-008).  A four-letter
-    K or P identifier also gives its last three letters; a three-letter one
-    (an FAA identifier from an older airport pack) also gives K + it.
+    K or P identifier also gives its last three letters; a three-character
+    FAA identifier also gives its K form (``vocab.k_form``, the rule the map
+    and the waypoint index share: ``06C`` gives ``K06C``).
     """
     s = (ident or "").strip().upper()
     if not s:
@@ -84,8 +86,8 @@ def station_forms(ident):
     forms = [s]
     if len(s) == 4 and s[0] in "KP" and s[1:].isalnum():
         forms.append(s[1:])
-    elif len(s) == 3 and s.isalpha():
-        forms.insert(0, "K" + s)
+    elif vocab.k_form(s):
+        forms.insert(0, vocab.k_form(s))
     return forms
 
 
