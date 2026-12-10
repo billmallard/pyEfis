@@ -11,7 +11,9 @@
 # the COM displays. Only digits that give a 0.5 kHz step inside the key's
 # range are offered, so 190.0 is the lowest and 1799.5 the highest entry.
 # Its preference is TEXT7, the ADF's own: the COM displays' TEXT1 carries the
-# radio_confirm and 8khz styles, which are VHF COM tuning (#766).
+# 8khz style, which is VHF COM channel spacing (#766). The radio-wide
+# radio_confirm style applies here too: with it on, a full entry waits for a
+# confirming push, as on the COM displays.
 # The map's TUNE ADF (tap an NDB) writes the same key.
 #
 # Grid: 8 rows by 29 columns; place it with that span to keep its shape.
