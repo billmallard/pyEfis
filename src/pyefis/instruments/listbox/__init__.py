@@ -352,7 +352,7 @@ class ListBox(QGraphicsView):
 #    Identifier: K6CM        <- are used here
 #    Frequency: 122.900 Mhz
 #    set:  <- One or more FIXDB items to set to a value when this record is selected
-#      COMACTFREQSET{radio_id}: 122.900
+#      COMACTFREQSET{radio_id}: 122900  <- int kHz, the unit the key takes
 # 
 #    One could set a waypoint name, LONG, LAT, ALT etc, whatever you want to do
 

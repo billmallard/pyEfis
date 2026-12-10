@@ -79,7 +79,7 @@ list:
     lat: 39.8137881
     long: -82.9278164
     set:
-      COMACTFREQSET{radio_id}: 12050
+      COMACTFREQSET{radio_id}: 120050
       COMACTNAMESET{radio_id}: "{Name}"
   - Name: Rickenbacker Int ASOS
     Identifier: KLCK
@@ -93,12 +93,12 @@ list:
     Identifier: K6CM
     Frequency: 122.900 Mhz
     set:
-      COMACTFREQSET{radio_id}: 122.900 
+      COMACTFREQSET{radio_id}: 122900
       COMACTNAMESET{radio_id}: "{Name}"
   - Name: Marion Municipal
     Identifier: KMNN
     Frequency: 122.800 Mhz
     set:
-      COMACTFREQSET{radio_id}: 122.800
+      COMACTFREQSET{radio_id}: 122800
       COMACTNAMESET{radio_id}: "{Name}"
 
