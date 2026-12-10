@@ -1124,8 +1124,11 @@ class MovingMap(LiveBindingMixin, QWidget):
             LiveBind("orientation", "enum", "orientation_key",
                      enum=("track_up", "north_up")),
             LiveBind("nd_mode", "enum", "nd_mode_key", enum=map_nd.ND_MODES),
+            # BRF3: MAPDCLTR's initial is 0, show all (fix-gateway
+            # database/map.yaml); state_persist restores it, so a key
+            # holding anything else was restored and wins.
             LiveBind("declutter", "enum", "declutter_key",
-                     enum=tuple(range(self.DECLUTTER_MAX + 1)),
+                     enum=tuple(range(self.DECLUTTER_MAX + 1)), initial=0,
                      apply=lambda w, level: w._apply_declutter_key(level)),
             # MAPCTL2 (fix-gateway MAPCTL1): MAPSTYLE's initial is 0,
             # standard; MAPRADAR's and MAPMETAR's are off, each layer's

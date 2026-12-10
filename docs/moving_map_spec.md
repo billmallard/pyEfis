@@ -509,6 +509,12 @@ toggle.
   `nd_mode_key` precedent: the binding sets a plain attribute on the FIX
   thread and the frame clock repaints. The key is `MAPDCLTR` (int 0-4,
   persisted by fix-gateway, DCLTR2; max 4 from billmallard/fix-gateway#375).
+  The binding declares the key's initial, 0 (BRF3, billmallard/pyEfis#784):
+  a key at 0 is seeded from the screen's `declutter`, and a key holding any
+  other level (a restore, or another head) wins and the map adopts it
+  (`tests/instruments/test_map_declutter.py::test_brf3_a_restored_level_beats_the_screen_default`).
+  Known wrong case, as for the layer keys: a restored 0, on a screen whose
+  `declutter` is not 0, is overwritten by the screen.
 - The glass control (DCLTR3, billmallard/pyEfis#690):
   `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `change value wrap:
   MAPDCLTR, 1, 5`, 0 to 4 and back to 0; the span is explicit because the
