@@ -83,7 +83,6 @@ class AirportsLayer(JobWorkerLayer):
     def __init__(self):
         super(AirportsLayer, self).__init__()
         self._db_all = None
-        self._db_paved = None
         self._snap = None       # (key, [airport dicts])
         self._ident_max_nm = _IDENT_RANGE
         self._max_nm = _SYMBOL_RANGE
@@ -103,7 +102,6 @@ class AirportsLayer(JobWorkerLayer):
         if path:
             from pyefis.instruments.ai.airport_db import NASRAirportDB
             self._db_all = NASRAirportDB(path, paved_only=False)
-            self._db_paved = NASRAirportDB(path, paved_only=True)
 
     def _key(self, x):
         snap = max(1.0, x.range_nm * self._SNAP_FRAC)
@@ -375,27 +373,24 @@ class AirportsLayer(JobWorkerLayer):
         # Window covers the rotated view generously.
         radius = range_nm * 2.2
         far = self._far(range_nm)
-        if far:
-            # DCLTR7: the paved db alone -- it holds only hard runways, and
-            # drops every airport without one -- so the far band's wide
-            # window never builds the soft fields it would discard.
-            source = self._db_paved.airports_in_range(lat0, lon0, radius)
-            hard_ids = None
-        else:
-            source = self._db_all.airports_in_range(lat0, lon0, radius)
-            hard_ids = {a.icao for a in
-                        self._db_paved.airports_in_range(lat0, lon0, radius)}
         out = []
-        for a in source:
-            far_ok = any(surface_class(r.surface) == "hard"
-                         and r.length_ft >= self._far_min_rwy_ft
-                         for r in a.runways)
+        # One query (BRF10, audit SM9): the paved filter's view of an
+        # airport is its hard runways, so "hard" and the far band's
+        # paved-only runway list come from the same rows.
+        for a in self._db_all.airports_in_range(lat0, lon0, radius):
+            hard_rwys = [r for r in a.runways
+                         if surface_class(r.surface) == "hard"]
+            far_ok = any(r.length_ft >= self._far_min_rwy_ft
+                         for r in hard_rwys)
             if far and not far_ok:
                 continue
-            longest = max((r.length_ft for r in a.runways), default=0.0)
+            # DCLTR7: the far band draws an airport by its hard runways
+            # only, as the paved-only db it used to read did.
+            rwy_list = hard_rwys if far else a.runways
+            longest = max((r.length_ft for r in rwy_list), default=0.0)
             coslat = math.cos(math.radians(a.ref_lat))
             runways, span = [], 0.0
-            for r in a.runways:
+            for r in rwy_list:
                 if None in (r.thr1_lat, r.thr1_lon, r.thr2_lat, r.thr2_lon):
                     continue
                 runways.append({
@@ -412,9 +407,9 @@ class AirportsLayer(JobWorkerLayer):
             out.append({
                 "icao": a.icao, "lat": a.ref_lat, "lon": a.ref_lon,
                 "longest": longest,
-                "hard": hard_ids is None or a.icao in hard_ids,
+                "hard": bool(hard_rwys),
                 "rwys": [(r.thr1_lat, r.thr1_lon, r.thr2_lat, r.thr2_lon)
-                         for r in a.runways][:4],
+                         for r in rwy_list][:4],
                 # RWY1: every surveyed runway, and the longest threshold-
                 # to-threshold distance (NM) that gates true-size drawing
                 "runways": runways, "span_nm": span,
