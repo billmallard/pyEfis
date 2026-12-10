@@ -28,12 +28,14 @@ from PyQt6.QtWidgets import QWidget
 
 import pyefis.hmi as hmi
 from pyefis.instruments import button
+from pyefis.screens import screenbuilder_preferences
 from pyefis.screens.screenbuilder import Screen
 
 _CONFIG = pathlib.Path(__file__).resolve().parents[2] / "src" / "pyefis" / "config"
 _INCLUDE = _CONFIG / "includes" / "radio" / "adf1.yaml"
 _MODE_BUTTON = _CONFIG / "buttons" / "adf1-mode.yaml"
 _RADIO = _CONFIG / "screens" / "radio.yaml"
+_PREFERENCES = _CONFIG / "preferences.yaml"
 
 
 def _ahrs_path():
@@ -107,24 +109,41 @@ class _Parent(QWidget):
         return "TEST"
 
 
-def _build(qtbot, inst_type, options):
-    screen = Screen(_Parent({
+def _shipped_preferences(**style):
+    prefs = yaml.safe_load(_PREFERENCES.read_text())
+    prefs["style"].update(style)
+    return prefs
+
+
+def _build(qtbot, inst_type, options, preference=None, preferences=None):
+    inst = {"type": inst_type, "row": 0, "column": 0,
+            "span": {"rows": 4, "columns": 4}, "options": options}
+    if preference:
+        inst["preferences"] = preference
+    parent = _Parent({
         "layout": {"rows": 10, "columns": 10},
-        "instruments": [{"type": inst_type, "row": 0, "column": 0,
-                         "span": {"rows": 4, "columns": 4},
-                         "options": options}],
+        "instruments": [inst],
         "encoder": None, "encoder_button": None, "encoder_timeout": None,
-    }))
+    })
+    if preferences is not None:
+        parent.preferences = preferences
+    screen = Screen(parent)
     qtbot.addWidget(screen)
     screen.resize(800, 480)
     screen.init_screen()
     return screen.instruments[0]
 
 
-@pytest.fixture
-def freq(qtbot, adf_bus, hmi_actions):
-    return _build(qtbot, "numeric_display",
-                  dict(_include_entry("numeric_display")["options"]))
+@pytest.fixture(params=[False, True], ids=["no_confirm", "radio_confirm"])
+def freq(request, qtbot, adf_bus, hmi_actions):
+    """The shipped box, built through the shipped preferences.yaml with the
+    radio_confirm style off and on (#766: it applies to the ADF as to COM)."""
+    entry = _include_entry("numeric_display")
+    w = _build(qtbot, "numeric_display", dict(entry["options"]),
+               preference=entry["preferences"],
+               preferences=_shipped_preferences(radio_confirm=request.param))
+    assert bool(w.encoder_num_require_confirm) is request.param
+    return w
 
 
 def _entries(node, prefix=""):
@@ -184,8 +203,9 @@ def test_the_last_digit_is_only_0_or_5(freq):
 def _enter(w, text):
     """Push, then at each digit the entry stops on, turn the knob to that
     digit of *text* and push; positions with one choice (the point, a
-    forced digit) the widget fills itself. Then the knob times out, which
-    commits the value."""
+    forced digit) the widget fills itself. With radio_confirm on, the push
+    after the last digit is the confirming one. Then the knob times out,
+    which commits the value."""
     assert w.enc_select() is True
     for _ in range(len(text) + 1):
         d = w.encoder_num_digit
@@ -209,6 +229,36 @@ def test_a_full_entry_writes_that_frequency_to_the_bus(freq, fix, text, khz):
     _enter(freq, text)
     assert fix.db.get_item("ADF1FREQ").value == pytest.approx(khz)
     assert ("ADF1FREQ", str(khz)) in _sent(fix)
+
+
+@pytest.mark.parametrize("confirm", [False, True])
+def test_the_last_digit_commits_only_with_the_confirming_push_under_radio_confirm(
+        qtbot, adf_bus, hmi_actions, fix, confirm):
+    """Every digit pushed, then the knob times out before any further push:
+    without radio_confirm that commits; with it the entry is still waiting
+    for the confirming push, so the timeout reverts to the start value."""
+    entry = _include_entry("numeric_display")
+    w = _build(qtbot, "numeric_display", dict(entry["options"]),
+               preference=entry["preferences"],
+               preferences=_shipped_preferences(radio_confirm=confirm))
+    text = "0209.5"
+    assert w.enc_select() is True
+    last = None
+    for _ in range(len(text)):
+        d = w.encoder_num_digit
+        for _turn in range(10):
+            if w.encoder_num_string[d] == text[d]:
+                break
+            w.enc_changed(1)
+        last = w.enc_clicked()
+        if last is False or d == len(text) - 1:
+            break
+    assert w.encoder_num_string == text
+    assert last is confirm              # True: still waiting for the push
+    w.enc_highlight(False)              # the knob times out
+    want = 362.0 if confirm else 209.5
+    assert fix.db.get_item("ADF1FREQ").value == pytest.approx(want)
+    assert (("ADF1FREQ", "209.5") in _sent(fix)) is not confirm
 
 
 def test_the_first_digit_after_0_cannot_start_below_190(freq):
@@ -274,3 +324,71 @@ def test_the_radio_screen_carries_the_adf_head():
     insts = yaml.safe_load(_RADIO.read_text())["RADIO"]["instruments"]
     adf = [i for i in insts if i.get("type") == "include,includes/radio/adf1.yaml"]
     assert len(adf) == 1 and not adf[0].get("disabled")
+
+
+# --- preferences (billmallard/pyEfis#766) -------------------------------------
+#
+# The frequency box once named the COM active-frequency preference (TEXT1),
+# so the 8khz style turned it into an 8.33 kHz COM channel entry. It now has
+# its own, TEXT7: no 8khz style, and the radio-wide radio_confirm style as on
+# the COM. These resolve the include through the shipped preferences.yaml, as
+# the screen builder does, under every combination of the radio styles.
+
+
+def _resolved(inst_type, **style):
+    prefs = _shipped_preferences(**style)
+    entry = yaml.safe_load(yaml.safe_dump(_include_entry(inst_type)))
+    screenbuilder_preferences.apply_preferences(entry, prefs)
+    return entry["options"]
+
+
+def test_the_frequency_box_does_not_share_a_com_preference():
+    pref = _include_entry("numeric_display").get("preferences")
+    gauges = yaml.safe_load(_PREFERENCES.read_text())["gauges"]
+    assert pref not in ("TEXT1", "TEXT5")
+    assert pref is None or pref in gauges
+
+
+@pytest.mark.parametrize("eight", [False, True])
+@pytest.mark.parametrize("confirm", [False, True])
+def test_adf1freq_keeps_half_khz_steps_and_follows_radio_confirm(eight, confirm):
+    opts = _resolved("numeric_display", **{"8khz": eight,
+                                           "radio_confirm": confirm})
+    assert opts["dbkey"] == "ADF1FREQ"
+    assert opts["encoder_multiplier"] == pytest.approx(0.5)
+    assert opts["encoder_num_enforce_multiplier"] is True
+    assert opts["encoder_num_mask"] == "0000.0"
+    assert bool(opts.get("encoder_num_require_confirm", False)) is confirm
+    assert not opts.get("encoder_num_8khz_channels", False)
+    assert "encoder_radio_spacing" not in opts
+
+
+def test_the_ghost_mask_fits_the_adf_readout():
+    opts = _resolved("numeric_display", ghost=True)
+    assert len(opts["font_ghost_mask"]) == len(opts["font_mask"]) == 6
+    assert opts["font_ghost_mask"].index(".") == opts["font_mask"].index(".")
+
+
+def test_the_com_active_preference_still_carries_the_radio_styles():
+    """The split is ADF-only: a COM box naming TEXT1 keeps both styles."""
+    prefs = yaml.safe_load(_PREFERENCES.read_text())
+    prefs["style"].update({"8khz": True, "radio_confirm": True})
+    entry = {"type": "numeric_display", "preferences": "TEXT1",
+             "options": {"encoder_multiplier": 0.025}}
+    screenbuilder_preferences.apply_preferences(entry, prefs)
+    assert entry["options"]["encoder_num_require_confirm"] is True
+    assert entry["options"]["encoder_num_8khz_channels"] is True
+    assert entry["options"]["encoder_multiplier"] == pytest.approx(0.008333333333)
+
+
+def test_the_built_widget_tunes_half_khz_with_every_radio_style_on(qtbot, adf_bus,
+                                                                    hmi_actions):
+    """Through the real screen path, with the shipped preferences file."""
+    entry = _include_entry("numeric_display")
+    w = _build(qtbot, "numeric_display", dict(entry["options"]),
+               preference=entry["preferences"],
+               preferences=_shipped_preferences(**{"8khz": True,
+                                                   "radio_confirm": True}))
+    assert w.encoder_multiplier == pytest.approx(0.5)
+    assert w.encoder_num_require_confirm is True
+    assert not w.encoder_num_8khz_channels

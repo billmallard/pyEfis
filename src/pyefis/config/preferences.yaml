@@ -658,3 +658,18 @@ gauges:
     styles:
       ghost:
         font_ghost_mask: "~~~~~~~~~~~~" 
+
+  TEXT7:
+    #ADF1 Freq (includes/radio/adf1.yaml). Its own entry, not TEXT1: the
+    #8khz style is VHF COM channel spacing and must not reach a kHz ADF
+    #entry in 0.5 kHz steps (billmallard/pyEfis#766). radio_confirm is the
+    #pilot's choice for every radio, so it applies here as on the COM. The
+    #looks follow the COM displays.
+    styles:
+      radio_confirm:
+        encoder_num_require_confirm: true
+      ghost:
+        font_ghost_mask: "~~~~.~"
+      dseg:
+        encoder_num_mask_blank_character: "!"
+        font_family: "DSEG14 Classic"
