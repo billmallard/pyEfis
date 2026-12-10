@@ -502,24 +502,12 @@ class _FakeSVSRenderer:
     tested without a real GL context."""
 
     def __init__(self):
-        self._water_worker = None
-        self._hwy_worker = None
         self._async_state = {}
-        self.water_calls = 0
 
     def draw(self, p, w, h, ac_lat, ac_lon, ac_alt_ft, pitch_deg,
              roll_deg, heading_deg, pixels_per_deg,
              device_pixel_ratio=1.0):
         time.sleep(0.01)
-
-    def _collect_water_triangles(self, ac_lat, ac_lon, range_nm):
-        self.water_calls += 1
-        if self.water_calls == 1:
-            self._water_worker = object()   # simulate a fresh kickoff
-
-    def _collect_highways(self, ac_lat, ac_lon, ac_alt_ft, range_nm,
-                          pixels_per_deg):
-        pass   # never touches _hwy_worker -> every call is a "hit"
 
     def _async_cache(self, name, key, builder):
         st = self._async_state.setdefault(
@@ -530,22 +518,13 @@ class _FakeSVSRenderer:
         return st["val"]
 
 
-def test_install_svs_hooks_counts_water_hit_then_miss(bmg):
+def test_install_svs_hooks_counts_water_miss_then_hit(bmg):
     f = _FakeSVSRenderer()
     samples, collectors, restore = bmg._install_svs_hooks(f)
-    f._collect_water_triangles(0.0, 0.0, 10.0)   # miss: kicks a worker
-    f._collect_water_triangles(0.0, 0.0, 10.0)   # hit: worker unchanged
+    f._async_cache("water", ("k",), lambda: None)   # miss: kicks a worker
+    f._async_cache("water", ("k",), lambda: None)   # hit: worker unchanged
     assert collectors["water"] == {"hit": 1, "miss": 1}
     assert collectors["highways"] == {"hit": 0, "miss": 0}
-    restore()
-
-
-def test_install_svs_hooks_counts_highway_always_hit(bmg):
-    f = _FakeSVSRenderer()
-    samples, collectors, restore = bmg._install_svs_hooks(f)
-    f._collect_highways(0.0, 0.0, 0.0, 10.0, 100.0)
-    f._collect_highways(0.0, 0.0, 0.0, 10.0, 100.0)
-    assert collectors["highways"] == {"hit": 2, "miss": 0}
     restore()
 
 
@@ -562,10 +541,10 @@ def test_install_svs_hooks_counts_async_cache_obstacles(bmg):
 def test_install_svs_hooks_restore_stops_counting(bmg):
     f = _FakeSVSRenderer()
     samples, collectors, restore = bmg._install_svs_hooks(f)
-    f._collect_highways(0.0, 0.0, 0.0, 10.0, 100.0)
+    f._async_cache("highways", ("k",), lambda: None)
     restore()
-    f._collect_highways(0.0, 0.0, 0.0, 10.0, 100.0)   # not counted anymore
-    assert collectors["highways"] == {"hit": 1, "miss": 0}
+    f._async_cache("highways", ("k",), lambda: None)   # not counted anymore
+    assert collectors["highways"] == {"hit": 0, "miss": 1}
 
 
 def test_install_svs_hooks_measures_draw_gap_and_total(bmg):
