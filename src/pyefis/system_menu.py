@@ -255,6 +255,10 @@ _BTN_STYLE = (
     "QPushButton { color: #EEEEEE; background-color: #202830;"
     " border: 1px solid #4A5A6A; border-radius: 6px; padding: 0 12px; }"
     "QPushButton:pressed { background-color: #38444F; }"
+    # A control that cannot act (Confirm with nothing to send, a step past
+    # the bound, an unavailable entry) must not look like one that can.
+    "QPushButton:disabled { color: #5C6670; background-color: #12171C;"
+    " border: 1px dashed #2E3A46; }"
 )
 _BTN_CURRENT_STYLE = (
     "QPushButton { color: #FFFFFF; background-color: #2C3A48;"
