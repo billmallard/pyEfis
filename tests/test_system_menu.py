@@ -304,7 +304,7 @@ def test_mouse_swipe_opens_the_menu(ui, qtbot):
     _mouse(win, "move", *END)
     _mouse(win, "release", *END)
     qtbot.waitUntil(menu.isVisible, timeout=1000)
-    assert set(menu.buttons) == {"Data Status", "About", "Screens", "Close"}
+    assert set(menu.buttons) == {"Data Status", "About", "Screens", "Setup", "Close"}
 
 
 def test_touch_swipe_opens_the_menu(ui, qtbot):
@@ -495,7 +495,7 @@ def test_screens_page_back_returns_to_the_main_page(ui):
     menu.open_menu()
     _click(menu.buttons["Screens"])
     _click(menu.buttons["Back"])
-    assert set(menu.buttons) == {"Data Status", "About", "Screens", "Close"}
+    assert set(menu.buttons) == {"Data Status", "About", "Screens", "Setup", "Close"}
 
 
 def test_opening_releases_panel_wide_knob_focus(ui):

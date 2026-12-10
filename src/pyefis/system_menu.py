@@ -36,10 +36,16 @@ Two ways in, one menu:
   Compliance's conditions on FHA row MNU-1).
 
 The menu is an overlay over whichever screen is up: Data Status, About,
-Screens, Close. It closes on Close, on a tap outside its panel, or after
-``IDLE_TIMEOUT_S`` with no touch on it. It works in flight and on the
+Screens, Setup, Close. It closes on Close, on a tap outside its panel, or
+after ``IDLE_TIMEOUT_S`` with no touch on it. It works in flight and on the
 ground: every entry is read-only or already safe in flight (Data Status's
 Update button keeps its own rule).
+
+Setup holds the installation values, one page below the top level (PSET2,
+pyEfis#761). Its first is the AHRS pitch offset ``PITCHSET``
+(:mod:`pyefis.pitch_offset`), the menu's first entry that writes: stepped,
+then confirmed, then read back from the gateway. Closing the menu, a tap
+outside, the idle timeout and Back each discard a value not yet confirmed.
 
 Data Status and About opened from here come back to the screen the pilot
 left: their Continue and Back are pointed at it for the trip, and put back
@@ -59,6 +65,7 @@ from PyQt6.QtWidgets import (QApplication, QGridLayout, QLabel, QPushButton,
                              QVBoxLayout, QWidget)
 
 from pyefis import display_metrics
+from pyefis import pitch_offset
 from pyefis.instruments import edit_focus
 from pyefis.screens.instrument_table import instrument
 
@@ -280,12 +287,22 @@ class SystemMenu(QWidget):
 
     MAIN = "main"
     SCREENS = "screens"
+    SETUP = "setup"
+    PITCH = "pitch"
+
+    PITCH_ENTRY = "Pitch Offset"
+    PITCH_UNAVAILABLE = "Pitch Offset unavailable"
+    PITCH_DOWN = "-0.1\u00b0"
+    PITCH_UP = "+0.1\u00b0"
+    PITCH_CONFIRM = "Confirm"
 
     def __init__(self, window, screens, idle_s=IDLE_TIMEOUT_S,
-                 font_family="DejaVu Sans", px_per_mm=None):
+                 font_family="DejaVu Sans", px_per_mm=None, pitch=None):
         super().__init__(window)
         self.window = window
         self.screens = screens
+        self.pitch = None       # a pitch_offset.PitchOffset, or None
+        self.labels = {}
         self.font_family = font_family
         self.px_per_mm = px_per_mm or display_metrics.pixels_per_mm()
         self.page = self.MAIN
@@ -306,6 +323,13 @@ class SystemMenu(QWidget):
         window.installEventFilter(self)
         self.hide()
         self.fit_to_parent()
+        if pitch is not None:
+            self.attach_pitch(pitch)
+
+    def attach_pitch(self, pitch):
+        """Give Setup its pitch offset entry (a PitchOffset)."""
+        self.pitch = pitch
+        pitch.changed.connect(self._pitch_refresh)
 
     # --- geometry ---
     def eventFilter(self, obj, event):
@@ -357,7 +381,11 @@ class SystemMenu(QWidget):
         self.touched()
 
     def close_menu(self):
+        """Every way out (Close, a tap outside, the idle timeout, a screen
+        change) ends here, and drops an unconfirmed pitch offset."""
         self.idle.stop()
+        if self.pitch is not None:
+            self.pitch.discard()
         self.hide()
 
     def _idle_close(self):
@@ -398,6 +426,7 @@ class SystemMenu(QWidget):
                         sub.setParent(None)
                         sub.deleteLater()
         self.buttons = {}
+        self.labels = {}
 
     def _button(self, label, slot, current=False):
         b = QPushButton(label)
@@ -414,6 +443,15 @@ class SystemMenu(QWidget):
         t.setFont(self._font(0.36))
         t.setStyleSheet("color:#969696;")
         self._layout.addWidget(t)
+
+    def _label(self, name, scale=0.40):
+        t = QLabel("")
+        t.setFont(self._font(scale))
+        t.setStyleSheet("color:#EEEEEE;")
+        t.setWordWrap(True)
+        self.labels[name] = t
+        self._layout.addWidget(t)
+        return t
 
     def show_page(self, page):
         self._clear()
@@ -435,12 +473,43 @@ class SystemMenu(QWidget):
                 grid.addWidget(b, i // cols, i % cols)
             self._layout.addLayout(grid)
             self._layout.addWidget(self._button("Back", self._back))
+        elif page == self.SETUP:
+            self._cols = 1
+            self._title("Setup")
+            if self.pitch is not None and self.pitch.available():
+                self._layout.addWidget(self._button(self.PITCH_ENTRY,
+                                                    self._to_pitch))
+            else:
+                b = self._button(self.PITCH_UNAVAILABLE, lambda: None)
+                b.setEnabled(False)
+                self._layout.addWidget(b)
+            self._layout.addWidget(self._button("Back", self._back))
+        elif page == self.PITCH:
+            self._cols = 1
+            self._title("Pitch Offset")
+            self._label("pitch_current")
+            self._label("pitch_new", 0.52)
+            row = QGridLayout()
+            row.setSpacing(self._layout.spacing())
+            row.addWidget(self._button(self.PITCH_DOWN,
+                                       functools.partial(self._pitch_step, -1)),
+                          0, 0)
+            row.addWidget(self._button(self.PITCH_UP,
+                                       functools.partial(self._pitch_step, 1)),
+                          0, 1)
+            self._layout.addLayout(row)
+            self._layout.addWidget(self._button(self.PITCH_CONFIRM,
+                                                self._pitch_confirm))
+            self._label("pitch_status", 0.34)
+            self._layout.addWidget(self._button("Back", self._to_setup))
+            self._pitch_refresh()
         else:
             self._cols = 1
             self._title("System")
             rows = [("Data Status", self.go_data_status),
                     ("About", self.go_about),
-                    ("Screens", self._to_screens)]
+                    ("Screens", self._to_screens),
+                    ("Setup", self._to_setup)]
             rows += self._freeze_monitor_rows()
             rows.append(("Close", self.close_menu))
             for label, slot in rows:
@@ -490,6 +559,69 @@ class SystemMenu(QWidget):
 
     def _back(self):
         self.show_page(self.MAIN)
+
+    def _to_setup(self):
+        # Back from the pitch page lands here: an unconfirmed value goes.
+        if self.pitch is not None:
+            self.pitch.discard()
+        self.show_page(self.SETUP)
+
+    # --- the pitch offset page (PSET2) ---
+    def _to_pitch(self):
+        if self.pitch is None or not self.pitch.available():
+            return
+        self.pitch.reset()
+        self.show_page(self.PITCH)
+
+    def _pitch_step(self, direction):
+        self.touched()
+        self.pitch.step(direction)
+
+    def _pitch_confirm(self):
+        self.touched()
+        self.pitch.confirm()
+
+    @staticmethod
+    def _deg(value):
+        return "%+.1f\u00b0" % value
+
+    def _pitch_refresh(self):
+        """Labels and enabled states from the model. Runs on every change
+        the model reports, page shown or not."""
+        if self.page != self.PITCH or "pitch_current" not in self.labels:
+            return
+        p = self.pitch
+        limit = "limit \u00b1%.1f\u00b0" % pitch_offset.LIMIT_DEG
+        if not p.available():
+            self.labels["pitch_current"].setText(
+                "Unavailable: the gateway reports no valid %s. Nothing is "
+                "written." % pitch_offset.KEY)
+        else:
+            self.labels["pitch_current"].setText(
+                "Gateway holds %s (%s)" % (self._deg(p.current()), limit))
+        if p.pending is not None:
+            self.labels["pitch_new"].setText("New: %s" % self._deg(p.pending))
+        else:
+            self.labels["pitch_new"].setText("")
+        if p.status == pitch_offset.VERIFYING:
+            status = "Sent; waiting for the gateway..."
+        elif p.status == pitch_offset.READ_BACK:
+            value, bad, fail = p.readback
+            status = "Gateway now holds %s" % self._deg(value)
+            if bad or fail:
+                status += ", flagged %s" % ("failed" if fail else "bad")
+        elif p.status == pitch_offset.NO_REPLY:
+            status = "No reply from the gateway: the offset is not confirmed"
+        elif p.pending is not None:
+            status = "Not set until Confirm"
+        else:
+            status = ""
+        self.labels["pitch_status"].setText(status)
+        self.buttons[self.PITCH_DOWN].setEnabled(p.can_step(-1))
+        self.buttons[self.PITCH_UP].setEnabled(p.can_step(1))
+        self.buttons[self.PITCH_CONFIRM].setEnabled(p.can_confirm())
+        if self.isVisible():
+            self._place_panel()
 
     # --- navigation ---
     def screen_names(self):
@@ -591,6 +723,11 @@ def initialize(window, fix, screens):
     except Exception:
         log.error("system menu: could not build the menu", exc_info=True)
         return None
+    try:
+        menu.attach_pitch(pitch_offset.PitchOffset(parent=menu))
+    except Exception:
+        log.error("system menu: the pitch offset entry is off", exc_info=True)
+        menu.pitch = None
     try:
         rec = CornerSwipe(size.width(), size.height(), ppm)
         menu.swipe = SwipeFilter(window, menu, rec)
