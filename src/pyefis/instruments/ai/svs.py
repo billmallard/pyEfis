@@ -738,6 +738,8 @@ class SVSRenderer:
         self._collect_slot = threading.Lock()
         # Generic async cache slots (airports, obstacles, ...).
         self._async_state = {}
+        # Generic synchronous key cache slots (_keyed_cache).
+        self._keyed_state = {}
         # Cross-thread wake signal (AER-1714). Every async collector below
         # (water, highways, and anything routed through _async_cache) only
         # ever gets consumed from the render thread's next draw pass. On a
@@ -1476,10 +1478,22 @@ class SVSRenderer:
             return None
         if not atlas_uvs:
             return None
+        # Keyed like the markings collector (SM6): the GL side re-uploads
+        # its cached VBO only when this array's identity changes, so a
+        # fresh array per frame meant a per-frame emit loop and upload.
+        airports = self._get_airports_cached(ac_lat, ac_lon)
+        key = self._collect_key(ac_lat, ac_lon, self._collect_range_nm,
+                                round(self.detail_distance_nm, 2))
+        return self._keyed_cache(
+            "runway_designators", key,
+            lambda: self._build_runway_designator_quads(
+                ac_lat, ac_lon, airports, atlas_uvs),
+            airports, atlas_uvs)
 
+    def _build_runway_designator_quads(self, ac_lat, ac_lon, airports,
+                                       atlas_uvs):
         lat_cos = math.cos(math.radians(ac_lat))
         range_m = self.range_nm * 1852.0
-        airports = self._get_airports_cached(ac_lat, ac_lon)
         q_detail_distance_nm = self.detail_distance_nm
 
         out = []
@@ -1634,6 +1648,22 @@ class SVSRenderer:
         return self._async_cache(
             "airports", key,
             lambda: list(self._airports_in_range(ac_lat, ac_lon))) or []
+
+    def _keyed_cache(self, name, key, builder, *sources):
+        """Synchronous key-based cache: return the value built for *key*,
+        or run *builder* on this thread and keep its result (``None``
+        included). *sources* are the inputs the result was built from --
+        the async airports list, the glyph atlas; a different object
+        (compared by identity, not content) rebuilds even when *key* has
+        not moved, so a collector that ran on a cold or stale airports
+        list picks up the new list the frame it lands."""
+        st = self._keyed_state.get(name)
+        if (st is not None and st[0] == key and len(st[1]) == len(sources)
+                and all(a is b for a, b in zip(st[1], sources))):
+            return st[2]
+        val = builder()
+        self._keyed_state[name] = (key, sources, val)
+        return val
 
     def _async_cache(self, name, key, builder):
         """Generic key-based cache whose rebuilds run on a daemon

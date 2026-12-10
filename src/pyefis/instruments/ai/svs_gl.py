@@ -1693,7 +1693,7 @@ class SVSGLRenderer:
                         prog.release()
                         try:
                             # Cached-VBO text path: the designator collector is
-                            # async/TTL-cached (stable array identity), so the
+                            # key-cached (stable array identity), so the
                             # per-glyph quad upload only re-runs when the runway
                             # set or patch origin changes -- not every frame.
                             # Single white colour -> a one-entry group dict.
