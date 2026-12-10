@@ -32,6 +32,8 @@ import hashlib
 
 from pyefis import cfg
 from pyefis import __version__
+from pyefis.hmi.data import STOCK_LAYER
+from pyefis.hmi.stock_bindings_history import STOCK_KEY_HISTORY
 
 if "pyAvTools" not in ''.join(sys.path):
     neighbor_tools = os.path.join('..', 'pyAvTools')
@@ -107,6 +109,19 @@ def create_config_dir(basedir):
                 if not os.path.exists(filepath): 
                     copy_file(each.as_posix(), filepath)
                     continue
+                # The stock bindings layer is replaced at every upgrade, even
+                # when edited: changes belong in the builder's default.yaml
+                # (BINDMERGE1).  An edited copy is kept as .bak.
+                if filename == STOCK_BINDINGS:
+                    if not sha256sum(filepath) == sha256sum(each.as_posix()):
+                        if os.path.getmtime(filepath) != 350039106.789:
+                            shutil.copy(filepath, filepath + ".bak")
+                            _seed_note(f"{filepath} was edited; replaced with the "
+                                       f"stock version, the edited copy kept as "
+                                       f"{filepath}.bak.  Put changes in "
+                                       f"databindings/default.yaml")
+                        copy_file(each.as_posix(), filepath)
+                    continue
                 # If file has specific timestamp, it has not been edited by the user
                 if os.path.getmtime(filepath) == 350039106.789:
                     # If the file is not identical to the one in this version, replace it
@@ -117,6 +132,158 @@ def create_config_dir(basedir):
                     copy_file(each.as_posix(), filepath, ".dist")
 
     copy_dir('config')
+    migrate_bindings_to_stock_layer(basedir + "/config")
+
+
+# The stock bindings layer (BINDMERGE1), replaced at every upgrade, and the
+# marker beside it that records the one-time migration of the builder's file.
+STOCK_BINDINGS = "config/databindings/stock.yaml"
+STOCK_LAYER_MARKER = ".stock-layer-migrated"
+
+# What the config seed did to an edited file, held until logging is set up
+# (create_config_dir runs before it, and under xinit stdout reaches no log).
+seed_notes = []
+
+
+def _seed_note(msg):
+    print(msg)
+    seed_notes.append(msg)
+
+
+def _binding_items(text):
+    """The `items` sequence node of a bindings file, or None."""
+    root = yaml.compose(text)
+    if not isinstance(root, yaml.MappingNode):
+        return None
+    for k, v in root.value:
+        if k.value == "items" and isinstance(v, yaml.SequenceNode) and not v.flow_style:
+            return v
+    return None
+
+
+def migrate_bindings_to_stock_layer(config_dir):
+    """Once, drop from the builder's databindings/default.yaml each key whose
+    entries are a copy of stock's entries on that key (BINDMERGE1).
+
+    Before the stock layer, default.yaml held the stock bindings themselves,
+    so an install whose file was edited still carries copies of them, from
+    whichever release it was edited at.  The builder's layer replaces the
+    stock layer key by key, so a copy would keep an old stock command on its
+    key for good.  The comparison is per key, as layering is: a key's entries
+    go only when, in order, they equal stock's entries on that key in the
+    current stock.yaml or in any earlier release (STOCK_KEY_HISTORY).  A key
+    with any entry the builder changed keeps all of its entries, so an edited
+    half of a launcher pair keeps the other half.  The file's other text is
+    kept, and the old file is kept as default.yaml.bak.  A marker file records
+    that the migration ran, so the builder's file is never written again; a
+    failed attempt writes nothing, leaves no marker and is retried (and logged)
+    at the next start.  Returns the keys removed."""
+    stock_path = os.path.join(config_dir, STOCK_BINDINGS.split("/", 1)[1])
+    active_path = os.path.join(os.path.dirname(stock_path), "default.yaml")
+    marker = os.path.join(os.path.dirname(stock_path), STOCK_LAYER_MARKER)
+    if os.path.exists(marker) or not os.path.exists(stock_path):
+        return []
+
+    def done():
+        with open(marker, "w") as f:
+            f.write(f"Bindings migrated to the stock layer by pyEfis "
+                    f"{__version__} on {time.strftime('%Y-%m-%d')} (BINDMERGE1).\n"
+                    f"Delete this file to run the migration again.\n")
+
+    if not os.path.exists(active_path):
+        done()
+        return []
+    with open(stock_path) as f:
+        stock = (yaml.safe_load(f) or {}).get("items") or []
+    with open(active_path) as f:
+        text = f.read()
+    try:
+        items = _binding_items(text)
+        active = (yaml.safe_load(text) or {}).get("items") or []
+    except (yaml.YAMLError, AttributeError) as e:
+        _seed_note(f"Bindings not migrated, {active_path} does not parse: {e}")
+        return []
+    if not active:
+        done()
+        return []
+    if items is None or len(items.value) != len(active):
+        _seed_note(f"Bindings not migrated, no block 'items:' list in {active_path}")
+        return []
+
+    def per_key(entries):
+        out = {}
+        for x in entries:
+            if isinstance(x, dict):
+                out.setdefault(str(x.get("key")), []).append(x)
+        return out
+
+    known = {k: list(v) for k, v in STOCK_KEY_HISTORY.items()}
+    for key, entries in per_key(stock).items():
+        known.setdefault(key, []).append(entries)
+    removed = [key for key, entries in per_key(active).items()
+               if entries in known.get(key, [])]
+    if not removed:
+        done()
+        return []
+
+    lines = text.splitlines(True)
+    drop = set()
+    keep = []
+    for node, entry in zip(items.value, active):
+        if not (isinstance(entry, dict) and str(entry.get("key")) in removed):
+            keep.append(entry)
+            continue
+        # The node ends where the next token starts: on the next entry's
+        # line, or after the last value when the file has no final newline.
+        end = node.end_mark.line
+        if end < len(lines) and lines[end][:node.end_mark.column].strip():
+            end += 1
+        drop.update(range(node.start_mark.line, end))
+    # Comment and blank lines are kept (a group's heading, the next group's
+    # heading after an entry): only the entries' own lines go.
+    drop = {n for n in drop if lines[n].strip()[:1] not in ("", "#")}
+    migrated = "".join(line for n, line in enumerate(lines) if n not in drop)
+    try:
+        ok = ((yaml.safe_load(migrated) or {}).get("items") or []) == keep
+    except yaml.YAMLError:
+        ok = False
+    if not ok:
+        _seed_note(f"Bindings not migrated, could not remove the stock copies "
+                   f"from {active_path}")
+        return []
+    shutil.copy(active_path, active_path + ".bak")
+    with open(active_path, "w") as f:
+        f.write(migrated)
+    done()
+    _seed_note(f"Removed {len(removed)} stock binding copies from {active_path} "
+               f"(the stock layer, databindings/stock.yaml, now provides them; "
+               f"the old file is kept as {active_path}.bak): {', '.join(removed)}")
+    return removed
+
+
+def add_stock_bindings_layer(config, config_path, preferences):
+    """Load the stock bindings first when the config file does not.
+
+    A top-level default.yaml edited before the stock layer existed has no
+    DATABINDING_STOCK include, while its databindings/default.yaml may now be
+    the near-empty builder's file: without this, that install would have no
+    bindings at all.  Only a config directory that holds the stock file gets
+    it, so a hand-made config elsewhere is left as it is."""
+    bindings = config.get("databindings")
+    if not isinstance(bindings, list):
+        return
+    if any(isinstance(b, dict) and b.get("layer") == STOCK_LAYER for b in bindings):
+        return
+    stock = os.path.join(config_path, preferences["includes"]["DATABINDING_STOCK"])
+    if not os.path.exists(stock):
+        return
+    layer = cfg.from_yaml(stock, preferences=preferences)
+    items = [dict(i, layer=layer.get("layer", STOCK_LAYER))
+             for i in (layer.get("items") or []) if isinstance(i, dict)]
+    config["databindings"] = items + bindings
+    _seed_note(f"The config does not load the stock bindings layer; loaded "
+               f"{stock} first.  Add '- include: DATABINDING_STOCK' before "
+               f"DATABINDING_CONFIG under databindings: in the config file")
 
 
 def merge_dict(dest,override):
@@ -202,7 +369,13 @@ def main():
             custom = yaml.safe_load(cf)
         merge_dict(preferences,custom)
 
+    # BINDMERGE1: an older or edited preferences.yaml lacks the stock layer's
+    # include name; the stock file is always databindings/stock.yaml.
+    preferences.setdefault("includes", {}).setdefault(
+        "DATABINDING_STOCK", "databindings/stock.yaml")
+
     config = cfg.from_yaml(config_file,preferences=preferences)
+    add_stock_bindings_layer(config, config_path, preferences)
 
     # If running under systemd
     if environ.get('INVOCATION_ID', False):
@@ -243,132 +416,148 @@ def main():
         log.setLevel(logging.INFO)
     if args.debug:
         log.setLevel(logging.DEBUG)
+    for note in seed_notes:
+        log.warning(note)
+    seed_notes.clear()
     log.info("Starting pyEFIS")
 
     # NFX1: send each write's quality flags in the Net-FIX order.
     fix_watchdog.use_spec_flag_order()
-    fix.initialize(config)
-    pyefis_ver = fix.db.get_item('PYEFIS_VERSION')
-
-    # CERT1: a gateway that hangs with the socket open must not leave the
-    # last values on the glass as good.  start() never raises, so it cannot
-    # stop the display; when it is off, gui shows that on the glass.
-    link_watchdog = fix_watchdog.start(fix.db, config.get("main") or {})
-
-    hmi.initialize(config)
-
-    if 'FMS' in config:
-        sys.path.insert(0, config["FMS"]["module_dir"])
-        fms = instrument_table.external_module("FixIntf")
-        fms.start(config["FMS"]["aircraft_config"])
-
-    # DEMO4: the kiosk lock is read by instruments as they build and paint.
-    kiosk.configure(config.get("kiosk"))
-
+    # STARTGUARD1: fix.initialize()/hmi.initialize() start non-daemon
+    # background threads that block forever waiting on the FIX bus. If any
+    # startup step after that lets an exception unwind normally, the main
+    # thread dies but those threads keep the process alive (0% CPU, stuck
+    # in the interpreter's non-daemon-thread join at shutdown) -- a
+    # permanently black display that no supervisor can see or restart: the
+    # frame monitor never armed, because nothing ever painted. os._exit()
+    # skips that join and kills the process outright so systemd's
+    # Restart=always can actually fire. The guard therefore spans every
+    # step from the FIX client to app.exec(), not just the GUI build.
+    step = "FIX client"
     try:
+        fix.initialize(config)
+        pyefis_ver = fix.db.get_item('PYEFIS_VERSION')
+
+        # CERT1: a gateway that hangs with the socket open must not leave the
+        # last values on the glass as good.  start() never raises, so it cannot
+        # stop the display; when it is off, gui shows that on the glass.
+        link_watchdog = fix_watchdog.start(fix.db, config.get("main") or {})
+
+        step = "HMI"
+        hmi.initialize(config)
+
+        if 'FMS' in config:
+            sys.path.insert(0, config["FMS"]["module_dir"])
+            fms = instrument_table.external_module("FixIntf")
+            fms.start(config["FMS"]["aircraft_config"])
+
+        # DEMO4: the kiosk lock is read by instruments as they build and paint.
+        kiosk.configure(config.get("kiosk"))
+
+        step = "GUI"
         gui.initialize(config,config_path,preferences)
-    except Exception:
-        # fix.initialize()/hmi.initialize() above have already started
-        # non-daemon background threads that block forever waiting on the
-        # FIX bus. If we let this exception unwind normally, the main
-        # thread dies but those threads keep the process alive (0% CPU,
-        # stuck in the interpreter's non-daemon-thread join at shutdown) --
-        # a permanently black display that no supervisor can see or
-        # restart. os._exit() skips that join and kills the process
-        # outright so systemd's Restart=always can actually fire.
-        log.critical("Fatal error initializing GUI - exiting", exc_info=True)
-        os._exit(1)
 
-    # Do this after the widgets subscribe to the item
-    pyefis_ver.value = __version__
+        # Do this after the widgets subscribe to the item
+        pyefis_ver.value = __version__
 
-    # CERT12d: a hung GUI thread must not leave a frozen PFD flagged good.
-    # The check runs in a supervisor process; after a startup grace it kills
-    # pyEfis 3 s after the last frame and systemd restarts it. Built before
-    # the kiosk strip and the system menu so both stack above its cue; the
-    # system menu reads it from the window for the pilot override.
-    frame_mon = frame_monitor.start(gui.mainWindow, config.get("main") or {})
-    try:
-        gui.mainWindow.frameMonitor = frame_mon
-    except Exception:
-        log.error("frame monitor: no pilot override on this window",
-                  exc_info=True)
-
-    # DEMO4: the DEMO marking on every install, the page follower in kiosk
-    # mode. After the screens and the startup notice, so it stacks on top.
-    kiosk.initialize(gui.mainWindow, fix, gui.screens)
-
-    # MENU1: the system menu (Data Status, About, Screens), opened by the
-    # top-right corner swipe or the SYSMENU key. Built last so it stacks on
-    # top of every screen and banner.
-    system_menu.initialize(gui.mainWindow, fix, gui.screens)
-
-    # A kiosk has no keyboard, and a key must not reach exit (brief 6.2).
-    if "keybindings" in config and kiosk.locked():
-        log.info("kiosk: keybindings not loaded")
-    elif "keybindings" in config:
-        hmi.keys.initialize(gui.mainWindow, config["keybindings"])
-    hooks.initialize(config['hooks'])
-
-    # SIGUSR1 -> dump screenshot of mainWindow to /tmp/pyefis_screenshot.png.
-    # Signal-handler runs in the main thread but outside the Qt event loop,
-    # so calling QWidget.grab() directly from inside the handler is unsafe.
-    # The signal just flips a flag; a QTimer in Qt's loop does the real work.
-    #
-    # AER-2002: on the Pi 5 (eglfs), grabbing a window that contains a
-    # QOpenGLWidget (the SVS AI viewport) forces Qt's internal GL-widget
-    # grab path (an FBO resize/readback it owns, not something pyEfis code
-    # can hook into or retry). The Pi's CMA pool is chronically ~0 free in
-    # steady state (confirmed live: CmaTotal 65536 kB, CmaFree 16 kB with no
-    # screenshot involved) -- corroborated independently by
-    # /tmp/svs_gl_failure.log entries from days before this issue showing
-    # the V3D driver returning a genuine GL_OUT_OF_MEMORY with no screenshot
-    # anywhere near them. Any extra GL allocation on this box is a coin
-    # flip, and Qt's own grab path has no failure recovery: a failed
-    # allocation there leaves the widget's surface black with no exception
-    # pyEfis can catch, unlike svs.py's own draw() errors (which retry and
-    # fall back to the brown "SVS UNAVAIL" ground). There is no safe way to
-    # make that Qt-internal path GL-safe from here, so skip it entirely
-    # under eglfs rather than gamble with the live display.
-    _is_eglfs = app.platformName() == "eglfs"
-    import signal as _signal_mod
-    from PyQt6.QtCore import QTimer as _QTimer
-    _screenshot_pending = [False]
-    def _on_sigusr1(_signum, _frame):
-        _screenshot_pending[0] = True
-    def _maybe_screenshot():
-        if not _screenshot_pending[0]:
-            return
-        _screenshot_pending[0] = False
-        if _is_eglfs:
-            log.warning(
-                "SIGUSR1 screenshot skipped: eglfs platform (AER-2002 -- "
-                "grabbing the SVS QOpenGLWidget here can black it out "
-                "until restart, see pyEfis/CLAUDE.md)")
-            return
+        # CERT12d: a hung GUI thread must not leave a frozen PFD flagged good.
+        # The check runs in a supervisor process; after a startup grace it kills
+        # pyEfis 3 s after the last frame and systemd restarts it. Built before
+        # the kiosk strip and the system menu so both stack above its cue; the
+        # system menu reads it from the window for the pilot override.
+        step = "frame monitor"
+        frame_mon = frame_monitor.start(gui.mainWindow, config.get("main") or {})
         try:
-            target = gui.mainWindow if gui.mainWindow else app.primaryScreen()
-            ok = save_screenshot(target, "/tmp/pyefis_screenshot.png")
-            log.info(f"screenshot save -> /tmp/pyefis_screenshot.png ({ok})")
+            gui.mainWindow.frameMonitor = frame_mon
+        except Exception:
+            log.error("frame monitor: no pilot override on this window",
+                      exc_info=True)
+
+        # DEMO4: the DEMO marking on every install, the page follower in kiosk
+        # mode. After the screens and the startup notice, so it stacks on top.
+        step = "kiosk"
+        kiosk.initialize(gui.mainWindow, fix, gui.screens)
+
+        # MENU1: the system menu (Data Status, About, Screens), opened by the
+        # top-right corner swipe or the SYSMENU key. Built last so it stacks on
+        # top of every screen and banner.
+        step = "system menu"
+        system_menu.initialize(gui.mainWindow, fix, gui.screens)
+
+        step = "keybindings"
+        # A kiosk has no keyboard, and a key must not reach exit (brief 6.2).
+        if "keybindings" in config and kiosk.locked():
+            log.info("kiosk: keybindings not loaded")
+        elif "keybindings" in config:
+            hmi.keys.initialize(gui.mainWindow, config["keybindings"])
+        step = "hooks"
+        # A hand-written config may have no hooks: key at all.
+        hooks.initialize(config.get("hooks") or {})
+
+        # SIGUSR1 -> dump screenshot of mainWindow to /tmp/pyefis_screenshot.png.
+        # Signal-handler runs in the main thread but outside the Qt event loop,
+        # so calling QWidget.grab() directly from inside the handler is unsafe.
+        # The signal just flips a flag; a QTimer in Qt's loop does the real work.
+        #
+        # AER-2002: on the Pi 5 (eglfs), grabbing a window that contains a
+        # QOpenGLWidget (the SVS AI viewport) forces Qt's internal GL-widget
+        # grab path (an FBO resize/readback it owns, not something pyEfis code
+        # can hook into or retry). The Pi's CMA pool is chronically ~0 free in
+        # steady state (confirmed live: CmaTotal 65536 kB, CmaFree 16 kB with no
+        # screenshot involved) -- corroborated independently by
+        # /tmp/svs_gl_failure.log entries from days before this issue showing
+        # the V3D driver returning a genuine GL_OUT_OF_MEMORY with no screenshot
+        # anywhere near them. Any extra GL allocation on this box is a coin
+        # flip, and Qt's own grab path has no failure recovery: a failed
+        # allocation there leaves the widget's surface black with no exception
+        # pyEfis can catch, unlike svs.py's own draw() errors (which retry and
+        # fall back to the brown "SVS UNAVAIL" ground). There is no safe way to
+        # make that Qt-internal path GL-safe from here, so skip it entirely
+        # under eglfs rather than gamble with the live display.
+        step = "screenshot handler"
+        _is_eglfs = app.platformName() == "eglfs"
+        import signal as _signal_mod
+        from PyQt6.QtCore import QTimer as _QTimer
+        _screenshot_pending = [False]
+        def _on_sigusr1(_signum, _frame):
+            _screenshot_pending[0] = True
+        def _maybe_screenshot():
+            if not _screenshot_pending[0]:
+                return
+            _screenshot_pending[0] = False
+            if _is_eglfs:
+                log.warning(
+                    "SIGUSR1 screenshot skipped: eglfs platform (AER-2002 -- "
+                    "grabbing the SVS QOpenGLWidget here can black it out "
+                    "until restart, see pyEfis/CLAUDE.md)")
+                return
+            try:
+                target = gui.mainWindow if gui.mainWindow else app.primaryScreen()
+                ok = save_screenshot(target, "/tmp/pyefis_screenshot.png")
+                log.info(f"screenshot save -> /tmp/pyefis_screenshot.png ({ok})")
+            except Exception as e:
+                log.warning(f"screenshot failed: {e}")
+        _screenshot_timer = None
+        _sigusr1_armed = False
+        try:
+            _prev_sigusr1 = _signal_mod.signal(_signal_mod.SIGUSR1, _on_sigusr1)
+            _sigusr1_armed = True
+            _screenshot_timer = _QTimer()
+            _screenshot_timer.setInterval(100)
+            _screenshot_timer.timeout.connect(_maybe_screenshot)
+            _screenshot_timer.start()
+            if _is_eglfs:
+                log.info(
+                    "SIGUSR1 handler armed (eglfs: screenshot disabled, "
+                    "AER-2002 -- see pyEfis/CLAUDE.md)")
+            else:
+                log.info("SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed")
         except Exception as e:
-            log.warning(f"screenshot failed: {e}")
-    _screenshot_timer = None
-    _sigusr1_armed = False
-    try:
-        _prev_sigusr1 = _signal_mod.signal(_signal_mod.SIGUSR1, _on_sigusr1)
-        _sigusr1_armed = True
-        _screenshot_timer = _QTimer()
-        _screenshot_timer.setInterval(100)
-        _screenshot_timer.timeout.connect(_maybe_screenshot)
-        _screenshot_timer.start()
-        if _is_eglfs:
-            log.info(
-                "SIGUSR1 handler armed (eglfs: screenshot disabled, "
-                "AER-2002 -- see pyEfis/CLAUDE.md)")
-        else:
-            log.info("SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed")
-    except Exception as e:
-        log.warning(f"could not install SIGUSR1 screenshot handler: {e}")
+            log.warning(f"could not install SIGUSR1 screenshot handler: {e}")
+    except Exception:
+        log.critical("Fatal error initializing %s - exiting", step,
+                     exc_info=True)
+        os._exit(1)
 
     # Main program loop
     try:

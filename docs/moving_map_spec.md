@@ -641,7 +641,7 @@ MAP-DCL-002 is also verified through the panel by
 
 One stock button file per map toggle, so a control head reaches every
 toggle the glass has. A head pulses the button's `TSBTN{id}NN` slot; the
-stock data binding on that slot (`databindings/default.yaml`) runs the
+stock data binding on that slot (`databindings/stock.yaml`) runs the
 button's command on any screen, so pyEfis stays the one writer of the map
 keys. Each button writes only its key, never a layer, and shows the key's
 state (green on, grey off; STYLE shows STD or NAV). A map follows a key
@@ -661,8 +661,9 @@ only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
 | 60 | `map-radar.yaml` | `MAPRADAR` | toggle |
 | 61 | `map-metar.yaml` | `MAPMETAR` | toggle |
 | 62 | `map-traffic.yaml` (MAPCTL3) | `MAPTRAFFIC` | toggle |
+| 63 | `map-airspace.yaml` (AIRSP5) | `MAPAIRSPACE` | toggle |
 
-The slots need a fix-gateway with 62 touchscreen buttons a node; on an
+The slots need a fix-gateway with 63 touchscreen buttons a node; on an
 older one each binding on a missing slot is skipped with a log line, and
 the rest load.
 

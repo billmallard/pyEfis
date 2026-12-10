@@ -195,12 +195,12 @@ panel under the TRK box, clear of the deviation scale.
 - **Map buttons:** one stock button per toggle turns a layer, the style, the
   radar or the METAR dots on and off: `buttons/map-airports.yaml`,
   `map-waypoints`, `map-navaids`, `map-airways`, `map-roads`, `map-rivers`,
-  `map-style`, `map-radar`, `map-metar` and `map-traffic`. Each writes one
-  shared key (`MAPAIRPORTS` ... `MAPRIVERS`, `MAPSTYLE`, `MAPRADAR`,
-  `MAPMETAR`, `MAPTRAFFIC`). A
+  `map-style`, `map-radar`, `map-metar`, `map-traffic` and `map-airspace`.
+  Each writes one shared key (`MAPAIRPORTS` ... `MAPRIVERS`, `MAPSTYLE`,
+  `MAPRADAR`, `MAPMETAR`, `MAPTRAFFIC`, `MAPAIRSPACE`). A
   toggle lights green while it is on; the style button reads STD or NAV. A
   control head reaches the same toggles by pulsing the button's slot
-  (`TSBTN{id}53` to `TSBTN{id}62`), so the head and the glass always agree. The map
+  (`TSBTN{id}53` to `TSBTN{id}63`), so the head and the glass always agree. The map
   follows a key only if it is bound (`layer_keys: MAP`, `map_style_key`,
   `nexrad_key`, `flight_category_key`); the stock map screens bind all four.
 - **Layer panel:** with `layer_panel` on, a **LAYERS** key at the bottom left

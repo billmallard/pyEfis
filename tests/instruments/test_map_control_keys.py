@@ -272,7 +272,7 @@ def test_a_head_pulse_reaches_the_map_through_the_stock_bindings(fix, qtbot):
         key = "TSBTN1%d" % slot
         fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
         fix.db.set_value(key, False)
-    with open("src/pyefis/config/databindings/default.yaml") as f:
+    with open("src/pyefis/config/databindings/stock.yaml") as f:
         bindings = yaml.safe_load(f)["items"]
     hmi.initialize({"databindings": bindings, "main": {"nodeID": 1}})
     for key in ("TSBTN159", "TSBTN160"):

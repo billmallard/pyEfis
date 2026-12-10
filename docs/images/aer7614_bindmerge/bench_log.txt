@@ -1,0 +1,59 @@
+Beelink bench, 2026-12-09, AVIONICS (AER-7614), layered bindings (stock.yaml
++ the builder's default.yaml). Tessera MAP page made the panel's first page
+for the run (restored after). Presses are the firmware's AD_PRESS 7 (the APT
+key). The bench's preferences.yaml is hand-edited (mtime 2026-09-12) and has
+no DATABINDING_STOCK; the code default supplied it. Its top-level default.yaml
+is unedited, so the seed replaced it with the new include list.
+
+Files: installed-old.yaml = the bench's own 12-04 edited bindings file
+(default.yaml.bak-tess9, 45 entries, no MAPCTL2). installed-lit.yaml = the same
+plus a literal `- key: TSBTN153` entry (set value MAPFIXES,true).
+
+--- A: pyEfis dev b2db6d91 (has #774's append), installed-lit.yaml
+installed 'lit': 46 entries, MAPCTL2 lines 0, sha 141083421996581d
+WARNING root - Added stock bindings to .../databindings/default.yaml: TSBTN{id}53, ..., TSBTN{id}63
+builder file after start: sha d0e579e379e79808, 53 entries; on key 153:
+   {'key': 'TSBTN153', 'condition': True, 'action': 'set value', 'args': 'MAPFIXES,true'}
+   {'key': 'TSBTN{id}53', 'condition': True, 'action': 'toggle bit', 'args': 'MAPAIRPORTS'}
+before: MAPAIRPORTS True, MAPFIXES True
+ 2.858 AD_PRESS 7
+ 2.860 netfix TSBTN153;True / False
+ 2.862 netfix MAPFIXES;True;00000
+ 2.903 netfix MAPAIRPORTS;False;00000
+after: MAPAIRPORTS False, MAPFIXES True          -> both commands fired
+
+--- B1: branch 1a4f0c36, installed-old.yaml
+WARNING root - Removed 35 stock binding copies from .../databindings/default.yaml
+  (the stock layer, databindings/stock.yaml, now provides them; the old file is
+  kept as .../default.yaml.bak): TSBTN{id}1, ..., TSBTN{id}52
+builder file after start: 0 entries (every entry was identical to stock);
+  saved as after-first-start.yaml; .stock-layer-migrated written
+before: MAPAIRPORTS True, MAPFIXES False
+ 2.867 AD_PRESS 7
+ 2.869 netfix TSBTN153;True / False
+ 2.870 netfix MAPAIRPORTS;False;00000
+after: MAPAIRPORTS False, MAPFIXES False         -> airports layer toggled
+second start: no migration line in the journal; cmp of the builder file
+  against after-first-start.yaml: identical (SECOND-START-WROTE-NOTHING),
+  mtime unchanged (01:10:56)
+
+--- B2: branch 1a4f0c36, installed-lit.yaml (marker removed first)
+WARNING root - Removed 35 stock binding copies ...
+INFO pyefis.hmi.data - Stock data binding on TSBTN153 overridden by the databindings file
+builder file after start: 1 entry, {'key': 'TSBTN153', ... 'MAPFIXES,true'}
+before: MAPAIRPORTS True, MAPFIXES False
+ 2.961 AD_PRESS 7
+ 2.963 netfix TSBTN153;True / False
+ 2.965 netfix MAPFIXES;True;00000
+after: MAPAIRPORTS True, MAPFIXES True           -> only the builder's command
+
+--- Frame diffs (PIL difference bbox, x11grab and SIGUSR1 agree)
+A  (1265, 721, 1541, 1042)   KSBA symbol and ARPT chip
+B1 (1265, 721, 1541, 1042)   KSBA symbol and ARPT chip
+B2 (1265, 304, 1914, 1040)   waypoint symbols and the WPT chip appear
+
+--- Restore: config files (default.yaml, preferences.yaml, databindings/) put
+back from a tar taken before the run and checked with cmp and a directory
+listing; tessera.yaml restored (cmp); MAPAIRPORTS and MAPFIXES set back to
+their values before the run (True, True); bench-deploy.sh --restore returned
+pyEfis to dev b2db6d91.

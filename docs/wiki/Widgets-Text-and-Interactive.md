@@ -175,7 +175,7 @@ external YAML) or inline fields including 'dbkey:'`.
 | `repeat` | Like `simple`, but repeats while held. |
 
 A button acts on its `dbkey` only while its screen shows. The stock panel
-commands are therefore also data bindings, in `databindings/default.yaml`: baro
+commands are therefore also data bindings, in `databindings/stock.yaml`: baro
 +/-, dimmer +/-, the nine trim buttons, heading bug -/sync/+, CDI source, the
 HDG BUG, BARO and MAP RNG focus keys, map range -/+, the autopilot target
 focus keys and KNOB FREE, the six flight plan launchers, map DCLTR, the
@@ -195,12 +195,54 @@ panel key or a GPIO button that writes the key works whatever screen is up. A
 press acts once while the button shows; touching the button still acts, as
 before. A `toggle` on a bound key keeps the key: the binding is switched off,
 with an error in the log, because a toggle left on would read as a press held
-forever. An install whose `databindings/default.yaml` predates these bindings
-keeps the old behaviour until the file is replaced. A binding whose key the
+forever. A binding whose key the
 gateway does not define, such as `TSBTN{id}61` on a gateway with fewer button
 slots, is skipped with an error in the log. A binding's `key` takes
 `{id}` as a button's `dbkey` does; `repeat_delay` and `repeat_interval` (ms) on
 a binding with a `condition` repeat its action while the condition stays true.
+
+#### Stock bindings and your own: two files
+
+The data bindings load from two files, in this order:
+
+- `databindings/stock.yaml` holds the stock bindings. pyEFIS replaces it at
+  every upgrade, even if you edited it (an edited copy is kept as
+  `stock.yaml.bak`), so new stock bindings always arrive. Do not edit it.
+- `databindings/default.yaml` is yours. It ships nearly empty, and an upgrade
+  never changes it once you have edited it.
+
+An entry in your file on a key that `stock.yaml` binds replaces every stock
+entry on that key, so your command runs alone. Keys are compared after `{id}`
+is filled in, so on display 1 `TSBTN153` and `TSBTN{id}53` are the same key.
+To remove a stock binding, give its key an entry with `action: none`:
+
+```yaml
+  - key: TSBTN{id}53
+    action: none
+```
+
+The log has one INFO line at start-up for each stock binding your file
+overrides or removes, such as
+`Stock data binding on TSBTN153 overridden by the databindings file`.
+
+**Upgrading an install that had edited `default.yaml`.** Before the split,
+`default.yaml` held the stock bindings themselves. On the first start after
+the upgrade, pyEFIS removes from it each key whose entries are a copy of
+stock's entries on that key, from the current release or any earlier one.
+A key where you changed any entry keeps all of its entries (both halves of a
+launcher pair, for example), and so do your own keys and the comments. The
+old file is saved as `default.yaml.bak`, and the log names the keys removed.
+It does this once; `databindings/.stock-layer-migrated` records that it ran,
+and your file is never written again. If the file cannot be migrated (it
+does not parse, or its list is not a plain `items:` list), nothing is
+written, the log says why, and pyEFIS tries again at the next start. If your top-level `default.yaml` was edited and has no
+`- include: DATABINDING_STOCK` line under `databindings:`, pyEFIS loads
+`stock.yaml` first anyway and logs a warning asking you to add the line.
+
+**Watch the log after an update.** A `simple` or `repeat` button of your own on
+a key that a new stock binding now uses leaves the key to that binding (see
+above). If you use that key for something else, give it an entry in your file,
+or `action: none`.
 
 ### Conditions
 
@@ -256,7 +298,7 @@ case-sensitive.
 | `change value wrap` | `KEY,delta[,period]` | Add to a FIX value, wrapping through its range (max - min). A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Without it, `HEADBUG` (0..359.9 on the bus) lands on 358.9. A stepped key gives its step count: `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `MAPDCLTR,1,5`, 0 to 4 and back to 0, and so does the stock binding on that key. |
 | `sync value` | `DEST,SOURCE` | Copy one FIX value to another: `HEADBUG,HEAD`. |
 | `toggle bit` | `KEY` | Invert a boolean FIX value. |
-| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). Nothing happens, and any focus stays, if no showing value edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run `focus: ALTSEL`, `VSSEL` and `IASSEL`. `COMSTDFREQ1` (or `COMSTDFREQSET1`) gives the knob to COM1's standby frequency, on a `com_radio` or on a gauge whose knob tunes it; `buttons/com1-standby-focus.yaml` and `com2-standby-focus.yaml` (`TSBTN{id}51`, `TSBTN{id}52`) run `focus: COMSTDFREQ1` and `COMSTDFREQ2`. The stock bindings on all these keys do the same. |
+| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). Nothing happens, and any focus stays, if no showing value edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run `focus: ALTSEL`, `VSSEL` and `IASSEL`. `COMSTDFREQ1` (or `COMSTDFREQSET1`) gives the knob to COM1's standby frequency, on a `com_radio` or on a gauge whose knob tunes it; `buttons/com1-standby-focus.yaml` and `com2-standby-focus.yaml` (`TSBTN{id}51`, `TSBTN{id}52`) run `focus: COMSTDFREQ1` and `COMSTDFREQ2`. `buttons/nav1-standby-focus.yaml` and `nav2-standby-focus.yaml` (`TSBTN{id}64`, `TSBTN{id}65`) run `focus: NAV1STDFREQ` and `NAV2STDFREQ`, which a `nav_radio` answers. The stock bindings on all these keys do the same. |
 | `release focus` | none | The value holding the knob lets go of it, as a touch elsewhere on the glass makes it. Nothing happens when nothing holds focus. A panel page that takes the knob for itself can pulse it as it opens, so a turn there does not also turn a value here. `buttons/release-focus.yaml` (`TSBTN{id}40`) runs it, and so does the stock binding on that key. |
 | `step value` | `KEY,steps` | Step the value on the showing screen that edits `KEY` along its own scale, `steps` at a time (negative for down). `MAPRANGE` steps a moving map whose `range_key` is `MAPRANGE` (or which has none) one rung of its own ladder a step, and stops at the ends: on `2,10,50,200` a + from 10 goes to 50. A fixed `change value` cannot do this, since `MAPRANGE` is the range in NM. Nothing happens if no showing value edits the key. `buttons/map-range-down.yaml` (`TSBTN{id}37`) and `buttons/map-range-up.yaml` (`TSBTN{id}38`) run `step value: MAPRANGE, -1` and `MAPRANGE, 1`, and so do the stock bindings on those keys. |
 | `set instrument units` | `NAMES:command` | `NAMES` is a comma list of FIX keys, unit groups (`Temperature`, `Pressure`, `Altitude`) or `*`; `command` is `toggle` or a unit name (`Pressure:hPa`). |
