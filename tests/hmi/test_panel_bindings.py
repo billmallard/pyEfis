@@ -186,6 +186,17 @@ def test_every_spike_page_press_changes_its_key_on_a_stock_config(
     assert panel_keys.db.get_item(target).value != before
 
 
+@pytest.mark.parametrize("n", [1, 2])
+def test_nav_standby_focus_buttons_and_bindings(n):
+    # NAVR2: the Tessera NAV page's NAVn STANDBY key pulses 64 or 65, and the
+    # button and its stock binding give the knob to NAVn's standby frequency.
+    path = os.path.join(CONFIG, "buttons", "nav%d-standby-focus.yaml" % n)
+    key = "TSBTN{id}%d" % (63 + n)
+    assert _button_command(path) == (key, [("focus", "NAV%dSTDFREQ" % n)], (None, None))
+    assert [(b["action"], b["args"]) for b in _stock_bindings()
+            if b["key"] == key] == [("focus", "NAV%dSTDFREQ" % n)]
+
+
 def test_each_binding_is_its_button_files_command():
     # A binding and the button file it stands for must not drift apart.
     commands = {}
@@ -196,9 +207,10 @@ def test_each_binding_is_its_button_files_command():
     bindings = _stock_bindings()
     # 29 one-action buttons (the COM standby focus pair is TESS6's), the
     # eleven map toggles (MAPCTL2, TRAFFIC from MAPCTL3 and AIRSPACE from
-    # AIRSP5), and the six two-action flight plan launchers (TESS7): one
-    # binding per action, in the file's order.
-    assert len(bindings) == 29 + 11 + 6 * 2
+    # AIRSP5), the six two-action flight plan launchers (TESS7) and the NAV
+    # standby focus pair (NAVR2): one binding per action, in the file's
+    # order.
+    assert len(bindings) == 29 + 11 + 6 * 2 + 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
@@ -213,11 +225,12 @@ def test_each_binding_is_its_button_files_command():
                 assert (b["repeat_delay"], b["repeat_interval"]) == (delay, interval)
     # Every invisible command button and the heading-bug, CDI-source,
     # baro-focus, map-range, autopilot target-focus, release-focus, flight
-    # plan launcher and COM standby-focus buttons have a binding.
+    # plan launcher and COM and NAV standby-focus buttons have a binding.
     names = ("*-invisible.yaml", "heading-bug-*.yaml", "cdi-source.yaml",
              "baro-focus.yaml", "map-range-*.yaml", "altsel-focus.yaml",
              "*-target-focus.yaml", "release-focus.yaml", "fpl-launch-*.yaml",
-             "map-declutter.yaml", "com*-standby-focus.yaml") + tuple(
+             "map-declutter.yaml", "com*-standby-focus.yaml",
+             "nav*-standby-focus.yaml") + tuple(
                  name for name, _key in MAP_BUTTONS.values())
     expected = {
         _button_command(p)[0]

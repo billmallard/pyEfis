@@ -133,9 +133,10 @@ That means the knob now changes it.
   **BARO** and **MAP RNG** buttons (`TSBTN{id}32`, `TSBTN{id}36`,
   `TSBTN{id}39`) select the heading bug, the altimeter setting and the map
   range. The stock **ALT SEL**, **VS SEL** and **IAS SEL** buttons
-  (`TSBTN{id}41` to `TSBTN{id}43`) select the autopilot targets, and **COM1
-  STBY** and **COM2 STBY** (`TSBTN{id}51`, `TSBTN{id}52`) a radio's standby
-  frequency. **KNOB FREE** (`TSBTN{id}40`) lets go of whatever holds the knob.
+  (`TSBTN{id}41` to `TSBTN{id}43`) select the autopilot targets, **COM1
+  STBY** and **COM2 STBY** (`TSBTN{id}51`, `TSBTN{id}52`) a COM radio's
+  standby frequency, and **NAV1 STBY** and **NAV2 STBY** (`TSBTN{id}64`,
+  `TSBTN{id}65`) a NAV radio's. **KNOB FREE** (`TSBTN{id}40`) lets go of whatever holds the knob.
   See [the `focus` action](Widgets-Text-and-Interactive#actions).
 
 | Value | Inner knob | Outer ring | Push |
