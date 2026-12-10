@@ -25,7 +25,7 @@
   NAV adapter for the session only, since the bench's runtime
   `connections/xplane.yaml` predates it.
 
-- `bench_run1/frames/`, `seq.out`, `steps.jsonl`: the X-Plane run, sim-bench
+- `bench_run1/frames/case_<case>.png`, `seq.out`, `steps.jsonl`: the X-Plane run, sim-bench
   session `c0ab6a9cc17c`, 2026-12-09 05:16-05:33Z, on the Beelink with this
   branch at `14deb9a4` staged. `seq.out` is `navr3.py`'s verdict log (9 PASS,
   0 FAIL); each case is judged on X-Plane's reports on the bus, and each

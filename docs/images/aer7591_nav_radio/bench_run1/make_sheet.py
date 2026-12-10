@@ -21,7 +21,7 @@ sheet = Image.new("RGB", (3 * W, 2 * (H + CAP)), "black")
 font = ImageFont.load_default(size=22)
 draw = ImageDraw.Draw(sheet)
 for i, (name, caption) in enumerate(CELLS):
-    frame = Image.open(os.path.join(O, "frames", name + ".png")).convert("RGB")
+    frame = Image.open(os.path.join(O, "frames", "case_" + name + ".png")).convert("RGB")
     frame = frame.crop((0, 0, 960, 1080)).resize((W, H), Image.LANCZOS)
     x, y = (i % 3) * W, (i // 3) * (H + CAP)
     draw.text((x + 10, y + 5), caption, fill="white", font=font)
