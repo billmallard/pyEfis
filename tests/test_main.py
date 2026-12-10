@@ -594,6 +594,81 @@ def test_main_exits_process_when_gui_initialize_fails(
     assert FakeApp.instances[0].exec.called is False
 
 
+def _exit_mock(monkeypatch):
+    # SystemExit stands in for the process dying, so main() stops where
+    # os._exit() would have ended it.
+    monkeypatch.setattr(main_module.os, "_exit", mock.Mock(side_effect=SystemExit(1)))
+
+
+def test_main_exits_process_when_hmi_initialize_fails(
+    monkeypatch, config_files, patched_runtime, caplog
+):
+    # STARTGUARD1: the FIX client's non-daemon thread is already running
+    # when hmi.initialize() builds the bindings, so a bad binding condition
+    # (hmi/data.py raises ValueError) must restart pyEfis, not leave the
+    # main thread dead behind a live process and a black display.
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    main_module.hmi.initialize.side_effect = ValueError("bad binding condition")
+    _exit_mock(monkeypatch)
+
+    with caplog.at_level(logging.CRITICAL), pytest.raises(SystemExit) as exc:
+        main_module.main()
+
+    assert exc.value.code == 1
+    main_module.os._exit.assert_called_once_with(1)
+    main_module.gui.initialize.assert_not_called()
+    assert FakeApp.instances[0].exec.called is False
+    assert "Fatal error initializing HMI - exiting" in caplog.text
+
+
+@pytest.mark.parametrize("target,step", [
+    ("kiosk.initialize", "kiosk"),
+    ("system_menu.initialize", "system menu"),
+    ("hooks.initialize", "hooks"),
+])
+def test_main_exits_process_when_a_step_after_the_gui_fails(
+    monkeypatch, config_files, patched_runtime, caplog, target, step
+):
+    # STARTGUARD1: the guard spans every startup step up to app.exec(), not
+    # only the GUI build.
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    module, name = target.split(".")
+    monkeypatch.setattr(getattr(main_module, module), name,
+                        mock.Mock(side_effect=RuntimeError("planted")))
+    _exit_mock(monkeypatch)
+
+    with caplog.at_level(logging.CRITICAL), pytest.raises(SystemExit) as exc:
+        main_module.main()
+
+    assert exc.value.code == 1
+    main_module.os._exit.assert_called_once_with(1)
+    assert FakeApp.instances[0].exec.called is False
+    assert "Fatal error initializing %s - exiting" % step in caplog.text
+
+
+def test_main_boots_a_config_with_no_hooks_key(
+    monkeypatch, config_files, patched_runtime
+):
+    # STARTGUARD1: a hand-written config with no hooks: key used to raise
+    # KeyError after the FIX client started, hanging the display black.
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={}))
+    _exit_mock(monkeypatch)
+
+    with pytest.raises(SystemExit) as exc:
+        main_module.main()
+
+    assert exc.value.code == 7
+    main_module.os._exit.assert_not_called()
+    main_module.hooks.initialize.assert_called_once_with({})
+    assert FakeApp.instances[0].exec.called is True
+
+
 def test_create_config_dir_copies_new_changed_and_user_modified_files(
     monkeypatch, tmp_path
 ):
