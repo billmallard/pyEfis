@@ -74,6 +74,18 @@ def connect_ro(path, **kwargs) -> sqlite3.Connection:
                            uri=True, **kwargs)
 
 
+def current_packs(kind_dir, filename) -> list[Path]:
+    """Every per-provider pack installed under *kind_dir*, sorted:
+    ``<kind_dir>/<pack id>/current/<filename>``.
+
+    The updater installs each cycle of such a pack in its own directory
+    beside ``current`` and flips ``current`` to the effective one, so a
+    staged next cycle or a leftover old one sits next to it. Only
+    ``current`` is read (BRF2)."""
+    return sorted(p for p in Path(kind_dir).glob("*/current/" + filename)
+                  if p.is_file())
+
+
 def open_pack(path, tables, kinds, *, name,
               check_same_thread=False, missing_level=logging.INFO):
     """Open the sqlite pack at *path* read-only, or return None.
