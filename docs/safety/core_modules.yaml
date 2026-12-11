@@ -61,6 +61,9 @@ groups:
       - src/pyefis/frame_monitor.py
       - src/pyefis/frame_supervisor.py
       - src/pyefis/main.py
+      # The log rate limit (BRF54): main.py puts it on every log handler, so it
+      # runs inside every log call the core makes. Standard library only.
+      - src/pyefis/logfilter.py
       - src/pyefis/gui.py
       - src/pyefis/cfg.py
       - src/pyefis/hooks.py
