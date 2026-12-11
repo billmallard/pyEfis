@@ -48,9 +48,12 @@ _ENGINE_DEFAULTS = {"int": 0, "float": 0.0, "bool": False, "str": ""}
 
 
 def _define_all_fp1_keys(fix):
-    """Defines the full PA3 route block (all ``MAX_SLOTS`` slots), staging,
-    command and engine-output keys on the fixture's mock FIX database."""
+    """Defines the full PA3 route block (all ``MAX_SLOTS`` slots) with the
+    segment table's coded procedure fields (FPLX7), staging, command and
+    engine-output keys on the fixture's mock FIX database."""
     for key, dtype, blank in fixbridge.route_key_specs():
+        _define(fix, key, dtype, blank)
+    for key, dtype, blank in fixbridge.segment_code_key_specs():
         _define(fix, key, dtype, blank)
     for key, dtype in _ENGINE_DTYPES.items():
         _define(fix, key, dtype, _ENGINE_DEFAULTS[dtype])
@@ -157,7 +160,8 @@ def test_publish_writes_slots_in_order_and_seq_last(fix):
     # writer order: FPLSEGCNT and FPLCOUNT after the rows), name, approach
     # type and cycle, then seq last.
     slot = [name for name, _, _ in fixbridge.SLOT_FIELDS]
-    row = [name for name, _, _ in fixbridge.SEGMENT_FIELDS]
+    # The coded procedure fields (FPLX7) ride each row, on a gateway that has them.
+    row = [name for name, _, _ in fixbridge.SEGMENT_FIELDS + fixbridge.SEGMENT_CODE_FIELDS]
     assert slot == ["ID", "LAT", "LON", "TYPE", "PT", "CRS", "DST", "ALT", "SPD", "SGI",
                     "FLAGS", "CTRLAT", "CTRLON", "TURN"]
     assert order == (

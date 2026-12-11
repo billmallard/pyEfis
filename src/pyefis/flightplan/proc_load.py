@@ -155,6 +155,22 @@ def segment_ident(proc, transition=None, runway=None):
     return ".".join(parts)[:model.SEGMENT_IDENT_MAX_LEN]
 
 
+def coded_idents(proc, transition=None, runway=None):
+    """The segment's ``pid``/``trn``/``rwy`` for this selection (FPLX7): the
+    procedure, its en-route transition and its runway as the pack codes
+    them, the form another navigator loads by (X-Plane's ``APP R30``,
+    ``APPTRANS GVO``, ``DESRWY RW30``). :func:`segment_ident` is the display
+    name and cannot be turned back into these. No transition for vectors or
+    none; the runway is a SID's or STAR's runway transition, or the
+    approach's own runway (none for a circling approach)."""
+    trn = _norm(transition) if transition and transition not in (NO_TRANSITION, VECTORS) else ""
+    if proc.kind == "approach":
+        rwy = runway_label(proc.runway) if proc.runway else ""
+    else:
+        rwy = runway_label(runway) if runway else ""
+    return {"pid": _norm(proc.ident), "trn": trn, "rwy": rwy}
+
+
 # ---------------------------------------------------------------------------
 # What the PROC page offers
 # ---------------------------------------------------------------------------
@@ -333,10 +349,11 @@ def assemble(index, proc, transition=None, runway=None, *, magvar=0.0,
     if not slots:
         raise ProcedureLoadError(f"{name} HAS NO LEGS")
     ident = segment_ident(proc, transition, runway)
+    codes = coded_idents(proc, transition, runway)
     if proc.kind != "approach":
         kind = "departure" if proc.kind == "sid" else "arrival"
         return [model.Segment(kind=kind, legs=[w for _, _, w in slots], ident=ident,
-                              cycle=proc.cycle or "")]
+                              cycle=proc.cycle or "", **codes)]
     _set_approach_roles(slots)
     first_missed = next((n for n, (part, f, _w) in enumerate(slots)
                          if part == "final" and f & PACK_FIRST_MISSED), None)
@@ -344,10 +361,10 @@ def assemble(index, proc, transition=None, runway=None, *, magvar=0.0,
     if not approach:
         raise ProcedureLoadError(f"{name} HAS NO LEGS BEFORE THE MISSED APPROACH")
     segments = [model.Segment(kind="approach", legs=approach, ident=ident,
-                              cycle=proc.cycle or "")]
+                              cycle=proc.cycle or "", **codes)]
     if first_missed is not None:
         segments.append(model.Segment(kind="missed", legs=[w for _, _, w in slots[first_missed:]],
-                                      ident=name, cycle=proc.cycle or ""))
+                                      ident=name, cycle=proc.cycle or "", **codes))
     return segments
 
 
@@ -466,7 +483,8 @@ def insert(plan, page_kind, segments, airport):
                 raise model.FlightPlanError(
                     f"CLEAR THE FAF/MAP ON {pilot[0]} BEFORE LOADING AN APPROACH")
         at = _insert_index(plan, page_kind, airport)
-        new = [model.Segment(kind=s.kind, legs=list(s.legs), ident=s.ident, cycle=s.cycle)
+        new = [model.Segment(kind=s.kind, legs=list(s.legs), ident=s.ident, cycle=s.cycle,
+                             pid=s.pid, trn=s.trn, rwy=s.rwy)
                for s in segments]
         plan.segments[at:at] = new
         end = at + len(new)
