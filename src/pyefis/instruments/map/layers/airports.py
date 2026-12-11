@@ -98,10 +98,13 @@ class AirportsLayer(JobWorkerLayer):
                                       _FAR_RANGE)
         self._far_min_rwy_ft = range_gate(owner, "airports_far_min_rwy_ft",
                                           _FAR_MIN_RWY_FT)
+        # BRF11: the SVS's packs -- NASR plus the provider packs.
         path = str(getattr(owner, "nasr_db_path", "") or "")
-        if path:
-            from pyefis.instruments.ai.airport_db import NASRAirportDB
-            self._db_all = NASRAirportDB(path, paved_only=False)
+        provider_dir = str(getattr(owner, "airport_provider_dir", "") or "")
+        if path or provider_dir:
+            from pyefis.instruments.ai.airport_db import open_airport_packs
+            self._db_all = open_airport_packs(path, provider_dir,
+                                              paved_only=False)
 
     def _key(self, x):
         snap = max(1.0, x.range_nm * self._SNAP_FRAC)
