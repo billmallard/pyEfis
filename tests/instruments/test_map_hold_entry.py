@@ -37,9 +37,11 @@ ENTRIES = (fp_legs.HOLD_ENTRY_PARALLEL, fp_legs.HOLD_ENTRY_TEARDROP)
 
 
 # ---------------------------------------------------------------------------
-# The engine, from the fix-gateway checkout. engine.py needs only fixgw.geo,
-# which needs only math, so the two files load without the rest of the
-# gateway; sys.modules is restored after.
+# The engine, from the fix-gateway checkout. engine.py needs only fixgw.geo
+# and (since BRF40) fixgw.command_line, which need nothing beyond math, so the
+# files load without the rest of the gateway; sys.modules is restored after.
+# command_line is loaded when present: a fix-gateway tier before BRF40 lacks
+# it, and its engine does not import it.
 # ---------------------------------------------------------------------------
 def _engine_path():
     env = os.environ.get("FIXGW_FLIGHTPLAN_ENGINE")
@@ -57,14 +59,20 @@ def engine_mod():
         if required:
             pytest.fail(f"FIXGW_FLIGHTPLAN_ENGINE={path} or {geo_path} does not exist")
         pytest.skip("set FIX_GATEWAY_SRC to a fix-gateway checkout; CI sets FIXGW_FLIGHTPLAN_ENGINE")
-    saved = {k: sys.modules.get(k) for k in ("fixgw", "fixgw.geo")}
+    deps = [("geo", geo_path)]
+    cl_path = path.parents[2] / "command_line.py"
+    if cl_path.is_file():
+        deps.append(("command_line", cl_path))
+    saved = {k: sys.modules.get(k) for k in ["fixgw"] + ["fixgw." + n for n, _ in deps]}
     try:
         pkg = types.ModuleType("fixgw")
-        spec = importlib.util.spec_from_file_location("fixgw.geo", geo_path)
-        fgeo = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(fgeo)
-        pkg.geo = fgeo
-        sys.modules["fixgw"], sys.modules["fixgw.geo"] = pkg, fgeo
+        sys.modules["fixgw"] = pkg
+        for name, dep_path in deps:
+            spec = importlib.util.spec_from_file_location("fixgw." + name, dep_path)
+            dep = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(dep)
+            setattr(pkg, name, dep)
+            sys.modules["fixgw." + name] = dep
         spec = importlib.util.spec_from_file_location("_holdent2_engine", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
