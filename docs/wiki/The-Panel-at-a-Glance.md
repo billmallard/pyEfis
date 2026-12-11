@@ -96,12 +96,38 @@ the screen you are on:
 | **Data Status** | Opens the [Data Status](Data-Status-Updates-and-Notices#the-data-status-screen) screen. **Continue** brings you back to the screen you were on. |
 | **About** | Opens the [About](Data-Status-Updates-and-Notices#the-about-screen) screen. **Back** brings you back to the screen you were on. |
 | **Screens** | Lists every loaded screen except Data Status and About, which have their own entries; the one you are on is outlined. Touch one to go there. Above 6 screens the list is two columns. **Back** returns to the menu. |
+| **Setup** | Installation values, set rarely. Today it holds one: **Pitch Offset**, below. **Back** returns to the menu. |
 | **Close** | Closes the menu. |
 
 A touch anywhere outside the menu closes it too, and it closes by itself after
 10 seconds untouched. Opening it ends any edit in progress. It works in flight
-and on the ground: every entry only shows information or changes the screen,
-and the Data Status **Update** button keeps its own rules.
+and on the ground. Every entry only shows information or changes the screen,
+except the pitch offset, and the Data Status **Update** button keeps its own
+rules.
+
+### Pitch offset
+
+**Setup > Pitch Offset** trims the attitude for how the AHRS is mounted: the
+gateway adds the offset to the sensor's pitch before the PFD shows it. The page
+shows what the gateway holds now, zero included, and the limit of +/-10 deg.
+
+1. Touch **-0.1°** or **+0.1°** to step a new value. Nothing is sent yet.
+2. Touch **Confirm** to send it. The page then asks the gateway for the value
+   and shows what it now holds, so a value the gateway clamped or refused is
+   visible. If the gateway does not answer within 2 seconds, the page says the
+   offset is not confirmed.
+
+Closing the menu, a touch outside it, the 10-second timeout and **Back** all
+drop a value you have not confirmed. Confirm is not offered past +/-10 deg.
+If the gateway has no valid `PITCHSET`, Setup shows **Pitch Offset unavailable**
+and nothing can be sent. The value survives a restart of pyEfis and the gateway.
+
+The offset works in flight too, and it moves the attitude as soon as you
+confirm it. Nothing on the PFD shows a non-zero offset, so check the attitude
+against your standby instrument after you change it. Only the `rpi_bno055`
+attitude source applies the offset. With any other source, such as CAN-FIX,
+MAVLink, Dynon, Stratux or a simulator, the setting is stored and does
+nothing.
 
 The swipe has to start within about 8 mm of the top edge and 25 mm of the right
 edge, move at least 15 mm down and 4 mm left, and finish within 1.5 seconds.

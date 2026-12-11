@@ -67,6 +67,7 @@ groups:
       - src/pyefis/hmi/
       - src/pyefis/kiosk.py
       - src/pyefis/system_menu.py
+      - src/pyefis/pitch_offset.py
       - src/pyefis/startup_notice.py
       - src/pyefis/install_ack.py
       - src/pyefis/advisories.py
@@ -123,10 +124,7 @@ primary_keys:
            # Autopilot and flight-director state. The autopilot source is the one writer;
            # the control head shows the reported state, never the press.
            APENG, FDENG, YDENG, APLAT, APLATARM, APVERT, APVERTARM, APALTCAP, FDPITCH,
-           FDROLL, APCAPS, APMSG, APDISC,
-           # Pitch offset the pilot sets on a gateway encoder; the AHRS plugin adds it to
-           # the sensor pitch before writing PITCH, so a write here biases the attitude.
-           PITCHSET]
+           FDROLL, APCAPS, APMSG, APDISC]
     patterns:
       # Engine values for the powerplant group, as patterns over the numbered keys. THR
       # and MIX are engine-control positions: pyEfis must never become their writer.
@@ -187,6 +185,13 @@ primary_keys:
       - src/pyefis/instruments/ai/ai_widget.py
       - src/pyefis/hmi/functions.py
       - src/pyefis/instruments/button/
+    # The AHRS pitch offset: rpi_bno055 adds it to the sensor pitch before it writes
+    # PITCH, so a write here biases the attitude (FHA GW-5). Set only from the system
+    # menu's Setup page, stepped, confirmed and read back (PSET2, pyEfis#761; Bill's
+    # ruling 2026-12-06 took it off the never-write list). No button, binding or knob
+    # path: hmi/functions.py and the button widget are deliberately not listed.
+    PITCHSET:
+      - src/pyefis/pitch_offset.py
 
 # The ratchet. Each entry names the brief's edge and the backlog row whose landing
 # deletes it.

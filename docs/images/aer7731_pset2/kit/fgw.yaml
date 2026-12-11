@@ -1,0 +1,23 @@
+# AER-7731 private gateway: the PR branch's shipped database, netfix on 3497,
+# rpi_bno055 on the stub sensor, and state_persist for PITCHSET.
+database file: "{CONFIG}/database.yaml"
+auto start: true
+initialization files:
+   - "{CONFIG}/init_data/default.ini"
+connections:
+  netfix:
+    load: yes
+    module: fixgw.plugins.netfix
+    type: server
+    host: 127.0.0.1
+    port: 3497
+    buffer_size: 1024
+    timeout: 1.0
+  bno055:
+    load: yes
+    module: fixgw.plugins.rpi_bno055
+  state_persist:
+    load: yes
+    module: fixgw.plugins.state_persist
+    keys:
+      - PITCHSET
