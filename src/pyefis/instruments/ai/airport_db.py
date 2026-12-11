@@ -30,7 +30,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pyefis.common.pack_reader import PackReader
+from pyefis.common.pack_reader import PackReader, current_packs
 from pyefis.flightplan.waypoints import airport_idents, airport_pack_has_icao_id
 
 log = logging.getLogger(__name__)
@@ -290,10 +290,8 @@ def open_airport_packs(nasr_path, provider_dir, paved_only=True):
     if nasr_path:
         dbs.append(NASRAirportDB(nasr_path, paved_only=paved_only))
     if provider_dir:
-        import glob
-        pat = str(Path(provider_dir) / "*" / "current" / "airports.sqlite")
-        for p in sorted(glob.glob(pat)):
-            dbs.append(NASRAirportDB(p, paved_only=paved_only))
+        for p in current_packs(provider_dir, "airports.sqlite"):
+            dbs.append(NASRAirportDB(str(p), paved_only=paved_only))
 
     dbs = [d for d in dbs if getattr(d, "ready", False)]
     if len(dbs) == 1:
