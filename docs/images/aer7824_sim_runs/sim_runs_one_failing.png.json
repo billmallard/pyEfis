@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "036833fa",
+ "run": "local: same record with one check edited to fail (synthetic); tools/verification_report.py page --sim; chrome-headless-shell --screenshot",
+ "device": "agent sandbox, chrome-headless-shell (Linux)",
+ "sha256": "e912a7a56de4681beb1ca01a2657b179c4a09281a9732af7a60a62f37d5402f1",
+ "created_utc": "2026-12-11T16:06:43Z"
+}

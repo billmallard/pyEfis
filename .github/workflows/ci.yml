@@ -262,6 +262,10 @@ jobs:
           --json databaseId,conclusion -q '[.[] | select(.conclusion != "cancelled")][0].databaseId')
         if [ -n "$run_id" ]; then
           gh run download "$run_id" -R billmallard/fix-gateway -n test-results -D records/fgw
+          # BRF31: the same run's simulated-flight record (its "Simulated flights" job).
+          # A run from before that job wrote one has none; the page shows the empty state.
+          gh run download "$run_id" -R billmallard/fix-gateway -n sim-results -D records/fgw-sim \
+            || echo "::notice::fix-gateway run $run_id published no sim-results artifact"
         fi
     - name: Render the page
       run: |
@@ -270,7 +274,7 @@ jobs:
         [ -f records/pyefis/verification.json ] && records="$records records/pyefis/verification.json"
         [ -f records/fgw/verification.json ] && records="$records records/fgw/verification.json"
         python tools/verification_report.py page $records --expect pyEfis fix-gateway \
-          --safety docs/safety --out site
+          --sim records/fgw-sim/sim_flights.json --safety docs/safety --out site
     - name: Render the hazard-path coverage page
       # CERT9: site/hazard_coverage.html, from the build job's report when it made one.
       if: hashFiles('records/pyefis/hazard_coverage.json') != ''
