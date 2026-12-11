@@ -124,6 +124,13 @@ enabled:
 #units:
 #  Pressure: hPa
 
+# The aircraft's minimum runway length in feet. The Direct-To nearest list
+# dims an airport whose longest runway is shorter; it stays listed and
+# selectable. Unset dims nothing. The configurator sets it from the aircraft
+# profile's performance section.
+#nearest:
+#  min_runway_ft: 2500
+
 # Here you can define what include files are used to render some
 # portion of the screen so you can customize as needed easily
 includes:
