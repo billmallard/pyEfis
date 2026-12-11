@@ -71,6 +71,8 @@ groups:
       - src/pyefis/startup_notice.py
       - src/pyefis/install_ack.py
       - src/pyefis/advisories.py
+      # Build identity (BRF15): main.py logs it at start, the About screen shows it.
+      - src/pyefis/build_identity.py
       - src/pyefis/version.py
       - src/pyefis/screens/
   powerplant:
