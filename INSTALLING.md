@@ -143,6 +143,21 @@ sudo snap stop fixgateway.daemon
 sudo snap start fixgateway.daemon
 ```
 
+### Cap the system journal
+A warning logged over and over can fill the root filesystem. pyEFIS and FIX-Gateway each
+pass at most 10 repeats of one log line a second and replace the rest with a
+`suppressed N repeats` line (`log rate limit:` in each `default.yaml`; `per interval: 0`
+turns it off). Cap the journal as well, for everything else on the box:
+```
+sudo mkdir -p /etc/systemd/journald.conf.d
+sudo cp extras/extras/journald-aerocommons.conf /etc/systemd/journald.conf.d/50-aerocommons.conf
+sudo systemctl restart systemd-journald
+journalctl --disk-usage
+```
+The file sets `SystemMaxUse=200M` (on disk) and `RuntimeMaxUse=50M` (in RAM). Without it,
+journald may take 10% of the root filesystem, up to 4 GB. It is the same file in the
+pyEfis and FIX-Gateway repositories.
+
 ### Customizing or using different configuration file
 Currently it is not possible to change the configuration filename with the auto start feature.<br>
 You can edit the default, your changes will not be overwritten when the system is updated.<br>
