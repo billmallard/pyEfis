@@ -98,23 +98,23 @@ class ArcGauge(AbstractGauge):
         start = self.startAngle
         sweep = self.sweepAngle
         r = self.arcRadius
-        if self.lowWarn:
+        if self.lowWarn is not None:
             lowWarnAngle = self.interpolate(self.lowWarn, sweep)
             if lowWarnAngle < 0: lowWarnAngle = 0
         else:
             lowWarnAngle = 0
-        if self.lowAlarm:
+        if self.lowAlarm is not None:
             lowAlarmAngle = self.interpolate(self.lowAlarm, sweep)
             if lowAlarmAngle < 0: lowAlarmAngle = 0
         else:
             lowAlarmAngle = 0
 
-        if self.highWarn:
+        if self.highWarn is not None:
             highWarnAngle = self.interpolate(self.highWarn, sweep)
             if highWarnAngle > sweep: highWarnAngle = sweep
         else:
             highWarnAngle = sweep
-        if self.highAlarm:
+        if self.highAlarm is not None:
             highAlarmAngle = self.interpolate(self.highAlarm, sweep)
             if highAlarmAngle > sweep: highAlarmAngle = sweep
         else:
