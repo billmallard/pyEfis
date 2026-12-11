@@ -1197,6 +1197,45 @@ class FlightPlan(QWidget):
     def _state_badge(self):
         return _STATE_BADGES.get(int(self._engine_value("FPLSTATE", 0) or 0), "")
 
+    def _badge_text(self):
+        """The header badge as drawn: the state word, and for DIRECT the fix
+        it goes to -- ``DIRECT GSO`` (Bill, 2026-12-10: the bare word left the
+        map as the only place that said where). The fix is the engine's TO
+        waypoint, ``WPNAME``, which is right for an on-route and an off-route
+        direct alike; the staged ``DTOID`` covers the cycle before the engine
+        has written it."""
+        badge = self._state_badge()
+        if badge != "DIRECT":
+            return badge
+        ident = str(self._engine_value("WPNAME", "") or "").strip()
+        if not ident:
+            try:
+                dto = self._bridge.read_direct_to() if self._bridge.available else None
+            except Exception:
+                dto = None
+            ident = str(getattr(dto, "id", "") or "").strip()
+        return f"DIRECT {ident}" if ident else badge
+
+    def _nav_readout(self):
+        """``(dtk, trk)`` for the header's nav line, both magnetic and both
+        three digits with a degree sign (north reads 360), ``---`` when not known. DTK is the
+        engine's ``FPLCRS`` -- the same desired track the list's active row
+        carries -- shown only while a leg is flown; TRK is the present ground
+        track the HSI's track diamond shows (:meth:`_present_track`)."""
+        dtk = "---"
+        state = int(self._engine_value("FPLSTATE", 0) or 0)
+        crs = self._engine.get("FPLCRS")
+        if state != 0 and crs is not None and not (crs.old or crs.bad or crs.fail):
+            try:
+                v = float(crs.value)
+                if math.isfinite(v):
+                    dtk = fp_hold.course_text(v)
+            except (TypeError, ValueError):
+                pass
+        trk_v = self._present_track()
+        trk = fp_hold.course_text(trk_v) if trk_v is not None else "---"
+        return dtk, trk
+
     def _suspended_at_map(self):
         """True when the plan is suspended at the MAP auto-suspend (G49,
         pyEfis #330), where RESUME flies the missed approach.
@@ -4087,7 +4126,14 @@ class FlightPlan(QWidget):
         offer_h = footer_h if bus and self._offer is not None else 0
 
         self._paint_header(p, w, header_h, bus)
-        self._paint_list(p, w, header_h, h - footer_h - banner_h - refusal_h - offer_h,
+        # DTK beside TRK (Bill, 2026-12-10), a line under the header in the
+        # header's font: half a header, since the header is two lines. Only
+        # with the bus up -- without it there is no engine to read.
+        nav_h = int(header_h * 0.5) if bus else 0
+        if nav_h:
+            self._paint_nav_strip(p, w, header_h, nav_h)
+        list_top = header_h + nav_h
+        self._paint_list(p, w, list_top, h - footer_h - banner_h - refusal_h - offer_h,
                          self._row_h_cap(), interactive)
         self._paint_footer(p, w, h - footer_h, footer_h, interactive)
         overlay_open = (self._row_menu_index is not None or self._seg_menu is not None
@@ -4537,23 +4583,46 @@ class FlightPlan(QWidget):
         f.setPixelSize(self._px(int(header_h * 0.32), 10))
         p.setFont(f)
 
-        name = self._plan.name or self._plan.default_name() or "NO FLT PLAN"
-        p.setPen(QPen(QColor("#ffffff")))
-        p.drawText(QRectF(4, 2, w * 0.4, header_h * 0.5),
-                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, name)
+        fm = p.fontMetrics()
+        gap = fm.horizontalAdvance("  ")
+        line1_h = header_h * 0.5
 
-        badge = self._state_badge()
-        if badge:
-            p.setPen(QPen(QColor("#ffaa00")))
-            p.drawText(QRectF(w * 0.42, 2, w * 0.2, header_h * 0.5),
-                       Qt.AlignmentFlag.AlignCenter, badge)
-
+        # Right to left, so the badge and the plan name fit what is left: the
+        # remaining readout, then the badge (centred at 0.52 w as before, but
+        # as wide as its text -- "DIRECT GSO" outgrew the old 0.2 w box), then
+        # the plan name, elided to the room before the badge.
+        rem_left = w - 4
         remdis = self._engine_value("FPLREMDIS")
         if remdis is not None:
             rem_text = f"{remdis:.0f} NM  {self._fmt_ete(self._engine_value('FPLREMETE'))}"
             p.setPen(QPen(QColor("#00ffff")))
-            p.drawText(QRectF(w * 0.60, 2, w * 0.38, header_h * 0.5),
+            p.drawText(QRectF(w * 0.60, 2, w * 0.38, line1_h),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, rem_text)
+            rem_left = w * 0.98 - fm.horizontalAdvance(rem_text)
+
+        name_right = w * 0.4
+        badge = self._badge_text()
+        if badge:
+            bw = fm.horizontalAdvance(badge)
+            bx = min(w * 0.52 - bw / 2, rem_left - gap - bw)
+            bx = max(bx, 4.0)
+            if bx + bw > rem_left - gap and badge != self._state_badge():
+                # No room for the ident next to the readout: the state word.
+                badge = self._state_badge()
+                bw = fm.horizontalAdvance(badge)
+                bx = max(4.0, min(w * 0.52 - bw / 2, rem_left - gap - bw))
+            p.setPen(QPen(QColor("#ffaa00")))
+            p.drawText(QRectF(bx, 2, bw + 1, line1_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, badge)
+            name_right = min(name_right, bx - gap)
+
+        name = self._plan.name or self._plan.default_name() or "NO FLT PLAN"
+        name_w = max(0.0, name_right - 4)
+        if name_w > 0:
+            name = fm.elidedText(name, Qt.TextElideMode.ElideRight, int(name_w))
+            p.setPen(QPen(QColor("#ffffff")))
+            p.drawText(QRectF(4, 2, name_w, line1_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, name)
 
         if not interactive:
             p.setPen(QPen(QColor("#ff0000")))
@@ -4610,6 +4679,30 @@ class FlightPlan(QWidget):
             p.drawText(QRectF(left, header_h * 0.52, room, header_h * 0.46),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
             self._crossfill_drawn = text
+
+    def _paint_nav_strip(self, p, w, top, strip_h):
+        """``DTK 073°   TRK 071°`` on one line under the header, side by side
+        so the two compare at a glance (Bill, 2026-12-10: the track was only
+        on the HSI diamond, the desired track nowhere on this page). Labels
+        white; DTK magenta like the active leg it belongs to, TRK white."""
+        f = QFont(self.font_family)
+        # The header's own size: its font is 0.32 of the two-line band.
+        f.setPixelSize(self._px(int(strip_h * 2 * 0.32), 10))
+        p.setFont(f)
+        fm = p.fontMetrics()
+        dtk, trk = self._nav_readout()
+        x = 4.0
+        for label, value, color in (("DTK ", dtk, "#ff00ff"), ("TRK ", trk, "#ffffff")):
+            p.setPen(QPen(QColor("#ffffff")))
+            p.drawText(QRectF(x, top, fm.horizontalAdvance(label) + 1, strip_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
+            x += fm.horizontalAdvance(label)
+            # Width of the widest value, so TRK does not shift as DTK changes.
+            vw = fm.horizontalAdvance("360°")
+            p.setPen(QPen(QColor(color)))
+            p.drawText(QRectF(x, top, vw + 1, strip_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, value)
+            x += vw + fm.horizontalAdvance("    ")
 
     def _column_text(self, col, i, active_idx):
         """Column *col* of flat fix *i*. DTK and DIS are the leg INTO the fix
