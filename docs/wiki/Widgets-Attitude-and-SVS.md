@@ -76,6 +76,8 @@ FIX keys it reads by default: `PITCH`, `LAT`, `LONG`, `TALT`, `ROLL`, `ALAT`, `T
 | `svs_earth_curvature` | Earth curvature | on | on / off | (rendered on the device; not shown in the editor preview) |
 | `svs_haze` | Distance haze | on | on / off | (rendered on the device; not shown in the editor preview) |
 | `svs_haze_distance_nm` | Haze distance (NM) | `40` |  | (rendered on the device; not shown in the editor preview) |
+| `svs_nasr_db_path` | Airport db path | empty |  | NASR airports.sqlite on the device: runways, PAPI and airport flags (the moving map's nasr_db_path) |
+| `svs_airport_provider_dir` | Airport provider packs dir | empty |  | directory of extra airport packs, found automatically (the moving map's airport_provider_dir) |
 | `svs_dof_db_path` | Obstacle DB path | empty |  | FAA DOF database on the device (optional) |
 | `svs_water_db_path` | Water DB path | empty |  | water-polygon database on the device (optional) |
 | `svs_highway_db_path` | Highway DB path | empty |  | highway database on the device (optional) |
@@ -108,8 +110,6 @@ configurator's list and can only be set in the `svs:` block:
 
 | `svs:` key | Default | What it does |
 |---|---|---|
-| `nasr_db_path` | empty | The airports pack: runways, PAPI and airport flags. |
-| `airport_provider_dir` | empty | A directory of extra airport packs, found automatically. |
 | `paved_only` | `true` | Draw only paved runways. |
 | `airport_proximity_nm` | `5` | Within this distance of an airport, low terrain gets no amber or red band; 0 turns this off. |
 | `airport_gate_agl_ft` | `400` | How far above field elevation that rule reaches. |
