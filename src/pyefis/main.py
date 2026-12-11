@@ -52,6 +52,7 @@ if "pyAvMap" not in ''.join(sys.path):
 import pyavtools.fix as fix
 
 import pyefis.hooks as hooks
+from pyefis import logfilter
 import pyefis.fix_watchdog as fix_watchdog
 import pyefis.frame_monitor as frame_monitor
 import pyefis.hmi as hmi
@@ -410,6 +411,12 @@ def main():
         logging.config.dictConfig(yaml.load(log_yaml, Loader=yaml.SafeLoader))
     else:
         logging.basicConfig()
+    # A warning from a hot loop must not fill the disk: at most `per interval`
+    # records per call site per `interval` seconds, the rest counted in one
+    # summary line (BRF54).  `per interval: 0` turns it off.
+    limit = config.get("log rate limit") or {}
+    log_limit = logfilter.install(
+        limit.get("per interval", 10), limit.get("interval", 1.0))
 
     log = logging.getLogger()
     if args.verbose:
@@ -586,6 +593,8 @@ def main():
     fix.stop()
     if 'FMS' in config:
         fms.stop()
+    if log_limit is not None:
+        log_limit.flush()
     log.info("PyEFIS Exiting Normally")
     sys.exit(result)
 

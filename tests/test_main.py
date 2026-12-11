@@ -93,6 +93,8 @@ def patched_runtime(monkeypatch):
     monkeypatch.setattr(main_module.logging, "basicConfig", mock.Mock())
     monkeypatch.setattr(main_module.logging.config, "dictConfig", mock.Mock())
     monkeypatch.setattr(main_module.logging.config, "fileConfig", mock.Mock())
+    # Keep the log rate limit off the test process's own log handlers.
+    monkeypatch.setattr(main_module.logfilter, "install", mock.Mock(return_value=None))
     monkeypatch.setattr(
         main_module.instrument_table,
         "external_module",
@@ -151,6 +153,45 @@ def test_main_with_config_file_runs_startup_and_shutdown(
     main_module.hooks.initialize.assert_called_once_with(config["hooks"])
     main_module.fix.stop.assert_called_once_with()
     patched_runtime.fms.stop.assert_called_once_with()
+
+
+def test_main_rate_limits_the_log_and_flushes_it_at_exit(
+    monkeypatch, config_files, patched_runtime
+):
+    # BRF54: a warning from a hot loop must not fill the disk, on an install
+    # whose edited default.yaml predates the setting too.
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    limit = mock.Mock()
+    main_module.logfilter.install.return_value = limit
+
+    with pytest.raises(SystemExit):
+        main_module.main()
+
+    main_module.logfilter.install.assert_called_once_with(10, 1.0)
+    limit.flush.assert_called_once_with()
+
+
+def test_main_takes_the_log_rate_limit_from_the_config(
+    monkeypatch, config_files, patched_runtime
+):
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={
+        "hooks": {}, "log rate limit": {"per interval": 0, "interval": 5.0}}))
+
+    with pytest.raises(SystemExit):
+        main_module.main()
+
+    main_module.logfilter.install.assert_called_once_with(0, 5.0)
+
+
+def test_shipped_config_sets_the_default_log_rate_limit():
+    path = os.path.join(os.path.dirname(main_module.__file__), "config", "default.yaml")
+    with open(path) as f:
+        shipped = yaml.safe_load(f)
+    assert shipped["log rate limit"] == {"per interval": 10, "interval": 1.0}
 
 
 def test_main_sets_the_flag_order_before_the_fix_client_starts(
