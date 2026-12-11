@@ -1071,7 +1071,7 @@ class SVSGLRenderer:
 
     def _near_airport(self, ac_lat: float, ac_lon: float) -> bool:
         """Cached airport-proximity test — see SVSRenderer.near_airport
-        (1 s TTL; replaces the per-frame sqlite query)."""
+        (position-keyed; replaces the per-frame sqlite query)."""
         return bool(self._parent.near_airport(ac_lat, ac_lon))
 
     # ------------------------------------------------------------------
@@ -1369,7 +1369,7 @@ class SVSGLRenderer:
         """Like _draw_text_quads, but with a persistent per-slot VBO:
         the ENU conversion and GPU upload run only when the source
         array (identity) or the ENU frame (patch origin / lat_cos)
-        changes. Obstacle/flag quads come from a TTL-cached collector,
+        changes. Obstacle/flag quads come from a key-cached collector,
         so the same array object is handed back frame after frame —
         re-converting + re-uploading it every frame was the bulk of the
         obstacle draw cost. Caller must have bound the text program, set
@@ -1638,7 +1638,7 @@ class SVSGLRenderer:
                             heading_deg)
                     if rwy_tris is not None and rwy_tris.size > 0:
                         # RWY_FILL = (55, 55, 55) asphalt grey. Cached-VBO path:
-                        # the polygon collector returns a stable array per TTL,
+                        # the polygon collector returns a stable array per key,
                         # so the ENU convert + ~MB upload only re-run when the
                         # runway set or patch origin changes, not every frame.
                         with p._perf.time("runway.polygon.gl_draw"):
@@ -1660,7 +1660,7 @@ class SVSGLRenderer:
                             heading_deg)
                     if mk_tris is not None and mk_tris.size > 0:
                         # WHITE marking colour (245, 245, 245). Cached-VBO path
-                        # (markings collector is TTL-cached, stable identity).
+                        # (markings collector is key-cached, stable identity).
                         with p._perf.time("runway.markings.gl_draw"):
                             self._draw_overlay_cached(
                                 "runway_markings",
@@ -1693,7 +1693,7 @@ class SVSGLRenderer:
                         prog.release()
                         try:
                             # Cached-VBO text path: the designator collector is
-                            # async/TTL-cached (stable array identity), so the
+                            # key-cached (stable array identity), so the
                             # per-glyph quad upload only re-runs when the runway
                             # set or patch origin changes -- not every frame.
                             # Single white colour -> a one-entry group dict.

@@ -687,19 +687,18 @@ _MOVING_POSITION_SCENARIO = "moving_position"
 #: py-spy profile actually implicated (water 652 samples, highways 389)
 #: plus the two remaining collectors that share the generic async-cache
 #: helper, for completeness.
-_SVS_COLLECTOR_ASYNC_NAMES = ("obstacles", "airports")
+_SVS_COLLECTOR_ASYNC_NAMES = ("water", "highways", "obstacles", "airports")
 
 
 def _install_svs_hooks(renderer):
-    """Wrap ``SVSRenderer.draw`` and its four collector cache entry
-    points on *renderer* (an ``AI`` widget's ``.svs``) to capture the same
+    """Wrap ``SVSRenderer.draw`` and its collector cache entry point
+    (``_async_cache``) on *renderer* (an ``AI`` widget's ``.svs``) to capture the same
     numbers ``frame.gap_between_svs``/``frame.svs_total`` are -- wall-
     clock gap between consecutive ``draw()`` calls, and each call's own
     duration -- plus a hit/miss tally for the water/highway/obstacle/
     airport collector caches. A cache MISS is defined as "this call
-    started a new collect-worker thread" (identity-compares the relevant
-    ``_..._worker``/``_async_state[name]['worker']`` attribute before and
-    after the call) -- the exact, and only, event that puts new GIL-held
+    started a new collect-worker thread" (identity-compares
+    ``_async_state[name]['worker']`` before and after the call) -- the exact, and only, event that puts new GIL-held
     work onto a background thread under this architecture; anything that
     doesn't start a new worker (an exact cache hit, or promoting an
     already-finished worker's result) is a HIT, since both cost ~0 on the
@@ -710,7 +709,7 @@ def _install_svs_hooks(renderer):
     done to put the renderer's original methods back."""
     samples = {"gap_ms": [], "total_ms": []}
     collectors = {name: {"hit": 0, "miss": 0} for name in
-                 ("water", "highways") + _SVS_COLLECTOR_ASYNC_NAMES}
+                  _SVS_COLLECTOR_ASYNC_NAMES}
     originals = {}
     state = {"last_draw_ns": None}
 
@@ -736,26 +735,6 @@ def _install_svs_hooks(renderer):
     renderer.draw = draw_wrapper
     originals["draw"] = orig_draw
 
-    def _wrap_worker_collector(attr_name, worker_attr, collector_name):
-        orig = getattr(renderer, attr_name, None)
-        if orig is None:
-            return
-
-        def wrapper(*args, **kwargs):
-            before = getattr(renderer, worker_attr, None)
-            result = orig(*args, **kwargs)
-            after = getattr(renderer, worker_attr, None)
-            bucket = collectors[collector_name]
-            bucket["miss" if after is not before else "hit"] += 1
-            return result
-
-        setattr(renderer, attr_name, wrapper)
-        originals[attr_name] = orig
-
-    _wrap_worker_collector("_collect_water_triangles", "_water_worker",
-                           "water")
-    _wrap_worker_collector("_collect_highways", "_hwy_worker", "highways")
-
     orig_async_cache = getattr(renderer, "_async_cache", None)
     if orig_async_cache is not None:
         def async_cache_wrapper(name, key, builder):
@@ -772,10 +751,8 @@ def _install_svs_hooks(renderer):
 
     def restore():
         renderer.draw = originals["draw"]
-        for attr in ("_collect_water_triangles", "_collect_highways",
-                    "_async_cache"):
-            if attr in originals:
-                setattr(renderer, attr, originals[attr])
+        if "_async_cache" in originals:
+            renderer._async_cache = originals["_async_cache"]
 
     return samples, collectors, restore
 

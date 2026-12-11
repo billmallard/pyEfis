@@ -32,6 +32,8 @@ import struct
 import threading
 import logging
 import time
+import weakref
+from collections import OrderedDict
 from pathlib import Path
 
 
@@ -284,20 +286,77 @@ def elevation_at(tile: np.ndarray, tile_lat: int, tile_lon: int,
 # Terrain cache — keeps recently used tiles in memory
 # ---------------------------------------------------------------------------
 
+class _ByteLRU:
+    """Least-recently-used map bounded by the bytes of its values
+    (``ndarray.nbytes``; a cached ``None`` counts 0) and, optionally, an
+    entry count. Not thread-safe: TileCache calls it under its lock."""
+
+    def __init__(self, max_bytes, max_items=None):
+        self.max_bytes = int(max_bytes)
+        self.max_items = max_items
+        self.nbytes = 0
+        self._d = OrderedDict()
+
+    def __contains__(self, key):
+        return key in self._d
+
+    def __len__(self):
+        return len(self._d)
+
+    def get(self, key):
+        """The value for *key*, marked most recent. Caller checks ``in``."""
+        self._d.move_to_end(key)
+        return self._d[key]
+
+    def put(self, key, value):
+        """Insert *key* unless present; evict oldest past either cap. The
+        newest entry always stays, even when it alone exceeds the cap."""
+        if key in self._d:
+            return
+        self._d[key] = value
+        self.nbytes += getattr(value, "nbytes", 0)
+        while len(self._d) > 1 and (
+                self.nbytes > self.max_bytes
+                or (self.max_items is not None
+                    and len(self._d) > self.max_items)):
+            _k, old = self._d.popitem(last=False)
+            self.nbytes -= getattr(old, "nbytes", 0)
+
+
+#: Native-tile budget: nine tiles, and never more than nine GLO-30 tiles'
+#: bytes (3601 x 3601 float32, 52 MB each). The SVS heightmap patch reads
+#: 2 x 2 tiles and a map window near the aircraft a few more; the count
+#: keeps a shared cache of smaller SRTM3 tiles from growing past what one
+#: of the old per-widget caches held.
+NATIVE_TILE_COUNT = 9
+NATIVE_TILE_BYTES = 9 * 3601 * 3601 * 4
+#: Pyramid-tile budget. A map window's working set at any level is a few
+#: tens of MB (docs/terrain_mip_pyramid.md); the old 512-tile count cap
+#: allowed about 1.6 GB at L2.
+MIP_TILE_BYTES = 256 * 1024 * 1024
+#: Water-mask budget (one bool per pyramid node, a quarter of the
+#: elevation tile it shadows). The entry cap bounds the cached Nones a
+#: pack edition with no masks leaves behind.
+MASK_TILE_BYTES = 64 * 1024 * 1024
+MASK_TILE_ITEMS = 4096
+
+
 class TileCache:
-    def __init__(self, tile_root: Path, max_tiles: int = 9):
+    def __init__(self, tile_root: Path,
+                 max_tiles: int | None = NATIVE_TILE_COUNT,
+                 max_bytes: int = NATIVE_TILE_BYTES,
+                 mip_max_bytes: int = MIP_TILE_BYTES,
+                 mask_max_bytes: int = MASK_TILE_BYTES):
         self.tile_root = tile_root
-        self.max_tiles = max_tiles
-        self._cache: dict[tuple, np.ndarray] = {}
-        self._order: list[tuple] = []
+        # Bounded by bytes (BRF10) as well as by count: max_tiles keeps
+        # the working set, max_bytes the memory whatever the tile size.
+        self._tiles = _ByteLRU(max_bytes, max_tiles)
         # The async water collector samples elevations from a worker
         # thread while the render thread also reads tiles.
         self._lock = threading.Lock()
         # Coarse pyramid tiles are tiny (a whole national window fits), so
         # cache far more of them than native tiles (terrain_mip_pyramid.md).
-        self._mip: dict[tuple, np.ndarray] = {}
-        self._mip_order: list[tuple] = []
-        self._mip_max = 512
+        self._mip = _ByteLRU(mip_max_bytes)
         # Coarse whole-extent mosaics (one memmap per level) -- wide-range
         # renders slice these instead of opening hundreds of per-degree files
         # (docs/map_wide_range_perf_plan.md). Lazily loaded, kept resident.
@@ -306,26 +365,32 @@ class TileCache:
         # co-registered with _mip/_mosaic at the same keys. A value of None
         # is cached too (older pack edition with no .wmask sibling) so a
         # missing mask is not re-probed on disk every render.
-        self._wmask: dict[tuple, np.ndarray | None] = {}
-        self._wmask_order: list[tuple] = []
+        self._wmask = _ByteLRU(mask_max_bytes, MASK_TILE_ITEMS)
         self._mosaic_mask: dict[int, np.ndarray | None] = {}
+
+    @property
+    def _cache(self):
+        """Native tiles held, keyed (lat, lon)."""
+        return self._tiles._d
+
+    def clear(self):
+        """Drop every cached tile, mask and mosaic (a cold-cache benchmark)."""
+        with self._lock:
+            for lru in (self._tiles, self._mip, self._wmask):
+                lru._d.clear()
+                lru.nbytes = 0
+            self._mosaic.clear()
+            self._mosaic_mask.clear()
 
     def get(self, lat: int, lon: int) -> np.ndarray | None:
         key = (lat, lon)
         with self._lock:
-            if key in self._cache:
-                self._order.remove(key)
-                self._order.append(key)
-                return self._cache[key]
+            if key in self._tiles:
+                return self._tiles.get(key)
         tile = load_tile(self.tile_root, lat, lon)
         if tile is not None:
             with self._lock:
-                if key not in self._cache:
-                    self._cache[key] = tile
-                    self._order.append(key)
-                    if len(self._order) > self.max_tiles:
-                        evict = self._order.pop(0)
-                        del self._cache[evict]
+                self._tiles.put(key, tile)
         return tile
 
     def get_mip(self, lat: int, lon: int, level: int) -> np.ndarray | None:
@@ -343,19 +408,12 @@ class TileCache:
         key = (lat, lon, level)
         with self._lock:
             if key in self._mip:
-                self._mip_order.remove(key)
-                self._mip_order.append(key)
-                return self._mip[key]
+                return self._mip.get(key)
         tile = load_tile(self.tile_root / ".mip" / str(level), lat, lon)
         if tile is None:
             return self.get(lat, lon)          # no pyramid here -> native
         with self._lock:
-            if key not in self._mip:
-                self._mip[key] = tile
-                self._mip_order.append(key)
-                if len(self._mip_order) > self._mip_max:
-                    evict = self._mip_order.pop(0)
-                    del self._mip[evict]
+            self._mip.put(key, tile)
         return tile
 
     def get_mask(self, lat: int, lon: int, level: int) -> np.ndarray | None:
@@ -372,18 +430,11 @@ class TileCache:
         key = (lat, lon, level)
         with self._lock:
             if key in self._wmask:
-                self._wmask_order.remove(key)
-                self._wmask_order.append(key)
-                return self._wmask[key]
+                return self._wmask.get(key)
         hgt_path = _hgt_path(self.tile_root / ".mip" / str(level), lat, lon)
         mask = load_mask(hgt_path) if hgt_path is not None else None
         with self._lock:
-            if key not in self._wmask:
-                self._wmask[key] = mask
-                self._wmask_order.append(key)
-                if len(self._wmask_order) > self._mip_max:
-                    evict = self._wmask_order.pop(0)
-                    del self._wmask[evict]
+            self._wmask.put(key, mask)
         return mask
 
     def get_mosaic_mask(self, level: int) -> np.ndarray | None:
@@ -458,6 +509,29 @@ class TileCache:
         if tile is None:
             return 0.0
         return elevation_at(tile, tile_lat, tile_lon, lat, lon)
+
+
+_shared_tile_caches: "weakref.WeakValueDictionary" = (
+    weakref.WeakValueDictionary())
+_shared_tile_caches_lock = threading.Lock()
+
+
+def shared_tile_cache(tile_root) -> TileCache:
+    """The process's one ``TileCache`` for the tile tree at *tile_root*
+    (BRF10, audit SM8). The SVS and the map's terrain layer read the
+    same tree; each holding its own cache kept up to two copies of the
+    same 52 MB tiles. The cache lives while any reader holds it."""
+    root = Path(tile_root)
+    try:
+        key = str(root.resolve())
+    except OSError:
+        key = str(root)
+    with _shared_tile_caches_lock:
+        cache = _shared_tile_caches.get(key)
+        if cache is None:
+            cache = TileCache(root)
+            _shared_tile_caches[key] = cache
+        return cache
 
 
 # ---------------------------------------------------------------------------
@@ -547,7 +621,8 @@ class SVSRenderer:
         # closure cue available. Value = darkening amplitude, 0 = off.
         self.terrain_grid = float(config.get("terrain_grid", 0.35))
         tile_path         = config.get("tile_path", "")
-        self.cache        = TileCache(Path(tile_path)) if tile_path else None
+        self.cache        = (shared_tile_cache(tile_path) if tile_path
+                             else None)
 
         # Optional airport / runway database: the NASR pack (plus any
         # provider packs), with widths/markings/displaced thresholds for
@@ -677,11 +752,8 @@ class SVSRenderer:
         # the silent band. The AI reads height_tag to show SVS HGT.
         self.height_below_surface_ft = 0.0
         self.height_tag          = False
-        # Cached airport-proximity boolean (see near_airport()).
-        self._near_airport_cache = None
-        self._near_airport_cache_time = 0.0
-        # Field elevation (ft) of the nearest in-proximity airport,
-        # cached alongside the boolean; None when not near one.
+        # Field elevation (ft) of the nearest in-proximity airport, set by
+        # near_airport() beside its cached boolean; None when not near one.
         self._near_airport_elev_ft = None
 
         # Per-frame profiler. ``perf_log: true`` in the SVS config
@@ -693,40 +765,6 @@ class SVSRenderer:
         if self._perf.enabled:
             log.info("SVS perf logging enabled")
 
-        # Cached airport list — the airport_db query (+ runway dict
-        # construction) was ~10 ms / frame at DFW with 15-20 airports
-        # in range. At typical cruise/approach speeds the airport set
-        # changes glacially, so refreshing this once a second is plenty.
-        # The cache key is wall-clock; we don't bother invalidating on
-        # position change because the range query naturally covers a
-        # 60 NM (range_nm * 2) box and we don't move that fast.
-        self._airports_cache = None
-        self._airports_cache_time = 0.0
-        # Cached water-vertex triangle array for the GPU overlay path.
-        # The polygons in range don't change per-frame (at 100 kt the
-        # aircraft moves 50 m / s — the visible water-polygon set
-        # turns over on the order of seconds, not frames), so we keep
-        # the float32 vertex array from one collection valid for ~1 s.
-        # Per-frame cost drops from a 13 ms sqlite-walk + triangle-
-        # expansion to a cheap timestamp compare.
-        self._water_tris_cache = None
-        self._water_tris_cache_time = 0.0
-        self._water_tris_cache_key = None  # rounded (lat, lon, range_nm)
-        # Async water collection (first piece of plan P8 Track 2):
-        # the sqlite walk + triangle expansion for a large water set
-        # costs tens of ms — far over the frame budget — so it runs
-        # on a worker thread and the render thread keeps drawing the
-        # previous array until the new one swaps in.
-        self._water_worker = None
-        self._water_worker_lock = threading.Lock()
-        self._water_result = None          # (key, array) from worker
-        # Async highway collection — same worker pattern as water.
-        self._hwy_cache = None
-        self._hwy_cache_key = None
-        self._hwy_cache_time = 0.0
-        self._hwy_worker = None
-        self._hwy_worker_lock = threading.Lock()
-        self._hwy_result = None
         # Shared "one collector refreshes at a time" slot (issue #74).
         # The water, highway, and obstacle workers used to fire together
         # when a position key rolled over, stacking their GIL-held Python
@@ -736,41 +774,24 @@ class SVSRenderer:
         # serves its stale cache this round and tries again next frame, so
         # at most one worker's burst (~14%) overlaps the render thread.
         self._collect_slot = threading.Lock()
-        # Generic async cache slots (airports, obstacles, ...).
+        # The collector caches (BRF10 replaced eight hand-rolled
+        # cache/key/time triples with these two):
+        #  - _async_state: key-based, rebuilt on a daemon worker while the
+        #    render thread draws the previous value (_async_cache) --
+        #    airports, obstacles, water, highways;
+        #  - _keyed_state: key-based, rebuilt on the render thread
+        #    (_keyed_cache) -- runway polygons, markings, designators,
+        #    airport flags, airport proximity.
         self._async_state = {}
-        # Cross-thread wake signal (AER-1714). Every async collector below
-        # (water, highways, and anything routed through _async_cache) only
-        # ever gets consumed from the render thread's next draw pass. On a
-        # stationary aircraft nothing else schedules that next draw, so a
-        # worker's finished result sits parked in *_result/_async_state
+        self._keyed_state = {}
+        # Cross-thread wake signal (AER-1714). Every _async_cache result
+        # only ever gets consumed from the render thread's next draw pass.
+        # On a stationary aircraft nothing else schedules that next draw,
+        # so a worker's finished result sits parked in _async_state
         # forever. Each worker sets this on completion; the host widget's
         # frame clock consumes it (consume_async_dirty) to force the one
         # more paint that actually promotes the result.
         self._async_dirty = threading.Event()
-        # Obstacle pole vertex cache (Phase 2). Same TTL strategy as
-        # water; key includes altitude bucket because the
-        # conflict-vs-lit grouping depends on aircraft altitude.
-        self._obstacles_cache = None
-        self._obstacles_cache_time = 0.0
-        self._obstacles_cache_key = None
-        # Runway-polygon triangle cache (Phase 3). Same TTL/key
-        # strategy as water — polygon vertex data is aircraft-
-        # position-agnostic at the world-space level.
-        self._runway_polys_cache = None
-        self._runway_polys_cache_time = 0.0
-        self._runway_polys_cache_key = None
-        # Runway-marking triangle cache (Phase 4a). All the non-text
-        # markings (threshold bars, aiming point, TDZ, centerline,
-        # side stripes, chevrons) batched into one white triangle
-        # list per frame. Designator text stays CPU until Phase 4b.
-        self._runway_markings_cache = None
-        self._runway_markings_cache_time = 0.0
-        self._runway_markings_cache_key = None
-        # Airport-flag vertex cache (Phase 5). Key includes ppd
-        # because the billboard sizing depends on it.
-        self._flags_cache = None
-        self._flags_cache_time = 0.0
-        self._flags_cache_key = None
 
         # Earth-curvature drop (d^2 / 2R) applied to projected
         # geometry in the GL shaders. At the 50 NM horizon range the
@@ -1035,10 +1056,6 @@ class SVSRenderer:
     # polygon roughly the same shape as the markings cluster.
     _RUNWAY_LONG_EDGE_SEGMENTS = 16
 
-    # Cache TTL/key strategy for the runway-polygon triangle buffer.
-    _RUNWAY_POLYS_CACHE_TTL_S = 1.0
-    _RUNWAY_POLYS_CACHE_POS_STEP_DEG = 0.01
-
     def _collect_runway_polygons(self, ac_lat, ac_lon, ac_alt_ft, range_nm,
                                  heading_deg=None):
         """Assemble every visible runway's polygon as a flat triangle
@@ -1056,15 +1073,16 @@ class SVSRenderer:
                 or not self.airport_db.ready):
             return None
 
-        now = time.perf_counter()
-        key = self._collect_key(ac_lat, ac_lon, self._collect_range_nm)
-        lat_cos = math.cos(math.radians(ac_lat))
-
-        if (self._runway_polys_cache is not None
-                and self._runway_polys_cache_key == key):
-            return self._runway_polys_cache
-        range_m = self.range_nm * 1852.0
         airports = self._get_airports_cached(ac_lat, ac_lon)
+        key = self._collect_key(ac_lat, ac_lon, self._collect_range_nm)
+        return self._keyed_cache(
+            "runway_polygons", key,
+            lambda: self._build_runway_polygons(ac_lat, ac_lon, airports),
+            airports)
+
+    def _build_runway_polygons(self, ac_lat, ac_lon, airports):
+        lat_cos = math.cos(math.radians(ac_lat))
+        range_m = self.range_nm * 1852.0
         all_tris = []
         for label, ref_lat, ref_lon, ref_elev_ft, runways in airports:
             d_lat_ref = ref_lat - ac_lat
@@ -1134,13 +1152,8 @@ class SVSRenderer:
                     np.asarray(tris, dtype=np.float32))
 
         if not all_tris:
-            result = None
-        else:
-            result = np.concatenate(all_tris, axis=0)
-        self._runway_polys_cache = result
-        self._runway_polys_cache_key = key
-        self._runway_polys_cache_time = now
-        return result
+            return None
+        return np.concatenate(all_tris, axis=0)
 
     # ------------------------------------------------------------------
     # Phase 4a: non-text runway markings (threshold bars, aiming point,
@@ -1149,8 +1162,6 @@ class SVSRenderer:
     # Designator text continues to render via QPainter until Phase 4b
     # adds the bitmap-font atlas.
     # ------------------------------------------------------------------
-    _RUNWAY_MARKINGS_CACHE_TTL_S = 1.0
-    _RUNWAY_MARKINGS_CACHE_POS_STEP_DEG = 0.01
 
     def _emit_runway_marking_quads(self, rwy, rwy_dist_nm, out):
         """Append world-space triangle vertices for every non-text
@@ -1375,23 +1386,24 @@ class SVSRenderer:
         and marking-budget logic as the CPU ``_draw_runways`` loop
         (Phase 3 left that in place), and respects the quality-
         controller's detail-distance + max-markings limits. Cached
-        for 1 s keyed by coarsened aircraft position. Near-plane
+        (``_keyed_cache``) by coarsened aircraft position. Near-plane
         clipping is the GL pipeline's job (true perspective, P3).
 
         Returns ``None`` when no marking quads are emitted."""
         if (getattr(self, "airport_db", None) is None
                 or not self.airport_db.ready):
             return None
-        now = time.perf_counter()
+        airports = self._get_airports_cached(ac_lat, ac_lon)
         key = self._collect_key(ac_lat, ac_lon, self._collect_range_nm,
                                 round(self.detail_distance_nm, 2))
-        if (self._runway_markings_cache is not None
-                and self._runway_markings_cache_key == key):
-            return self._runway_markings_cache
+        return self._keyed_cache(
+            "runway_markings", key,
+            lambda: self._build_runway_markings(ac_lat, ac_lon, airports),
+            airports)
 
+    def _build_runway_markings(self, ac_lat, ac_lon, airports):
         lat_cos = math.cos(math.radians(ac_lat))
         range_m = self.range_nm * 1852.0
-        airports = self._get_airports_cached(ac_lat, ac_lon)
         # Render markings for EVERY runway within detail_distance_nm
         # (a few thousand extra triangles cost essentially nothing on
         # V3D). The distance gate stays because past ~3 NM the
@@ -1416,12 +1428,7 @@ class SVSRenderer:
                     continue
                 self._emit_runway_marking_quads(rwy, rwy_dist_nm, out)
 
-        result = (np.asarray(out, dtype=np.float32)
-                  if out else None)
-        self._runway_markings_cache = result
-        self._runway_markings_cache_key = key
-        self._runway_markings_cache_time = now
-        return result
+        return np.asarray(out, dtype=np.float32) if out else None
 
     # ------------------------------------------------------------------
     # Phase 4b: runway designator text. Per-glyph (lat, lon, elev_ft,
@@ -1476,10 +1483,22 @@ class SVSRenderer:
             return None
         if not atlas_uvs:
             return None
+        # Keyed like the markings collector (SM6): the GL side re-uploads
+        # its cached VBO only when this array's identity changes, so a
+        # fresh array per frame meant a per-frame emit loop and upload.
+        airports = self._get_airports_cached(ac_lat, ac_lon)
+        key = self._collect_key(ac_lat, ac_lon, self._collect_range_nm,
+                                round(self.detail_distance_nm, 2))
+        return self._keyed_cache(
+            "runway_designators", key,
+            lambda: self._build_runway_designator_quads(
+                ac_lat, ac_lon, airports, atlas_uvs),
+            airports, atlas_uvs)
 
+    def _build_runway_designator_quads(self, ac_lat, ac_lon, airports,
+                                       atlas_uvs):
         lat_cos = math.cos(math.radians(ac_lat))
         range_m = self.range_nm * 1852.0
-        airports = self._get_airports_cached(ac_lat, ac_lon)
         q_detail_distance_nm = self.detail_distance_nm
 
         out = []
@@ -1611,18 +1630,14 @@ class SVSRenderer:
             else:
                 emit_row(number_part, center_along, sign)
 
-    # Cached snapshot expires after this many seconds. At 100 kt the
-    # aircraft moves 0.028 NM/sec — well under the range_nm threshold
-    # — so the airport set near the edge of range changes only every
-    # few seconds. Re-querying the sqlite-backed airport_db every
-    # frame was ~6-10 ms / frame at DFW; once per second is plenty.
-    _AIRPORTS_CACHE_TTL_S = 1.0
-
     def _get_airports_cached(self, ac_lat, ac_lon):
-        """Return the airport-list iteration result, refreshed at most
-        once every ``_AIRPORTS_CACHE_TTL_S`` seconds. Returns a list
-        (already materialised from the underlying generator) so it can
-        be re-iterated across cached frames."""
+        """Return the airport-list iteration result, rebuilt on the
+        async worker when the position key moves (re-querying the
+        sqlite-backed airport_db every frame was ~6-10 ms / frame at
+        DFW). Returns a list (already materialised from the underlying
+        generator) so it can be re-iterated across cached frames; a new
+        list object means new content, which the _keyed_cache collectors
+        downstream key on."""
         # Key-based (was 1 s TTL): the TTL made every collector with
         # the same epoch rebuild in the same frame once per second —
         # the metronome tick Bill heard at DFW. Position fully
@@ -1634,6 +1649,22 @@ class SVSRenderer:
         return self._async_cache(
             "airports", key,
             lambda: list(self._airports_in_range(ac_lat, ac_lon))) or []
+
+    def _keyed_cache(self, name, key, builder, *sources):
+        """Synchronous key-based cache: return the value built for *key*,
+        or run *builder* on this thread and keep its result (``None``
+        included). *sources* are the inputs the result was built from --
+        the async airports list, the glyph atlas; a different object
+        (compared by identity, not content) rebuilds even when *key* has
+        not moved, so a collector that ran on a cold or stale airports
+        list picks up the new list the frame it lands."""
+        st = self._keyed_state.get(name)
+        if (st is not None and st[0] == key and len(st[1]) == len(sources)
+                and all(a is b for a, b in zip(st[1], sources))):
+            return st[2]
+        val = builder()
+        self._keyed_state[name] = (key, sources, val)
+        return val
 
     def _async_cache(self, name, key, builder):
         """Generic key-based cache whose rebuilds run on a daemon
@@ -1833,17 +1864,6 @@ class SVSRenderer:
                 } for r in ap.runways]
                 yield label, ap.ref_lat, ap.ref_lon, ap.elev_ft, runways
 
-    # Cache TTL for the assembled water-triangle vertex array. Matches
-    # the airports cache; the visible polygon set turns over slowly
-    # enough that one refresh per second is plenty.
-    _WATER_TRIS_CACHE_TTL_S = 1.0
-    # Position-grid step in degrees that invalidates the cache early.
-    # 0.01 deg ~ 0.6 NM — once the aircraft has moved more than that,
-    # the polygon set near the visible-range edge could be stale and
-    # we refresh regardless of TTL. Cheap defensive check; the actual
-    # threshold for visible churn is closer to range_nm * 0.1.
-    _WATER_TRIS_CACHE_POS_STEP_DEG = 0.01
-
     def _collect_water_triangles(self, ac_lat, ac_lon, ac_alt_ft, range_nm):
         """Collect every visible water polygon, look up its surface
         elevation, and expand its pre-tessellated triangles into a
@@ -1851,64 +1871,22 @@ class SVSRenderer:
         coordinates ready for direct upload to the GPU overlay shader.
         Returns None when nothing is visible.
 
-        The result is cached for ``_WATER_TRIS_CACHE_TTL_S`` seconds
-        keyed by a coarsened aircraft position so repeat calls within
-        the same frame and across consecutive frames return
-        instantly. The vertex data itself is aircraft-position-
-        independent — the GPU shader handles the projection — so as
-        long as the visible polygon SET hasn't churned the cached
-        array is valid.
+        Keyed on coarsened position and range, which fully determine the
+        result; the vertex data itself is aircraft-position-independent
+        (the GPU shader projects it). The sqlite walk and triangle
+        expansion cost tens of ms at a large water set, so they run on
+        the ``_async_cache`` worker and the render thread keeps drawing
+        the previous array until the new one lands. ``None`` (nothing in
+        range) is a cached result like any other (AER-1816).
         """
         if (getattr(self, "water_db", None) is None
                 or not self.water_db.ready):
             return None
-
-        now = time.perf_counter()
         key = self._collect_key(ac_lat, ac_lon, self._collect_range_nm)
-        # Purely key-based: the key encodes coarsened position and
-        # range, which fully determine the result — a TTL on top only
-        # forced an identical rebuild every second, and the worker's
-        # GIL bursts stalled render frames (flight report: noticeable
-        # pauses). Rebuilds now happen only on actual movement
-        # (~0.6 NM) or range change.
-        # Keyed on the key alone: ``None`` (nothing in range) is a real
-        # result, and gating the hit on a non-None array re-launched the
-        # worker every paint over a dry area (AER-1816).
-        if self._water_tris_cache_key == key:
-            return self._water_tris_cache
-
-        # Promote a finished worker result, or kick the worker and
-        # keep rendering the previous (slightly stale) water set —
-        # never block the frame on the collect.
-        with self._water_worker_lock:
-            if self._water_result is not None:
-                r_key, r_arr = self._water_result
-                self._water_result = None
-                self._water_tris_cache = r_arr
-                self._water_tris_cache_key = r_key
-                self._water_tris_cache_time = now
-                if r_key == key:
-                    return r_arr
-            busy = (self._water_worker is not None
-                    and self._water_worker.is_alive())
-            if not busy and self._collect_slot.acquire(blocking=False):
-                self._water_worker = threading.Thread(
-                    target=self._water_collect_worker,
-                    args=(key, ac_lat, ac_lon, ac_alt_ft, range_nm),
-                    daemon=True)
-                self._water_worker.start()
-        return self._water_tris_cache
-
-    def _water_collect_worker(self, key, ac_lat, ac_lon, ac_alt_ft, range_nm):
-        try:
-            arr = self._collect_water_sync(ac_lat, ac_lon, ac_alt_ft, range_nm)
-            with self._water_worker_lock:
-                self._water_result = (key, arr)
-            self._async_dirty.set()
-        except Exception:
-            log.warning("water collect worker failed", exc_info=True)
-        finally:
-            self._collect_slot.release()
+        return self._async_cache(
+            "water", key,
+            lambda: self._collect_water_sync(
+                ac_lat, ac_lon, ac_alt_ft, range_nm))
 
     def _collect_water_sync(self, ac_lat, ac_lon, ac_alt_ft, range_nm):
 
@@ -2066,15 +2044,11 @@ class SVSRenderer:
     # (same pattern as water): the sqlite walk + elevation sampling +
     # extrusion never blocks a frame.
     # ------------------------------------------------------------------
-    _HWY_CACHE_TTL_S = 1.0
-    _HWY_CACHE_POS_STEP_DEG = 0.01
-
     def _collect_highways(self, ac_lat, ac_lon, ac_alt_ft, range_nm,
                           pixels_per_deg):
         if (getattr(self, "highway_db", None) is None
                 or not self.highway_db.ready):
             return None
-        now = time.perf_counter()
         # The LOS masking (#73) uses the CURRENT altitude when
         # the collection runs, and a moving aircraft already refreshes this on
         # position change (~1 s), so the occlusion stays current without an
@@ -2084,50 +2058,24 @@ class SVSRenderer:
         # width floor uses whatever pixels_per_deg the CURRENT collection sees
         # for the same reason -- it changes only on a widget resize.
         key = self._collect_key(ac_lat, ac_lon, self._collect_range_nm)
-        # Purely key-based, empty result included — see the water
-        # collector note.
-        if self._hwy_cache_key == key:
-            return self._hwy_cache
-        with self._hwy_worker_lock:
-            if self._hwy_result is not None:
-                r_key, r_arr = self._hwy_result
-                self._hwy_result = None
-                self._hwy_cache = r_arr
-                self._hwy_cache_key = r_key
-                self._hwy_cache_time = now
-                if r_key == key:
-                    return r_arr
-            busy = (self._hwy_worker is not None
-                    and self._hwy_worker.is_alive())
-            if not busy and self._collect_slot.acquire(blocking=False):
-                self._hwy_worker = threading.Thread(
-                    target=self._hwy_collect_worker,
-                    args=(key, ac_lat, ac_lon, ac_alt_ft, range_nm,
-                         pixels_per_deg),
-                    daemon=True)
-                self._hwy_worker.start()
-        return self._hwy_cache
+        return self._async_cache(
+            "highways", key,
+            lambda: self._collect_highways_timed(
+                ac_lat, ac_lon, ac_alt_ft, range_nm, pixels_per_deg))
 
-    def _hwy_collect_worker(self, key, ac_lat, ac_lon, ac_alt_ft, range_nm,
-                            pixels_per_deg):
-        try:
-            t0 = time.perf_counter_ns()
-            result = self._collect_highways_sync(
-                ac_lat, ac_lon, ac_alt_ft, range_nm, pixels_per_deg)
-            self._perf.add_ns("highways.worker_ms",
-                              time.perf_counter_ns() - t0)
-            if self._perf.enabled:
-                fill = result[1] if result is not None else None
-                n_vertices = 0 if fill is None else int(fill.shape[0])
-                self._perf.set_gauge("highways.vertices", n_vertices)
-                self._perf.set_gauge("highways.segments", n_vertices / 6.0)
-            with self._hwy_worker_lock:
-                self._hwy_result = (key, result)
-            self._async_dirty.set()
-        except Exception:
-            log.warning("highway collect worker failed", exc_info=True)
-        finally:
-            self._collect_slot.release()
+    def _collect_highways_timed(self, ac_lat, ac_lon, ac_alt_ft, range_nm,
+                                pixels_per_deg):
+        """``_collect_highways_sync`` with the perf-log worker timing."""
+        t0 = time.perf_counter_ns()
+        result = self._collect_highways_sync(
+            ac_lat, ac_lon, ac_alt_ft, range_nm, pixels_per_deg)
+        self._perf.add_ns("highways.worker_ms", time.perf_counter_ns() - t0)
+        if self._perf.enabled:
+            fill = result[1] if result is not None else None
+            n_vertices = 0 if fill is None else int(fill.shape[0])
+            self._perf.set_gauge("highways.vertices", n_vertices)
+            self._perf.set_gauge("highways.segments", n_vertices / 6.0)
+        return result
 
     # Highway LOD (flight-tuned at DFW): collection hard-capped at
     # 20 NM (beyond that the lines are sub-pixel and haze-buried, and
@@ -2231,11 +2179,6 @@ class SVSRenderer:
         ("unlit",     (160/255, 160/255, 160/255, 1.0)),  # unlit fallback
     )
 
-    # Cache the obstacle-pole vertex arrays the same way water does —
-    # the polygon set changes glacially compared to the frame rate.
-    _OBSTACLES_CACHE_TTL_S = 1.0
-    _OBSTACLES_CACHE_POS_STEP_DEG = 0.01
-
     def _collect_obstacles(self, ac_lat, ac_lon, ac_alt_ft, range_nm,
                            atlas_uvs):
         """Group every visible obstacle by color and return a dict
@@ -2245,8 +2188,8 @@ class SVSRenderer:
         facing the aircraft. Returns empty dict when the obstacle DB
         isn't configured.
 
-        Cached for ``_OBSTACLES_CACHE_TTL_S`` seconds keyed by
-        coarsened (lat, lon, alt, range_nm). The cache key includes
+        Cached (``_async_cache``) keyed by coarsened
+        (lat, lon, alt, range_nm). The cache key includes
         altitude because the conflict-vs-lit grouping depends on
         whether each tip is above/below the aircraft."""
         if (getattr(self, "obstacle_db", None) is None
@@ -2254,7 +2197,6 @@ class SVSRenderer:
                 or not atlas_uvs):
             return {}
 
-        now = time.perf_counter()
         key = self._collect_key(ac_lat, ac_lon, self._collect_range_nm,
                                 round(ac_alt_ft / 200.0) * 200.0)  # 200 ft alt bucket
         return self._async_cache(
@@ -2555,8 +2497,6 @@ class SVSRenderer:
     # flags they replace). The identifier renders INSIDE the flag body
     # in black (issue #36) rather than beside it.
     # ------------------------------------------------------------------
-    _FLAGS_CACHE_TTL_S = 1.0
-    _FLAGS_CACHE_POS_STEP_DEG = 0.01
     _FLAG_POLE_HT_FT = 2000.0
     _FLAG_CHAR_PX = 9.0     # target on-screen glyph height
     _FLAG_PAD_PX = 2.0      # flag border around the identifier text
@@ -2576,9 +2516,9 @@ class SVSRenderer:
         sight line (reads as screen-rightward), vertical axis in
         elevation. World sizes are derived from the airport's current
         distance so the projected flag stays ~constant-pixel like the
-        old screen-space CPU flags. With the 1 s cache TTL the size
-        lags distance changes by under a second — invisible at
-        aircraft speeds. Under roll the flags stay world-horizontal
+        old screen-space CPU flags. The cache rebuilds on each
+        position-key step, so the size lags distance changes by one
+        step — invisible at aircraft speeds. Under roll the flags stay world-horizontal
         (they bank with the terrain), which replaces the old
         screen-aligned behaviour and matches how the rest of the SVS
         scene moves."""
@@ -2587,13 +2527,17 @@ class SVSRenderer:
                 or not atlas_uvs or not ppd):
             return None
 
-        now = time.perf_counter()
+        airports = self._get_airports_cached(ac_lat, ac_lon)
         key = self._collect_key(ac_lat, ac_lon, self._collect_range_nm,
                                 round(ppd, 1))
-        if (self._flags_cache is not None
-                and self._flags_cache_key == key):
-            return self._flags_cache
+        return self._keyed_cache(
+            "airport_flags", key,
+            lambda: self._build_airport_flags(
+                ac_lat, ac_lon, ac_alt_ft, ppd, atlas_uvs, airports),
+            airports, atlas_uvs)
 
+    def _build_airport_flags(self, ac_lat, ac_lon, ac_alt_ft, ppd,
+                             atlas_uvs, airports):
         lat_cos = math.cos(math.radians(ac_lat))
         range_m = min(self.range_nm, 50.0) * 1852.0
         DEG_PER_RAD = 57.29577951308232
@@ -2601,8 +2545,7 @@ class SVSRenderer:
 
         poles, flag_tris, text_verts = [], [], []
         poles_m, flag_tris_m, text_verts_m = [], [], []
-        for label, ref_lat, ref_lon, ref_elev_ft, _runways in \
-                self._get_airports_cached(ac_lat, ac_lon):
+        for label, ref_lat, ref_lon, ref_elev_ft, _runways in airports:
             d_lat = ref_lat - ac_lat
             d_lon = (ref_lon - ac_lon) * lat_cos
             dist_deg = math.sqrt(d_lat * d_lat + d_lon * d_lon)
@@ -2666,50 +2609,43 @@ class SVSRenderer:
                 x += cw + self._FLAG_GAP_PX
 
         if not poles and not poles_m:
-            result = None
-        else:
-            def _arr(x):
-                return (np.asarray(x, dtype=np.float32) if x else None)
-            result = {
-                "poles": _arr(poles), "flags": _arr(flag_tris),
-                "text": _arr(text_verts),
-                "poles_masked": _arr(poles_m),
-                "flags_masked": _arr(flag_tris_m),
-                "text_masked": _arr(text_verts_m),
-            }
-        self._flags_cache = result
-        self._flags_cache_key = key
-        self._flags_cache_time = now
-        return result
+            return None
+
+        def _arr(x):
+            return (np.asarray(x, dtype=np.float32) if x else None)
+        return {
+            "poles": _arr(poles), "flags": _arr(flag_tris),
+            "text": _arr(text_verts),
+            "poles_masked": _arr(poles_m),
+            "flags_masked": _arr(flag_tris_m),
+            "text_masked": _arr(text_verts_m),
+        }
 
     # Cached airport-proximity test. The GL terrain shader needs one
     # boolean per frame (2-colour collapse near airports); re-querying
     # sqlite every frame cost ~0.3-1 ms for a value that changes on a
     # seconds timescale.
-    _NEAR_AIRPORT_CACHE_TTL_S = 1.0
-
     def near_airport(self, ac_lat, ac_lon):
         """True when any airport in the database lies within
-        ``airport_proximity_nm`` of the aircraft. 1 s TTL cache."""
+        ``airport_proximity_nm`` of the aircraft. Cached per 0.01 deg
+        position cell; ``_near_airport_elev_ft`` holds the nearest such
+        field's elevation (None when not near one)."""
         if (self.airport_proximity_nm <= 0.0
                 or getattr(self, "airport_db", None) is None
                 or not self.airport_db.ready):
             return False
-        # Key-based like every other collector cache (the 1 s TTL
-        # re-ran the sqlite query + runway-object construction on the
-        # render thread every second).
+        # Key-based like every other collector cache (a 1 s TTL re-ran
+        # the sqlite query + runway-object construction on the render
+        # thread every second).
         step = 0.01
         key = (round(ac_lat / step) * step, round(ac_lon / step) * step)
-        if (self._near_airport_cache is not None
-                and getattr(self, "_near_airport_cache_key", None)
-                    == key):
-            return self._near_airport_cache
         # The rule is shared with the moving map (SVSSHADE2).
-        hit, best_elev = terrain_shading.nearest_field(
-            self.airport_db, ac_lat, ac_lon, self.airport_proximity_nm)
-        self._near_airport_cache = hit
+        hit, best_elev = self._keyed_cache(
+            "near_airport", key,
+            lambda: terrain_shading.nearest_field(
+                self.airport_db, ac_lat, ac_lon, self.airport_proximity_nm),
+            self.airport_db)
         self._near_airport_elev_ft = best_elev
-        self._near_airport_cache_key = key
         return hit
 
     def _sample_elevations(self, lat_grid: np.ndarray,

@@ -112,6 +112,10 @@ class NASRAirportDB(PackReader):
     TABLES = ("airports",)
     # The NASR pack ships as kind "navdata"; provider packs as "airports".
     KINDS = ("airports", "navdata")
+    # One connection per pack file for the whole process (BRF10): the SVS,
+    # the map's airports layer and caution terrain all read the same pack.
+    # The paved filter is per reader, applied in Python.
+    SHARED = True
 
     def __init__(self, sqlite_path: str | Path | None, paved_only=True):
         # Filter to paved runways (ASPH/CONC/PEM
@@ -123,9 +127,10 @@ class NASRAirportDB(PackReader):
         self._legacy_idents = True
         if not self._open_pack(self._path):
             return
-        self._con.row_factory = sqlite3.Row
         try:
-            self._legacy_idents = not airport_pack_has_icao_id(self._con)
+            with self._lock:
+                self._con.row_factory = sqlite3.Row
+                self._legacy_idents = not airport_pack_has_icao_id(self._con)
         except Exception as e:
             log.warning("NASRAirportDB: cannot read %s: %s", self._path, e)
 
@@ -143,12 +148,12 @@ class NASRAirportDB(PackReader):
 
         # First pass: airports within the bounding box.
         icao_id_col = "NULL" if self._legacy_idents else "icao_id"
-        cur = self._con.execute(
-            f"SELECT site_no, icao, {icao_id_col} AS icao_id, name, lat, lon, "
-            "elev_ft FROM airports "
-            "WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",
-            (lat_lo, lat_hi, lon_lo, lon_hi))
-        airport_rows = cur.fetchall()
+        with self._lock:
+            airport_rows = self._con.execute(
+                f"SELECT site_no, icao, {icao_id_col} AS icao_id, name, "
+                "lat, lon, elev_ft FROM airports "
+                "WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",
+                (lat_lo, lat_hi, lon_lo, lon_hi)).fetchall()
         if not airport_rows:
             return
 
@@ -175,16 +180,19 @@ class NASRAirportDB(PackReader):
     def _runways_for(self, site_no: str):
         # Fetch all runways and ends for this site, then pair each end pair
         # into a single RunwayRecord.
-        rwys = self._con.execute(
-            "SELECT rwy_id, length_ft, width_ft, surface FROM runways "
-            "WHERE site_no = ?", (site_no,)).fetchall()
+        with self._lock:
+            rwys = self._con.execute(
+                "SELECT rwy_id, length_ft, width_ft, surface FROM runways "
+                "WHERE site_no = ?", (site_no,)).fetchall()
+            end_rows = self._con.execute(
+                "SELECT * FROM runway_ends WHERE site_no = ?",
+                (site_no,)).fetchall()
         if self._paved_only:
             rwys = [r for r in rwys
                     if any(t in (r["surface"] or "").upper()
                            for t in ("ASPH", "CONC", "PEM"))]
         ends_by_rwy: dict[str, list] = {}
-        for e in self._con.execute(
-            "SELECT * FROM runway_ends WHERE site_no = ?", (site_no,)):
+        for e in end_rows:
             ends_by_rwy.setdefault(e["rwy_id"], []).append(e)
 
         for r in rwys:
