@@ -608,7 +608,7 @@ the plan two ways:
 | `nasr_db_path` | `""` | `airports.sqlite` for FastFind/nearest (same name as `moving_map`'s) |
 | `navaid_db_path` | `""` | `navaids.sqlite` for FastFind/nearest (same name as `moving_map`'s) |
 | `procedures_db_path` | `""` | the `procedures` pack: airways (PA2) and the PROC page (PA5/PA7) |
-| `plates_path` | `""` | a `plates` pack, or a directory searched for them (regional packs), for the Charts page (PA12); blank hides the CHARTS key |
+| `plates_path` | `""` | a `plates` pack, or a directory of them: the pack files in it plus each regional pack's `<pack id>/current/plates.sqlite`, so a staged or old cycle never supplies a chart (BRF2); for the Charts page (PA12); blank hides the CHARTS key |
 | `hold_speed_kt` | `90` | speed a time-coded hold's leg is converted to a distance at (one minute at 90 kt = 1.5 nm), since the bus carries no leg time |
 | `columns` | `"DTK,DIS,CUM"` | comma-separated FPL page columns; choices DTK, DIS, CUM, ETE, ETA |
 | `keypad` | `true` | show the on-screen keypad on the Entry/DTO Waypoint pages and the generic modal |
