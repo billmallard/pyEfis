@@ -39,6 +39,10 @@ Each tab is `{label, layout, instruments}`, laid out against the section's own
 box with its own grid. Only touch changes tabs. A tab section cannot hold
 another, and the panel always opens on `default_tab`.
 
+Put at most one synthetic vision (`virtual_vfr`) in a tab section. A hidden
+tab costs almost no CPU and no GPU time, but an SVS keeps about 80-110 MB of GPU
+memory once its tab has been shown. Map tabs hold no GL memory.
+
 ```yaml
 - type: tab_section
   row: 0
