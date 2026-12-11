@@ -19,13 +19,21 @@ always sent once the spin stops.  While the knob turns, and for
 that it shows the radio's report again, so a request the radio refused or
 changed shows as the radio has it.
 
+The NAV radios (NAVR3, pyEfis #763) tune by the same rules on their own
+band: 108.00 to 117.95 MHz on 50 kHz channels (AIM 1-1-3.a), the outer ring
+wrapping 117 up to 108 and the inner knob 108.95 up to 108.00.  A Tuner
+takes its band and spacing; the defaults are the COM radio's.
+
 Times are monotonic seconds, passed in, so the rules test without Qt.
 """
 
 BAND_LOW_MHZ = 118
 BAND_HIGH_MHZ = 136          # the top MHz the outer ring reaches: 136.975
+COM_BAND = (BAND_LOW_MHZ, BAND_HIGH_MHZ)
+NAV_BAND = (108, 117)        # the top MHz is 117: 117.95
 SPACING_25 = 25
 SPACING_833 = 8.33
+SPACING_50 = 50
 
 # One request per X-Plane report frame: the bench's RREF rate is 10 Hz, so a
 # faster stream only queues frequencies the sim shows for one frame each,
@@ -47,21 +55,23 @@ def channel_offsets(spacing):
     """The kHz offsets inside one MHz the inner knob steps through."""
     if spacing == SPACING_833:
         return tuple(h * 100 + o for h in range(10) for o in _NAMES_833_PER_100)
-    if spacing == SPACING_25:
-        return tuple(range(0, 1000, 25))
-    raise ValueError("channel spacing is 25 or 8.33, not %r" % (spacing,))
+    if spacing in (SPACING_25, SPACING_50):
+        return tuple(range(0, 1000, spacing))
+    raise ValueError("channel spacing is 25, 8.33 or 50, not %r" % (spacing,))
 
 
-def _wrap_mhz(mhz):
-    span = BAND_HIGH_MHZ - BAND_LOW_MHZ + 1
-    return BAND_LOW_MHZ + (mhz - BAND_LOW_MHZ) % span
+def _wrap_mhz(mhz, band=COM_BAND):
+    low, high = band
+    return low + (mhz - low) % (high - low + 1)
 
 
 class Tuner:
-    """The knob's target for one radio's standby frequency, in kHz."""
+    """The knob's target for one radio's standby frequency, in kHz, on
+    `band` (the lowest and the highest MHz the outer ring reaches)."""
 
-    def __init__(self, spacing=SPACING_25):
+    def __init__(self, spacing=SPACING_25, band=COM_BAND):
         self.offsets = channel_offsets(spacing)
+        self.band = tuple(band)
         self.target_khz = None
         self.last_detent = None     # time of the last detent
         self.last_sent = None       # time the last request went out
@@ -73,13 +83,19 @@ class Tuner:
         return self.last_detent is not None and now - self.last_detent < SETTLE_S
 
     def _seed(self, report_mhz):
-        """The target from the radio's report, snapped onto the channel grid
-        and into the band."""
+        """The target from the radio's report, snapped onto the channel grid.
+        A report outside the band (0, none) seeds from the nearer band edge,
+        so the first detent from no frequency lands at the band's start."""
         khz = int(round(float(report_mhz) * 1000))
+        low, high = self.band
+        if khz < low * 1000:
+            return low, 0
+        if khz >= (high + 1) * 1000:
+            return high, len(self.offsets) - 1
         mhz, off = divmod(khz, 1000)
         index = min(range(len(self.offsets)),
                     key=lambda i: abs(self.offsets[i] - off))
-        return _wrap_mhz(mhz), index
+        return mhz, index
 
     def detent(self, now, report_mhz, inner=0, outer=0):
         """Step the target `inner` channels and `outer` MHz.  The target is
@@ -90,7 +106,7 @@ class Tuner:
         else:
             mhz, index = self._seed(report_mhz)
         index = (index + inner) % len(self.offsets)
-        mhz = _wrap_mhz(mhz + outer)
+        mhz = _wrap_mhz(mhz + outer, self.band)
         self.target_khz = mhz * 1000 + self.offsets[index]
         self.last_detent = now
         self.dirty = True
