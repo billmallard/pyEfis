@@ -125,11 +125,11 @@ class HorizontalBar(AbstractGauge):
         brush = self.warnColor
         p.setPen(pen)
         p.setBrush(brush)
-        if(self.lowWarn):
+        if self.lowWarn is not None:
             p.drawRect(QRectF(0, self.barTop,
                               self.interpolate(self.lowWarn, self.width()),
                               self.barHeight))
-        if(self.highWarn):
+        if self.highWarn is not None:
             x = self.interpolate(self.highWarn, self.width())
             p.drawRect(QRectF(x, self.barTop,
                               self.width() - x, self.barHeight))
@@ -137,11 +137,11 @@ class HorizontalBar(AbstractGauge):
         brush = self.alarmColor
         p.setPen(pen)
         p.setBrush(brush)
-        if(self.lowAlarm):
+        if self.lowAlarm is not None:
             p.drawRect(QRectF(0, self.barTop,
                               self.interpolate(self.lowAlarm, self.width()),
                               self.barHeight))
-        if(self.highAlarm):
+        if self.highAlarm is not None:
             x = self.interpolate(self.highAlarm, self.width())
             p.drawRect(QRectF(x, self.barTop,
                               self.width() - x, self.barHeight))

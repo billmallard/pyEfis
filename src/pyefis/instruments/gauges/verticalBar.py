@@ -240,12 +240,12 @@ class VerticalBar(AbstractGauge):
         brush = self.warnColor
         p.setPen(pen)
         p.setBrush(brush)
-        if(self.lowWarn and self.lowWarn >= self.lowRange):
+        if self.lowWarn is not None and self.lowWarn >= self.lowRange:
             x = self.interpolate(self.lowWarn, self.barHeight)
             p.drawRect(QRectF(self.barLeft, self.barBottom - x,
                               self.barWidth,
                               x + 1))
-        if(self.highWarn and self.highWarn <= self.highRange):
+        if self.highWarn is not None and self.highWarn <= self.highRange:
             p.drawRect(QRectF(self.barLeft, self.barTop,
                               self.barWidth,
                               self.barHeight - self.interpolate(self.highWarn, self.barHeight)))
@@ -254,12 +254,12 @@ class VerticalBar(AbstractGauge):
         brush = self.alarmColor
         p.setPen(pen)
         p.setBrush(brush)
-        if(self.lowAlarm and self.lowAlarm >= self.lowRange):
+        if self.lowAlarm is not None and self.lowAlarm >= self.lowRange:
             x = self.interpolate(self.lowAlarm, self.barHeight)
             p.drawRect(QRectF(self.barLeft, self.barBottom - x,
                               self.barWidth,
                               x + 1))
-        if(self.highAlarm and self.highAlarm <= self.highRange):
+        if self.highAlarm is not None and self.highAlarm <= self.highRange:
             p.drawRect(QRectF(self.barLeft, self.barTop,
                               self.barWidth,
                               self.barHeight - self.interpolate(self.highAlarm, self.barHeight)))
