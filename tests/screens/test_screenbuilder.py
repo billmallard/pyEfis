@@ -2937,7 +2937,12 @@ class TestFlatSvsPropsReachRenderer:
         return names
 
     def test_every_declared_prop_strips_to_a_key_svs_reads(self, qtbot):
-        source = Path(svs_module.__file__).read_text()
+        # svs.py hands its config to make_airport_db, which reads the
+        # airport pack keys (BRF11), so that file counts as svs.py's too.
+        source = "\n".join(
+            p.read_text() for p in (
+                Path(svs_module.__file__),
+                Path(svs_module.__file__).with_name("airport_db.py")))
         missing = []
         for name in self._svs_prop_names():
             stripped = name[len("svs_"):]

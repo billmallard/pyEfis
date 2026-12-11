@@ -275,33 +275,45 @@ class _MultiAirportDB:
                 yield ap
 
 
-def make_airport_db(config: dict):
-    """Pick the best available airport DB backend for an SVS config.
+def open_airport_packs(nasr_path, provider_dir, paved_only=True):
+    """The airports every reader draws: the NASR primary pack
+    (*nasr_path*) plus any provider packs discovered under *provider_dir*
+    (``<dir>/*/current/airports.sqlite``), merged. ``None`` when none of
+    them opens.
 
-    Preference order:
-      1. NASR primary (``nasr_db_path``) + any provider packs discovered under
-         ``airport_provider_dir`` (``<dir>/*/current/airports.sqlite``), merged.
-      2. A no-op stub (``ready == False``).
-
-    Provider packs auto-discover: dropping a new airports-<x> pack into the
-    provider dir makes its airports appear with no config change.
-    """
-    paved = bool(config.get("paved_only", True))
+    BRF11 (pyEfis#792): the SVS and the moving map both open their
+    airports here, so a provider pack (for example Canada) that draws in
+    the SVS draws on the map too. Provider packs auto-discover: dropping a
+    new airports-<x> pack into the provider dir makes its airports appear
+    with no config change."""
     dbs = []
-    nasr_path = config.get("nasr_db_path", "")
     if nasr_path:
-        dbs.append(NASRAirportDB(nasr_path, paved_only=paved))
-
-    provider_dir = config.get("airport_provider_dir", "")
+        dbs.append(NASRAirportDB(nasr_path, paved_only=paved_only))
     if provider_dir:
         for p in current_packs(provider_dir, "airports.sqlite"):
-            dbs.append(NASRAirportDB(str(p), paved_only=paved))
+            dbs.append(NASRAirportDB(str(p), paved_only=paved_only))
 
     dbs = [d for d in dbs if getattr(d, "ready", False)]
     if len(dbs) == 1:
         return dbs[0]
     if dbs:
         return _MultiAirportDB(dbs)
+    return None
+
+
+def make_airport_db(config: dict):
+    """Pick the best available airport DB backend for an SVS config.
+
+    Preference order:
+      1. NASR primary (``nasr_db_path``) + any provider packs discovered under
+         ``airport_provider_dir``, merged (``open_airport_packs``).
+      2. A no-op stub (``ready == False``).
+    """
+    db = open_airport_packs(config.get("nasr_db_path", ""),
+                            config.get("airport_provider_dir", ""),
+                            paved_only=bool(config.get("paved_only", True)))
+    if db is not None:
+        return db
 
     if config.get("cifp_path"):
         # VVFR1: the CIFP airport backend is gone. Say so rather than draw

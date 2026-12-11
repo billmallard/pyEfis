@@ -89,6 +89,12 @@ def patched_runtime(monkeypatch):
     monkeypatch.setattr(main_module.hmi.keys, "initialize", mock.Mock())
     monkeypatch.setattr(main_module.gui, "initialize", mock.Mock())
     monkeypatch.setattr(main_module.gui, "mainWindow", object(), raising=False)
+    # The real frame monitor installs an application-wide paint filter on
+    # whatever QApplication this worker already has, keyed to the window
+    # above. An object() window has no isAncestorOf, and the filter outlives
+    # the test: every later Qt test on the worker that paints raised in the
+    # event loop (22 setup errors in an unrelated PR's CI).
+    monkeypatch.setattr(main_module.frame_monitor, "start", mock.Mock())
     monkeypatch.setattr(main_module.hooks, "initialize", mock.Mock())
     monkeypatch.setattr(main_module.logging, "basicConfig", mock.Mock())
     monkeypatch.setattr(main_module.logging.config, "dictConfig", mock.Mock())

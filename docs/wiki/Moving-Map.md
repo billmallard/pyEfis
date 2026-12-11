@@ -288,7 +288,7 @@ used, with defaults and the bench panel's value where it differs:
 | Layer: waypoints (`layer_fixes`) | off | on | |
 | Layer: airways (`layer_airways`) | off | on | |
 | Range ring fractions (`range_ring_fractions`) | `0.5,1` | | |
-| Terrain tile path, Airport db path, Navaid db path, Roads db path, Water db path | | the installed packs | Where each navdata pack is installed. |
+| Terrain tile path, Airport db path, Airport provider packs dir, Navaid db path, Roads db path, Water db path | | the installed packs | Where each navdata pack is installed. Extra airport packs (for example Canada) under the provider packs dir draw with the NASR airports, as they do in the synthetic vision. |
 
 Ring colour, width and label position, road and river colours, the water
 rendering options and the gesture thresholds are in the same Properties list.

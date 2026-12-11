@@ -578,6 +578,14 @@ def _svs_props():
              label="Distance haze", help=dev.strip()),
         Prop("svs_haze_distance_nm", "number", default=40, apply="special",
              label="Haze distance (NM)", help=dev.strip()),
+        Prop("svs_nasr_db_path", "string", default="", apply="special",
+             label="Airport db path",
+             help="NASR airports.sqlite on the device: runways, PAPI and "
+                  "airport flags (the moving map's nasr_db_path)"),
+        Prop("svs_airport_provider_dir", "string", default="",
+             apply="special", label="Airport provider packs dir",
+             help="directory of extra airport packs, found automatically "
+                  "(the moving map's airport_provider_dir)"),
         Prop("svs_dof_db_path", "string", default="", apply="special",
              label="Obstacle DB path",
              help="FAA DOF database on the device (optional)"),
@@ -1606,6 +1614,12 @@ _register(InstrumentSpec(
              help="NASR airports.sqlite (the SVS nasr_db_path; on the "
                   "Pi /data/makerplane-data/navdata/current/"
                   "airports.sqlite)"),
+        Prop("airport_provider_dir", "string", default="",
+             label="Airport provider packs dir",
+             help="directory of extra airport packs (for example Canada), "
+                  "found automatically and drawn with the NASR airports "
+                  "(the SVS airport_provider_dir; on the Pi "
+                  "/data/makerplane-data/airports)"),
         Prop("layer_airspace", "boolean", default=True,
              label="Layer: airspace",
              help="Class B, C and D and special-use outlines from the "
