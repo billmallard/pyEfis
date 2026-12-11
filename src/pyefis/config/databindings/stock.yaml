@@ -275,6 +275,18 @@ items:
     condition: True
     action: toggle bit
     args: MAPAIRSPACE
+  # The Tessera NAV page's STANDBY keys pulse 64 and 65 (NAVR2): the knob
+  # takes the radio's standby frequency, if a nav_radio on the showing
+  # screen edits it.  They need a fix-gateway with 65 touchscreen buttons a
+  # node; an older one lacks the slots, and these bindings are then skipped.
+  - key: TSBTN{id}64    # buttons/nav1-standby-focus.yaml
+    condition: True
+    action: focus
+    args: NAV1STDFREQ
+  - key: TSBTN{id}65    # buttons/nav2-standby-focus.yaml
+    condition: True
+    action: focus
+    args: NAV2STDFREQ
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.
