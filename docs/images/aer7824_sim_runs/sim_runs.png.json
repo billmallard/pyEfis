@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "036833fa",
+ "run": "local: fix-gateway 50f8c7ca93 python -m tests.sim.profile_gate --record; tools/verification_report.py page --sim; chrome-headless-shell --screenshot",
+ "device": "agent sandbox, chrome-headless-shell (Linux)",
+ "sha256": "83339cfc7025124de89e1e0759c6fb357a0ba3eae5a1617059001d2a2c90c817",
+ "created_utc": "2026-12-11T16:06:42Z"
+}

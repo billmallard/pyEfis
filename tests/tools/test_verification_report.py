@@ -481,3 +481,80 @@ def test_published_pages_pass_the_public_text_check(record, tmp_path):
     assert "AER-77" not in page and "AER-77" not in (tmp_path / "site" / "demo.json").read_text()
     assert _by_name(record, "test_untraced")["summary"] == "No requirement here (AER-77)."
     assert vr.main(["check-text", str(tmp_path / "site" / "index.html")]) == 0
+
+
+# ---------------------------------------------------------------- simulator runs (BRF31)
+
+def _sim(**kw):
+    sim = {
+        "schema": "sim-flights/1", "repo": "billmallard/fix-gateway", "name": "fix-gateway",
+        "ref": "dev", "sha": "0123456789abcdef", "generated_utc": "2026-12-11T06:00:00Z",
+        "run_url": "https://github.com/billmallard/fix-gateway/actions/runs/42", "passed": 1, "total": 2,
+        "flights": [
+            {"name": "fp8-ksmx-rnav30-missed", "file": "src/fixgw/sim/profiles/fp8-ksmx-rnav30-missed.yaml",
+             "via": "engine_replay", "verdict": "PASS", "open_finding": "", "rows": 9000, "duration_s": 900.0,
+             "checks": [{"check": "FPLCRS vs REFCRS", "tolerance": "+-0.5 deg", "result": "pass",
+                         "compared": 8999, "failed": 0, "max_err": 0.12, "t_max": 10.0, "detail": ""}]},
+            {"name": "qa1-hold-x", "file": "src/fixgw/sim/profiles/qa1-hold-x.yaml",
+             "via": "engine_replay", "verdict": "FAIL", "open_finding": "", "rows": 500, "duration_s": 50.0,
+             "checks": [{"check": "XTK vs REFXTK", "tolerance": "+-0.05", "result": "fail", "compared": 400,
+                         "failed": 3, "max_err": 0.2, "t_max": 31.0,
+                         "detail": "t=30.1s XTK=0.2 REFXTK=0.0 (AER-7001) on /home/someuser/x"}]},
+        ],
+    }
+    sim.update(kw)
+    return sim
+
+
+def _sim_page(record, tmp_path, sim):
+    rec = tmp_path / "out" / "rec.json"
+    args = ["page", str(rec), "--out", str(tmp_path / "site")]
+    if sim is not None:
+        path = tmp_path / "sim.json"
+        path.write_text(json.dumps(sim) if isinstance(sim, dict) else sim)
+        args[2:2] = ["--sim", str(path)]
+    assert vr.main(args) == 0
+    page = (tmp_path / "site" / "index.html").read_text()
+    return page[page.index("<h2 id=sim>"):page.index("<h2 id=tests>")]
+
+
+def test_simulator_runs_list_each_profile_with_its_last_result_and_run_link(record, tmp_path):
+    sec = _sim_page(record, tmp_path, _sim())
+    assert "No simulator results are published yet" not in sec
+    run = "https://github.com/billmallard/fix-gateway/actions/runs/42"
+    for name, result in (("fp8-ksmx-rnav30-missed", "pass"), ("qa1-hold-x", "fail")):
+        row = re.search(rf"<tr><td><a [^>]*><code>{name}</code></a></td>.*?</tr>", sec).group(0)
+        assert f">{result}</td>" in row and f'<a href="{run}">CI run</a>' in row
+    assert "1 of 2 flights pass the gate" in sec
+    # Each check with its tolerance and result.
+    assert "<td><code>XTK vs REFXTK</code></td><td>+-0.05</td><td class=r-fail>fail</td>" in sec
+    assert "<td><code>FPLCRS vs REFCRS</code></td><td>+-0.5 deg</td><td class=r-pass>pass</td>" in sec
+    assert (tmp_path / "site" / vr.SIM_FILE).is_file()
+
+
+@pytest.mark.parametrize("sim", [None, "not json", {"schema": "something-else/1"}], ids=["absent", "bad", "schema"])
+def test_simulator_empty_state_only_without_a_record(record, tmp_path, sim):
+    sec = _sim_page(record, tmp_path, sim)
+    assert "No simulator results are published yet" in sec
+    assert "<table>" not in sec
+    assert not (tmp_path / "site" / vr.SIM_FILE).exists()
+
+
+def test_an_open_finding_reads_as_an_expected_fail(record, tmp_path):
+    sim = _sim()
+    sim["flights"][1].update(verdict="XFAIL", open_finding="Hold entry is a known gap (AER-7002).")
+    sec = _sim_page(record, tmp_path, sim)
+    assert "<td class=r-dev>expected fail (open finding)</td>" in sec
+    assert "Open finding: Hold entry is a known gap." in sec
+
+
+def test_simulator_record_is_sanitized_and_carries_no_board_id(record, tmp_path):
+    sec = _sim_page(record, tmp_path, _sim(run_url="http://10.0.0.5/run"))
+    site = tmp_path / "site"
+    for text in (sec, (site / vr.SIM_FILE).read_text()):
+        assert "AER-7001" not in text and "someuser" not in text and "10.0.0.5" not in text
+    assert "CI run" not in sec   # a run link off an allowed host is dropped, not published
+    assert vr.main(["check-text", str(site / "index.html")]) == 0
+    body = re.sub(r"<[^>]+>", " ", sec).lower()
+    for word in vr.BANNED_WORDS:
+        assert not re.search(rf"\b{word}\b", body), word

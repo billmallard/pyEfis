@@ -53,6 +53,10 @@ state when its key is not fresh: it draws as the annunciator's stale tile
 (ANN-STALE-001), a muted dashed outline, neither lit nor dark. X-Plane has no
 COM transmit or receive state, so on the sim bench the lamps are always in
 that look.
+
+The ``nav_radio`` instrument (NAVR3, :class:`NavRadio`, at the end of this
+module) is the same radio on the NAVR1 keys: this drawing, these IFLAG
+looks, this knob and flip-flop, with a VOR or LOC tag in place of the lamps.
 """
 
 import logging
@@ -121,6 +125,16 @@ def freq_text(value):
 
 
 class ComRadio(QWidget):
+    #: The instrument type, in log lines.
+    TYPE = "com_radio"
+    #: The keys bound for display, and those whose absence is quiet.
+    READ_KEYS = READ_KEYS
+    QUIET_KEYS = (VOLUME, SQUELCH)
+    #: The knob's band, lowest and highest MHz (radio_tuning).
+    BAND = radio_tuning.COM_BAND
+    FAIL_TEXT = FAIL_TEXT
+    FREQ_MASK = FREQ_MASK
+
     def __init__(self, parent=None, font_family="DejaVu Sans Condensed",
                  font_percent=None, preference_8khz=False):
         super().__init__(parent)
@@ -167,8 +181,8 @@ class ComRadio(QWidget):
         try:
             value = int(value)
         except (TypeError, ValueError):
-            logger.warning("com_radio: radio_id %r is not a number, using 1",
-                           value)
+            logger.warning("%s: radio_id %r is not a number, using 1",
+                           self.TYPE, value)
             value = 1
         if value != self._radio_id:
             self._radio_id = value
@@ -204,9 +218,9 @@ class ComRadio(QWidget):
             b.unbind()
             b.deleteLater()
         self._bindings = {}
-        for base in READ_KEYS:
+        for base in self.READ_KEYS:
             # Volume and squelch are optional rows; their absence is quiet.
-            quiet = base in (VOLUME, SQUELCH)
+            quiet = base in self.QUIET_KEYS
             b = bugs.BugBinding(self.key(base), self, warn=not quiet)
             b.changed.connect(self.update)
             self._bindings[base] = b
@@ -220,8 +234,8 @@ class ComRadio(QWidget):
         try:
             return fix.db.get_item(key)
         except KeyError:
-            logger.warning("com_radio: FIX key %s not defined by the gateway",
-                           key)
+            logger.warning("%s: FIX key %s not defined by the gateway",
+                           self.TYPE, key)
             return None
 
     def binding(self, base):
@@ -229,22 +243,26 @@ class ComRadio(QWidget):
 
     # --- what is drawn ---------------------------------------------------
 
+    def freq_text(self, value):
+        """A frequency in MHz as this radio shows it."""
+        return freq_text(value)
+
     def freq_look(self, base):
         """``(text, colour)`` for a frequency: the report, the knob's target
         while it turns (standby), red XXX when removed, amber when bad."""
         b = self._bindings[base]
         item = b.item
         if item is None or item.fail or item.old:
-            return FAIL_TEXT, QColor(self.warning_color)
+            return self.FAIL_TEXT, QColor(self.warning_color)
         normal = self.active_color if base == ACTIVE_FREQ else self.standby_color
         value = item.value
         if base == STANDBY_FREQ and self._tuner is not None:
             value = self._tuner.display_mhz(self._clock(), value)
         color = QColor(self.caution_color if item.bad else normal)
         try:
-            return freq_text(value), color
+            return self.freq_text(value), color
         except (TypeError, ValueError):
-            return FAIL_TEXT, QColor(self.warning_color)
+            return self.FAIL_TEXT, QColor(self.warning_color)
 
     def name_look(self, base):
         """``(text, colour)`` for a name: blank when removed, amber when bad."""
@@ -286,13 +304,13 @@ class ComRadio(QWidget):
         reports the swap, never here."""
         item = self._cmd_item
         if item is None:
-            logger.warning("com_radio: swap dropped, the gateway has no %s",
-                           self.key(COMMAND))
+            logger.warning("%s: swap dropped, the gateway has no %s",
+                           self.TYPE, self.key(COMMAND))
             return False
         item.bad = False
         item.fail = False
         item.value = radio_tuning.command_line(item.value, SWAP)
-        item.output_value()  # writes: COMCMD1, COMCMD2
+        item.output_value()  # writes: COMCMD1, COMCMD2, NAVCMD1, NAVCMD2
         return True
 
     def _standby_report(self):
@@ -309,7 +327,7 @@ class ComRadio(QWidget):
         if not (inner or outer) or self._set_item is None:
             return True
         if self._tuner is None:
-            self._tuner = radio_tuning.Tuner(self.spacing())
+            self._tuner = radio_tuning.Tuner(self.spacing(), self.BAND)
         now = self._clock()
         report = self._standby_report()
         if report is None and not (self._tuner.active(now)
@@ -331,7 +349,7 @@ class ComRadio(QWidget):
             item.bad = False
             item.fail = False
             item.value = int(khz)
-            item.output_value()  # writes: COMSTDFREQSET1, COMSTDFREQSET2
+            item.output_value()  # writes: COMSTDFREQSET1, COMSTDFREQSET2, NAV1STDFREQSET, NAV2STDFREQSET
         self.update()
         wait = self._tuner.next_wake(now)
         if wait is not None:
@@ -342,7 +360,7 @@ class ComRadio(QWidget):
     def _layout(self):
         w, h = float(self.width()), float(self.height())
         pad = max(2.0, min(w, h) * 0.03)
-        level_h = h * 0.16 if (self.show_volume or self.show_squelch) else 0.0
+        level_h = h * 0.16 if self._has_levels() else 0.0
         body = QRectF(pad, pad, w - 2 * pad, h - 2 * pad - level_h)
         key_w = body.width() * 0.22
         left = QRectF(body.left(), body.top(), body.width() - key_w - pad,
@@ -359,6 +377,9 @@ class ComRadio(QWidget):
             rows.append((label, freq, name))
         level = QRectF(pad, h - pad - level_h, w - 2 * pad, level_h)
         return rows, swap, level
+
+    def _has_levels(self):
+        return bool(self.show_volume or self.show_squelch)
 
     def standby_rect(self):
         """The standby frequency's box: the touch target and the edit ring."""
@@ -391,16 +412,15 @@ class ComRadio(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.fillRect(self.rect(), QColor(self.bg_color))
         rows, swap, level = self._layout()
-        lamps = ((ACTIVE_TX, "TX"), (ACTIVE_RX, "RX")), ((STANDBY_RX, "RX"),)
-        labels = ("COM%d" % self._radio_id, "STBY")
-        for i, base in enumerate((ACTIVE_FREQ, STANDBY_FREQ)):
-            label_r, freq_r, name_r = rows[i]
-            self._paint_label(p, label_r, labels[i], lamps[i])
+        for (label_r, freq_r, name_r), (base, label, lamps, name_base) in zip(
+                rows, self._row_specs()):
+            self._paint_label(p, label_r, label, lamps)
             if base == STANDBY_FREQ:
                 self._paint_standby(p, freq_r)
             else:
                 self._paint_freq(p, freq_r, base)
-            name_base = ACTIVE_NAME if i == 0 else STANDBY_NAME
+            if name_base is None:
+                continue
             text, color = self.name_look(name_base)
             if text:
                 p.setFont(self._font(name_r, NAME_MASK, 0.9))
@@ -411,6 +431,13 @@ class ComRadio(QWidget):
         if level.height() > 0:
             self._paint_levels(p, level)
         p.end()
+
+    def _row_specs(self):
+        """Per row, top to bottom: the frequency, the label, the lamps at the
+        label's right as ``(base, text)``, and the name under it (or None)."""
+        return ((ACTIVE_FREQ, "COM%d" % self._radio_id,
+                 ((ACTIVE_TX, "TX"), (ACTIVE_RX, "RX")), ACTIVE_NAME),
+                (STANDBY_FREQ, "STBY", ((STANDBY_RX, "RX"),), STANDBY_NAME))
 
     def _paint_label(self, p, r, text, lamps):
         # The lamps sit at the right; the label fits the space left of them,
@@ -460,7 +487,7 @@ class ComRadio(QWidget):
 
     def _paint_freq(self, p, r, base):
         text, color = self.freq_look(base)
-        p.setFont(self._font(r, FREQ_MASK, 0.95))
+        p.setFont(self._font(r, self.FREQ_MASK, 0.95))
         p.setPen(color)
         p.drawText(r, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                    text)
@@ -476,7 +503,7 @@ class ComRadio(QWidget):
             pen_width=max(1.0, box.height() * 0.04), fill_alpha=1.0)
         if self.highlighted and not self.focused:
             color = QColor("orange")   # knob-walk highlight, as the gauges use
-        p.setFont(self._font(box, FREQ_MASK, 0.85))
+        p.setFont(self._font(box, self.FREQ_MASK, 0.85))
         p.setPen(color)
         p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
         if self.standby_editable() or self.focused:
@@ -617,3 +644,132 @@ class ComRadio(QWidget):
 
     def wheelEvent(self, event):
         pass
+
+
+# --- the NAV radio (NAVR3, pyEfis #763) -----------------------------------
+#
+# The roles are the COM radio's names, so the drawing, the IFLAG looks, the
+# knob and the flip-flop above serve both; NavRadio.key maps a role to the
+# NAVR1 key, whose radio id sits inside the name (NAV1FREQ) for the reports
+# and the request, and after it (NAVCMD1) for the command channel.
+IDENT = "NAVID"
+NAV_TYPE = "NAVTYPE"
+NAV_KEYS = {
+    ACTIVE_FREQ: "NAV{}FREQ",
+    STANDBY_FREQ: "NAV{}STDFREQ",
+    IDENT: "NAV{}ID",
+    NAV_TYPE: "NAV{}TYPE",
+    STANDBY_SET: "NAV{}STDFREQSET",
+    COMMAND: "NAVCMD{}",
+}
+NAV_READ_KEYS = (ACTIVE_FREQ, STANDBY_FREQ, IDENT, NAV_TYPE)
+
+#: NAVnTYPE (0 none or unknown, 1 VOR, 2 LOC, 3 LOC back course) to the tag,
+#: as the HSI's source label reads NAVTYPE: a back course is a localizer.
+TYPE_TAGS = {1: "VOR", 2: "LOC", 3: "LOC"}
+
+
+def nav_freq_text(value):
+    """A NAV frequency in MHz as the radio shows it, two decimals."""
+    return "%06.2f" % float(value)
+
+
+class NavRadio(ComRadio):
+    """The ``nav_radio`` instrument (NAVR3, pyEfis #763): one NAV radio, the
+    glass twin of the Tessera NAV page.
+
+    It reads only the NAVR1 keys (fix-gateway ``doc/nav_radio_keys.md``) for
+    radio ``radio_id`` (``n``): ``NAVnFREQ`` and ``NAVnSTDFREQ``, the active
+    and standby frequency; ``NAVnID``, the station ident the receiver
+    decoded, under the active frequency; and ``NAVnTYPE``, a VOR or LOC tag
+    beside the NAV label. It writes only ``NAVnSTDFREQSET`` (int kHz, the
+    knob) and ``NAVCMDn`` (``"<seq> SWAP"``, the flip-flop key and the
+    knob's push). No TX or RX lamps, volume or squelch: a NAV receiver has
+    none of them on the bus.
+
+    The knob follows the COM radio's TESS6 rules on the NAV band, 108.00 to
+    117.95 MHz on 50 kHz channels: the outer ring steps 1 MHz and wraps at
+    the band edges, the inner knob steps one channel and wraps inside the
+    MHz. The spacing is fixed; there is no ``channel_spacing`` option.
+
+    Data quality (IFLAG): the frequencies and the ident as the COM radio's
+    frequencies and names (red ``XXX.XX`` when failed, old or missing, amber
+    when bad; the ident blank when failed, old or missing). ``NAVnID`` is
+    empty and bad while no station is received, so no ident shows then. A
+    receiver that does not decode the ident (the SDR VOR) never writes it,
+    and the ident stays blank. The tag shows only from a fresh ``NAVnTYPE``
+    of 1 to 3, amber when bad; a fresh 0 shows no tag, and a failed, old or
+    missing one shows the annunciator's stale tile, never the last tag.
+    """
+
+    TYPE = "nav_radio"
+    READ_KEYS = NAV_READ_KEYS
+    QUIET_KEYS = ()
+    BAND = radio_tuning.NAV_BAND
+    FAIL_TEXT = "XXX.XX"
+    FREQ_MASK = "000.00"
+
+    def __init__(self, parent=None, font_family="DejaVu Sans Condensed",
+                 font_percent=None):
+        super().__init__(parent, font_family=font_family,
+                         font_percent=font_percent)
+        self.tag_color = "#00ff00"
+
+    def key(self, base):
+        return NAV_KEYS[base].format(self._radio_id)
+
+    def spacing(self):
+        return radio_tuning.SPACING_50
+
+    def freq_text(self, value):
+        return nav_freq_text(value)
+
+    def _has_levels(self):
+        return False
+
+    def type_look(self):
+        """``(text, state)`` for the VOR or LOC tag: ``(tag, LAMP_ON)`` from
+        a fresh NAVnTYPE of 1 to 3 (``LAMP_OFF`` when bad, drawn amber);
+        ``("", None)`` from a fresh 0, no tag; ``("", LAMP_STALE)`` when
+        failed, old or missing."""
+        item = self._bindings[NAV_TYPE].item
+        if item is None or item.fail or item.old:
+            return "", LAMP_STALE
+        try:
+            tag = TYPE_TAGS.get(int(round(float(item.value))), "")
+        except (TypeError, ValueError):
+            return "", LAMP_STALE
+        if not tag:
+            return "", None
+        return tag, (LAMP_OFF if item.bad else LAMP_ON)
+
+    def _row_specs(self):
+        return ((ACTIVE_FREQ, "NAV%d" % self._radio_id, ((NAV_TYPE, ""),),
+                 IDENT),
+                (STANDBY_FREQ, "STBY", (), None))
+
+    def _paint_lamp(self, p, r, base, name):
+        """The VOR or LOC tag, in the place the COM radio has its lamps: an
+        outlined tile, amber when NAVnTYPE is bad, the stale tile when it is
+        not fresh."""
+        text, state = self.type_look()
+        if state is None:
+            return
+        radius = r.height() * 0.25
+        lw = max(1.0, r.height() * 0.07)
+        inner = r.adjusted(lw / 2, lw / 2, -lw / 2, -lw / 2)
+        if state == LAMP_STALE:
+            pen = QPen(QColor(self.label_color), lw)
+            pen.setStyle(Qt.PenStyle.DashLine)
+        else:
+            color = QColor(self.caution_color if state == LAMP_OFF
+                           else self.tag_color)
+            pen = QPen(color, lw)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(inner, radius, radius)
+        if text:
+            p.setFont(self._font(r.adjusted(r.width() * 0.12, 0,
+                                            -r.width() * 0.12, 0),
+                                 "LOC", 1.0, bold=True))
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
