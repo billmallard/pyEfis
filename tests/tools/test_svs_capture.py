@@ -559,11 +559,9 @@ class _FakeSettleSVS:
         self._async_state = {
             "airports": {"key": ("k",), "res": None, "worker": None},
             "obstacles": {"key": ("k",), "res": None, "worker": None},
+            "water": {"key": ("k",), "res": None, "worker": None},
         }
         self.water_db = self._ReadyDB()
-        self._water_result = None
-        self._water_worker = None
-        self._water_tris_cache_key = ("k",)
         self.highway_db = None
 
 
@@ -576,12 +574,25 @@ def test_unsettled_reasons_empty_when_settled(svs_capture):
 def test_unsettled_reasons_names_the_stuck_collector(svs_capture):
     """AER-1816: a timeout has to say which predicate never cleared."""
     svs = _FakeSettleSVS()
-    svs._water_result = (("k",), None)
+    svs._async_state["water"]["res"] = (("k",), None)
     svs._async_state["obstacles"]["key"] = None
     reasons = svs_capture.unsettled_reasons(svs, {"airports", "obstacles"})
     assert reasons == ["obstacles: no key recorded",
                        "water: result pending promotion"]
     assert not svs_capture.settled(svs, {"airports", "obstacles"})
+
+
+def test_unsettled_reasons_expects_every_open_pack(svs_capture):
+    """Water and highways are expected whenever their pack opened, whatever
+    the caller's set says; a pack that did not open is not waited on."""
+    svs = _FakeSettleSVS()
+    svs.highway_db = _FakeSettleSVS._ReadyDB()
+    assert svs_capture.unsettled_reasons(svs, {"airports"}) == [
+        "highways: never requested"]
+    svs.highway_db = None
+    svs.water_db = None
+    del svs._async_state["water"]
+    assert svs_capture.unsettled_reasons(svs, {"airports"}) == []
 
 
 def test_unsettled_reasons_terrain_and_unrequested_layer(svs_capture):

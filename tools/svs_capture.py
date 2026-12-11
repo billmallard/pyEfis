@@ -693,7 +693,15 @@ def unsettled_reasons(svs, expect_layers, require_terrain=True):
         elif not svs.drew_terrain:
             reasons.append("terrain: drew_terrain is False")
 
-    for name in sorted(expect_layers):
+    # Water and highways are expected whenever their pack opened; the
+    # caller's set names the layers configured by path.
+    expect = set(expect_layers)
+    for name, db_attr in (("water", "water_db"), ("highways", "highway_db")):
+        db = getattr(svs, db_attr, None)
+        if db is not None and getattr(db, "ready", False):
+            expect.add(name)
+
+    for name in sorted(expect):
         state = svs._async_state.get(name)
         if state is None:
             reasons.append(f"{name}: never requested")
@@ -705,22 +713,6 @@ def unsettled_reasons(svs, expect_layers, require_terrain=True):
             reasons.append(f"{name}: worker alive")
         if state.get("key") is None:
             reasons.append(f"{name}: no key recorded")
-
-    for label, db_attr, result, worker, key in (
-        ("water", "water_db", "_water_result", "_water_worker",
-         "_water_tris_cache_key"),
-        ("highways", "highway_db", "_hwy_result", "_hwy_worker", "_hwy_cache_key"),
-    ):
-        db = getattr(svs, db_attr, None)
-        if db is None or not getattr(db, "ready", False):
-            continue
-        if getattr(svs, result) is not None:
-            reasons.append(f"{label}: result pending promotion")
-        w = getattr(svs, worker)
-        if w is not None and w.is_alive():
-            reasons.append(f"{label}: worker alive")
-        if getattr(svs, key) is None:
-            reasons.append(f"{label}: no key recorded")
 
     return reasons
 

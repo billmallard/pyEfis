@@ -152,7 +152,8 @@ class TerrainLayer(JobWorkerLayer):
         self._mode = str(getattr(owner, "terrain_mode", "relief"))
         self.restyle(owner)
         # Same airport source and filter as the SVS (make_airport_db:
-        # nasr_db_path, paved_only by default). Caution mode only.
+        # nasr_db_path, paved_only by default), and the same connection
+        # (NASRAirportDB shares one per pack). Caution mode only.
         self._apt_db = None
         self._apt_gate = None
         self._apt_cell = None
@@ -166,9 +167,9 @@ class TerrainLayer(JobWorkerLayer):
                 logging.getLogger(__name__).exception(
                     "map airport db unavailable")
         if tile_path:
-            from pathlib import Path
-            from pyefis.instruments.ai.svs import TileCache
-            self._cache = TileCache(Path(tile_path))
+            # One cache per tile tree, shared with the SVS (BRF10).
+            from pyefis.instruments.ai.svs import shared_tile_cache
+            self._cache = shared_tile_cache(tile_path)
         # Water pack (#91): lakes + crisp coastline rasterized into the
         # window image on the worker thread. Own WaterDB instance (own
         # sqlite connection) -- never shared with the SVS's.

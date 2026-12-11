@@ -31,6 +31,8 @@ import logging
 import os
 import sqlite3
 import struct
+import threading
+import weakref
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -113,19 +115,84 @@ def open_pack(path, tables, kinds, *, name,
         return None
 
 
+class SharedPack:
+    """One open pack connection and the lock its statements run under.
+
+    Readers of the same pack from different widgets (the SVS and the
+    map's layers) hold one of these instead of a connection each
+    (BRF10). The connection is used from several worker threads, so a
+    reader runs each statement -- execute and fetch -- under ``lock``."""
+
+    __slots__ = ("con", "lock", "__weakref__")
+
+    def __init__(self, con):
+        self.con = con
+        self.lock = threading.Lock()
+
+    def __del__(self):
+        try:
+            self.con.close()
+        except Exception:
+            pass
+
+
+_shared_packs: "weakref.WeakValueDictionary" = weakref.WeakValueDictionary()
+_shared_packs_lock = threading.Lock()
+
+
+def open_pack_shared(path, tables, kinds, *, name,
+                     missing_level=logging.INFO):
+    """``open_pack`` through a per-process registry: every caller asking
+    for the same file with the same tables and kinds gets the same
+    ``SharedPack``, for as long as any of them holds it. Returns None
+    when the pack cannot be opened (logged once per attempt, as
+    ``open_pack``). Never raises."""
+    if not path:
+        log.debug("%s: no pack path configured -- disabled", name)
+        return None
+    try:
+        key = (str(Path(path).resolve()), tuple(tables), tuple(kinds))
+    except OSError:
+        key = (str(path), tuple(tables), tuple(kinds))
+    with _shared_packs_lock:
+        shared = _shared_packs.get(key)
+        if shared is not None:
+            return shared
+        con = open_pack(path, tables, kinds, name=name,
+                        missing_level=missing_level)
+        if con is None:
+            return None
+        shared = SharedPack(con)
+        _shared_packs[key] = shared
+        return shared
+
+
 class PackReader:
     """Base for the construct-never-raises pack readers.
 
     Subclasses set ``TABLES`` and ``KINDS`` and call ``_open_pack`` from
-    ``__init__``; queries guard on ``ready``."""
+    ``__init__``; queries guard on ``ready``. ``SHARED`` readers take
+    their connection from ``open_pack_shared`` and must run each
+    statement under ``self._lock``."""
 
     TABLES: tuple = ()
     KINDS: tuple = ()
     MISSING_LEVEL = logging.INFO
+    SHARED = False
 
     _con: sqlite3.Connection | None = None
+    _shared: SharedPack | None = None
 
     def _open_pack(self, path) -> bool:
+        if self.SHARED:
+            self._shared = open_pack_shared(
+                path, self.TABLES, self.KINDS, name=type(self).__name__,
+                missing_level=self.MISSING_LEVEL)
+            self._con = self._shared.con if self._shared else None
+            self._lock = (self._shared.lock if self._shared
+                          else threading.Lock())
+            return self._con is not None
+        self._lock = threading.Lock()
         self._con = open_pack(path, self.TABLES, self.KINDS,
                               name=type(self).__name__,
                               missing_level=self.MISSING_LEVEL)
