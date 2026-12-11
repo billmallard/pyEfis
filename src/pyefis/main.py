@@ -51,6 +51,7 @@ if "pyAvMap" not in ''.join(sys.path):
 
 import pyavtools.fix as fix
 
+import pyefis.build_identity as build_identity
 import pyefis.hooks as hooks
 import pyefis.fix_watchdog as fix_watchdog
 import pyefis.frame_monitor as frame_monitor
@@ -437,6 +438,12 @@ def main():
     try:
         fix.initialize(config)
         pyefis_ver = fix.db.get_item('PYEFIS_VERSION')
+
+        # BRF15: which build this device runs, for the service record. The
+        # same three lines the About screen shows; never raises.
+        from pyefis.instruments.data_status import DEFAULT_STATUS_PATH, load_status
+        for text in build_identity.lines(fix.db, load_status(DEFAULT_STATUS_PATH)):
+            log.info("Build: %s", text)
 
         # CERT1: a gateway that hangs with the socket open must not leave the
         # last values on the glass as good.  start() never raises, so it cannot
