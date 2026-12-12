@@ -131,6 +131,13 @@ enabled:
 #nearest:
 #  min_runway_ft: 2500
 
+# The aircraft's category: fixed_wing or rotorcraft. A fixed_wing aircraft's
+# Direct-To nearest list leaves heliports off (by the airports pack's facility
+# type; a pack built before that column lists them all). Unset lists
+# everything. The configurator sets it from the aircraft profile.
+#aircraft:
+#  category: fixed_wing
+
 # Here you can define what include files are used to render some
 # portion of the screen so you can customize as needed easily
 includes:

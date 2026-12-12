@@ -94,6 +94,10 @@ TYPE_FILTERS = {"All": None, "Apt": frozenset({"airport"}), "VOR": frozenset({"v
                 "User": frozenset({"user"})}
 ENTRY_TABS = ("Recent", "Nearest", "FPL", "User")
 DTO_TABS = ("Waypoint", "FPL", "NRST APT")
+# The aircraft categories preferences' ``aircraft.category`` may carry
+# (NRSTHELI1). Only ``fixed_wing`` changes anything today: its NRST APT list
+# leaves heliports off.
+NEAREST_KNOWN_CATEGORIES = frozenset({"fixed_wing", "rotorcraft"})
 KEYPAD_ROWS = ("ABCDEFG", "HIJKLMN", "OPQRSTU", "VWXYZ01", "23456789")
 KEYPAD_NUMERIC_ROWS = ("789", "456", "123", "0.-", "NSEW")
 KEYPAD_CTRL_ROW = ("BKSP", "CLR", "ENT")
@@ -1885,6 +1889,32 @@ class FlightPlan(QWidget):
                                nearest.get("min_runway_ft"))
             return None
         return value
+
+    def _nearest_hidden_site_types(self):
+        """The pack facility types the nearest list leaves off, from the
+        ``aircraft: {category: ...}`` block of preferences (NRSTHELI1,
+        AER-7887; config-pull writes it from the aircraft profile). A
+        ``fixed_wing`` aircraft leaves heliports (``"H"``) off. Unset, or any
+        other category, leaves nothing off: today's list. An unknown value is
+        logged once and also leaves nothing off."""
+        try:
+            aircraft = self.parent.parent.preferences.get("aircraft") or {}
+            category = aircraft.get("category")
+        except AttributeError:
+            return frozenset()
+        if category is None:
+            return frozenset()
+        if category == "fixed_wing":
+            return frozenset({"H"})
+        known = isinstance(category, str) and category in NEAREST_KNOWN_CATEGORIES
+        if not known and not getattr(
+                self, "_category_warned", False):
+            # Read on every paint: say so once, not once per frame.
+            self._category_warned = True
+            logger.warning("preferences aircraft.category: '%s' is not one of "
+                           "%s; nearest list not filtered", category,
+                           ", ".join(sorted(NEAREST_KNOWN_CATEGORIES)))
+        return frozenset()
 
     def _brg_text(self, brg_true):
         """A bearing for display: magnetic with ``MAGVAR``, the same as the
@@ -5600,7 +5630,12 @@ class FlightPlan(QWidget):
     def _paint_dto_nrst_tab(self, p, w, top, h):
         idx = self._ensure_waypoint_index()
         ref_lat, ref_lon = self._aircraft_position()
-        results = idx.nearest(ref_lat, ref_lon, types=frozenset({"airport"}))
+        # A fixed-wing aircraft's list leaves heliports off by the pack's
+        # facility type, not by pad length (NRSTHELI1). With no category the
+        # query is the one it was before.
+        hidden = self._nearest_hidden_site_types()
+        extra = {"exclude_site_types": hidden} if hidden else {}
+        results = idx.nearest(ref_lat, ref_lon, types=frozenset({"airport"}), **extra)
         f = QFont(self.font_family)
         if not results:
             f.setPixelSize(self._px(int(h * 0.06), 10))
