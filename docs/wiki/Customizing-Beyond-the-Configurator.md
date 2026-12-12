@@ -408,6 +408,21 @@ any case; an unknown one is logged and ignored. config-pull writes
 `units.Pressure` from the aircraft's altimeter-setting units. The **Units**
 button and the `set instrument units` action switch at runtime.
 
+### Nearest list: `nearest`
+
+The aircraft's minimum runway length, in feet:
+
+```yaml
+nearest:
+  min_runway_ft: 2500
+```
+
+The Direct-To page's nearest-airport list draws an airport whose longest
+runway is shorter in grey. It is never hidden: it stays in the list with its
+runway length and can still be selected. An airport with no runway length on
+file is not dimmed. Unset, or a value that is not a positive number (logged),
+dims nothing. config-pull writes it from the aircraft profile's minimum runway.
+
 ### Includes: `includes`
 
 The map of names to files, described [above](#how-the-configuration-loads).

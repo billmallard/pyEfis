@@ -1859,6 +1859,33 @@ class FlightPlan(QWidget):
     def _magvar(self):
         return self._bridge._magvar() if self._bridge.available else 0.0
 
+    def _min_runway_ft(self):
+        """The aircraft's minimum runway length in feet, from the
+        ``nearest: {min_runway_ft: N}`` block of preferences (NRSTRWY1,
+        pyEfis #778; config-pull writes it from the profile's performance
+        section). None when it is unset or not a positive number: a typo in
+        the profile must not dim the list, so it dims nothing."""
+        try:
+            nearest = self.parent.parent.preferences.get("nearest") or {}
+            value = nearest.get("min_runway_ft")
+        except AttributeError:
+            return None
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            value = None
+        if value is None or not math.isfinite(value) or value <= 0:
+            # Read on every paint: say so once, not once per frame.
+            if not getattr(self, "_min_runway_warned", False):
+                self._min_runway_warned = True
+                logger.warning("preferences nearest.min_runway_ft: '%s' is not "
+                               "a positive number; nearest list not dimmed",
+                               nearest.get("min_runway_ft"))
+            return None
+        return value
+
     def _brg_text(self, brg_true):
         """A bearing for display: magnetic with ``MAGVAR``, the same as the
         HSI and the map (``map.pointer_banner_text``); suffixed ``°T`` and
@@ -5584,6 +5611,10 @@ class FlightPlan(QWidget):
         row_h = self._fitted_row_h(h, len(results), 18)
         f.setPixelSize(self._px(int(row_h * 0.42), 9))
         p.setFont(f)
+        # An airport whose longest runway is shorter than the aircraft's
+        # minimum is dimmed, never hidden: it stays listed and selectable
+        # (NRSTRWY1). One with no runway length is not dimmed.
+        min_rwy = self._min_runway_ft()
         y = top
         for wp, dist, brg, rwy in results:
             rh = min(row_h, top + h - y)
@@ -5591,7 +5622,12 @@ class FlightPlan(QWidget):
                 break
             selected = (self._dto_target is not None and self._dto_target[0] == "wp"
                         and self._dto_target[2].id == wp.id)
-            p.setPen(QPen(QColor("#00ffff" if selected else "#ffffff")))
+            short = min_rwy is not None and bool(rwy) and rwy < min_rwy
+            if short:
+                color = "#008080" if selected else "#808080"
+            else:
+                color = "#00ffff" if selected else "#ffffff"
+            p.setPen(QPen(QColor(color)))
             p.drawText(QRectF(6, y, w * 0.3, rh),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, wp.id)
             mid = f"{self._brg_text(brg)} {dist:.0f}NM"
