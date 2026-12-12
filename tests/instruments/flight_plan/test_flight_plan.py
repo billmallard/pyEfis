@@ -1407,6 +1407,32 @@ def test_radial_refusals_reopen_their_field(fix, qtbot, tmp_path):
     assert w._ensure_waypoint_index().user.lookup("USR001")[0].comment == "VTU360/RZS090"
 
 
+def _keypad_top(w):
+    """The top of the modal's first keypad row: the lowest-y tap target
+    below the cancel X."""
+    w.grab()
+    box_y = w.height() * 0.1
+    return min(y for x, y, tw, th, _ in w._tap_targets if y > box_y + w.height() * 0.8 * 0.1)
+
+
+def test_radial_refusal_is_drawn_clear_of_the_keypad(fix, qtbot, tmp_path):
+    """The shared modal kept a line for a refusal only on the route modal;
+    elsewhere the keypad covered it. A radial field keeps the line from the
+    start (box 22-28%), so the keypad does not move when a refusal appears."""
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w.resize(800, 480)
+    w._open_user_wpt_creator()
+    _enter(w, "IDENT (BLANK=AUTO)", "")
+    _enter(w, "COMMENT", "")
+    box_y, box_h = w.height() * 0.1, w.height() * 0.8
+    before = _keypad_top(w)
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "FIM")
+    assert w._modal["message"]
+    after = _keypad_top(w)
+    assert after == pytest.approx(before)
+    assert after >= box_y + box_h * 0.28 - 1e-6
+
+
 def test_map_tap_prefill_skips_the_reference_vor(fix, qtbot, tmp_path):
     w = _radial_widget(fix, qtbot, tmp_path)
     w._act_create_waypoint((34.5, -120.0))

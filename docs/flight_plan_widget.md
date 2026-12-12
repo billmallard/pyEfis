@@ -490,7 +490,8 @@ with `MAGVAR`: a VOR stays aligned to the variation of its epoch (LAX 15E,
 built before the column, an ident naming two VORs, radials that do not cross
 ahead of both stations or only beyond 999 NM, radials on one line, and two
 radials of one station are refused; the field reopens with the reason and the
-typed value. A blank comment becomes the definition (`VTU090/25`,
+typed value, on a line those fields keep free above the keypad (as the route
+modal does), so the keypad never moves when a refusal appears. A blank comment becomes the definition (`VTU090/25`,
 `VTU090/RZS180`). The moving map's Create WPT already knows the position, so
 it skips the reference step.
 
