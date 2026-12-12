@@ -1388,7 +1388,7 @@ def test_radial_refusals_reopen_their_field(fix, qtbot, tmp_path):
     _enter(w, "IDENT (BLANK=AUTO)", "")
     _enter(w, "COMMENT", "")
     _enter(w, "REF VOR (BLANK=LAT/LON)", "FIM")
-    assert w._modal["message"] == "NO STATION DECLINATION FOR FIM: UPDATE NAVAIDS PACK"
+    assert w._modal["message"] == "NO DECLINATION FOR FIM: OLD PACK"
     assert w._modal["value"] == "FIM"
     _enter(w, "REF VOR (BLANK=LAT/LON)", "VTU")
     _enter(w, "RADIAL", "400")

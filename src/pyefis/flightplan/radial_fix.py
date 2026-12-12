@@ -76,7 +76,7 @@ def reference(index, ident):
         raise RadialFixError(f"{ident} NAMES {len(places)} VORS")
     with_dec = [w for w in places[0] if w.declination is not None]
     if not with_dec:
-        raise RadialFixError(f"NO STATION DECLINATION FOR {ident}: UPDATE NAVAIDS PACK")
+        raise RadialFixError(f"NO DECLINATION FOR {ident}: OLD PACK")
     return with_dec[0]
 
 
@@ -145,7 +145,7 @@ def radial_crossing(station1, radial1, station2, radial2) -> tuple[float, float]
     """Where *station1*'s magnetic *radial1* crosses *station2*'s *radial2*."""
     if geo.distance_nm(station1.lat, station1.lon,
                        station2.lat, station2.lon) <= SAME_FIX_NM:
-        raise RadialFixError("TWO RADIALS OF ONE STATION DO NOT CROSS")
+        raise RadialFixError("2ND VOR MUST DIFFER")
     b1, b2 = true_bearing(station1, radial1), true_bearing(station2, radial2)
     x = _cross(_pole(station1.lat, station1.lon, b1), _pole(station2.lat, station2.lon, b2))
     norm = math.sqrt(sum(c * c for c in x))

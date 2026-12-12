@@ -101,7 +101,7 @@ def test_crossing_refusals(r1, r2, message):
 
 
 def test_two_radials_of_one_station_refused():
-    with pytest.raises(rf.RadialFixError, match="ONE STATION"):
+    with pytest.raises(rf.RadialFixError, match="2ND VOR MUST DIFFER"):
         rf.radial_crossing(_vor("AAA", 0.0, 0.0), 45.0, _vor("AAA", 0.0, 0.0), 90.0)
 
 
@@ -172,7 +172,7 @@ def test_reference_one_place_two_records_takes_the_one_with_declination():
 def test_reference_without_declination_refused():
     """A pack built before the column (or a DME) carries none: refused, not
     turned with the aircraft's MAGVAR."""
-    with pytest.raises(rf.RadialFixError, match="NO STATION DECLINATION FOR VTU"):
+    with pytest.raises(rf.RadialFixError, match="NO DECLINATION FOR VTU: OLD PACK"):
         rf.reference(_Index(_vor("VTU", 34.115, -119.049, None)), "VTU")
 
 
