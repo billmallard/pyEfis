@@ -423,6 +423,19 @@ runway length and can still be selected. An airport with no runway length on
 file is not dimmed. Unset, or a value that is not a positive number (logged),
 dims nothing. config-pull writes it from the aircraft profile's minimum runway.
 
+### Aircraft category: `aircraft`
+
+```yaml
+aircraft:
+  category: fixed_wing    # or rotorcraft
+```
+
+A `fixed_wing` aircraft's Direct-To nearest-airport list leaves heliports off.
+The list goes by the airports pack's facility type, not by pad length, so a
+pack built before the pack carried that type lists every heliport as before.
+Unset, `rotorcraft`, or an unknown value (logged) leaves nothing off.
+config-pull writes it from the aircraft profile's category.
+
 ### Includes: `includes`
 
 The map of names to files, described [above](#how-the-configuration-loads).
