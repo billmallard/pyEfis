@@ -38,3 +38,20 @@ python3 tools/build_airport_db.py --nasr-dir <dir with APT_BASE.csv, APT_RWY.csv
 
 The CSVs are in `https://nfdc.faa.gov/webContent/28DaySub/extra/26_Nov_2026_APT_CSV.zip`.
 Pixel identity was checked with `PIL.ImageChops.difference(a, b).getbbox() is None`.
+
+## The profile pulled (Beelink, 2026-12-12, after makerplane-data#379)
+
+`bench_pulled_fixed_wing.png` is the same list, with the category served by
+the configurator instead of set by hand. pyEfis 97b3da50 and makerplane-data
+a6ea19f were on the bench. The bench's dev-configurator project has a
+fixed-wing aircraft profile (AER-7920). `pyefis-data config-pull` printed
+`aircraft category: fixed_wing` and added `aircraft: {category: fixed_wing}`
+(with `units: {Pressure: inHg}`) to `preferences.yaml.custom`. The bench keeps
+that pulled config. Only `nasr_db_path` was pointed at the same scratch pack as
+above, and `screens/managed.yaml` was then restored (`cmp` identical).
+`bench_pulled.sh` is the script.
+
+The list is the same 25 fields in the same order as `bench_fixed_wing.png`,
+with no heliports. Every bearing reads 2 to 3 degrees higher. Distances and
+order are unchanged, so this is the magnetic reference, not the list. The bench
+gateway took the WMM pack (fix-gateway #524, MAGVAR2) between the two frames.
