@@ -439,6 +439,35 @@ def test_pack_without_region_columns_still_loads(index):
     assert [w.region for w in index.lookup("KSMX")] == [""]
 
 
+def test_navaid_carries_its_station_declination(tmp_path):
+    """BRF21 (AER-7926): the pack's ``declination`` reaches the waypoint, so
+    a radial can be turned with the value the VOR is aligned to."""
+    path = tmp_path / "navaids-brf21.sqlite"
+    con = sqlite3.connect(str(path))
+    con.executescript(
+        "CREATE TABLE navaids (id TEXT, type TEXT, name TEXT, freq TEXT, "
+        "  elev_ft REAL, lat REAL, lon REAL, state TEXT, country TEXT, "
+        "  declination REAL, declination_year INTEGER);"
+        "CREATE TABLE fixes (id TEXT, use_code TEXT, lat REAL, lon REAL);")
+    con.executemany("INSERT INTO navaids VALUES (?,?,?,?,?,?,?,?,?,?,?)", [
+        ("LAX", "VORTAC", "Los Angeles", "113.6", 185, 33.93314911, -118.43201277,
+         "CA", "US", 15.0, 1965),
+        ("BGR", "VORTAC", "Bangor", "114.8", 360.1, 44.84179497, -68.87396533,
+         "ME", "US", -19.0, 1985),
+        ("ABC", "DME", "No Variation", "113.0", 0, 40.0, -100.0, "NE", "US", None, None)])
+    con.commit()
+    con.close()
+    idx = _open_index(path, str(tmp_path / "recent.json"))
+    assert [w.declination for w in idx.lookup("LAX")] == [15.0]
+    assert [w.declination for w in idx.lookup("BGR")] == [-19.0]
+    assert [w.declination for w in idx.lookup("ABC")] == [None]
+
+
+def test_pack_without_declination_column_still_loads(index):
+    """A pack built before BRF21 loads, with no declination on any navaid."""
+    assert [w.declination for w in index.lookup("ZZZ") if w.type == "vor"] == [None]
+
+
 def test_airport_region_is_its_state(tmp_path):
     path = tmp_path / "airports.sqlite"
     con = sqlite3.connect(str(path))
