@@ -79,6 +79,7 @@ from pyefis.flightplan import model as fp_model
 from pyefis.flightplan import plates as fp_plates
 from pyefis.flightplan import proc_load as fp_proc
 from pyefis.flightplan import procedures as fp_procedures
+from pyefis.flightplan import radial_fix as fp_radial_fix
 from pyefis.flightplan import refusal as fp_refusal
 from pyefis.flightplan import route_string as fp_route_string
 from pyefis.flightplan import vocab as fp_vocab
@@ -3284,9 +3285,71 @@ class FlightPlan(QWidget):
 
     def _uwpt_new_comment(self, value):
         self._uwpt_new["comment"] = value
+        if self._uwpt_new.get("prefill"):
+            # A map tap already says where: straight to LAT/LON.
+            self._uwpt_new_open_lat()
+            return
+        self._modal_open("REF VOR (BLANK=LAT/LON)", "", False,
+                          fp_waypoints.USER_ID_MAX_LEN, self._uwpt_new_ref)
+
+    def _uwpt_new_open_lat(self):
         ref_lat, ref_lon = self._uwpt_new.get("prefill") or self._aircraft_position()
         self._modal_open("LAT", self._fmt_latlon_entry(ref_lat, True), True, 10,
                           self._uwpt_new_lat)
+
+    # Radial/distance and radial/radial (BRF21): REF VOR, RADIAL, then DIST;
+    # a blank DIST asks for a second VOR and radial instead. A refused entry
+    # reopens its own field with the reason, so one typo does not lose the
+    # whole form.
+    def _uwpt_new_ref(self, value, key="ref", title="REF VOR (BLANK=LAT/LON)"):
+        if not value.strip() and key == "ref":
+            self._uwpt_new_open_lat()
+            return
+        try:
+            self._uwpt_new[key] = fp_radial_fix.reference(self._ensure_waypoint_index(), value)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open(title, value, False, fp_waypoints.USER_ID_MAX_LEN,
+                              lambda v: self._uwpt_new_ref(v, key, title), message=str(e))
+            return
+        if key == "ref":
+            self._modal_open("RADIAL", "", True, 5, self._uwpt_new_radial)
+        else:
+            self._modal_open("2ND RADIAL", "", True, 5, self._uwpt_new_radial2)
+
+    def _uwpt_new_radial(self, value):
+        try:
+            self._uwpt_new["radial"] = fp_radial_fix.parse_radial(value)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open("RADIAL", value, True, 5, self._uwpt_new_radial, message=str(e))
+            return
+        self._modal_open("DIST NM (BLANK=CROSS RADIAL)", "", True, 5, self._uwpt_new_dist)
+
+    def _uwpt_new_dist(self, value):
+        n = self._uwpt_new
+        if not value.strip():
+            self._modal_open("2ND VOR", "", False, fp_waypoints.USER_ID_MAX_LEN,
+                              lambda v: self._uwpt_new_ref(v, "ref2", "2ND VOR"))
+            return
+        try:
+            dist = fp_radial_fix.parse_distance(value)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open("DIST NM (BLANK=CROSS RADIAL)", value, True, 5,
+                              self._uwpt_new_dist, message=str(e))
+            return
+        lat, lon = fp_radial_fix.radial_distance(n["ref"], n["radial"], dist)
+        self._uwpt_new_add(lat, lon, fp_radial_fix.comment(n["ref"], n["radial"], dist))
+
+    def _uwpt_new_radial2(self, value):
+        n = self._uwpt_new
+        try:
+            radial2 = fp_radial_fix.parse_radial(value)
+            lat, lon = fp_radial_fix.radial_crossing(n["ref"], n["radial"], n["ref2"], radial2)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open("2ND RADIAL", value, True, 5, self._uwpt_new_radial2,
+                              message=str(e))
+            return
+        self._uwpt_new_add(lat, lon, fp_radial_fix.comment(
+            n["ref"], n["radial"], station2=n["ref2"], radial2=radial2))
 
     def _uwpt_new_lat(self, value):
         lat = self._parse_latlon_entry(value, True)
@@ -3305,10 +3368,15 @@ class FlightPlan(QWidget):
             self._message = "BAD LON"
             self.update()
             return
+        self._uwpt_new_add(self._uwpt_new["lat"], lon)
+
+    def _uwpt_new_add(self, lat, lon, definition=""):
+        """Save the new waypoint. *definition* (``VTU090/25``) is its comment
+        when the pilot left the comment blank."""
         n = self._uwpt_new
         try:
             wp = self._ensure_waypoint_index().user.add(
-                lat=n["lat"], lon=lon, comment=n["comment"], id=n["id"] or None)
+                lat=lat, lon=lon, comment=n["comment"] or definition, id=n["id"] or None)
             self._message = f"CREATED {wp.id}"
         except fp_waypoints.WaypointError as e:
             self._message = str(e)

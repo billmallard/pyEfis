@@ -477,6 +477,23 @@ hemisphere suffix (e.g. `34.4262N`), not the WPT Info display's DD MM.MM —
 entry and display are deliberately different representations of the same
 value.
 
+Create also takes a position from VORs (BRF21, AER-7926;
+`flightplan/radial_fix.py`). After the comment comes **REF VOR
+(BLANK=LAT/LON)**: blank goes on to lat/lon as before; an ident asks for
+**RADIAL** (magnetic, 0-360) and then **DIST NM (BLANK=CROSS RADIAL)**. A
+distance (up to 999 NM) makes the point on that radial; a blank distance asks
+for **2ND VOR** and **2ND RADIAL** and makes the crossing of the two radials.
+A radial is turned into a true bearing with the station declination the
+navaids pack carries (`navaids.declination`, from NASR `MAG_VARN`), never
+with `MAGVAR`: a VOR stays aligned to the variation of its epoch (LAX 15E,
+1965, against 11.3E today). A reference that is not a VOR, a VOR in a pack
+built before the column, an ident naming two VORs, radials that do not cross
+ahead of both stations or only beyond 999 NM, radials on one line, and two
+radials of one station are refused; the field reopens with the reason and the
+typed value. A blank comment becomes the definition (`VTU090/25`,
+`VTU090/RZS180`). The moving map's Create WPT already knows the position, so
+it skips the reference step.
+
 ### Physical keyboard (FP5b)
 
 While the `keyboard` option is true and an ident-entry surface is open (the
