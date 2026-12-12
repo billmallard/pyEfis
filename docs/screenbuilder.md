@@ -1151,6 +1151,21 @@ Options:
     power-up. Always resets to this configured tab -- the last tab the pilot
     had selected is **not** remembered across a reload.
 
+Cost of a tab that is not on show (BRF30, measured on both benches in
+AER-7823, numbers in `docs/aer-7823-evidence/README.md`): Qt paints nothing in
+a hidden tab, so a hidden `virtual_vfr` (SVS) uses no GPU time, and its 30 Hz
+frame clock returns early (about 0.1% of a core on the Pi 5, under 1% on the
+x86 bench). What it keeps is memory. Once its tab has been shown, a hidden SVS
+holds its GL terrain buffers, about 80-110 MB of GPU memory each. That memory
+is ordinary system RAM on both boxes. The Pi's CMA pool does not move.
+
+Guideline: **put at most one SVS in a tab_section.** One hidden SVS is
+affordable on an 8 GB Pi 5, but each extra one adds another 80-110 MB, and the
+pilot can only look at one of them at a time. A `moving_map` draws with
+QPainter and holds no GL buffers, and its frame clock also returns early while
+hidden, so several map tabs are fine (reasoned from the code, not measured
+here).
+
 v1 scope (tracked as non-goals, not yet implemented):
   * touch/click tab bar only -- no hardware-button tab switching yet.
   * a `tab_section` cannot be nested inside another `tab_section`.
