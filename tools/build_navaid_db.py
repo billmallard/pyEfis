@@ -16,7 +16,8 @@ self-contained sqlite consumed on-device.
     python tools/build_navaid_db.py --nasr-dir extracted/ -o navaids.sqlite
 
 Tables:
-  navaids(id, type, name, freq, elev_ft, lat, lon, state, country)
+  navaids(id, type, name, freq, elev_ft, lat, lon, state, country,
+          declination, declination_year)
   fixes(id, use_code, lat, lon, icao_region, state, country)
   awy_segments(awy_id, seq, p1, lat1, lon1, p2, lat2, lon2)
   holds(hp_name, hp_no, point_id, point_icao, point_type, lat, lon,
@@ -89,6 +90,21 @@ def _f(row, key):
 # NDBs in different states (``BR``: MN, TX, IA), and FIX_BASE repeats no ident
 # at all. The columns come last, so a reader that selects by name is
 # unaffected, and a pack built before them simply lacks them.
+# The station declination (BRF21, AER-7926): NAV_BASE's MAG_VARN and
+# MAG_VARN_HEMIS, as degrees east positive, and MAG_VARN_YEAR, its epoch. A
+# VOR's radials are aligned to this value, not to today's variation, and
+# the two differ: LAX is 15E (1965), where the 2025 World Magnetic Model
+# gives 11.3E for late 2026. So a radial is turned into a true bearing with this, never with the
+# aircraft's MAGVAR. NULL where NASR leaves it blank (DME, VOT). Appended
+# after state and country for the same reason they come last.
+def _declination(row):
+    mag = _f(row, "MAG_VARN")
+    hemi = (row.get("MAG_VARN_HEMIS") or "").strip().upper()
+    if mag is None or hemi not in ("E", "W"):
+        return None
+    return -mag if hemi == "W" else mag
+
+
 def load_navaids(path):
     out = []
     with open(path, encoding="utf-8-sig", newline="") as fh:
@@ -102,7 +118,8 @@ def load_navaids(path):
                         (r.get("FREQ") or "").strip(),
                         _f(r, "ELEV"), lat, lon,
                         (r.get("STATE_CODE") or "").strip(),
-                        (r.get("COUNTRY_CODE") or "").strip()))
+                        (r.get("COUNTRY_CODE") or "").strip(),
+                        _declination(r), _i(r, "MAG_VARN_YEAR")))
     return out
 
 
@@ -297,7 +314,8 @@ def main(argv=None):
         DROP TABLE IF EXISTS hold_limits;
         CREATE TABLE navaids (id TEXT, type TEXT, name TEXT, freq TEXT,
                               elev_ft REAL, lat REAL, lon REAL,
-                              state TEXT, country TEXT);
+                              state TEXT, country TEXT,
+                              declination REAL, declination_year INTEGER);
         CREATE TABLE fixes (id TEXT, use_code TEXT, lat REAL, lon REAL,
                             icao_region TEXT, state TEXT, country TEXT);
         CREATE TABLE awy_segments (awy_id TEXT, seq INTEGER,
@@ -313,7 +331,7 @@ def main(argv=None):
                                   speed_range TEXT, alt_raw TEXT,
                                   alt_min_ft INTEGER, alt_max_ft INTEGER);
     """)
-    cur.executemany("INSERT INTO navaids VALUES (?,?,?,?,?,?,?,?,?)", navaids)
+    cur.executemany("INSERT INTO navaids VALUES (?,?,?,?,?,?,?,?,?,?,?)", navaids)
     cur.executemany("INSERT INTO fixes VALUES (?,?,?,?,?,?,?)", fixes)
     cur.executemany("INSERT INTO awy_segments VALUES (?,?,?,?,?,?,?,?)",
                     segs)

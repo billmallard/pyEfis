@@ -1256,12 +1256,15 @@ def test_user_waypoint_create_edit_delete_and_active_plan_refusal(fix, qtbot, tm
     qtbot.addWidget(w)
     _install_index(w, _build_fixture_index(tmp_path))
 
-    # create: ident, comment, lat, lon
+    # create: ident, comment, no reference VOR, lat, lon
     w._open_user_wpt_creator()
     w._modal["value"] = "TESTW"
     w._modal_enter()
     w._modal["value"] = "A COMMENT"
     w._modal_enter()
+    assert w._modal["title"] == "REF VOR (BLANK=LAT/LON)"
+    w._modal_enter()
+    assert w._modal["title"] == "LAT"
     w._modal["value"] = "34.5000N"
     w._modal_enter()
     w._modal["value"] = "120.5000W"
@@ -1301,6 +1304,141 @@ def test_user_waypoint_create_edit_delete_and_active_plan_refusal(fix, qtbot, tm
     w._plan = fp_model.FlightPlan()
     w._user_wpt_delete_request(edited)
     assert w._ensure_waypoint_index().user.lookup("TESTW") == []
+
+
+# User waypoint by radial/distance or radial/radial (BRF21, AER-7926). Real
+# rows (NASR effective 2026/10/29): VTU VOR/DME 15E, RZS VORTAC 14E. FIM
+# carries no declination, as in a pack built before the column.
+RADIAL_NAVAIDS = [
+    ("VTU", "VOR/DME", "Ventura", "108.2", 0, 34.11506461, -119.04949866, 15.0),
+    ("RZS", "VORTAC", "San Marcus", "114.9", 0, 34.50953197, -119.77098813, 14.0),
+    ("FIM", "VORTAC", "Fillmore", "112.5", 0, 34.35669361, -118.88129111, None),
+]
+
+
+def _radial_widget(fix, qtbot, tmp_path):
+    _define_all_fp1_keys(fix)
+    fix.db.set_value("LAT", 34.0)
+    fix.db.set_value("LONG", -120.0)
+    path = tmp_path / "navaids.sqlite"
+    con = sqlite3.connect(str(path))
+    con.executescript(
+        "CREATE TABLE navaids (id TEXT, type TEXT, name TEXT, freq TEXT, "
+        "  elev_ft REAL, lat REAL, lon REAL, declination REAL);"
+        "CREATE TABLE fixes (id TEXT, use_code TEXT, lat REAL, lon REAL);")
+    con.executemany("INSERT INTO navaids VALUES (?,?,?,?,?,?,?,?)", RADIAL_NAVAIDS)
+    con.commit()
+    con.close()
+    idx = fp_waypoints.WaypointIndex(navaids_db_path=path,
+                                      user_file=tmp_path / "user.json")
+    idx.wait_ready(5.0)
+    w = flight_plan.FlightPlan(None)
+    qtbot.addWidget(w)
+    _install_index(w, idx)
+    return w
+
+
+def _enter(w, title, value):
+    assert w._modal is not None and w._modal["title"] == title
+    w._modal["value"] = value
+    w._modal_enter()
+
+
+def test_user_waypoint_by_radial_and_distance(fix, qtbot, tmp_path):
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w._open_user_wpt_creator()
+    _enter(w, "IDENT (BLANK=AUTO)", "VTU25")
+    _enter(w, "COMMENT", "")
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "VTU")
+    _enter(w, "RADIAL", "090")
+    _enter(w, "DIST NM (BLANK=CROSS RADIAL)", "25")
+    assert w._modal is None
+    assert w._message == "CREATED VTU25"
+    wp, = w._ensure_waypoint_index().user.lookup("VTU25")
+    # VTU is aligned to 15E: the 090 radial is true 105.
+    want = fp_geo.destination_point(34.11506461, -119.04949866, 105.0, 25.0)
+    assert (wp.lat, wp.lon) == pytest.approx(want, abs=1e-9)
+    assert fp_geo.distance_nm(34.11506461, -119.04949866, wp.lat, wp.lon) == pytest.approx(25.0)
+    assert wp.comment == "VTU090/25"
+
+
+def test_user_waypoint_by_two_radials(fix, qtbot, tmp_path):
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w._open_user_wpt_creator()
+    _enter(w, "IDENT (BLANK=AUTO)", "XING")
+    _enter(w, "COMMENT", "MY CROSSING")
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "VTU")
+    _enter(w, "RADIAL", "270")
+    _enter(w, "DIST NM (BLANK=CROSS RADIAL)", "")
+    _enter(w, "2ND VOR", "RZS")
+    _enter(w, "2ND RADIAL", "180")
+    assert w._message == "CREATED XING"
+    wp, = w._ensure_waypoint_index().user.lookup("XING")
+    # On VTU's 270 radial (true 285) and on RZS's 180 radial (true 194).
+    assert fp_geo.initial_bearing(34.11506461, -119.04949866, wp.lat, wp.lon) \
+        == pytest.approx(285.0, abs=1e-6)
+    assert fp_geo.initial_bearing(34.50953197, -119.77098813, wp.lat, wp.lon) \
+        == pytest.approx(194.0, abs=1e-6)
+    assert wp.comment == "MY CROSSING"
+
+
+def test_radial_refusals_reopen_their_field(fix, qtbot, tmp_path):
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w._open_user_wpt_creator()
+    _enter(w, "IDENT (BLANK=AUTO)", "")
+    _enter(w, "COMMENT", "")
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "FIM")
+    assert w._modal["message"] == "NO DECLINATION FOR FIM: OLD PACK"
+    assert w._modal["value"] == "FIM"
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "VTU")
+    _enter(w, "RADIAL", "400")
+    assert w._modal["message"] == "RADIAL 0-360"
+    _enter(w, "RADIAL", "360")
+    _enter(w, "DIST NM (BLANK=CROSS RADIAL)", "")
+    _enter(w, "2ND VOR", "RZS")
+    # VTU's 360 radial (true 015) runs north-north-east, east of RZS, and
+    # RZS's 270 radial runs west, away from it: the lines meet only behind
+    # RZS. Its 090 radial does reach VTU's.
+    _enter(w, "2ND RADIAL", "270")
+    assert w._modal["message"] == "RADIALS DO NOT CROSS"
+    assert w._ensure_waypoint_index().user.list() == []
+    _enter(w, "2ND RADIAL", "090")
+    assert w._message == "CREATED USR001"
+    assert w._ensure_waypoint_index().user.lookup("USR001")[0].comment == "VTU360/RZS090"
+
+
+def _keypad_top(w):
+    """The top of the modal's first keypad row: the lowest-y tap target
+    below the cancel X."""
+    w.grab()
+    box_y = w.height() * 0.1
+    return min(y for x, y, tw, th, _ in w._tap_targets if y > box_y + w.height() * 0.8 * 0.1)
+
+
+def test_radial_refusal_is_drawn_clear_of_the_keypad(fix, qtbot, tmp_path):
+    """The shared modal kept a line for a refusal only on the route modal;
+    elsewhere the keypad covered it. A radial field keeps the line from the
+    start (box 22-28%), so the keypad does not move when a refusal appears."""
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w.resize(800, 480)
+    w._open_user_wpt_creator()
+    _enter(w, "IDENT (BLANK=AUTO)", "")
+    _enter(w, "COMMENT", "")
+    box_y, box_h = w.height() * 0.1, w.height() * 0.8
+    before = _keypad_top(w)
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "FIM")
+    assert w._modal["message"]
+    after = _keypad_top(w)
+    assert after == pytest.approx(before)
+    assert after >= box_y + box_h * 0.28 - 1e-6
+
+
+def test_map_tap_prefill_skips_the_reference_vor(fix, qtbot, tmp_path):
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w._act_create_waypoint((34.5, -120.0))
+    _enter(w, "IDENT (BLANK=AUTO)", "TAP")
+    _enter(w, "COMMENT", "")
+    assert w._modal["title"] == "LAT"
 
 
 # ---------------------------------------------------------------------------

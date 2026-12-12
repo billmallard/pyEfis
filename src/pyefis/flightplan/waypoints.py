@@ -115,6 +115,12 @@ class Waypoint:
     # The ICAO region code (``K2``, ``PA``) where the source codes one: NASR
     # fixes do, NASR navaids and airports do not.
     icao_region: str = ""
+    # The station declination of a navaid, degrees east positive (BRF21,
+    # AER-7926): what its radials are aligned to, from NASR MAG_VARN. None for
+    # every other type, for a navaid NASR gives none (DME), and for every
+    # record of a pack built before the column. A radial is never turned into
+    # a true bearing without it.
+    declination: float | None = None
 
 
 @dataclass
@@ -556,7 +562,7 @@ class WaypointIndex:
         try:
             con.row_factory = sqlite3.Row
             cols = _columns(con, "navaids")
-            where = ", ".join(_opt(cols, c) for c in ("state", "country"))
+            where = ", ".join(_opt(cols, c) for c in ("state", "country", "declination"))
             for row in con.execute(
                     f"SELECT id, type, name, freq, elev_ft, lat, lon, {where} FROM navaids"):
                 ident = _norm_ident(row["id"])
@@ -568,7 +574,8 @@ class WaypointIndex:
                 wp = Waypoint(id=ident, type=wtype, lat=row["lat"], lon=row["lon"],
                               name=(row["name"] or "").strip(),
                               elev_ft=row["elev_ft"], freq=(row["freq"] or None),
-                              region=_region(row["state"], row["country"]))
+                              region=_region(row["state"], row["country"]),
+                              declination=row["declination"])
                 entry = _IndexEntry(waypoint=wp)
                 entries.append(entry)
                 by_ident.setdefault(ident, []).append(entry)
