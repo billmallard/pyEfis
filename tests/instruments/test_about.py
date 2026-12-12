@@ -102,7 +102,7 @@ def test_screen_shows_notice_version_and_pack_notices(app, tmp_path):
     w.resize(800, 480)
     texts = _texts(w)
     assert APPROVED in texts
-    assert any("2.2" in t and t.startswith("Version") for t in texts)
+    assert any(t.startswith(f"pyEfis {about.pyefis.__version__}") for t in texts)
     assert "navaids-conus  2612" in texts
     assert PACK_NOTICE in texts
     # The pre-L1 pack says it has no notice; it never borrows the software one.
@@ -336,9 +336,11 @@ def test_applicable_advisory_shows_severity_title_and_action(app, tmp_path, monk
         "Required action: Update pyEfis to 2.2.2 before the next flight.",
     ]
     assert not w._adv_box.isHidden()
-    # Under the version, above the notice: on screen without scrolling.
+    # Under the version and build lines, above the notice: on screen without
+    # scrolling.
     col = w.title.parentWidget().layout()
-    assert col.indexOf(w._adv_box) == col.indexOf(w.version) + 1
+    assert col.indexOf(w._adv_box) == col.indexOf(w.builds[-1]) + 1
+    assert col.indexOf(w.version) == col.indexOf(w.title) + 1
 
 
 def test_pyefis_target_is_settled_against_the_running_version(app, tmp_path, monkeypatch):
@@ -388,3 +390,50 @@ def test_stale_feed_shows_its_age_and_last_failure_alone(app, tmp_path):
     assert texts[0] == "Safety advisories"
     assert texts[1].startswith("Safety advisories last verified 2020-01-01 (")
     assert texts[1].endswith("Last check: signature did not verify.")
+
+
+# --- BRF15: which build this device runs ---
+
+class _GatewayDB:
+    def __init__(self, **values):
+        self.values = values
+
+    def get_item(self, key, wait=True):
+        assert wait is False, "the About screen must never block on the bus"
+        if key not in self.values:
+            raise KeyError(key)
+        return type("Item", (), {"value": self.values[key]})()
+
+
+def test_build_lines_name_all_three_packages(app, tmp_path, monkeypatch):
+    import pyavtools.fix as fix
+    from pyefis import build_identity
+    monkeypatch.setattr(build_identity, "pyefis_build", lambda: "baseline-2026-12-03")
+    monkeypatch.setattr(fix, "db", _GatewayDB(GATEWAY_VERSION="2.3.0",
+                                              GATEWAY_BUILD="commit 0123456789ab"),
+                        raising=False)
+    status = dict(STATUS, updater={"version": "0.9.0", "build": "v0.9.0"})
+    w = about.AboutSystem(status_path=_write(tmp_path, status))
+    assert [lbl.text() for lbl in w.builds] == [
+        f"pyEfis {about.pyefis.__version__}, baseline-2026-12-03",
+        "fix-gateway 2.3.0, commit 0123456789ab",
+        "pyefis-data 0.9.0, v0.9.0",
+    ]
+    # One block under the title, the pyEfis line being the version line.
+    assert w.builds[0] is w.version
+    col = w.title.parentWidget().layout()
+    assert ([col.indexOf(lbl) for lbl in w.builds]
+            == [col.indexOf(w.title) + i for i in (1, 2, 3)])
+
+
+def test_build_lines_say_unknown_with_no_gateway_and_no_status(app, tmp_path, monkeypatch):
+    import pyavtools.fix as fix
+    from pyefis import build_identity
+    monkeypatch.setattr(build_identity, "pyefis_build", lambda: None)
+    monkeypatch.setattr(fix, "db", None, raising=False)
+    w = about.AboutSystem(status_path=str(tmp_path / "missing.json"))
+    assert [lbl.text() for lbl in w.builds] == [
+        f"pyEfis {about.pyefis.__version__}, build unknown",
+        "fix-gateway unknown",
+        "pyefis-data unknown",
+    ]

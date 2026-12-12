@@ -1052,3 +1052,35 @@ def test_main_keeps_running_and_records_a_watchdog_that_failed_to_start(
     assert exc.value.code == 7
     main_module.gui.initialize.assert_called_once()
     assert main_module.fix_watchdog.off_reason == main_module.fix_watchdog.OFF_START_FAILED
+
+
+def test_main_logs_the_three_build_lines_at_startup(
+    monkeypatch, config_files, patched_runtime, caplog, tmp_path
+):
+    # BRF15: the startup log carries the same three lines as the About screen.
+    from pyefis import build_identity
+    from pyefis.instruments import data_status
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    monkeypatch.setattr(build_identity, "pyefis_build", lambda: "baseline-2026-12-03")
+    items = {"GATEWAY_VERSION": "2.3.0", "GATEWAY_BUILD": "baseline-2026-12-03"}
+
+    def get_item(key, wait=True):
+        item = FakeFixItem()
+        item.value = items.get(key)
+        return item
+    main_module.fix.db.get_item = get_item
+    status = tmp_path / "status.json"
+    status.write_text('{"updater": {"version": "0.9.0", "build": "v0.9.0"}}')
+    monkeypatch.setattr(data_status, "DEFAULT_STATUS_PATH", str(status))
+
+    with caplog.at_level("INFO"):
+        with pytest.raises(SystemExit):
+            main_module.main()
+
+    assert [r.getMessage() for r in caplog.records if r.getMessage().startswith("Build: ")] == [
+        f"Build: pyEfis {main_module.__version__}, baseline-2026-12-03",
+        "Build: fix-gateway 2.3.0, baseline-2026-12-03",
+        "Build: pyefis-data 0.9.0, v0.9.0",
+    ]
