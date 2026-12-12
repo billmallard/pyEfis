@@ -121,3 +121,23 @@ def test_vgsi_fields_ingested(tmp_path):
         "SELECT end_id, vgsi_code, visual_gpa FROM runway_ends")}
     assert got["07"] == ("P4L", 3.00)      # installed PAPI + published GPA
     assert got["25"] == (None, None)       # nothing installed -> NULL, not "" / 0.0
+
+
+def test_site_type_ingested(tmp_path):
+    """NRSTHELI1 (AER-7887): the builder stores APT_BASE's SITE_TYPE_CODE as
+    airports.site_type, so a reader can tell a heliport from an airport by
+    the facility type rather than by its pad length. A blank code is NULL."""
+    d = tmp_path / "site"
+    d.mkdir()
+    header = APT_BASE_HEADER + ["SITE_TYPE_CODE"]
+    rows = [APT_BASE_ROWS[0] + ("A",), APT_BASE_ROWS[1] + ("H",),
+            ("0003", "CL99", "BLANK PAD", "36.0", "-117.0", "10", "12", "E",
+             "CA", "C", "")]
+    _write(d / "APT_BASE.csv", header, rows)
+    _write(d / "APT_RWY.csv", RWY_PRE_HEADER, RWY_PRE_ROWS)
+    _write(d / "APT_RWY_END.csv", RWY_END_HEADER, RWY_END_ROWS)
+    ba.build(d, d / "airports.sqlite")
+    con = sqlite3.connect(d / "airports.sqlite")
+    _OPEN.append(con)
+    got = dict(con.execute("SELECT icao, site_type FROM airports"))
+    assert got == {"KAAA": "A", "KBBB": "H", "CL99": None}
