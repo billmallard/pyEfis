@@ -180,6 +180,27 @@ def ack_history(records):
     return out
 
 
+# MAGVAR2: the gateway's magvar function publishes the magnetic model behind
+# MAGVAR as "<name> BUILTIN" or "<name> PACK" (fix-gateway MAGMODEL). The
+# display reads the key and never works the model out itself.
+MAGMODEL_KEY = "MAGMODEL"
+_MAGMODEL_SOURCES = {"BUILTIN": "built in", "PACK": "data pack"}
+
+
+def magnetic_model_line(db):
+    """``"Magnetic model: WMM2025v2 (data pack)"``, or None when the gateway
+    publishes no model: an older gateway, a simulator supplying its own
+    variation, or no position yet. Never blocks on the bus."""
+    try:
+        value = db.get_item(MAGMODEL_KEY, wait=False).value
+    except Exception:
+        return None
+    parts = value.split() if isinstance(value, str) else []
+    if len(parts) != 2 or parts[1] not in _MAGMODEL_SOURCES:
+        return None
+    return f"Magnetic model: {parts[0]} ({_MAGMODEL_SOURCES[parts[1]]})"
+
+
 def _fix_db():
     """The FIX client database, or None before it exists (tests, a screen
     built without a gateway). Imported lazily, like ``hmi`` below."""
@@ -216,7 +237,9 @@ class AboutSystem(QWidget):
         self.packs_title.setStyleSheet("color:#EBEBEB;")
         self.ack_title.setStyleSheet("color:#EBEBEB;")
 
-        for lbl in self.builds:
+        # MAGVAR2: under the build lines, hidden when there is no model.
+        self.magmodel = QLabel()
+        for lbl in self.builds + [self.magmodel]:
             lbl.setWordWrap(True)
             lbl.setStyleSheet("color:#969696;")
 
@@ -240,6 +263,7 @@ class AboutSystem(QWidget):
         col.addWidget(self.title)
         for lbl in self.builds:
             col.addWidget(lbl)
+        col.addWidget(self.magmodel)
         col.addWidget(self._adv_box)
         col.addSpacing(10)
         col.addWidget(self.notice)
@@ -281,6 +305,9 @@ class AboutSystem(QWidget):
         for lbl, text in zip(self.builds,
                              build_identity.lines(_fix_db(), status)):
             lbl.setText(text)
+        mag = magnetic_model_line(_fix_db())
+        self.magmodel.setText(mag or "")
+        self.magmodel.setHidden(mag is None)
         self._fill_advisories(advisory_rows(status))
         rows = pack_notices(status)
         if status is None:
@@ -364,7 +391,7 @@ class AboutSystem(QWidget):
     def _apply_fonts(self):
         row = max(16, qRound(self.height() * 0.055))
         self.title.setFont(self._f(row * 0.85))
-        for lbl in self.builds:
+        for lbl in self.builds + [self.magmodel]:
             lbl.setFont(self._f(row * 0.55))
         self.notice.setFont(self._f(row * 0.70))
         self.packs_title.setFont(self._f(row * 0.70))

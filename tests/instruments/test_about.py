@@ -339,7 +339,8 @@ def test_applicable_advisory_shows_severity_title_and_action(app, tmp_path, monk
     # Under the version and build lines, above the notice: on screen without
     # scrolling.
     col = w.title.parentWidget().layout()
-    assert col.indexOf(w._adv_box) == col.indexOf(w.builds[-1]) + 1
+    assert col.indexOf(w._adv_box) == col.indexOf(w.magmodel) + 1
+    assert col.indexOf(w.magmodel) == col.indexOf(w.builds[-1]) + 1
     assert col.indexOf(w.version) == col.indexOf(w.title) + 1
 
 
@@ -437,3 +438,34 @@ def test_build_lines_say_unknown_with_no_gateway_and_no_status(app, tmp_path, mo
         "fix-gateway unknown",
         "pyefis-data unknown",
     ]
+
+
+# --- MAGVAR2: which magnetic model the gateway uses ---
+
+@pytest.mark.parametrize("value, text", [
+    ("WMM2025 BUILTIN", "Magnetic model: WMM2025 (built in)"),
+    ("WMM2025v2 PACK", "Magnetic model: WMM2025v2 (data pack)"),
+])
+def test_magnetic_model_line_under_the_build_lines(app, tmp_path, monkeypatch, value, text):
+    import pyavtools.fix as fix
+    monkeypatch.setattr(fix, "db", _GatewayDB(MAGMODEL=value), raising=False)
+    w = about.AboutSystem(status_path=_write(tmp_path, STATUS))
+    assert w.magmodel.text() == text
+    assert not w.magmodel.isHidden()
+    col = w.title.parentWidget().layout()
+    assert col.indexOf(w.magmodel) == col.indexOf(w.builds[-1]) + 1
+
+
+@pytest.mark.parametrize("db", [
+    None,                                   # no gateway yet
+    _GatewayDB(),                           # an older gateway: no MAGMODEL key
+    _GatewayDB(MAGMODEL=""),                # a simulator supplies MAGVAR
+    _GatewayDB(MAGMODEL="WMM2025"),         # not the published form
+    _GatewayDB(MAGMODEL="WMM2025 SOMEWHERE"),
+])
+def test_no_magnetic_model_line_without_a_published_model(app, tmp_path, monkeypatch, db):
+    import pyavtools.fix as fix
+    monkeypatch.setattr(fix, "db", db, raising=False)
+    w = about.AboutSystem(status_path=_write(tmp_path, STATUS))
+    assert w.magmodel.isHidden()
+    assert about.magnetic_model_line(db) is None
