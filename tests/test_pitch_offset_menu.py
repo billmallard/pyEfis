@@ -360,6 +360,68 @@ def test_a_key_that_fails_while_the_page_is_open_blocks_confirm(win, fix, flag):
     assert _lines(fix) == []
 
 
+# ---------------------------------------------------------------------------
+# a value that is not a number (AER-8001)
+# ---------------------------------------------------------------------------
+# The gateway stores `@wPITCHSET;nan` unflagged, and pyavtools' bound check
+# lets a NaN through (an infinity is clamped). An exception escaping a Qt slot
+# aborts the whole display, so the page must treat the value as unusable.
+
+NAN = float("nan")
+
+
+def _press_every_pitch_button(menu):
+    for name in (sm.SystemMenu.PITCH_DOWN, sm.SystemMenu.PITCH_UP,
+                 sm.SystemMenu.PITCH_CONFIRM):
+        menu.buttons[name].click()
+    menu._pitch_step(-1)               # the slots themselves, enabled or not
+    menu._pitch_step(1)
+    menu._pitch_confirm()
+
+
+def test_a_value_not_a_number_shows_the_entry_unavailable(win, fix):
+    _define(fix, NAN)
+    menu = _menu(win, fix)
+    menu.open_menu()
+    menu.buttons["Setup"].click()
+    assert sm.SystemMenu.PITCH_ENTRY not in menu.buttons
+    assert not menu.buttons[sm.SystemMenu.PITCH_UNAVAILABLE].isEnabled()
+    menu._to_pitch()                   # even called directly: no page
+    assert menu.page == sm.SystemMenu.SETUP
+    assert menu.pitch.step(1) is False
+    menu.pitch.pending = 1.0
+    assert menu.pitch.confirm() is False
+    assert _lines(fix) == []
+
+
+def test_a_value_not_a_number_on_the_open_page_writes_nothing(win, fix):
+    item = _define(fix, 1.0)
+    menu = _menu(win, fix)
+    _open_pitch_page(menu)
+    menu.buttons[sm.SystemMenu.PITCH_UP].click()   # a pending value, too
+    item.value = "nan"                 # another client writes it
+    assert "Unavailable" in _text(menu, "pitch_current")
+    for name in (sm.SystemMenu.PITCH_DOWN, sm.SystemMenu.PITCH_UP,
+                 sm.SystemMenu.PITCH_CONFIRM):
+        assert not menu.buttons[name].isEnabled()
+    _press_every_pitch_button(menu)
+    menu.pitch.reset()
+    _press_every_pitch_button(menu)
+    assert _lines(fix) == []
+
+
+def test_a_read_back_not_a_number_says_so(win, fix):
+    item = _define(fix, 0.0)
+    menu = _menu(win, fix)
+    _open_pitch_page(menu)
+    menu.buttons[sm.SystemMenu.PITCH_UP].click()
+    menu.buttons[sm.SystemMenu.PITCH_CONFIRM].click()
+    _reply(item, "nan")
+    assert _text(menu, "pitch_status") == "Gateway now holds no valid value"
+    assert "Unavailable" in _text(menu, "pitch_current")
+    assert len(_writes(fix)) == 1
+
+
 def test_initialize_wires_the_entry_from_the_database(fix, qtbot):
     _define(fix, 0.4)
     screens = [_FakeScreen("PFD")]
