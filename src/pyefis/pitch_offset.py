@@ -21,13 +21,17 @@ restores it at boot. This model adds the deliberate sequence on top:
 * ``discard`` drops a pending value: the menu calls it on close, on a tap
   outside, on its idle timeout and on Back.
 
-A key the database does not have, or one flagged bad or failed, leaves the
-entry unavailable and nothing is written: a write carries the item's flags,
-and a failed offset written back would stop the AHRS applying it. Like every
-FIX consumer here, construction never raises.
+A key the database does not have, one flagged bad or failed, or one holding
+a value that is not a number, leaves the entry unavailable and nothing is
+written: a write carries the item's flags, and a failed offset written back
+would stop the AHRS applying it. A NaN arrives unflagged (pyavtools' bound
+check lets it through), and stepping from one would raise inside a Qt slot
+and abort the display (AER-8001). Like every FIX consumer here, construction
+never raises.
 """
 
 import logging
+import math
 
 import pyavtools.fix as fix
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
@@ -90,7 +94,8 @@ class PitchOffset(QObject):
     # --- what the page shows ---
     def available(self):
         item = self.item
-        return item is not None and not item.bad and not item.fail
+        return (item is not None and not item.bad and not item.fail
+                and math.isfinite(self.current()))
 
     def current(self):
         """What the gateway holds, as this display last heard it."""
