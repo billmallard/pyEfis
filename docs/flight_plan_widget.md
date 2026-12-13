@@ -628,6 +628,7 @@ the plan two ways:
 | `procedures_db_path` | `""` | the `procedures` pack: airways (PA2) and the PROC page (PA5/PA7) |
 | `plates_path` | `""` | a `plates` pack, or a directory of them: the pack files in it plus each regional pack's `<pack id>/current/plates.sqlite`, so a staged or old cycle never supplies a chart (BRF2); for the Charts page (PA12); blank hides the CHARTS key |
 | `hold_speed_kt` | `90` | speed a time-coded hold's leg is converted to a distance at (one minute at 90 kt = 1.5 nm), since the bus carries no leg time |
+| `xplane_import` | `false` | this display takes an edit made in X-Plane's flight plan into the route (fix-gateway crossfill with `XFILL` 2, FPLX6): the XFPL block is rebuilt from this page's packs by `flightplan/xp_import.py` and committed as any edit, or refused whole by name on `XFAMSG`; an edit on the glass since X-Plane's wins (`XP EDIT LOST`). One display only: two would both commit it |
 | `columns` | `"DTK,DIS,CUM"` | comma-separated FPL page columns; choices DTK, DIS, CUM, ETE, ETA |
 | `keypad` | `true` | show the on-screen keypad on the Entry/DTO Waypoint pages and the generic modal |
 | `keyboard` | `false` | let a physical keyboard drive an open ident-entry surface (see above) |

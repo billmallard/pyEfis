@@ -135,6 +135,7 @@ FIX keys it reads by default: `FPLCOUNT`, `FPLNAME`, `FPLSEQ`, `FPLSTATE`, `FPLA
 | `procedures_db_path` | Procedures db path | empty |  | the procedures pack for SID/STAR/approach lookup (on the Pi /data/makerplane-data/procedures/current/procedures.sqlite) |
 | `plates_path` | Plates pack path | empty |  | FAA d-TPP plates pack, or a directory holding one or more regional plates packs, for the Charts page (PA12). Blank hides the FPL page's CHARTS key |
 | `hold_speed_kt` | Hold speed (kt) | `90` | 40 to 250, step 5 | speed a hold coded in minutes is turned into a distance at when the PROC page loads it (one minute at 90 kt = 1.5 nm); the bus carries no leg time |
+| `xplane_import` | X-Plane importer | off | on / off | take an edit made in X-Plane's flight plan into the route (fix-gateway crossfill with XFILL 2, FPLX6): rebuilt from this page's navdata and committed, or refused by name. Turn it on for one display only |
 | `columns` | Columns | `DTK,DIS,CUM` |  | comma-separated FPL page data columns, in order; choices DTK, DIS, CUM, ETE, ETA |
 | `keypad` | On-screen keypad | on | on / off | show the gloved-finger on-screen keypad on the Entry/Direct To Waypoint pages and any text/lat-lon prompt |
 | `keyboard` | Physical keyboard | off | on / off | let a physical keyboard drive an open ident-entry surface (Entry page, Direct To page's Waypoint tab, or a text/lat-lon prompt) while it is open |
