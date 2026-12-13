@@ -24,7 +24,6 @@ description: |
   * Listbox widget
   * Control pyEFIS with a single rotary encoder and button
   * Moved to core24 and python 3.12
-  * snap now includes the FAA CIFP data for Virtual VFR
   * yaml includes, easily include contents of one yaml file in another
   * Automatically sets screen resolution to match your screen, or you can still set it manually in the config file.
   * Technology Preview - run Android inside pyEFIS for access to your favorite aviation apps
@@ -75,8 +74,6 @@ layout:
     bind: $SNAP/etc/fonts
   /usr/share/fonts:
     bind: $SNAP/usr/share/fonts
-  /usr/share/makerplane/CIFP:
-    symlink: $SNAP/faa-cifp-data/CIFP
 
 parts:
   extras:
@@ -160,11 +157,6 @@ plugs:
     target: $SNAP/gpu-2404
     default-provider: mesa-2404
 
-  faa-cifp-data:
-    interface : content
-    target: $SNAP/faa-cifp-data
-    default-provider: faa-cifp-data
-
 apps:
   daemon:
     command-chain:
@@ -212,11 +204,3 @@ apps:
       PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/python3/dist-packages:$PYTHONPATH
       QT_QPA_PLATFORM: xcb
       QT_PLUGIN_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt6/plugins/
-
-  makecifpindex:
-    command: bin/makecifpindex
-    plugs: [ home, network, desktop-legacy, desktop, wayland, x11, opengl]
-    environment:
-      PATH: $SNAP/bin:$SNAP/usr/bin:$SNAP/usr/local/bin:$PATH
-      PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/python3/dist-packages:$PYTHONPATH
-

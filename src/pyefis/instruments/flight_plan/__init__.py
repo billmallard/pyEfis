@@ -84,6 +84,7 @@ from pyefis.flightplan import refusal as fp_refusal
 from pyefis.flightplan import route_string as fp_route_string
 from pyefis.flightplan import vocab as fp_vocab
 from pyefis.flightplan import waypoints as fp_waypoints
+from pyefis.flightplan import xp_import as fp_xp_import
 from pyefis.instruments.flight_plan import plate_render
 
 logger = logging.getLogger(__name__)
@@ -168,6 +169,9 @@ NO_GPS_POSITION = "NO GPS POSITION"
 # slots on the bus against the route last read, so a slot value that arrived
 # after the key still reaches the page (FlightPlan._route_drifted).
 ROUTE_VERIFY_S = 1.0
+# FPLX6: how soon the importer looks again at X-Plane's plan while its
+# navdata is still loading.
+XP_IMPORT_RETRY_MS = 500
 # The writes that can move FixBridge.route_key(): FPLSEQ goes last in a
 # commit (RS1), and FPLLDSEQ is the engine's answer to it. FPLCOUNT and
 # FPLSEGCNT are written before FPLSEQ and are not watched; a writer that
@@ -351,6 +355,9 @@ class FlightPlan(QWidget):
         # PA7: the speed a time-coded hold's leg (one minute) is turned into
         # a distance at, since the bus carries no leg time.
         self.hold_speed_kt = fp_proc.HOLD_SPEED_KT
+        # FPLX6: this display takes X-Plane's plan off the XFPL block into
+        # the route. One display only: two would both commit it.
+        self.xplane_import = False
 
         self._page = None
         self._plan = fp_model.FlightPlan()
@@ -922,6 +929,8 @@ class FlightPlan(QWidget):
             self._sync_plan_from_bridge()
         if key is None or key in fp_fixbridge.STAGING_WATCH_KEYS:
             self._sync_staged_from_bridge()
+        if key == fp_fixbridge.XFSEQ:
+            self._take_xplane_plan()
         self._sync_engine_from_bridge()
         self.update()
 
@@ -1059,6 +1068,56 @@ class FlightPlan(QWidget):
         self._set_offer(None)
         offer["answer"](False)
         self._sync_staged_from_bridge()
+        self.update()
+
+    # -- X-Plane's plan taken in (FPLX6) -------------------------------------
+    def _take_xplane_plan(self):
+        """X-Plane's plan on the XFPL block (fix-gateway FPLX6), on the one
+        display configured as the importer: rebuilt from this page's navdata
+        (``xp_import``) and committed as any edit, so the engine checks it
+        and every display shows it; or refused whole, by name, with the
+        route untouched. An edit on the glass since X-Plane's (``FPLSEQ``
+        past ``XFBASE``), or a refused draft open for correcting, wins: the
+        import is refused as ``XP EDIT LOST``. Never offered for acceptance:
+        the pilot made the edit, in X-Plane."""
+        if not self.xplane_import or not self._bridge.xfpl:
+            return
+        xfpl = self._bridge.read_xfpl()
+        if xfpl is None:
+            return
+        if self._draft_open or int(self._bridge._get("FPLSEQ").value) != xfpl.base:
+            logger.info("flight_plan: X-Plane plan %d lost to an edit on the glass", xfpl.seq)
+            self._bridge.answer_xfpl(xfpl.seq, fp_xp_import.EDIT_LOST)
+            return
+        index = self._ensure_waypoint_index()
+        if not index.ready:
+            # The navdata is still loading (the first use after start): try
+            # again shortly. fix-gateway waits 15 s for the answer.
+            QTimer.singleShot(XP_IMPORT_RETRY_MS, self._take_xplane_plan)
+            return
+        var = self._bridge.magvar_or_none()
+        try:
+            hold_speed = float(self.hold_speed_kt)
+        except (TypeError, ValueError):
+            hold_speed = fp_proc.HOLD_SPEED_KT
+        if not math.isfinite(hold_speed) or hold_speed <= 0:
+            hold_speed = fp_proc.HOLD_SPEED_KT
+        try:
+            plan = fp_xp_import.build(
+                xfpl, index, self._ensure_airway_graph(), self._ensure_procedure_index(),
+                cycle=fp_xp_import.pack_cycle(self.navaid_db_path),
+                magvar=0.0 if var is None else var, hold_speed_kt=hold_speed,
+                resolve_navaid=self._resolve_navaid)
+        except fp_xp_import.ImportRefused as e:
+            logger.info("flight_plan: X-Plane plan %d refused: %s", xfpl.seq, e)
+            self._bridge.answer_xfpl(xfpl.seq, str(e))
+            return
+        logger.info("flight_plan: X-Plane plan %d taken: %s", xfpl.seq,
+                    " ".join(w.id or w.pt for w in plan.waypoints))
+        self._plan = plan
+        self._list_scroll = 0.0
+        self._commit()
+        self._bridge.answer_xfpl(xfpl.seq)
         self.update()
 
     # -- a route typed or pasted (RTE1b) ------------------------------------
