@@ -58,6 +58,14 @@ hooks:
 #    ALTSEL: 3000
 #    MAPRANGE: 10       # NM; a bound map lands on its nearest rung
 
+# Repeats of one log record (same logger, level, file and line) above
+# `per interval` per `interval` seconds are dropped and counted in one
+# "suppressed N repeats" line, so a warning from a hot loop cannot fill the
+# disk.  These are the defaults; `per interval: 0` turns the limit off.
+log rate limit:
+  per interval: 10
+  interval: 1.0
+
 # Logging configuration - See Python logging.config module documenation
 logging:
   include: LOGGING_CONFIG

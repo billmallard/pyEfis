@@ -79,6 +79,7 @@ from pyefis.flightplan import model as fp_model
 from pyefis.flightplan import plates as fp_plates
 from pyefis.flightplan import proc_load as fp_proc
 from pyefis.flightplan import procedures as fp_procedures
+from pyefis.flightplan import radial_fix as fp_radial_fix
 from pyefis.flightplan import refusal as fp_refusal
 from pyefis.flightplan import route_string as fp_route_string
 from pyefis.flightplan import vocab as fp_vocab
@@ -94,6 +95,10 @@ TYPE_FILTERS = {"All": None, "Apt": frozenset({"airport"}), "VOR": frozenset({"v
                 "User": frozenset({"user"})}
 ENTRY_TABS = ("Recent", "Nearest", "FPL", "User")
 DTO_TABS = ("Waypoint", "FPL", "NRST APT")
+# The aircraft categories preferences' ``aircraft.category`` may carry
+# (NRSTHELI1). Only ``fixed_wing`` changes anything today: its NRST APT list
+# leaves heliports off.
+NEAREST_KNOWN_CATEGORIES = frozenset({"fixed_wing", "rotorcraft"})
 KEYPAD_ROWS = ("ABCDEFG", "HIJKLMN", "OPQRSTU", "VWXYZ01", "23456789")
 KEYPAD_NUMERIC_ROWS = ("789", "456", "123", "0.-", "NSEW")
 KEYPAD_CTRL_ROW = ("BKSP", "CLR", "ENT")
@@ -1859,6 +1864,59 @@ class FlightPlan(QWidget):
     def _magvar(self):
         return self._bridge._magvar() if self._bridge.available else 0.0
 
+    def _min_runway_ft(self):
+        """The aircraft's minimum runway length in feet, from the
+        ``nearest: {min_runway_ft: N}`` block of preferences (NRSTRWY1,
+        pyEfis #778; config-pull writes it from the profile's performance
+        section). None when it is unset or not a positive number: a typo in
+        the profile must not dim the list, so it dims nothing."""
+        try:
+            nearest = self.parent.parent.preferences.get("nearest") or {}
+            value = nearest.get("min_runway_ft")
+        except AttributeError:
+            return None
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            value = None
+        if value is None or not math.isfinite(value) or value <= 0:
+            # Read on every paint: say so once, not once per frame.
+            if not getattr(self, "_min_runway_warned", False):
+                self._min_runway_warned = True
+                logger.warning("preferences nearest.min_runway_ft: '%s' is not "
+                               "a positive number; nearest list not dimmed",
+                               nearest.get("min_runway_ft"))
+            return None
+        return value
+
+    def _nearest_hidden_site_types(self):
+        """The pack facility types the nearest list leaves off, from the
+        ``aircraft: {category: ...}`` block of preferences (NRSTHELI1,
+        AER-7887; config-pull writes it from the aircraft profile). A
+        ``fixed_wing`` aircraft leaves heliports (``"H"``) off. Unset, or any
+        other category, leaves nothing off: today's list. An unknown value is
+        logged once and also leaves nothing off."""
+        try:
+            aircraft = self.parent.parent.preferences.get("aircraft") or {}
+            category = aircraft.get("category")
+        except AttributeError:
+            return frozenset()
+        if category is None:
+            return frozenset()
+        if category == "fixed_wing":
+            return frozenset({"H"})
+        known = isinstance(category, str) and category in NEAREST_KNOWN_CATEGORIES
+        if not known and not getattr(
+                self, "_category_warned", False):
+            # Read on every paint: say so once, not once per frame.
+            self._category_warned = True
+            logger.warning("preferences aircraft.category: '%s' is not one of "
+                           "%s; nearest list not filtered", category,
+                           ", ".join(sorted(NEAREST_KNOWN_CATEGORIES)))
+        return frozenset()
+
     def _brg_text(self, brg_true):
         """A bearing for display: magnetic with ``MAGVAR``, the same as the
         HSI and the map (``map.pointer_banner_text``); suffixed ``°T`` and
@@ -3116,12 +3174,15 @@ class FlightPlan(QWidget):
         self.update()
 
     # -- generic modal text/numeric entry (Catalog Copy, user waypoints) -----
-    def _modal_open(self, title, value, numeric, max_len, on_enter, rows=None, message=""):
+    def _modal_open(self, title, value, numeric, max_len, on_enter, rows=None, message="",
+                    refusable=False):
         """*rows* replaces the keypad's rows (a route needs a space key);
-        *message* is shown under the value until the next key."""
+        *message* is shown under the value until the next key. A *refusable*
+        field keeps a line free for that message from the start, as a route's
+        does, so the keypad does not move when a refusal appears."""
         self._modal = {"title": title, "value": value, "numeric": numeric,
                         "max_len": max_len, "on_enter": on_enter, "rows": rows,
-                        "message": message}
+                        "message": message, "refusable": refusable}
         self.update()
 
     def _modal_spaces(self):
@@ -3227,9 +3288,74 @@ class FlightPlan(QWidget):
 
     def _uwpt_new_comment(self, value):
         self._uwpt_new["comment"] = value
+        if self._uwpt_new.get("prefill"):
+            # A map tap already says where: straight to LAT/LON.
+            self._uwpt_new_open_lat()
+            return
+        self._modal_open("REF VOR (BLANK=LAT/LON)", "", False,
+                          fp_waypoints.USER_ID_MAX_LEN, self._uwpt_new_ref, refusable=True)
+
+    def _uwpt_new_open_lat(self):
         ref_lat, ref_lon = self._uwpt_new.get("prefill") or self._aircraft_position()
         self._modal_open("LAT", self._fmt_latlon_entry(ref_lat, True), True, 10,
                           self._uwpt_new_lat)
+
+    # Radial/distance and radial/radial (BRF21): REF VOR, RADIAL, then DIST;
+    # a blank DIST asks for a second VOR and radial instead. A refused entry
+    # reopens its own field with the reason, so one typo does not lose the
+    # whole form.
+    def _uwpt_new_ref(self, value, key="ref", title="REF VOR (BLANK=LAT/LON)"):
+        if not value.strip() and key == "ref":
+            self._uwpt_new_open_lat()
+            return
+        try:
+            self._uwpt_new[key] = fp_radial_fix.reference(self._ensure_waypoint_index(), value)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open(title, value, False, fp_waypoints.USER_ID_MAX_LEN,
+                              lambda v: self._uwpt_new_ref(v, key, title), message=str(e),
+                              refusable=True)
+            return
+        if key == "ref":
+            self._modal_open("RADIAL", "", True, 5, self._uwpt_new_radial, refusable=True)
+        else:
+            self._modal_open("2ND RADIAL", "", True, 5, self._uwpt_new_radial2, refusable=True)
+
+    def _uwpt_new_radial(self, value):
+        try:
+            self._uwpt_new["radial"] = fp_radial_fix.parse_radial(value)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open("RADIAL", value, True, 5, self._uwpt_new_radial, message=str(e),
+                              refusable=True)
+            return
+        self._modal_open("DIST NM (BLANK=CROSS RADIAL)", "", True, 5, self._uwpt_new_dist,
+                          refusable=True)
+
+    def _uwpt_new_dist(self, value):
+        n = self._uwpt_new
+        if not value.strip():
+            self._modal_open("2ND VOR", "", False, fp_waypoints.USER_ID_MAX_LEN,
+                              lambda v: self._uwpt_new_ref(v, "ref2", "2ND VOR"), refusable=True)
+            return
+        try:
+            dist = fp_radial_fix.parse_distance(value)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open("DIST NM (BLANK=CROSS RADIAL)", value, True, 5,
+                              self._uwpt_new_dist, message=str(e), refusable=True)
+            return
+        lat, lon = fp_radial_fix.radial_distance(n["ref"], n["radial"], dist)
+        self._uwpt_new_add(lat, lon, fp_radial_fix.comment(n["ref"], n["radial"], dist))
+
+    def _uwpt_new_radial2(self, value):
+        n = self._uwpt_new
+        try:
+            radial2 = fp_radial_fix.parse_radial(value)
+            lat, lon = fp_radial_fix.radial_crossing(n["ref"], n["radial"], n["ref2"], radial2)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open("2ND RADIAL", value, True, 5, self._uwpt_new_radial2,
+                              message=str(e), refusable=True)
+            return
+        self._uwpt_new_add(lat, lon, fp_radial_fix.comment(
+            n["ref"], n["radial"], station2=n["ref2"], radial2=radial2))
 
     def _uwpt_new_lat(self, value):
         lat = self._parse_latlon_entry(value, True)
@@ -3248,10 +3374,15 @@ class FlightPlan(QWidget):
             self._message = "BAD LON"
             self.update()
             return
+        self._uwpt_new_add(self._uwpt_new["lat"], lon)
+
+    def _uwpt_new_add(self, lat, lon, definition=""):
+        """Save the new waypoint. *definition* (``VTU090/25``) is its comment
+        when the pilot left the comment blank."""
         n = self._uwpt_new
         try:
             wp = self._ensure_waypoint_index().user.add(
-                lat=n["lat"], lon=lon, comment=n["comment"], id=n["id"] or None)
+                lat=lat, lon=lon, comment=n["comment"] or definition, id=n["id"] or None)
             self._message = f"CREATED {wp.id}"
         except fp_waypoints.WaypointError as e:
             self._message = str(e)
@@ -5573,7 +5704,12 @@ class FlightPlan(QWidget):
     def _paint_dto_nrst_tab(self, p, w, top, h):
         idx = self._ensure_waypoint_index()
         ref_lat, ref_lon = self._aircraft_position()
-        results = idx.nearest(ref_lat, ref_lon, types=frozenset({"airport"}))
+        # A fixed-wing aircraft's list leaves heliports off by the pack's
+        # facility type, not by pad length (NRSTHELI1). With no category the
+        # query is the one it was before.
+        hidden = self._nearest_hidden_site_types()
+        extra = {"exclude_site_types": hidden} if hidden else {}
+        results = idx.nearest(ref_lat, ref_lon, types=frozenset({"airport"}), **extra)
         f = QFont(self.font_family)
         if not results:
             f.setPixelSize(self._px(int(h * 0.06), 10))
@@ -5584,6 +5720,10 @@ class FlightPlan(QWidget):
         row_h = self._fitted_row_h(h, len(results), 18)
         f.setPixelSize(self._px(int(row_h * 0.42), 9))
         p.setFont(f)
+        # An airport whose longest runway is shorter than the aircraft's
+        # minimum is dimmed, never hidden: it stays listed and selectable
+        # (NRSTRWY1). One with no runway length is not dimmed.
+        min_rwy = self._min_runway_ft()
         y = top
         for wp, dist, brg, rwy in results:
             rh = min(row_h, top + h - y)
@@ -5591,7 +5731,12 @@ class FlightPlan(QWidget):
                 break
             selected = (self._dto_target is not None and self._dto_target[0] == "wp"
                         and self._dto_target[2].id == wp.id)
-            p.setPen(QPen(QColor("#00ffff" if selected else "#ffffff")))
+            short = min_rwy is not None and bool(rwy) and rwy < min_rwy
+            if short:
+                color = "#008080" if selected else "#808080"
+            else:
+                color = "#00ffff" if selected else "#ffffff"
+            p.setPen(QPen(QColor(color)))
             p.drawText(QRectF(6, y, w * 0.3, rh),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, wp.id)
             mid = f"{self._brg_text(brg)} {dist:.0f}NM"
@@ -6091,8 +6236,9 @@ class FlightPlan(QWidget):
         self._tap(*cancel_rect, self._modal_do_cancel)
 
         rows = m.get("rows") or (KEYPAD_NUMERIC_ROWS if m["numeric"] else KEYPAD_ROWS)
-        # A route's modal makes room for its refusal under the value.
-        kp_frac = 0.28 if m.get("rows") is not None else 0.24
+        # A route's modal, or a refusable field, makes room for its refusal
+        # under the value.
+        kp_frac = 0.28 if m.get("rows") is not None or m.get("refusable") else 0.24
         kp_top = box_y + box_h * kp_frac
         kp_h = box_h * (1 - kp_frac)
         n_rows = len(rows) + 1

@@ -177,8 +177,6 @@ EMS:
             big_font_percent: 0.085
           gap: 0
           instruments:
-          gap: 0
-          instruments:
             -
               preferences: BAR27
 

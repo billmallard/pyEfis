@@ -73,6 +73,7 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `airports_far_min_rwy_ft` | Airports: far runway length (ft) | `5000` | 0 to 15000, step 100 | shortest hard runway an airport needs to draw past the max range |
 | `airports_ident_max_nm` | Airports: ident range (NM) | `40` | 0 to 320, step 5 | airport ident labels shown at/below this range; symbols alone above it |
 | `nasr_db_path` | Airport db path | empty |  | NASR airports.sqlite (the SVS nasr_db_path; on the Pi /data/makerplane-data/navdata/current/airports.sqlite) |
+| `airport_provider_dir` | Airport provider packs dir | empty |  | directory of extra airport packs (for example Canada), found automatically and drawn with the NASR airports (the SVS airport_provider_dir; on the Pi /data/makerplane-data/airports) |
 | `layer_airspace` | Layer: airspace | on | on / off | Class B, C and D and special-use outlines from the airspace pack, in the sectional's styles (B solid blue, C solid magenta, D dashed blue, special use a hatched border), with floor/ceiling labels close in. The AIRSPACE button (buttons/map-airspace.yaml) and the layer panel toggle it through layer_keys (MAPAIRSPACE); declutter level 4 hides it |
 | `airspace_max_nm` | Airspace: max range (NM) | `160` | 0 to 320, step 5 | no airspace drawn above this range |
 | `airspace_d_max_nm` | Airspace: Class D range (NM) | `80` | 0 to 320, step 5 | Class D drawn at/below this range; B, C and special use out to the max range |

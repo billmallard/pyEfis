@@ -76,7 +76,9 @@ selection is a roadmap item, not a property today (section 3.3, row GW-3).
 one pyEfis process on one host, fed by one fix-gateway process. The L rows for those functions are
 therefore **not independent events**: a host, power, gateway or process failure takes all of them
 at once. Because of this, a standby that carries only attitude would leave the pilot without
-airspeed and altitude after a single host failure, which is why A1 names all three.
+airspeed and altitude after a single host failure, which is why A1 names all three. This text is
+held as written for every installation, including one with two lanes, until the reversionary
+display lands (edition note of 2026-12-11).
 
 **A7. Experimental Amateur-Built.** E-AB carries no design standard and no software level. These
 assumptions are good engineering practice, not regulatory compliance.
@@ -315,7 +317,7 @@ source, so a gateway change can find its row.
 |---|---|---|---|---|---|
 | GW-1 | Process crash or orderly close | All PFD functions lost and flagged (PFD-1, 3, 5, 7) | Cat (met only by A2) | Client marks all keys failed on a clean close | Covered by the A1 standby scope |
 | GW-2 | Hang, deadlock or socket error | All PFD values frozen and shown valid (PFD-2, 4, 6, 8) | Cat | Client watchdog marks every key failed after 2 s of silence (H1); every displayed key has a time-to-live (H2) | The watchdog runs on the display's GUI thread, so it does not cover a hung display (section 3.1.1, O8) |
-| GW-3 | Two sources write one key | Value alternates between sources, each flagged valid | Cat for attitude, by PFD-2 | A5 (configuration rule only) | Source selection is a roadmap item; no interlock (O5) |
+| GW-3 | Two sources write one key. **Two-lane mechanism (added 2026-12-11):** one lane's value reaches the other lane over CAN-FIX under a key that lane displays as its own. The CAN-FIX input map has no filter on the sending node, so with the default `canfix/map.yaml` a lane that puts its `PITCH` on the bus becomes a second writer of the other lane's `PITCH` | Value alternates between sources, each flagged valid; in the two-lane case the PFD shows the other lane's attitude as its own | Cat for attitude, by PFD-2 | A5 (configuration rule only). For a two-lane panel, the shipped example's lane-tagged rule (fix-gateway `src/fixgw/config/canfix/two_lane_map.yaml`, header): no lane ingests a primary flight value from the bus, no lane transmits one under its CAN-FIX parameter id, and a value shared for comparison travels only under a lane-tagged key no lane displays as its own. Tested by fix-gateway#227 (CERT13a), `tests/integration/test_two_lanes.py`: `test_cross_lane_attitude_is_not_ingested` (lane 2 sends its `PITCH` as owner; lane 1's `PITCH` holds its own value for 3 s; the same test on `map.yaml` is a strict expected failure, so the mechanism is shown, not assumed) and `test_two_lane_map_is_map_minus_own_source_inputs` (the example takes none of `PITCH`, `ROLL`, `IAS`, `ALT`, `TAS`, `VS`, `ALAT`, `ROT`, `AOA` from the bus and sends none) | Source selection is a roadmap item; no interlock (O5). The two-lane credit covers the shipped example only: a two-lane panel built on `map.yaml` or a hand-edited map has the mechanism, and nothing detects it. Only `PITCH` is exercised live; the other keys rest on the map check. `HEAD` stays on the bus by design (one sender, the puck); a lane with its own heading source that sends it is a configuration rule, untested. The lane-tagged keys do not exist yet (brief L3), so no lane shares a value for comparison today |
 | GW-4 | Computed key from bad inputs | Derived value wrong but valid | as PFD-14 | none with an ID | fix-gateway has no requirement IDs (O4) |
 | GW-5 | Pitch offset `PITCHSET` set wrong | Attitude biased by the offset, at most 10 deg, shown valid (PFD-2) | Cat, by PFD-2 | H6: no knob writes the offset; the key's range is -10 to +10 deg and `rpi_bno055` clamps what it applies to the same bound; the offset is held (`tol: 0`) and persisted; `rpi_bno055` applies none while the key is old, bad or failed. H7: pyEfis writes `PITCHSET` only from the system menu's Setup page (`src/pyefis/pitch_offset.py`, its one core write path in core_modules.yaml; the write audit fails on any other), never from a knob, a button or a binding. The pilot steps a pending value by 0.1 deg and nothing is written until Confirm. Close, a tap outside, the idle timeout and Back each discard it. Confirm is refused outside the bound, and while the key is missing, bad or failed, because a write carries the item's flags. After the write, the page asks the gateway for the key and shows the reply, so a clamp or a refused write is visible; no reply within 2 s shows as not confirmed | The offset is set from the pyEfis system menu (PSET2), in flight or on the ground by the project owner's ruling (2026-12-06), or by the key's initial value in the gateway configuration. A wrong value confirmed on the menu is applied at once; the menu page shows it, but nothing on the PFD does, so an offset set wrong within the bound is caught only by the standby cross-check (A1, O10). An offset that goes old, bad or failed is dropped, so the displayed pitch steps by up to 10 deg with valid flags. For about 2 s after a gateway start, a restart in flight included, until `state_persist` restores it, the initial value applies. Only `rpi_bno055` applies the offset: with any other attitude source the menu sets a value that moves nothing, and the page cannot tell the pilot which case applies. A value set while the source ignores it is still held and persisted, and applies at once, with valid flags, when `rpi_bno055` later becomes the source, including on the gateway update that makes `rpi_bno055` start (fix-gateway#486). After any change of attitude source or gateway update, check level attitude on the ground against the standby (A1) before flight. The severity was re-assessed for the bound by Safety and Compliance (2026-12-09) and stays Cat: a 10 deg bias is wider than the pitch band of normal flight, so a pilot who flies the displayed attitude in IMC holds about 10 deg nose-down (roughly 1700 ft/min at 100 kt, terrain on an approach) or 10 deg nose-up (airspeed decays toward a stall), with altimeter and VSI disagreeing with the PFD; a narrower bound is the project owner's choice |
 
@@ -376,7 +378,7 @@ repository's `dev` branch with tests; this document does not say which release c
 | O2 | No comparator between pyEfis and the standby; detection of an unflagged M rests on the pilot | PFD-2 | Not proposed now |
 | O3 | **Closed 2026-11-21 (edition 5).** PFD-9 to PFD-15 are graded against AC 23.1309-1E Appendix 1; where App. 1 has no row (wind, TAS, trend, altitude alerting) the cell says so | PFD-9 to PFD-15 | Done |
 | O4 | Functions with no requirement IDs: engine widgets, moving map, data annunciation, flight-plan engine, fix-gateway; and no requirement for the airspeed trend under a bad input | EMS-1, EMS-2, NAV-2, MAP-1, DAT-1, DAT-2, GW-4, PFD-14 | Owners of each spec |
-| O5 | No interlock against two sources on one key | GW-3 | Source selection on the fix-gateway roadmap |
+| O5 | No interlock against two sources on one key. **Narrowed 2026-12-11 (CERT13a), for the cross-lane case only:** the shipped two-lane example ingests no primary flight value from the bus, and a test shows it (GW-3). Still open: any interlock at all, a two-lane panel on any other map, and the lane-tagged keys themselves (brief L3) | GW-3 | Source selection on the fix-gateway roadmap; lane-tagged keys with the comparator (L3) |
 | O6 | CAN-FIX requirements bind senders only: nothing specifies that a receiver flags a silent node or an out-of-range frame | CAN-1, CAN-2 | fix-gateway CAN-FIX plugin |
 | O7 | No data quality requirements per pack kind (accuracy, resolution, completeness, timeliness) | TER-2, PKG-3 | makerplane-data check catalogue |
 | O8 | **Narrowed 2026-12-06 (CERT12d, H5; reviewed by Safety and Compliance on pyEfis#765).** The freeze monitor kills pyEfis 3 s after the last GUI-thread kick (the project owner's N) and is shown off when it is not running (FMON-1, FMON-2). As first written: a hung GUI thread freezes every PFD value with valid flags, and the client watchdog cannot trip because it runs on that thread (section 3.1.1). Candidate remedy: a frame-liveness check off the GUI thread, for example a separate thread or a service-manager watchdog fed from the paint loop, that blanks or flags the display after N seconds without a repaint. N is a safety-cue threshold and is the project owner's decision. The assumption once held here, that the primary-flight code is separate from the rest, was entered in edition 6 as A9, when the core checks had no exceptions left; it separates code only and does not narrow this item | PFD-2, PFD-4, PFD-6, PFD-8, GW-2 | pyEfis maintainers, with Safety and Compliance |
@@ -425,6 +427,9 @@ repository's `dev` branch with tests; this document does not say which release c
   `PITCHSET`), `src/fixgw/plugins/rpi_bno055/__init__.py`, `src/fixgw/plugins/rpi_rotary_encoder/__init__.py`
   and `src/fixgw/config/connections/baro_rpi_rotary_encoder.yaml`; for H6, `src/fixgw/config/connections/state_persist.yaml`; for H7, `src/fixgw/database/writers.yaml`
   and this repository's `src/pyefis/pitch_offset.py` and `src/pyefis/system_menu.py`.
+- fix-gateway, for GW-3's two-lane mechanism: `src/fixgw/config/canfix/two_lane_map.yaml`,
+  `two_lane_1.yaml`, `two_lane_2.yaml` and `tests/integration/test_two_lanes.py`, read at `dev`
+  3812252 (2026-12-11); and the makerplane brief `briefs/redundant_lanes.md`, sections 5, 8 and 10.
 - FAA-H-8083-25, Pilot's Handbook of Aeronautical Knowledge, chapter on flight instruments
   (pitot-static blockage behaviour).
 - The fix pull requests in section 3.5.
@@ -435,6 +440,36 @@ repository's `dev` branch with tests; this document does not say which release c
 
 Evidence added between editions, each note dated. A note changes no row, severity or open item
 unless it says so.
+
+### 2026-12-11: two lanes, slice 1 (CERT13a)
+
+**Record:** fix-gateway#227 (merged 2026-11-22, CI green on the merge commit `7df2e191`): the
+two-lane example configs `src/fixgw/config/two_lane_1.yaml`, `two_lane_2.yaml` and
+`canfix/two_lane_map.yaml`; the CI test `tests/integration/test_two_lanes.py`; and the Beelink
+bench runs in `doc/evidence/aer-6243-two-lanes/`. The design is the makerplane brief
+`briefs/redundant_lanes.md`, whose section 10 proposes the rows below.
+
+- **GW-3 changes.** It gains the cross-lane mechanism (brief gap Q3) and, as a mitigation, the
+  lane-tagged rule in `two_lane_map.yaml` with `test_cross_lane_attitude_is_not_ingested`. The
+  severity is unchanged: Cat for attitude, by PFD-2. The credit is for the shipped two-lane
+  example only. O5 is narrowed to match, and stays open.
+- **A6 is held, not rewritten.** Its text stays as written for every installation until the
+  edition that credits lane 2's reversionary display (brief L5, pyEfis#646), and then is
+  rewritten only for an installation with two lanes. The brief proposed rewriting it when slice 1
+  lands. That trigger is too early, for two reasons. First, no installation has two lanes: the
+  only two-lane configuration is fix-gateway's example, run on the bench. Second, slice 1 proves
+  that lane 2's gateway keeps its data live and takes the lead when lane 1 dies. It does not put
+  that data in front of the pilot. Until L5, lane 2 has no reversionary PFD, so a single host,
+  process or gateway failure on lane 1 still takes attitude, altitude, airspeed and heading off
+  the glass the pilot flies. A6 written for two lanes now would say those losses no longer share
+  one cause, and on the panel they still do.
+- **No credit for PFD-1, PFD-3, PFD-5 or PFD-7.** Their mechanisms and mitigations are unchanged
+  until the reversionary-display slice (pyEfis#646) lands with its test. The standby still
+  carries those cells (A1, A2).
+- **Not entered here, by scope.** Slice 1 also pins that a cut bus gives two leaders (brief gap
+  Q1, `test_partition_today_makes_two_leaders`). That is the proposed GW-6, an autopilot-command
+  condition that waits on quorum hardening (brief L4). GW-1's two-lane effect waits on L2 and L5,
+  PFD-2/4/6/8 on the comparator (L3), and the LANE rows on L3 and L5.
 
 ### 2026-11-25: display timing under sustained load on the bench Pi 5 (CERT20b)
 

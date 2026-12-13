@@ -152,16 +152,20 @@ class TerrainLayer(JobWorkerLayer):
         self._mode = str(getattr(owner, "terrain_mode", "relief"))
         self.restyle(owner)
         # Same airport source and filter as the SVS (make_airport_db:
-        # nasr_db_path, paved_only by default), and the same connection
-        # (NASRAirportDB shares one per pack). Caution mode only.
+        # nasr_db_path + airport_provider_dir, paved_only by default), and
+        # the same connections (NASRAirportDB shares one per pack). Caution
+        # mode only.
         self._apt_db = None
         self._apt_gate = None
         self._apt_cell = None
         nasr_path = str(getattr(owner, "nasr_db_path", "") or "")
-        if self._mode == "caution" and nasr_path:
+        provider_dir = str(getattr(owner, "airport_provider_dir", "") or "")
+        if self._mode == "caution" and (nasr_path or provider_dir):
             try:
-                from pyefis.instruments.ai.airport_db import NASRAirportDB
-                self._apt_db = NASRAirportDB(nasr_path, paved_only=True)
+                from pyefis.instruments.ai.airport_db import \
+                    open_airport_packs
+                self._apt_db = open_airport_packs(nasr_path, provider_dir,
+                                                  paved_only=True)
             except Exception:
                 import logging
                 logging.getLogger(__name__).exception(

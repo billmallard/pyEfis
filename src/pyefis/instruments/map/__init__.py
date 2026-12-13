@@ -310,6 +310,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.river_color = "#4a6d8c"
         self.layer_airports = True
         self.nasr_db_path = ""                 # NASR airports.sqlite
+        self.airport_provider_dir = ""         # provider airport packs (BRF11)
         self.layer_airspace = True             # AIRSP4 (CAP-204)
         self.airspace_db_path = ""             # airspace pack (AIRSP4)
         self.layer_navaids = True

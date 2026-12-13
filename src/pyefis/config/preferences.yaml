@@ -124,6 +124,20 @@ enabled:
 #units:
 #  Pressure: hPa
 
+# The aircraft's minimum runway length in feet. The Direct-To nearest list
+# dims an airport whose longest runway is shorter; it stays listed and
+# selectable. Unset dims nothing. The configurator sets it from the aircraft
+# profile's performance section.
+#nearest:
+#  min_runway_ft: 2500
+
+# The aircraft's category: fixed_wing or rotorcraft. A fixed_wing aircraft's
+# Direct-To nearest list leaves heliports off (by the airports pack's facility
+# type; a pack built before that column lists them all). Unset lists
+# everything. The configurator sets it from the aircraft profile.
+#aircraft:
+#  category: fixed_wing
+
 # Here you can define what include files are used to render some
 # portion of the screen so you can customize as needed easily
 includes:

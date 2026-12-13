@@ -155,6 +155,38 @@ def test_navaids_and_fixes_carry_their_region(tmp_path):
         ("GOLET", "K2", "CA", "US")]
 
 
+def test_navaids_carry_station_declination(tmp_path):
+    """BRF21 (AER-7926): NAV_BASE's MAG_VARN / MAG_VARN_HEMIS / MAG_VARN_YEAR
+    become ``declination`` (degrees, east positive) and ``declination_year``.
+    Real rows (NASR effective 2026/10/29): LAX VORTAC 15E 1965, BGR VORTAC
+    19W 1985, and the San Pedro Hill VOT, which NASR leaves blank."""
+    d = tmp_path / "nasr"
+    d.mkdir()
+    _write(d / "NAV_BASE.csv",
+           ["NAV_ID", "NAV_TYPE", "NAME", "FREQ", "ELEV", "LAT_DECIMAL", "LONG_DECIMAL",
+            "MAG_VARN", "MAG_VARN_HEMIS", "MAG_VARN_YEAR"],
+           [("LAX", "VORTAC", "LOS ANGELES", "113.6", "185", "33.93314911", "-118.43201277",
+             "15", "E", "1965"),
+            ("BGR", "VORTAC", "BANGOR", "114.8", "360.1", "44.84179497", "-68.87396533",
+             "19", "W", "1985"),
+            ("LAX", "VOT", "SAN PEDRO HILL", "113.9", "1504", "33.74585083", "-118.33618305",
+             "", "", "")])
+    _write(d / "FIX_BASE.csv", ["FIX_ID", "FIX_USE_CODE", "LAT_DECIMAL", "LONG_DECIMAL"], [])
+    _write(d / "AWY_BASE.csv", ["AWY_DESIGNATION", "AWY_ID", "AIRWAY_STRING"], [])
+    _write(d / "HPF_BASE.csv", HPF_BASE_HDR, [])
+    _write(d / "HPF_SPD_ALT.csv", ["HP_NAME", "HP_NO", "SPEED_RANGE", "ALTITUDE"], [])
+    _write(d / "HPF_CHRT.csv", ["HP_NAME", "HP_NO", "CHARTING_TYPE_DESC"], [])
+    out = tmp_path / "navaids.sqlite"
+    bn.main(["--nasr-dir", str(d), "-o", str(out)])
+    con = sqlite3.connect(out)
+    _OPEN.append(con)
+
+    assert con.execute("SELECT id, type, declination, declination_year FROM navaids "
+                       "ORDER BY lat").fetchall() == [
+        ("LAX", "VOT", None, None), ("LAX", "VORTAC", 15.0, 1965),
+        ("BGR", "VORTAC", -19.0, 1985)]
+
+
 def test_no_sp_rows_is_a_noop(tmp_path, capsys):
     """Pre-DPN fixture (no SP rows): every airway is built and the skip count is
     zero -- the regression guard for backward safety (section 4.3)."""
@@ -369,13 +401,14 @@ def test_explicit_paths_need_hpf(tmp_path):
 
 def test_existing_tables_unchanged_by_holds(tmp_path):
     """The holds tables are additive: navaids/fixes/awy_segments keep their
-    columns, so a device whose pyEfis does not read holds is unaffected."""
+    columns, so a device whose pyEfis does not read holds is unaffected.
+    The station declination (BRF21) is appended after them, the same way."""
     con = _build(tmp_path, airways=[("V", "V27", "AAA BBB")], navaids=NAVAIDS)
     cols = {t: [r[1] for r in con.execute(f"PRAGMA table_info({t})")]
             for t in ("navaids", "fixes", "awy_segments")}
     assert cols == {
         "navaids": ["id", "type", "name", "freq", "elev_ft", "lat", "lon",
-                    "state", "country"],
+                    "state", "country", "declination", "declination_year"],
         "fixes": ["id", "use_code", "lat", "lon", "icao_region", "state",
                   "country"],
         "awy_segments": ["awy_id", "seq", "p1", "lat1", "lon1",

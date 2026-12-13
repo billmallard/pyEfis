@@ -89,10 +89,18 @@ def patched_runtime(monkeypatch):
     monkeypatch.setattr(main_module.hmi.keys, "initialize", mock.Mock())
     monkeypatch.setattr(main_module.gui, "initialize", mock.Mock())
     monkeypatch.setattr(main_module.gui, "mainWindow", object(), raising=False)
+    # The real frame monitor installs an application-wide paint filter on
+    # whatever QApplication this worker already has, keyed to the window
+    # above. An object() window has no isAncestorOf, and the filter outlives
+    # the test: every later Qt test on the worker that paints raised in the
+    # event loop (22 setup errors in an unrelated PR's CI).
+    monkeypatch.setattr(main_module.frame_monitor, "start", mock.Mock())
     monkeypatch.setattr(main_module.hooks, "initialize", mock.Mock())
     monkeypatch.setattr(main_module.logging, "basicConfig", mock.Mock())
     monkeypatch.setattr(main_module.logging.config, "dictConfig", mock.Mock())
     monkeypatch.setattr(main_module.logging.config, "fileConfig", mock.Mock())
+    # Keep the log rate limit off the test process's own log handlers.
+    monkeypatch.setattr(main_module.logfilter, "install", mock.Mock(return_value=None))
     monkeypatch.setattr(
         main_module.instrument_table,
         "external_module",
@@ -151,6 +159,45 @@ def test_main_with_config_file_runs_startup_and_shutdown(
     main_module.hooks.initialize.assert_called_once_with(config["hooks"])
     main_module.fix.stop.assert_called_once_with()
     patched_runtime.fms.stop.assert_called_once_with()
+
+
+def test_main_rate_limits_the_log_and_flushes_it_at_exit(
+    monkeypatch, config_files, patched_runtime
+):
+    # BRF54: a warning from a hot loop must not fill the disk, on an install
+    # whose edited default.yaml predates the setting too.
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    limit = mock.Mock()
+    main_module.logfilter.install.return_value = limit
+
+    with pytest.raises(SystemExit):
+        main_module.main()
+
+    main_module.logfilter.install.assert_called_once_with(10, 1.0)
+    limit.flush.assert_called_once_with()
+
+
+def test_main_takes_the_log_rate_limit_from_the_config(
+    monkeypatch, config_files, patched_runtime
+):
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={
+        "hooks": {}, "log rate limit": {"per interval": 0, "interval": 5.0}}))
+
+    with pytest.raises(SystemExit):
+        main_module.main()
+
+    main_module.logfilter.install.assert_called_once_with(0, 5.0)
+
+
+def test_shipped_config_sets_the_default_log_rate_limit():
+    path = os.path.join(os.path.dirname(main_module.__file__), "config", "default.yaml")
+    with open(path) as f:
+        shipped = yaml.safe_load(f)
+    assert shipped["log rate limit"] == {"per interval": 10, "interval": 1.0}
 
 
 def test_main_sets_the_flag_order_before_the_fix_client_starts(
@@ -1005,3 +1052,35 @@ def test_main_keeps_running_and_records_a_watchdog_that_failed_to_start(
     assert exc.value.code == 7
     main_module.gui.initialize.assert_called_once()
     assert main_module.fix_watchdog.off_reason == main_module.fix_watchdog.OFF_START_FAILED
+
+
+def test_main_logs_the_three_build_lines_at_startup(
+    monkeypatch, config_files, patched_runtime, caplog, tmp_path
+):
+    # BRF15: the startup log carries the same three lines as the About screen.
+    from pyefis import build_identity
+    from pyefis.instruments import data_status
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    monkeypatch.setattr(build_identity, "pyefis_build", lambda: "baseline-2026-12-03")
+    items = {"GATEWAY_VERSION": "2.3.0", "GATEWAY_BUILD": "baseline-2026-12-03"}
+
+    def get_item(key, wait=True):
+        item = FakeFixItem()
+        item.value = items.get(key)
+        return item
+    main_module.fix.db.get_item = get_item
+    status = tmp_path / "status.json"
+    status.write_text('{"updater": {"version": "0.9.0", "build": "v0.9.0"}}')
+    monkeypatch.setattr(data_status, "DEFAULT_STATUS_PATH", str(status))
+
+    with caplog.at_level("INFO"):
+        with pytest.raises(SystemExit):
+            main_module.main()
+
+    assert [r.getMessage() for r in caplog.records if r.getMessage().startswith("Build: ")] == [
+        f"Build: pyEfis {main_module.__version__}, baseline-2026-12-03",
+        "Build: fix-gateway 2.3.0, baseline-2026-12-03",
+        "Build: pyefis-data 0.9.0, v0.9.0",
+    ]

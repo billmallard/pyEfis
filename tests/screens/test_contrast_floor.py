@@ -259,6 +259,18 @@ PAIRS = {
         ("line_color", "bg_color", GRAPHIC_FLOOR),
         ("line_color", "key_color", GRAPHIC_FLOOR),
     ],
+    # nav_radio (NAVR3): as com_radio, with the VOR/LOC tag (an outlined
+    # tile, its text in the tag colour on the ground) in place of the lamps.
+    "nav_radio": [
+        ("active_color", "bg_color", TEXT_FLOOR),
+        ("standby_color", "#000000", TEXT_FLOOR),
+        ("caution_color", "bg_color", TEXT_FLOOR),
+        ("warning_color", "bg_color", TEXT_FLOOR),
+        ("label_color", "bg_color", TEXT_FLOOR),
+        ("tag_color", "bg_color", TEXT_FLOOR),
+        ("line_color", "bg_color", GRAPHIC_FLOOR),
+        ("line_color", "key_color", GRAPHIC_FLOOR),
+    ],
     "flight_plan": [
         ("active_color", "#000000", TEXT_FLOOR),
         ("future_color", "#000000", TEXT_FLOOR),

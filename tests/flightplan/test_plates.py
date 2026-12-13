@@ -137,6 +137,28 @@ def test_a_directory_of_region_packs_answers_from_each(tmp_path):
     assert index.plates_at("KSBA") and index.plates_at("KDEN")
 
 
+@pytest.mark.parametrize("others", [["2612"], ["2610", "2612"]],
+                         ids=["staged-next", "staged-next-and-old"])
+def test_only_the_current_cycle_supplies_a_chart(tmp_path, others):
+    """BRF2: the updater installs each cycle beside ``current`` and flips
+    ``current`` to the effective one. A staged next cycle or a leftover old
+    one must neither be opened nor win the lookup."""
+    pack = tmp_path / "plates" / "plates-us-west"
+    for cycle in ["2611"] + others:
+        (pack / cycle).mkdir(parents=True)
+        ksba_plates.build(pack / cycle / "plates.sqlite", cycle=cycle)
+    (pack / "current").symlink_to("2611", target_is_directory=True)
+    index = plates.PlateIndex(tmp_path / "plates")
+    assert {pl.cycle for pl in index.plates_at("KSBA")} == {"2611"}
+    assert len(index._cons) == 1
+
+
+def test_a_flat_directory_of_packs_is_read(tmp_path):
+    # A dev box points plates_path at a directory of pack files.
+    _pack(tmp_path, "KDEN", KDEN)
+    assert plates.PlateIndex(tmp_path).plates_at("KDEN")
+
+
 @pytest.mark.parametrize("path", [None, "", "/no/such/plates.sqlite"])
 def test_no_pack_means_no_charts(path):
     index = plates.PlateIndex(path)

@@ -1,0 +1,24 @@
+name: navr3-v27-nav-radio
+description: >
+  AER-7591 (NAVR3): V27 from 3 nm before HENER at 7,000 ft, near Gaviota
+  VORTAC (GVO, 113.80). The driver only engages the autopilot; two nav_radio
+  instruments on the glass, the knob and a sim-side tune then tune and swap
+  X-Plane's NAV1 and NAV2 (the hook, navr3.py, needs about 3 minutes once
+  X-Plane reports).
+
+departure: KSBA
+destination: KSMX
+
+cifp:
+  cycle: "2611"
+  file: cifp/FAACIFP18-2611-V27-GVO-AVOLS
+
+aircraft: {tas_kt: 110}
+
+start: {fix: HENER, before_nm: 3.0, alt_ft: 7000, heading: on_course}
+
+route:
+  - waypoint: GVO
+  - airway: {id: V27, exit: AVOLS}
+
+end: {after_fix: DOYLE, max_s: 900}
