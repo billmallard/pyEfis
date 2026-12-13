@@ -120,6 +120,11 @@ SEGMENT_FIELDS = (
     ("FIRST", "int", 0), ("LAST", "int", 0),
 )
 KIND_TO_WIRE = {kind: n for n, kind in enumerate(model.SEGMENT_KINDS)}
+# A procedure row's coded ident, transition and runway (FPLX7, fix-gateway
+# ``FPLSkPID``/``TRN``/``RWY``). Apart from SEGMENT_FIELDS because a gateway
+# from before FPLX7 has none of them: the bridge then neither writes nor
+# reads them, and a procedure read back off the bus has none.
+SEGMENT_CODE_FIELDS = (("PID", "str", ""), ("TRN", "str", ""), ("RWY", "str", ""))
 
 # Staging blocks (EFB4b, AER-6706; PROV0, AER-6749): a plan an outside source
 # has put on the bus beside the route block, waiting for the pilot to accept
@@ -225,6 +230,15 @@ def staging_key_specs(block=FPLIMP):
                 (block.seq, "int", 0), (block.done, "int", 0))
 
 
+def segment_code_key_specs():
+    """``(key, dtype, blank)`` for the segment table's coded procedure
+    fields (FPLX7), apart from :func:`route_key_specs` because a gateway
+    may not have them."""
+    for n in range(1, MAX_SLOTS + 1):
+        for name, dtype, blank in SEGMENT_CODE_FIELDS:
+            yield _seg_key(n, name), dtype, blank
+
+
 def route_text_key_specs():
     """``(key, dtype, blank)`` for the staged route string (RTE2), which a
     gateway from before it does not have."""
@@ -266,6 +280,9 @@ class RouteSegment:
     exit: str
     first: int  # 1-based slot numbers, as on the bus
     last: int
+    pid: str = ""   # FPLX7; "" from a gateway without the fields
+    trn: str = ""
+    rwy: str = ""
 
 
 @dataclass
@@ -345,6 +362,8 @@ class FixBridge:
                              if self.available and self._probe_staging(b))
         # Whether this gateway has the staged route string (RTE2).
         self.route_text = self.available and self._probe_route_text()
+        # Whether this gateway has the coded procedure fields (FPLX7).
+        self.segment_codes = self.available and self._probe_segment_codes()
         if self.available:
             self._published_count = int(self._get("FPLCOUNT").value)
             self._published_segcnt = int(self._get("FPLSEGCNT").value)
@@ -366,6 +385,15 @@ class FixBridge:
         try:
             for key in keys:
                 self._fix.db.get_item(key)
+            return True
+        except KeyError:
+            return False
+
+    def _probe_segment_codes(self) -> bool:
+        try:
+            for n in (1, MAX_SLOTS):
+                for name, _dtype, _blank in SEGMENT_CODE_FIELDS:
+                    self._fix.db.get_item(_seg_key(n, name))
             return True
         except KeyError:
             return False
@@ -478,6 +506,9 @@ class FixBridge:
             if k > segcnt:
                 for name, _, blank in SEGMENT_FIELDS:
                     self._set(_seg_key(k, name), blank)
+                if self.segment_codes:
+                    for name, _, blank in SEGMENT_CODE_FIELDS:
+                        self._set(_seg_key(k, name), blank)
                 continue
             seg = plan.segments[k - 1]
             last = first + len(seg.legs) - 1
@@ -485,6 +516,10 @@ class FixBridge:
                       "ENT": seg.entry, "EXT": seg.exit, "FIRST": first, "LAST": last}
             for name, _, _ in SEGMENT_FIELDS:
                 self._set(_seg_key(k, name), values[name])
+            if self.segment_codes:
+                codes = {"PID": seg.pid, "TRN": seg.trn, "RWY": seg.rwy}
+                for name, _, _ in SEGMENT_CODE_FIELDS:
+                    self._set(_seg_key(k, name), codes[name])
             first = last + 1
         self._set("FPLSEGCNT", segcnt)
         self._set("FPLCOUNT", count)
@@ -641,11 +676,15 @@ class FixBridge:
         for k in range(1, int(self._get("FPLSEGCNT").value) + 1):
             v = dict(zip(_SEG_NAMES, [item.value for item in self._row(_seg_keys(k))]))
             kind = int(v["KIND"])
+            codes = {}
+            if self.segment_codes:
+                codes = {name.lower(): self._get(_seg_key(k, name)).value or ""
+                         for name, _, _ in SEGMENT_CODE_FIELDS}
             segments.append(RouteSegment(
                 kind=model.SEGMENT_KINDS[kind] if 0 <= kind < len(model.SEGMENT_KINDS)
                 else "waypoint",
                 ident=v["ID"] or "", entry=v["ENT"] or "", exit=v["EXT"] or "",
-                first=int(v["FIRST"]), last=int(v["LAST"])))
+                first=int(v["FIRST"]), last=int(v["LAST"]), **codes))
         return RouteBlock(name=self._get("FPLNAME").value,
                            seq=int(self._get("FPLSEQ").value), waypoints=slots,
                            segments=segments, cycle=self._get("FPLDBCYC").value or "")
@@ -840,7 +879,8 @@ def _segments_from_table(route: RouteBlock, wps):
         try:
             segments.append(model.Segment(
                 kind=row.kind, legs=wps[row.first - 1:row.last], ident=row.ident,
-                cycle=route.cycle if row.kind != "waypoint" else ""))
+                cycle=route.cycle if row.kind != "waypoint" else "",
+                pid=row.pid, trn=row.trn, rwy=row.rwy))
         except model.FlightPlanError:
             return None
         expected_first = row.last + 1
