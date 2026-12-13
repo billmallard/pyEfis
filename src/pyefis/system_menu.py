@@ -59,6 +59,7 @@ needs it stays off; nothing in this module raises into boot.
 
 import functools
 import logging
+import math
 import time
 
 from PyQt6.QtCore import QEvent, QObject, QRectF, Qt, QTimer
@@ -589,6 +590,8 @@ class SystemMenu(QWidget):
 
     @staticmethod
     def _deg(value):
+        if not math.isfinite(value):
+            return "no valid value"
         return "%+.1f\u00b0" % value
 
     def _pitch_refresh(self):
