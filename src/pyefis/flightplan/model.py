@@ -63,7 +63,8 @@ _LEG_DEFAULTS = {"pt": "TF", "crs": None, "dst": 0.0, "alt": "", "spd": 0, "flag
                  "ctr_lat": 0.0, "ctr_lon": 0.0, "turn": ""}
 _WAYPOINT_KNOWN_FIELDS = frozenset(
     {"id", "type", "lat", "lon", "name", "alt_ft", "comment", "role"} | set(_LEG_DEFAULTS))
-_SEGMENT_KNOWN_FIELDS = frozenset({"kind", "ident", "entry", "exit", "cycle", "legs"})
+_SEGMENT_KNOWN_FIELDS = frozenset(
+    {"kind", "ident", "entry", "exit", "cycle", "pid", "trn", "rwy", "legs"})
 _PLAN_KNOWN_FIELDS = frozenset(
     {"schema", "name", "comment", "created", "modified", "source", "segments", "waypoints"})
 
@@ -154,13 +155,23 @@ class Segment:
     ``entry`` and ``exit`` are the first and last legs' idents -- derived,
     so they can never disagree with the legs (the engine rejects a commit
     where they do, ``SEGENT``/``SEGEXT``). ``cycle`` is the AIRAC cycle the
-    legs were expanded from; empty for a waypoint, or when unknown."""
+    legs were expanded from; empty for a waypoint, or when unknown.
+
+    ``pid``, ``trn`` and ``rwy`` are a procedure's coded ident, transition
+    and runway as the navdata codes them (``R30``, ``GVO``, ``RW30``), the
+    bus's ``FPLSkPID``/``TRN``/``RWY`` (FPLX7). ``ident`` is the display
+    name and cannot be turned back into them (``D`` and ``S`` approaches
+    both read ``VORDME``). Empty on a waypoint or airway, and on a
+    procedure the pilot has cut, which is no longer the coded one."""
 
     kind: str
     legs: list[Waypoint]
     ident: str = ""
     cycle: str = ""
     extra: dict = field(default_factory=dict)
+    pid: str = ""
+    trn: str = ""
+    rwy: str = ""
 
     def __post_init__(self):
         if self.kind not in SEGMENT_KINDS:
@@ -195,6 +206,8 @@ class Segment:
         if self.kind != "waypoint":
             d.update({"ident": self.ident, "entry": self.entry, "exit": self.exit,
                       "cycle": self.cycle})
+            if self.pid:
+                d.update({"pid": self.pid, "trn": self.trn, "rwy": self.rwy})
         d["legs"] = [w.to_json() for w in self.legs]
         return d
 
@@ -203,7 +216,8 @@ class Segment:
         extra = {k: v for k, v in d.items() if k not in _SEGMENT_KNOWN_FIELDS}
         return cls(kind=d.get("kind") or "waypoint",
                     legs=[Waypoint.from_json(w) for w in d.get("legs", [])],
-                    ident=d.get("ident") or "", cycle=d.get("cycle") or "", extra=extra)
+                    ident=d.get("ident") or "", cycle=d.get("cycle") or "", extra=extra,
+                    pid=d.get("pid") or "", trn=d.get("trn") or "", rwy=d.get("rwy") or "")
 
 
 def waypoint_segment(wp: Waypoint) -> Segment:
@@ -237,7 +251,8 @@ _norm = vocab.norm
 def _pieces(kind: str, ident: str, cycle: str, legs: list[Waypoint]) -> list[Segment]:
     """*legs* as one segment of *kind*, or -- when too short for that kind --
     as waypoint segments, so cutting an airway never leaves a one-fix
-    "airway" the engine would reject (``SEGLEN``)."""
+    "airway" the engine would reject (``SEGLEN``). A piece never keeps a
+    procedure's coded ident: a cut procedure is not the coded one."""
     if not legs:
         return []
     if kind == "airway" and len(legs) < 2:
