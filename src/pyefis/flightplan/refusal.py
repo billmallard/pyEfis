@@ -114,6 +114,17 @@ _ACTIVE_LEG = {
 }
 _COMMAND.update(_ACTIVE_LEG)
 
+# FPLCMD RAIM refusals (fix-gateway RAIM3): a RAIM prediction asked for a
+# waypoint the gateway cannot place, at a time it cannot read, or of a
+# gateway whose database/flightplan.yaml predates RAIM3. Whole messages.
+_RAIM = {
+    # Not in the plan, and not the waypoint staged with its position.
+    "RAIM N/A NO WPT": "RAIM PREDICTION: WAYPOINT NOT FOUND",
+    "RAIM N/A BAD TIME": "RAIM PREDICTION: TIME NOT UNDERSTOOD",
+    "RAIM N/A DATABASE": "RAIM PREDICTION NOT AVAILABLE: GATEWAY CONFIG OUT OF DATE",
+}
+_COMMAND.update(_RAIM)
+
 #: The accepted-commit notices above: the FPL page toasts one when it lands
 #: after ``FPLLDSEQ`` (G97, AER-6536).
 ACTIVE_LEG_NOTICES = frozenset(_ACTIVE_LEG)
