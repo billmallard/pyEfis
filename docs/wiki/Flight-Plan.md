@@ -366,6 +366,7 @@ Touching it opens the flight plan page.
 | Physical keyboard (`keyboard`) | off | on | |
 | Default page (`default_page`) | `fpl` | | `entry` opens on the entry page. |
 | Hold speed (`hold_speed_kt`) | 90 kt | | A hold coded in minutes is flown as a distance: one minute at this speed. |
+| X-Plane importer (`xplane_import`) | off | on, on one display | With fix-gateway's crossfill both ways (`XFILL` 2), an edit made on X-Plane's flight plan page becomes the route here, built from this display's navdata. If a fix, airway or procedure is not in that navdata, the route stays as it was and the header says which (`XP FIX ABCDE NOT IN 2611`). If the route was changed on the glass at the same time, the glass wins (`XP EDIT LOST`). |
 | List row height (`row_height_mm`) | 14 mm | | Taller rows are easier to touch; shorter ones show more legs. Needs the screen size set right. |
 | Active / future / past leg colour | `#ff00ff` / `#ffffff` / `#808080` | | |
 | HMI group (`hmi_group`) | | | The name screen buttons use to open this page. |

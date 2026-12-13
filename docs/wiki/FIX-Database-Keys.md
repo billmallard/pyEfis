@@ -110,6 +110,8 @@ what pyEFIS touches.
 | `FPLLDSEQ` | | The `FPLSEQ` of the route the engine has loaded; differs from `FPLSEQ` after a refused commit | engine |
 | `FPLHOLDSLOT` / `FPLHOLDENT` / `FPLHOLDCOMMIT` | | Slot of the next hold (0 none) / its entry, `DIRECT`, `TEARDROP`, `PARALLEL` or empty / true once the entry is being flown, false while it is a prediction | engine |
 | `XFSTAT` / `XFMSG` | | The X-Plane crossfill's state (0 no link, 1 in step, 2 syncing, 3 partial, 4 differ) / its message, shown in the flight plan page header. Written only where crossfill is set up | fix-gateway `xplane` |
+| `XF1ID`... / `XFSEQ` | | X-Plane's plan for the importer (FPLX6): each en-route entry's ident, type, airway and position, the procedures by coded ident, `XFBASE` (the `FPLSEQ` X-Plane's edit was made against), `XFSEQ` last. Read by the display with `xplane_import` on | fix-gateway `xplane` |
+| `XFACK` / `XFAMSG` | | The importer's answer: `XFSEQ` once committed, `-XFSEQ` when refused / why it refused, written first | pyEfis (the importer) |
 | `CDISCALE` | nm | Full-scale deflection | engine |
 | `FPLCRS` / `FPLXTK` / `FPLCDI` / `FPLTF` | deg / nm / -1 to 1 / | Desired track / cross-track / deviation / TO-FROM | engine |
 | `FPLFRLAT` / `FPLFRLON` | deg | Where a Direct-To started | engine |
