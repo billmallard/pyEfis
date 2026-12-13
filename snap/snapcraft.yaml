@@ -24,7 +24,6 @@ description: |
   * Listbox widget
   * Control pyEFIS with a single rotary encoder and button
   * Moved to core24 and python 3.12
-  * snap now includes the FAA CIFP data for Virtual VFR
   * yaml includes, easily include contents of one yaml file in another
   * Automatically sets screen resolution to match your screen, or you can still set it manually in the config file.
   * Technology Preview - run Android inside pyEFIS for access to your favorite aviation apps
