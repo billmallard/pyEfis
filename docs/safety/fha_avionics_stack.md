@@ -446,9 +446,9 @@ repository's `dev` branch with tests; this document does not say which release c
 Evidence added between editions, each note dated. A note changes no row, severity or open item
 unless it says so.
 
-### 2026-12-13: the altitude the terrain displays read (AER-7995)
+### 2026-12-13: the altitude the terrain displays read
 
-A weekly study (AER-7445, against AC 20-185A Appendix C.1) asked whether the terrain caution
+A weekly study, against AC 20-185A Appendix C.1, asked whether the terrain caution
 colouring is driven by baro altitude, which reads high in cold air and so shows terrain lower than
 it is. On pyEfis `dev` it is not: the SVS camera (AI-SVS-002, SVSALT1, pyEfis `a64a3f0c`) and the
 map's caution bands (MAPALT1) read `TALT`, and tests hold both against a baro change. No new row.
