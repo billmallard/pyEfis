@@ -35,6 +35,7 @@ from . import geo
 from . import model
 from . import proc_load
 from . import vocab
+from . import xp_import
 
 log = logging.getLogger(__name__)
 
@@ -171,6 +172,20 @@ class RouteTextBlock:
 
 
 FPLRTE = RouteTextBlock(text="FPLRTE", seq="FPLRTESEQ", done="FPLRTEDONE")
+# X-Plane's plan for the importer (fix-gateway FPLX6, doc/flightplan_keys.md
+# "X-Plane's plan, for the importer"): the xplane plugin writes each en-route
+# entry XF<n>ID/TYPE/VIA/LAT/LON, the header's procedure names, XFCYC,
+# XFCOUNT and XFBASE, then XFSEQ last. The importer answers XFACK = XFSEQ
+# once it has committed the plan, or XFAMSG then XFACK = -XFSEQ. A plan is
+# waiting while XFSEQ > 0 and |XFACK| differs from it. Only the display
+# configured as the importer reads it; a gateway from before FPLX6 has none.
+XF_HEADER = (("DEPRWY", "XFDEPRWY"), ("SID", "XFSID"), ("SIDTRANS", "XFSIDTR"),
+             ("DESRWY", "XFDESRWY"), ("STAR", "XFSTAR"), ("STARTRANS", "XFSTARTR"),
+             ("APP", "XFAPP"), ("APPTRANS", "XFAPPTR"))
+XF_FIELDS = (("ID", "str", ""), ("TYPE", "int", 0), ("VIA", "str", ""),
+             ("LAT", "float", 0.0), ("LON", "float", 0.0))
+XFSEQ = "XFSEQ"
+
 # The keys whose write can start, replace or withdraw a staged plan or route.
 STAGING_WATCH_KEYS = frozenset([k for b in STAGING_BLOCKS for k in (b.seq, b.done)]
                                + [FPLRTE.seq, FPLRTE.done])
@@ -243,6 +258,18 @@ def route_text_key_specs():
     """``(key, dtype, blank)`` for the staged route string (RTE2), which a
     gateway from before it does not have."""
     yield from ((FPLRTE.text, "str", ""), (FPLRTE.seq, "int", 0), (FPLRTE.done, "int", 0))
+
+
+def xfpl_key_specs():
+    """``(key, dtype, blank)`` for the XFPL block, XFACK and XFAMSG (FPLX6),
+    which a gateway from before it does not have."""
+    for n in range(1, MAX_SLOTS + 1):
+        for name, dtype, blank in XF_FIELDS:
+            yield f"XF{n}{name}", dtype, blank
+    for _name, key in XF_HEADER:
+        yield key, "str", ""
+    yield from (("XFCYC", "str", ""), ("XFCOUNT", "int", 0), ("XFBASE", "int", 0),
+                (XFSEQ, "int", 0), ("XFACK", "int", 0), ("XFAMSG", "str", ""))
 
 
 def _probe_keys():
@@ -364,6 +391,8 @@ class FixBridge:
         self.route_text = self.available and self._probe_route_text()
         # Whether this gateway has the coded procedure fields (FPLX7).
         self.segment_codes = self.available and self._probe_segment_codes()
+        # Whether this gateway has X-Plane's plan for the importer (FPLX6).
+        self.xfpl = self.available and self._probe_xfpl()
         if self.available:
             self._published_count = int(self._get("FPLCOUNT").value)
             self._published_segcnt = int(self._get("FPLSEGCNT").value)
@@ -394,6 +423,15 @@ class FixBridge:
             for n in (1, MAX_SLOTS):
                 for name, _dtype, _blank in SEGMENT_CODE_FIELDS:
                     self._fix.db.get_item(_seg_key(n, name))
+            return True
+        except KeyError:
+            return False
+
+    def _probe_xfpl(self) -> bool:
+        try:
+            for key in ("XF1ID", f"XF{MAX_SLOTS}LON", XFSEQ, "XFACK", "XFAMSG", "XFBASE",
+                        "XFCOUNT", "XFCYC") + tuple(k for _n, k in XF_HEADER):
+                self._fix.db.get_item(key)
             return True
         except KeyError:
             return False
@@ -617,6 +655,8 @@ class FixBridge:
         if self.route_text:
             for key in (FPLRTE.seq, FPLRTE.done):
                 self._watch(key, self._get(key))
+        if self.xfpl:
+            self._watch(XFSEQ, self._get(XFSEQ))
         for n in range(1, MAX_SLOTS + 1):
             key = _slot_key(n, TURN_FIELD)
             try:
@@ -787,6 +827,41 @@ class FixBridge:
         (FPLRTEDONE = seq), after any commit, as :meth:`answer_staged`."""
         if self.route_text:
             self._set(FPLRTE.done, int(seq))  # writes: FPLRTEDONE
+
+    def read_xfpl(self) -> xp_import.XfplBlock | None:
+        """X-Plane's plan waiting on the XFPL block (FPLX6), or None: none
+        since start, answered already, or a gateway without the block."""
+        if not self.xfpl:
+            return None
+        try:
+            seq = int(self._get(XFSEQ).value)
+            ack = abs(int(self._get("XFACK").value or 0))
+            count = max(0, min(int(self._get("XFCOUNT").value or 0), MAX_SLOTS))
+        except (TypeError, ValueError):
+            return None
+        if seq <= 0 or ack == seq:
+            return None
+        entries = []
+        for n in range(1, count + 1):
+            ident, typ, via, lat, lon = (self._get(f"XF{n}{name}").value
+                                         for name, _, _ in XF_FIELDS)
+            entries.append(xp_import.XfplEntry(
+                id=str(ident or "").strip().upper(), type=int(typ or 0),
+                via=str(via or "").strip().upper(), lat=float(lat), lon=float(lon)))
+        header = tuple((name, str(self._get(key).value or "").strip().upper())
+                       for name, key in XF_HEADER if str(self._get(key).value or "").strip())
+        return xp_import.XfplBlock(seq=seq, base=int(self._get("XFBASE").value or 0),
+                                  cycle=str(self._get("XFCYC").value or ""),
+                                  entries=tuple(entries), header=header)
+
+    def answer_xfpl(self, seq: int, refusal: str = "") -> None:
+        """The importer's answer to X-Plane's plan *seq*: committed (no
+        *refusal*; the plan is published first, through :meth:`publish`), or
+        refused with *refusal* on XFAMSG, written before XFACK."""
+        if not self.xfpl:
+            return
+        self._set("XFAMSG", str(refusal)[:xp_import.MSG_MAX_LEN])
+        self._set("XFACK", -int(seq) if refusal else int(seq))
 
     def read_direct_to(self) -> DirectTo | None:
         """The staged direct-to point (``DTO*``, Appendix A) -- consumed by

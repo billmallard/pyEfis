@@ -1987,6 +1987,11 @@ _register(InstrumentSpec(
              help="speed a hold coded in minutes is turned into a distance at "
                   "when the PROC page loads it (one minute at 90 kt = 1.5 nm); "
                   "the bus carries no leg time"),
+        Prop("xplane_import", "boolean", default=False, label="X-Plane importer",
+             help="take an edit made in X-Plane's flight plan into the route "
+                  "(fix-gateway crossfill with XFILL 2, FPLX6): rebuilt from "
+                  "this page's navdata and committed, or refused by name. "
+                  "Turn it on for one display only"),
         Prop("columns", "string", default="DTK,DIS,CUM", label="Columns",
              help="comma-separated FPL page data columns, in order; choices "
                   "DTK, DIS, CUM, ETE, ETA"),
