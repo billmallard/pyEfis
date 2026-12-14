@@ -2299,12 +2299,21 @@ class MovingMap(LiveBindingMixin, QWidget):
                 panel.top() + pad + r * (btn_h + pad), col_w, btn_h)))
         return out
 
+    def layer_key_rect(self):
+        """The LAYERS key's rect while the map draws it, else None: off
+        with ``layer_panel``, hidden while a pointer banner holds the bottom
+        of the map. The ND option list stacks on it (NDLYR1)."""
+        g = self.layer_panel_geometry()
+        if g is None or self._pointer is not None:
+            return None
+        return g["key"]
+
     def _paint_layer_panel(self, p):
         """The LAYERS key (hidden while a pointer banner holds the bottom of
         the map) and, while open, the panel of one-tap toggles."""
-        g = self.layer_panel_geometry()
-        if g is None or self._pointer is not None:
+        if self.layer_key_rect() is None:
             return
+        g = self.layer_panel_geometry()
         fs, _btn_h, pad = self._ui_metrics()
         f = QFont(self.font_family)
         f.setPixelSize(fs)

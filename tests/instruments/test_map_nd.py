@@ -672,6 +672,81 @@ def test_bottom_left_lists_enabled_options(qtbot):
                for _, c in line)
 
 
+#: (layer id, option) in list order; the first n are on in a run.
+_OPTIONS = (("airports", "ARPT"), ("fixes", "WPT"), ("navaids", "STA"),
+            ("nexrad", "WXR"))
+
+
+def _paint_bottom_left(qtbot, monkeypatch, w, h, n, **opts):
+    """Paint the ND with the first *n* options on and return ``(map,
+    backing rect, y of the first line)`` for the option list, as painted."""
+    events = []
+    real_backing, real_lines = nd._backing, nd._draw_lines
+    monkeypatch.setattr(nd, "_backing", lambda p, rects, fs: (
+        events.append(("backing", list(rects))), real_backing(p, rects, fs)))
+    monkeypatch.setattr(nd, "_draw_lines", lambda p, lines, x, y, lh, **kw: (
+        events.append(("lines", _texts(lines), y)),
+        real_lines(p, lines, x, y, lh, **kw))[1])
+    m = moving_map.MovingMap(None)
+    qtbot.addWidget(m)
+    m.resize(w, h)
+    m.nd_mode = "expanded"
+    for k, v in opts.items():
+        setattr(m, k, v)
+    for i, (lid, _label) in enumerate(_OPTIONS):
+        setattr(m, "layer_" + lid, i < n)
+    for lid in ("terrain", "roads", "rivers", "range_rings"):
+        setattr(m, "layer_" + lid, False)
+    m._build_layers()
+    m._lat, m._lon = 34.38, -120.0
+    img = QImage(w, h, QImage.Format.Format_ARGB32)
+    m.render(img)
+    want = [[label] for _lid, label in _OPTIONS[:n]]
+    i, = [i for i, e in enumerate(events)
+          if e[0] == "lines" and e[1] == want]
+    assert events[i - 1][0] == "backing"
+    rect, = events[i - 1][1]
+    return m, rect, events[i][2]
+
+
+@pytest.mark.parametrize("w,h", [(800, 272), (W, H), (600, 1024)])
+@pytest.mark.parametrize("n", [1, 2, 3, 4])
+def test_option_list_stacks_on_the_layers_key(fix, qtbot, monkeypatch, w, h, n):
+    """NDLYR1 (billmallard/pyEfis#865): with the LAYERS key drawn, the
+    option list and its backing sit above the key with the map's gap, on a
+    short and a tall map, however many options are on."""
+    m, rect, y = _paint_bottom_left(qtbot, monkeypatch, w, h, n,
+                                    layer_panel=True)
+    key = m.layer_key_rect()
+    assert key is not None
+    assert not rect.intersects(key)
+    gap = m._ui_metrics()[2]
+    assert rect.bottom() == pytest.approx(key.top() - gap)
+    assert rect.top() < y                       # the lines are on the panel
+    assert rect.top() > 0
+
+
+@pytest.mark.parametrize("w,h", [(800, 272), (W, H), (600, 1024)])
+@pytest.mark.parametrize("n", [1, 4])
+@pytest.mark.parametrize("why", ["off", "banner"])
+def test_option_list_unmoved_without_the_key(fix, qtbot, monkeypatch, w,
+                                             h, n, why):
+    """No key drawn (``layer_panel`` off, or hidden under a pointer banner):
+    the list sits where it did before NDLYR1, at ``h - 6`` up."""
+    opts = {"layer_panel": why == "banner"}
+    if why == "banner":
+        opts["_pointer"] = {"lat": 34.38, "lon": -120.0, "objects": [],
+                            "target": None, "choosing": False,
+                            "elev_ft": None}
+    m, rect, y = _paint_bottom_left(qtbot, monkeypatch, w, h, n, **opts)
+    assert m.layer_key_rect() is None
+    g = nd.expanded_geometry(w, h, m.font_family)
+    lh, pad = g["fs"] * 1.3, nd.panel_pad(g["fs"])
+    assert y == h - 6.0 - lh * n
+    assert (rect.left(), rect.top(), rect.height()) == (
+        6.0 - pad, h - 6.0 - lh * n - pad, lh * n + 2 * pad)
+
+
 # --- frame clock and paint -------------------------------------------------
 
 def test_frame_clock_repaints_on_nd_data_only_while_on(fix, qtbot):
