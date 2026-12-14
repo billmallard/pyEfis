@@ -1,6 +1,6 @@
 # Text & Interactive
 
-Text readouts, buttons, lists, checklists, annunciator lamps and a COM radio. Each option table below is
+Text readouts, buttons, lists, checklists, annunciator lamps and COM and NAV radios. Each option table below is
 generated from pyEFIS's instrument registry, the same records the
 configurator's Properties panel shows; see
 [Widget Reference](Widget-Reference#how-to-read-these-pages). The flight plan
@@ -15,6 +15,7 @@ page is on [Navigation](Widgets-Navigation#flight_plan).
 | `checklist` | A scrolling challenge-and-response checklist. | knob and buttons |
 | `annunciator` | A block of lamps, each following one FIX key. | no |
 | `com_radio` | One COM radio: active and standby frequencies, lamps and a flip-flop key. | touch and knob |
+| `nav_radio` | One NAV radio: active and standby frequencies, the station ident, a VOR or LOC tag and a flip-flop key. | touch and knob |
 
 For a number that turns yellow or red at its own limits, use
 [`numeric_display`](Widgets-Engine-Gauges#numeric_display) instead of
@@ -590,6 +591,8 @@ when the radio reports the swap.
 - The inner knob steps one channel, wrapping inside the MHz (122.975 up is
   122.000). With 8.33 kHz spacing it steps through the ICAO channel names
   (118.000, 118.005, 118.010, 118.015, 118.025 and so on).
+- A reported standby frequency outside the band (0, for example) is taken as
+  the nearer band edge before the step.
 - The push is the flip-flop. The knob stays on standby.
 - The standby frequency keeps the knob until you touch elsewhere, another
   value takes the knob or the screen changes. There is no timeout.
@@ -628,9 +631,76 @@ The keys are fix-gateway's COM contract (`database/com_radio.yaml`); see
 
 ---
 
+## `nav_radio`
+
+<!-- generated:nav_radio -->
+
+**NAV Radio** · palette category `navigation`
+
+FIX keys it reads by default: `NAV1FREQ`, `NAV1STDFREQ`, `NAV1ID`, `NAV1TYPE`, `NAV1STDFREQSET`, `NAVCMD1`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `radio_id` | Radio | `1` | 1 to 2, step 1 | which NAV radio: 1 reads NAV1FREQ, NAV1STDFREQ, NAV1ID and NAV1TYPE, and tunes through NAV1STDFREQSET and NAVCMD1 |
+| `touch_edit` | Touch to tune | on | on / off | touch the standby frequency to give it the knob: outer ring 1 MHz, inner one 50 kHz channel, push to flip-flop |
+| `active_color` | Active colour | `#ffffff` | colour | the active frequency |
+| `standby_color` | Standby colour | `#00ffff` | colour | the standby frequency |
+| `tag_color` | Tag colour | `#00ff00` | colour | the VOR or LOC tag of the tuned station, as the HSI's VOR/LOC source colour |
+| `label_color` | Label colour | `#aaaaaa` | colour | the NAV and STBY labels, the station ident, and a tag with no fresh report |
+| `caution_color` | Caution colour | `#ffaa00` | colour | a frequency, ident or tag the radio reports as bad |
+| `warning_color` | Fail colour | `#ff0000` | colour | the XXX that replaces a frequency with no fresh report |
+| `key_color` | Key colour | `#101418` | colour | the flip-flop key face |
+| `line_color` | Line colour | `#ffffff` | colour | the flip-flop key and the standby box borders |
+| `bg_color` | Background | `#000000` | colour | ground behind the radio |
+| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+
+<!-- /generated -->
+
+One NAV radio, drawn like [`com_radio`](#com_radio): the active frequency on
+top (`NAV1`), the station ident under it, the standby frequency under that in
+a box (`STBY`), and a flip-flop key on the right. In place of the COM lamps,
+a tag beside the `NAV1` label shows `VOR` or `LOC` (from `NAV1TYPE`: 1 VOR,
+2 LOC, 3 LOC back course). There are no lamps, volume or squelch.
+`radio_id: 2` reads `NAV2FREQ` and the rest.
+
+It reads `NAVdFREQ`, `NAVdSTDFREQ`, `NAVdID` and `NAVdTYPE`, and writes only
+two requests: `NAVdSTDFREQSET` (whole kHz) from the knob, and `NAVCMDd`
+(`"<seq> SWAP"`) from the flip-flop key and the knob's push. As on the COM
+radio, the frequencies swap on the glass only when the radio reports it.
+
+**Tuning.** Touch the standby frequency (or run the `focus` action on
+`NAVdSTDFREQ`; the stock `buttons/nav1-standby-focus.yaml` and
+`nav2-standby-focus.yaml` do) and the knob tunes it live, by the COM radio's
+rules on the NAV band:
+
+- The outer ring steps 1 MHz, wrapping from 117 to 108 and back.
+- The inner knob steps one 50 kHz channel, wrapping inside the MHz (108.95 up
+  is 108.00). The spacing is fixed; there is no `channel_spacing` option.
+- A reported standby frequency outside the band (0, for example) is taken as
+  the nearer band edge before the step. With no usable report the knob sends
+  nothing.
+- The push is the flip-flop.
+
+**When data is missing.** A failed, old or missing frequency shows a red
+`XXX.XX`; a bad one stays, in amber. The ident is blank when failed, old or
+missing, and amber when bad. It is also blank while no station is received,
+and with a receiver that does not decode the ident. The tag shows only from a
+current `NAVdTYPE` of 1 to 3, amber when bad. A 0 shows no tag, and a failed,
+old or missing `NAVdTYPE` shows a grey dashed outline, never the last tag.
+With no `NAVCMDd` in the gateway the flip-flop key is grey and does nothing.
+
+```yaml
+- type: nav_radio
+  options:
+    radio_id: 1
+    encoder_order: 400040
+```
+
+---
+
 ## The knob
 
-`button`, `listbox`, `checklist` and `com_radio` can be reached with the knob; give each an
+`button`, `listbox`, `checklist`, `com_radio` and `nav_radio` can be reached with the knob; give each an
 `encoder_order` to set the order the orange highlight visits them. The stock
 configurations number them in blocks by include (for example `100011`).
 
@@ -639,7 +709,8 @@ configurations number them in blocks by include (for example `100011`).
   selects it. It keeps the knob while you use its sort and list rows, and lets
   go when you select a data row.
 - A **checklist** keeps the knob until the knob's timeout.
-- A **`com_radio`** takes the knob on its standby frequency when pushed, and
-  keeps it with no timeout (see [`com_radio`](#com_radio)).
+- A **`com_radio`** or **`nav_radio`** takes the knob on its standby
+  frequency when pushed, and keeps it with no timeout (see
+  [`com_radio`](#com_radio)).
 
 How the knob is wired is on [Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#the-knob).

@@ -219,6 +219,9 @@ Each key's range and limits are its aux values (`Min`, `Max`, `lowWarn`,
 | `COM*{radio_id}` | Radio frequencies, names and status for the MGL radio screens and `com_radio` (`COMACTFREQ1`) | the radio |
 | `COMSTDFREQSET{radio_id}` | The standby frequency asked for, whole kHz; the radio tunes and reports it back in `COMSTDFREQ{radio_id}` | `com_radio`, the stock COM standby display's knob |
 | `COMCMD{radio_id}` | A request to the radio, `"<seq> SWAP"` | `com_radio`'s flip-flop key and push, the stock COM standby display's push |
+| `NAV{radio_id}FREQ`, `NAV{radio_id}STDFREQ`, `NAV{radio_id}ID`, `NAV{radio_id}TYPE` | A NAV radio's active and standby frequency (MHz), the station ident it decoded, and the station type (0 none, 1 VOR, 2 LOC, 3 LOC back course), read by `nav_radio` | the radio |
+| `NAV{radio_id}STDFREQSET` | The NAV standby frequency asked for, whole kHz | `nav_radio`'s knob |
+| `NAVCMD{radio_id}` | A request to the NAV radio, `"<seq> SWAP"` | `nav_radio`'s flip-flop key and push |
 | `PYEFIS_VERSION` | pyEFIS's version | pyEFIS |
 | `GATEWAY_VERSION`, `ACID`, `TIMEZ`, `TIMEL` | Gateway version, aircraft ID, UTC and local time, shown on the stock screens. `GATEWAY_VERSION` also goes into the About screen and the startup log | |
 | `GATEWAY_BUILD` | The gateway's build, for the About screen and the startup log | the gateway |
