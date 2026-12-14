@@ -92,11 +92,11 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `flight_plan_max_nm` | Flight plan: symbol range (NM) | `160` | 0 to 320, step 5 | waypoint symbols hidden above this range; the legs always draw |
 | `flight_plan_ident_max_nm` | Flight plan: ident range (NM) | `80` | 0 to 320, step 5 | waypoint idents shown at/below this range; symbols alone above it |
 | `layer_traffic` | Layer: traffic | on | on / off | ADS-B traffic from the FIX TFC block: relative altitude (needs PALT), trend arrow, alerted targets flash yellow, degraded targets drawn open, stale ones grey; TFC FAIL when a working receiver stops (no database). Off: the chip shows TFC OFF and alerted targets still draw. The TRAFFIC button (buttons/map-traffic.yaml) and the layer panel toggle it through layer_keys (MAPTRAFFIC); declutter never hides it |
-| `layer_nexrad` | Layer: radar | off | on / off | FIS-B NEXRAD radar from the gateway's @xnexrad request (needs a stratux plugin with fisb: true): green, yellow, red, magenta from 20 dBZ, a legend with the oldest block's time; whether the map starts with it on |
+| `layer_nexrad` | Layer: radar | off | on / off | NEXRAD radar from the gateway's @xnexrad request (needs a weather source on the gateway: FIS-B from a stratux plugin with fisb: true, or the internet from its wx_online plugin): green, yellow, red, magenta from 20 dBZ, a legend with the oldest block's time; whether the map starts with it on |
 | `nexrad_key` | Radar control key | empty | FIX key | optional FIX key that carries the radar's on/off at runtime, normally MAPRADAR: the RADAR button (buttons/map-radar.yaml) toggles it, the map follows a write, and the RADAR key on the map publishes there. Empty = the radar stays local to this map |
 | `nexrad_control` | Radar toggle on the map | off | on / off | a RADAR key at the bottom right: tap the legend to turn the radar off, RADAR OFF to turn it on (pilot declutter) |
 | `nexrad_refresh_s` | Radar refresh (s) | `15` |  | how often the map asks the gateway for the radar; with no answer for three periods the radar is taken off and the legend says NOT UPDATED |
-| `layer_flight_category` | Layer: flight category | off | on / off | METAR flight category from the gateway's @xstations request (needs a stratux plugin with fisb: true): a dot on each airport drawn, VFR green, MVFR blue, IFR red, LIFR magenta, with a legend; no current METAR, no dot |
+| `layer_flight_category` | Layer: flight category | off | on / off | METAR flight category from the gateway's @xstations request (needs a weather source on the gateway: FIS-B from a stratux plugin with fisb: true, or the internet from its wx_online plugin): a dot on each airport drawn, VFR green, MVFR blue, IFR red, LIFR magenta, with a legend; no current METAR, no dot |
 | `flight_category_key` | Flight category control key | empty | FIX key | optional FIX key that carries the flight category dots' on/off at runtime, normally MAPMETAR: the METAR button (buttons/map-metar.yaml) toggles it and the map follows a write. Empty = fixed |
 | `flight_category_refresh_s` | Flight category refresh (s) | `30` |  | how often the map asks the gateway for the categories; with no answer for three periods the dots are taken off and the legend says NOT UPDATED |
 | `terrain_mode` | Terrain mode | `relief` | `relief`, `caution` | relief = sectional-style hypsometric; caution = the same relief with the SVS hazard bands over it: amber and red by clearance below ownship, magenta above. Needs TALT (GPS MSL height); without it, relief and TERR UNAVAIL |
@@ -208,8 +208,9 @@ writes no FIX key.
 **Header.** `NRST`, `DEST` and `ENTER` choose the station; the selected one is
 drawn in cyan. `NRST` is the nearest airport to `LAT`/`LONG` (it needs
 `nasr_db_path` and a position that is not old or failed). `DEST` is the last
-airport in the active flight plan (a plan whose only airport is its departure
-has none). `ENTER` opens a keypad: `A` to `Z`, `0` to `9`, `BKSP`, `CLR`,
+airport in the active flight plan; in a plan whose only airport is its
+departure, that is the departure. With no airport in the plan, `DEST` shows
+`NO DESTINATION AIRPORT IN THE PLAN`. `ENTER` opens a keypad: `A` to `Z`, `0` to `9`, `BKSP`, `CLR`,
 `CANCEL` and `ENT`, up to five characters. Beside them is the station and, on
 the right, `as of` the gateway's time for its answer (DDHHMMZ).
 
@@ -223,7 +224,8 @@ text exactly as sent, wrapped to the width. `current` and `future` products
 are white; `old` ones, and any state the page does not know, are grey. For a
 station the page asks for both forms of its name (`KCVG` and `CVG`), because
 FIS-B files METARs, TAFs and NOTAMs under the first and PIREPs and winds aloft
-under the second. An empty section reads `No ... received for` the station.
+under the second. A three-character FAA ident gets its K form too, digits
+included (`06C` gives `K06C`). An empty section reads `No ... received for` the station.
 
 TFRs, AIRMETs, SIGMETs and CWAs carry no station in FIS-B. The gateway sends
 every one it holds with each answer, whatever the station, and the page lists

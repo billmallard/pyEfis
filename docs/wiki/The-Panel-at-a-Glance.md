@@ -97,13 +97,14 @@ the screen you are on:
 | **About** | Opens the [About](Data-Status-Updates-and-Notices#the-about-screen) screen. **Back** brings you back to the screen you were on. |
 | **Screens** | Lists every loaded screen except Data Status and About, which have their own entries; the one you are on is outlined. Touch one to go there. Above 6 screens the list is two columns. **Back** returns to the menu. |
 | **Setup** | Installation values, set rarely. Today it holds one: **Pitch Offset**, below. **Back** returns to the menu. |
+| **Disarm Freeze Monitor** / **Arm Freeze Monitor** | Turns the [freeze monitor](Customizing-Beyond-the-Configurator#the-freeze-monitor) off, or back on, and closes the menu. **Disarm** shows while the monitor is armed or waiting to arm. **Arm** shows after you disarmed it, after its crash-loop guard turned it off, or after its helper process stopped. With the monitor turned off in the configuration, or not running under systemd, neither shows. |
 | **Close** | Closes the menu. |
 
 A touch anywhere outside the menu closes it too, and it closes by itself after
 10 seconds untouched. Opening it ends any edit in progress. It works in flight
 and on the ground. Every entry only shows information or changes the screen,
-except the pitch offset, and the Data Status **Update** button keeps its own
-rules.
+except the pitch offset and the freeze monitor entry, and the Data Status
+**Update** button keeps its own rules.
 
 ### Pitch offset
 
@@ -111,14 +112,17 @@ rules.
 gateway adds the offset to the sensor's pitch before the PFD shows it. The page
 shows what the gateway holds now, zero included, and the limit of +/-10 deg.
 
-1. Touch **-0.1°** or **+0.1°** to step a new value. Nothing is sent yet.
-2. Touch **Confirm** to send it. The page then asks the gateway for the value
-   and shows what it now holds, so a value the gateway clamped or refused is
-   visible. If the gateway does not answer within 2 seconds, the page says the
-   offset is not confirmed.
+1. Touch **-0.1°** or **+0.1°** to step a new value. The page shows
+   `New: +0.3°` and `Not set until Confirm`. Nothing is sent yet.
+2. Touch **Confirm** to send it. The page shows
+   `Sent; waiting for the gateway...`, then asks the gateway for the value and
+   shows `Gateway now holds +0.3°`, so a value the gateway clamped or refused
+   is visible. If the gateway does not answer within 2 seconds, the page says
+   `No reply from the gateway: the offset is not confirmed`.
 
 Closing the menu, a touch outside it, the 10-second timeout and **Back** all
-drop a value you have not confirmed. Confirm is not offered past +/-10 deg.
+drop a value you have not confirmed. **Back** returns to Setup. Confirm is
+not offered past +/-10 deg, or when the value is what the gateway holds now.
 If the gateway has no valid `PITCHSET`, Setup shows **Pitch Offset unavailable**
 and nothing can be sent. The value survives a restart of pyEfis and the gateway.
 
@@ -172,10 +176,12 @@ That means the knob now changes it.
 | **Selected altitude** | 100 ft | 1000 ft | Current altitude, rounded to 100 ft |
 | **Altimeter setting** | 0.01 inHg / 1 hPa | 0.10 inHg / 10 hPa | Standard; push again to undo |
 | COM **standby frequency** | One channel (25 or 8.33 kHz) | 1 MHz | Asks the radio to swap active and standby |
+| NAV **standby frequency** | One 50 kHz channel | 1 MHz | Asks the radio to swap active and standby |
 
 The details are on [The HSI](The-HSI#setting-heading-and-course),
-[Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed)
-and [`com_radio`](Widgets-Text-and-Interactive#com_radio).
+[Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed),
+[`com_radio`](Widgets-Text-and-Interactive#com_radio) and
+[`nav_radio`](Widgets-Text-and-Interactive#nav_radio).
 
 While nothing is selected, the same icon shows **dimmed** on every value you can
 select, so you can see where the knob can go. A panel turns this off with
@@ -228,9 +234,10 @@ Every value carries fix-gateway's quality flags, and each instrument shows them.
 | An amber **SVS HGT** | The GPS altitude put the synthetic-vision view more than 30 ft under the terrain or runway drawn there; the view is lifted above it. See [Attitude and Synthetic Vision](Attitude-and-Synthetic-Vision#when-data-is-missing). |
 | A red value on a gauge | That item is annunciating. See [Engine Monitoring](Engine-Monitoring). |
 | An amber **LINK MON OFF** box at the top centre of every screen | The FIX link watchdog is not running, so pyEFIS would not flag the values if fix-gateway stopped answering. It stays until pyEFIS restarts with the watchdog running, and touches pass through it. See the [link watchdog](Customizing-Beyond-the-Configurator#the-data). |
+| An amber **FREEZE MONITOR OFF** box under the **LINK MON OFF** position | The [freeze monitor](Customizing-Beyond-the-Configurator#the-freeze-monitor) is off, so a frozen screen would not be restarted. It also shows while the monitor waits to arm again after a freeze restart or a re-arm from the system menu. Touches pass through it. |
 | A white **CAS NOT SHOWN** box at the bottom centre of every screen | fix-gateway is publishing crew alerts but no screen carries a CAS window or marker, so no alert can show. Touches pass through it. See [System & Containers](Widgets-System#cas_window). |
 
-Apart from **LINK MON OFF** and **CAS NOT SHOWN**, these come from the data, not from the display:
+Apart from **LINK MON OFF**, **FREEZE MONITOR OFF** and **CAS NOT SHOWN**, these come from the data, not from the display:
 check the sensor or its fix-gateway plugin. If every value fails at once, pyEFIS has heard nothing from
 fix-gateway for 2 s (the default); see the
 [link watchdog](Customizing-Beyond-the-Configurator#the-data).

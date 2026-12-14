@@ -73,6 +73,9 @@ column: **Map**, **Flight Plan**, **Engine** and **Radio**.
   tab. Each tab has its own grid.
 - The tab bar can sit on any edge (`tab_position`: top, bottom, left, right).
 - A Tab Section cannot hold another Tab Section.
+- Put at most one synthetic vision in a Tab Section. A synthetic vision keeps
+  about 80-110 MB of GPU memory once its tab has been shown; see
+  [System & Containers](Widgets-System#tab_section).
 
 ### Several screens
 

@@ -15,19 +15,38 @@ start it copies the shipped configuration there:
 - A file you have edited is kept, and the new shipped version is written beside
   it as `<file>.dist`, for you to compare.
 - `databindings/stock.yaml` is the exception: it is always replaced, so new
-  stock bindings always arrive. Your own bindings and overrides go in
-  `databindings/default.yaml`, which loads after it. See
+  stock bindings always arrive. An edited copy is kept as `stock.yaml.bak`.
+  Your own bindings and overrides go in `databindings/default.yaml`, which
+  loads after it. An edited `databindings/default.yaml` is rewritten once, to
+  drop the copies of stock bindings it still holds; the old file is kept as
+  `default.yaml.bak`. See
   [Stock bindings and your own](Widgets-Text-and-Interactive#stock-bindings-and-your-own-two-files).
 
 Run with `--config-file <path>` to use another file instead; nothing is copied
 then, and `preferences.yaml` must sit beside it.
+
+**Log rate limit.** One log line repeated from the same place (same logger,
+level, file and line) more than `per interval` times in `interval` seconds is
+dropped. After the interval ends, the next log line brings one summary
+with it, `suppressed <n> repeats (over <per interval> in <interval> s) of:
+<message>`.
+The settings sit in the top `default.yaml`:
+
+```yaml
+log rate limit:
+  per interval: 10
+  interval: 1.0
+```
+
+These are also the values used when the block is missing. `per interval: 0`
+turns the limit off.
 
 | Path | What it holds |
 |---|---|
 | `default.yaml` | The top of the configuration. Each section is a pointer into the `includes:` map of the preferences. |
 | `preferences.yaml` | The shipped preferences: styles, gauge slots, feature flags, includes. |
 | `preferences.yaml.custom` | Your changes to the preferences. |
-| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor` and `defaultScreen`. |
+| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [freeze monitor](#the-freeze-monitor) (`FrameMonitor`, `FrameMonitorStateFile`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor` and `defaultScreen`. |
 | `screens/` | One file per screen, plus `default_list.yaml`, the list of screens to load. |
 | `includes/` | Reusable groups of instruments. |
 | `buttons/` | Button definitions. |
@@ -324,7 +343,9 @@ The shipped styles are `basic`, `segmented` (LED-like segmented gauges),
 `8khz` (8.33 kHz radio channel spacing: digit entry shows 8.33 kHz channels,
 the stock COM standby knob steps the ICAO 8.33 kHz channel names, and a
 `com_radio` with `channel_spacing: auto` follows it) and `radio_confirm`
-(confirm a radio frequency after typing it).
+(confirm a radio frequency after typing it). The stock ADF head's frequency
+uses its own preference entry, `TEXT7`, so `radio_confirm` applies to it but
+`8khz` does not.
 
 `styles:` says what each style changes, per gauge family:
 
@@ -534,6 +555,34 @@ Whenever the watchdog is not running (`FixLinkTimeout` set to `0` or below, no
 ping key in the database, or a failure to start), pyEFIS shows an amber
 **LINK MON OFF** box at the top centre of every screen. It stays until pyEFIS
 restarts with the watchdog running. Touches pass through it.
+
+### The freeze monitor
+
+A screen that stops repainting still shows the last values, which look good.
+The freeze monitor catches that. Once armed, if pyEFIS draws no frame for
+3 seconds, a small helper process kills pyEFIS so that systemd restarts it.
+Only pyEFIS is killed.
+
+- It arms after the first frame is painted and then 30 seconds of frames with
+  no 3-second gap. A stall during those 30 seconds starts the count again.
+- After two freeze kills in one boot, the next start comes up disarmed. It
+  stays off until a power cycle or until you re-arm it from the
+  [system menu](The-Panel-at-a-Glance#the-system-menu).
+- Whenever it is off, every screen shows an amber **FREEZE MONITOR OFF** box
+  under the **LINK MON OFF** position. The box also shows while it waits to
+  arm again after a freeze restart or a re-arm. Touches pass through it.
+- The system menu's **Disarm Freeze Monitor** turns it off at any time, and
+  **Arm Freeze Monitor** turns it back on.
+
+Both settings go in `main/default.yaml`:
+
+| Key | Default | What it does |
+|---|---|---|
+| `FrameMonitor` | `auto` | `auto` arms only when pyEFIS runs under systemd (the `INVOCATION_ID` environment variable is set). `true` arms without that check. `false`, `off` or `no` turns it off. |
+| `FrameMonitorStateFile` | `$XDG_STATE_HOME/pyefis/frame_monitor.json`, else `~/.local/state/pyefis/frame_monitor.json` | Where it records the kills of this boot. The longest stalls go in `frame_monitor_stats.json` in the same folder. If the file cannot be written, the monitor stays off. |
+
+With `auto`, a desktop run that is not under systemd has nothing to restart it,
+so the monitor stays off and shows **FREEZE MONITOR OFF** all the time.
 
 ### Alert tones
 
