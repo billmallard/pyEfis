@@ -197,7 +197,7 @@ Values it reads from the FIX item, set in fix-gateway (the aircraft parameters),
 
 <!-- /generated -->
 
-A limit of exactly 0 is not drawn on a horizontal bar.
+A limit of 0 is drawn like any other value. Only a limit that is not set draws no band.
 
 ---
 
