@@ -9,7 +9,8 @@ Images for `docs/wiki/Described-Instruments.md`, made 2026-12-14.
 | `map_dial_states.png` | `map_dial.yaml` at 24 live, 29.5 live, 24 bad, 24 failed | `tools/render_description.py` at pyEfis `dev` `449bf6ab`, pyEfis's evaluator and QPainter painter, offscreen |
 | `configurator_*.png` | The configurator's palette, properties panel, four preview states and a refused upload | `capture.mjs`, headless Chromium on makerplane-data `dev` `7250a03` `configurator/public/`, `/assets` from the dev configurator, `/api` mocked as a signed-in user with no saved design |
 
-`map_dial.yaml` is the page's example; `map_dial_refused.yaml` is the same file
+`map_dial.yaml` is the page's example without its `license` line (files in this
+repository carry the repository's licence); `map_dial_refused.yaml` is the same file
 with a literal orange caption, refused under B6.
 
 Regenerate, from the pyEfis root (fonts: DejaVu Sans and DejaVu Sans Condensed installed):

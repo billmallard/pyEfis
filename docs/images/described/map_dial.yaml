@@ -4,7 +4,6 @@ label: Manifold pressure (round dial)
 category: engine
 family: scale_gauge
 author: Your Name
-license: CC0-1.0
 
 options:
   - {name: dbkey, kind: fixkey, default: MAP1, label: Manifold pressure key}
