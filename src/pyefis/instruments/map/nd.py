@@ -380,6 +380,19 @@ def bottom_left(enabled_layers):
             if lid in enabled_layers]
 
 
+def bottom_left_block(widget, h, lines_w, n, lh, pad):
+    """``(backing rect, y of the first line)`` for the option list: at the
+    bottom-left corner, or, while the map draws its LAYERS key there,
+    stacked on the key with the map's own gap, so the key never covers a
+    line (NDLYR1, billmallard/pyEfis#865)."""
+    y = h - 6.0 - lh * n
+    key_rect = getattr(widget, "layer_key_rect", None)
+    key = key_rect() if key_rect is not None else None
+    if key is not None:
+        y = key.top() - widget._ui_metrics()[2] - pad - lh * n
+    return QRectF(6.0 - pad, y - pad, lines_w + 2 * pad, lh * n + 2 * pad), y
+
+
 def vdev(read):
     """The vertical deviation scale's state, or None when it is not drawn:
     no ``GSI`` key, or ``GSV`` published and < 0.5 (no glideslope/glidepath,
@@ -622,11 +635,11 @@ def paint(widget, p, x, read, now=None, own=None):
                             tr_w + 2 * pad, lh * len(tr) + 2 * pad)], fs)
     _draw_lines(p, tr, 0.0, top, lh, align_right=True, right=w - 6.0)
     bl = bottom_left(enabled_layers(widget))
+    bl_rect, bl_y = bottom_left_block(widget, h, _lines_width(fm, bl),
+                                      len(bl), lh, pad)
     if bl and polish:
-        bl_top = h - 6.0 - lh * len(bl)
-        _backing(p, [QRectF(6.0 - pad, bl_top - pad, _lines_width(fm, bl)
-                            + 2 * pad, lh * len(bl) + 2 * pad)], fs)
-    _draw_lines(p, bl, 6.0, h - 6.0 - lh * len(bl), lh)
+        _backing(p, [bl_rect], fs)
+    _draw_lines(p, bl, 6.0, bl_y, lh)
 
     _paint_vdev(p, vdev_geometry(w, h), vdev(read), family, lw)
     p.restore()
