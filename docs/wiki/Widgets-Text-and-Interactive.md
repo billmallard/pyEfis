@@ -179,12 +179,14 @@ commands are therefore also data bindings, in `databindings/stock.yaml`: baro
 +/-, dimmer +/-, the nine trim buttons, heading bug -/sync/+, CDI source, the
 HDG BUG, BARO and MAP RNG focus keys, map range -/+, the autopilot target
 focus keys and KNOB FREE, the six flight plan launchers, map DCLTR, the
-COM1 and COM2 standby focus keys, and the
-nine map toggles (`buttons/map-airports.yaml` to `map-metar.yaml`, see
-[Moving Map](Moving-Map#using-it)). Each
+COM1 and COM2 standby focus keys, the
+eleven map toggles (`buttons/map-airports.yaml` to `map-metar.yaml`, then
+`map-traffic.yaml` and `map-airspace.yaml`, see
+[Moving Map](Moving-Map#using-it)), and the NAV1 and NAV2 standby focus keys
+(`buttons/nav1-standby-focus.yaml`, `nav2-standby-focus.yaml`). Each
 runs its button file's command on that button's key (`TSBTN{id}1` to
 `TSBTN{id}11`, `TSBTN{id}27` to `TSBTN{id}33` and `TSBTN{id}36` to
-`TSBTN{id}61`), on every
+`TSBTN{id}65`), on every
 screen; a launcher's two actions are two bindings on its key, run in file
 order. A binding whose key the gateway does not define is skipped, with an
 error in the log, and the display still starts: the keys from `TSBTN{id}41`
@@ -209,7 +211,8 @@ The data bindings load from two files, in this order:
   every upgrade, even if you edited it (an edited copy is kept as
   `stock.yaml.bak`), so new stock bindings always arrive. Do not edit it.
 - `databindings/default.yaml` is yours. It ships nearly empty, and an upgrade
-  never changes it once you have edited it.
+  never changes it once you have edited it, apart from the one-time clean-up
+  described below.
 
 An entry in your file on a key that `stock.yaml` binds replaces every stock
 entry on that key, so your command runs alone. Keys are compared after `{id}`
