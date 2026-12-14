@@ -6,6 +6,15 @@ no code, adds no key to fix-gateway's `database/*.yaml`, and chooses no alert,
 threshold, colour or default value. The key block in section 2 waits on
 Architecture and Bill, and the decisions in section 11 are Bill's.
 
+Revised 2026-12-13 (AER-7991) for Architecture's review, AER-7990
+(`Architecture: changes`, 9 items, D1 reader: yes). The changes are in
+sections 1.2, 2, 3, 5 and 10, each marked "(Architecture, item N)".
+
+**Ratified 2026-12-14 (AER-7991).** Bill accepted D1 to D4 in section 11 as
+recommended: the fix-gateway `glide` plugin, the `IAS.Vg` slot, no default
+arrival height, and no ring without a wind source. The section 2 block is
+ready for roadmap section 9.1; no key is minted until GLIDE2.
+
 Context: maos-workspace `makerplane/briefs/aircraft_performance_profile.md`
 sections 1, 4 and 5 (the performance-profile spike, AER-7622). PERF1
 (makerplane-data#332) stores the numbers this feature needs. This brief does not
@@ -55,9 +64,9 @@ per aircraft, which no sensor can supply.
 | Wind | `WINDSPD`, kt, and `WINDDIR`, **magnetic**, from (`ahrs.yaml:1141`, `:1150`), `tol` 20000 | Compute stage `windTriangle` from `GS`, `TRACKM`, `TAS` and `HEAD` (`compute.py:961`). Fixed on `dev` by WIND1 (CAP-113). Without air data (`TAS`, `HEAD`) there is no wind. |
 | Best-glide speed | none | `IAS` carries `aux: [Min,Max,V1,V2,Vne,Vfe,Vmc,Va,Vno,Vs,Vs0,Vx,Vy,Vgnd]` (`ahrs.yaml:43`). There is **no best-glide slot**. |
 | Glide ratio | none | Stored by PERF1 (makerplane-data#332, in progress) as `meta.performance`. Not delivered to the device yet. |
-| Airports | pyEfis `flightplan/waypoints.py` | Each airport has `elev_ft` (`:106`) and its longest runway (`runway_len_ft`, `:131`). `nearest()` (`:663`) returns them sorted by distance. The pack lives at `/data/makerplane-data/navdata/current/airports.sqlite`. |
-| Terrain | pyEfis map `TerrainLayer`, SVS | Sampled in the display process (`instruments/map/__init__.py:1490`). GLO-30 tiles under `/data/makerplane-data/terrain/tiles/`. |
-| Navdata in the gateway | none | "The gateway reads no navdata" (fix-gateway `plugins/fpl_exchange/__init__.py:14`). The architecture audit counted a navdata reader in fix-gateway as a new cost (maos-workspace `makerplane/briefs/architecture_audit.md` section 2.2). |
+| Airports | pyEfis `flightplan/waypoints.py` | Each airport has `elev_ft` (`:106`) and its longest runway (`runway_len_ft`, `:131`). `nearest()` (`:663`) returns them sorted by distance. The pack is the installed navdata airports pack, plus any provider airport packs. |
+| Terrain | pyEfis map `TerrainLayer`, SVS | Sampled in the display process (`instruments/map/__init__.py:1490`). GLO-30 tiles in the installed terrain pack. |
+| Pack content in the gateway | one reader | "The gateway reads no navdata" (fix-gateway `plugins/fpl_exchange/__init__.py:14`). The gateway already reads one pack: MAGVAR2 reads the magmodel pack through a private data-root helper (`plugins/compute.py:979-1001`, `_data_root`/`_pack_path`). The architecture audit counted a navdata reader in fix-gateway as a new cost (maos-workspace `makerplane/briefs/architecture_audit.md` section 2.2). |
 | A best-glide or glide-reach computation | nowhere | No key, plugin or widget computes reach. The airspeed tape draws no `Vx`/`Vy` marks today. It draws arcs from `Vs0`, `Vs`, `Vfe`, `Vno`, `Vne` and the `IASSEL` bug (`instruments/airspeed/__init__.py:71`, `:318`). |
 
 ## 1. How reach is computed, and where it runs
@@ -147,27 +156,62 @@ publishes every result as a key.** Reasons:
   (section 7), and the autopilot follow-on (section 6) all read the same keys.
   If a display computed reach, each of them would need its own copy, and the
   copies would drift.
-- **It survives a display failure.** The plugin follows `compute`'s
-  `require_leader`: every node computes and only the quorum leader publishes.
-  The computation holds no state, so a leader handover needs nothing carried
-  over. On a two-display panel, losing the head that computed reach would
-  otherwise lose it on both.
+- **It survives a display failure.** The plugin **ships leader-only**: every
+  node computes and only the quorum leader publishes. This is `compute`'s
+  `require_leader` as the code defaults it, not as `compute` ships: the stock
+  `compute.yaml` turns it off for all 29 functions that set it
+  (`compute.py:1376-1377`). `glide` takes no such switch off in its stock
+  config, because without it a two-gateway quorum gives every `GLD*` key two
+  writers (Architecture, item 9). The computation holds no state, so a leader
+  handover needs nothing carried over. On a two-display panel, losing the head
+  that computed reach would otherwise lose it on both.
 - **It keeps the terrain march out of the display process.** pyEfis#74 showed
   that Python work on the display's worker threads stalls the render through
   the GIL. A 1 Hz batched sample is small, but the gateway is a separate
   process, so it cannot stall the display at all.
 
 **What it costs, plainly.** The gateway gets its first run-time navdata and
-terrain readers. The audit counted exactly that as a cost when it chose pyEfis
-for route strings (`architecture_audit.md` 2.2, Route B). That choice turned on
-structure, though: a route expanded in the gateway would lose its airway and
-procedure segments. Here nothing structural is lost. The readers need one query
-on the airports table (identifier, position, elevation, longest runway) and a
-tile sampler. Both follow the stack's rule that a database loader never fails on
-construction: a missing pack sets a status bit (section 5) and never raises. A
-conformance test holds the gateway's longest-runway answer to pyEfis's
-`nearest()` on a fixture pack, so the two readers cannot drift silently. The
-packs must also be installed where the gateway runs. On today's single-box
+terrain readers. It is the gateway's **second** pack-content reader, not its
+first: MAGVAR2 already reads the magmodel pack (Architecture, item 1). The audit
+counted a navdata reader as a cost when it chose pyEfis for route strings
+(`architecture_audit.md` 2.2, Route B). That choice turned on structure, though:
+a route expanded in the gateway would lose its airway and procedure segments.
+Here nothing structural is lost. The readers need one query on the airports
+table (identifier, position, elevation, longest runway) and a tile sampler.
+
+- **One pack locator.** GLIDE3 extracts compute's private `_data_root` and
+  `_pack_path` (`plugins/compute.py:979-1001`) into a shared `fixgw` module, and
+  both MAGVAR2 and `glide` read through it. No pack path is hard-coded in the
+  plugin.
+- **Ready means queryable.** Both readers follow the stack's rule that a
+  database loader never fails on construction, and add the half that pyEfis's
+  airport reader misses: it checks 1 of the 3 tables it queries
+  (`instruments/ai/airport_db.py:112`), so an airports-only pack reports ready
+  and then raises on every query. The gateway reader checks every table it
+  queries and the pack's `pack_meta` kind (makerplane-data
+  `packtools/packmeta.py:89-96`). A failed check or a failed query sets
+  `GLDSTAT` NO AIRPORTS (`0x40`) and never raises out of the plugin loop
+  (Architecture, item 2).
+- **Tiles as a read-only memmap.** The tile sampler maps each GLO-30 tile as a
+  read-only big-endian `>i2` memmap. It does not decode a tile to float32 the
+  way the SVS does (`instruments/ai/svs.py:217`, `:327-332`): that is 52 MB a
+  tile, and the up-to-4 tiles a 25 nm ring touches would cost about 208 MB in a
+  second process. A memmap shares the page cache pyEfis already fills
+  (Architecture, item 4).
+- **Geometry in `fixgw/geo.py`.** It already has bearing, distance and
+  destination point (`geo.py:63`, `:68`, `:132`, `:157`), all scalar. GLIDE3
+  adds a vectorised destination point there, not inside the plugin; 3,600
+  scalar calls a second would hold the GIL (pyEfis#74) (Architecture, item 8).
+- **One airport answer in two repos.** fix-gateway CI cannot import pyEfis's
+  `nearest()`, so the conformance test is a golden file: a fixture pack, then
+  identifier, elevation and longest runway for each airport, asserted by a test
+  in each repo against that repo's reader. The gateway reads the same airport
+  packs as `nearest()`, provider packs included (today provider airports reach
+  1 of 4 consumers). `GLDAPT<j>` carries the pack identifier that pyEfis's
+  `WaypointIndex` keys on (NASR `ARPT_ID`), so a tap on the list resolves as a
+  Direct-To target (Architecture, item 5).
+
+The packs must also be installed where the gateway runs. On today's single-box
 benches they are. A future headless hub would need the terrain and navdata packs
 too.
 
@@ -201,8 +245,8 @@ slot. The glide ratio and the arrival height are plugin configuration (section
 | Key | Meaning | Writer / derivation |
 |---|---|---|
 | `IAS.Vg` | Best-glide indicated airspeed, kt, an aux slot on `IAS` next to `Vy` | Init data: `aircraft.ini` (`IAS.Vg = <kt>`), delivered from PERF1 by config-pull (section 3). Like every other `IAS` aux, it has no live writer. |
-| `GLDSTAT` | Status bitfield, `int`. `0x01` NO PERF (glide ratio, arrival height or `IAS.Vg` unset), `0x02` NO POSITION (`LAT`, `LONG` or `TRACK` not fresh), `0x04` NO HEIGHT (`TALT` not fresh), `0x08` NO WIND (`WINDSPD` or `WINDDIR` not fresh), `0x10` NO AIR DATA (`DALT` or `MAGVAR` not fresh), `0x20` NO TERRAIN (a needed tile is missing), `0x40` NO AIRPORTS (the airport table is missing). The ring is valid only while bits `0x01` to `0x20` are all clear. | `glide` plugin. Rewritten every second, `tol` 3000. |
-| `GLDRNG<i>` | Reach along a radial, `float`, nm, `i` = 1..36, on **true** bearing `(i - 1) * 10` deg | `glide` plugin. `fail` while the ring is not valid (`GLDSTAT`). Rewritten every second, `tol` 3000. |
+| `GLDSTAT` | Status bitfield, `int`. `0x01` NO PERF (glide ratio, arrival height or `IAS.Vg` unset), `0x02` NO POSITION (`LAT`, `LONG` or `TRACK` not fresh), `0x04` NO HEIGHT (`TALT` not fresh), `0x08` NO WIND (`WINDSPD` or `WINDDIR` not fresh), `0x10` NO AIR DATA (`DALT` or `MAGVAR` not fresh), `0x20` NO TERRAIN (a needed tile is missing), `0x40` NO AIRPORTS (the airport pack is missing, fails its table or `pack_meta` check, or a query fails). The ring is valid only while bits `0x01` to `0x20` are all clear. | `glide` plugin. Rewritten every second, `tol` 3000. |
+| `GLDRNG<i>` | Reach along a radial, `float`, nm, `i` = 1..36 (a literal, not a variable), on **true** bearing `(i - 1) * 10` deg | `glide` plugin. `fail` while the ring is not valid (`GLDSTAT`). Rewritten every second, `tol` 3000. |
 | `GLDAPTCNT` | Number of reachable airports listed, `int`, `0..j` | `glide` plugin. `fail` while the ring is not valid or `0x40` is set. |
 | `GLDAPT<j>` | Reachable airport identifier, `str`, nearest first; `j` = 1..5 | `glide` plugin. Rows past `GLDAPTCNT` are `fail`. |
 | `GLDAPTBRG<j>` | Bearing to it, **magnetic**, bearing-TO, `float`, `0.0-359.9` | `glide` plugin |
@@ -237,7 +281,11 @@ error in the reach estimate grows with distance (wind aloft, weight). So the
 nearest reachable field is the one the estimate is most sure of, and its margin
 is shown beside it.
 
-The variable letters for `i` and `j` are the minting row's to pick (`r` is
+**The radial count is fixed at 36, not a variable** (Architecture, item 7).
+If it were a builder-set variable, a builder who set 72 would move every
+`GLDRNG<i>` to a different bearing under every consumer. Thirty-six is minted as
+a literal range. The airport count `j` is a variable, because changing it only
+lengthens or shortens the list. Its letter is the minting row's to pick (`r` is
 already the encoders', `variables.yaml`).
 
 ## 3. How PERF1's numbers reach the device
@@ -253,6 +301,16 @@ This brief takes it as follows.
   already carries the V-speeds (ACINI1: config-pull installs `aircraft.ini`
   after dry-running it through fix-gateway's loader). The slot is a FIX contract
   change, so it is Architecture's to review and Bill's to approve (D2).
+- **`IAS.Vg` needs a release order** (Architecture, item 6). A gateway older
+  than GLIDE2 raises on an unknown aux (fix-gateway `database.py:193-197`).
+  Config-pull's dry run counts that line bad and refuses the whole
+  `aircraft.ini` (makerplane-data `pyefis_data/config_pull.py:1280-1335`). So a
+  device whose gateway lags would get no V-speed update at all, silently.
+  GLIDE4 therefore probes the device's gateway for the `Vg` slot and omits
+  `IAS.Vg` when it is absent, as config-pull already does for the cylinder
+  count (`config_pull.py:1392-1412`). Recommended over a stated order ("GLIDE2
+  reaches the device's tier before GLIDE4 ships"), because an order holds only
+  while every device updates both packages together.
 - **Glide ratio: the `fixgw:` block, into the `glide` plugin's config.**
   Recommended over a key, because nothing on the bus changes it in flight. A
   key would be a value with no live writer and room for a second one. If a
@@ -339,10 +397,15 @@ Two cases need the build row's care:
 - **Open water.** A tile can be absent because it is open ocean or because it
   is outside the installed region. The plugin must treat the first as height 0
   and the second as unknown (NO TERRAIN). Without that distinction, a coastal
-  flight loses the ring exactly where a ditching decision needs it. This brief
-  did not check whether the terrain pack's region manifest (`.regions.json`)
-  already records which absent tiles are ocean. GLIDE3 checks first, and adds
-  that record through makerplane-data if it is missing.
+  flight loses the ring exactly where a ditching decision needs it. **The device
+  does not carry that record today** (Architecture, item 3). GLO-30 ships no
+  tile for open ocean. On the device, `.regions.json` maps region to edition and
+  `.region_tiles.json` maps region to tile paths (makerplane-data
+  `pyefis_data/core.py:870-892`); no region footprint or ocean list is
+  installed. The footprint exists only at build time (`packtools/regions.py`).
+  A makerplane-data row, GLIDE-OCEAN (section 10), installs it. Until it lands,
+  every absent tile is NO TERRAIN, never height 0, so the ring is lost over
+  open water.
 - **No air data at all.** On an install with GPS but no `TAS` or `HEAD`, the
   wind is never computed, so this design never draws a ring. Offering a
   labelled still-air ring there is a real option, but it is a guess the pilot
@@ -439,8 +502,9 @@ Architecture and Bill ratify the section 2 block.
 | Row | Size | Repo | What | Depends on |
 |---|---|---|---|---|
 | GLIDE2 | S | fix-gateway | Mint the section 2 keys: `Vg` in `IAS`'s aux list, a new `database/glide.yaml` in the stock include with the two new variables, `MAPGLIDE` beside the other map toggles. Add `writers.yaml` rows, each with `no_writer` naming the row that adds its writer (GLIDE3 for `GLD*`, GLIDE5 for `MAPGLIDE`). Add `doc/glide_keys.md`. A test that the keys load and the writer check passes. | Ratification |
-| GLIDE3 | M | fix-gateway | The `glide` plugin: read-only airport and terrain readers that never fail on construction; the march of section 1.1; `GLDSTAT`; leader-only publishing; off by default in the stock config. Tests: a headwind radial shorter and a tailwind radial longer than still air, by the closed-form ratio; a ridge ends a radial at the ridge; an airport behind a ridge is not listed though its arrival height would pass; each row of section 5's table empties the ring and sets its bit; an ocean tile is height 0 and a tile outside the installed region sets NO TERRAIN; the plugin stopped, the keys go `old` in 3 s; the conformance test against pyEfis `nearest()` on a fixture pack. Sim-bench evidence: an engine-off glide in X-Plane, the ring's radial along the flown track against the point where the aircraft reached the arrival height. | GLIDE2 |
-| GLIDE4 | S | makerplane-data | Deliver PERF1's numbers: best glide to `aircraft_ini` as `IAS.Vg`; glide ratio and a new optional arrival-height field (added to PERF1's section, no default) into the `fixgw:` block for the `glide` plugin. The config-pull dry run passes on a profile with and without them. Owner AVIONICS-DATA. | PERF1, GLIDE2 |
+| GLIDE-OCEAN | S | makerplane-data | Install each terrain region's footprint (or its ocean-tile list) on the device beside `.regions.json`, from the build-time `packtools/regions.py`, so a reader can tell an ocean tile from a tile outside the region. Owner AVIONICS-DATA. | Ratification |
+| GLIDE3 | M | fix-gateway | The `glide` plugin: extract compute's `_data_root`/`_pack_path` into a shared `fixgw` module and read packs through it (MAGVAR2 moves onto it); read-only airport and terrain readers that never fail on construction and report ready only when every queried table and the `pack_meta` kind check out; tiles as read-only `>i2` memmaps; a vectorised destination point in `fixgw/geo.py`; the march of section 1.1; `GLDSTAT`; leader-only publishing, shipped so; off by default in the stock config. Tests: a headwind radial shorter and a tailwind radial longer than still air, by the closed-form ratio; a ridge ends a radial at the ridge; an airport behind a ridge is not listed though its arrival height would pass; each row of section 5's table empties the ring and sets its bit; an airports-only pack gives NO AIRPORTS and the plugin stays alive; an ocean tile is height 0 and a tile outside the installed region sets NO TERRAIN; the plugin stopped, the keys go `old` in 3 s; the golden-file conformance test (section 1.2), with its twin in pyEfis. Sim-bench evidence: an engine-off glide in X-Plane, the ring's radial along the flown track against the point where the aircraft reached the arrival height. | GLIDE2; GLIDE-OCEAN for the ocean test (without it, every absent tile is NO TERRAIN) |
+| GLIDE4 | S | makerplane-data | Deliver PERF1's numbers: best glide to `aircraft_ini` as `IAS.Vg`, omitted when a probe finds the device's gateway lacks the `Vg` slot (section 3); glide ratio and a new optional arrival-height field (added to PERF1's section, no default) into the `fixgw:` block for the `glide` plugin. The config-pull dry run passes on a profile with and without them, and against a gateway without the slot. Owner AVIONICS-DATA. | PERF1, GLIDE2 |
 | GLIDE5 | M | pyEfis | The glide ring map layer and its `MAPGLIDE` toggle, the reason text from `GLDSTAT`, reachable airports marked on the airport layer. It reads keys only. It lands GLD-1 and GLD-2 in the FHA with requirement IDs. Bench screenshots in the PR for Bill's look on the glass. | GLIDE3 |
 | GLIDE6 | S | pyEfis | The reachable-airport list (identifier, bearing, distance, arrival height, longest runway), with Direct-To by tap through the existing command channel and short runways dimmed per NRSTRWY1. Reads keys only. Bench screenshots for Bill's look. | GLIDE3 |
 | GLIDE7 | S | pyEfis | The best-glide bug on the airspeed tape at `IAS.Vg`, absent when unset. Bench screenshots for Bill's look. | GLIDE2 |
@@ -448,15 +512,20 @@ Architecture and Bill ratify the section 2 block.
 Architecture lines:
 
 - GLIDE2. `Architecture:` adds one `IAS` aux slot, a key block in a new
-  database file and one map toggle under the existing toggle block. It adds no
+  database file (one new variable, for `j`; the 36 radials are a literal range)
+  and one map toggle under the existing toggle block. It adds no
   bus format. A ring and a list as fixed indexed blocks follow the `TFC<k>`
   precedent. Every row is minted with `no_writer` naming the row that adds its
   writer, as FUELC2 does.
+- GLIDE-OCEAN. `Architecture:` adds one installed record to the terrain pack's
+  on-device manifest; no new channel.
 - GLIDE3. `Architecture:` a stateless gateway plugin that publishes from the
-  quorum leader, like `compute`. **It is the first run-time reader of navdata
-  and terrain in fix-gateway**, the cost the architecture audit's section 2.2
-  counted. The readers are read-only and narrow (one airports query, one tile
-  sampler), and a conformance fixture holds them to pyEfis's. It reads `LAT`,
+  quorum leader and ships that way. **It is the first run-time reader of
+  navdata and terrain in fix-gateway, and its second pack-content reader** after
+  MAGVAR2, the cost the architecture audit's section 2.2 counted (ruled
+  acceptable, AER-7990). The readers are read-only and narrow (one airports
+  query, one tile sampler), read through one shared pack locator, and a
+  golden-file fixture holds them to pyEfis's. It reads `LAT`,
   `LONG`, `TRACK`, `TALT`, `DALT`, `MAGVAR`, `WINDSPD`, `WINDDIR` and
   `IAS.Vg`, and writes only `GLD*`.
 - GLIDE4. `Architecture:` extends the served config's `aircraft_ini` and
@@ -481,12 +550,14 @@ Named follow-ons, not drafted here:
 
 ## 11. Decisions for Bill
 
+**Ruled 2026-12-14 (AER-7991): all four as recommended below.**
+
 - **D1: where reach is computed.** I recommend a fix-gateway `glide` plugin
   reading the airport and terrain packs. That follows the rule that engines
   publish state, keeps the function alive when one display dies, and serves the
   future alert and autopilot rows from the bus. The cost is the gateway's
-  first navdata reader. The fallback, if Architecture refuses that reader, is
-  a pyEfis engine module on one configured head (section 1.2).
+  first navdata reader. Architecture accepted that reader (AER-7990), so the
+  fallback, a pyEfis engine module on one configured head, is not needed.
 - **D2: the `IAS.Vg` aux slot.** I recommend adding it. Best glide is a speed
   on the tape like `Vy`, and the V-speed delivery path already exists.
 - **D3: the arrival height.** One builder-set number serves both the ring and
@@ -497,5 +568,8 @@ Named follow-ons, not drafted here:
 - **D4: no air data, no ring.** I recommend that an install with no wind source
   shows no ring rather than a labelled still-air ring, because still air
   overstates reach upwind with nothing on the glass to show it.
+- **What D2 costs a device whose gateway is older** is covered: GLIDE4 omits
+  `IAS.Vg` until the gateway has the slot (section 3), so its other V-speeds
+  still update.
 - **The look of the ring, the list and the bug** is yours at each glass row
   (GLIDE5 to GLIDE7). Any alert is yours through GLIDE-ALRT.
