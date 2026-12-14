@@ -1,7 +1,7 @@
 # Moving Map
 
-The moving map shows where you are over terrain, water, roads, airports, navaids
-and the flight plan. On the bench panel it fills the **Map** tab of the
+The moving map shows where you are over terrain, water, roads, airports, navaids,
+airspace and the flight plan. On the bench panel it fills the **Map** tab of the
 right-hand tab column. The instrument type is `moving_map`.
 
 ![The bench's Map tab on the KSMX RNAV 30, 10 nm north up: the flown leg grey, the active leg to CIMSO magenta with CIMSO ringed, the legs ahead white with their altitude constraints, the missed approach dashed, airways in blue, roads in grey, and the yellow ownship arrow](../images/map/bench_map_approach.png)
@@ -10,7 +10,7 @@ right-hand tab column. The instrument type is `moving_map`.
 
 | Element | What it shows |
 |---|---|
-| **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale, `TERR UNAVAIL` when `terrain_mode` is `caution` and there is no usable GPS altitude (`TALT`), and `DCLTR -1` to `DCLTR -4` last while a declutter level hides layers. |
+| **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale, `TERR UNAVAIL` when `terrain_mode` is `caution` and there is no usable GPS altitude (`TALT`), `TFC OFF` while the traffic layer is off, and `DCLTR -1` to `DCLTR -4` last while a declutter level hides layers. |
 | **Ownship** | An arrow pointing along your ground track, yellow by default. It turns grey when the position or the ground track is old, bad or failed. While the radar is on, a dark ring outlines it so it stands out on every radar colour. |
 | **Range rings** | Rings at half and full range by default, labelled with their distance in nm. |
 | **Terrain** | Shaded relief coloured by elevation, from green at sea level to white at 14,000 ft, lit from the north-west. Water is blue. |
@@ -126,9 +126,9 @@ alert: radar on the map is for strategic avoidance.
 | Item | Shown at or below |
 |---|---|
 | Waypoints | 20 nm |
-| Airport idents, navaid frequencies | 40 nm |
-| Airport symbols, airway labels, flight-plan labels and constraints | 80 nm |
-| Navaids, airways, flight-plan symbols | 160 nm |
+| Airport idents, navaid frequencies, airspace labels | 40 nm |
+| Airport symbols, airway labels, flight-plan labels and constraints, Class D airspace | 80 nm |
+| Navaids, airways, flight-plan symbols, other airspace | 160 nm |
 | Roads | 5 nm for secondary roads up to 80 nm for motorways |
 
 Above 80 nm, airports with a hard runway of at least 5,000 ft still draw, as
@@ -268,11 +268,11 @@ used, with defaults and the bench panel's value where it differs:
 | Orientation control key (`orientation_key`) | | | A FIX key: 0 track up, 1 north up. |
 | ND mode (`nd_mode`) | `off` | | `expanded` draws the [ND EXPANDED MAP](#nd-mode-expanded-map); `ctr` draws [CTR MAP](#ctr-map). |
 | ND mode control key (`nd_mode_key`) | | | A FIX key: 0 off, 1 expanded, 2 ctr. |
-| Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also airways, 3 also fixes, 4 also navaids and airports. The route, traffic, terrain and radar always stay; only traffic's own toggle turns it off. |
-| Declutter control key (`declutter_key`) | | | A FIX key: the level, 0 to 4, normally `MAPDCLTR`. The DCLTR button (`buttons/map-declutter.yaml`) and the Tessera map page's DECLUTTER key step it 0, 1, 2, 3, 4, 0. |
+| Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also airways, 3 also fixes, 4 also navaids, airports, airspace and the METAR dots. The route, traffic, terrain and radar always stay; only traffic's own toggle turns it off. |
+| Declutter control key (`declutter_key`) | | | A FIX key: the level, 0 to 4, normally `MAPDCLTR`. The DCLTR button (`buttons/map-declutter.yaml`) and the Tessera map page's DECLUTTER key step it 0, 1, 2, 3, 4, 0. At start a level other than 0 already in the key (restored from the last run, or set by another display) wins over `declutter`; a 0 in the key is replaced by `declutter` when that is not 0. |
 | Declutter table override (`declutter_levels`) | | | Moves a layer in that table, e.g. `airports:2`. |
 | Layer panel (`layer_panel`) | off | | The LAYERS key and its panel of toggles. |
-| Layer control key prefix (`layer_keys`) | | | `MAP` binds the toggle layers to `MAPAIRPORTS`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS` and `MAPRIVERS`. |
+| Layer control key prefix (`layer_keys`) | | | `MAP` binds the toggle layers to `MAPAIRPORTS`, `MAPAIRSPACE`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS` and `MAPTRAFFIC`. |
 | Layer: radar (`layer_nexrad`), Radar control key (`nexrad_key`) | off | | The radar, and the key that carries its on/off, normally `MAPRADAR`. |
 | Radar toggle on the map (`nexrad_control`) | off | | The legend and RADAR OFF key turn the radar off and on. |
 | Layer: flight category (`layer_flight_category`), Flight category control key (`flight_category_key`) | off | | The METAR dots, and the key that carries their on/off, normally `MAPMETAR`. |
@@ -284,11 +284,11 @@ used, with defaults and the bench panel's value where it differs:
 | Terrain mode (`terrain_mode`) | `relief` | | `caution` lays the synthetic vision's hazard bands over the relief: amber within 1,000 ft below you, red within 500 ft, magenta above you. Near an airport, the runway environment gets no band. The height is the GPS altitude (`TALT`), never the altimeter, so the baro setting does not move the bands. Without a GPS altitude the bands are not drawn: the plain relief stays and the map shows TERR UNAVAIL. |
 | Terrain hazard palette (`terrain_palette`) | `clearance` | `subdued`, `high_contrast` | The band colours in `caution` mode, the same schemes as the synthetic vision palette. |
 | Caution and warning clearance (`clearance_green_ft`, `clearance_yellow_ft`) | 1,000 ft, 500 ft | | The band thresholds in `caution` mode, the same defaults as the synthetic vision. |
-| Layer: terrain / roads / rivers / airports / navaids / flight plan / traffic / range rings | on | | |
+| Layer: terrain / roads / rivers / airports / navaids / airspace / flight plan / traffic / range rings | on | | |
 | Layer: waypoints (`layer_fixes`) | off | on | |
 | Layer: airways (`layer_airways`) | off | on | |
 | Range ring fractions (`range_ring_fractions`) | `0.5,1` | | |
-| Terrain tile path, Airport db path, Airport provider packs dir, Navaid db path, Roads db path, Water db path | | the installed packs | Where each navdata pack is installed. Extra airport packs (for example Canada) under the provider packs dir draw with the NASR airports, as they do in the synthetic vision. |
+| Terrain tile path, Airport db path, Airport provider packs dir, Navaid db path, Airspace db path (`airspace_db_path`), Roads db path, Water db path | | the installed packs | Where each navdata pack is installed. Extra airport packs (for example Canada) under the provider packs dir draw with the NASR airports, as they do in the synthetic vision. |
 
 Ring colour, width and label position, road and river colours, the water
 rendering options and the gesture thresholds are in the same Properties list.

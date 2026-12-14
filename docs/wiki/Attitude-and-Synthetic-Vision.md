@@ -312,7 +312,8 @@ panel:
 Runways, PAPI and airport flags need the airports pack (`nasr_db_path`), and
 extra airport packs (for example Canada) are found under `airport_provider_dir`.
 Both are also editor options (`svs_nasr_db_path`, `svs_airport_provider_dir`),
-and the moving map reads the same two names, so a pack draws on both. The
+and the moving map has options with the same two names. Each instrument
+reads its own, so set them on both for a pack to draw on both. The
 data paths are where `pyefis-data` installs each pack; see
 [Setting Up a Device](Setting-Up-a-Device#6-install-navigation-data).
 
