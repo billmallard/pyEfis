@@ -343,7 +343,9 @@ The shipped styles are `basic`, `segmented` (LED-like segmented gauges),
 `8khz` (8.33 kHz radio channel spacing: digit entry shows 8.33 kHz channels,
 the stock COM standby knob steps the ICAO 8.33 kHz channel names, and a
 `com_radio` with `channel_spacing: auto` follows it) and `radio_confirm`
-(confirm a radio frequency after typing it).
+(confirm a radio frequency after typing it). The stock ADF head's frequency
+uses its own preference entry, `TEXT7`, so `radio_confirm` applies to it but
+`8khz` does not.
 
 `styles:` says what each style changes, per gauge family:
 
