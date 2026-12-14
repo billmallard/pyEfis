@@ -207,6 +207,26 @@ Notes:
 - A one-off `Failed with result 'exit-code'` can appear when you `systemctl
   restart` the kiosk (X releasing vt1); systemd restarts it and it settles. Cold
   boot is clean (`NRestarts=0`).
+- If any start-up step fails, pyEFIS logs
+  `Fatal error initializing <step> - exiting` at CRITICAL and exits with
+  status 1, so `Restart=always` starts it again.
+- Under systemd the
+  [freeze monitor](Customizing-Beyond-the-Configurator#the-freeze-monitor)
+  arms: a screen that draws no frame for 3 seconds is killed and restarted.
+
+**Cap the journal.** journald's own limits are system-wide, so they cannot go
+in a service unit. The repository ships `extras/extras/journald-aerocommons.conf`
+(`SystemMaxUse=200M`, `RuntimeMaxUse=50M`). Install it:
+
+```bash
+sudo mkdir -p /etc/systemd/journald.conf.d
+sudo cp journald-aerocommons.conf /etc/systemd/journald.conf.d/50-aerocommons.conf
+sudo systemctl restart systemd-journald
+journalctl --disk-usage
+```
+
+pyEFIS also drops a log line repeated too fast; see the
+[log rate limit](Customizing-Beyond-the-Configurator#the-files-on-the-device).
 
 ### Which screen it boots to
 On the ground (valid airspeed below `IAS.Vgnd`, GPS not moving) pyEFIS boots
@@ -316,6 +336,8 @@ config reset does not erase it. Its schema is in makerplane-data
 - [ ] `xinit ~/start-pyefis.sh -- :0 vt1` paints the EFIS on the monitor
 - [ ] `systemctl is-active fixgw pyefis` → active/active; `NRestarts=0` after a
       cold reboot
+- [ ] `journalctl --disk-usage` stays under the caps in
+      `/etc/systemd/journald.conf.d/50-aerocommons.conf`
 - [ ] `pyefis-data status` lists the pack catalog (`sources` shows `network: yes`)
 - [ ] `pyefis-accept-notice --check` → exit 0 (notice accepted for this pyEFIS version)
 - [ ] instruments come alive once a FIX source is pointed at `fixgw:3490` — until
