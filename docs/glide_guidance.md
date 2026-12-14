@@ -10,6 +10,11 @@ Revised 2026-12-13 (AER-7991) for Architecture's review, AER-7990
 (`Architecture: changes`, 9 items, D1 reader: yes). The changes are in
 sections 1.2, 2, 3, 5 and 10, each marked "(Architecture, item N)".
 
+**Ratified 2026-12-14 (AER-7991).** Bill accepted D1 to D4 in section 11 as
+recommended: the fix-gateway `glide` plugin, the `IAS.Vg` slot, no default
+arrival height, and no ring without a wind source. The section 2 block is
+ready for roadmap section 9.1; no key is minted until GLIDE2.
+
 Context: maos-workspace `makerplane/briefs/aircraft_performance_profile.md`
 sections 1, 4 and 5 (the performance-profile spike, AER-7622). PERF1
 (makerplane-data#332) stores the numbers this feature needs. This brief does not
@@ -544,6 +549,8 @@ Named follow-ons, not drafted here:
   (section 3).
 
 ## 11. Decisions for Bill
+
+**Ruled 2026-12-14 (AER-7991): all four as recommended below.**
 
 - **D1: where reach is computed.** I recommend a fix-gateway `glide` plugin
   reading the airport and terrain packs. That follows the rule that engines
