@@ -176,10 +176,12 @@ That means the knob now changes it.
 | **Selected altitude** | 100 ft | 1000 ft | Current altitude, rounded to 100 ft |
 | **Altimeter setting** | 0.01 inHg / 1 hPa | 0.10 inHg / 10 hPa | Standard; push again to undo |
 | COM **standby frequency** | One channel (25 or 8.33 kHz) | 1 MHz | Asks the radio to swap active and standby |
+| NAV **standby frequency** | One 50 kHz channel | 1 MHz | Asks the radio to swap active and standby |
 
 The details are on [The HSI](The-HSI#setting-heading-and-course),
-[Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed)
-and [`com_radio`](Widgets-Text-and-Interactive#com_radio).
+[Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed),
+[`com_radio`](Widgets-Text-and-Interactive#com_radio) and
+[`nav_radio`](Widgets-Text-and-Interactive#nav_radio).
 
 While nothing is selected, the same icon shows **dimmed** on every value you can
 select, so you can see where the knob can go. A panel turns this off with
