@@ -208,8 +208,9 @@ writes no FIX key.
 **Header.** `NRST`, `DEST` and `ENTER` choose the station; the selected one is
 drawn in cyan. `NRST` is the nearest airport to `LAT`/`LONG` (it needs
 `nasr_db_path` and a position that is not old or failed). `DEST` is the last
-airport in the active flight plan (a plan whose only airport is its departure
-has none). `ENTER` opens a keypad: `A` to `Z`, `0` to `9`, `BKSP`, `CLR`,
+airport in the active flight plan; in a plan whose only airport is its
+departure, that is the departure. With no airport in the plan, `DEST` shows
+`NO DESTINATION AIRPORT IN THE PLAN`. `ENTER` opens a keypad: `A` to `Z`, `0` to `9`, `BKSP`, `CLR`,
 `CANCEL` and `ENT`, up to five characters. Beside them is the station and, on
 the right, `as of` the gateway's time for its answer (DDHHMMZ).
 
@@ -223,7 +224,8 @@ text exactly as sent, wrapped to the width. `current` and `future` products
 are white; `old` ones, and any state the page does not know, are grey. For a
 station the page asks for both forms of its name (`KCVG` and `CVG`), because
 FIS-B files METARs, TAFs and NOTAMs under the first and PIREPs and winds aloft
-under the second. An empty section reads `No ... received for` the station.
+under the second. A three-character FAA ident gets its K form too, digits
+included (`06C` gives `K06C`). An empty section reads `No ... received for` the station.
 
 TFRs, AIRMETs, SIGMETs and CWAs carry no station in FIS-B. The gateway sends
 every one it holds with each answer, whatever the station, and the page lists
