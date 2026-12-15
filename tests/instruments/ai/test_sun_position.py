@@ -97,17 +97,22 @@ def test_parse_utc():
     assert sp.parse_utc("2026-12-15T10:00:00-07:00") == dt
 
 
-def test_shader_reads_the_light_from_a_uniform():
+def test_shader_off_is_dev_text_on_reads_the_uniform():
     from pyefis.instruments.ai import svs_gl
-    src = svs_gl._VERT_BODY
-    assert re.search(r"uniform\s+vec3\s+u_sun_dir\s*;", src)
-    assert re.search(r"uniform\s+float\s+u_sun_on\s*;", src)
-    # Off, the fixed light stays the literal constant expression dev
-    # compiles (a uniform of the same vector moved one pixel); on, the
-    # uploaded sun vector.
-    assert re.search(r"vec3 sun_dir = u_sun_on > 0\.5 \? normalize\(u_sun_dir\)"
-                     r"\s*: normalize\(vec3\(-1\.0, 1\.0, 2\.0\)\);", src)
-    assert "dot(normal, sun_dir)" in src
+    off = svs_gl.terrain_vert_body(False)
+    on = svs_gl.terrain_vert_body(True)
+    # Off: exactly the fixed-light body (byte-identical render to dev).
+    assert off == svs_gl._VERT_BODY
+    assert off.count("vec3 sun_dir = normalize(vec3(-1.0, 1.0, 2.0));") == 1
+    assert "u_sun_dir" not in off
+    # On: the uploaded sun vector replaces the fixed light, and nothing else
+    # in the body changes.
+    assert re.search(r"uniform\s+vec3\s+u_sun_dir\s*;", on)
+    assert on.count("vec3 sun_dir = normalize(u_sun_dir);") == 1
+    assert "vec3(-1.0, 1.0, 2.0)" not in on
+    assert "dot(normal, sun_dir)" in on
+    assert (on.replace(svs_gl._SUN_DECL, "")
+            .replace(svs_gl._SUN_LIGHT_LINE, svs_gl._FIXED_LIGHT_LINE)) == off
 
 
 def test_renderer_uploads_the_old_constant_when_off():
