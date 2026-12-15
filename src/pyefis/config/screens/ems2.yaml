@@ -224,6 +224,16 @@ EMS2:
       row: 0
       column: 185.5
 
+    # Fuel computer (FUELC4, CAP-304): used, remaining, endurance and the
+    # fuel-load control, in the free band under the bars. The keys come from
+    # fix-gateway's `fuel` plugin, which ships off; without it they read stale.
+    - type: include,includes/fuel/fuel_computer.yaml
+      row: 101
+      column: 82
+      span:
+        rows: 9
+        columns: 102
+
     # Crew alerting marker (CAS3, CAP-119): the highest active alert level,
     # flashing while anything is unacknowledged; empty when there is none.
     # Touch to open the full list. Between the gauge captions, the one free band in the middle.
