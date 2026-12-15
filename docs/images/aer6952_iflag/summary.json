@@ -1147,6 +1147,60 @@
    }
   }
  },
+ "fuel_load": {
+  "keys": [
+   "FUELCMD",
+   "FUELCMDACK",
+   "FUELMSG",
+   "FUELSTAT"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 17412,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 4896,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 6686,
+    "kind": "render"
+   }
+  }
+ },
  "heading_display": {
   "keys": [
    "HEAD"
