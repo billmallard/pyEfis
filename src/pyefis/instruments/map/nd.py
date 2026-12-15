@@ -247,8 +247,9 @@ def keep_out(widget, x, own=None):
 
 def polished(widget):
     """True when the G11c backing panels, filled TRK box and ring-label
-    keep-out apply: EXPANDED. CTR MAP is drawn as accepted on #441."""
-    return normalize_mode(widget.nd_mode) == "expanded"
+    keep-out apply: EXPANDED as drawn (``view_nd_mode``). CTR MAP is drawn as
+    accepted on #441."""
+    return widget.view_nd_mode() == "expanded"
 
 
 def vdev_geometry(w, h):
@@ -536,7 +537,7 @@ def paint(widget, p, x, read, now=None, own=None):
     the compass radius; *own* is ownship ``(lat, lon)`` as the map under
     it was drawn, the widget's by default."""
     w, h = float(x.w), float(x.h)
-    g = geometry(widget.nd_mode, w, h, x.font_family)
+    g = geometry(widget.view_nd_mode(), w, h, x.font_family)
     fs = g["fs"]
     family = x.font_family
     osp = x.to_screen(*(own if own is not None
@@ -596,9 +597,18 @@ def paint(widget, p, x, read, now=None, own=None):
         tx += tw + sp
     t = fs * 0.45
     p.setBrush(QBrush(col))
+    # North up (MAPORIENT2) the top of the rose is north, not the track: the
+    # triangle moves round the rose to the track the TRK box reads, outside
+    # it, pointing in.
+    p.save()
+    if widget.nd_north_up():
+        p.translate(osp)
+        p.rotate(widget._track - up)
+        p.translate(-osp)
     p.drawPolygon(QPolygonF([QPointF(osp.x(), apex_y),
                              QPointF(osp.x() - t, apex_y - t),
                              QPointF(osp.x() + t, apex_y - t)]))
+    p.restore()
     p.setBrush(Qt.BrushStyle.NoBrush)
 
     # Corner blocks, each on a backing panel. The top-left panel also backs
@@ -649,7 +659,9 @@ def rose_up(widget, x):
     """The magnetic bearing at the top of the screen, what the rose and the
     wind arrow (``WINDDIR`` is magnetic) are drawn against. The map turns by
     true track (``x.rot``), so the rose is labelled magnetic by ``MAGVAR``,
-    the way a Garmin ND does, and the lubber reads the TRK box (P3g)."""
+    the way a Garmin ND does, and the lubber reads the TRK box (P3g). North
+    up (MAPORIENT2) ``x.rot`` is 0 and the top is true north, read magnetic
+    the same way."""
     return math.degrees(x.rot) + widget.rose_variation()
 
 
