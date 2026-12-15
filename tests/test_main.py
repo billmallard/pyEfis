@@ -917,7 +917,7 @@ def test_an_edited_half_of_a_launcher_pair_keeps_the_other_half(monkeypatch, tmp
     # half would leave the key with only the edited one.
     edited = old_bindings_file().replace("    args: fpl\n", "    args: dto\n", 1)
     on44 = [b for b in yaml.safe_load(edited)["items"] if b["key"] == "TSBTN{id}44"]
-    assert [b["args"] for b in on44] == ["FLIGHTPLAN", "dto"]
+    assert [b["args"] for b in on44] == ["flight_plan, FLIGHTPLAN", "dto"]
 
     folder = run_bindings_seed(monkeypatch, tmp_path, edited)
 
