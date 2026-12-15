@@ -14,9 +14,16 @@
 #  along with this program; if not, write to the Free Software
 #  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
+import functools
+import importlib.resources
+import logging
 import re
 
+import yaml
+
 from pyefis.screens import color_tokens
+
+log = logging.getLogger(__name__)
 
 # The font every instrument draws in when its config names none: the screen
 # builder passes it to every factory, so a widget's own constructor default is
@@ -35,11 +42,46 @@ def normalize_font_percent(value):
     return value / 100.0 if value > 1.0 else value
 
 
+@functools.lru_cache(maxsize=None)
+def _shipped_gauges():
+    """The `gauges:` slots of the preferences.yaml this version ships. An
+    edited preferences.yaml is kept on upgrade (the new one lands beside it as
+    .dist), so it lacks any slot added since it was edited."""
+    try:
+        text = (importlib.resources.files("pyefis") / "config"
+                / "preferences.yaml").read_text()
+        return (yaml.safe_load(text) or {}).get("gauges") or {}
+    except (OSError, yaml.YAMLError) as e:
+        log.warning("cannot read the shipped preferences.yaml: %s", e)
+        return {}
+
+
+@functools.lru_cache(maxsize=None)
+def _warn_missing_slot(name, shipped):
+    if shipped:
+        log.warning("preferences.yaml has no gauges slot %s (it is older or "
+                    "edited); using the shipped %s. Copy it from "
+                    "preferences.yaml.dist to change it.", name, name)
+    else:
+        log.warning("an instrument names preferences slot %s, which neither "
+                    "preferences.yaml nor the shipped copy defines; its "
+                    "slot settings are not applied.", name)
+
+
+def _gauge_slot(name, preferences):
+    """The `gauges:` slot an instrument names: the install's own, else the
+    shipped one (pyEfis#867), else empty. A missing slot is logged once."""
+    gauges = preferences.get("gauges") or {}
+    if name in gauges:
+        return gauges[name] or dict()
+    shipped = _shipped_gauges()
+    _warn_missing_slot(name, name in shipped)
+    return shipped.get(name) or dict()
+
+
 def apply_preferences(config, preferences):
     if "preferences" in config:
-        specific_pref = dict()
-        if config["preferences"] in preferences["gauges"]:
-            specific_pref = preferences["gauges"][config["preferences"]]
+        specific_pref = _gauge_slot(config["preferences"], preferences)
 
         preference_name = re.sub("[^A-Za-z]", "", config["preferences"])
         for style in preferences["style"]:
