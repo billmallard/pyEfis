@@ -1,7 +1,7 @@
 """Solar position for SVS terrain lighting (SVSSUN1 spike, pyEfis #871).
 
 The terrain shader lights the scene from one fixed direction, high in the
-northwest (``FIXED_LIGHT_DIR``). This module computes where the real sun is,
+northwest (``FIXED_LIGHT_VEC``). This module computes where the real sun is,
 from UTC time and aircraft position, so the shader can optionally be lit from
 there instead (``sun_lighting`` SVS option, off by default).
 
@@ -20,13 +20,17 @@ Pure functions, no Qt, no new dependency.
 import math
 from datetime import datetime, timezone
 
-# The shader's historical constant light, normalize(vec3(-1, 1, 2)) in ENU
-# (x east, y north, z up): azimuth 315 deg, elevation ~54.7 deg.
-FIXED_LIGHT_DIR = tuple(c / math.sqrt(6.0) for c in (-1.0, 1.0, 2.0))
+# The shader's historical constant light, vec3(-1, 1, 2) in ENU (x east,
+# y north, z up): azimuth 315 deg, elevation ~54.7 deg. Uploaded as is; the
+# shader normalizes u_sun_dir, so the default render stays byte-identical
+# to the old constant (a CPU-normalized vector rounds differently and moved
+# 3 pixels by one level in the bench A/B).
+FIXED_LIGHT_VEC = (-1.0, 1.0, 2.0)
+FIXED_LIGHT_DIR = tuple(c / math.sqrt(6.0) for c in FIXED_LIGHT_VEC)
 
 # Below this geometric elevation the sun is down and lighting from it means
 # nothing (the night palette is SVSNIGHT1, out of scope here); the renderer
-# falls back to FIXED_LIGHT_DIR.
+# falls back to FIXED_LIGHT_VEC.
 SUN_DOWN_ELEV_DEG = 0.0
 
 _J2000 = 2451545.0
@@ -102,16 +106,17 @@ def az_el_to_enu(az_deg, el_deg):
 
 
 def light_dir(enabled, utc, lat_deg, lon_deg):
-    """The terrain light direction the shader should use.
+    """The terrain light vector to upload to the shader's u_sun_dir.
 
-    ``FIXED_LIGHT_DIR`` when sun lighting is off or the sun is down;
-    otherwise the unit vector toward the real sun.
+    ``FIXED_LIGHT_VEC`` (not unit length; the shader normalizes) when sun
+    lighting is off or the sun is down; otherwise the unit vector toward
+    the real sun.
     """
     if not enabled:
-        return FIXED_LIGHT_DIR
+        return FIXED_LIGHT_VEC
     az, el = sun_az_el(utc, lat_deg, lon_deg)
     if el <= SUN_DOWN_ELEV_DEG:
-        return FIXED_LIGHT_DIR
+        return FIXED_LIGHT_VEC
     return az_el_to_enu(az, el)
 
 

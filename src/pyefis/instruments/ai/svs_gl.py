@@ -109,7 +109,7 @@ uniform float u_morph_on;          // 1 = geomorph toward the next-coarser
                                    // level near the outer edge (0 on the
                                    // outermost level — nothing to match)
 uniform sampler2D u_heightmap;     // R32F, single-channel metres
-uniform vec3  u_sun_dir;           // unit light vector, ENU (sun_position)
+uniform vec3  u_sun_dir;           // light vector, ENU (sun_position)
 
 out float v_clearance_ft;
 out float v_intensity;
@@ -169,7 +169,7 @@ void main() {
     float dN = ((elev_n_m - elev_m) / max(texel_m.y, 1.0)) * SLOPE_EXAG;
     float mag = sqrt(dE * dE + dN * dN + 1.0);
     vec3 normal = vec3(-dE / mag, -dN / mag, 1.0 / mag);
-    float diff = clamp(dot(normal, u_sun_dir), 0.0, 1.0);
+    float diff = clamp(dot(normal, normalize(u_sun_dir)), 0.0, 1.0);
     v_intensity = AMBIENT + DIFFUSE * diff;
 
     // --- clipmap vertex-morph band -----------------------------------

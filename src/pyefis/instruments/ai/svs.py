@@ -943,11 +943,11 @@ class SVSRenderer:
         return tuple((c.redF(), c.greenF(), c.blueF()) for c in bands)
 
     def light_dir(self, ac_lat, ac_lon):
-        """Terrain light direction (unit ENU vector) for the shader's
+        """Terrain light vector (ENU; the shader normalizes) for
         u_sun_dir: the fixed light unless sun_lighting is on and the sun
         is up (SVSSUN1)."""
         if not getattr(self, "sun_lighting", False):
-            return sun_position.FIXED_LIGHT_DIR
+            return sun_position.FIXED_LIGHT_VEC
         when = getattr(self, "sun_time_utc", None) or datetime.now(
             timezone.utc)
         return sun_position.light_dir(True, when, ac_lat, ac_lon)

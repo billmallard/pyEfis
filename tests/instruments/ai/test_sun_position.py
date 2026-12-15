@@ -80,10 +80,10 @@ def test_light_dir_off_by_default_and_when_sun_is_down():
     noon = datetime(2025, 3, 20, 19, 0, tzinfo=timezone.utc)
     night = datetime(2025, 3, 20, 6, 0, tzinfo=timezone.utc)
     lat, lon = 39.74, -104.99
-    assert sp.light_dir(False, noon, lat, lon) == sp.FIXED_LIGHT_DIR
-    assert sp.light_dir(True, night, lat, lon) == sp.FIXED_LIGHT_DIR
+    assert sp.light_dir(False, noon, lat, lon) == sp.FIXED_LIGHT_VEC
+    assert sp.light_dir(True, night, lat, lon) == sp.FIXED_LIGHT_VEC
     lit = sp.light_dir(True, noon, lat, lon)
-    assert lit != sp.FIXED_LIGHT_DIR
+    assert lit != sp.FIXED_LIGHT_VEC
     assert math.hypot(*lit) == pytest.approx(1.0)
     # Near local noon the sun is due south.
     assert lit[1] < 0 and abs(lit[0]) < 0.2
@@ -101,5 +101,17 @@ def test_shader_reads_the_light_from_a_uniform():
     from pyefis.instruments.ai import svs_gl
     src = svs_gl._VERT_BODY
     assert re.search(r"uniform\s+vec3\s+u_sun_dir\s*;", src)
-    assert "dot(normal, u_sun_dir)" in src
+    assert "dot(normal, normalize(u_sun_dir))" in src
     assert "vec3(-1.0, 1.0, 2.0)" not in src
+
+
+def test_renderer_uploads_the_old_constant_when_off():
+    # Off (the default), the uniform carries exactly vec3(-1, 1, 2), the
+    # old shader constant, so the default render is byte-identical.
+    from pyefis.instruments.ai.svs import SVSRenderer
+    r = SVSRenderer.__new__(SVSRenderer)
+    assert r.light_dir(34.4, -119.8) == (-1.0, 1.0, 2.0)
+    r.sun_lighting = True
+    r.sun_time_utc = sp.parse_utc("2026-12-15T19:54:25Z")
+    az, el = sp.sun_az_el(r.sun_time_utc, 34.4, -119.8)
+    assert r.light_dir(34.4, -119.8) == pytest.approx(sp.az_el_to_enu(az, el))
