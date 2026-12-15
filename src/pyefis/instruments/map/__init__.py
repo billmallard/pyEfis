@@ -801,7 +801,7 @@ class MovingMap(LiveBindingMixin, QWidget):
                 self.view_orientation(), float(self.range_nm),
                 round(self._pan_e), round(self._pan_n),
                 round(self._rot_offset * 4.0),
-                map_nd.normalize_mode(self.nd_mode), self._declutter,
+                self.view_nd_mode(), self._declutter,
                 map_layers.map_style(self),
                 tuple(layer.enabled for layer in self._layers))
 
@@ -1168,6 +1168,21 @@ class MovingMap(LiveBindingMixin, QWidget):
         """True while an ND mode (EXPANDED or CTR) is drawn."""
         return map_nd.normalize_mode(self.nd_mode) != "off"
 
+    def nd_north_up(self):
+        """True while the ND is drawn north up (MAPORIENT2): an ND mode is
+        on, ``orientation_key`` is bound and it says north up. A map with no
+        key keeps the ND track up whatever ``orientation`` says, as before."""
+        return (self.nd_active() and bool(self.orientation_key)
+                and self.orientation == "north_up")
+
+    def view_nd_mode(self):
+        """The ND mode as drawn: ``nd_mode``, except that EXPANDED draws the
+        CTR rose while the ND is north up (MAPORIENT2, Bill's ruling on
+        AER-8141). ``nd_mode`` itself, the configured mode and the value of
+        ``nd_mode_key``, is never rewritten, so track up restores it."""
+        mode = map_nd.normalize_mode(self.nd_mode)
+        return "ctr" if mode == "expanded" and self.nd_north_up() else mode
+
     def view_track(self):
         """The ground track the map turns by, true: ``TRACK``, or ``TRACKM``
         on a gateway without it. The layers project true lat/lon about true
@@ -1179,8 +1194,10 @@ class MovingMap(LiveBindingMixin, QWidget):
         """Degrees to add to the true bearing at the top of the screen for
         the ND rose to read magnetic: ``MAGVAR`` (MAG = TRUE + VAR) while the
         map turns by ``TRACK``; 0 when it turns by ``TRACKM`` (already
-        magnetic) or the gateway publishes no ``MAGVAR``."""
-        if self._track_true is None:
+        magnetic) or the gateway publishes no ``MAGVAR``. A north-up ND
+        (MAPORIENT2) turns by neither: its top is true north, so ``MAGVAR``
+        applies whichever track key the gateway has."""
+        if self._track_true is None and not self.nd_north_up():
             return 0.0
         return self._magvar() or 0.0
 
@@ -1193,22 +1210,25 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     def view_orientation(self):
         """The orientation on screen: the ND is track-up whatever
-        ``orientation`` says, which is kept for when the ND is switched off."""
-        return "track_up" if self.nd_active() else self.orientation
+        ``orientation`` says, which is kept for when the ND is switched off,
+        unless ``orientation_key`` turns it north up (``nd_north_up``)."""
+        if self.nd_active() and not self.nd_north_up():
+            return "track_up"
+        return self.orientation
 
     def _anchor_frac(self):
         """Ownship anchor, fraction up from the bottom: ``ownship_position``,
         the HSI arc's ``own_y = h * 0.82`` in ND EXPANDED, or the centre in
         ND CTR."""
         if self.nd_active():
-            return 1.0 - map_nd.own_y_frac(self.nd_mode)
+            return 1.0 - map_nd.own_y_frac(self.view_nd_mode())
         return max(0.0, min(100.0, float(self.ownship_position))) / 100.0
 
     def _range_px(self, h):
         """Screen px that ``range_nm`` spans from ownship: to the top edge,
         or to the compass arc / rose in ND mode."""
         if self.nd_active():
-            return map_nd.geometry(self.nd_mode, float(self.width()),
+            return map_nd.geometry(self.view_nd_mode(), float(self.width()),
                                    float(h), self.font_family)["r"]
         return h * (1.0 - self._anchor_frac())
 

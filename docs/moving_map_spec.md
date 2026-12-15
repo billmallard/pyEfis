@@ -340,7 +340,8 @@ half; until it lands the configurator draws the plain map for an ND
 screen.
 
 - **Geometry.** Track-up whatever `orientation` says (the setting is
-  kept for when the ND is switched off). Ownship at `h * 0.82`, the HSI
+  kept for when the ND is switched off), unless `orientation_key` is bound
+  and says north up (MAPORIENT2, MAP-CTL-005). Ownship at `h * 0.82`, the HSI
   arc's `own_y`, overriding `ownship_position`. The selected range ends
   on a compass arc centred on ownship (`MapTransform.range_px`), not at
   the top edge, so a feature on the arc is exactly `range_nm` away. On a
@@ -687,6 +688,7 @@ focus keys.
 | **MAP-CTL-002** | The RADAR key on the map writes `MAPRADAR`, so the glass and a head agree. | `tests/instruments/test_map_control_keys.py::test_the_radar_key_on_the_map_writes_mapradar` |
 | **MAP-CTL-003** | Each map button, pressed on the glass or pulsed by a head, writes only its own key. | `tests/hmi/test_panel_bindings.py::test_each_map_pulse_toggles_only_its_key`, `::test_each_map_button_file_writes_only_its_key` |
 | **MAP-CTL-004** | A head's ORIENT press steps `MAPORIENT` track up, north up, track up on any screen, and a map that binds the key after it was set takes the key's orientation rather than seeding its own over it. | `tests/hmi/test_panel_bindings.py::test_orientation_pulse_steps_track_up_and_north_up`, `tests/instruments/test_live_binding.py::test_a_map_binding_late_adopts_north_up_set_by_a_head` |
+| **MAP-CTL-005** | On a map whose `orientation_key` is bound, north up over an EXPANDED ND draws the CTR rose and the map north up, and track up restores EXPANDED; a CTR ND turns north up the same way, and with the ND off north up is the plain map. The rose's lubber moves round to the track. The configured mode (`nd_mode`, `nd_mode_key`'s value) is never rewritten, and a map with no `orientation_key` keeps the ND track up (MAPORIENT2). | `tests/instruments/test_map_nd.py::test_north_up_over_expanded_draws_the_ctr_rose_north_up`, `::test_north_up_over_ctr_turns_the_rose_north_up`, `::test_north_up_with_the_nd_off_is_the_plain_map`, `::test_unbound_map_keeps_the_nd_track_up`, `::test_north_up_rose_numerals_and_lubber` |
 | **MAP-CTL-006** | A head's ND press steps `MAPNDMODE` off, arc, centred, off on any screen; the glass ND button reads the mode the key holds; and a map that binds the key after it was set takes the key's mode rather than seeding its own over it. | `tests/hmi/test_panel_bindings.py::test_nd_pulse_steps_off_arc_and_centred`, `::test_nd_button_names_the_mode_set`, `tests/instruments/test_live_binding.py::test_a_map_binding_late_adopts_an_nd_mode_set_by_a_head` |
 
 ### 5.14 Airspace (`airspace`, z=15, default on, AIRSP4, CAP-204, billmallard/pyEfis#757)
