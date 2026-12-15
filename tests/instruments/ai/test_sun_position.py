@@ -101,8 +101,13 @@ def test_shader_reads_the_light_from_a_uniform():
     from pyefis.instruments.ai import svs_gl
     src = svs_gl._VERT_BODY
     assert re.search(r"uniform\s+vec3\s+u_sun_dir\s*;", src)
-    assert "dot(normal, normalize(u_sun_dir))" in src
-    assert "vec3(-1.0, 1.0, 2.0)" not in src
+    assert re.search(r"uniform\s+float\s+u_sun_on\s*;", src)
+    # Off, the fixed light stays the literal constant expression dev
+    # compiles (a uniform of the same vector moved one pixel); on, the
+    # uploaded sun vector.
+    assert re.search(r"vec3 sun_dir = u_sun_on > 0\.5 \? normalize\(u_sun_dir\)"
+                     r"\s*: normalize\(vec3\(-1\.0, 1\.0, 2\.0\)\);", src)
+    assert "dot(normal, sun_dir)" in src
 
 
 def test_renderer_uploads_the_old_constant_when_off():

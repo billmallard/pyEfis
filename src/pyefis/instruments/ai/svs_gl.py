@@ -59,6 +59,7 @@ from pyefis.instruments.ai.camera import (  # noqa: E402
     view_projection, M_PER_DEG_LAT, M_PER_FT, EARTH_CURVATURE,
     TERRAIN_HFOV_PITCH_DEG,
 )
+from pyefis.instruments.ai import sun_position  # noqa: E402
 from pyefis.instruments.ai import svs_traffic  # noqa: E402
 from pyefis.instruments.ai import terrain_shading  # noqa: E402
 
@@ -110,6 +111,7 @@ uniform float u_morph_on;          // 1 = geomorph toward the next-coarser
                                    // outermost level — nothing to match)
 uniform sampler2D u_heightmap;     // R32F, single-channel metres
 uniform vec3  u_sun_dir;           // light vector, ENU (sun_position)
+uniform float u_sun_on;            // 1 = light from u_sun_dir (SVSSUN1)
 uniform float u_ambient;           // scene palette lighting (SVSNIGHT1)
 uniform float u_diffuse;
 
@@ -170,9 +172,13 @@ void main() {
     float dN = ((elev_n_m - elev_m) / max(texel_m.y, 1.0)) * SLOPE_EXAG;
     float mag = sqrt(dE * dE + dN * dN + 1.0);
     vec3 normal = vec3(-dE / mag, -dN / mag, 1.0 / mag);
-    // Direction from u_sun_dir (SVSSUN1); strength from the scene
+    // Direction: the real sun when u_sun_on (SVSSUN1), else the fixed
+    // light, kept as the literal constant expression -- a uniform carrying
+    // the same vector rounds one pixel differently. Strength: the scene
     // palette and dimmer, or the day light for alert terrain (SVSNIGHT1).
-    float diff = clamp(dot(normal, normalize(u_sun_dir)), 0.0, 1.0);
+    vec3 sun_dir = u_sun_on > 0.5 ? normalize(u_sun_dir)
+                                  : normalize(vec3(-1.0, 1.0, 2.0));
+    float diff = clamp(dot(normal, sun_dir), 0.0, 1.0);
     v_lit_scene = u_ambient + u_diffuse * diff;
     v_lit_day   = DAY_AMBIENT + DAY_DIFFUSE * diff;
 
@@ -1016,8 +1022,11 @@ class SVSGLRenderer:
                     self._u["u_haze_inv"], float(self._frame_haze_inv))
                 self._program.setUniformValue(
                     self._u["u_heightmap"], 0)
+                light = p.light_dir(ac_lat, ac_lon)
+                self._program.setUniformValue(self._u["u_sun_dir"], *light)
                 self._program.setUniformValue(
-                    self._u["u_sun_dir"], *p.light_dir(ac_lat, ac_lon))
+                    self._u["u_sun_on"],
+                    0.0 if light == sun_position.FIXED_LIGHT_VEC else 1.0)
                 self._program.setUniformValue(
                     self._u["u_green_ft"], float(p.green_ft))
                 self._program.setUniformValue(
@@ -2036,7 +2045,7 @@ class SVSGLRenderer:
                      "u_patch_extent_m", "u_tex_xform",
                      "u_level_spacing", "u_level_origin",
                      "u_level_half", "u_morph_on",
-                     "u_heightmap", "u_sun_dir",
+                     "u_heightmap", "u_sun_dir", "u_sun_on",
                      "u_green_ft", "u_yellow_ft", "u_near_airport",
                      "u_apt_gate_ft", "u_safe_grad", "u_relief",
                      "u_tex_amp",

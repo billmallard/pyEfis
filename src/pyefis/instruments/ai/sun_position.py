@@ -21,10 +21,11 @@ import math
 from datetime import datetime, timezone
 
 # The shader's historical constant light, vec3(-1, 1, 2) in ENU (x east,
-# y north, z up): azimuth 315 deg, elevation ~54.7 deg. Uploaded as is; the
-# shader normalizes u_sun_dir, so the default render stays byte-identical
-# to the old constant (a CPU-normalized vector rounds differently and moved
-# 3 pixels by one level in the bench A/B).
+# y north, z up): azimuth 315 deg, elevation ~54.7 deg. When light_dir
+# returns it, the renderer sets u_sun_on = 0 and the shader keeps its own
+# literal constant, so the default render stays byte-identical to dev (any
+# uploaded copy of the vector rounded one to three pixels differently in the
+# bench A/B).
 FIXED_LIGHT_VEC = (-1.0, 1.0, 2.0)
 FIXED_LIGHT_DIR = tuple(c / math.sqrt(6.0) for c in FIXED_LIGHT_VEC)
 
