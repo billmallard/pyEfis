@@ -91,11 +91,23 @@ unless that window match matters to him.
   the real sun direction, falling back to the fixed light when the sun is down.
   `sun_time_utc` pins the clock (ISO 8601) for captures.
 - `tools/svs_capture.py --sun-utc <ISO8601>` turns it on for one capture.
-- **Default unchanged, byte for byte.** The coastal pose rendered with the
-  option off on this branch (`b0a77d6`) and on `dev` (`ed48de4`) gives the same
-  PNG on the Beelink, sha256 `6c10a272...e632ee` both. A first cut uploaded a
-  CPU-normalized vector, which moved 3 pixels by one level; normalizing in the
-  shader fixed that.
+- **Default unchanged, byte for byte.** With the option off the terrain
+  program compiles `dev`'s exact vertex shader text
+  (`svs_gl.terrain_vert_body(False)`); only with it on is the fixed light line
+  swapped for `normalize(u_sun_dir)`. On the Beelink after merging SVSNIGHT1,
+  this branch (`c8a91c0`) and `dev` (`b00bb3c`) render the coastal pose to the
+  same PNG with the day palette (sha256 `a580621a...4561d`) and with the night
+  palette at dimmer 30 (`6914787a...27fa`). Two runtime routes failed this
+  check by one pixel at one level, deterministically: uploading the fixed
+  vector through a uniform, and selecting between uniform and literal on a
+  flag.
+- **With the night palette or the dimmer.** The two compose:
+  `sun_lighting` sets only the light's direction, and the scene palette and
+  dimmer (SVSNIGHT1) set its strength. Alert terrain keeps the day strength
+  from the sun's direction. With the sun down, the direction falls back to the
+  fixed light.
+
+  ![night palette at dimmer 30, sun lighting off vs sun at noon](images/aer-8174/night_sun_coastal.png)
 
 Not covered: the CPU tiers, the moving map's hillshade and the configurator's
 JS twin of the shader still use their own fixed light; the `clearance`

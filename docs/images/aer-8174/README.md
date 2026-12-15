@@ -24,8 +24,17 @@ sidecar recorded `pyefis_rev: b0a77d6` and `capture_mode: offscreen`.
    prints the measurement table. It reproduces the committed sheets byte for
    byte from the frames.
 
-The default-unchanged check: the coastal fixed-light frame from this branch and
-the same capture from `dev` at `ed48de4` both hash to sha256
-`6c10a272cb6b36b2319831a9b180ebcebb9c4352849809197059dbd9c1e632ee`.
+The default-unchanged check, after merging SVSNIGHT1: the coastal pose with
+`sun_lighting` off, from this branch at `c8a91c0` and from `dev` at `b00bb3c`,
+on the Beelink. With the day palette both hash to sha256
+`a580621a4801e865dab90af1f78ed01642540a01b594a8d89ec060479ac4561d`. With
+`--scene-palette night --dim 30` both hash to
+`6914787aac0ad64c9eba78c693d30b1face676625ce264a1ad8183901c9927fa`. Each
+side rendered the day pose three times with the same hash.
+(Before the merge, `b0a77d6` and `ed48de4` matched at `6c10a272...e632ee`.)
+
+`night_sun_coastal.png`: the same night/dim 30 capture, `sun_lighting` off
+(left) and with `--sun-utc 2026-12-15T19:54:25Z` (right), at `c8a91c0`.
+Panels are scaled 0.5x.
 
 The 20 full-size frames are not committed (4 MB); re-run `render.sh` for them.
