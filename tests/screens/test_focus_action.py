@@ -675,6 +675,60 @@ def test_a_flight_plan_launcher_key_opens_its_page_and_takes_the_knob(
     assert _sent(keys, "HEADBUG") == []
 
 
+def _tabbed_fpl_screen(keys, qtbot):
+    """Bill's panel (FPLTAB1): the flight plan sits on the second tab of a
+    tab_section, beside the screen's other instruments."""
+    from tests.instruments.flight_plan.test_flight_plan import _define_all_fp1_keys
+    _define_all_fp1_keys(keys)
+    tabs = {"type": "tab_section", "row": 0, "column": 10,
+            "span": {"rows": 10, "columns": 10},
+            "tabs": [{"label": "Map", "layout": {"rows": 1, "columns": 1},
+                      "instruments": []},
+                     {"label": "Flight Plan",
+                      "layout": {"rows": 10, "columns": 10},
+                      "instruments": [dict(FPL_CFG, column=0)]}]}
+    screen = _screen(qtbot, [HSI_CFG, tabs])
+    section = next(i for i in screen.instruments.values()
+                   if type(i).__name__ == "TabSection")
+    fpl = screen.findChildren(FlightPlan)[0]
+    assert section.stack.currentIndex() == 0 and not fpl.isVisible()
+    return screen, section, fpl
+
+
+@pytest.mark.parametrize("pulse, page, menu", [
+    ("TSBTN144", "fpl", False), ("TSBTN145", "dto", False),
+    ("TSBTN146", "proc", False), ("TSBTN147", "catalog", False),
+    ("TSBTN148", "entry", False), ("TSBTN149", "menu", True),
+])
+def test_a_launcher_key_brings_the_flight_plan_tab_forward(
+        keys, qtbot, pulse, page, menu):
+    """FPLTAB1: on a screen whose flight plan is on a tab not showing, the
+    key switches to that tab, opens the page there, and the knob works it."""
+    screen, section, fpl = _tabbed_fpl_screen(keys, qtbot)
+    _pulse(pulse)
+    assert section.stack.currentIndex() == 1
+    assert fpl.isVisible()
+    assert fpl._page == ("fpl" if menu else page)
+    assert fpl._menu_open is menu
+    assert edit_focus.owner() is not None
+    assert edit_focus.owner().focused_instrument() is fpl
+
+
+def test_a_flight_plan_on_a_screen_not_showing_does_not_take_the_page(
+        keys, qtbot):
+    """FPLTAB1: with the panel's Flight Plan tab and the stock FLIGHTPLAN
+    screen both built, only the one on the showing screen answers."""
+    screen, section, fpl = _tabbed_fpl_screen(keys, qtbot)
+    hidden = _screen(qtbot, [FPL_CFG])
+    other = _of(hidden, FlightPlan)
+    hidden.hide()
+    other._page = "fpl"
+    _pulse("TSBTN145")
+    assert fpl._page == "dto" and section.stack.currentIndex() == 1
+    assert other._page == "fpl"
+    assert edit_focus.owner().focused_instrument() is fpl
+
+
 @pytest.mark.parametrize("name, dbkey, page", [
     ("fpl-launch-fpl.yaml", "TSBTN{id}44", "fpl"),
     ("fpl-launch-dto.yaml", "TSBTN{id}45", "dto"),
@@ -688,12 +742,13 @@ def test_the_launcher_button_file_runs_the_same_actions(name, dbkey, page):
         cfg = yaml.safe_load(f)
     assert cfg["dbkey"] == dbkey
     (cond,) = cfg["conditions"]
-    assert cond["actions"] == [{"show screen": "FLIGHTPLAN"},
+    assert cond["actions"] == [{"show screen for": "flight_plan, FLIGHTPLAN"},
                                {"flightplan page": page}]
     with open(BINDINGS) as f:
         bound = [(b["action"], b["args"]) for b in yaml.safe_load(f)["items"]
                  if b["key"] == dbkey]
-    assert bound == [("show screen", "FLIGHTPLAN"), ("flightplan page", page)]
+    assert bound == [("show screen for", "flight_plan, FLIGHTPLAN"),
+                     ("flightplan page", page)]
 
 
 def test_the_release_button_file_runs_the_same_action():

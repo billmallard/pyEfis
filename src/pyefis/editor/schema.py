@@ -344,6 +344,10 @@ _ACTIONS = [
     # --- screen navigation ---
     {"verb": "show screen", "label": "Show screen", "group": "screen",
      "arg": {"kind": "screen"}, "help": "jump to a named screen"},
+    {"verb": "show screen for", "label": "Show screen for instrument",
+     "group": "screen", "arg": {"kind": "string"},
+     "help": "'<instrument type>, <screen>': stay on the showing screen if it "
+             "holds that instrument (in any tab), else jump to the screen"},
     {"verb": "show next screen", "label": "Next screen", "group": "screen",
      "arg": {"kind": "none"}, "help": "cycle to the next screen"},
     {"verb": "show previous screen", "label": "Previous screen", "group": "screen",

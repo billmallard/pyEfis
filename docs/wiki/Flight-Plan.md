@@ -428,6 +428,10 @@ From the bench panel:
 A screen button can open the page with the action `flightplan page` (`fpl`,
 `entry`, `dto`, `proc`, `catalog`, `charts`, or `menu` for the FPL page's
 menu), after which the knob works that page, or start a Direct-To with `flightplan direct to <ident>`.
+Only a flight plan on the showing screen opens the page; one in a `tab_section`
+brings its tab forward first. The Tessera flight plan keys stay on a screen
+that has its own flight plan (a Flight Plan tab) and show the stock
+FLIGHTPLAN screen only from a screen that has none.
 An ident that names more than one place opens the Direct To page on the
 duplicate list instead; pick one and the Direct-To starts.
 
