@@ -566,12 +566,12 @@ def _svs_props():
              label="Scene palette",
              help="night = a dark sky and darker terrain, water and roads "
                   "for night flying; the terrain alert colours do not "
-                  "change" + dev),
+                  "change"),
         Prop("svs_follow_dimmer", "boolean", default=True, apply="special",
              label="Scene follows panel dimmer",
              help="the panel dimmer (DIM) also dims the sky, terrain, water "
                   "and roads; the terrain alert colours stay at full "
-                  "brightness" + dev),
+                  "brightness"),
         Prop("svs_clearance_green_ft", "number", default=1000, apply="special",
              label="Safe clearance (ft)",
              help="amber below this height over terrain (green at/above "

@@ -68,8 +68,8 @@ FIX keys it reads by default: `PITCH`, `LAT`, `LONG`, `TALT`, `ROLL`, `ALAT`, `T
 | `svs_min_range_nm` | Min auto range (NM) | `8` |  | (rendered on the device; not shown in the editor preview) |
 | `svs_palette` | Terrain palette | `clearance` | `clearance`, `subdued`, `high_contrast` | clearance-band colour scheme (rendered on the device; not shown in the editor preview) |
 | `svs_terrain_shading` | Terrain shading | `relief` | `relief`, `clearance` | relief = the moving map's elevation colours, with amber, red and magenta only where clearance is low; clearance = every patch coloured by its clearance (rendered on the device; not shown in the editor preview) |
-| `svs_scene_palette` | Scene palette | `day` | `day`, `night` | night = a dark sky and darker terrain, water and roads for night flying; the terrain alert colours do not change (rendered on the device; not shown in the editor preview) |
-| `svs_follow_dimmer` | Scene follows panel dimmer | on | on / off | the panel dimmer (DIM) also dims the sky, terrain, water and roads; the terrain alert colours stay at full brightness (rendered on the device; not shown in the editor preview) |
+| `svs_scene_palette` | Scene palette | `day` | `day`, `night` | night = a dark sky and darker terrain, water and roads for night flying; the terrain alert colours do not change |
+| `svs_follow_dimmer` | Scene follows panel dimmer | on | on / off | the panel dimmer (DIM) also dims the sky, terrain, water and roads; the terrain alert colours stay at full brightness |
 | `svs_clearance_green_ft` | Safe clearance (ft) | `1000` |  | amber below this height over terrain (green at/above it under clearance shading) |
 | `svs_clearance_yellow_ft` | Caution clearance (ft) | `500` |  | amber above this; red below |
 | `svs_terrain_grid` | Terrain grid | `0.35` | 0 to 1 | (rendered on the device; not shown in the editor preview) |
