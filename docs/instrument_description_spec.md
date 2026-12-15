@@ -322,12 +322,14 @@ Settled by INS9:
 - **An installer's colour override** is ignored outside `on_fail` when it is red or amber, and
   logged (section 7, Colours). B6 then holds on the glass, not only in the file.
 
+Settled by INS11:
+- **Distribution** (section 12): the configurator stores each file with the design, and
+  config-pull writes it into `instruments/` on the device.
+
 Open:
 - **The dim** (section 6) and **a gauge with no readout** (on fail it loses its pointer and its
   bands dim, with no `XXX` of its own) are looks the project owner rules on from the bench
   captures.
-- **Distribution** (section 12): pyEfis reads `instruments/*.yaml` from its config directory.
-  The configurator's config pull does not deliver one yet.
 - **Families beyond `scale_gauge`** (a tape, lamps, readouts) and static bezel art: version 2
   at the earliest.
 
@@ -358,11 +360,18 @@ Open:
   `instrument_table.load_descriptions` before any screen is built. A folder with no `*.yaml`
   imports nothing, so a panel without descriptions is unchanged, and the interpreter is not in
   the primary-flight core (`docs/safety/core_modules.yaml`).
-- **How a file gets there.** Traced 2026-11-29 on makerplane-data `dev` (`51d5cbd`):
-  `pyefis_data/config_pull.py` installs screens (`screens/managed*.yaml`), the `preferences:`,
-  `main:` and `fixgw:` blocks, and nothing else. No path delivers a description file today. A
-  builder copies one into `instruments/` by hand; delivery with the panel is the configurator's
-  side (INS10, or a config-pull change), on the same served config so nothing new is published.
+- **How a file gets there** (INS11). Traced 2026-12-15 on makerplane-data `dev` (`7250a03`).
+  The configurator saves each described type's file with the design: `save()` in
+  `configurator/public/editor.html` refuses a design whose `user.*` type has no file and sends
+  the files with the YAML, and `configurator/src/instrument_descriptions.ts` stores them beside
+  the panel and serves them as a top-level `instrument_descriptions:` block,
+  `{<type>: {sha256, base64}}`, on the same served config. `pyefis_data/config_pull.py`
+  (`_served_descriptions` and `_apply_descriptions`, lines 618-666) checks each entry's hash
+  and writes it to `instruments/managed_<type>.yaml`, and removes a `managed_*.yaml` the panel
+  no longer serves. A malformed block changes nothing. The files are part of the panel
+  snapshot, so a failed install rolls them back with the screens. A file without the
+  `managed_` prefix is the builder's: config-pull never touches it, so copying one in by hand
+  still works. pyEfis validates every file again on load (Registration, below).
 - **Registration.** Each file is validated with B9 checked against the shipped types. A valid
   file becomes an `InstrumentSpec` (its options are the properties, its fixkey defaults the
   default keys) whose builder is `DescribedInstrument`. A refused file, or one of two files
