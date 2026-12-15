@@ -36,7 +36,8 @@ def load_real_client():
 REAL_CLIENT = load_real_client()
 
 PRIMARY_FLIGHT_KEYS = ["PITCH", "ROLL", "ALT", "IAS", "HEAD", "VS", "ALAT"]
-OTHER_KEYS = ["OAT", "FUELQ1"]
+# MAPRANGE stands for the keys only pyEfis writes (FAILSTICK1, AER-8142).
+OTHER_KEYS = ["OAT", "FUELQ1", "MAPRANGE"]
 ALL_KEYS = PRIMARY_FLIGHT_KEYS + OTHER_KEYS
 
 TIMEOUT_S = 1.0
@@ -58,6 +59,9 @@ class FakeGateway:
     def __init__(self, keys):
         self.keys = keys
         self.values = {k: 12.5 for k in keys}
+        # Each key's flags as a value frame carries them: annunciate, old,
+        # bad, fail, secondary fail.  A client write sets them.
+        self.flags = {k: "00000" for k in keys}
         self.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.listener.bind(("127.0.0.1", 0))
@@ -81,7 +85,13 @@ class FakeGateway:
             return "@s{0}\n".format(key)
         if line.startswith("@r"):
             self.reads += 1
-            return "@r{0};{1};00000\n".format(key, self.values[key])
+            return "@r{0};{1};{2}\n".format(key, self.values[key],
+                                             self.flags[key])
+        if not line.startswith("@") and line.count(";") == 2:
+            # A client write, ID;value;abfs (netfixascii.rst).
+            key, value, abfs = line.split(";")
+            self.values[key] = value
+            self.flags[key] = abfs[0] + "0" + abfs[1:]
         return ""
 
     def _serve(self):
@@ -227,6 +237,33 @@ def test_next_good_frame_clears_the_failed_state(gateway_and_db, qtbot):
     qtbot.waitUntil(lambda: not any(i.fail for i in all_items(db)),
                     timeout=WAIT_MS)
     assert not w.tripped
+    w.stop()
+
+
+def test_a_key_pyefis_wrote_during_an_outage_recovers_clean(
+        gateway_and_db, qtbot, monkeypatch):
+    # FAILSTICK1 (AER-8142): the map publishes its range while the link is
+    # down and every item is marked failed.  Nothing else writes MAPRANGE,
+    # so the recovery re-read returns whatever flags that write left.
+    monkeypatch.setattr(pyavtools.fix.DB_Item, "output_value",
+                        pyavtools.fix.DB_Item.output_value)
+    fix_watchdog.use_spec_flag_order()
+    gw, db = gateway_and_db
+    monkeypatch.setattr(pyavtools.fix, "db", db, raising=False)
+    w = make_watchdog(db)
+    gw.hang()
+    qtbot.waitUntil(lambda: w.tripped, timeout=WAIT_MS)
+    rng = db.get_item("MAPRANGE", wait=False)
+    assert rng.fail
+    rng.value = 20.0
+    rng.output_value()  # as the map's live binding does
+
+    gw.resume()
+    qtbot.waitUntil(lambda: not w.tripped, timeout=WAIT_MS)
+    qtbot.waitUntil(lambda: not any(i.fail for i in all_items(db)),
+                    timeout=WAIT_MS)
+    assert gw.values["MAPRANGE"] == "20.0"
+    assert gw.flags["MAPRANGE"] == "00000"
     w.stop()
 
 
