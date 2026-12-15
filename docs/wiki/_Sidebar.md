@@ -19,6 +19,7 @@
 
 **Customizing**
 - [Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator)
+- [Described Instruments](Described-Instruments)
 
 **Install & Run**
 - [Headless Linux Appliance](Headless-Linux-Appliance)

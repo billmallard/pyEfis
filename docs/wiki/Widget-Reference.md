@@ -116,6 +116,6 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 panels that use them keep working.
 
 Types named `user.` come from your own description files; see
-[Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#described-instruments).
+[Described Instruments](Described-Instruments).
 
 The FIX keys themselves are described on [FIX Database Keys](FIX-Database-Keys).
