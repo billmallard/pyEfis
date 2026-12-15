@@ -15,6 +15,13 @@ type loses its screen to a missing key any more. Each draws the fail look it alr
 and `tests/safety/test_missing_key_fail_look.py` holds every one of the 21 to a
 pixel-identical match with the same widget failed.
 
+A key that is missing at start and defined later (the gateway restarts with more keys)
+binds without a pyEfis restart for the generic gauges and for anything subscribed through
+`BugBinding` (KEYLATE1, AER-8209, pyEfis #877; `instruments/helpers/late_keys.py`). The
+types that read their key through `item_or_failed` keep the failed stand-in until a
+restart; they move onto `BugBinding` under INS6. A screen sized from the key count (the
+`cylinders:` group) is not rebuilt.
+
 ## The reference
 
 The rule each cell is judged against is the one the tapes set and the FHA records
