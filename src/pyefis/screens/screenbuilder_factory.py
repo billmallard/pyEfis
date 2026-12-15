@@ -1251,6 +1251,11 @@ _register(InstrumentSpec(
              help="widest string the readout reserves space for (sizing)"),
         Prop("show_units", "boolean", default=False, label="Show units",
              help="append the FIX key's engineering units to the readout"),
+        Prop("value_format", "enum", default="number",
+             enum=["number", "h:mm"], label="Value format",
+             help="number: the value with its decimal places; h:mm: a key in "
+                  "seconds as hours and whole minutes (ENDUR), minutes cut, "
+                  "never rounded up"),
         _unit_switch_prop("temperature"),
         _unit_switch_prop("pressure"),
         _unit_switch_prop("altitude"),
@@ -2281,6 +2286,14 @@ def build_cas_marker(screen, config, font_percent=None, font_family=None,
                                    font_percent=font_percent)
 
 
+def build_fuel_load(screen, config, font_percent=None, font_family=None,
+                    replace=None):
+    # font_percent is a multiplier on the tile's height-derived text sizes,
+    # the reading build_cas_marker gives it.
+    return instrument("FuelLoad")(screen, font_family=font_family,
+                                  font_percent=font_percent)
+
+
 _CAS_DBKEYS = ["CASMSG{}".format(n) for n in range(1, 13)] + [
     "CASCNT", "CASTOP", "CASSEQ", "CASACK"]
 
@@ -2335,6 +2348,29 @@ _register(InstrumentSpec(
     dbkeys=_CAS_DBKEYS,
     properties=_cas_props(),
     preview={"level": "caution", "text": "CAUTION"},
+))
+
+# `fuel_load` (FUELC4, pyEfis#814, CAP-304): the fuel computer's load
+# control. A tile showing FUELSTAT as words and the last FUELCMD answer; a
+# touch opens a panel that writes one "<seq> VERB [gal] [@START]" line and
+# shows FUELCMDACK and FUELMSG. Spec: docs/fuel_computer.md. The readouts are
+# numeric_display gauges on FUELUSED, FUELREM and ENDUR.
+_register(InstrumentSpec(
+    type="fuel_load",
+    label="Fuel Load",
+    category="control",
+    builder=build_fuel_load,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["FUELCMD", "FUELCMDACK", "FUELMSG", "FUELSTAT"],
+    properties=[
+        Prop("start_default", "boolean", default=True,
+             label="As of start, by default",
+             help="the panel opens with AS OF START on, so FULL, TABS and SET "
+                  "apply the load as of engine start (@START) and keep the "
+                  "burn since; the gateway refuses it without a tach"),
+    ],
+    preview={"status": "LOAD SET", "result": "DONE FULL 48.0"},
 ))
 
 # The autopilot mode controller (AFC3, brief autopilot_control_head_plan.md

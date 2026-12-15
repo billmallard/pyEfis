@@ -81,6 +81,7 @@ INSTRUMENTS = {
     "DataAnnunciation": "pyefis.instruments.data_status",
     "CASWindow": "pyefis.instruments.cas",
     "CASMarker": "pyefis.instruments.cas",
+    "FuelLoad": "pyefis.instruments.fuel_computer",
     "CASNotShownCue": "pyefis.instruments.cas",
     "TonePlayer": "pyefis.instruments.cas.aural",
     "AboutSystem": "pyefis.instruments.about",
