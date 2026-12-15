@@ -29,8 +29,9 @@ The default-unchanged check, after merging SVSNIGHT1: the coastal pose with
 on the Beelink. With the day palette both hash to sha256
 `a580621a4801e865dab90af1f78ed01642540a01b594a8d89ec060479ac4561d`. With
 `--scene-palette night --dim 30` both hash to
-`6914787aac0ad64c9eba78c693d30b1face676625ce264a1ad8183901c9927fa`. Each
-side rendered the day pose three times with the same hash.
+`6914787aac0ad64c9eba78c693d30b1face676625ce264a1ad8183901c9927fa`. `dev`
+rendered the day pose three times with the same hash, so the check is not
+at the mercy of run-to-run noise.
 (Before the merge, `b0a77d6` and `ed48de4` matched at `6c10a272...e632ee`.)
 
 `night_sun_coastal.png`: the same night/dim 30 capture, `sun_lighting` off
