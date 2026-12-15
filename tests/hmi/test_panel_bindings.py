@@ -38,7 +38,7 @@ SPIKE_PAGE = {
 
 #: The map's stock buttons (MAPCTL2): slot -> (button file, the key it
 #: writes); 62 is TRAFFIC (MAPCTL3), 63 AIRSPACE (AIRSP5), 66 the
-#: orientation (MAPORIENT1).
+#: orientation (MAPORIENT1), 67 the ND mode (TESSND1).
 MAP_BUTTONS = {
     53: ("map-airports.yaml", "MAPAIRPORTS"),
     54: ("map-waypoints.yaml", "MAPFIXES"),
@@ -52,14 +52,18 @@ MAP_BUTTONS = {
     62: ("map-traffic.yaml", "MAPTRAFFIC"),
     63: ("map-airspace.yaml", "MAPAIRSPACE"),
     66: ("map-orientation.yaml", "MAPORIENT"),
+    67: ("map-nd.yaml", "MAPNDMODE"),
 }
+#: Presses that bring a map key back to where it started: two for a toggle,
+#: three for the ND's off, arc, centred.
+MAP_CYCLE = {67: 3}
 #: fix-gateway's initial for each map key (DCLTR8, MAPCTL1, AIRSP4,
-#: map.yaml's MAPORIENT).
+#: map.yaml's MAPORIENT and MAPNDMODE).
 MAP_KEY_INITIAL = {
     "MAPAIRPORTS": True, "MAPFIXES": False, "MAPNAVAIDS": True,
     "MAPAIRWAYS": False, "MAPROADS": True, "MAPRIVERS": True,
     "MAPSTYLE": 0, "MAPRADAR": False, "MAPMETAR": False, "MAPTRAFFIC": True,
-    "MAPAIRSPACE": True, "MAPORIENT": 0,
+    "MAPAIRSPACE": True, "MAPORIENT": 0, "MAPNDMODE": 0,
 }
 
 
@@ -131,6 +135,9 @@ def panel_keys(fix):
         elif key == "MAPORIENT":
             # fix-gateway database/map.yaml: 0 to 2, as shipped.
             fix.db.define_item(key, key, "int", 0, 2, "index", 0, "")
+        elif key == "MAPNDMODE":
+            # fix-gateway database/map.yaml: 0 to 3, as shipped.
+            fix.db.define_item(key, key, "int", 0, 3, "index", 0, "")
         else:
             fix.db.define_item(key, key, "bool", None, None, "", 0, "")
         fix.db.set_value(key, initial)
@@ -212,11 +219,11 @@ def test_each_binding_is_its_button_files_command():
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
     # 29 one-action buttons (the COM standby focus pair is TESS6's), the
-    # twelve map toggles (MAPCTL2, TRAFFIC from MAPCTL3, AIRSPACE from
-    # AIRSP5 and the orientation from MAPORIENT1), the six two-action flight
-    # plan launchers (TESS7) and the NAV standby focus pair (NAVR2): one
-    # binding per action, in the file's order.
-    assert len(bindings) == 29 + 12 + 6 * 2 + 2
+    # thirteen map toggles (MAPCTL2, TRAFFIC from MAPCTL3, AIRSPACE from
+    # AIRSP5, the orientation from MAPORIENT1 and the ND from TESSND1), the
+    # six two-action flight plan launchers (TESS7) and the NAV standby focus
+    # pair (NAVR2): one binding per action, in the file's order.
+    assert len(bindings) == 29 + 13 + 6 * 2 + 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
@@ -287,15 +294,16 @@ def _changed(before, after):
 @pytest.mark.parametrize("slot", sorted(MAP_BUTTONS))
 def test_each_map_pulse_toggles_only_its_key(panel_keys, slot):
     # MAPCTL2: a head pulses TSBTN1<slot> on any screen, with no map and no
-    # button showing; the press writes its own key and nothing else, and a
-    # second press puts it back.
+    # button showing; the press writes its own key and nothing else, and the
+    # rest of its cycle (a second press for a toggle) puts it back.
     _name, key = MAP_BUTTONS[slot]
     _start()
     before = _watched(panel_keys)
     _pulse(f"TSBTN1{slot}")
     after = _watched(panel_keys)
     assert _changed(before, after) == {key}
-    _pulse(f"TSBTN1{slot}")
+    for _ in range(MAP_CYCLE.get(slot, 2) - 1):
+        _pulse(f"TSBTN1{slot}")
     assert _watched(panel_keys) == before
 
 
@@ -347,6 +355,43 @@ def test_orientation_binding_is_skipped_on_a_gateway_without_slot_66(
     assert data.binds("TSBTN163") and data.binds("TSBTN165")
     assert not data.binds("TSBTN166")
     assert "Data binding on TSBTN166 skipped" in caplog.text
+
+
+def test_nd_pulse_steps_off_arc_and_centred(panel_keys):
+    # TESSND1: the Tessera map page's ND key pulses TSBTN167, and the ND
+    # steps off (0), expanded (1), ctr (2), off.  MAPNDMODE's max is 3 in
+    # fix-gateway; the span 3 keeps the press off 3, which is no mode,
+    # whatever max a gateway gives the key.
+    _start()
+    nd = panel_keys.db.get_item("MAPNDMODE")
+    seen = []
+    for _ in range(4):
+        _pulse("TSBTN167")
+        seen.append(nd.value)
+    assert seen == [1, 2, 0, 1]
+
+
+def test_nd_button_names_the_mode_set(panel_keys, qtbot):
+    # TESSND1: the glass button reads the mode the key holds, as the
+    # Tessera ND key does: ND OFF, ND ARC, ND CTR.
+    hmi.initialize({"main": {"nodeID": 1}})
+    w = _button(qtbot, "map-nd.yaml", visible=True)
+    nd = panel_keys.db.get_item("MAPNDMODE")
+    for mode, text in ((1, "ND ARC"), (2, "ND CTR"), (0, "ND OFF")):
+        nd.value = mode
+        nd.output_value()
+        assert w._button.text() == text
+
+
+def test_nd_binding_is_skipped_on_a_gateway_without_slot_67(fix, caplog):
+    # A fix-gateway older than TESSND1 has 66 touchscreen slots: the ND
+    # binding is skipped with a log line, and the orientation's still loads.
+    for n in range(53, 67):
+        fix.db.define_item(f"TSBTN1{n}", "Touch Button", "bool", None, None, "", 0, "")
+    _start()
+    assert data.binds("TSBTN166")
+    assert not data.binds("TSBTN167")
+    assert "Data binding on TSBTN167 skipped" in caplog.text
 
 
 def test_map_bindings_are_skipped_on_a_gateway_without_their_slots(fix, caplog):
