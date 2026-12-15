@@ -296,6 +296,7 @@ case-sensitive.
 | Action | Argument | What it does |
 |---|---|---|
 | `show screen` | screen name | Go to that screen. A name the config lacks is logged and ignored. |
+| `show screen for` | `type, screen` | Stay on the showing screen if it places an instrument of that `type`, in any tab; otherwise go to `screen`. `flight_plan, FLIGHTPLAN` keeps a panel with its own Flight Plan tab on its screen and sends a layout without one to the stock FLIGHTPLAN screen. |
 | `show next screen` / `show previous screen` | any | Step through the screens, wrapping. |
 | `set value` | `KEY,value` | Write a FIX value. |
 | `change value` | `KEY,delta` | Add to a FIX value, held within its range. |
@@ -309,7 +310,7 @@ case-sensitive.
 | `set egt mode` | `normalize`, `peak`, `lean`, `reset peak` or `normal` | Drive the EGT bars set up for it. See [Engine Monitoring](Engine-Monitoring#leaning-egt-modes). |
 | `set airspeed mode` | empty, or `0`, `1`, `2` | Step the `airspeed_box` through TAS, GS, IAS, or pick one (0 TAS, 1 GS, 2 IAS). |
 | `checklist next item` / `checklist previous item` / `checklist toggle item` / `checklist next unacked` / `checklist next list` / `checklist previous list` / `checklist reset` | a checklist's `hmi_group`, or empty for all | Drive a checklist. |
-| `flightplan page` | `fpl`, `entry`, `dto`, `proc`, `catalog`, `charts` or `menu`, then optionally the `hmi_group` | Open a page of the flight plan: `entry` is the footer's ADD, `menu` opens the FPL page's menu. The instrument then takes the screen's knob, as a touch on it would. The `buttons/fpl-launch-*.yaml` files (`TSBTN{id}44` to `TSBTN{id}49`, the Tessera flight plan keys) run `show screen: FLIGHTPLAN` and then this, and so do the stock bindings on those keys. |
+| `flightplan page` | `fpl`, `entry`, `dto`, `proc`, `catalog`, `charts` or `menu`, then optionally the `hmi_group` | Open a page of the flight plan: `entry` is the footer's ADD, `menu` opens the FPL page's menu. Only a flight plan on the showing screen answers. It brings its tab forward if it sits in a `tab_section`, then takes the screen's knob, as a touch on it would. The `buttons/fpl-launch-*.yaml` files (`TSBTN{id}44` to `TSBTN{id}49`, the Tessera flight plan keys) run `show screen for: flight_plan, FLIGHTPLAN` and then this, and so do the stock bindings on those keys. |
 | `flightplan direct to` | an ident, or empty | Start a Direct-To; empty opens the Direct To page. |
 | `activate menu` | menu name | Open a menu. |
 | `activate menu item` | number, from 1 | Press a menu item. |
