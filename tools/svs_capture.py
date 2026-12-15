@@ -287,6 +287,20 @@ def parse_args(argv=None):
         "renderer's default (relief)",
     )
     look.add_argument(
+        "--scene-palette",
+        choices=("day", "night"),
+        default=None,
+        help="the SVS scene_palette option (SVSNIGHT1). Omitted: the "
+        "renderer's default (day)",
+    )
+    look.add_argument(
+        "--dim",
+        type=int,
+        default=None,
+        help="panel dimmer level, 0-100 (FIX key DIM, SVSNIGHT1). Omitted: "
+        "the key is not defined, so a capture is unchanged from before it",
+    )
+    look.add_argument(
         "--msaa",
         type=int,
         default=1,
@@ -778,6 +792,13 @@ def seed_mock_fix(args):
         item.bad = False
         item.fail = False
         values["BANKBUG"] = args.bank_bug
+    if getattr(args, "dim", None) is not None:
+        fix.db.define_item("DIM", "Panel Dimmer Level", "int", 0, 100, "",
+                           0, "")
+        item = fix.db.get_item("DIM")
+        item.bad = False
+        item.fail = False
+        values["DIM"] = args.dim
     if getattr(args, "fd", None) is not None:
         for key, dtype, lo, hi in (("FDENG", "bool", 0, 1),
                                    ("FDPITCH", "float", -90.0, 90.0),
@@ -962,6 +983,8 @@ def main(argv=None):
     }
     if args.terrain_shading:
         svs_config["terrain_shading"] = args.terrain_shading
+    if args.scene_palette:
+        svs_config["scene_palette"] = args.scene_palette
 
     # show_fpm follows terrain_only today; --symbology-only leaves it True
     # (the same as the plain default capture) because the FPM is real
