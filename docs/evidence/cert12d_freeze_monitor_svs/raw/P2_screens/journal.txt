@@ -1,0 +1,8 @@
+Dec 07 08:32:06.024736 pyefis python[188555]: INFO:20261207-08:32:06:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:32:06.032058 pyefis python[188555]: INFO:20261207-08:32:06:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:32:06.254605 pyefis python[188555]: INFO:20261207-08:32:06:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:32:06.291696 pyefis python[188555]: INFO:20261207-08:32:06:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601
+Dec 07 08:32:20.960555 pyefis python[188555]: INFO:20261207-08:32:20:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:32:20.967985 pyefis python[188555]: INFO:20261207-08:32:20:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:32:21.189970 pyefis python[188555]: INFO:20261207-08:32:21:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:32:21.227549 pyefis python[188555]: INFO:20261207-08:32:21:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601

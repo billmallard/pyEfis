@@ -1,0 +1,9 @@
+ARMED 1796599184.345
+HANG_START 1796599184.543446858
+BACK 1796599194.985 pid=147415 restarts=2
+C1_disarmed_15s t=1796599209.011 pid=147415 stat=Rsl restarts=2 gw=@rROLL;-12.8078;00000
+C2_disarmed_65s t=1796599260.063 pid=147415 stat=Ssl restarts=2 gw=@rROLL;-4.2483;00000
+147651 /home/wpballard/pyEfis/.venv/bin/python -I /home/wpballard/pyEfis/src/pyefis/frame_supervisor.py --pid 147415 --timeout 3.0 --state /home/wpballard/.local/state/pyefis/frame_monitor.json --stats /home/wpballard/.local/state/pyefis/frame_monitor_stats.json
+@rSYSMENU;True;00000
+@rSYSMENU;False;00000
+C3_menu t=1796599263.715 pid=147415 stat=Ssl restarts=2 gw=@rROLL;1.8788;00000

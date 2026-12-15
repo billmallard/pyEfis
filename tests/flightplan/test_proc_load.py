@@ -8,7 +8,7 @@ import pytest
 
 from pyefis.flightplan import fixbridge, geo, model
 from pyefis.flightplan import proc_load as L
-from pyefis.flightplan.procedures import ProcedureIndex, ProcedureLeg
+from pyefis.flightplan.procedures import Procedure, ProcedureIndex, ProcedureLeg
 from tests.flightplan import ksba_procedures
 from tests.flightplan.test_fixbridge import _define, _define_all_fp1_keys
 
@@ -354,3 +354,102 @@ def test_a_loaded_approach_crosses_the_bus_as_two_segments(fix, idx):
     assert db.get_item("FPL8FLAGS").value == 0x20 | 0x10          # GOLET hold, MAHP
     # The bus is the truth: the plan read back has the same segments.
     assert bridge.read_plan().to_json()["segments"] == plan.to_json()["segments"]
+
+
+# ---------------------------------------------------------------------------
+# FPLX7: the coded idents beside the display name
+# ---------------------------------------------------------------------------
+def test_each_procedure_carries_its_coded_ident_transition_and_runway(idx):
+    apr = idx.find("KSBA", "approach", "I07")
+    approach, missed = L.assemble(idx, apr, "GVO", magvar=-12.0)
+    assert (approach.pid, approach.trn, approach.rwy) == ("I07", "GVO", "RW07")
+    # The missed approach repeats its approach's three.
+    assert (missed.pid, missed.trn, missed.rwy) == ("I07", "GVO", "RW07")
+    approach, _ = L.assemble(idx, apr, L.VECTORS, magvar=-12.0)
+    assert (approach.pid, approach.trn) == ("I07", "")
+    sid = idx.find("KSBA", "sid", "FLOUT5")
+    (seg,) = L.assemble(idx, sid, "VTU", "RW07", magvar=-12.0, origin=_ksba())
+    assert (seg.pid, seg.trn, seg.rwy) == ("FLOUT5", "VTU", "RW07")
+    (seg,) = L.assemble(idx, sid, L.NO_TRANSITION, "RW07", magvar=-12.0, origin=_ksba())
+    assert (seg.pid, seg.trn) == ("FLOUT5", "")
+    star = idx.find("KSBA", "star", "PITBL2")
+    (seg,) = L.assemble(idx, star, "HEC", "RW25")
+    assert (seg.pid, seg.trn, seg.rwy) == ("PITBL2", "HEC", "RW25")
+
+
+def test_d_and_s_approaches_share_a_name_but_not_a_code():
+    """Brief FPLX1 5.3: both prefixes display as VORDME, so the name alone
+    cannot tell X-Plane which approach to load."""
+    s29 = Procedure(9, "KSMX", "approach", "S29", "29", "S", None, "2611")
+    d29 = Procedure(10, "KSMX", "approach", "D29", "29", "D", None, "2611")
+    assert L.procedure_name(s29) == L.procedure_name(d29) == "VORDME29"
+    assert L.coded_idents(s29, "GVO")["pid"] == "S29"
+    assert L.coded_idents(d29, "GVO")["pid"] == "D29"
+    assert L.coded_idents(s29, "GVO")["rwy"] == "RW29"
+    # A circling approach has no runway of its own.
+    vor_a = Procedure(11, "KSMX", "approach", "VOR-A", None, "V", None, "2611")
+    assert L.coded_idents(vor_a, L.VECTORS) == {"pid": "VOR-A", "trn": "", "rwy": ""}
+
+
+def test_inserting_a_procedure_keeps_its_codes(idx):
+    plan = _route("RZS", "KSBA")
+    L.insert(plan, "approach", L.assemble(idx, idx.find("KSBA", "approach", "I07"), "GVO"),
+             "KSBA")
+    approach = plan.segments[L.loaded(plan, "approach")[0]]
+    assert (approach.pid, approach.trn, approach.rwy) == ("I07", "GVO", "RW07")
+
+
+def test_a_procedure_the_pilot_cuts_is_no_longer_the_coded_one(idx):
+    plan = _route("RZS", "KSBA")
+    L.insert(plan, "approach", L.assemble(idx, idx.find("KSBA", "approach", "I07"), L.VECTORS),
+             "KSBA")
+    k = L.loaded(plan, "approach")[0]
+    i = sum(len(s.legs) for s in plan.segments[:k]) + 1     # GOYED, mid-approach
+    plan.remove(i)
+    assert all(s.pid == "" for s in plan.segments if s.kind == "approach")
+
+
+def test_the_codes_survive_a_saved_plan_file(idx):
+    plan = _route("RZS", "KSBA")
+    L.insert(plan, "approach", L.assemble(idx, idx.find("KSBA", "approach", "I07"), "GVO"),
+             "KSBA")
+    again = model.FlightPlan.from_json(plan.to_json())
+    assert [(s.pid, s.trn, s.rwy) for s in again.segments] == \
+        [(s.pid, s.trn, s.rwy) for s in plan.segments]
+    # A waypoint row writes none of them.
+    assert "pid" not in plan.to_json()["segments"][0]
+
+
+def test_the_codes_cross_the_bus_and_come_back(fix, idx):
+    _define_all_fp1_keys(fix)
+    _define(fix, "MAGVAR", "float", -12.0)
+    bridge = fixbridge.FixBridge(fix)
+    assert bridge.segment_codes
+    plan = _route("RZS", "KSBA")
+    L.insert(plan, "approach", L.assemble(idx, idx.find("KSBA", "approach", "I07"), "GVO"),
+             "KSBA")
+    bridge.publish(plan)
+    db = fix.db
+    assert [db.get_item(f"FPLS{k}PID").value for k in range(1, 5)] == ["", "I07", "I07", ""]
+    assert (db.get_item("FPLS2TRN").value, db.get_item("FPLS2RWY").value) == ("GVO", "RW07")
+    assert [(s.pid, s.trn, s.rwy) for s in bridge.read_plan().segments] == \
+        [(s.pid, s.trn, s.rwy) for s in plan.segments]
+    # A shorter plan blanks the rows it no longer uses.
+    bridge.publish(_route("RZS", "KSBA"))
+    assert db.get_item("FPLS2PID").value == ""
+
+
+def test_a_gateway_from_before_fplx7_gets_no_codes(fix, idx):
+    for key, dtype, blank in fixbridge.route_key_specs():
+        _define(fix, key, dtype, blank)
+    from tests.flightplan.test_fixbridge import _ENGINE_DEFAULTS, _ENGINE_DTYPES
+    for key, dtype in _ENGINE_DTYPES.items():
+        _define(fix, key, dtype, _ENGINE_DEFAULTS[dtype])
+    bridge = fixbridge.FixBridge(fix)
+    assert bridge.available and not bridge.segment_codes
+    plan = _route("RZS", "KSBA")
+    L.insert(plan, "approach", L.assemble(idx, idx.find("KSBA", "approach", "I07"), "GVO"),
+             "KSBA")
+    bridge.publish(plan)
+    assert fix.db.get_item("FPLS2ID").value == "ILS07.GVO"
+    assert all(s.pid == "" for s in bridge.read_plan().segments)

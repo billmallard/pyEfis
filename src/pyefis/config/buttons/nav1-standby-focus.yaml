@@ -1,0 +1,14 @@
+type: simple
+text: "NAV1\nSTBY"
+dbkey: TSBTN{id}64
+bg_color: "#101418"
+fg_color: "#00ffff"
+# Momentary: give the knob to NAV1's standby frequency, as a touch on it does
+# (NAVR2, the Tessera NAV page's NAV1 STANDBY key).  The knob writes the
+# radio's NAV1STDFREQSET; the nav_radio shows the radio's NAV1STDFREQ.
+# Nothing happens if no value on the showing screen edits it.  TSBTN{id}64
+# needs a fix-gateway with 65 touchscreen buttons a node (variables.yaml `s`).
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - focus: NAV1STDFREQ

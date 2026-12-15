@@ -17,12 +17,22 @@ instruments:
     options:
       font_mask: "100.000"
       decimal_places: 3 
+      # The radio's report.  The knob tunes the radio's standby live
+      # through COMSTDFREQSET (kHz) and never writes this key (TESS6):
+      # outer ring 1 MHz, wrapping 136 -> 118; inner knob one channel,
+      # wrapping inside the MHz.  encoder_radio_spacing is 25 or 8.33 (ICAO
+      # channel names).  The push asks the radio to swap (COMCMD SWAP).  A
+      # touch, or the com-standby-focus button, gives it the knob, which it
+      # keeps until focus moves away.
       dbkey: COMSTDFREQ{radio_id}
       encoder_order: 400027
-      encoder_multiplier: 0.025
+      encoder_set_key: COMSTDFREQSET{radio_id}
+      encoder_set_scale: 1000
+      encoder_radio_spacing: "25"
+      encoder_push_command: COMCMD{radio_id}
+      encoder_push_verb: SWAP
+      touch_edit: true
       font_family: DejaVu Sans Mono
-      encoder_num_enforce_multiplier: true
-      encoder_num_mask: "000.000"
 
   - type: value_text
     row: 8

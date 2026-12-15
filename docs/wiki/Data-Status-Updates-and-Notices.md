@@ -121,8 +121,20 @@ system category.
 
 ![About on the bench (an October capture): About pyEfis, the version, the software notice, and the installed data packs with their cycles](../images/about/bench_beelink_about.png)
 
-- The pyEFIS version and the software notice.
-- **Safety advisories**, directly under the version, when the updater has
+- Three build lines, one per component: `pyEfis <version>, <build>`,
+  `fix-gateway <version>, <build>` and `pyefis-data <version>, <build>`. The
+  build is the latest `baseline-YYYY-MM-DD` tag at the checked-out commit, or
+  `commit <12 hex digits>` when there is none, with ` (modified)` added when
+  tracked files have local changes. A part that cannot be read shows as
+  `build unknown`, `version unknown`, or just `<name> unknown`. The
+  fix-gateway line comes from the FIX keys `GATEWAY_VERSION` and
+  `GATEWAY_BUILD`. The pyefis-data line comes from the `updater` block
+  (`version`, `build`) of the updater's `status.json`. pyEfis also writes the
+  same three lines to its log at startup, each as `Build: <line>`.
+- `Magnetic model: <name> (built in)` or `(data pack)`, read from the FIX key
+  `MAGMODEL`. The line is hidden when the gateway does not publish the key.
+- **Safety advisories**, directly under the build lines and the magnetic-model
+  line, when the updater has
   any for this device. Each shows its severity (`WARNING` in red, `CAUTION` in
   amber, `ADVISORY` in white) and title, its id and date, a description, and
   `Required action:`. Advisories that apply are listed first, then by
@@ -131,6 +143,7 @@ system category.
   you have not turned the advisory feed on, a grey `Safety advisories: off`
   line shows instead. When the last verified feed is more than 28 days old,
   or there has never been one, a grey line says so.
+- The software notice.
 - **Installed data packs:** each pack with its cycle and any notice its
   publisher attached.
 - **Notice acknowledgments:** each time the software notice was accepted on

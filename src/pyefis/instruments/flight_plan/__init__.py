@@ -79,10 +79,12 @@ from pyefis.flightplan import model as fp_model
 from pyefis.flightplan import plates as fp_plates
 from pyefis.flightplan import proc_load as fp_proc
 from pyefis.flightplan import procedures as fp_procedures
+from pyefis.flightplan import radial_fix as fp_radial_fix
 from pyefis.flightplan import refusal as fp_refusal
 from pyefis.flightplan import route_string as fp_route_string
 from pyefis.flightplan import vocab as fp_vocab
 from pyefis.flightplan import waypoints as fp_waypoints
+from pyefis.flightplan import xp_import as fp_xp_import
 from pyefis.instruments.flight_plan import plate_render
 
 logger = logging.getLogger(__name__)
@@ -94,6 +96,10 @@ TYPE_FILTERS = {"All": None, "Apt": frozenset({"airport"}), "VOR": frozenset({"v
                 "User": frozenset({"user"})}
 ENTRY_TABS = ("Recent", "Nearest", "FPL", "User")
 DTO_TABS = ("Waypoint", "FPL", "NRST APT")
+# The aircraft categories preferences' ``aircraft.category`` may carry
+# (NRSTHELI1). Only ``fixed_wing`` changes anything today: its NRST APT list
+# leaves heliports off.
+NEAREST_KNOWN_CATEGORIES = frozenset({"fixed_wing", "rotorcraft"})
 KEYPAD_ROWS = ("ABCDEFG", "HIJKLMN", "OPQRSTU", "VWXYZ01", "23456789")
 KEYPAD_NUMERIC_ROWS = ("789", "456", "123", "0.-", "NSEW")
 KEYPAD_CTRL_ROW = ("BKSP", "CLR", "ENT")
@@ -111,6 +117,12 @@ _APR_TEXT = {0: "", 1: "APR ARM", 2: "LNAV", 3: "MISSED"}
 # Expired procedure data (PA9): the data-status screen's expired amber.
 _EXPIRED_COLOR = "#ffb000"
 _CYCLE_COLOR = "#9a9a9a"
+# The X-Plane crossfill's message (fix-gateway FPLX4): cyan as the remaining
+# readout when it only informs ("XP SENT 15"), the caution amber when the sim
+# does not fly our plan or cannot be reached.
+_XF_INFO_COLOR = "#00ffff"
+# XFSTAT: 0 no link, 1 in step, 2 syncing, 3 partial, 4 differ.
+_XF_CAUTION_STATES = (0, 3, 4)
 _CDI_SCALE_CHOICES = ("0.3", "1.0", "2.0", "AUTO")
 _INSTRUMENT_PAGES = ("fpl", "entry", "dto", "catalog", "proc", "charts")
 # PROC page (PA7): its tabs, in the guide's order, and the fields each kind
@@ -157,6 +169,9 @@ NO_GPS_POSITION = "NO GPS POSITION"
 # slots on the bus against the route last read, so a slot value that arrived
 # after the key still reaches the page (FlightPlan._route_drifted).
 ROUTE_VERIFY_S = 1.0
+# FPLX6: how soon the importer looks again at X-Plane's plan while its
+# navdata is still loading.
+XP_IMPORT_RETRY_MS = 500
 # The writes that can move FixBridge.route_key(): FPLSEQ goes last in a
 # commit (RS1), and FPLLDSEQ is the engine's answer to it. FPLCOUNT and
 # FPLSEGCNT are written before FPLSEQ and are not watched; a writer that
@@ -340,6 +355,9 @@ class FlightPlan(QWidget):
         # PA7: the speed a time-coded hold's leg (one minute) is turned into
         # a distance at, since the bus carries no leg time.
         self.hold_speed_kt = fp_proc.HOLD_SPEED_KT
+        # FPLX6: this display takes X-Plane's plan off the XFPL block into
+        # the route. One display only: two would both commit it.
+        self.xplane_import = False
 
         self._page = None
         self._plan = fp_model.FlightPlan()
@@ -358,6 +376,10 @@ class FlightPlan(QWidget):
         self._toast_timer.timeout.connect(self._clear_toast)
         self._message = ""
         self._cdi_scale_choice = "AUTO"
+        # What the header's crossfill line last drew, and where (FPLX4).
+        self._crossfill_rect = None
+        self._crossfill_drawn = None
+        self._proc_ink_left = None
 
         self._row_menu_index = None
         self._role_menu_open = False
@@ -907,6 +929,8 @@ class FlightPlan(QWidget):
             self._sync_plan_from_bridge()
         if key is None or key in fp_fixbridge.STAGING_WATCH_KEYS:
             self._sync_staged_from_bridge()
+        if key == fp_fixbridge.XFSEQ:
+            self._take_xplane_plan()
         self._sync_engine_from_bridge()
         self.update()
 
@@ -1046,6 +1070,56 @@ class FlightPlan(QWidget):
         self._sync_staged_from_bridge()
         self.update()
 
+    # -- X-Plane's plan taken in (FPLX6) -------------------------------------
+    def _take_xplane_plan(self):
+        """X-Plane's plan on the XFPL block (fix-gateway FPLX6), on the one
+        display configured as the importer: rebuilt from this page's navdata
+        (``xp_import``) and committed as any edit, so the engine checks it
+        and every display shows it; or refused whole, by name, with the
+        route untouched. An edit on the glass since X-Plane's (``FPLSEQ``
+        past ``XFBASE``), or a refused draft open for correcting, wins: the
+        import is refused as ``XP EDIT LOST``. Never offered for acceptance:
+        the pilot made the edit, in X-Plane."""
+        if not self.xplane_import or not self._bridge.xfpl:
+            return
+        xfpl = self._bridge.read_xfpl()
+        if xfpl is None:
+            return
+        if self._draft_open or int(self._bridge._get("FPLSEQ").value) != xfpl.base:
+            logger.info("flight_plan: X-Plane plan %d lost to an edit on the glass", xfpl.seq)
+            self._bridge.answer_xfpl(xfpl.seq, fp_xp_import.EDIT_LOST)
+            return
+        index = self._ensure_waypoint_index()
+        if not index.ready:
+            # The navdata is still loading (the first use after start): try
+            # again shortly. fix-gateway waits 15 s for the answer.
+            QTimer.singleShot(XP_IMPORT_RETRY_MS, self._take_xplane_plan)
+            return
+        var = self._bridge.magvar_or_none()
+        try:
+            hold_speed = float(self.hold_speed_kt)
+        except (TypeError, ValueError):
+            hold_speed = fp_proc.HOLD_SPEED_KT
+        if not math.isfinite(hold_speed) or hold_speed <= 0:
+            hold_speed = fp_proc.HOLD_SPEED_KT
+        try:
+            plan = fp_xp_import.build(
+                xfpl, index, self._ensure_airway_graph(), self._ensure_procedure_index(),
+                cycle=fp_xp_import.pack_cycle(self.navaid_db_path),
+                magvar=0.0 if var is None else var, hold_speed_kt=hold_speed,
+                resolve_navaid=self._resolve_navaid)
+        except fp_xp_import.ImportRefused as e:
+            logger.info("flight_plan: X-Plane plan %d refused: %s", xfpl.seq, e)
+            self._bridge.answer_xfpl(xfpl.seq, str(e))
+            return
+        logger.info("flight_plan: X-Plane plan %d taken: %s", xfpl.seq,
+                    " ".join(w.id or w.pt for w in plan.waypoints))
+        self._plan = plan
+        self._list_scroll = 0.0
+        self._commit()
+        self._bridge.answer_xfpl(xfpl.seq)
+        self.update()
+
     # -- a route typed or pasted (RTE1b) ------------------------------------
     def _menu_route(self, text="", message="", bus_seq=None):
         """Menu Route: enter an ATC route string. It is expanded from the
@@ -1167,8 +1241,64 @@ class FlightPlan(QWidget):
         item = self._engine.get(key)
         return item.value if item is not None else default
 
+    def _crossfill_text(self):
+        """``(text, colour)`` for the X-Plane crossfill line, or None.
+
+        The gateway says everything in ``XFMSG`` (fix-gateway FPLX4): "XP SENT
+        15", "XP NO APPROACH", "XP NO FIX BLOSS", "XP NO LINK". An empty
+        message is nothing to say: in step, crossfill off, or a gateway
+        without the keys. ``XFSTAT`` only picks the colour; it is never read
+        for a state the message does not name."""
+        text = str(self._engine_value("XFMSG", "") or "").strip()
+        if not text:
+            return None
+        self._engine_value("XFSTAT")
+        state = self._engine.get("XFSTAT")
+        caution = (state is None or state.old
+                   or int(state.value or 0) in _XF_CAUTION_STATES)
+        return text, _EXPIRED_COLOR if caution else _XF_INFO_COLOR
+
     def _state_badge(self):
         return _STATE_BADGES.get(int(self._engine_value("FPLSTATE", 0) or 0), "")
+
+    def _badge_text(self):
+        """The header badge as drawn: the state word, and for DIRECT the fix
+        it goes to -- ``DIRECT GSO`` (Bill, 2026-12-10: the bare word left the
+        map as the only place that said where). The fix is the engine's TO
+        waypoint, ``WPNAME``, which is right for an on-route and an off-route
+        direct alike; the staged ``DTOID`` covers the cycle before the engine
+        has written it."""
+        badge = self._state_badge()
+        if badge != "DIRECT":
+            return badge
+        ident = str(self._engine_value("WPNAME", "") or "").strip()
+        if not ident:
+            try:
+                dto = self._bridge.read_direct_to() if self._bridge.available else None
+            except Exception:
+                dto = None
+            ident = str(getattr(dto, "id", "") or "").strip()
+        return f"DIRECT {ident}" if ident else badge
+
+    def _nav_readout(self):
+        """``(dtk, trk)`` for the header's nav line, both magnetic and both
+        three digits with a degree sign (north reads 360), ``---`` when not known. DTK is the
+        engine's ``FPLCRS`` -- the same desired track the list's active row
+        carries -- shown only while a leg is flown; TRK is the present ground
+        track the HSI's track diamond shows (:meth:`_present_track`)."""
+        dtk = "---"
+        state = int(self._engine_value("FPLSTATE", 0) or 0)
+        crs = self._engine.get("FPLCRS")
+        if state != 0 and crs is not None and not (crs.old or crs.bad or crs.fail):
+            try:
+                v = float(crs.value)
+                if math.isfinite(v):
+                    dtk = fp_hold.course_text(v)
+            except (TypeError, ValueError):
+                pass
+        trk_v = self._present_track()
+        trk = fp_hold.course_text(trk_v) if trk_v is not None else "---"
+        return dtk, trk
 
     def _suspended_at_map(self):
         """True when the plan is suspended at the MAP auto-suspend (G49,
@@ -1792,6 +1922,59 @@ class FlightPlan(QWidget):
 
     def _magvar(self):
         return self._bridge._magvar() if self._bridge.available else 0.0
+
+    def _min_runway_ft(self):
+        """The aircraft's minimum runway length in feet, from the
+        ``nearest: {min_runway_ft: N}`` block of preferences (NRSTRWY1,
+        pyEfis #778; config-pull writes it from the profile's performance
+        section). None when it is unset or not a positive number: a typo in
+        the profile must not dim the list, so it dims nothing."""
+        try:
+            nearest = self.parent.parent.preferences.get("nearest") or {}
+            value = nearest.get("min_runway_ft")
+        except AttributeError:
+            return None
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            value = None
+        if value is None or not math.isfinite(value) or value <= 0:
+            # Read on every paint: say so once, not once per frame.
+            if not getattr(self, "_min_runway_warned", False):
+                self._min_runway_warned = True
+                logger.warning("preferences nearest.min_runway_ft: '%s' is not "
+                               "a positive number; nearest list not dimmed",
+                               nearest.get("min_runway_ft"))
+            return None
+        return value
+
+    def _nearest_hidden_site_types(self):
+        """The pack facility types the nearest list leaves off, from the
+        ``aircraft: {category: ...}`` block of preferences (NRSTHELI1,
+        AER-7887; config-pull writes it from the aircraft profile). A
+        ``fixed_wing`` aircraft leaves heliports (``"H"``) off. Unset, or any
+        other category, leaves nothing off: today's list. An unknown value is
+        logged once and also leaves nothing off."""
+        try:
+            aircraft = self.parent.parent.preferences.get("aircraft") or {}
+            category = aircraft.get("category")
+        except AttributeError:
+            return frozenset()
+        if category is None:
+            return frozenset()
+        if category == "fixed_wing":
+            return frozenset({"H"})
+        known = isinstance(category, str) and category in NEAREST_KNOWN_CATEGORIES
+        if not known and not getattr(
+                self, "_category_warned", False):
+            # Read on every paint: say so once, not once per frame.
+            self._category_warned = True
+            logger.warning("preferences aircraft.category: '%s' is not one of "
+                           "%s; nearest list not filtered", category,
+                           ", ".join(sorted(NEAREST_KNOWN_CATEGORIES)))
+        return frozenset()
 
     def _brg_text(self, brg_true):
         """A bearing for display: magnetic with ``MAGVAR``, the same as the
@@ -2545,14 +2728,13 @@ class FlightPlan(QWidget):
         self._open_proc_page(kind)
 
     def _proc_default_airport(self, kind):
-        plain = [seg.legs[0] for seg in self._plan.segments if seg.kind == "waypoint"]
-        airports = [w for w in plain if w.type == "airport"]
+        dest = fp_model.destination_airport(self._plan)
         if kind == "departure":
             wps = self._plan.waypoints
             if wps and wps[0].type == "airport":
                 return wps[0].id
-        elif airports:
-            return airports[-1].id
+        elif dest is not None:
+            return dest.id
         lat, lon = self._aircraft_position()
         near = self._ensure_waypoint_index().nearest(lat, lon, types=frozenset({"airport"}))
         return near[0][0].id if near else ""
@@ -3051,12 +3233,15 @@ class FlightPlan(QWidget):
         self.update()
 
     # -- generic modal text/numeric entry (Catalog Copy, user waypoints) -----
-    def _modal_open(self, title, value, numeric, max_len, on_enter, rows=None, message=""):
+    def _modal_open(self, title, value, numeric, max_len, on_enter, rows=None, message="",
+                    refusable=False):
         """*rows* replaces the keypad's rows (a route needs a space key);
-        *message* is shown under the value until the next key."""
+        *message* is shown under the value until the next key. A *refusable*
+        field keeps a line free for that message from the start, as a route's
+        does, so the keypad does not move when a refusal appears."""
         self._modal = {"title": title, "value": value, "numeric": numeric,
                         "max_len": max_len, "on_enter": on_enter, "rows": rows,
-                        "message": message}
+                        "message": message, "refusable": refusable}
         self.update()
 
     def _modal_spaces(self):
@@ -3162,9 +3347,74 @@ class FlightPlan(QWidget):
 
     def _uwpt_new_comment(self, value):
         self._uwpt_new["comment"] = value
+        if self._uwpt_new.get("prefill"):
+            # A map tap already says where: straight to LAT/LON.
+            self._uwpt_new_open_lat()
+            return
+        self._modal_open("REF VOR (BLANK=LAT/LON)", "", False,
+                          fp_waypoints.USER_ID_MAX_LEN, self._uwpt_new_ref, refusable=True)
+
+    def _uwpt_new_open_lat(self):
         ref_lat, ref_lon = self._uwpt_new.get("prefill") or self._aircraft_position()
         self._modal_open("LAT", self._fmt_latlon_entry(ref_lat, True), True, 10,
                           self._uwpt_new_lat)
+
+    # Radial/distance and radial/radial (BRF21): REF VOR, RADIAL, then DIST;
+    # a blank DIST asks for a second VOR and radial instead. A refused entry
+    # reopens its own field with the reason, so one typo does not lose the
+    # whole form.
+    def _uwpt_new_ref(self, value, key="ref", title="REF VOR (BLANK=LAT/LON)"):
+        if not value.strip() and key == "ref":
+            self._uwpt_new_open_lat()
+            return
+        try:
+            self._uwpt_new[key] = fp_radial_fix.reference(self._ensure_waypoint_index(), value)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open(title, value, False, fp_waypoints.USER_ID_MAX_LEN,
+                              lambda v: self._uwpt_new_ref(v, key, title), message=str(e),
+                              refusable=True)
+            return
+        if key == "ref":
+            self._modal_open("RADIAL", "", True, 5, self._uwpt_new_radial, refusable=True)
+        else:
+            self._modal_open("2ND RADIAL", "", True, 5, self._uwpt_new_radial2, refusable=True)
+
+    def _uwpt_new_radial(self, value):
+        try:
+            self._uwpt_new["radial"] = fp_radial_fix.parse_radial(value)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open("RADIAL", value, True, 5, self._uwpt_new_radial, message=str(e),
+                              refusable=True)
+            return
+        self._modal_open("DIST NM (BLANK=CROSS RADIAL)", "", True, 5, self._uwpt_new_dist,
+                          refusable=True)
+
+    def _uwpt_new_dist(self, value):
+        n = self._uwpt_new
+        if not value.strip():
+            self._modal_open("2ND VOR", "", False, fp_waypoints.USER_ID_MAX_LEN,
+                              lambda v: self._uwpt_new_ref(v, "ref2", "2ND VOR"), refusable=True)
+            return
+        try:
+            dist = fp_radial_fix.parse_distance(value)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open("DIST NM (BLANK=CROSS RADIAL)", value, True, 5,
+                              self._uwpt_new_dist, message=str(e), refusable=True)
+            return
+        lat, lon = fp_radial_fix.radial_distance(n["ref"], n["radial"], dist)
+        self._uwpt_new_add(lat, lon, fp_radial_fix.comment(n["ref"], n["radial"], dist))
+
+    def _uwpt_new_radial2(self, value):
+        n = self._uwpt_new
+        try:
+            radial2 = fp_radial_fix.parse_radial(value)
+            lat, lon = fp_radial_fix.radial_crossing(n["ref"], n["radial"], n["ref2"], radial2)
+        except fp_radial_fix.RadialFixError as e:
+            self._modal_open("2ND RADIAL", value, True, 5, self._uwpt_new_radial2,
+                              message=str(e), refusable=True)
+            return
+        self._uwpt_new_add(lat, lon, fp_radial_fix.comment(
+            n["ref"], n["radial"], station2=n["ref2"], radial2=radial2))
 
     def _uwpt_new_lat(self, value):
         lat = self._parse_latlon_entry(value, True)
@@ -3183,10 +3433,15 @@ class FlightPlan(QWidget):
             self._message = "BAD LON"
             self.update()
             return
+        self._uwpt_new_add(self._uwpt_new["lat"], lon)
+
+    def _uwpt_new_add(self, lat, lon, definition=""):
+        """Save the new waypoint. *definition* (``VTU090/25``) is its comment
+        when the pilot left the comment blank."""
         n = self._uwpt_new
         try:
             wp = self._ensure_waypoint_index().user.add(
-                lat=n["lat"], lon=lon, comment=n["comment"], id=n["id"] or None)
+                lat=lat, lon=lon, comment=n["comment"] or definition, id=n["id"] or None)
             self._message = f"CREATED {wp.id}"
         except fp_waypoints.WaypointError as e:
             self._message = str(e)
@@ -4061,7 +4316,14 @@ class FlightPlan(QWidget):
         offer_h = footer_h if bus and self._offer is not None else 0
 
         self._paint_header(p, w, header_h, bus)
-        self._paint_list(p, w, header_h, h - footer_h - banner_h - refusal_h - offer_h,
+        # DTK beside TRK (Bill, 2026-12-10), a line under the header in the
+        # header's font: half a header, since the header is two lines. Only
+        # with the bus up -- without it there is no engine to read.
+        nav_h = int(header_h * 0.5) if bus else 0
+        if nav_h:
+            self._paint_nav_strip(p, w, header_h, nav_h)
+        list_top = header_h + nav_h
+        self._paint_list(p, w, list_top, h - footer_h - banner_h - refusal_h - offer_h,
                          self._row_h_cap(), interactive)
         self._paint_footer(p, w, h - footer_h, footer_h, interactive)
         overlay_open = (self._row_menu_index is not None or self._seg_menu is not None
@@ -4511,23 +4773,46 @@ class FlightPlan(QWidget):
         f.setPixelSize(self._px(int(header_h * 0.32), 10))
         p.setFont(f)
 
-        name = self._plan.name or self._plan.default_name() or "NO FLT PLAN"
-        p.setPen(QPen(QColor("#ffffff")))
-        p.drawText(QRectF(4, 2, w * 0.4, header_h * 0.5),
-                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, name)
+        fm = p.fontMetrics()
+        gap = fm.horizontalAdvance("  ")
+        line1_h = header_h * 0.5
 
-        badge = self._state_badge()
-        if badge:
-            p.setPen(QPen(QColor("#ffaa00")))
-            p.drawText(QRectF(w * 0.42, 2, w * 0.2, header_h * 0.5),
-                       Qt.AlignmentFlag.AlignCenter, badge)
-
+        # Right to left, so the badge and the plan name fit what is left: the
+        # remaining readout, then the badge (centred at 0.52 w as before, but
+        # as wide as its text -- "DIRECT GSO" outgrew the old 0.2 w box), then
+        # the plan name, elided to the room before the badge.
+        rem_left = w - 4
         remdis = self._engine_value("FPLREMDIS")
         if remdis is not None:
             rem_text = f"{remdis:.0f} NM  {self._fmt_ete(self._engine_value('FPLREMETE'))}"
             p.setPen(QPen(QColor("#00ffff")))
-            p.drawText(QRectF(w * 0.60, 2, w * 0.38, header_h * 0.5),
+            p.drawText(QRectF(w * 0.60, 2, w * 0.38, line1_h),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, rem_text)
+            rem_left = w * 0.98 - fm.horizontalAdvance(rem_text)
+
+        name_right = w * 0.4
+        badge = self._badge_text()
+        if badge:
+            bw = fm.horizontalAdvance(badge)
+            bx = min(w * 0.52 - bw / 2, rem_left - gap - bw)
+            bx = max(bx, 4.0)
+            if bx + bw > rem_left - gap and badge != self._state_badge():
+                # No room for the ident next to the readout: the state word.
+                badge = self._state_badge()
+                bw = fm.horizontalAdvance(badge)
+                bx = max(4.0, min(w * 0.52 - bw / 2, rem_left - gap - bw))
+            p.setPen(QPen(QColor("#ffaa00")))
+            p.drawText(QRectF(bx, 2, bw + 1, line1_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, badge)
+            name_right = min(name_right, bx - gap)
+
+        name = self._plan.name or self._plan.default_name() or "NO FLT PLAN"
+        name_w = max(0.0, name_right - 4)
+        if name_w > 0:
+            name = fm.elidedText(name, Qt.TextElideMode.ElideRight, int(name_w))
+            p.setPen(QPen(QColor("#ffffff")))
+            p.drawText(QRectF(4, 2, name_w, line1_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, name)
 
         if not interactive:
             p.setPen(QPen(QColor("#ff0000")))
@@ -4537,10 +4822,12 @@ class FlightPlan(QWidget):
             return
 
         apr_text = self._approach_text()
+        left = 4
         if apr_text:
             p.setPen(QPen(QColor("#00ff00")))
             p.drawText(QRectF(4, header_h * 0.52, w * 0.5, header_h * 0.46),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, apr_text)
+            left += p.fontMetrics().horizontalAdvance(apr_text + "  ")
 
         # The procedure's type and cycle, right-aligned; left of LOI when the
         # integrity alarm is up, so neither covers the other.
@@ -4551,10 +4838,61 @@ class FlightPlan(QWidget):
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "LOI")
             right -= w * 0.03 + p.fontMetrics().horizontalAdvance("LOI  ")
         proc = self._procedure_text()
+        fm = p.fontMetrics()
+        gap = fm.horizontalAdvance("  ")
+        xf = self._crossfill_text()
+        if proc and xf:
+            # The crossfill message is drawn whole (it can be a caution naming
+            # a fix): the procedure's type and cycle, also on the PROC page,
+            # gives way when both do not fit.
+            if right - fm.horizontalAdvance(proc[0]) - gap - left < fm.horizontalAdvance(xf[0]):
+                proc = None
+        proc_left = right
         if proc:
             p.setPen(QPen(QColor(proc[1])))
             p.drawText(QRectF(w * 0.30, header_h * 0.52, right - w * 0.30, header_h * 0.46),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, proc[0])
+            proc_left = right - fm.horizontalAdvance(proc[0])
+
+        # The X-Plane crossfill (FPLX4), between the two, cut to the room left.
+        # The approach state and LOI keep their place: with no room left after
+        # them, the line is not drawn.
+        self._crossfill_rect = None
+        self._crossfill_drawn = None
+        self._proc_ink_left = proc_left
+        room = proc_left - gap - left
+        if xf and room > 0:
+            text = p.fontMetrics().elidedText(xf[0], Qt.TextElideMode.ElideRight, int(room))
+            p.setPen(QPen(QColor(xf[1])))
+            self._crossfill_rect = QRectF(left, header_h * 0.52,
+                                          p.fontMetrics().horizontalAdvance(text), header_h * 0.46)
+            p.drawText(QRectF(left, header_h * 0.52, room, header_h * 0.46),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+            self._crossfill_drawn = text
+
+    def _paint_nav_strip(self, p, w, top, strip_h):
+        """``DTK 073°   TRK 071°`` on one line under the header, side by side
+        so the two compare at a glance (Bill, 2026-12-10: the track was only
+        on the HSI diamond, the desired track nowhere on this page). Labels
+        white; DTK magenta like the active leg it belongs to, TRK white."""
+        f = QFont(self.font_family)
+        # The header's own size: its font is 0.32 of the two-line band.
+        f.setPixelSize(self._px(int(strip_h * 2 * 0.32), 10))
+        p.setFont(f)
+        fm = p.fontMetrics()
+        dtk, trk = self._nav_readout()
+        x = 4.0
+        for label, value, color in (("DTK ", dtk, "#ff00ff"), ("TRK ", trk, "#ffffff")):
+            p.setPen(QPen(QColor("#ffffff")))
+            p.drawText(QRectF(x, top, fm.horizontalAdvance(label) + 1, strip_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
+            x += fm.horizontalAdvance(label)
+            # Width of the widest value, so TRK does not shift as DTK changes.
+            vw = fm.horizontalAdvance("360°")
+            p.setPen(QPen(QColor(color)))
+            p.drawText(QRectF(x, top, vw + 1, strip_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, value)
+            x += vw + fm.horizontalAdvance("    ")
 
     def _column_text(self, col, i, active_idx):
         """Column *col* of flat fix *i*. DTK and DIS are the leg INTO the fix
@@ -5425,7 +5763,12 @@ class FlightPlan(QWidget):
     def _paint_dto_nrst_tab(self, p, w, top, h):
         idx = self._ensure_waypoint_index()
         ref_lat, ref_lon = self._aircraft_position()
-        results = idx.nearest(ref_lat, ref_lon, types=frozenset({"airport"}))
+        # A fixed-wing aircraft's list leaves heliports off by the pack's
+        # facility type, not by pad length (NRSTHELI1). With no category the
+        # query is the one it was before.
+        hidden = self._nearest_hidden_site_types()
+        extra = {"exclude_site_types": hidden} if hidden else {}
+        results = idx.nearest(ref_lat, ref_lon, types=frozenset({"airport"}), **extra)
         f = QFont(self.font_family)
         if not results:
             f.setPixelSize(self._px(int(h * 0.06), 10))
@@ -5436,6 +5779,10 @@ class FlightPlan(QWidget):
         row_h = self._fitted_row_h(h, len(results), 18)
         f.setPixelSize(self._px(int(row_h * 0.42), 9))
         p.setFont(f)
+        # An airport whose longest runway is shorter than the aircraft's
+        # minimum is dimmed, never hidden: it stays listed and selectable
+        # (NRSTRWY1). One with no runway length is not dimmed.
+        min_rwy = self._min_runway_ft()
         y = top
         for wp, dist, brg, rwy in results:
             rh = min(row_h, top + h - y)
@@ -5443,7 +5790,12 @@ class FlightPlan(QWidget):
                 break
             selected = (self._dto_target is not None and self._dto_target[0] == "wp"
                         and self._dto_target[2].id == wp.id)
-            p.setPen(QPen(QColor("#00ffff" if selected else "#ffffff")))
+            short = min_rwy is not None and bool(rwy) and rwy < min_rwy
+            if short:
+                color = "#008080" if selected else "#808080"
+            else:
+                color = "#00ffff" if selected else "#ffffff"
+            p.setPen(QPen(QColor(color)))
             p.drawText(QRectF(6, y, w * 0.3, rh),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, wp.id)
             mid = f"{self._brg_text(brg)} {dist:.0f}NM"
@@ -5943,8 +6295,9 @@ class FlightPlan(QWidget):
         self._tap(*cancel_rect, self._modal_do_cancel)
 
         rows = m.get("rows") or (KEYPAD_NUMERIC_ROWS if m["numeric"] else KEYPAD_ROWS)
-        # A route's modal makes room for its refusal under the value.
-        kp_frac = 0.28 if m.get("rows") is not None else 0.24
+        # A route's modal, or a refusable field, makes room for its refusal
+        # under the value.
+        kp_frac = 0.28 if m.get("rows") is not None or m.get("refusable") else 0.24
         kp_top = box_y + box_h * kp_frac
         kp_h = box_h * (1 - kp_frac)
         n_rows = len(rows) + 1

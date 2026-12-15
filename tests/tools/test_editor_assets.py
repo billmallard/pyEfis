@@ -112,3 +112,19 @@ def test_main_exits_1_on_an_unexpected_placeholder(monkeypatch, tmp_path,
     monkeypatch.setattr(build_editor_assets, "build",
                         lambda *a: (3, ["weston"]))
     assert build_editor_assets.main(["--out", out]) == 0
+
+
+# --- the radios' demo keys ---------------------------------------------------
+
+def test_the_radio_demo_seeds_each_radios_contract(fix):
+    """com_radio and nav_radio render their palette thumbnails from seeded
+    contract keys; a seed that raises leaves the type a placeholder, which
+    only the editor-assets job on dev would notice (NAVR3)."""
+    render_instrument._demo_com_radio("com_radio", {"radio_id": 2})
+    assert fix.db.get_item("COMSTDFREQ2").value == 124.775
+    assert fix.db.get_item("COMCMD2").value == ""
+    render_instrument._demo_com_radio("nav_radio", {})
+    assert fix.db.get_item("NAV1FREQ").value == 114.9
+    assert fix.db.get_item("NAV1ID").value == "RZS"
+    assert fix.db.get_item("NAV1TYPE").value == 1.0
+    assert fix.db.get_item("NAVCMD1").value == ""

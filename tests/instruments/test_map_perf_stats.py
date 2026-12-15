@@ -203,13 +203,10 @@ def test_terrain_process_job_supersede_when_job_moves_on(qapp, monkeypatch):
 def test_terrain_request_counts_once_for_same_key_repost(qapp):
     """The #89 same-key dedup in ``_request`` must not double-count a
     repost as a second ``jobs_requested``. Uses a real background worker
-    (unlike the ``_process_job`` tests above), so the owner needs a real
-    ``update()`` -- a bare stub makes the worker thread's completion
-    callback raise on a delayed background thread.
+    (unlike the ``_process_job`` tests above).
 
-    The worker loop never exits, so it cannot be joined; instead the
-    owner's ``update()`` -- which the worker calls after publishing --
-    sets an event. The wait is a hang guard, not a performance bound: a
+    The worker is not joined; instead the owner's ``request_frame()`` --
+    which the worker calls after publishing (MAPWORK1) -- sets an event. The wait is a hang guard, not a performance bound: a
     1 s ``waitUntil`` flaked on a loaded CI runner (AER-6613)."""
     lay = TerrainLayer()
     lay._cache = _FakeCache()
@@ -219,7 +216,7 @@ def test_terrain_request_counts_once_for_same_key_repost(qapp):
         _alt_ft = 0.0
         perf = MapPerfStats()
 
-        def update(self):
+        def request_frame(self):
             published.set()
     owner = Owner()
     lay._owner = owner
@@ -233,6 +230,7 @@ def test_terrain_request_counts_once_for_same_key_repost(qapp):
     ls = owner.perf.layer("terrain")
     assert ls.jobs_requested == 1
     assert ls.jobs_published == 1
+    lay.stop()
 
 
 # --- water-path counters (brief: polys/verts before+after, QPointF) -----
@@ -308,7 +306,8 @@ def test_navaids_process_job_publish_and_supersede(qapp, monkeypatch):
                                                           -120.5)])
 
     lay._job = job
-    con = lay._process_job(job, object())   # non-None con skips sqlite3.connect
+    lay._con = object()             # non-None con skips sqlite3.connect
+    lay._process_job(job)
     ls = Owner.perf.layer("navaids")
     assert ls.jobs_started == 1 and ls.jobs_published == 1
     assert lay._snap[0] == key
@@ -324,7 +323,7 @@ def test_navaids_process_job_publish_and_supersede(qapp, monkeypatch):
         return [("V2", "VOR", "116.0", 34.6, -120.6)]
 
     monkeypatch.setattr(lay, "_query", fake_query)
-    lay._process_job(job2, con)
+    lay._process_job(job2)
     assert ls.jobs_started == 2
     assert ls.jobs_published == 2
     assert ls.jobs_superseded == 1

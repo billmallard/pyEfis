@@ -1,0 +1,38 @@
+pyEfis 6244a495 dev
+A0_live t=1796598390.688 pid=113411 stat=Rsl restarts=0 gw=@rROLL;14.6236;00000
+A0b_live t=1796598391.749 pid=113411 stat=Rsl restarts=0 gw=@rROLL;5.521;00000
+threads_before 113411:102995 113413:0 113415:0 113416:423 113423:10135 113426:1323 113428:973 113429:987 113430:989 113431:981 113432:46 113433:5 113434:0 113435:0 113436:0 113437:0 113683:807 
+HANG_START 1796598397.158791757
+A1_hang_1s t=1796598398.175 pid=113411 stat=Ssl restarts=0 gw=@rROLL;12.5181;00000
+A3_hang_3s t=1796598401.165 pid=113411 stat=Ssl restarts=0 gw=@rROLL;-14.9268;00000
+threads_mid 113411:103125 113413:0 113415:0 113416:423 113423:10148 113426:1324 113428:981 113429:994 113430:995 113431:989 113432:46 113433:5 113434:1 113435:1 113436:0 113437:0 113683:807 
+A6_hang_6s t=1796598405.141 pid=113411 stat=Ssl restarts=0 gw=@rROLL;12.8067;00000
+A10_hang_10s t=1796598410.125 pid=113411 stat=Ssl restarts=0 gw=@rROLL;4.764;00000
+threads_late 113411:103125 113413:0 113415:0 113416:423 113423:10158 113426:1324 113428:981 113429:994 113430:995 113431:989 113432:46 113433:5 113434:1 113435:1 113436:0 113437:0 113683:807 
+HANG_END 1796598412.292
+A_after_3s t=1796598415.293 pid=113411 stat=Ssl restarts=0 gw=@rROLL;-14.2655;00000
+[New LWP 113683]
+[New LWP 113437]
+[New LWP 113436]
+[New LWP 113435]
+[New LWP 113434]
+[New LWP 113433]
+[New LWP 113432]
+[New LWP 113431]
+[New LWP 113430]
+[New LWP 113429]
+[New LWP 113428]
+[New LWP 113426]
+[New LWP 113423]
+[New LWP 113416]
+[New LWP 113415]
+[New LWP 113413]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+0x00007ffed1628df8 in ?? () from /usr/lib/python3/dist-packages/numpy/_core/_multiarray_umath.cpython-313-aarch64-linux-gnu.so
+[Switching to thread 1 (Thread 0x7ffef09387e0 (LWP 113411))]
+#0  0x00007ffed1628df8 in ?? () from /usr/lib/python3/dist-packages/numpy/_core/_multiarray_umath.cpython-313-aarch64-linux-gnu.so
+HANG_START 1796598397.158791757
+$1 = 0
+$2 = 0
+[Inferior 1 (process 113411) detached]

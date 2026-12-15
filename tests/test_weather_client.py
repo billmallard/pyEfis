@@ -278,6 +278,59 @@ def test_concurrent_requests_each_get_their_own_answer(gateway):
     assert results["KNONE"].reply["station"] == "KNONE"
 
 
+def test_a_stalled_radar_request_does_not_hold_up_the_text_page(gateway):
+    # BRF12 (pyEfis #793): the weather page, radar and flight categories
+    # share one client, so a request must never wait out another's timeout.
+    stalled = threading.Event()
+
+    def answer(line):
+        if line.startswith("@xnexrad;"):
+            stalled.set()
+            return None  # the radar request is never answered
+        return _current(line)
+
+    g = gateway(answer)
+    c = _client(g, timeout=2.0)
+    radar = {}
+    t = threading.Thread(target=lambda: radar.update(
+        r=c.request_nexrad(37, -122.5, 38.5, -120)))
+    t.start()
+    assert stalled.wait(1.0)
+    t0 = time.monotonic()
+    r = c.request("KSBA")
+    took = time.monotonic() - t0
+    assert r.ok and r.reply == REPLY
+    assert took < 0.5, "the text page waited %.2f s on the radar" % took
+    t.join()
+    assert radar["r"].status == wc.NO_GATEWAY
+    # The text page's connection is kept; the radar's, which timed out, is
+    # not, so its late answer can never be read.
+    assert c.request("KSBA").ok
+    assert g.connections == 2
+
+
+def test_a_connection_in_use_when_the_client_closes_is_not_kept(gateway):
+    release = threading.Event()
+
+    def answer(line):
+        release.wait(2.0)
+        return _current(line)
+
+    g = gateway(answer)
+    c = _client(g, timeout=3.0)
+    out = {}
+    t = threading.Thread(target=lambda: out.update(r=c.request("KSBA")))
+    t.start()
+    while not g.lines:
+        time.sleep(0.01)
+    c.close()
+    release.set()
+    t.join()
+    assert out["r"].ok
+    assert c.request("KSBA").ok
+    assert g.connections == 2
+
+
 def test_shared_module_uses_a_configured_gateway(gateway):
     g = gateway(_current)
     wc.configure("127.0.0.1", g.port, 1.0)
@@ -384,3 +437,122 @@ def test_weather_and_nexrad_share_one_connection(gateway):
     assert c.request_nexrad(37, -122.5, 38.5, -120).ok
     assert c.request("KSBA").ok
     assert g.connections == 1
+
+
+# --- @xstations (WXD5's station list, read by WXD6's map marks) -----------
+STATIONS_GZ = os.path.join(os.path.dirname(__file__), "instruments", "weather",
+                           "data", "stations_reply_tg30.json.gz")
+
+
+def _stations_reply():
+    with gzip.open(STATIONS_GZ, "rt") as f:
+        return json.load(f)
+
+
+def test_stations_is_sent_bare_and_the_real_reply_is_parsed(gateway):
+    """The command takes no argument: it goes out as ``@xstations`` with no
+    separator (``@xstations;`` would be refused as an argument, !003). The
+    tg30 reply comes back whole, all 552 stations."""
+    reply = _stations_reply()
+    body = json.dumps(reply, separators=(",", ":"))
+    g = gateway(lambda line: ("@xstations;%s\n" % body).encode())
+    r = _client(g, timeout=5.0).request_stations()
+    assert g.lines == ["@xstations"]
+    assert r.status == wc.OK and r.station == ""
+    assert r.reply == reply and len(r.reply["stations"]) == 552
+
+
+@pytest.mark.parametrize("answer,status", [
+    ("@xstations!005\n", wc.NO_STORE),
+    ("@xstations!003\n", wc.BAD_STATION),
+    ("@xstations!001\n", wc.UNKNOWN_COMMAND),
+    ("@xstations!001", wc.UNKNOWN_COMMAND),   # an older gateway, no line end
+])
+def test_stations_errors(gateway, answer, status):
+    g = gateway(lambda line: answer.encode())
+    r = _client(g, timeout=3.0).request_stations()
+    assert r.status == status
+
+
+def test_stations_skips_lines_for_other_commands(gateway):
+    """A line for another command, or one that only starts with the same
+    letters, is never read as the station list."""
+    def answer(line):
+        return (b'@xstationsX;{"stations":[0]}\n'
+                b'@xweather;KSBA;{"products":[]}\n'
+                b'@xstations;{"stations":[]}\n')
+
+    r = _client(gateway(answer)).request_stations()
+    assert r.ok and r.reply == {"stations": []}
+
+
+def test_stations_shares_the_connection(gateway):
+    def answer(line):
+        if line == "@xstations":
+            return b'@xstations;{"stations":[]}\n'
+        return (line + ';{"blocks":[]}\n').encode()
+
+    g = gateway(answer)
+    c = _client(g)
+    assert c.request_stations().ok
+    assert c.request_nexrad(37, -122.5, 38.5, -120).ok
+    assert c.request_stations().ok
+    assert g.connections == 1
+
+
+def test_module_request_stations_uses_the_shared_client(gateway):
+    g = gateway(lambda line: b'@xstations;{"stations":[]}\n')
+    wc.configure("127.0.0.1", g.port, 1.0)
+    try:
+        assert wc.request_stations().ok
+    finally:
+        wc.reset()
+
+
+# --- WXNET2 (pyEfis #735): the reply's weather source -----------------------
+
+@pytest.mark.parametrize("reply,source", [
+    ({}, "fisb"),                       # a gateway from before WXNET1
+    ({"source": None}, "fisb"),
+    ({"source": "fisb"}, "fisb"),
+    ({"source": "internet"}, "internet"),
+    ({"source": "xplane"}, "xplane"),   # unknown: kept as sent
+])
+def test_reply_source(reply, source):
+    assert wc.reply_source(reply) == source
+    assert wc.WeatherResult(wc.OK, "KMEM", reply=reply).source == source
+
+
+def test_a_failed_result_reads_as_fisb():
+    assert wc.WeatherResult(wc.NO_GATEWAY, "KMEM").source == "fisb"
+
+
+@pytest.mark.parametrize("source,tag,name,words", [
+    ("fisb", None, "FIS-B", ("NO FIS-B", "uplink")),
+    ("internet", "NET", "NET WX", ("NO NET WX", "fetch")),
+    ("xplane", "xplane", "xplane", ("NO xplane", "fetch")),
+])
+def test_what_the_glass_calls_a_source(source, tag, name, words):
+    assert wc.source_tag(source) == tag
+    assert wc.source_name(source) == name
+    assert wc.lost_words(source) == words
+
+
+@pytest.mark.parametrize("reply,expect", [
+    ({}, (False, False, None)),
+    ({"fisb": None}, (False, False, None)),
+    ({"fisb": {"receiving": True, "last_uplink": "T1"}}, (True, False, "T1")),
+    ({"fisb": {"receiving": False, "last_uplink": "T1"}}, (True, True, "T1")),
+    ({"source": "fisb", "fisb": {"receiving": False, "last_uplink": None}},
+     (True, True, None)),
+    # an internet source reads its own report, never ``fisb``
+    ({"source": "internet", "fisb": None,
+      "internet": {"fetching": True, "last_fetch": "T2"}}, (True, False, "T2")),
+    ({"source": "internet", "fisb": {"receiving": False},
+      "internet": {"fetching": False, "last_fetch": "T2"}}, (True, True, "T2")),
+    ({"source": "internet", "fisb": None}, (False, False, None)),
+    # a source this client does not know: reception not available
+    ({"source": "xplane", "internet": {"fetching": False}}, (False, False, None)),
+])
+def test_reception_reads_the_sources_own_report(reply, expect):
+    assert wc.reception(reply) == expect

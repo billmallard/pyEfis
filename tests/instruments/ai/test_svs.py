@@ -2002,25 +2002,23 @@ class TestAsyncCollectorWakesFrameClock:
         # force a repaint on every subsequent tick.
         assert r.consume_async_dirty() is False
 
-    def test_water_worker_sets_dirty_flag_even_with_no_result(self):
+    @pytest.mark.parametrize("name", ["water", "highways"])
+    def test_worker_sets_dirty_flag_even_with_no_result(self, name):
         # A worker landing "nothing in range" is still a real completion --
         # it must wake the UI just as much as a non-empty result would (a
         # water/road/obstacle set draining to empty also needs to paint).
         r = SVSRenderer({})
         r.water_db = _StubWaterDB([])
-        assert r.consume_async_dirty() is False
-        r._collect_slot.acquire()  # the real caller holds this before spawning
-        r._water_collect_worker(("key",), 39.0, -107.0, 12000.0, 10.0)
-        assert r._water_result == (("key",), None)
-        assert r.consume_async_dirty() is True
-
-    def test_highway_worker_sets_dirty_flag_even_with_no_result(self):
-        r = SVSRenderer({})
         r.highway_db = _StubHighwayDB([])
+        r._collect_range_nm = 10.0
         assert r.consume_async_dirty() is False
-        r._collect_slot.acquire()  # the real caller holds this before spawning
-        r._hwy_collect_worker(("key",), 39.0, -107.0, 12000.0, 10.0, 1000.0)
-        assert r._hwy_result == (("key",), None)
+        if name == "water":
+            r._collect_water_triangles(39.0, -107.0, 12000.0, 10.0)
+        else:
+            r._collect_highways(39.0, -107.0, 12000.0, 10.0, 1000.0)
+        st = r._async_state[name]
+        st["worker"].join(timeout=5)
+        assert st["res"] is not None and st["res"][1] is None
         assert r.consume_async_dirty() is True
 
     def test_frame_tick_wakes_and_paints_on_a_stationary_aircraft(
@@ -2048,10 +2046,11 @@ class TestAsyncCollectorWakesFrameClock:
 
         # The highway collector finishes on its worker thread while the
         # aircraft position hasn't moved at all.
-        widget.svs._collect_slot.acquire()
-        widget.svs._hwy_collect_worker(
-            ("k1",), widget._svs_lat, widget._svs_lon, widget._svs_alt,
+        widget.svs._collect_range_nm = widget.svs.range_nm
+        widget.svs._collect_highways(
+            widget._svs_lat, widget._svs_lon, widget._svs_alt,
             widget.svs.range_nm, 1000.0)
+        widget.svs._async_state["highways"]["worker"].join(timeout=5)
 
         # Nothing about the pose changed -- only the landed async result
         # should wake the frame clock.
@@ -2097,7 +2096,7 @@ class TestEmptyCollectIsCached:
     whatever the value."""
 
     @staticmethod
-    def _paint_three_times(collect, worker_attr, r):
+    def _paint_three_times(collect, name, r):
         starts = []
         real_thread = threading.Thread
 
@@ -2110,7 +2109,7 @@ class TestEmptyCollectIsCached:
                         side_effect=counting_thread):
             for _ in range(3):
                 collect()
-                w = getattr(r, worker_attr)
+                w = r._async_state.get(name, {}).get("worker")
                 if w is not None:
                     w.join(timeout=5)
         return starts
@@ -2121,10 +2120,10 @@ class TestEmptyCollectIsCached:
         r._collect_range_nm = 20.0
         starts = self._paint_three_times(
             lambda: r._collect_water_triangles(39.2, -106.85, 8000.0, 20.0),
-            "_water_worker", r)
+            "water", r)
         assert len(starts) == 1
-        assert r._water_tris_cache is None
-        assert r._water_tris_cache_key is not None
+        assert r._async_state["water"]["val"] is None
+        assert r._async_state["water"]["key"] is not None
 
     def test_empty_highway_collect_launches_one_worker(self):
         class _ReadyDB:
@@ -2135,7 +2134,7 @@ class TestEmptyCollectIsCached:
         r._collect_highways_sync = lambda *a: None
         starts = self._paint_three_times(
             lambda: r._collect_highways(39.2, -106.85, 8000.0, 20.0, 12.0),
-            "_hwy_worker", r)
+            "highways", r)
         assert len(starts) == 1
-        assert r._hwy_cache is None
-        assert r._hwy_cache_key is not None
+        assert r._async_state["highways"]["val"] is None
+        assert r._async_state["highways"]["key"] is not None

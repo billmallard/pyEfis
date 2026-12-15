@@ -20,6 +20,8 @@
 from dataclasses import dataclass, field
 
 from pyefis import weather_client
+from pyefis.flightplan import model as fp_model
+from pyefis.flightplan import vocab
 
 # The page's sections, in order: (key, tab label, title).  WX-PAGE-001.
 SECTIONS = (
@@ -75,8 +77,9 @@ def station_forms(ident):
     FIS-B names a METAR, TAF or NOTAM-D's airport by its ICAO identifier
     (KCVG) and a PIREP or winds-aloft site by three letters (CVG), and the
     gateway matches exactly, so ask for both (WX-PAGE-008).  A four-letter
-    K or P identifier also gives its last three letters; a three-letter one
-    (an FAA identifier from an older airport pack) also gives K + it.
+    K or P identifier also gives its last three letters; a three-character
+    FAA identifier also gives its K form (``vocab.k_form``, the rule the map
+    and the waypoint index share: ``06C`` gives ``K06C``).
     """
     s = (ident or "").strip().upper()
     if not s:
@@ -84,8 +87,8 @@ def station_forms(ident):
     forms = [s]
     if len(s) == 4 and s[0] in "KP" and s[1:].isalnum():
         forms.append(s[1:])
-    elif len(s) == 3 and s.isalpha():
-        forms.insert(0, "K" + s)
+    elif vocab.k_form(s):
+        forms.insert(0, vocab.k_form(s))
     return forms
 
 
@@ -142,14 +145,36 @@ class PageState:
     # from a gateway that does not send it: then reception is not available,
     # never "not receiving" (WX-PAGE-010).
     fisb: dict | None = None
+    # The weather source the reply names (WXNET1): "fisb", "internet", or
+    # an unknown one as sent.  Absent from an older gateway: "fisb".
+    source: str = weather_client.FISB
+    # The internet source's reception (``last_fetch``, ``fetching``), in
+    # place of ``fisb``, or None.
+    internet: dict | None = None
     # Whether the reply carried ``area``.  False from an older gateway: the
     # stationless sections are then not available, not empty (WX-PAGE-011).
     has_area: bool = False
 
+    def _report(self):
+        return {"source": self.source, "fisb": self.fisb,
+                "internet": self.internet}
+
+    @property
+    def reception_reported(self):
+        """The reply says how its source's reception is going.  False from an
+        older gateway, or for a source this page does not know."""
+        return weather_client.reception(self._report())[0]
+
     @property
     def lost(self):
-        """The gateway says FIS-B is not being received."""
-        return self.fisb is not None and self.fisb.get("receiving") is False
+        """The gateway says its source is not getting weather: FIS-B not
+        received, or the internet source's fetches failing."""
+        return weather_client.reception(self._report())[1]
+
+    @property
+    def last_received(self):
+        """The source's last uplink or fetch, as the gateway sent it."""
+        return weather_client.reception(self._report())[2]
 
     @property
     def ok(self):
@@ -177,6 +202,9 @@ def merge(station, results):
     state.gateway_now = newest.reply.get("now") or ""
     fisb = newest.reply.get("fisb")
     state.fisb = fisb if isinstance(fisb, dict) else None
+    state.source = newest.source
+    internet = newest.reply.get("internet")
+    state.internet = internet if isinstance(internet, dict) else None
     lists = []
     for r in answered:
         lists.append(r.reply.get("products"))
@@ -215,25 +243,10 @@ def status_text(status):
 
 
 def destination(plan):
-    """The destination airport of a flight plan read from the bus, or None.
-
-    The rule the FPL page uses for its PROC page: the last airport among the
-    plan's plain waypoint segments.  The first fix of a plan with more than
-    one is its departure and is never the destination, so a plan whose only
-    airport is the departure has none (WX-PAGE-007).
+    """The destination airport's ident of a flight plan read from the bus, or
+    None: the FPL page's own rule (``flightplan.model.destination_airport``),
+    the last airport among the plan's plain waypoint segments.  A plan whose
+    only airport is the departure names the departure (WX-PAGE-007).
     """
-    if plan is None:
-        return None
-    slots = []
-    for seg in getattr(plan, "segments", []) or []:
-        if seg.kind == "waypoint":
-            slots.extend(seg.legs)
-    first = plan.waypoints[0] if getattr(plan, "waypoints", None) else None
-    several = len(getattr(plan, "waypoints", []) or []) > 1
-    for wp in reversed(slots):
-        if wp.type != "airport":
-            continue
-        if several and wp is first:
-            return None
-        return wp.id
-    return None
+    wp = fp_model.destination_airport(plan)
+    return wp.id if wp is not None else None

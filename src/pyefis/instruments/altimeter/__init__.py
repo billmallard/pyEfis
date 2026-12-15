@@ -63,7 +63,7 @@ class Altimeter(QWidget):
         self._altimeter = 0
         self.bg_color = bg_color
         self.bg_opacity = 100  # percent (100 = solid, the default)
-        self.item = fix.db.get_item("ALT")
+        self.item = bugs.item_or_failed("ALT")
         self.item.valueChanged[float].connect(self.setAltimeter)
         self._quality = bugs.BugBinding("ALT", self)
         self._quality.qualityChanged.connect(self.repaint)
@@ -282,7 +282,7 @@ class Altimeter_Tape(QGraphicsView):
             self.fontsize = fontsize
             self.pph = 0.3
 
-        self.item = fix.db.get_item(dbkey)
+        self.item = bugs.item_or_failed(dbkey)
         self._altimeter = self.item.value
         self.backgroundOpacity = 0.3
         self.foregroundOpacity = 0.6

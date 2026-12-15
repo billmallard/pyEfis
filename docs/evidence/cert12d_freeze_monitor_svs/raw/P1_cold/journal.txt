@@ -1,0 +1,26 @@
+Dec 07 08:28:42.498635 pyefis python[188060]: INFO:20261207-08:28:42:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:28:42.500199 pyefis python[188060]: INFO:20261207-08:28:42:pyefis.instruments.ai.svs_gl - SVS GL surface MSAA samples: 4
+Dec 07 08:28:42.515856 pyefis python[188060]: INFO:20261207-08:28:42:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:28:42.738514 pyefis python[188060]: INFO:20261207-08:28:42:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:28:42.777614 pyefis python[188060]: INFO:20261207-08:28:42:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601
+Dec 07 08:28:43.084167 pyefis python[188060]: INFO:20261207-08:28:43:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.78 s (longest so far)
+Dec 07 08:28:47.060223 pyefis python[188060]: CRITICAL:20261207-08:28:47:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+Dec 07 08:28:47.060579 pyefis python[188060]: WARNING:20261207-08:28:47:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+Dec 07 08:29:09.145125 pyefis python[188555]: INFO:20261207-08:29:09:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:29:09.147121 pyefis python[188555]: INFO:20261207-08:29:09:pyefis.instruments.ai.svs_gl - SVS GL surface MSAA samples: 4
+Dec 07 08:29:09.170375 pyefis python[188555]: INFO:20261207-08:29:09:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:29:09.564888 pyefis python[188555]: INFO:20261207-08:29:09:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:29:09.609497 pyefis python[188555]: INFO:20261207-08:29:09:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601
+Dec 07 08:29:40.599042 pyefis python[188675]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+Dec 07 08:29:40.599380 pyefis python[188555]: WARNING:20261207-08:29:40:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+Dec 07 08:29:58.918036 pyefis python[188555]: INFO:20261207-08:29:58:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:29:58.918838 pyefis python[188555]: INFO:20261207-08:29:58:pyefis.instruments.ai.svs_gl - SVS GL surface MSAA samples: 4
+Dec 07 08:29:58.925504 pyefis python[188555]: INFO:20261207-08:29:58:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:29:59.151269 pyefis python[188555]: INFO:20261207-08:29:59:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:29:59.189568 pyefis python[188555]: INFO:20261207-08:29:59:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601
+Dec 07 08:29:59.906170 pyefis python[188555]: INFO:20261207-08:29:59:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.34 s (longest so far)
+Dec 07 08:30:15.963543 pyefis python[188555]: INFO:20261207-08:30:15:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 07 08:30:15.964274 pyefis python[188555]: INFO:20261207-08:30:15:pyefis.instruments.ai.svs_gl - SVS GL surface MSAA samples: 4
+Dec 07 08:30:15.970932 pyefis python[188555]: INFO:20261207-08:30:15:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 07 08:30:16.195631 pyefis python[188555]: INFO:20261207-08:30:16:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 07 08:30:16.233300 pyefis python[188555]: INFO:20261207-08:30:16:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (33, -121), shape 3601x3601

@@ -84,6 +84,8 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from pyefis.common.pack_reader import connect_ro
+
 from . import geo
 from . import model
 from . import vocab
@@ -161,7 +163,7 @@ class AirwayGraph:
             return
         con = None
         try:
-            con = sqlite3.connect(str(self._path), check_same_thread=False)
+            con = connect_ro(self._path, check_same_thread=False)
             con.row_factory = sqlite3.Row
             con.execute("SELECT 1 FROM airways LIMIT 1")
             cols = {r["name"] for r in con.execute("PRAGMA table_info(airway_legs)")}

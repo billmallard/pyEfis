@@ -14,6 +14,7 @@ from unittest import mock
 import pytest
 from PyQt6.QtGui import QColor, QPainter, QPaintEvent
 
+import pyavtools.fix as fixmod
 from pyefis.instruments import hsi
 
 RED = QColor(255, 0, 0)
@@ -24,7 +25,12 @@ FROZEN_TEXT = "120°"
 
 def _mk(qtbot, layout="top_panel", nav=False):
     """A heading-only HSI (no CDI, no GSI; both when `nav`), heading bug and
-    track diamond on, COURSE valid, everything valid, holding FROZEN."""
+    track diamond on, COURSE valid, everything valid, holding FROZEN. HEADBUG
+    is defined and valid: with no key there is no bug to draw (IFLAG9)."""
+    fixmod.db.define_item("HEADBUG", "HEADBUG", "float", 0.0, 360.0, "deg",
+                          0, "")
+    bug = fixmod.db.get_item("HEADBUG")
+    bug.old = bug.bad = bug.fail = False
     w = hsi.HSI(cdi_enabled=nav, gsi_enabled=nav)
     qtbot.addWidget(w)
     w.heading_bug_enabled = True

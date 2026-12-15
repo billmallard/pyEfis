@@ -28,12 +28,17 @@ Status screen; a pack row with no ``notice`` (every pack published before the
 field existed) says so rather than borrowing the software notice. A missing
 or malformed status file yields an "unavailable" line and never raises.
 
+Under the title, three build lines (BRF15) name what this device runs:
+pyEfis, fix-gateway and pyefis-data, each with its version and its baseline
+tag or commit, or "unknown" when it cannot be read (``pyefis.build_identity``).
+The pyEfis line is the version line.
+
 Safety advisories (L5) come from the ``advisories`` block of the same file,
 settled against the running version by ``pyefis.advisories.resolve``, and sit
-directly under the version so they are on screen without scrolling. Each one
-shows its severity, title, description and required action. The normal case,
-an empty list, shows nothing at all; a channel the user has not opted into
-shows one quiet "off" line.
+directly under the version and build lines so they are on screen without
+scrolling. Each one shows its severity, title, description and required
+action. The normal case, an empty list, shows nothing at all; a channel the
+user has not opted into shows one quiet "off" line.
 
 The acknowledgment history is read from the append-only log defined by
 makerplane-data ``docs/install_acknowledgment.md`` through the same reader the
@@ -51,7 +56,7 @@ from PyQt6.QtWidgets import (QWidget, QPushButton, QScrollArea, QVBoxLayout,
                              QHBoxLayout, QLabel)
 
 import pyefis
-from pyefis import advisories, startup_notice
+from pyefis import advisories, build_identity, startup_notice
 from pyefis.instruments.data_status import DEFAULT_STATUS_PATH, load_status
 
 log = logging.getLogger(__name__)
@@ -175,6 +180,37 @@ def ack_history(records):
     return out
 
 
+# MAGVAR2: the gateway's magvar function publishes the magnetic model behind
+# MAGVAR as "<name> BUILTIN" or "<name> PACK" (fix-gateway MAGMODEL). The
+# display reads the key and never works the model out itself.
+MAGMODEL_KEY = "MAGMODEL"
+_MAGMODEL_SOURCES = {"BUILTIN": "built in", "PACK": "data pack"}
+
+
+def magnetic_model_line(db):
+    """``"Magnetic model: WMM2025v2 (data pack)"``, or None when the gateway
+    publishes no model: an older gateway, a simulator supplying its own
+    variation, or no position yet. Never blocks on the bus."""
+    try:
+        value = db.get_item(MAGMODEL_KEY, wait=False).value
+    except Exception:
+        return None
+    parts = value.split() if isinstance(value, str) else []
+    if len(parts) != 2 or parts[1] not in _MAGMODEL_SOURCES:
+        return None
+    return f"Magnetic model: {parts[0]} ({_MAGMODEL_SOURCES[parts[1]]})"
+
+
+def _fix_db():
+    """The FIX client database, or None before it exists (tests, a screen
+    built without a gateway). Imported lazily, like ``hmi`` below."""
+    try:
+        import pyavtools.fix as fix
+        return getattr(fix, "db", None)
+    except Exception:
+        return None
+
+
 class AboutSystem(QWidget):
     def __init__(self, parent=None, font_family="DejaVu Sans Condensed",
                  status_path=DEFAULT_STATUS_PATH, back_screen="DataStatus",
@@ -188,16 +224,24 @@ class AboutSystem(QWidget):
         self.setStyleSheet("background-color: #0B1015;")
 
         self.title = QLabel("About pyEfis")
-        self.version = QLabel(f"Version {pyefis.__version__}")
+        # BRF15: the version line is the pyEfis build line; the gateway and
+        # pyefis-data lines follow it. All three are filled by reload().
+        self.version = QLabel(f"pyEfis {pyefis.__version__}")
+        self.builds = [self.version, QLabel(), QLabel()]
         self.notice = QLabel(NOTICE)
         self.packs_title = QLabel("Installed data packs")
         self.ack_title = QLabel("Notice acknowledgments")
         self.notice.setWordWrap(True)
         self.title.setStyleSheet("color:#EBEBEB;")
-        self.version.setStyleSheet("color:#969696;")
         self.notice.setStyleSheet("color:#EBEBEB;")
         self.packs_title.setStyleSheet("color:#EBEBEB;")
         self.ack_title.setStyleSheet("color:#EBEBEB;")
+
+        # MAGVAR2: under the build lines, hidden when there is no model.
+        self.magmodel = QLabel()
+        for lbl in self.builds + [self.magmodel]:
+            lbl.setWordWrap(True)
+            lbl.setStyleSheet("color:#969696;")
 
         self._adv_box = QWidget()
         self._adv_col = QVBoxLayout(self._adv_box)
@@ -217,7 +261,9 @@ class AboutSystem(QWidget):
         col = QVBoxLayout(content)
         col.setContentsMargins(16, 12, 16, 12)
         col.addWidget(self.title)
-        col.addWidget(self.version)
+        for lbl in self.builds:
+            col.addWidget(lbl)
+        col.addWidget(self.magmodel)
         col.addWidget(self._adv_box)
         col.addSpacing(10)
         col.addWidget(self.notice)
@@ -256,6 +302,12 @@ class AboutSystem(QWidget):
             lbl.deleteLater()
         self._pack_labels = []
         status = load_status(self.status_path)        # construct-never-raises
+        for lbl, text in zip(self.builds,
+                             build_identity.lines(_fix_db(), status)):
+            lbl.setText(text)
+        mag = magnetic_model_line(_fix_db())
+        self.magmodel.setText(mag or "")
+        self.magmodel.setHidden(mag is None)
         self._fill_advisories(advisory_rows(status))
         rows = pack_notices(status)
         if status is None:
@@ -339,7 +391,8 @@ class AboutSystem(QWidget):
     def _apply_fonts(self):
         row = max(16, qRound(self.height() * 0.055))
         self.title.setFont(self._f(row * 0.85))
-        self.version.setFont(self._f(row * 0.55))
+        for lbl in self.builds + [self.magmodel]:
+            lbl.setFont(self._f(row * 0.55))
         self.notice.setFont(self._f(row * 0.70))
         self.packs_title.setFont(self._f(row * 0.70))
         self.ack_title.setFont(self._f(row * 0.70))

@@ -18,6 +18,7 @@ class RiversLayer(RoadsLayer):
     z = 9                       # under roads (z=10), over terrain relief
     default_on = True
     declutter_level = 1         # DCLTR1: land data goes first
+    pilot_toggle = True         # DCLTR4
 
     _DB_OPTION = "river_db_path"
     _COLOR_OPTION = "river_color"

@@ -867,3 +867,87 @@ def test_pitch_slot_stores_only_frame_path_applies_items(fix, qtbot):
     assert calls == []               # slot no longer walks the ladder
     widget.redraw()
     assert len(calls) == 1           # the frame path does, exactly once
+
+
+# IFLAG6 (pyEfis #705): a fail already set when the screen is built, and the
+# per-key quality misses the IFLAG1 inventory found.
+
+
+@pytest.mark.parametrize("key", ["PITCH", "ROLL"])
+def test_ai_fail_set_before_build_shows_fail_scene(fix, qtbot, key):
+    """A source that boots failed (or the watchdog's mark_all_fail) must show
+    the XXX scene, not a live-looking attitude frozen at the initial pose."""
+    _reset_ai_items(fix)
+    fix.db.get_item(key).fail = True
+    widget = ai.AI()
+    _show_ai(qtbot, widget)
+    assert widget.getAIFail() is True
+    assert QGraphicsView.scene(widget) == widget.fail_scene
+    assert widget.transform().isIdentity()   # level, as setFail shows it
+    # Clearing the fail restores the attitude, as for a fail set in flight.
+    fix.db.get_item(key).fail = False
+    assert QGraphicsView.scene(widget) == widget.scene
+
+
+def test_ai_resize_while_failed_keeps_fail_scene(fix, qtbot):
+    """A resize rebuilds both scenes; a fail set in flight must survive it."""
+    _reset_ai_items(fix)
+    widget = ai.AI()
+    _show_ai(qtbot, widget)
+    fix.db.get_item("PITCH").fail = True
+    assert QGraphicsView.scene(widget) == widget.fail_scene
+    widget.resize(300, 260)
+    widget.resizeEvent(QResizeEvent(QSize(300, 260), QSize(240, 220)))
+    assert QGraphicsView.scene(widget) == widget.fail_scene
+
+
+def test_ai_fail_scene_not_tilted_by_a_later_frame(fix, qtbot):
+    """The XXX scene stays level when another input (TAS here) dirties a
+    frame while the attitude is failed at a bank."""
+    _reset_ai_items(fix)
+    widget = ai.AI()
+    _show_ai(qtbot, widget)
+    widget.setRollAngle(20)
+    widget.redraw()
+    assert not widget.transform().isIdentity()
+    fix.db.get_item("ROLL").fail = True
+    assert widget.transform().isIdentity()
+    widget.setTrueAirspeed(widget._tas + 10)
+    widget._frame_tick()
+    assert QGraphicsView.scene(widget) == widget.fail_scene
+    assert widget.transform().isIdentity()
+
+
+@pytest.mark.parametrize("held, cleared", [("bad", "old"), ("old", "bad")])
+def test_ai_sky_stays_grey_while_other_flag_held(fix, qtbot, held, cleared):
+    """Clearing old while bad is still set (or the reverse) keeps the sky
+    grey, as the land already is (AI-FAIL-001)."""
+    _reset_ai_items(fix)
+    widget = ai.AI()
+    _show_ai(qtbot, widget)
+    pitch = fix.db.get_item("PITCH")
+    setattr(pitch, held, True)
+    setattr(pitch, cleared, True)
+    setattr(pitch, cleared, False)
+    assert widget.sky_rect.brush() == widget.gray_sky
+    assert widget.land_rect.brush() == widget.gray_land
+    setattr(pitch, held, False)
+    assert widget.sky_rect.brush() == widget.gblue_brush
+
+
+@pytest.mark.parametrize("flag", ["old", "bad"])
+def test_ai_no_excessive_slip_caution_from_degraded_alat(fix, qtbot, flag):
+    """AI-SLIP-002 is withheld while ALAT is old or bad, as the turn
+    coordinator withholds it, so the two ALAT indications agree."""
+    _reset_ai_items(fix)
+    widget = ai.AI()
+    event = _show_ai(qtbot, widget)
+    widget.setLateralAcceleration(0.3)   # ball pegged
+    widget.paintEvent(event)
+    assert widget._excessive_slip is True
+    setattr(fix.db.get_item("ALAT"), flag, True)
+    widget.paintEvent(event)
+    assert widget._excessive_slip is False
+    setattr(fix.db.get_item("ALAT"), flag, False)
+    widget.paintEvent(event)
+    assert widget._excessive_slip is True

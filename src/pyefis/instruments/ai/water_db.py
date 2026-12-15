@@ -48,6 +48,8 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pyefis.common.pack_reader import PackReader
+
 log = logging.getLogger(__name__)
 
 NM_PER_DEG_LAT = 60.0
@@ -102,7 +104,7 @@ class WaterPolygon:
         return self.vertices
 
 
-class WaterDB:
+class WaterDB(PackReader):
     # Per-polygon vertex cap applied on load to UNTESSELLATED rows only
     # (rows with stored triangles keep their build-time geometry, #100).
     # OSM coastline polygons
@@ -124,11 +126,13 @@ class WaterDB:
     # are never capped and dwarf the 32-vertex inland rows.
     DEFAULT_CACHE_VERTEX_BUDGET = 500_000
 
+    TABLES = ("water_polygons",)
+    KINDS = ("water",)
+
     def __init__(self, sqlite_path: str | Path | None,
                  max_vertices: int | None = None,
                  cache_vertex_budget: int | None = None):
         self._path = Path(sqlite_path) if sqlite_path else None
-        self._con: sqlite3.Connection | None = None
         self._max_vertices = (max_vertices
                               if max_vertices is not None
                               else self.DEFAULT_MAX_VERTICES)
@@ -146,13 +150,9 @@ class WaterDB:
         self._has_rtree = False
         self._has_triangles = False
         self._has_rings = False
-        if self._path is None or not self._path.is_file():
-            log.info("WaterDB: %s not found — water rendering disabled",
-                     self._path)
+        if not self._open_pack(self._path):
             return
         try:
-            self._con = sqlite3.connect(str(self._path),
-                                        check_same_thread=False)
             self._con.row_factory = sqlite3.Row
             # Sanity-check the schema. If the table or column shape is
             # wrong we drop back to "not ready" rather than crashing
@@ -202,10 +202,6 @@ class WaterDB:
         except Exception as e:
             log.warning("WaterDB: cannot open %s: %s", self._path, e)
             self._con = None
-
-    @property
-    def ready(self) -> bool:
-        return self._con is not None
 
     def polygons_in_range(self, ac_lat: float, ac_lon: float,
                           range_nm: float,

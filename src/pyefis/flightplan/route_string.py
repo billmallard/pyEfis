@@ -36,9 +36,11 @@ The grammar, and what is left out of it:
   transition"). A route string carries no runway, so a procedure that needs
   one raises :class:`RunwayNeededError` with the choices, unless the caller
   passes it.
-- **Left out**: radial-distance points (``VTU090025``) -- the navaids pack
-  has no station declination to turn a radial into a true bearing, and the
-  aircraft's variation would be a guess. Speed and level groups
+- **Left out**: radial-distance points (``VTU090025``). Packs built since
+  BRF21 carry the station declination that turns a radial into a true
+  bearing (``radial_fix``, used by the user-waypoint creator), but the
+  parser does not read the form yet; the aircraft's variation would be a
+  guess. Speed and level groups
   (``N0140A080``, ``VTU/N0140A080``). The FAA's dotted form
   (``KSBA..VTU.V27.GVO``). Each is refused with the token named.
 

@@ -14,7 +14,7 @@ values work is on
 |---|---|---|---|---|
 | `IAS` | kt | Indicated airspeed; carries the V-speed aux values | airspeed tape and dial, `airspeed_box` | |
 | `TAS` | kt | True airspeed | the airspeed tape's TAS box, `airspeed_box`, the attitude display (standard-rate marks) | |
-| `GS` | kt | Groundspeed | `airspeed_box`, the HSI (track diamond), the flight path marker | |
+| `GS` | kt | Groundspeed | `airspeed_box`, the HSI (track diamond), the flight path marker, the moving map (holds the track below 5 kt; the ND's GS) | |
 | `ALT` | ft | Indicated altitude | altitude tape and dial | |
 | `VS` | ft/min | Vertical speed | VSI instruments, the flight path marker | |
 | `BARO` | inHg | Altimeter setting, always in inHg on the bus | altitude tape | the altitude tape's box, the baro buttons |
@@ -43,8 +43,9 @@ airspeed bands; see
 |---|---|---|---|---|
 | `HEAD` | deg | Magnetic heading | HSI, heading instruments, synthetic vision | |
 | `MAGVAR` | deg | Magnetic variation | synthetic vision, the moving map, the flight plan page | |
-| `TRACK` | deg | GPS ground track, true | flight path marker, the moving map | |
-| `TRACKM` | deg | GPS ground track, magnetic | HSI (track diamond), the moving map | |
+| `MAGMODEL` | | The magnetic model behind `MAGVAR`, `<name> BUILTIN` or `<name> PACK` | the About screen | the gateway |
+| `TRACK` | deg | GPS ground track, true | flight path marker, the moving map, the flight plan page's TRK readout (with `MAGVAR`) | |
+| `TRACKM` | deg | GPS ground track, magnetic | HSI (track diamond), the moving map, the flight plan page's TRK readout | |
 | `LAT`, `LONG` | deg | Position | synthetic vision, the moving map, the flight plan page, listbox Nearest sort | |
 | `TALT` | ft | GPS altitude, MSL | synthetic vision (camera height), the moving map's caution mode | |
 | `HEADBUG` | deg | Selected heading | HSI, `autopilot_panel` | the HSI's HDG edit, the heading-bug buttons, the autopilot panel's HDG box |
@@ -61,6 +62,9 @@ airspeed bands; see
 | `BRG1`, `BRG2` | deg | Bearing pointers 1 and 2 | HSI | |
 | `BRG1SRC`, `BRG2SRC` | | What each bearing pointer points at | HSI | the HSI's BRG tab and bearing labels |
 | `VOR1BRG`, `VOR2BRG` | deg | Bearing to each VOR | HSI (CRS push) | |
+| `ADF1BRG` | deg | Magnetic bearing to the NDB, made by fix-gateway's `compute` from `HEAD` and the receiver's relative bearing `ADF1RB`; routed to a bearing pointer when its `BRGnSRC` is 4 | HSI (ADF pointer) | |
+| `ADF1FREQ` | kHz | ADF frequency, 190.0 to 1799.5 in 0.5 kHz steps; the receiver echoes what it is tuned to | HSI (ADF label and NDB ident lookup), the RADIO screen's ADF head | the RADIO screen's ADF head, the map's **TUNE ADF** |
+| `ADF1MODE` | | ADF mode: `0` OFF, `1` ANT, `2` ADF, `3` BFO | HSI, the ADF mode key | the ADF mode key (`buttons/adf1-mode.yaml`) |
 | `TFCCOUNT`, `TFCnTGT` and the `TFCn` slot fields | | ADS-B traffic targets, from fix-gateway's traffic writer | the moving map's traffic layer, synthetic vision traffic | |
 | `HWIND`, `XWIND` | kt | Headwind (negative is tailwind), crosswind (positive is from the right) | `wind_display` | |
 
@@ -94,6 +98,7 @@ what pyEFIS touches.
 | `FPLRTEDONE` | | The `FPLRTESEQ` the pilot accepted or rejected | pyEFIS |
 | `FPLSfKIND` / `FPLSfID` | | Segment kind (0 waypoint, 1 airway, 2 departure, 3 arrival, 4 approach, 5 missed) / ident (`V27`) | pyEFIS |
 | `FPLSfENT` / `FPLSfEXT` / `FPLSfFIRST` / `FPLSfLAST` | | Segment entry and exit idents, first and last slot | pyEFIS |
+| `FPLSfPID` / `FPLSfTRN` / `FPLSfRWY` | | A procedure row's coded ident, transition and runway. Written and read only when the gateway has these keys | pyEFIS |
 | `FPLSEGCNT`, `FPLCOUNT` | | Segment rows / slots in use | pyEFIS |
 | `FPLNAME`, `FPLDBCYC` | | Route name / AIRAC cycle the airways and procedures came from | pyEFIS |
 | `FPLAPRTYPE` | | Type of the loaded approach (`RNAV`, `ILS`, `VOR`), empty with none | pyEFIS |
@@ -106,6 +111,9 @@ what pyEFIS touches.
 | `FPLSUSPMAP` | | Suspended at the missed approach point | engine |
 | `FPLLDSEQ` | | The `FPLSEQ` of the route the engine has loaded; differs from `FPLSEQ` after a refused commit | engine |
 | `FPLHOLDSLOT` / `FPLHOLDENT` / `FPLHOLDCOMMIT` | | Slot of the next hold (0 none) / its entry, `DIRECT`, `TEARDROP`, `PARALLEL` or empty / true once the entry is being flown, false while it is a prediction | engine |
+| `XFSTAT` / `XFMSG` | | The X-Plane crossfill's state (0 no link, 1 in step, 2 syncing, 3 partial, 4 differ) / its message, shown in the flight plan page header. Written only where crossfill is set up | fix-gateway `xplane` |
+| `XF1ID`... / `XFSEQ` | | X-Plane's plan for the importer (FPLX6): each en-route entry's ident, type, airway and position, the procedures by coded ident, `XFBASE` (the `FPLSEQ` X-Plane's edit was made against), `XFSEQ` last. Read by the display with `xplane_import` on | fix-gateway `xplane` |
+| `XFACK` / `XFAMSG` | | The importer's answer: `XFSEQ` once committed, `-XFSEQ` when refused / why it refused, written first | pyEfis (the importer) |
 | `CDISCALE` | nm | Full-scale deflection | engine |
 | `FPLCRS` / `FPLXTK` / `FPLCDI` / `FPLTF` | deg / nm / -1 to 1 / | Desired track / cross-track / deviation / TO-FROM | engine |
 | `FPLFRLAT` / `FPLFRLON` | deg | Where a Direct-To started | engine |
@@ -198,14 +206,25 @@ Each key's range and limits are its aux values (`Min`, `Max`, `lowWarn`,
 | `HIDEBUTTON` | Hides the stock screens' buttons | pyEFIS (button timeout), the **Show Menu** button |
 | `SYSMENU` | Opens the [system menu](The-Panel-at-a-Glance#the-system-menu) when it changes from `false` to `true`. A momentary command, like a button: write `true` on the press and `false` on the release. A key held `true` does not reopen the menu once it is closed, and a press while the menu is open does nothing. pyEFIS only reads it. Without `SYSMENU` in the database this route is off, with a warning in the log; the corner swipe still works | a control head or knob binding |
 | `DIM` | Display brightness step | the dimmer buttons |
+| `PITCHSET` | AHRS pitch offset in degrees, -10 to +10. After a confirm pyEFIS asks the gateway to send the key back | the system menu's **Setup > Pitch Offset** |
 | `TRIMP`, `TRIMR`, `TRIMY` | Trim position | the trim buttons |
 | `MAPRANGE` | Map range in NM, when a map's `range_key` names it. The map publishes its range, a free one after a pinch, wheel or knob zoom included, and lands a write from elsewhere on its nearest rung. RANGE - and + step the showing map's ladder (`step value`) | the bound map, the RANGE buttons through it, the kiosk reset |
 | `MAPORIENT`, `MAPTERRAIN`, `MAPNDMODE` | Map orientation, terrain layer and ND mode, when a panel binds them | map buttons |
+| `MAPDCLTR` | Map declutter level, 0 to 4, when a map's `declutter_key` names it. A restored level other than 0 wins over the screen's `declutter`; a restored 0 is replaced by the screen's `declutter` when that is not 0 | the bound map, the DCLTR button and its stock binding |
+| `MAPAIRPORTS`, `MAPAIRSPACE`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS`, `MAPTRAFFIC` | Each map layer's on/off, when a map's `layer_keys` is `MAP` | the bound map's layer panel, the map toggle buttons and their stock bindings |
+| `MAPSTYLE` | Map style, 0 standard, 1 nav only, when a map's `map_style_key` names it | the STYLE button and its stock binding |
+| `MAPRADAR`, `MAPMETAR` | The map's radar and METAR dots on/off, when a map's `nexrad_key` and `flight_category_key` name them | the bound map's RADAR key (`MAPRADAR`), the RADAR and METAR buttons and their stock bindings |
 | `MAVSTATE`, `MAVMODE`, `MAVMSG`, `MAVADJ`, `MAVWPVALID` | Autopilot state, mode, message, adjustment, waypoint valid | |
 | `MAVREQADJ`, `MAVREQTRIM`, `MAVREQGUIDED`, `MAVREQCRUISE` | Autopilot requests | autopilot buttons |
-| `COM*{radio_id}` | Radio frequencies and status for the MGL radio screens (`COMACTFREQ1`) | radio controls |
+| `COM*{radio_id}` | Radio frequencies, names and status for the MGL radio screens and `com_radio` (`COMACTFREQ1`) | the radio |
+| `COMSTDFREQSET{radio_id}` | The standby frequency asked for, whole kHz; the radio tunes and reports it back in `COMSTDFREQ{radio_id}` | `com_radio`, the stock COM standby display's knob |
+| `COMCMD{radio_id}` | A request to the radio, `"<seq> SWAP"` | `com_radio`'s flip-flop key and push, the stock COM standby display's push |
+| `NAV{radio_id}FREQ`, `NAV{radio_id}STDFREQ`, `NAV{radio_id}ID`, `NAV{radio_id}TYPE` | A NAV radio's active and standby frequency (MHz), the station ident it decoded, and the station type (0 none, 1 VOR, 2 LOC, 3 LOC back course), read by `nav_radio` | the radio |
+| `NAV{radio_id}STDFREQSET` | The NAV standby frequency asked for, whole kHz | `nav_radio`'s knob |
+| `NAVCMD{radio_id}` | A request to the NAV radio, `"<seq> SWAP"` | `nav_radio`'s flip-flop key and push |
 | `PYEFIS_VERSION` | pyEFIS's version | pyEFIS |
-| `GATEWAY_VERSION`, `ACID`, `TIMEZ`, `TIMEL` | Gateway version, aircraft ID, UTC and local time, shown on the stock screens | |
+| `GATEWAY_VERSION`, `ACID`, `TIMEZ`, `TIMEL` | Gateway version, aircraft ID, UTC and local time, shown on the stock screens. `GATEWAY_VERSION` also goes into the About screen and the startup log | |
+| `GATEWAY_BUILD` | The gateway's build, for the About screen and the startup log | the gateway |
 | `DEMOLIVE` | The gateway's demo source is running. pyEFIS shows the DEMO marking while it is true and current | the demo source |
 | `DEMOPAGE` | The page the demo script wants up, `SCREEN` or `SCREEN/TAB`. Followed only in kiosk mode | the demo source |
 | `DEMOLOOP` | Changes each time the demo route starts over. In kiosk mode it triggers the visitor reset ([Demo kiosk](Customizing-Beyond-the-Configurator#demo-kiosk)) | the demo source |

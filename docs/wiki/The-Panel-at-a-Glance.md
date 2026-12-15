@@ -9,7 +9,7 @@ knob. The instruments each have their own page, linked below.
 > instruments, not in place of them. It shows what fix-gateway feeds it. When
 > a source is lost it flags the value, but it cannot invent data.
 
-![The bench panel climbing out on the missed approach at about 94 kt and 720 ft/min: synthetic vision with the airspeed tape, altitude tape and VSI, the wind readout, the HSI bottom centre, and the tab column on the right showing the moving map](../images/panel/bench_panel_climb.png)
+![The bench panel climbing out on the missed approach at about 96 kt and 650 ft/min: synthetic vision with the mode strip across the top, the airspeed tape, altitude tape and VSI, the HSI bottom centre, the autopilot panel beside it, and the tab column on the right showing the moving map toward HANNU](../images/panel/bench_panel_climb.png)
 
 ## What is where
 
@@ -96,12 +96,42 @@ the screen you are on:
 | **Data Status** | Opens the [Data Status](Data-Status-Updates-and-Notices#the-data-status-screen) screen. **Continue** brings you back to the screen you were on. |
 | **About** | Opens the [About](Data-Status-Updates-and-Notices#the-about-screen) screen. **Back** brings you back to the screen you were on. |
 | **Screens** | Lists every loaded screen except Data Status and About, which have their own entries; the one you are on is outlined. Touch one to go there. Above 6 screens the list is two columns. **Back** returns to the menu. |
+| **Setup** | Installation values, set rarely. Today it holds one: **Pitch Offset**, below. **Back** returns to the menu. |
+| **Disarm Freeze Monitor** / **Arm Freeze Monitor** | Turns the [freeze monitor](Customizing-Beyond-the-Configurator#the-freeze-monitor) off, or back on, and closes the menu. **Disarm** shows while the monitor is armed or waiting to arm. **Arm** shows after you disarmed it, after its crash-loop guard turned it off, or after its helper process stopped. With the monitor turned off in the configuration, or not running under systemd, neither shows. |
 | **Close** | Closes the menu. |
 
 A touch anywhere outside the menu closes it too, and it closes by itself after
 10 seconds untouched. Opening it ends any edit in progress. It works in flight
-and on the ground: every entry only shows information or changes the screen,
-and the Data Status **Update** button keeps its own rules.
+and on the ground. Every entry only shows information or changes the screen,
+except the pitch offset and the freeze monitor entry, and the Data Status
+**Update** button keeps its own rules.
+
+### Pitch offset
+
+**Setup > Pitch Offset** trims the attitude for how the AHRS is mounted: the
+gateway adds the offset to the sensor's pitch before the PFD shows it. The page
+shows what the gateway holds now, zero included, and the limit of +/-10 deg.
+
+1. Touch **-0.1°** or **+0.1°** to step a new value. The page shows
+   `New: +0.3°` and `Not set until Confirm`. Nothing is sent yet.
+2. Touch **Confirm** to send it. The page shows
+   `Sent; waiting for the gateway...`, then asks the gateway for the value and
+   shows `Gateway now holds +0.3°`, so a value the gateway clamped or refused
+   is visible. If the gateway does not answer within 2 seconds, the page says
+   `No reply from the gateway: the offset is not confirmed`.
+
+Closing the menu, a touch outside it, the 10-second timeout and **Back** all
+drop a value you have not confirmed. **Back** returns to Setup. Confirm is
+not offered past +/-10 deg, or when the value is what the gateway holds now.
+If the gateway has no valid `PITCHSET`, Setup shows **Pitch Offset unavailable**
+and nothing can be sent. The value survives a restart of pyEfis and the gateway.
+
+The offset works in flight too, and it moves the attitude as soon as you
+confirm it. Nothing on the PFD shows a non-zero offset, so check the attitude
+against your standby instrument after you change it. Only the `rpi_bno055`
+attitude source applies the offset. With any other source, such as CAN-FIX,
+MAVLink, Dynon, Stratux or a simulator, the setting is stored and does
+nothing.
 
 The swipe has to start within about 8 mm of the top edge and 25 mm of the right
 edge, move at least 15 mm down and 4 mm left, and finish within 1.5 seconds.
@@ -123,14 +153,21 @@ That means the knob now changes it.
 - **Inner knob:** small steps. **Outer ring:** big steps.
 - **Push the knob:** each value has its own push action, listed below.
 - **Leave it alone for about 10 seconds** and the ring goes away by itself, so a
-  knob bumped later cannot change anything.
+  knob bumped later cannot change anything. A radio's standby frequency is
+  the exception: it keeps the knob until you touch elsewhere or change
+  screens, as on a real radio.
 - **Touching anywhere else** also clears it, and that touch still acts on
   whatever it lands on. Changing screens clears it too.
 - Only one value is selected at a time. Touching another value moves the ring.
 - A panel key can select a value as a touch would: the stock **HDG BUG**,
   **BARO** and **MAP RNG** buttons (`TSBTN{id}32`, `TSBTN{id}36`,
   `TSBTN{id}39`) select the heading bug, the altimeter setting and the map
-  range. See [the `focus` action](Widgets-Text-and-Interactive#actions).
+  range. The stock **ALT SEL**, **VS SEL** and **IAS SEL** buttons
+  (`TSBTN{id}41` to `TSBTN{id}43`) select the autopilot targets, **COM1
+  STBY** and **COM2 STBY** (`TSBTN{id}51`, `TSBTN{id}52`) a COM radio's
+  standby frequency, and **NAV1 STBY** and **NAV2 STBY** (`TSBTN{id}64`,
+  `TSBTN{id}65`) a NAV radio's. **KNOB FREE** (`TSBTN{id}40`) lets go of whatever holds the knob.
+  See [the `focus` action](Widgets-Text-and-Interactive#actions).
 
 | Value | Inner knob | Outer ring | Push |
 |---|---|---|---|
@@ -138,9 +175,13 @@ That means the knob now changes it.
 | HSI **CRS** (NAV radio only) | 1° | 10° | Course to the station, TO |
 | **Selected altitude** | 100 ft | 1000 ft | Current altitude, rounded to 100 ft |
 | **Altimeter setting** | 0.01 inHg / 1 hPa | 0.10 inHg / 10 hPa | Standard; push again to undo |
+| COM **standby frequency** | One channel (25 or 8.33 kHz) | 1 MHz | Asks the radio to swap active and standby |
+| NAV **standby frequency** | One 50 kHz channel | 1 MHz | Asks the radio to swap active and standby |
 
-The details are on [The HSI](The-HSI#setting-heading-and-course) and
-[Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed).
+The details are on [The HSI](The-HSI#setting-heading-and-course),
+[Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed),
+[`com_radio`](Widgets-Text-and-Interactive#com_radio) and
+[`nav_radio`](Widgets-Text-and-Interactive#nav_radio).
 
 While nothing is selected, the same icon shows **dimmed** on every value you can
 select, so you can see where the knob can go. A panel turns this off with
@@ -193,9 +234,10 @@ Every value carries fix-gateway's quality flags, and each instrument shows them.
 | An amber **SVS HGT** | The GPS altitude put the synthetic-vision view more than 30 ft under the terrain or runway drawn there; the view is lifted above it. See [Attitude and Synthetic Vision](Attitude-and-Synthetic-Vision#when-data-is-missing). |
 | A red value on a gauge | That item is annunciating. See [Engine Monitoring](Engine-Monitoring). |
 | An amber **LINK MON OFF** box at the top centre of every screen | The FIX link watchdog is not running, so pyEFIS would not flag the values if fix-gateway stopped answering. It stays until pyEFIS restarts with the watchdog running, and touches pass through it. See the [link watchdog](Customizing-Beyond-the-Configurator#the-data). |
+| An amber **FREEZE MONITOR OFF** box under the **LINK MON OFF** position | The [freeze monitor](Customizing-Beyond-the-Configurator#the-freeze-monitor) is off, so a frozen screen would not be restarted. It also shows while the monitor waits to arm again after a freeze restart or a re-arm from the system menu. Touches pass through it. |
 | A white **CAS NOT SHOWN** box at the bottom centre of every screen | fix-gateway is publishing crew alerts but no screen carries a CAS window or marker, so no alert can show. Touches pass through it. See [System & Containers](Widgets-System#cas_window). |
 
-Apart from **LINK MON OFF** and **CAS NOT SHOWN**, these come from the data, not from the display:
+Apart from **LINK MON OFF**, **FREEZE MONITOR OFF** and **CAS NOT SHOWN**, these come from the data, not from the display:
 check the sensor or its fix-gateway plugin. If every value fails at once, pyEFIS has heard nothing from
 fix-gateway for 2 s (the default); see the
 [link watchdog](Customizing-Beyond-the-Configurator#the-data).

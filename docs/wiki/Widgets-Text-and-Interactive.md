@@ -1,6 +1,6 @@
 # Text & Interactive
 
-Text readouts, buttons, lists, checklists and annunciator lamps. Each option table below is
+Text readouts, buttons, lists, checklists, annunciator lamps and COM and NAV radios. Each option table below is
 generated from pyEFIS's instrument registry, the same records the
 configurator's Properties panel shows; see
 [Widget Reference](Widget-Reference#how-to-read-these-pages). The flight plan
@@ -14,6 +14,8 @@ page is on [Navigation](Widgets-Navigation#flight_plan).
 | `listbox` | A table of your own lists; selecting a row writes FIX keys. | touch and knob |
 | `checklist` | A scrolling challenge-and-response checklist. | knob and buttons |
 | `annunciator` | A block of lamps, each following one FIX key. | no |
+| `com_radio` | One COM radio: active and standby frequencies, lamps and a flip-flop key. | touch and knob |
+| `nav_radio` | One NAV radio: active and standby frequencies, the station ident, a VOR or LOC tag and a flip-flop key. | touch and knob |
 
 For a number that turns yellow or red at its own limits, use
 [`numeric_display`](Widgets-Engine-Gauges#numeric_display) instead of
@@ -159,7 +161,7 @@ external YAML) or inline fields including 'dbkey:'`.
 |---|---|---|
 | `type` | `simple` | `simple`, `toggle` or `repeat`. Anything else is an error. |
 | `text` | required | The starting label, usually replaced by a `set text:` action. Use `\n` for two lines. |
-| `dbkey` | required | A boolean FIX key tied to the button's state; a physical button can drive it too. `{id}` in the key is replaced with the display's `nodeID`, so one file serves several displays (`TSBTN{id}12` becomes `TSBTN112`). |
+| `dbkey` | required | A boolean FIX key tied to the button's state; a physical button can drive it too. `{id}` in the key is replaced with the display's `nodeID`, so one file serves several displays (`TSBTN{id}12` becomes `TSBTN112`). If the gateway does not define the key, the button is drawn but disabled, and the rest of the screen still loads. |
 | `condition_keys` | none | More FIX keys the conditions watch and can use. |
 | `conditions` | none | The `when` / `actions` rules, below. |
 | `bg_color`, `fg_color` | see the table above | Starting colours. |
@@ -174,24 +176,77 @@ external YAML) or inline fields including 'dbkey:'`.
 | `repeat` | Like `simple`, but repeats while held. |
 
 A button acts on its `dbkey` only while its screen shows. The stock panel
-commands are therefore also data bindings, in `databindings/default.yaml`: baro
+commands are therefore also data bindings, in `databindings/stock.yaml`: baro
 +/-, dimmer +/-, the nine trim buttons, heading bug -/sync/+, CDI source, the
 HDG BUG, BARO and MAP RNG focus keys, map range -/+, the autopilot target
-focus keys and KNOB FREE, and the six flight plan launchers. Each runs its
-button file's command on that button's key (`TSBTN{id}1` to `TSBTN{id}11`,
-`TSBTN{id}27` to `TSBTN{id}33` and `TSBTN{id}36` to `TSBTN{id}49`), on every
+focus keys and KNOB FREE, the six flight plan launchers, map DCLTR, the
+COM1 and COM2 standby focus keys, the
+eleven map toggles (`buttons/map-airports.yaml` to `map-metar.yaml`, then
+`map-traffic.yaml` and `map-airspace.yaml`, see
+[Moving Map](Moving-Map#using-it)), and the NAV1 and NAV2 standby focus keys
+(`buttons/nav1-standby-focus.yaml`, `nav2-standby-focus.yaml`). Each
+runs its button file's command on that button's key (`TSBTN{id}1` to
+`TSBTN{id}11`, `TSBTN{id}27` to `TSBTN{id}33` and `TSBTN{id}36` to
+`TSBTN{id}65`), on every
 screen; a launcher's two actions are two bindings on its key, run in file
-order. A key held true on a repeating command repeats with the button's
+order. A binding whose key the gateway does not define is skipped, with an
+error in the log, and the display still starts: the keys from `TSBTN{id}41`
+up need a fix-gateway that defines that many touchscreen buttons a display. A key held true on a repeating command repeats with the button's
 `repeat_delay` and `repeat_interval`. So a
 panel key or a GPIO button that writes the key works whatever screen is up. A
 `simple` or `repeat` button on a bound key leaves the key to the binding, so a
 press acts once while the button shows; touching the button still acts, as
 before. A `toggle` on a bound key keeps the key: the binding is switched off,
 with an error in the log, because a toggle left on would read as a press held
-forever. An install whose `databindings/default.yaml` predates these bindings
-keeps the old behaviour until the file is replaced. A binding's `key` takes
+forever. A binding whose key the
+gateway does not define, such as `TSBTN{id}61` on a gateway with fewer button
+slots, is skipped with an error in the log. A binding's `key` takes
 `{id}` as a button's `dbkey` does; `repeat_delay` and `repeat_interval` (ms) on
 a binding with a `condition` repeat its action while the condition stays true.
+
+#### Stock bindings and your own: two files
+
+The data bindings load from two files, in this order:
+
+- `databindings/stock.yaml` holds the stock bindings. pyEFIS replaces it at
+  every upgrade, even if you edited it (an edited copy is kept as
+  `stock.yaml.bak`), so new stock bindings always arrive. Do not edit it.
+- `databindings/default.yaml` is yours. It ships nearly empty, and an upgrade
+  never changes it once you have edited it, apart from the one-time clean-up
+  described below.
+
+An entry in your file on a key that `stock.yaml` binds replaces every stock
+entry on that key, so your command runs alone. Keys are compared after `{id}`
+is filled in, so on display 1 `TSBTN153` and `TSBTN{id}53` are the same key.
+To remove a stock binding, give its key an entry with `action: none`:
+
+```yaml
+  - key: TSBTN{id}53
+    action: none
+```
+
+The log has one INFO line at start-up for each stock binding your file
+overrides or removes, such as
+`Stock data binding on TSBTN153 overridden by the databindings file`.
+
+**Upgrading an install that had edited `default.yaml`.** Before the split,
+`default.yaml` held the stock bindings themselves. On the first start after
+the upgrade, pyEFIS removes from it each key whose entries are a copy of
+stock's entries on that key, from the current release or any earlier one.
+A key where you changed any entry keeps all of its entries (both halves of a
+launcher pair, for example), and so do your own keys and the comments. The
+old file is saved as `default.yaml.bak`, and the log names the keys removed.
+It does this once; `databindings/.stock-layer-migrated` records that it ran,
+and your file is never written again. If the file cannot be migrated (it
+does not parse, or its list is not a plain `items:` list), nothing is
+written, the log says why, and pyEFIS tries again at the next start. If your top-level `default.yaml` was edited and has no
+`- include: DATABINDING_STOCK` line under `databindings:`, pyEFIS loads
+`stock.yaml` first anyway and logs a warning asking you to add the line.
+
+**Watch the log after an update.** A `simple` or `repeat` button of your own on
+a key that a new stock binding now uses leaves the key to that binding (see
+above). If you use that key for something else, give it an entry in your file,
+or `action: none`.
 
 ### Conditions
 
@@ -244,10 +299,10 @@ case-sensitive.
 | `show next screen` / `show previous screen` | any | Step through the screens, wrapping. |
 | `set value` | `KEY,value` | Write a FIX value. |
 | `change value` | `KEY,delta` | Add to a FIX value, held within its range. |
-| `change value wrap` | `KEY,delta[,period]` | Add to a FIX value, wrapping through its range (max - min). A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Without it, `HEADBUG` (0..359.9 on the bus) lands on 358.9. |
+| `change value wrap` | `KEY,delta[,period]` | Add to a FIX value, wrapping through its range (max - min). A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Without it, `HEADBUG` (0..359.9 on the bus) lands on 358.9. A stepped key gives its step count: `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `MAPDCLTR,1,5`, 0 to 4 and back to 0, and so does the stock binding on that key. |
 | `sync value` | `DEST,SOURCE` | Copy one FIX value to another: `HEADBUG,HEAD`. |
 | `toggle bit` | `KEY` | Invert a boolean FIX value. |
-| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). Nothing happens, and any focus stays, if no showing value edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. |
+| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). Nothing happens, and any focus stays, if no showing value edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run `focus: ALTSEL`, `VSSEL` and `IASSEL`. `COMSTDFREQ1` (or `COMSTDFREQSET1`) gives the knob to COM1's standby frequency, on a `com_radio` or on a gauge whose knob tunes it; `buttons/com1-standby-focus.yaml` and `com2-standby-focus.yaml` (`TSBTN{id}51`, `TSBTN{id}52`) run `focus: COMSTDFREQ1` and `COMSTDFREQ2`. `buttons/nav1-standby-focus.yaml` and `nav2-standby-focus.yaml` (`TSBTN{id}64`, `TSBTN{id}65`) run `focus: NAV1STDFREQ` and `NAV2STDFREQ`, which a `nav_radio` answers. The stock bindings on all these keys do the same. |
 | `release focus` | none | The value holding the knob lets go of it, as a touch elsewhere on the glass makes it. Nothing happens when nothing holds focus. A panel page that takes the knob for itself can pulse it as it opens, so a turn there does not also turn a value here. `buttons/release-focus.yaml` (`TSBTN{id}40`) runs it, and so does the stock binding on that key. |
 | `step value` | `KEY,steps` | Step the value on the showing screen that edits `KEY` along its own scale, `steps` at a time (negative for down). `MAPRANGE` steps a moving map whose `range_key` is `MAPRANGE` (or which has none) one rung of its own ladder a step, and stops at the ends: on `2,10,50,200` a + from 10 goes to 50. A fixed `change value` cannot do this, since `MAPRANGE` is the range in NM. Nothing happens if no showing value edits the key. `buttons/map-range-down.yaml` (`TSBTN{id}37`) and `buttons/map-range-up.yaml` (`TSBTN{id}38`) run `step value: MAPRANGE, -1` and `MAPRANGE, 1`, and so do the stock bindings on those keys. |
 | `set instrument units` | `NAMES:command` | `NAMES` is a comma list of FIX keys, unit groups (`Temperature`, `Pressure`, `Altitude`) or `*`; `command` is `toggle` or a unit name (`Pressure:hPa`). |
@@ -486,9 +541,166 @@ while the key's value is true or non-zero.
 
 ---
 
+## `com_radio`
+
+<!-- generated:com_radio -->
+
+**COM Radio** · palette category `navigation`
+
+FIX keys it reads by default: `COMACTFREQ1`, `COMACTNAME1`, `COMSTDFREQ1`, `COMSTDNAME1`, `COMACTTX1`, `COMACTRX1`, `COMSTDRX1`, `COMRXVOL1`, `COMSQUELCH1`, `COMSTDFREQSET1`, `COMCMD1`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `radio_id` | Radio | `1` | 1 to 9, step 1 | which COM radio: 1 reads COMACTFREQ1, COMSTDFREQ1 and the rest, and tunes through COMSTDFREQSET1 and COMCMD1 |
+| `channel_spacing` | Channel spacing | `auto` | `auto`, `25`, `8.33` | the knob's inner step: 25 kHz, or 8.33 kHz through the ICAO channel names; auto follows the panel's 8khz preference (25 kHz while it is off), and 25 or 8.33 overrides it for this radio |
+| `show_volume` | Show volume | off | on / off | a row under the frequencies with the radio's RX volume (COMRXVOLd) |
+| `show_squelch` | Show squelch | off | on / off | the squelch (COMSQUELCHd) in the same row |
+| `touch_edit` | Touch to tune | on | on / off | touch the standby frequency to give it the knob: outer ring 1 MHz, inner one channel, push to flip-flop |
+| `active_color` | Active colour | `#ffffff` | colour | the active frequency |
+| `standby_color` | Standby colour | `#00ffff` | colour | the standby frequency |
+| `lamp_color` | Lamp colour | `#00ff00` | colour | a lit TX or RX lamp, and the outline of an unlit one |
+| `label_color` | Label colour | `#aaaaaa` | colour | the COM and STBY labels, the names, and a lamp with no fresh report |
+| `caution_color` | Caution colour | `#ffaa00` | colour | a frequency or name the radio reports as bad |
+| `warning_color` | Fail colour | `#ff0000` | colour | the XXX that replaces a frequency with no fresh report |
+| `key_color` | Key colour | `#101418` | colour | the flip-flop key face |
+| `line_color` | Line colour | `#ffffff` | colour | the flip-flop key and the standby box borders |
+| `bg_color` | Background | `#000000` | colour | ground behind the radio |
+| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+
+<!-- /generated -->
+
+One COM radio: the active frequency on top (`COM1`, with TX and RX lamps), the
+standby frequency under it in a box (`STBY`, with an RX lamp), each with its
+name under it, and a flip-flop key on the right. With `show_volume` or
+`show_squelch` on, a row along the bottom shows `VOL` and `SQ`. `radio_id`
+picks the radio: `2` reads `COMACTFREQ2` and the rest.
+
+**The panel asks, the radio decides.** Every frequency, name and lamp is what
+the radio reports. The instrument writes only two keys, both requests:
+
+- `COMSTDFREQSETd` (whole kHz): the standby frequency the knob asks for.
+- `COMCMDd`: `"<seq> SWAP"`, from the flip-flop key and from the knob's push.
+
+A press never changes a frequency on the glass by itself; the frequencies swap
+when the radio reports the swap.
+
+**Tuning.** Touch the standby frequency (or run the `focus` action on
+`COMSTDFREQd`, see [Actions](#actions)) and the knob tunes it live:
+
+- The outer ring steps 1 MHz, wrapping from 136 to 118 and back.
+- The inner knob steps one channel, wrapping inside the MHz (122.975 up is
+  122.000). With 8.33 kHz spacing it steps through the ICAO channel names
+  (118.000, 118.005, 118.010, 118.015, 118.025 and so on).
+- A reported standby frequency outside the band (0, for example) is taken as
+  the nearer band edge before the step.
+- The push is the flip-flop. The knob stays on standby.
+- The standby frequency keeps the knob until you touch elsewhere, another
+  value takes the knob or the screen changes. There is no timeout.
+- While the knob turns, and for 1 second after, the box shows the frequency
+  asked for. Then it shows the radio's report again, so a tune the radio
+  refused shows as the radio has it. At most one request goes out every
+  0.1 s, and the last one always goes.
+
+`channel_spacing` `auto` follows the panel's `8khz` style
+([Preferences](Customizing-Beyond-the-Configurator#preferences)): 25 kHz while
+it is off. `25` or `8.33` sets this radio whatever the style says. With
+`touch_edit` off, or no `COMSTDFREQSETd` in the gateway, the standby frequency
+cannot be tuned. With no `COMCMDd`, the flip-flop key is drawn grey and does
+nothing.
+
+**When data is missing.** A frequency that is failed, old or not in the
+database is replaced by a red `XXX.XXX`; a bad one stays, in amber. A name
+that is failed, old or missing is blank; a bad one is amber. A lamp whose key
+is failed, old, bad or missing never shows its last state: it is drawn as a
+grey dashed outline, neither lit nor dark. X-Plane reports no COM transmit or
+receive state, so on the simulator bench the lamps always look like this.
+
+The keys are fix-gateway's COM contract (`database/com_radio.yaml`); see
+[FIX Database Keys](FIX-Database-Keys#buttons-controls-and-system).
+
+```yaml
+- type: com_radio
+  row: 70
+  column: 0
+  span: {rows: 30, columns: 60}
+  options:
+    radio_id: 1
+    show_volume: true
+    encoder_order: 400030
+```
+
+---
+
+## `nav_radio`
+
+<!-- generated:nav_radio -->
+
+**NAV Radio** · palette category `navigation`
+
+FIX keys it reads by default: `NAV1FREQ`, `NAV1STDFREQ`, `NAV1ID`, `NAV1TYPE`, `NAV1STDFREQSET`, `NAVCMD1`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `radio_id` | Radio | `1` | 1 to 2, step 1 | which NAV radio: 1 reads NAV1FREQ, NAV1STDFREQ, NAV1ID and NAV1TYPE, and tunes through NAV1STDFREQSET and NAVCMD1 |
+| `touch_edit` | Touch to tune | on | on / off | touch the standby frequency to give it the knob: outer ring 1 MHz, inner one 50 kHz channel, push to flip-flop |
+| `active_color` | Active colour | `#ffffff` | colour | the active frequency |
+| `standby_color` | Standby colour | `#00ffff` | colour | the standby frequency |
+| `tag_color` | Tag colour | `#00ff00` | colour | the VOR or LOC tag of the tuned station, as the HSI's VOR/LOC source colour |
+| `label_color` | Label colour | `#aaaaaa` | colour | the NAV and STBY labels, the station ident, and a tag with no fresh report |
+| `caution_color` | Caution colour | `#ffaa00` | colour | a frequency, ident or tag the radio reports as bad |
+| `warning_color` | Fail colour | `#ff0000` | colour | the XXX that replaces a frequency with no fresh report |
+| `key_color` | Key colour | `#101418` | colour | the flip-flop key face |
+| `line_color` | Line colour | `#ffffff` | colour | the flip-flop key and the standby box borders |
+| `bg_color` | Background | `#000000` | colour | ground behind the radio |
+| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+
+<!-- /generated -->
+
+One NAV radio, drawn like [`com_radio`](#com_radio): the active frequency on
+top (`NAV1`), the station ident under it, the standby frequency under that in
+a box (`STBY`), and a flip-flop key on the right. In place of the COM lamps,
+a tag beside the `NAV1` label shows `VOR` or `LOC` (from `NAV1TYPE`: 1 VOR,
+2 LOC, 3 LOC back course). There are no lamps, volume or squelch.
+`radio_id: 2` reads `NAV2FREQ` and the rest.
+
+It reads `NAVdFREQ`, `NAVdSTDFREQ`, `NAVdID` and `NAVdTYPE`, and writes only
+two requests: `NAVdSTDFREQSET` (whole kHz) from the knob, and `NAVCMDd`
+(`"<seq> SWAP"`) from the flip-flop key and the knob's push. As on the COM
+radio, the frequencies swap on the glass only when the radio reports it.
+
+**Tuning.** Touch the standby frequency (or run the `focus` action on
+`NAVdSTDFREQ`; the stock `buttons/nav1-standby-focus.yaml` and
+`nav2-standby-focus.yaml` do) and the knob tunes it live, by the COM radio's
+rules on the NAV band:
+
+- The outer ring steps 1 MHz, wrapping from 117 to 108 and back.
+- The inner knob steps one 50 kHz channel, wrapping inside the MHz (108.95 up
+  is 108.00). The spacing is fixed; there is no `channel_spacing` option.
+- A reported standby frequency outside the band (0, for example) is taken as
+  the nearer band edge before the step. With no usable report the knob sends
+  nothing.
+- The push is the flip-flop.
+
+**When data is missing.** A failed, old or missing frequency shows a red
+`XXX.XX`; a bad one stays, in amber. The ident is blank when failed, old or
+missing, and amber when bad. It is also blank while no station is received,
+and with a receiver that does not decode the ident. The tag shows only from a
+current `NAVdTYPE` of 1 to 3, amber when bad. A 0 shows no tag, and a failed,
+old or missing `NAVdTYPE` shows a grey dashed outline, never the last tag.
+With no `NAVCMDd` in the gateway the flip-flop key is grey and does nothing.
+
+```yaml
+- type: nav_radio
+  options:
+    radio_id: 1
+    encoder_order: 400040
+```
+
+---
+
 ## The knob
 
-`button`, `listbox` and `checklist` can be reached with the knob; give each an
+`button`, `listbox`, `checklist`, `com_radio` and `nav_radio` can be reached with the knob; give each an
 `encoder_order` to set the order the orange highlight visits them. The stock
 configurations number them in blocks by include (for example `100011`).
 
@@ -497,5 +709,8 @@ configurations number them in blocks by include (for example `100011`).
   selects it. It keeps the knob while you use its sort and list rows, and lets
   go when you select a data row.
 - A **checklist** keeps the knob until the knob's timeout.
+- A **`com_radio`** or **`nav_radio`** takes the knob on its standby
+  frequency when pushed, and keeps it with no timeout (see
+  [`com_radio`](#com_radio)).
 
 How the knob is wired is on [Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#the-knob).

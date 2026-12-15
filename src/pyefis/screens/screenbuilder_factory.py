@@ -266,6 +266,29 @@ def build_autopilot_panel(screen, config, font_percent=None, font_family=None,
     return instrument("AutopilotPanel")(screen, font_family=font_family,
                                         font_percent=font_percent)
 
+def build_com_radio(screen, config, font_percent=None, font_family=None,
+                    replace=None):
+    # The panel-wide 8khz preference reaches the radio here: its
+    # channel_spacing "auto" follows it (instruments/radio resolve_spacing).
+    return instrument("ComRadio")(screen, font_family=font_family,
+                                  font_percent=font_percent,
+                                  preference_8khz=_preference_8khz(screen))
+
+
+def build_nav_radio(screen, config, font_percent=None, font_family=None,
+                    replace=None):
+    return instrument("NavRadio")(screen, font_family=font_family,
+                                  font_percent=font_percent)
+
+
+def _preference_8khz(screen):
+    """The panel's ``8khz`` style preference (``preferences.yaml``), False
+    when the screen carries no preferences (a render, a test host)."""
+    parent = getattr(screen, "parent", None)
+    prefs = None if callable(parent) else getattr(parent, "preferences", None)
+    style = prefs.get("style") if isinstance(prefs, dict) else None
+    return bool(style.get("8khz", False)) if isinstance(style, dict) else False
+
 # Every instrument type is migrated -- these legacy lookup tables are populated
 # entirely from REGISTRY by the fold-back below. They remain (empty here) for
 # existing consumers that import them.
@@ -336,6 +359,21 @@ def _gauge_encoder_props():
         Prop("encoder_coarse_multiplier", "number", default=10,
              label="Outer ring step factor",
              help="the outer ring steps the value by knob step x this"),
+        Prop("encoder_set_scale", "number", default=1,
+             label="Knob key scale",
+             help="the knob writes the value times this, whole for an int "
+                  "key: 1000 sends a MHz frequency to a kHz key"),
+        Prop("encoder_radio_spacing", "string", default="",
+             label="Radio channel spacing",
+             help="25 or 8.33: the knob tunes a radio's standby live, outer "
+                  "ring 1 MHz wrapping 118-136, inner one channel wrapping "
+                  "in the MHz; it keeps the knob (no timeout). Blank = off"),
+        Prop("encoder_push_command", "fixkey", label="Knob push command key",
+             help="radio tuning: the knob's push writes \"<seq> VERB\" to "
+                  "this command key, e.g. COMCMD1"),
+        Prop("encoder_push_verb", "string", default="SWAP",
+             label="Knob push command",
+             help="radio tuning: the command the push sends"),
         Prop("encoder_set_real_time", "boolean", default=False,
              label="Write while turning",
              help="send each step to the FIX key as the knob turns; a "
@@ -540,6 +578,14 @@ def _svs_props():
              label="Distance haze", help=dev.strip()),
         Prop("svs_haze_distance_nm", "number", default=40, apply="special",
              label="Haze distance (NM)", help=dev.strip()),
+        Prop("svs_nasr_db_path", "string", default="", apply="special",
+             label="Airport db path",
+             help="NASR airports.sqlite on the device: runways, PAPI and "
+                  "airport flags (the moving map's nasr_db_path)"),
+        Prop("svs_airport_provider_dir", "string", default="",
+             apply="special", label="Airport provider packs dir",
+             help="directory of extra airport packs, found automatically "
+                  "(the moving map's airport_provider_dir)"),
         Prop("svs_dof_db_path", "string", default="", apply="special",
              label="Obstacle DB path",
              help="FAA DOF database on the device (optional)"),
@@ -1368,23 +1414,40 @@ _register(InstrumentSpec(
              label="ND mode control key",
              help="optional FIX key that switches the ND mode at runtime "
                   "(0=off, 1=expanded, 2=ctr). Empty = fixed"),
-        Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3],
+        Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3, 4],
              label="Declutter level",
              help="0 = the map as configured; 1 hides roads and rivers; "
-                  "2 also fixes and airways; 3 also navaids and airports. "
+                  "2 also airways; 3 also fixes; 4 also navaids and "
+                  "airports, with their flight-category dots. "
                   "The route, traffic, terrain, radar and range rings "
                   "stay. A layer that is off stays off at every level",
              bindable=Binding("enum", key_option="declutter_key")),
         Prop("declutter_key", "fixkey", default="",
              label="Declutter control key",
              help="optional FIX key that sets the declutter level at "
-                  "runtime (0-3; outside that is clamped). Empty = fixed"),
+                  "runtime (0-4; outside that is clamped). Empty = fixed"),
         Prop("declutter_levels", "string", default="",
              label="Declutter table override",
              help="comma list of layer:level moving a layer in the "
                   "declutter table, e.g. 'airports:2,roads:2'; level 0 = "
                   "never hidden. The route, traffic and terrain cannot be "
                   "moved"),
+        Prop("layer_panel", "boolean", default=False,
+             label="Layer panel",
+             help="a LAYERS key at the bottom left of the map opens a "
+                  "panel of one-tap toggles: airports, waypoints, navaids, "
+                  "airways, roads, rivers, traffic. Filled = on, outline = "
+                  "off, dimmed with DCLTR = on but hidden by the declutter "
+                  "level. The route and terrain get no toggle; traffic off "
+                  "shows TFC OFF and still draws alerted targets"),
+        Prop("layer_keys", "string", default="",
+             label="Layer control key prefix",
+             help="optional FIX key prefix that carries each toggle "
+                  "layer's on/off at runtime: MAP binds MAPAIRPORTS, "
+                  "MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS "
+                  "and MAPTRAFFIC. The map publishes a toggle there, follows a "
+                  "write, and adopts a value restored before it starts. "
+                  "Empty = each layer_<id> option stays local to this map"),
         Prop("touch_gestures", "boolean", default=True,
              label="Touch gestures",
              help="two-finger pinch=zoom, drag=pan, twist=rotate; mouse wheel "
@@ -1427,7 +1490,14 @@ _register(InstrumentSpec(
              help="standard = terrain map; nav_only = terrain relief off "
                   "(whatever layer_terrain says) and the nav layers "
                   "repainted for a plain black background. Water follows "
-                  "layer_water, every other layer keeps its own switch"),
+                  "layer_water, every other layer keeps its own switch",
+             bindable=Binding("enum", key_option="map_style_key")),
+        Prop("map_style_key", "fixkey", default="",
+             label="Map style control key",
+             help="optional FIX key that switches the style at runtime "
+                  "(0=standard, 1=nav_only), normally MAPSTYLE: the STYLE "
+                  "button (buttons/map-style.yaml) cycles it and the map "
+                  "repaints at once. Empty = fixed"),
         Prop("layer_water", "boolean", default=True,
              label="Layer: water (nav_only)",
              help="under map_style nav_only: lakes and coastline as a flat "
@@ -1523,7 +1593,18 @@ _register(InstrumentSpec(
                   "(declutters by zoom)"),
         Prop("airports_max_nm", "number", default=80.0, minimum=0,
              maximum=320, step=5, label="Airports: max range (NM)",
-             help="airport symbols hidden above this range"),
+             help="all airport symbols shown at/below this range; above "
+                  "it only long hard runways draw, out to the far range"),
+        Prop("airports_far_max_nm", "number", default=250.0, minimum=0,
+             maximum=320, step=5, label="Airports: far range (NM)",
+             help="airports with a long hard runway draw as symbols "
+                  "without idents from the max range out to this range; "
+                  "at or below the max range, no airports draw past it"),
+        Prop("airports_far_min_rwy_ft", "number", default=5000.0,
+             minimum=0, maximum=15000, step=100,
+             label="Airports: far runway length (ft)",
+             help="shortest hard runway an airport needs to draw past the "
+                  "max range"),
         Prop("airports_ident_max_nm", "number", default=40.0, minimum=0,
              maximum=320, step=5, label="Airports: ident range (NM)",
              help="airport ident labels shown at/below this range; symbols "
@@ -1533,6 +1614,38 @@ _register(InstrumentSpec(
              help="NASR airports.sqlite (the SVS nasr_db_path; on the "
                   "Pi /data/makerplane-data/navdata/current/"
                   "airports.sqlite)"),
+        Prop("airport_provider_dir", "string", default="",
+             label="Airport provider packs dir",
+             help="directory of extra airport packs (for example Canada), "
+                  "found automatically and drawn with the NASR airports "
+                  "(the SVS airport_provider_dir; on the Pi "
+                  "/data/makerplane-data/airports)"),
+        Prop("layer_airspace", "boolean", default=True,
+             label="Layer: airspace",
+             help="Class B, C and D and special-use outlines from the "
+                  "airspace pack, in the sectional's styles (B solid blue, "
+                  "C solid magenta, D dashed blue, special use a hatched "
+                  "border), with floor/ceiling labels close in. The "
+                  "AIRSPACE button (buttons/map-airspace.yaml) and the "
+                  "layer panel toggle it through layer_keys (MAPAIRSPACE); "
+                  "declutter level 4 hides it"),
+        Prop("airspace_max_nm", "number", default=160.0, minimum=0,
+             maximum=320, step=5, label="Airspace: max range (NM)",
+             help="no airspace drawn above this range"),
+        Prop("airspace_d_max_nm", "number", default=80.0, minimum=0,
+             maximum=320, step=5, label="Airspace: Class D range (NM)",
+             help="Class D drawn at/below this range; B, C and special use "
+                  "out to the max range"),
+        Prop("airspace_label_max_nm", "number", default=40.0, minimum=0,
+             maximum=320, step=5, label="Airspace: label range (NM)",
+             help="floor/ceiling labels shown at/below this range; outlines "
+                  "alone above it"),
+        Prop("airspace_db_path", "string", default="",
+             label="Airspace db path",
+             help="the airspace pack (makerplane-data airspace-conus, FAA "
+                  "CIFP; on the Pi /data/makerplane-data/airspace/current/"
+                  "airspace.sqlite once the updater installs the kind). "
+                  "Empty or unreadable: the layer draws nothing"),
         Prop("layer_navaids", "boolean", default=True,
              label="Layer: navaids",
              help="VOR/NDB symbols with ident and frequency"),
@@ -1583,13 +1696,27 @@ _register(InstrumentSpec(
              help="ADS-B traffic from the FIX TFC block: relative altitude "
                   "(needs PALT), trend arrow, alerted targets flash yellow, "
                   "degraded targets drawn open, stale ones grey; TFC FAIL "
-                  "when a working receiver stops (no database)"),
+                  "when a working receiver stops (no database). Off: the "
+                  "chip shows TFC OFF and alerted targets still draw. The "
+                  "TRAFFIC button (buttons/map-traffic.yaml) and the layer "
+                  "panel toggle it through layer_keys (MAPTRAFFIC); "
+                  "declutter never hides it"),
         Prop("layer_nexrad", "boolean", default=False,
              label="Layer: radar",
-             help="FIS-B NEXRAD radar from the gateway's @xnexrad request "
-                  "(needs a stratux plugin with fisb: true): green, yellow, "
-                  "red, magenta from 20 dBZ, a legend with the oldest "
-                  "block's time; whether the map starts with it on"),
+             help="NEXRAD radar from the gateway's @xnexrad request "
+                  "(needs a weather source on the gateway: FIS-B from a "
+                  "stratux plugin with fisb: true, or the internet from its "
+                  "wx_online plugin): green, yellow, red, magenta from "
+                  "20 dBZ, a legend with the oldest block's time; whether "
+                  "the map starts with it on",
+             bindable=Binding("bool", key_option="nexrad_key")),
+        Prop("nexrad_key", "fixkey", default="",
+             label="Radar control key",
+             help="optional FIX key that carries the radar's on/off at "
+                  "runtime, normally MAPRADAR: the RADAR button "
+                  "(buttons/map-radar.yaml) toggles it, the map follows a "
+                  "write, and the RADAR key on the map publishes there. "
+                  "Empty = the radar stays local to this map"),
         Prop("nexrad_control", "boolean", default=False,
              label="Radar toggle on the map",
              help="a RADAR key at the bottom right: tap the legend to turn "
@@ -1599,6 +1726,26 @@ _register(InstrumentSpec(
              help="how often the map asks the gateway for the radar; with "
                   "no answer for three periods the radar is taken off and "
                   "the legend says NOT UPDATED"),
+        Prop("layer_flight_category", "boolean", default=False,
+             label="Layer: flight category",
+             help="METAR flight category from the gateway's @xstations "
+                  "request (needs a weather source on the gateway: FIS-B "
+                  "from a stratux plugin with fisb: true, or the internet "
+                  "from its wx_online plugin): a dot on each airport drawn, "
+                  "VFR green, MVFR blue, IFR red, LIFR magenta, with a "
+                  "legend; no current METAR, no dot",
+             bindable=Binding("bool", key_option="flight_category_key")),
+        Prop("flight_category_key", "fixkey", default="",
+             label="Flight category control key",
+             help="optional FIX key that carries the flight category dots' "
+                  "on/off at runtime, normally MAPMETAR: the METAR button "
+                  "(buttons/map-metar.yaml) toggles it and the map follows "
+                  "a write. Empty = fixed"),
+        Prop("flight_category_refresh_s", "number", default=30,
+             label="Flight category refresh (s)",
+             help="how often the map asks the gateway for the categories; "
+                  "with no answer for three periods the dots are taken off "
+                  "and the legend says NOT UPDATED"),
         Prop("terrain_mode", "enum", default="relief",
              enum=["relief", "caution"], label="Terrain mode",
              help="relief = sectional-style hypsometric; caution = the "
@@ -1840,6 +1987,11 @@ _register(InstrumentSpec(
              help="speed a hold coded in minutes is turned into a distance at "
                   "when the PROC page loads it (one minute at 90 kt = 1.5 nm); "
                   "the bus carries no leg time"),
+        Prop("xplane_import", "boolean", default=False, label="X-Plane importer",
+             help="take an edit made in X-Plane's flight plan into the route "
+                  "(fix-gateway crossfill with XFILL 2, FPLX6): rebuilt from "
+                  "this page's navdata and committed, or refused by name. "
+                  "Turn it on for one display only"),
         Prop("columns", "string", default="DTK,DIS,CUM", label="Columns",
              help="comma-separated FPL page data columns, in order; choices "
                   "DTK, DIS, CUM, ETE, ETA"),
@@ -2232,6 +2384,132 @@ _register(InstrumentSpec(
     preview={"hdg": "270", "vs": "+500", "ias": "---", "altsel": "8500",
              "active": ["AP", "FD", "HDG", "VS"], "armed": ["ALT", "NAV"],
              "unavailable": ["VNAV"], "message": ""},
+))
+
+# One COM radio (TESS6c, pyEfis #750), the glass twin of the Tessera COM
+# page. It reads the COM contract (fix-gateway database/com_radio.yaml) and
+# writes only COMSTDFREQSETd (the knob) and COMCMDd (SWAP).
+_register(InstrumentSpec(
+    type="com_radio",
+    label="COM Radio",
+    category="navigation",
+    builder=build_com_radio,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["COMACTFREQ1", "COMACTNAME1", "COMSTDFREQ1", "COMSTDNAME1",
+            "COMACTTX1", "COMACTRX1", "COMSTDRX1", "COMRXVOL1",
+            "COMSQUELCH1", "COMSTDFREQSET1", "COMCMD1"],
+    properties=[
+        Prop("radio_id", "integer", default=1, minimum=1, maximum=9, step=1,
+             label="Radio",
+             help="which COM radio: 1 reads COMACTFREQ1, COMSTDFREQ1 and "
+                  "the rest, and tunes through COMSTDFREQSET1 and COMCMD1"),
+        Prop("channel_spacing", "enum", default="auto",
+             enum=["auto", "25", "8.33"], label="Channel spacing",
+             help="the knob's inner step: 25 kHz, or 8.33 kHz through the "
+                  "ICAO channel names; auto follows the panel's 8khz "
+                  "preference (25 kHz while it is off), and 25 or 8.33 "
+                  "overrides it for this radio"),
+        Prop("show_volume", "boolean", default=False, label="Show volume",
+             help="a row under the frequencies with the radio's RX volume "
+                  "(COMRXVOLd)"),
+        Prop("show_squelch", "boolean", default=False, label="Show squelch",
+             help="the squelch (COMSQUELCHd) in the same row"),
+        Prop("touch_edit", "boolean", default=True, label="Touch to tune",
+             help="touch the standby frequency to give it the knob: outer "
+                  "ring 1 MHz, inner one channel, push to flip-flop"),
+        Prop("active_color", "color", default="#ffffff",
+             label="Active colour", help="the active frequency",
+             token="ink.primary"),
+        Prop("standby_color", "color", default="#00ffff",
+             label="Standby colour", help="the standby frequency",
+             token="nav.reference"),
+        Prop("lamp_color", "color", default="#00ff00", label="Lamp colour",
+             help="a lit TX or RX lamp, and the outline of an unlit one",
+             token="state.valid"),
+        Prop("label_color", "color", default="#aaaaaa", label="Label colour",
+             help="the COM and STBY labels, the names, and a lamp with no "
+                  "fresh report",
+             token="ink.muted"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Caution colour",
+             help="a frequency or name the radio reports as bad",
+             token="state.caution"),
+        Prop("warning_color", "color", default="#ff0000",
+             label="Fail colour",
+             help="the XXX that replaces a frequency with no fresh report",
+             token="state.warning"),
+        Prop("key_color", "color", default="#101418", label="Key colour",
+             help="the flip-flop key face", token="surface.raised"),
+        Prop("line_color", "color", default="#ffffff", label="Line colour",
+             help="the flip-flop key and the standby box borders",
+             token="line.border"),
+        Prop("bg_color", "color", default="#000000", label="Background",
+             help="ground behind the radio", token="surface.base"),
+        _encoder_order_prop(),
+    ],
+    encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
+    preview={"active": "121.500", "active_name": "GUARD",
+             "standby": "124.775", "standby_name": "SBA ATIS",
+             "tx": False, "rx": True, "standby_rx": False,
+             "volume": "6", "squelch": "2"},
+))
+
+# One NAV radio (NAVR3, pyEfis #763), the glass twin of the Tessera NAV
+# page, in the module and the drawing of com_radio. It reads the NAVR1 keys
+# (fix-gateway doc/nav_radio_keys.md) and writes only NAVnSTDFREQSET (the
+# knob, 50 kHz on 108.00-117.95) and NAVCMDn (SWAP).
+_register(InstrumentSpec(
+    type="nav_radio",
+    label="NAV Radio",
+    category="navigation",
+    builder=build_nav_radio,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["NAV1FREQ", "NAV1STDFREQ", "NAV1ID", "NAV1TYPE",
+            "NAV1STDFREQSET", "NAVCMD1"],
+    properties=[
+        Prop("radio_id", "integer", default=1, minimum=1, maximum=2, step=1,
+             label="Radio",
+             help="which NAV radio: 1 reads NAV1FREQ, NAV1STDFREQ, NAV1ID and "
+                  "NAV1TYPE, and tunes through NAV1STDFREQSET and NAVCMD1"),
+        Prop("touch_edit", "boolean", default=True, label="Touch to tune",
+             help="touch the standby frequency to give it the knob: outer "
+                  "ring 1 MHz, inner one 50 kHz channel, push to flip-flop"),
+        Prop("active_color", "color", default="#ffffff",
+             label="Active colour", help="the active frequency",
+             token="ink.primary"),
+        Prop("standby_color", "color", default="#00ffff",
+             label="Standby colour", help="the standby frequency",
+             token="nav.reference"),
+        Prop("tag_color", "color", default="#00ff00", label="Tag colour",
+             help="the VOR or LOC tag of the tuned station, as the HSI's "
+                  "VOR/LOC source colour",
+             token="state.valid"),
+        Prop("label_color", "color", default="#aaaaaa", label="Label colour",
+             help="the NAV and STBY labels, the station ident, and a tag "
+                  "with no fresh report",
+             token="ink.muted"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Caution colour",
+             help="a frequency, ident or tag the radio reports as bad",
+             token="state.caution"),
+        Prop("warning_color", "color", default="#ff0000",
+             label="Fail colour",
+             help="the XXX that replaces a frequency with no fresh report",
+             token="state.warning"),
+        Prop("key_color", "color", default="#101418", label="Key colour",
+             help="the flip-flop key face", token="surface.raised"),
+        Prop("line_color", "color", default="#ffffff", label="Line colour",
+             help="the flip-flop key and the standby box borders",
+             token="line.border"),
+        Prop("bg_color", "color", default="#000000", label="Background",
+             help="ground behind the radio", token="surface.base"),
+        _encoder_order_prop(),
+    ],
+    encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
+    preview={"active": "114.90", "ident": "RZS", "type": "VOR",
+             "standby": "110.30"},
 ))
 
 _register(InstrumentSpec(

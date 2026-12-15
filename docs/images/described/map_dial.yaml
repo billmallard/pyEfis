@@ -1,0 +1,36 @@
+format: makerplane.instrument/1
+type: user.map_dial
+label: Manifold pressure (round dial)
+category: engine
+family: scale_gauge
+author: Your Name
+
+options:
+  - {name: dbkey, kind: fixkey, default: MAP1, label: Manifold pressure key}
+  - {name: show_bands, kind: boolean, default: true, label: Limit arcs}
+
+inputs:
+  map: {option: dbkey}
+
+canvas: {width: 200, height: 200}
+
+scale:
+  input: map
+  range: {from: 10, to: 35}
+  angle: {start: -120, sweep: 240}
+  clamp: true
+
+draw:
+  - circle: {cx: 100, cy: 100, r: 97, fill: surface.base, stroke: line.border, width: 2}
+  - bands: {r: 86, width: 8, visible_if: show_bands}
+  - ticks: {r: 94, every: 1, length: 6, width: 1.5, stroke: ink.primary}
+  - ticks: {r: 94, every: 5, length: 14, width: 3, stroke: ink.primary}
+  - tick_labels: {r: 66, every: 5, size: 16, fill: ink.primary}
+  - text: {x: 100, y: 130, text: MAP, size: 13, fill: ink.secondary, anchor: middle, role: label}
+  - text: {x: 100, y: 146, text: IN HG, size: 10, fill: ink.muted, anchor: middle}
+  - pointer:
+      pivot: {x: 100, y: 100}
+      shape: [[-4, 12], [0, -84], [4, 12]]
+      fill: ink.primary
+  - circle: {cx: 100, cy: 100, r: 7, fill: line.border}
+  - readout: {x: 100, y: 178, mask: "00.0", decimals: 1, size: 20, fill: band, anchor: middle}

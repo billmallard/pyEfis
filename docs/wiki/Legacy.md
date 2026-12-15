@@ -76,7 +76,7 @@ The attitude bundle, narrower, with two arc columns and the engine strips along
 the bottom: EGT and CHT bars, a fuel strip, a power group, and the EGT mode
 buttons ([Engine Monitoring](Engine-Monitoring#leaning-egt-modes)).
 
-![The stock EMS with sample data](../images/screen_ems.png)
+![The stock EMS with sample data and four cylinders, one EGT and one CHT bar each. The attitude bundle at the top left is not drawn in this offscreen render](../images/legacy/screen_ems.png)
 
 ### EMS2
 
@@ -91,7 +91,24 @@ The attitude bundle and the arc columns, with the combined MGL V16 radio panel
 (active and standby frequencies, volumes and a frequency list). A second radio
 entry is present but `disabled: true`, as an example.
 
-![The stock Radio screen with sample data](../images/screen_radio.png)
+The standby frequency tunes the radio live: touch it, or push the knob on it,
+then the outer ring steps 1 MHz and the inner knob one 25 kHz channel (8.33
+kHz with the `8khz` style). The knob writes `COMSTDFREQSET1` and the display
+shows what the radio reports in `COMSTDFREQ1`; a push asks the radio to swap
+(`COMCMD1`). It keeps the knob until you touch elsewhere or change screens.
+
+Under the standby frequency, in `screens/radio.yaml` only (not its portrait or
+left-buttons layouts), is an ADF head (`includes/radio/adf1.yaml`): a
+mode key on the left and the frequency in kHz on the right. The key shows the
+receiver's mode (`ADF1MODE`: `OFF`, `ANT`, `ADF` or `BFO`) and a press asks
+for the next of ANT, ADF and BFO, or ADF from OFF (`buttons/adf1-mode.yaml`,
+`TSBTN{id}18`). The frequency (`ADF1FREQ`) is set digit by digit, as on the COM
+displays, from 190.0 to 1799.5 kHz in 0.5 kHz steps. With the `radio_confirm`
+style on, a full entry waits for a confirming push, as on the COM displays;
+the `8khz` style does not reach it (its preference is `TEXT7`). The map's
+**TUNE ADF** writes the same key.
+
+![The stock Radio screen with sample data, with the ADF head under the standby frequency. The attitude bundle at the top left is not drawn in this offscreen render](../images/legacy/screen_radio.png)
 
 ### Flight Plan
 

@@ -108,3 +108,20 @@ def norm(ident) -> str:
     """An ident as the packs and the bus compare it: trimmed, upper case;
     ``""`` for None."""
     return (ident or "").strip().upper()
+
+
+def k_form(ident) -> str:
+    """The K form of a three-character FAA airport ident (``SBA`` ->
+    ``KSBA``, ``06C`` -> ``K06C``), or ``""`` for any other ident.
+
+    The one copy of the FAA-to-ICAO "K plus ident" rule (BRF8). It is the
+    name a METAR, TAF or NOTAM-D files a contiguous-US airport under: a
+    FIS-B capture carries ``METAR K9L2`` for the FAA ident ``9L2``, so
+    digits are included. It is an ICAO ident only when all four characters
+    are letters (ICAO location indicators are letters). It is wrong outside
+    the contiguous US (``ANC`` gives ``KANC``; Anchorage is ``PANC``), where
+    nothing files under it, so a lookup by it finds nothing. Used by the
+    waypoint index for packs built before FPA4, the map's flight-category
+    marks and the weather page."""
+    s = norm(ident)
+    return "K" + s if len(s) == 3 and s.isalnum() else ""

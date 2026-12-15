@@ -4,20 +4,20 @@ For [The Panel at a Glance](../../wiki/The-Panel-at-a-Glance.md).
 
 | File | Source frame | Crop box | Scale |
 |---|---|---|---|
-| `bench_panel_climb.png` | `063902_chg_FPLACTLEG_WPNAME_WINCH.png` | full frame | 1 |
+| `bench_panel_climb.png` | `050804_tick.png` | full frame | 1 |
 
 ## Where they came from
 
 Every picture is cropped from a full-screen grab of the simulator bench (the
-Beelink, X11, 1920 x 1080) during sim-bench session `20cc77924924` on
-2026-11-15, 06:29-06:51 UTC. The bench was flying the KSMX RNAV (GPS) RWY 30
-with its missed approach and the WINCH hold, on pyEFIS `dev` 5d77ad82 (the bench
+Beelink, X11, 1920 x 1080) during sim-bench session `20d2be0fe03b` on
+2026-12-01, 05:00-05:22 UTC. The bench was flying the KSMX RNAV (GPS) RWY 30
+with its missed approach and the WINCH hold, on pyEFIS `dev` c12393a7 (the bench
 checkout for the whole flight) with its configurator panel
-(`screens/managed.yaml`). Both HSI bearing pointers were off, their default.
-The grabs were taken by
+(`screens/managed.yaml`, `svs_palette: subdued`, terrain shading at its
+default, `relief`). The grabs were taken by
 [`../hsi/bench_flight/docs_flight.py`](../hsi/bench_flight/docs_flight.py), run
 with that session id and the sim-bench service URL. Its event log is
-[`../hsi/bench_flight/flight3_events.log`](../hsi/bench_flight/flight3_events.log); the source frame names above are the
+[`../hsi/bench_flight/flight4_events.log`](../hsi/bench_flight/flight4_events.log); the source frame names above are the
 names it gave each grab.
 
 The grabs used `ffmpeg -f x11grab`. Some of these grabs can show the

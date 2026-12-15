@@ -1,0 +1,14 @@
+type: simple
+text: "COM1\nSTBY"
+dbkey: TSBTN{id}51
+bg_color: "#101418"
+fg_color: "#00ffff"
+# Momentary: give the knob to COM1's standby frequency, as a touch on it does
+# (TESS6, the Tessera COM1 page's STANDBY key).  The knob writes the radio's
+# COMSTDFREQSET1; the display shows the radio's COMSTDFREQ1.  Nothing
+# happens if no value on the showing screen edits it.  TSBTN{id}51 needs a
+# fix-gateway with 52 touchscreen buttons a node (variables.yaml `s`).
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - focus: COMSTDFREQ1

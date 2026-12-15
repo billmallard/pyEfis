@@ -1,0 +1,105 @@
+[
+ {
+  "name": "the map binds the shipped keys",
+  "ok": true,
+  "bound": {
+   "map_style": "MAPSTYLE",
+   "layer_nexrad": "MAPRADAR",
+   "layer_flight_category": "MAPMETAR",
+   "layer_airports": "MAPAIRPORTS",
+   "layer_fixes": "MAPFIXES",
+   "layer_navaids": "MAPNAVAIDS",
+   "layer_airways": "MAPAIRWAYS",
+   "layer_roads": "MAPROADS",
+   "layer_rivers": "MAPRIVERS"
+  }
+ },
+ {
+  "name": "MAPSTYLE 1 -> nav_only",
+  "ok": true
+ },
+ {
+  "name": "nav_only restyled the terrain layer to flat water",
+  "ok": true
+ },
+ {
+  "name": "MAPSTYLE 0 -> standard",
+  "ok": true
+ },
+ {
+  "name": "MAPRADAR 1 -> radar on",
+  "ok": true
+ },
+ {
+  "name": "the radar asked the gateway",
+  "ok": true,
+  "legend": [
+   "RADAR (NET) 061635Z",
+   "Echoes may be older than shown"
+  ]
+ },
+ {
+  "name": "MAPMETAR 1 -> METAR dots on",
+  "ok": true
+ },
+ {
+  "name": "the RADAR key is drawn",
+  "ok": true
+ },
+ {
+  "name": "a tap on the radar legend turns the radar off",
+  "ok": true
+ },
+ {
+  "name": "... and MAPRADAR reads 0 on the gateway",
+  "ok": true,
+  "value": "False"
+ },
+ {
+  "name": "a tap on RADAR OFF turns it back on, MAPRADAR 1",
+  "ok": true,
+  "value": "True"
+ },
+ {
+  "name": "MAPAIRPORTS 0 -> airports off",
+  "ok": true,
+  "moved": [
+   "airports"
+  ]
+ },
+ {
+  "name": "MAPFIXES 1 -> fixes on",
+  "ok": true,
+  "moved": [
+   "fixes"
+  ]
+ },
+ {
+  "name": "MAPNAVAIDS 0 -> navaids off",
+  "ok": true,
+  "moved": [
+   "navaids"
+  ]
+ },
+ {
+  "name": "MAPAIRWAYS 1 -> airways on",
+  "ok": true,
+  "moved": [
+   "airways"
+  ]
+ },
+ {
+  "name": "MAPROADS 0 -> roads off",
+  "ok": true,
+  "moved": [
+   "roads"
+  ]
+ },
+ {
+  "name": "MAPRIVERS 0 -> rivers off",
+  "ok": true,
+  "moved": [
+   "rivers"
+  ]
+ }
+]
