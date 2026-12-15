@@ -65,6 +65,7 @@ def test_on_a_readout_bound_to_fuelremx_sits_under_the_bars():
     assert readout["row"] + readout["span"]["rows"] <= FUEL_BARS["row"] + 40
     # The key's value as published: no scaling, offset or second key.
     assert set(readout["options"]) <= {"dbkey", "decimal_places", "font_mask",
+                                       "units_font_mask",
                                        "show_units"}
     labels = [i for i in insts if i["type"] == "static_text"]
     assert [l["options"]["text"] for l in labels] == ["FC REM:"]

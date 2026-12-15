@@ -71,10 +71,10 @@ instruments:
             preferences: BAR6
   - type: static_text
     disabled: FUEL_COMPUTER
-    row: 34.5
+    row: 35
     column: 1
     span:
-      rows: 5
+      rows: 4
       columns: 22
     options:
       text: "FC REM:"
@@ -82,13 +82,14 @@ instruments:
       alignment: AlignRight
   - type: numeric_display
     disabled: FUEL_COMPUTER
-    row: 34.5
+    row: 35
     column: 24
     span:
-      rows: 5
+      rows: 4
       columns: 20
     options:
       font_mask: "000.0"
+      units_font_mask: "gal"
       dbkey: FUELREMX
       decimal_places: 1
       show_units: true
