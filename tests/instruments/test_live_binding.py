@@ -133,6 +133,37 @@ def test_a_map_orientation_seeds_a_key_still_at_its_initial(fix, qtbot):
     assert fix.db.get_item("MAPORIENT").value == 1
 
 
+def _late_nd_map(fix, qtbot, nd_mode):
+    # A map that binds MAPNDMODE after the key was set, as _late_map does
+    # for MAPORIENT.
+    m = MovingMap(None)
+    qtbot.addWidget(m)
+    m.nd_mode = nd_mode
+    m.nd_mode_key = "MAPNDMODE"
+    m.init_live_bindings(m._live_binding_specs())
+    return m
+
+
+def test_a_map_binding_late_adopts_an_nd_mode_set_by_a_head(fix, qtbot):
+    """TESSND1: a head set the ND to the arc before this map bound.  The map
+    takes the arc, and does not seed its own ND-off default over the key."""
+    _define(fix, "MAPNDMODE", "int", 0, 3, 1)
+    m = _late_nd_map(fix, qtbot, "off")
+    assert m.nd_mode == "expanded"
+    assert fix.db.get_item("MAPNDMODE").value == 1
+
+
+def test_a_map_nd_mode_seeds_a_key_still_at_its_initial(fix, qtbot):
+    """TESSND1: a key still at its initial (0, off) was not written, so an
+    ND screen's default seeds it.  Known wrong case, as for MAPORIENT: a
+    pilot's ND off, chosen before an ND map binds, is overwritten by that
+    map's default."""
+    _define(fix, "MAPNDMODE", "int", 0, 3, 0)
+    m = _late_nd_map(fix, qtbot, "expanded")
+    assert m.nd_mode == "expanded"
+    assert fix.db.get_item("MAPNDMODE").value == 1
+
+
 def test_unbound_setting_stays_static(fix, qtbot):
     """No <x>_key set -> no subscription; the setting keeps its config value and
     is untouched by the (unrelated) key traffic."""
