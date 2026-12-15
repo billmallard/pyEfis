@@ -1736,13 +1736,13 @@ class SVSRenderer:
                         "follow the panel dimmer")
             return
         self._dim_item = item
-        for sig in ("valueChanged", "oldChanged", "badChanged",
-                    "failChanged"):
-            try:
-                getattr(item, sig).connect(
-                    lambda *_a: self._async_dirty.set())
-            except Exception:
-                log.debug("SVS: DIM has no %s signal", sig)
+        from pyefis.instruments import conditions
+        try:
+            conditions.connect_item(
+                item, lambda *_a: self._async_dirty.set())
+        except Exception:
+            log.warning("SVS: DIM signals not connected; a dimmer change "
+                        "shows at the next repaint")
 
     def dim_level(self):
         """The panel dimmer level (0..100), or None when the scene does

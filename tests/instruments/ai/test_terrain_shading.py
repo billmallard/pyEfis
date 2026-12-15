@@ -479,16 +479,20 @@ class _Sig:
         for slot in self.slots:
             slot(*args)
 
+    def __getitem__(self, _typ):      # valueChanged[int] -> the same signal
+        return self
+
 
 class _DimItem:
-    """A FIX item stand-in: value, the three quality flags, the signals."""
+    """A FIX item stand-in: the value, the quality flags and every signal
+    conditions.connect_item subscribes to."""
     def __init__(self, value=100):
+        self.key = "DIM"
         self.value = value
-        self.old = self.bad = self.fail = False
-        self.valueChanged = _Sig()
-        self.oldChanged = _Sig()
-        self.badChanged = _Sig()
-        self.failChanged = _Sig()
+        self.aux = {}
+        self.old = self.bad = self.fail = self.annunciate = False
+        for sig in ("value", "old", "bad", "fail", "annunciate", "aux"):
+            setattr(self, sig + "Changed", _Sig())
 
 
 class _Db:
