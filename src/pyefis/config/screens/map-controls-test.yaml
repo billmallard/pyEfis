@@ -100,8 +100,9 @@ MAP_CTL_TEST:
               - set bg color: "#3a3a3a"
             continue: true
 
-    # ND mode: step off -> expanded -> ctr -> off (MAPNDMODE max = the mode
-    # count, so the wrap reaches every mode and rolls over).
+    # ND mode: step off -> expanded -> ctr -> off. The stock button file, so
+    # its slot (TSBTN{id}67) is the one the Tessera map page's ND key pulses
+    # (TESSND1).
     - type: button
       row: 67
       column: 172
@@ -109,15 +110,7 @@ MAP_CTL_TEST:
         rows: 20
         columns: 26
       options:
-        type: simple
-        dbkey: TSBTN{id}35   # no other shipped button uses 35
-        text: "ND"
-        bg_color: "#101418"
-        fg_color: "#00ffff"
-        conditions:
-          - when: "CLICKED eq true"
-            actions:
-              - change value wrap: "MAPNDMODE,1"
+        config: buttons/map-nd.yaml
 
     # Declutter: step 0 -> 1 -> 2 -> 3 -> 0 (MAPDCLTR, DCLTR3); the chip shows
     # DCLTR -n while the level is not 0. The stock button file, so its slot

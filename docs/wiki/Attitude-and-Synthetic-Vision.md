@@ -150,6 +150,16 @@ over the next 2,500 ft, so rising ground warms before it turns amber.
 The bench panel in these pictures uses the `subdued` palette, so its caution
 band is a dark olive rather than the stock amber.
 
+**At night**, set **Scene palette** (`svs_scene_palette`) to `night`. The sky
+goes dark, and the terrain, water, roads, runways and airport flags are drawn
+darker. The terrain keeps the same elevation colours relative to each other.
+The **panel dimmer** dims the scene further: at 100 the scene is at its full
+level, and at 0 it is at a fifth of that. The amber, red and magenta terrain,
+the obstacles and the traffic keep their full colour in either palette and at
+any dimmer setting, so they stand out more as the rest of the scene dims.
+
+![The same scene by day (top) and night (bottom), with the dimmer at 100, 50 and 10 from left to right. The magenta and amber ridge does not change](../images/svsnight1/pi5/sheet.png)
+
 **Near an airport** the bands relax for the runway environment. Within 5 nm of
 an airport, terrain lower than 400 ft above the nearest airport's field
 elevation gets no amber or red band, so a normal approach does not paint the whole pattern
@@ -263,6 +273,8 @@ The full list, including the tick sizes and opacities, is on
 | Caution clearance (`svs_clearance_yellow_ft`) | 500 | 1500 | Amber above this; red below. |
 | Terrain palette (`svs_palette`) | `clearance` | | The clearance-band colours: `clearance` (the stock scheme), `subdued` or `high_contrast`. |
 | Terrain shading (`svs_terrain_shading`) | `relief` | | `relief`: the map's elevation colours with amber, red and magenta only where clearance is low. `clearance`: every patch coloured by its clearance. |
+| Scene palette (`svs_scene_palette`) | `day` | `night` after dark | `night`: a dark sky, and darker terrain, water, roads, runways and airport flags. The amber, red and magenta terrain, obstacles and traffic do not change. |
+| Scene follows panel dimmer (`svs_follow_dimmer`) | on | | The panel dimmer (`DIM`) also dims the sky and the scene: full at 100, a fifth at 0. The alert colours stay at full brightness. |
 | Safe-band gradient (`svs_safe_gradient`) | on | | Applies only with `clearance` shading. |
 | Terrain grid (`svs_terrain_grid`) | 0.35 | | 0 turns the grid off. |
 | Terrain texture (`svs_terrain_texture`) | 0.35 | | 0 turns the texture off. |

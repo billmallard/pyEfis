@@ -1127,7 +1127,11 @@ class MovingMap(LiveBindingMixin, QWidget):
             # up adopts it rather than seeding its own default over it.
             LiveBind("orientation", "enum", "orientation_key",
                      enum=("track_up", "north_up"), initial=0),
-            LiveBind("nd_mode", "enum", "nd_mode_key", enum=map_nd.ND_MODES),
+            # TESSND1: MAPNDMODE's initial is 0, off (fix-gateway
+            # database/map.yaml), so a map that binds after a head set an ND
+            # mode adopts it rather than seeding its own default over it.
+            LiveBind("nd_mode", "enum", "nd_mode_key", enum=map_nd.ND_MODES,
+                     initial=0),
             # BRF3: MAPDCLTR's initial is 0, show all (fix-gateway
             # database/map.yaml); state_persist restores it, so a key
             # holding anything else was restored and wins.

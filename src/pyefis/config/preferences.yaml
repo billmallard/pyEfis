@@ -117,6 +117,9 @@ enabled:
   CYLINDER_4: true
   DIMMER: false
   BUTTONS: true  # enabled/disable navigation buttons
+  # An external fuel computer (a Shadin FC-10) writes FUELREMX: show its
+  # remaining under the fuel bars (FUELC9).
+  FUEL_COMPUTER: false
 
 # Starting unit for each unit group (Temperature, Pressure, Altitude).
 # Without an entry an instrument starts in its first unit (F, inHg, Ft).

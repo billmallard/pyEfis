@@ -559,6 +559,19 @@ def _svs_props():
              help="relief = the moving map's elevation colours, with amber, "
                   "red and magenta only where clearance is low; clearance = "
                   "every patch coloured by its clearance" + dev),
+        # SVSNIGHT1: defaults mirror terrain_shading.DEFAULT_SCENE_PALETTE
+        # and SCENE_PALETTES; a test pins them equal.
+        Prop("svs_scene_palette", "enum", default="day",
+             enum=["day", "night"], apply="special",
+             label="Scene palette",
+             help="night = a dark sky and darker terrain, water and roads "
+                  "for night flying; the terrain alert colours do not "
+                  "change"),
+        Prop("svs_follow_dimmer", "boolean", default=True, apply="special",
+             label="Scene follows panel dimmer",
+             help="the panel dimmer (DIM) also dims the sky, terrain, water "
+                  "and roads; the terrain alert colours stay at full "
+                  "brightness"),
         Prop("svs_clearance_green_ft", "number", default=1000, apply="special",
              label="Safe clearance (ft)",
              help="amber below this height over terrain (green at/above "
@@ -1429,8 +1442,8 @@ _register(InstrumentSpec(
         Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3, 4],
              label="Declutter level",
              help="0 = the map as configured; 1 hides roads and rivers; "
-                  "2 also airways; 3 also fixes; 4 also navaids and "
-                  "airports, with their flight-category dots. "
+                  "2 also airways; 3 also fixes; 4 also navaids, airspace "
+                  "and airports, with their flight-category dots. "
                   "The route, traffic, terrain, radar and range rings "
                   "stay. A layer that is off stays off at every level",
              bindable=Binding("enum", key_option="declutter_key")),
@@ -1447,18 +1460,18 @@ _register(InstrumentSpec(
         Prop("layer_panel", "boolean", default=False,
              label="Layer panel",
              help="a LAYERS key at the bottom left of the map opens a "
-                  "panel of one-tap toggles: airports, waypoints, navaids, "
-                  "airways, roads, rivers, traffic. Filled = on, outline = "
-                  "off, dimmed with DCLTR = on but hidden by the declutter "
-                  "level. The route and terrain get no toggle; traffic off "
+                  "panel of one-tap toggles: airports, airspace, waypoints, "
+                  "navaids, airways, roads, rivers, traffic. Filled = on, "
+                  "outline = off, dimmed with DCLTR = on but hidden by the "
+                  "declutter level. The route and terrain get no toggle; traffic off "
                   "shows TFC OFF and still draws alerted targets"),
         Prop("layer_keys", "string", default="",
              label="Layer control key prefix",
              help="optional FIX key prefix that carries each toggle "
                   "layer's on/off at runtime: MAP binds MAPAIRPORTS, "
-                  "MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS "
-                  "and MAPTRAFFIC. The map publishes a toggle there, follows a "
-                  "write, and adopts a value restored before it starts. "
+                  "MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, "
+                  "MAPRIVERS and MAPTRAFFIC. The map publishes a toggle "
+                  "there, follows a write, and adopts a value restored before it starts. "
                   "Empty = each layer_<id> option stays local to this map"),
         Prop("touch_gestures", "boolean", default=True,
              label="Touch gestures",

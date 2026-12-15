@@ -297,6 +297,14 @@ items:
     condition: True
     action: change value wrap
     args: "MAPORIENT, 1, 2"
+  # The Tessera map page's ND key pulses 67 (TESSND1): the ND steps off,
+  # arc, centred on every map whose nd_mode_key names MAPNDMODE. It needs
+  # a fix-gateway with 67 touchscreen buttons a node; an older one lacks the
+  # slot, and this binding is then skipped.
+  - key: TSBTN{id}67    # buttons/map-nd.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPNDMODE, 1, 3"
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.

@@ -105,7 +105,7 @@ def test_button_wrap_cycles_modes(fix, qtbot):
     seen = []
     for _ in range(4):
         seen.append(m.nd_mode)
-        functions.changeValueWrap("MAPNDMODE,1")
+        functions.changeValueWrap("MAPNDMODE, 1, 3")
     assert seen == ["off", "expanded", "ctr", "off"]
 
 
@@ -132,7 +132,8 @@ def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     wraps = [a["change value wrap"] for b in buttons for c in b["conditions"]
              for a in c["actions"] if "change value wrap" in a]
     assert opts["nd_mode_key"] == "MAPNDMODE"
-    assert wraps.count("MAPNDMODE,1") == 1
+    # The ND button is the stock file since TESSND1, with an explicit span 3.
+    assert wraps.count("MAPNDMODE, 1, 3") == 1
     assert len({b["dbkey"] for b in buttons}) == len(buttons)
 
     fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, 3, "index", 0, "")
@@ -144,7 +145,7 @@ def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     seen = []
     for _ in range(4):
         seen.append(m.nd_mode)
-        functions.changeValueWrap("MAPNDMODE,1")
+        functions.changeValueWrap("MAPNDMODE, 1, 3")
     assert seen == ["off", "expanded", "ctr", "off"]
 
 
