@@ -354,6 +354,13 @@ gauges:
 style's family settings, then the slot's settings, then the slot's own style
 settings. So a slot's settings override the screen file.
 
+An edited `preferences.yaml` is kept on upgrade, so it lacks any slot added
+since you edited it. When an instrument names a slot your file does not have,
+pyEFIS uses the shipped slot from this version and logs a warning naming it.
+To change that slot, copy it from `preferences.yaml.dist` into your file.
+Deleting a slot from your file does not remove it; to clear a shipped slot,
+leave it in your file with no settings (`TEXT7:`).
+
 ### Feature flags: `enabled`
 
 Flags that turn parts of the stock screens on and off: `CYLINDER_1` to
