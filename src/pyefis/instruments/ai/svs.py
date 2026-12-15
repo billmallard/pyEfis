@@ -34,6 +34,7 @@ import logging
 import time
 import weakref
 from collections import OrderedDict
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -142,6 +143,7 @@ import numpy as np
 from PyQt6.QtGui import QColor, QPainter
 
 from pyefis.instruments.ai import road_ribbon
+from pyefis.instruments.ai import sun_position
 from pyefis.instruments.ai import terrain_shading
 from pyefis.instruments.ai.highway_db import FLAG_BRIDGE, FLAG_TUNNEL
 
@@ -628,6 +630,13 @@ class SVSRenderer:
         # stream past with motion — the strongest foreground slope /
         # closure cue available. Value = darkening amplitude, 0 = off.
         self.terrain_grid = float(config.get("terrain_grid", 0.35))
+        # SVSSUN1 spike (#871): light the terrain from the real sun
+        # instead of the fixed high-northwest light. Off by default.
+        # sun_time_utc pins the clock (ISO 8601) for captures; empty =
+        # the system clock.
+        self.sun_lighting = bool(config.get("sun_lighting", False))
+        self.sun_time_utc = sun_position.parse_utc(
+            config.get("sun_time_utc"))
         tile_path         = config.get("tile_path", "")
         self.cache        = (shared_tile_cache(tile_path) if tile_path
                              else None)
@@ -940,6 +949,16 @@ class SVSRenderer:
                  getattr(self, "c_conflict", COLOR_CONFLICT),
                  getattr(self, "c_water", COLOR_WATER))
         return tuple((c.redF(), c.greenF(), c.blueF()) for c in bands)
+
+    def light_dir(self, ac_lat, ac_lon):
+        """Terrain light vector (ENU; the shader normalizes) for
+        u_sun_dir: the fixed light unless sun_lighting is on and the sun
+        is up (SVSSUN1)."""
+        if not getattr(self, "sun_lighting", False):
+            return sun_position.FIXED_LIGHT_VEC
+        when = getattr(self, "sun_time_utc", None) or datetime.now(
+            timezone.utc)
+        return sun_position.light_dir(True, when, ac_lat, ac_lon)
 
     def _clearance_color(self, clearance_ft: float) -> QColor:
         # Use the selected palette's band colours; fall back to the module

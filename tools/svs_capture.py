@@ -287,6 +287,14 @@ def parse_args(argv=None):
         "renderer's default (relief)",
     )
     look.add_argument(
+        "--sun-utc",
+        default=None,
+        metavar="ISO8601",
+        help="light the terrain from the real sun at this UTC time "
+        "(the SVS sun_lighting option, SVSSUN1 spike). Omitted: the fixed "
+        "light, unchanged",
+    )
+    look.add_argument(
         "--scene-palette",
         choices=("day", "night"),
         default=None,
@@ -983,6 +991,9 @@ def main(argv=None):
     }
     if args.terrain_shading:
         svs_config["terrain_shading"] = args.terrain_shading
+    if args.sun_utc:
+        svs_config["sun_lighting"] = True
+        svs_config["sun_time_utc"] = args.sun_utc
     if args.scene_palette:
         svs_config["scene_palette"] = args.scene_palette
 

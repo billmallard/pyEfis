@@ -30,6 +30,7 @@ Live workstream state lives outside the repo in the workspace ledger
 | [requirements.md](requirements.md) | pyEfis display requirements (upstream-origin) |
 | [wiki/Headless-Linux-Appliance.md](wiki/Headless-Linux-Appliance.md) | x86-64 headless Linux source install + boot-to-EFIS kiosk notes/gotchas (eglfs-vs-wheel, X/xcb, systemd) — published to the wiki |
 | [svs_rendering.md](svs_rendering.md) | SVS terrain rendering: the GL clipmap mesh, heightmap patch, HFOV, range and config keys |
+| [svs_sun_lighting.md](svs_sun_lighting.md) | SVSSUN1 spike: lighting the terrain from the real sun (`sun_lighting`, off by default), renders and recommendation |
 | [svs_data_refresh.md](svs_data_refresh.md) | Manual FAA data refresh workflow (NASR/CIFP/DOF) |
 | [water_database.md](water_database.md) | Water DB build + format |
 | [terrain_mip_pyramid.md](terrain_mip_pyramid.md) | Terrain mip pyramid (now built by the makerplane-data cloud pipeline) |

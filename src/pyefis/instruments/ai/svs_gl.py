@@ -219,6 +219,27 @@ void main() {
 }
 """
 
+# SVSSUN1 (#871): with the sun_lighting option on, the terrain program is
+# compiled with the fixed light line swapped for the uploaded sun vector.
+# Off, the source is exactly the text above: any runtime path through a
+# uniform (even one carrying the same vector, or a select on a flag) moved a
+# pixel by one level against dev in the bench A/B.
+_FIXED_LIGHT_LINE = "    vec3 sun_dir = normalize(vec3(-1.0, 1.0, 2.0));\n"
+_SUN_LIGHT_LINE = "    vec3 sun_dir = normalize(u_sun_dir);\n"
+_HEIGHTMAP_DECL = ("uniform sampler2D u_heightmap;     "
+                   "// R32F, single-channel metres\n")
+_SUN_DECL = "uniform vec3  u_sun_dir;           // light vector, ENU\n"
+
+
+def terrain_vert_body(sun_lighting=False):
+    """The terrain vertex shader body; with sun_lighting, lit from the
+    u_sun_dir uniform instead of the fixed light."""
+    if not sun_lighting:
+        return _VERT_BODY
+    return (_VERT_BODY.replace(_HEIGHTMAP_DECL, _HEIGHTMAP_DECL + _SUN_DECL)
+            .replace(_FIXED_LIGHT_LINE, _SUN_LIGHT_LINE))
+
+
 # Terrain fragment-shader palette uniforms, in SVSRenderer.palette_rgb01()
 # order (safe, caution, warning, conflict, water).
 _PALETTE_UNIFORMS = ("COLOR_SAFE", "COLOR_CAUTION", "COLOR_WARNING",
@@ -1014,6 +1035,9 @@ class SVSGLRenderer:
                     self._u["u_haze_inv"], float(self._frame_haze_inv))
                 self._program.setUniformValue(
                     self._u["u_heightmap"], 0)
+                if "u_sun_dir" in self._u:
+                    self._program.setUniformValue(
+                        self._u["u_sun_dir"], *p.light_dir(ac_lat, ac_lon))
                 self._program.setUniformValue(
                     self._u["u_green_ft"], float(p.green_ft))
                 self._program.setUniformValue(
@@ -2000,7 +2024,9 @@ class SVSGLRenderer:
         if self._program is not None:
             return
         header = self._shader_header()
-        vsrc = header + terrain_shading.glsl_light_constants() + _VERT_BODY
+        sun = bool(getattr(self._parent, "sun_lighting", False))
+        vsrc = (header + terrain_shading.glsl_light_constants()
+                + terrain_vert_body(sun))
         # Fragment needs explicit precision for ES 3.0; on desktop it's
         # ignored. We add it inside the body's frag header below.
         fheader = header
@@ -2036,7 +2062,8 @@ class SVSGLRenderer:
                      "u_green_ft", "u_yellow_ft", "u_near_airport",
                      "u_apt_gate_ft", "u_safe_grad", "u_relief",
                      "u_tex_amp",
-                     "u_grid_amp") + _PALETTE_UNIFORMS + _SCENE_UNIFORMS:
+                     "u_grid_amp") + _PALETTE_UNIFORMS + _SCENE_UNIFORMS + (
+                         ("u_sun_dir",) if sun else ()):
             loc = prog.uniformLocation(name)
             if loc < 0:
                 log.warning("uniform %s not found (optimised out?)", name)
