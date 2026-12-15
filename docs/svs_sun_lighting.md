@@ -4,6 +4,11 @@ Backlog item SVSSUN1, pyEfis #871, board AER-8174. Low priority, a spike: it
 decides whether real-sun lighting is worth an option, not whether to make it
 the default.
 
+## Decision
+
+Bill, 2026-12-15 (AER-8174): accepted the recommendation below. No build
+item follows; the `sun_lighting` option stays off and unused.
+
 ## Recommendation
 
 **Do not build real-sun lighting as a pilot option.** On the four preview
