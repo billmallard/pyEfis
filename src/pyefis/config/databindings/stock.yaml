@@ -289,6 +289,14 @@ items:
     condition: True
     action: focus
     args: NAV2STDFREQ
+  # The Tessera map page's ORIENT key pulses 66 (MAPORIENT1): the map turns
+  # track up or north up on every map whose orientation_key names MAPORIENT.
+  # It needs a fix-gateway with 66 touchscreen buttons a node; an older one
+  # lacks the slot, and this binding is then skipped.
+  - key: TSBTN{id}66    # buttons/map-orientation.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPORIENT, 1, 2"
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.

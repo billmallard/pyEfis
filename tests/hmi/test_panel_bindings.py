@@ -37,7 +37,8 @@ SPIKE_PAGE = {
 
 
 #: The map's stock buttons (MAPCTL2): slot -> (button file, the key it
-#: writes); 62 is TRAFFIC (MAPCTL3), 63 AIRSPACE (AIRSP5).
+#: writes); 62 is TRAFFIC (MAPCTL3), 63 AIRSPACE (AIRSP5), 66 the
+#: orientation (MAPORIENT1).
 MAP_BUTTONS = {
     53: ("map-airports.yaml", "MAPAIRPORTS"),
     54: ("map-waypoints.yaml", "MAPFIXES"),
@@ -50,13 +51,15 @@ MAP_BUTTONS = {
     61: ("map-metar.yaml", "MAPMETAR"),
     62: ("map-traffic.yaml", "MAPTRAFFIC"),
     63: ("map-airspace.yaml", "MAPAIRSPACE"),
+    66: ("map-orientation.yaml", "MAPORIENT"),
 }
-#: fix-gateway's initial for each map key (DCLTR8, MAPCTL1, AIRSP4).
+#: fix-gateway's initial for each map key (DCLTR8, MAPCTL1, AIRSP4,
+#: map.yaml's MAPORIENT).
 MAP_KEY_INITIAL = {
     "MAPAIRPORTS": True, "MAPFIXES": False, "MAPNAVAIDS": True,
     "MAPAIRWAYS": False, "MAPROADS": True, "MAPRIVERS": True,
     "MAPSTYLE": 0, "MAPRADAR": False, "MAPMETAR": False, "MAPTRAFFIC": True,
-    "MAPAIRSPACE": True,
+    "MAPAIRSPACE": True, "MAPORIENT": 0,
 }
 
 
@@ -125,6 +128,9 @@ def panel_keys(fix):
     for key, initial in MAP_KEY_INITIAL.items():
         if key == "MAPSTYLE":
             fix.db.define_item(key, key, "int", 0, 1, "index", 0, "")
+        elif key == "MAPORIENT":
+            # fix-gateway database/map.yaml: 0 to 2, as shipped.
+            fix.db.define_item(key, key, "int", 0, 2, "index", 0, "")
         else:
             fix.db.define_item(key, key, "bool", None, None, "", 0, "")
         fix.db.set_value(key, initial)
@@ -206,11 +212,11 @@ def test_each_binding_is_its_button_files_command():
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
     # 29 one-action buttons (the COM standby focus pair is TESS6's), the
-    # eleven map toggles (MAPCTL2, TRAFFIC from MAPCTL3 and AIRSPACE from
-    # AIRSP5), the six two-action flight plan launchers (TESS7) and the NAV
-    # standby focus pair (NAVR2): one binding per action, in the file's
-    # order.
-    assert len(bindings) == 29 + 11 + 6 * 2 + 2
+    # twelve map toggles (MAPCTL2, TRAFFIC from MAPCTL3, AIRSPACE from
+    # AIRSP5 and the orientation from MAPORIENT1), the six two-action flight
+    # plan launchers (TESS7) and the NAV standby focus pair (NAVR2): one
+    # binding per action, in the file's order.
+    assert len(bindings) == 29 + 12 + 6 * 2 + 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
@@ -314,6 +320,33 @@ def test_style_pulse_cycles_standard_and_nav_only(panel_keys):
         _pulse("TSBTN159")
         seen.append(style.value)
     assert seen == [1, 0, 1]
+
+
+def test_orientation_pulse_steps_track_up_and_north_up(panel_keys):
+    # MAPORIENT1: the Tessera map page's ORIENT key pulses TSBTN166, and
+    # the map steps track up (0), north up (1), track up.  MAPORIENT's max
+    # is 2 in fix-gateway; the span 2 keeps the press off 2, which no map
+    # draws, whatever max a gateway gives the key.
+    _start()
+    orient = panel_keys.db.get_item("MAPORIENT")
+    seen = []
+    for _ in range(4):
+        _pulse("TSBTN166")
+        seen.append(orient.value)
+    assert seen == [1, 0, 1, 0]
+
+
+def test_orientation_binding_is_skipped_on_a_gateway_without_slot_66(
+        fix, caplog):
+    # A fix-gateway older than MAPORIENT1 has 65 touchscreen slots: the
+    # orientation binding is skipped with a log line, and the other map
+    # bindings still load.
+    for n in range(53, 66):
+        fix.db.define_item(f"TSBTN1{n}", "Touch Button", "bool", None, None, "", 0, "")
+    _start()
+    assert data.binds("TSBTN163") and data.binds("TSBTN165")
+    assert not data.binds("TSBTN166")
+    assert "Data binding on TSBTN166 skipped" in caplog.text
 
 
 def test_map_bindings_are_skipped_on_a_gateway_without_their_slots(fix, caplog):

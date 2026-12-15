@@ -1122,8 +1122,11 @@ class MovingMap(LiveBindingMixin, QWidget):
         return [
             LiveBind("range_nm", "scalar", "range_key",
                      apply=lambda w, nm: w._apply_range_key(nm)),
+            # MAPORIENT1: MAPORIENT's initial is 0, track up (fix-gateway
+            # database/map.yaml), so a map that binds after a head set north
+            # up adopts it rather than seeding its own default over it.
             LiveBind("orientation", "enum", "orientation_key",
-                     enum=("track_up", "north_up")),
+                     enum=("track_up", "north_up"), initial=0),
             LiveBind("nd_mode", "enum", "nd_mode_key", enum=map_nd.ND_MODES),
             # BRF3: MAPDCLTR's initial is 0, show all (fix-gateway
             # database/map.yaml); state_persist restores it, so a key

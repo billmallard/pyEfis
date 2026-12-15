@@ -102,6 +102,37 @@ def test_orientation_enum_binding(bound_map):
     assert m.orientation == "track_up"
 
 
+def _late_map(fix, qtbot, orientation):
+    # A map that binds MAPORIENT after the key was set: the FPL screen's map
+    # binds on its first paint, long after a head may have pressed ORIENT.
+    m = MovingMap(None)
+    qtbot.addWidget(m)
+    m.orientation = orientation
+    m.orientation_key = "MAPORIENT"
+    m.init_live_bindings(m._live_binding_specs())
+    return m
+
+
+def test_a_map_binding_late_adopts_north_up_set_by_a_head(fix, qtbot):
+    """MAPORIENT1: a head set north up before this map bound.  The map takes
+    north up, and does not seed its own track-up default over the key."""
+    _define(fix, "MAPORIENT", "int", 0, 2, 1)
+    m = _late_map(fix, qtbot, "track_up")
+    assert m.orientation == "north_up"
+    assert fix.db.get_item("MAPORIENT").value == 1
+
+
+def test_a_map_orientation_seeds_a_key_still_at_its_initial(fix, qtbot):
+    """MAPORIENT1: a key still at its initial (0, track up) was not written,
+    so a north-up screen's default seeds it.  Known wrong case, as for the
+    other bindings with an initial: a pilot's track up, chosen before a
+    north-up map binds, is overwritten by that map's default."""
+    _define(fix, "MAPORIENT", "int", 0, 2, 0)
+    m = _late_map(fix, qtbot, "north_up")
+    assert m.orientation == "north_up"
+    assert fix.db.get_item("MAPORIENT").value == 1
+
+
 def test_unbound_setting_stays_static(fix, qtbot):
     """No <x>_key set -> no subscription; the setting keeps its config value and
     is untouched by the (unrelated) key traffic."""

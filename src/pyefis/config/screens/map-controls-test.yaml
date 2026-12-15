@@ -59,7 +59,9 @@ MAP_CTL_TEST:
             actions:
               - step value: "MAPRANGE, 1"
 
-    # Orientation: toggle track-up / north-up (two-entry enum, wraps).
+    # Orientation: toggle track-up / north-up (two-entry enum, wraps). The
+    # stock button file, so its slot (TSBTN{id}66) is the one the Tessera
+    # map page's ORIENT key pulses (MAPORIENT1).
     - type: button
       row: 23
       column: 172
@@ -67,15 +69,7 @@ MAP_CTL_TEST:
         rows: 20
         columns: 26
       options:
-        type: simple
-        dbkey: TSBTN{id}21
-        text: "ORIENT"
-        bg_color: "#101418"
-        fg_color: "#00ffff"
-        conditions:
-          - when: "CLICKED eq true"
-            actions:
-              - change value wrap: "MAPORIENT,1"
+        config: buttons/map-orientation.yaml
 
     # Terrain: toggle the layer, and annunciate its state (green = on). Shows the
     # full loop -- the button both WRITES the key (toggle) and READS it back
