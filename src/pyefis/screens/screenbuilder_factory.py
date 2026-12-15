@@ -1429,8 +1429,8 @@ _register(InstrumentSpec(
         Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3, 4],
              label="Declutter level",
              help="0 = the map as configured; 1 hides roads and rivers; "
-                  "2 also airways; 3 also fixes; 4 also navaids and "
-                  "airports, with their flight-category dots. "
+                  "2 also airways; 3 also fixes; 4 also navaids, airspace "
+                  "and airports, with their flight-category dots. "
                   "The route, traffic, terrain, radar and range rings "
                   "stay. A layer that is off stays off at every level",
              bindable=Binding("enum", key_option="declutter_key")),
@@ -1447,18 +1447,18 @@ _register(InstrumentSpec(
         Prop("layer_panel", "boolean", default=False,
              label="Layer panel",
              help="a LAYERS key at the bottom left of the map opens a "
-                  "panel of one-tap toggles: airports, waypoints, navaids, "
-                  "airways, roads, rivers, traffic. Filled = on, outline = "
-                  "off, dimmed with DCLTR = on but hidden by the declutter "
-                  "level. The route and terrain get no toggle; traffic off "
+                  "panel of one-tap toggles: airports, airspace, waypoints, "
+                  "navaids, airways, roads, rivers, traffic. Filled = on, "
+                  "outline = off, dimmed with DCLTR = on but hidden by the "
+                  "declutter level. The route and terrain get no toggle; traffic off "
                   "shows TFC OFF and still draws alerted targets"),
         Prop("layer_keys", "string", default="",
              label="Layer control key prefix",
              help="optional FIX key prefix that carries each toggle "
                   "layer's on/off at runtime: MAP binds MAPAIRPORTS, "
-                  "MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS "
-                  "and MAPTRAFFIC. The map publishes a toggle there, follows a "
-                  "write, and adopts a value restored before it starts. "
+                  "MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, "
+                  "MAPRIVERS and MAPTRAFFIC. The map publishes a toggle "
+                  "there, follows a write, and adopts a value restored before it starts. "
                   "Empty = each layer_<id> option stays local to this map"),
         Prop("touch_gestures", "boolean", default=True,
              label="Touch gestures",
