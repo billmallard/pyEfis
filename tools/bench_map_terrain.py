@@ -85,13 +85,7 @@ def main(argv=None):
     def timed_render(range_nm, cold):
         """One _render, with _sample and _palette wrapped to accumulate time."""
         if cold:
-            c = layer._cache
-            for d in (c._mip, c._cache):
-                d.clear()
-            c._mip_order.clear()
-            c._order.clear()
-            if hasattr(c, "_mosaic"):
-                c._mosaic.clear()          # force re-mmap for a fair cold row
+            layer._cache.clear()   # tiles, masks, mosaics: a fair cold row
         acc = {"sample": 0.0, "palette": 0.0}
         orig_s = tmod.TerrainLayer._sample
         orig_p = tmod._palette

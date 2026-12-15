@@ -1,0 +1,6 @@
+ARMED after restart
+D1_pfd t=1796599593.987 pid=148108 stat=Rsl restarts=0 gw=@rROLL;8.5986;00000
+D2_zoom_a t=1796599602.335 pid=148108 stat=Ssl restarts=0 gw=@rROLL;14.6236;00000
+D3_zoom_b t=1796599609.522 pid=148108 stat=Rsl restarts=0 gw=@rROLL;13.7925;00000
+D4_widest_panned t=1796599630.440 pid=148108 stat=Ssl restarts=0 gw=@rROLL;14.18;00000
+pid=148108 restarts=0

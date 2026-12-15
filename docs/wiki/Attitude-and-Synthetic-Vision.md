@@ -11,7 +11,7 @@ terrain is `atitude_indicator`.
 > standby attitude, airspeed and altitude instruments: ones that share no
 > sensor, computer, software, power source or display with pyEFIS.
 
-![The bench in a right turn entering the WINCH hold, over the sea at about 3,900 ft: pitch ladder and bank scale tilted, the garmin aircraft symbol, standard-rate marks on the bank arc, and the coastline and terrain beyond](../images/attitude/bench_turn_over_water.png)
+![The bench banked in the WINCH hold over the sea at about 3,990 ft and 95 kt: pitch ladder and bank scale tilted, the aircraft symbol, the mode strip reading GPS and ALT 4000, and the coastline in elevation colours beyond the water](../images/attitude/bench_turn_over_water.png)
 
 ## Reading it
 
@@ -23,7 +23,7 @@ terrain is `atitude_indicator`.
 | **Bank scale** | An arc with marks at 10, 20, 30, 45 and 60 degrees, a fixed white datum at the top and a pointer that turns with the aircraft. Both turn amber past the **Excessive-bank caution** setting, 60° of bank by default, so a 45° or 50° steep turn does not light it. |
 | **Bank bug** | Optional. A cyan arrow outside the bank scale at the target bank you set, on both sides, with a cyan band 5° either side of it over the scale. Hold the turn with the white pointer inside the band. Set it by touching the bank scale and turning the knob; 0 is off. Hidden past 65° of bank with the other de-clutter. See [below](#bank-bug). |
 | **Standard-rate marks** | Two small diamonds on the arc at the bank for a standard-rate turn (3° per second) at your true airspeed, capped at **Max indicated bank** (25°). See [Flying training turns](#flying-training-turns). |
-| **Slip/skid indicator** | The ball just under the bank pointer. It moves sideways with `ALAT` and turns amber at 0.25 g and beyond. |
+| **Slip/skid indicator** | The ball just under the bank pointer. It moves sideways with `ALAT` and turns amber at 0.25 g and beyond, but not while `ALAT` is old, bad or failed. |
 | **Flight path marker** | A green circle with wings: where the aircraft is actually going, from GPS track, groundspeed and vertical speed. See [below](#flight-path-marker). |
 | **Horizon heading marks** | Optional compass ticks along the horizon line, with labels: `N`, `E`, `S`, `W`, or the heading in tens (`33` is 330). |
 | **Recovery chevrons** | Three amber chevrons pointing back to the horizon at an unusual attitude. |
@@ -132,7 +132,7 @@ The terrain ahead is drawn in the moving map's elevation colours, from green at
 sea level to white at 14,000 ft, with a hazard colour only where it comes close
 to you.
 
-![The bench on the RNAV 30 approach to KSMX at about 2,130 ft: most of the terrain ahead is red, because the bench panel sets its warning band to 1,500 ft of clearance. Airport flags for L52 and SMX stand on the horizon](../images/attitude/bench_terrain_clearance.png)
+![The bench on the RNAV 30 approach to KSMX at about 1,750 ft: the low ground ahead in elevation greens, and the hills in the foreground in the caution colour, here the subdued palette's dark olive. Airport flags for SMX and L52 stand on the horizon](../images/attitude/bench_terrain_clearance.png)
 
 | Colour | Terrain is |
 |---|---|
@@ -147,8 +147,8 @@ is coloured by its clearance instead, with terrain clear by the safe clearance
 drawn green. With **Safe-band gradient** on, it shades from olive to deep green
 over the next 2,500 ft, so rising ground warms before it turns amber.
 
-The bench panel raises the two clearances to 1,500 ft (caution) and 2,500 ft
-(safe), so it shows red where a default panel would show amber or plain elevation colours.
+The bench panel in these pictures uses the `subdued` palette, so its caution
+band is a dark olive rather than the stock amber.
 
 **Near an airport** the bands relax for the runway environment. Within 5 nm of
 an airport, terrain lower than 400 ft above the nearest airport's field
@@ -156,7 +156,7 @@ elevation gets no amber or red band, so a normal approach does not paint the who
 red. Terrain higher than that keeps its amber and red, and magenta always
 shows.
 
-![The bench at the missed approach point at KSMX, at about 1,000 ft: within 5 nm of the field the low terrain is green, and runway 30 is drawn to true size beneath, its numbers and threshold bars in the foreground](../images/attitude/bench_final_runway.png)
+![The bench on short final to runway 30 at KSMX at about 990 ft: within 5 nm of the field the low terrain gets no hazard band and keeps its elevation green, and the runway is drawn to true size, its numbers and threshold bars in the foreground. Flags for L52 and SBP stand on the horizon](../images/attitude/bench_final_runway.png)
 
 **What else is drawn**, each from its own navdata pack:
 
@@ -202,7 +202,7 @@ what its data holds, in the arc ahead.
 | You see | It means |
 |---|---|
 | A grey sky and dark grey ground | An attitude input (`PITCH`, `ROLL`, `ALAT` or `TAS`) is old or bad. Terrain still draws over the ground. |
-| A dark grey display with a red **XXX** | An attitude input has failed. |
+| A dark grey display with a red **XXX** | An attitude input has failed, including one already failed, or not in the database, when the screen is built. The XXX stays level and centred. |
 | An amber **SVS UNAVAIL** and no terrain | Synthetic vision is on, but `LAT`, `LONG` or the GPS altitude `TALT` is old, bad, failed or missing, `MAGVAR` is bad or failed, or the graphics could not start. |
 | An amber **SVS HGT**, terrain still drawn | The GPS altitude put the view more than 30 ft under the terrain or the runway drawn there. The view is lifted to 5 ft above that surface, so the picture's height is not the input's. Check the height source. The message clears once the error is back under 25 ft. Below 30 ft the view is lifted without a message. |
 | No terrain and no message | No terrain tiles were found at the **Terrain tile path**. |
@@ -309,7 +309,11 @@ panel:
       airport_provider_dir: /data/makerplane-data/airports
 ```
 
-Runways, PAPI and airport flags need the airports pack (`nasr_db_path`). The
+Runways, PAPI and airport flags need the airports pack (`nasr_db_path`), and
+extra airport packs (for example Canada) are found under `airport_provider_dir`.
+Both are also editor options (`svs_nasr_db_path`, `svs_airport_provider_dir`),
+and the moving map has options with the same two names. Each instrument
+reads its own, so set them on both for a pack to draw on both. The
 data paths are where `pyefis-data` installs each pack; see
 [Setting Up a Device](Setting-Up-a-Device#6-install-navigation-data).
 

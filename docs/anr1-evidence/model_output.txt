@@ -1,0 +1,50 @@
+Passive attenuation of the modelled cup (dB):
+  good seal     63 Hz  median  18.5  SD  2.4  10-90%  15.4 ..  21.6
+  good seal    125 Hz  median  16.7  SD  2.5  10-90%  13.7 ..  20.1
+  good seal    250 Hz  median  18.4  SD  1.0  10-90%  17.3 ..  19.9
+  glasses       63 Hz  median  10.3  SD  5.0  10-90%   2.4 ..  15.7
+  glasses      125 Hz  median  15.5  SD  2.8  10-90%  11.9 ..  19.3
+  glasses      250 Hz  median  16.3  SD  0.9  10-90%  15.3 ..  17.6
+  cup resonance 207 Hz
+
+Open-loop error budget (single error source alone):
+  level error 0.5 dB ->  24.5 dB
+  level error 1.0 dB ->  18.3 dB
+  level error 2.0 dB ->  11.7 dB
+  level error 3.0 dB ->   7.7 dB
+  level error 6.0 dB ->   0.0 dB
+  phase error   3 deg ->  25.6 dB
+  phase error   6 deg ->  19.6 dB
+  phase error  10 deg ->  15.2 dB
+  phase error  20 deg ->   9.2 dB
+  phase error  30 deg ->   5.7 dB
+  phase error  60 deg ->   0.0 dB
+
+Option (a), open loop, tone reduction at the ear (dB):
+     80 Hz  same fit, reference drift 0.5 dB / 3 deg     median  23.7  worst 10%   18.5  adds noise  0.0%
+     80 Hz  same fit, reference drift 1.5 dB / 10 deg    median  13.9  worst 10%    8.6  adds noise  0.0%
+     80 Hz  re-seated (good seal both times)             median   9.9  worst 10%    1.6  adds noise  7.1%
+     80 Hz  tuned without glasses, flown with            median  -0.6  worst 10%   -2.1  adds noise 58.8%
+     80 Hz  re-seated, cup volume knob +6 dB             median  -0.2  worst 10%   -8.4  adds noise 50.8%
+    125 Hz  same fit, reference drift 0.5 dB / 3 deg     median  23.8  worst 10%   18.5  adds noise  0.0%
+    125 Hz  same fit, reference drift 1.5 dB / 10 deg    median  13.8  worst 10%    8.4  adds noise  0.0%
+    125 Hz  re-seated (good seal both times)             median   8.6  worst 10%    0.5  adds noise  8.8%
+    125 Hz  tuned without glasses, flown with            median   2.0  worst 10%   -2.6  adds noise 26.8%
+    125 Hz  re-seated, cup volume knob +6 dB             median  -0.0  worst 10%   -8.2  adds noise 50.0%
+    250 Hz  same fit, reference drift 0.5 dB / 3 deg     median  23.8  worst 10%   18.5  adds noise  0.0%
+    250 Hz  same fit, reference drift 1.5 dB / 10 deg    median  13.8  worst 10%    8.5  adds noise  0.0%
+    250 Hz  re-seated (good seal both times)             median  11.5  worst 10%    3.0  adds noise  2.9%
+    250 Hz  tuned without glasses, flown with            median   9.4  worst 10%    3.8  adds noise  2.0%
+    250 Hz  re-seated, cup volume knob +6 dB             median  -0.4  worst 10%   -4.8  adds noise 55.9%
+
+Boom-mic reference SNR per harmonic in a 1 Hz band (plane-wave case):
+  h1   125 Hz  tone 102.0 dB SPL  gradient  -18.1  roll-off  -1.5  SNR  72.4 dB
+  h2   250 Hz  tone  95.0 dB SPL  gradient  -12.0  roll-off  -0.1  SNR  72.8 dB
+  h3   375 Hz  tone  88.0 dB SPL  gradient   -8.5  roll-off  -0.0  SNR  69.5 dB
+  h4   500 Hz  tone  81.0 dB SPL  gradient   -6.0  roll-off  -0.0  SNR  65.0 dB
+
+Option (b), adaptive with an error mic: worst secondary-path phase error
+against a nominal profile (converges if < 90 deg):
+     80 Hz   37.1 deg
+    125 Hz   19.1 deg
+    250 Hz    4.1 deg

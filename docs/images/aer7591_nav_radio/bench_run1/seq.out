@@ -1,0 +1,17 @@
+1796793530.677 start {}
+1796793531.678 X-Plane reports NAV1 and NAV2; settling 20 s {}
+1796793554.864 start frequencies {'act1': 108700, 'std1': 112350, 'act2': 111750, 'std2': 111750, 'id1': '', 'type1': '0.0'}
+1796793554.979 click {'target': 'NAV1 standby', 'x': 429, 'y': 382}
+1796793556.246 PASS B1 inner detent {'ok': True, 'want': 112400, 'got': 112400}
+1796793558.062 PASS B2 outer detent {'ok': True, 'want': 113400, 'got': 113400}
+1796793560.236 PASS C fast spin {'ok': True, 'base': 113400, 'want': 113900, 'got': 113900, 'spin_s': 0.306, 'requests': 5, 'last_request': '113900'}
+1796793562.501 PASS D knob dials 113.80 {'ok': True, 'start': 113900, 'outer': 0, 'inner': -2, 'got': 113800}
+1796793564.284 click {'target': 'NAV1 flip-flop', 'x': 853, 'y': 274}
+1796793564.784 PASS E glass flip-flop NAV1 {'ok': True, 'before': {'act': 108700, 'std': 113800}, 'after': {'act': 113800, 'std': 108700}, 'command': '1 SWAP', 'other': {'act': 111750, 'std': 111750}}
+1796793566.1 PASS F ident GVO and VOR {'ok': True, 'ident': 'GVO', 'type': '1.0', 'flags': '00000'}
+1796793568.337 PASS G knob push swaps NAV1 {'ok': True, 'before': {'act': 113800, 'std': 108700}, 'after': {'act': 108700, 'std': 113800}, 'command': '2 SWAP'}
+1796793569.619 click {'target': 'NAV2 flip-flop', 'x': 853, 'y': 804}
+1796793570.119 PASS H glass flip-flop NAV2 only {'ok': True, 'before': {'act': 111750, 'std': 111750}, 'after': {'act': 111750, 'std': 111750}, 'command': '1 SWAP', 'other': {'act': 108700, 'std': 113800}}
+1796793571.285 sim dref {'dataref': 'sim/cockpit2/radios/actuators/nav1_frequency_hz', 'value': 11490}
+1796793573.336 PASS I sim tune follows {'ok': True, 'before': 108700, 'after': 114900, 'ident': 'RZS', 'type': '1.0'}
+1796793573.552 done {}

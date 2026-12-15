@@ -15,7 +15,7 @@ def test_draw(fix, qtbot):
     for n in list(range(1,12))+list(range(27,34)):
         key=f"TSBTN1{n}"; fix.db.define_item(key,"b","bool",None,None,"",0,""); fix.db.set_value(key,False)
         fix.db.get_item(key).bad=False; fix.db.get_item(key).fail=False
-    b = os.path.join(CONFIG,"databindings/default.yaml")
+    b = os.path.join(CONFIG,"databindings/stock.yaml")
     items = (yaml.safe_load(open(b)) or {}).get("items")
     hmi.initialize({"databindings": items, "main": {"nodeID": 1}})
     out=[]

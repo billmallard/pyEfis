@@ -1,0 +1,8 @@
+no stats file at armed
+P1_boot_MAP_CTL_TEST t=1796653780.922 pid=188555 stat=Ssl restarts=0 gw=@rROLL;14.9001;00000
+P1_PFD t=1796653808.864 pid=188555 stat=Rsl restarts=0 gw=@rROLL;-0.3819;00000
+P1_PFD_AI_ONLY t=1796653825.872 pid=188555 stat=Rsl restarts=0 gw=@rROLL;-5.4473;00000
+P1_SIXPACK t=1796653842.995 pid=188555 stat=Ssl restarts=0 gw=@rROLL;10.9494;00000
+P1_MAP_CTL_TEST t=1796653859.920 pid=188555 stat=Ssl restarts=0 gw=@rROLL;-14.3045;00000
+pid=188555 restarts=0
+{"boot_id": "0a5a6922-0fb9-4360-834b-576e73ba323a", "kills": [], "latched": false}

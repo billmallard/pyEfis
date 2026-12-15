@@ -270,7 +270,8 @@ The HSI never shows a needle it cannot trust.
 - The track diamond hides when the track or the groundspeed (`GS`) is old,
   bad or failed, or you are below the speed gate.
 - An old or bad selected heading (`HEADBUG`) draws the bug and the HDG readout
-  grey; a failed one removes the bug and the readout reads `---°`.
+  grey; a failed one, or none at all (the gateway has no `HEADBUG`), removes
+  the bug and the readout reads `---°`.
 - The turn-rate arc and its marks hide when `ROT` is old, failed or bad, or
   nothing publishes it. No flag is raised: the turn coordinator owns that
   annunciation. A failed heading does not hide the arc, because it hangs off
@@ -304,6 +305,9 @@ last column where it differs.
 | Turn-rate trend color (`turn_rate_color`) | `#ff00ff` | | |
 | Bearing pointer 1 (`bearing1_enabled`) | off | on | Offer pointer 1 (`BRG1`, VOR1) on the BRG tab, and its label. It starts off. |
 | Bearing pointer 2 (`bearing2_enabled`) | off | on | Offer pointer 2 (`BRG2`, VOR2) on the BRG tab, and its label. It starts off. |
+| Bearing pointer 1 source (`bearing1_source`) | `vor1` | | `vor1`, or `adf1` for an aircraft with an ADF (see [ADF](#adf)). |
+| Bearing pointer 2 source (`bearing2_source`) | `vor2` | | `vor2`, or `adf1`, the usual choice for a panel with one NAV and one ADF. |
+| Navaid db path (`navaid_db_path`) | empty | | The navaid pack an ADF pointer looks its NDB ident up in. Empty: no ident. |
 | Bearing pointer color (`bearing_color`) | `#00ffff` | | Both pointers, their labels and the BRG tab. |
 | Source label (`source_label_enabled`) | on | | Show the source tab or label. |
 | Source auto-color (`source_auto_color`) | on | | Colour by source. Off: always `course_color`. |

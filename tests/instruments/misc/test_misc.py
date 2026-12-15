@@ -183,7 +183,9 @@ def test_set_db_key(mock_fix,qtbot):
     mock_setupGauge = mock.MagicMock()
     widget = ValueDisplay()
     qtbot.addWidget(widget)
-    widget.setDbkey('TEST')
+    # The key is looked up through helpers.bugs.item_or_failed (IFLAG5).
+    with mock.patch("pyefis.instruments.helpers.bugs.fix", mock_fix):
+        widget.setDbkey('TEST')
     mock_fix.db.get_item.assert_called_once_with("TEST")
     mock_item.reportReceived.connect.assert_called_once_with(widget.setupGauge)
     mock_item.annunciateChanged.connect.assert_called_once_with(widget.annunciateFlag)

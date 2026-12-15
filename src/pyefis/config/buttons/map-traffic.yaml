@@ -1,0 +1,27 @@
+type: simple
+text: "TRAFFIC"
+dbkey: TSBTN{id}62
+fg_color: "#ffffff"
+# Turns the moving map's ADS-B traffic layer on and off (MAPCTL3, CAP-401).
+# MAPTRAFFIC is the layer's state, shared by every map and head. A map
+# follows it only if its layer_keys names MAP; its layer panel writes the
+# same key. While traffic is off the map's chip says TFC OFF, and an
+# alerted target still draws (MAP-DCL-006, MAP-DCL-007). Declutter never
+# hides traffic; only this toggle does. The button writes only MAPTRAFFIC,
+# never the layer, and shows the state: green on, grey off. A control head
+# pulses this slot (the data binding beside it), so a press acts on every
+# screen.
+condition_keys:
+  - MAPTRAFFIC
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - toggle bit: "MAPTRAFFIC"
+  - when: "MAPTRAFFIC"
+    actions:
+      - set bg color: "#1f6b1f"
+    continue: true
+  - when: "not MAPTRAFFIC"
+    actions:
+      - set bg color: "#3a3a3a"
+    continue: true

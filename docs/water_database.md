@@ -64,10 +64,21 @@ PYTHONPATH="C:/pylib;src" python tools/build_water_db.py \
     --max-vertices 32
 ```
 
-- `--max-vertices N` (default 32) stride-decimates each polygon at
-  ingest time. Per-polygon BLOB shrinks from ~50–100 KB (raw OSM
-  detail) to ~512 bytes. Critical for runtime perf — see "perf
-  notes" below.
+- `--max-vertices N` (default 32): a ring of N vertices or fewer is
+  stored untouched. A larger OCEAN ring is simplified with
+  Douglas-Peucker to at most N vertices. Per-polygon BLOB shrinks from
+  ~50–100 KB (raw OSM detail) to ~512 bytes; see "perf notes" below.
+- `--inland-tolerance-m M` (default 40, AER-7164): a larger INLAND ring
+  (`--lake`, `--river`, `--osm-water`) is simplified with
+  Douglas-Peucker at M metres, keeping as many vertices as its
+  shoreline needs. A vertex budget forced long, thin, dendritic
+  reservoirs (Fort Loudoun Lake: 8,920 source vertices) down to a few
+  hundred vertices and cut chords across every cove, so the arms drew as
+  triangles (pyEfis #716). A ring that DP would crush below 4 distinct
+  vertices is retried at half the tolerance, so a small islet is not
+  dropped and painted as water. `0` restores the vertex cap.
+  `--large-ring-cap` (AER-4669) is retired. See
+  `docs/images/aer7164/README.md` for the measurements.
 - `--ocean` / `--lake` / `--river` / `--osm-water` flags set the
   `kind` field per source; pyEfis uses `kind == 'ocean'` to skip
   the SRTM lookup since ocean = sea level by definition.
@@ -118,8 +129,9 @@ The builder now preserves ring topology:
   ring's interior (even-odd scanline sample points) is checked
   against the row's fill triangles — decimation can corrupt a ring
   into something self-intersecting or outer-crossing that earcut
-  fills instead of subtracting. On failure the per-ring decimation
-  cap escalates (doubling to 512, then the raw source rings); if raw
+  fills instead of subtracting. On failure the per-ring simplification
+  tightens (ocean: the cap doubles to 512; inland: the tolerance halves
+  to 2.5 m), then the raw source rings are used; if raw
   still fails, fill triangles whose centroid lands in a hole are
   stripped (biased toward land — painting an island as water is the
   dangerous direction). Unresolved rows warn on stderr and
@@ -129,7 +141,7 @@ The builder now preserves ring topology:
   shape with no clockwise ring fills every ring (reversed-winding
   source, the pre-#44 behavior); a hole contained by no outer is
   dropped, never filled.
-- Decimation (`--max-vertices`) applies PER RING at build time, and
+- Simplification applies PER RING at build time, and
   `WaterDB` never re-decimates multi-ring rows on load — a stride
   across concatenated rings would corrupt both the ring offsets and
   the triangle indices.
@@ -220,8 +232,8 @@ svs:
 stored `triangles`. A tessellated row (every row a current
 `tools/build_water_db.py` emits) keeps its build-time geometry whatever
 the reader cap, because its triangle indices address the full stored
-vertex array (#100); the builder's `--max-vertices` is the bound for
-those rows. If a row's indices still run past its vertex count, the SVS
+vertex array (#100); the builder's `--max-vertices` (ocean) and
+`--inland-tolerance-m` (inland) are the bound for those rows. If a row's indices still run past its vertex count, the SVS
 logs one warning naming the row id and both counts.
 
 WaterDB construction is "missing file means disabled" — there is no

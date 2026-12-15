@@ -304,7 +304,7 @@ class AI(QGraphicsView):
             self._AIOld[p] = True
             self._AIBad[p] = True
             self._AIFail[p] = True
-        pitch = fix.db.get_item("PITCH")
+        pitch = bugs.item_or_failed("PITCH")
         pitch.valueChanged[float].connect(self.setPitchAngle)
         pitch.oldChanged[bool].connect(self.setAIOldPitch)
         pitch.badChanged[bool].connect(self.setAIBadPitch)
@@ -313,7 +313,7 @@ class AI(QGraphicsView):
         self._AIBad['PITCH'] = pitch.bad
         self._AIFail['PITCH'] = pitch.fail
         self._pitchAngle = pitch.value
-        roll = fix.db.get_item("ROLL")
+        roll = bugs.item_or_failed("ROLL")
         roll.valueChanged[float].connect(self.setRollAngle)
         roll.oldChanged[bool].connect(self.setAIOldRoll)
         roll.badChanged[bool].connect(self.setAIBadRoll)
@@ -322,7 +322,7 @@ class AI(QGraphicsView):
         self._AIOld['ROLL'] = roll.old
         self._AIBad['ROLL'] = roll.bad
         self._AIFail['ROLL'] = roll.fail
-        alat = fix.db.get_item("ALAT")
+        alat = bugs.item_or_failed("ALAT")
         alat.valueChanged[float].connect(self.setLateralAcceleration)
         alat.oldChanged[bool].connect(self.setAIOldLAcc)
         alat.badChanged[bool].connect(self.setAIBadLAcc)
@@ -331,7 +331,7 @@ class AI(QGraphicsView):
         self._AIBad['ALAT'] = alat.bad
         self._AIFail['ALAT'] = alat.fail
         self._latAccel = alat.value
-        tas = fix.db.get_item("TAS")
+        tas = bugs.item_or_failed("TAS")
         tas.valueChanged[float].connect(self.setTrueAirspeed)
         tas.oldChanged[bool].connect(self.setAIOldTAS)
         tas.badChanged[bool].connect(self.setAIBadTAS)
@@ -847,6 +847,16 @@ class AI(QGraphicsView):
         # resizeEvent builds a new self.scene; re-attach the SVS item so it
         # tracks the current scene rather than being orphaned on the old one.
         self._attach_svs_item_if_ready()
+
+        # setFail acts only on a change, so a fail already set when the
+        # screen is built (a source that boots failed, the watchdog's
+        # mark_all_fail) never reached it: the normal scene set above
+        # showed a live-looking attitude frozen at the initial pose. Apply
+        # the current state here, as the sky and land brushes already are
+        # (IFLAG6).
+        if self.getAIFail():
+            self.resetTransform()
+            self.setScene(self.fail_scene)
 
         self.redraw()
 
@@ -1691,6 +1701,13 @@ class AI(QGraphicsView):
         if scene is None:
             return
         self.resetTransform()
+        # The XXX scene is not an attitude: hold it level and centred, as
+        # setFail shows it, rather than tilting it by the frozen roll on the
+        # next frame some other input (TAS, ALAT) dirties (IFLAG6).
+        _fail_scene = self.__dict__.get("fail_scene")
+        if _fail_scene is not None and QGraphicsView.scene(self) is _fail_scene:
+            self.centerOn(_fail_scene.width() / 2, _fail_scene.height() / 2)
+            return
         # Raise the whole attitude reference per horizon_position. The view
         # rotates roll about the viewport CENTRE, so a plain vertical centre
         # offset would make the raised horizon swing around the centre (the
@@ -1860,7 +1877,13 @@ class AI(QGraphicsView):
         # (AC 25-11B App A A.2.6: caution). Excessive bank
         # (AC 25-11B App A A.2.5): amber scale + pointer past the
         # threshold, before stall buffet.
-        self._excessive_slip = abs(self._latAccel) >= self.excessiveSlip
+        # No excessive-slip caution from an ALAT that is old, bad or
+        # failed: the turn coordinator already withholds it (tc
+        # paintEvent), and the two ALAT indications must agree (IFLAG6).
+        self._excessive_slip = (
+            abs(self._latAccel) >= self.excessiveSlip
+            and not (self._AIOld['ALAT'] or self._AIBad['ALAT']
+                     or self._AIFail['ALAT']))
         self._excessive_bank = abs(self._rollAngle) > self.excessiveBankDeg
 
         # bankOpacity (0..1): the whole bank-angle cluster -- slip/skid
@@ -2249,7 +2272,10 @@ class AI(QGraphicsView):
         if old != self._AIOld[item]:
             self._AIOld[item] = old
             if hasattr(self, 'sky_rect'):
-                if self.getAIOld():
+                # Old and bad grey the sky together, as the land brush
+                # does: clearing old while a key is still bad must not
+                # turn the sky blue again (IFLAG6).
+                if self.getAIOld() or self.getAIBad():
                     self.sky_rect.setBrush (self.gray_sky)
                     #self.old_text.show()
                 else:
@@ -2278,7 +2304,9 @@ class AI(QGraphicsView):
         if bad != self._AIBad[item]:
             self._AIBad[item] = bad
             if hasattr(self, 'sky_rect'):
-                if self.getAIBad():
+                # As setOld: clearing bad while a key is still old keeps
+                # the sky grey (IFLAG6).
+                if self.getAIOld() or self.getAIBad():
                     self.sky_rect.setBrush (self.gray_sky)
                     #self.bad_text.show()
                 else:

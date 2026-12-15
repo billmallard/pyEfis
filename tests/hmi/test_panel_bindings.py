@@ -20,7 +20,7 @@ from pyefis.hmi import data
 from pyefis.instruments import button
 
 CONFIG = "src/pyefis/config"
-BINDINGS = os.path.join(CONFIG, "databindings/default.yaml")
+BINDINGS = os.path.join(CONFIG, "databindings/stock.yaml")
 
 # The keys fix-gateway's TESS1 spike page pulses (config/tessera/page.yaml,
 # keys 2, 3, 5, 6, 7 and 9), with the key each press must change.  RANGE -
@@ -33,6 +33,30 @@ SPIKE_PAGE = {
     "TSBTN131": "HEADBUG",
     "TSBTN130": "HEADBUG",
     "TSBTN133": "NAVSRC",
+}
+
+
+#: The map's stock buttons (MAPCTL2): slot -> (button file, the key it
+#: writes); 62 is TRAFFIC (MAPCTL3), 63 AIRSPACE (AIRSP5).
+MAP_BUTTONS = {
+    53: ("map-airports.yaml", "MAPAIRPORTS"),
+    54: ("map-waypoints.yaml", "MAPFIXES"),
+    55: ("map-navaids.yaml", "MAPNAVAIDS"),
+    56: ("map-airways.yaml", "MAPAIRWAYS"),
+    57: ("map-roads.yaml", "MAPROADS"),
+    58: ("map-rivers.yaml", "MAPRIVERS"),
+    59: ("map-style.yaml", "MAPSTYLE"),
+    60: ("map-radar.yaml", "MAPRADAR"),
+    61: ("map-metar.yaml", "MAPMETAR"),
+    62: ("map-traffic.yaml", "MAPTRAFFIC"),
+    63: ("map-airspace.yaml", "MAPAIRSPACE"),
+}
+#: fix-gateway's initial for each map key (DCLTR8, MAPCTL1, AIRSP4).
+MAP_KEY_INITIAL = {
+    "MAPAIRPORTS": True, "MAPFIXES": False, "MAPNAVAIDS": True,
+    "MAPAIRWAYS": False, "MAPROADS": True, "MAPRIVERS": True,
+    "MAPSTYLE": 0, "MAPRADAR": False, "MAPMETAR": False, "MAPTRAFFIC": True,
+    "MAPAIRSPACE": True,
 }
 
 
@@ -66,7 +90,8 @@ def _pulse(key):
 
 @pytest.fixture
 def panel_keys(fix):
-    for n in list(range(1, 12)) + list(range(27, 34)) + [36, 37, 38, 39, 40, 41, 42, 43]:
+    for n in (list(range(1, 12)) + list(range(27, 34))
+              + [36, 37, 38, 39, 40, 41, 42, 43, 50] + list(MAP_BUTTONS)):
         for node in (1, 2):
             key = f"TSBTN{node}{n}"
             fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
@@ -90,6 +115,21 @@ def panel_keys(fix):
     fix.db.set_value("MAPRANGE", 10.0)
     fix.db.get_item("MAPRANGE").bad = False
     fix.db.get_item("MAPRANGE").fail = False
+    # fix-gateway database/custom.yaml: the map's declutter level (DCLTR2).
+    fix.db.define_item("MAPDCLTR", "MAPDCLTR", "int", 0, 4, "index", 0, "")
+    fix.db.set_value("MAPDCLTR", 0)
+    fix.db.get_item("MAPDCLTR").bad = False
+    fix.db.get_item("MAPDCLTR").fail = False
+    # fix-gateway database/custom.yaml: the map's layer keys (DCLTR8) and
+    # its style, radar and METAR keys (MAPCTL1), at their initials.
+    for key, initial in MAP_KEY_INITIAL.items():
+        if key == "MAPSTYLE":
+            fix.db.define_item(key, key, "int", 0, 1, "index", 0, "")
+        else:
+            fix.db.define_item(key, key, "bool", None, None, "", 0, "")
+        fix.db.set_value(key, initial)
+        fix.db.get_item(key).bad = False
+        fix.db.get_item(key).fail = False
     fix.db.set_value("HEAD", 123.0)
     return fix
 
@@ -146,6 +186,17 @@ def test_every_spike_page_press_changes_its_key_on_a_stock_config(
     assert panel_keys.db.get_item(target).value != before
 
 
+@pytest.mark.parametrize("n", [1, 2])
+def test_nav_standby_focus_buttons_and_bindings(n):
+    # NAVR2: the Tessera NAV page's NAVn STANDBY key pulses 64 or 65, and the
+    # button and its stock binding give the knob to NAVn's standby frequency.
+    path = os.path.join(CONFIG, "buttons", "nav%d-standby-focus.yaml" % n)
+    key = "TSBTN{id}%d" % (63 + n)
+    assert _button_command(path) == (key, [("focus", "NAV%dSTDFREQ" % n)], (None, None))
+    assert [(b["action"], b["args"]) for b in _stock_bindings()
+            if b["key"] == key] == [("focus", "NAV%dSTDFREQ" % n)]
+
+
 def test_each_binding_is_its_button_files_command():
     # A binding and the button file it stands for must not drift apart.
     commands = {}
@@ -154,9 +205,12 @@ def test_each_binding_is_its_button_files_command():
         if cmd and cmd[0].startswith("TSBTN{id}"):
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
-    # 26 one-action buttons, and the six two-action flight plan launchers
-    # (TESS7): one binding per action, in the file's order.
-    assert len(bindings) == 26 + 6 * 2
+    # 29 one-action buttons (the COM standby focus pair is TESS6's), the
+    # eleven map toggles (MAPCTL2, TRAFFIC from MAPCTL3 and AIRSPACE from
+    # AIRSP5), the six two-action flight plan launchers (TESS7) and the NAV
+    # standby focus pair (NAVR2): one binding per action, in the file's
+    # order.
+    assert len(bindings) == 29 + 11 + 6 * 2 + 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
@@ -170,17 +224,107 @@ def test_each_binding_is_its_button_files_command():
             else:
                 assert (b["repeat_delay"], b["repeat_interval"]) == (delay, interval)
     # Every invisible command button and the heading-bug, CDI-source,
-    # baro-focus, map-range, autopilot target-focus, release-focus and
-    # flight plan launcher buttons have a binding.
+    # baro-focus, map-range, autopilot target-focus, release-focus, flight
+    # plan launcher and COM and NAV standby-focus buttons have a binding.
     names = ("*-invisible.yaml", "heading-bug-*.yaml", "cdi-source.yaml",
              "baro-focus.yaml", "map-range-*.yaml", "altsel-focus.yaml",
-             "*-target-focus.yaml", "release-focus.yaml", "fpl-launch-*.yaml")
+             "*-target-focus.yaml", "release-focus.yaml", "fpl-launch-*.yaml",
+             "map-declutter.yaml", "com*-standby-focus.yaml",
+             "nav*-standby-focus.yaml") + tuple(
+                 name for name, _key in MAP_BUTTONS.values())
     expected = {
         _button_command(p)[0]
         for name in names
         for p in glob.glob(os.path.join(CONFIG, "buttons", name))
     }
     assert {b["key"] for b in bindings} == expected
+
+
+def test_declutter_pulse_cycles_every_level_with_no_map_showing(panel_keys):
+    # DCLTR3: the Tessera map page's DECLUTTER key pulses TSBTN150, and the
+    # level steps 0 -> 1 -> 2 -> 3 -> 4 -> 0 on any screen.  The span 5
+    # matters: MAPDCLTR runs 0 to 4, so the default span (4) would skip 4.
+    _start()
+    level = panel_keys.db.get_item("MAPDCLTR")
+    seen = []
+    for _ in range(5):
+        _pulse("TSBTN150")
+        seen.append(level.value)
+    assert seen == [1, 2, 3, 4, 0]
+
+
+def test_declutter_binding_is_skipped_on_a_gateway_without_slot_50(fix, caplog):
+    # A fix-gateway older than DCLTR2 has 49 touchscreen slots: the binding
+    # is skipped with a log line, and the rest still load.
+    for key in ("TSBTN138",):
+        fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
+    _start()
+    assert not data.binds("TSBTN150")
+    assert data.binds("TSBTN138")
+    assert "Data binding on TSBTN150 skipped" in caplog.text
+
+
+#: Every value key the panel fixture defines: a press must leave all of them
+#: but its own key alone.
+WATCHED = ("TRIMP", "TRIMR", "TRIMY", "DIM", "HEADBUG", "NAVSRC", "BARO",
+           "MAPRANGE", "MAPDCLTR") + tuple(MAP_KEY_INITIAL)
+
+
+def _watched(fix):
+    return {k: fix.db.get_item(k).value for k in WATCHED}
+
+
+def _changed(before, after):
+    return {k for k in before if before[k] != after[k]}
+
+
+@pytest.mark.parametrize("slot", sorted(MAP_BUTTONS))
+def test_each_map_pulse_toggles_only_its_key(panel_keys, slot):
+    # MAPCTL2: a head pulses TSBTN1<slot> on any screen, with no map and no
+    # button showing; the press writes its own key and nothing else, and a
+    # second press puts it back.
+    _name, key = MAP_BUTTONS[slot]
+    _start()
+    before = _watched(panel_keys)
+    _pulse(f"TSBTN1{slot}")
+    after = _watched(panel_keys)
+    assert _changed(before, after) == {key}
+    _pulse(f"TSBTN1{slot}")
+    assert _watched(panel_keys) == before
+
+
+@pytest.mark.parametrize("slot", sorted(MAP_BUTTONS))
+def test_each_map_button_file_writes_only_its_key(panel_keys, qtbot, slot):
+    # A touch on the stock button file itself, with no bindings loaded: it
+    # writes only its key (never a layer attribute; there is no map here).
+    name, key = MAP_BUTTONS[slot]
+    hmi.initialize({"main": {"nodeID": 1}})
+    w = _button(qtbot, name, visible=True)
+    before = _watched(panel_keys)
+    qtbot.mouseClick(w._button, Qt.MouseButton.LeftButton)
+    assert _changed(before, _watched(panel_keys)) == {key}
+
+
+def test_style_pulse_cycles_standard_and_nav_only(panel_keys):
+    # MAPSTYLE runs 0 to 1; the explicit span 2 makes the press leave 0.
+    _start()
+    style = panel_keys.db.get_item("MAPSTYLE")
+    seen = []
+    for _ in range(3):
+        _pulse("TSBTN159")
+        seen.append(style.value)
+    assert seen == [1, 0, 1]
+
+
+def test_map_bindings_are_skipped_on_a_gateway_without_their_slots(fix, caplog):
+    # A fix-gateway older than MAPCTL2's slot bump has 52 touchscreen slots:
+    # the eleven map bindings are skipped with a log line, the rest still load.
+    fix.db.define_item("TSBTN138", "Touch Button", "bool", None, None, "", 0, "")
+    _start()
+    assert data.binds("TSBTN138")
+    for slot in MAP_BUTTONS:
+        assert not data.binds(f"TSBTN1{slot}")
+    assert "Data binding on TSBTN153 skipped" in caplog.text
 
 
 def test_visible_button_and_binding_step_once_per_press(panel_keys, qtbot):

@@ -14,16 +14,39 @@ start it copies the shipped configuration there:
 - A file you have not edited is replaced with the new shipped version.
 - A file you have edited is kept, and the new shipped version is written beside
   it as `<file>.dist`, for you to compare.
+- `databindings/stock.yaml` is the exception: it is always replaced, so new
+  stock bindings always arrive. An edited copy is kept as `stock.yaml.bak`.
+  Your own bindings and overrides go in `databindings/default.yaml`, which
+  loads after it. An edited `databindings/default.yaml` is rewritten once, to
+  drop the copies of stock bindings it still holds; the old file is kept as
+  `default.yaml.bak`. See
+  [Stock bindings and your own](Widgets-Text-and-Interactive#stock-bindings-and-your-own-two-files).
 
 Run with `--config-file <path>` to use another file instead; nothing is copied
 then, and `preferences.yaml` must sit beside it.
+
+**Log rate limit.** One log line repeated from the same place (same logger,
+level, file and line) more than `per interval` times in `interval` seconds is
+dropped. After the interval ends, the next log line brings one summary
+with it, `suppressed <n> repeats (over <per interval> in <interval> s) of:
+<message>`.
+The settings sit in the top `default.yaml`:
+
+```yaml
+log rate limit:
+  per interval: 10
+  interval: 1.0
+```
+
+These are also the values used when the block is missing. `per interval: 0`
+turns the limit off.
 
 | Path | What it holds |
 |---|---|
 | `default.yaml` | The top of the configuration. Each section is a pointer into the `includes:` map of the preferences. |
 | `preferences.yaml` | The shipped preferences: styles, gauge slots, feature flags, includes. |
 | `preferences.yaml.custom` | Your changes to the preferences. |
-| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor` and `defaultScreen`. |
+| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [freeze monitor](#the-freeze-monitor) (`FrameMonitor`, `FrameMonitorStateFile`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor` and `defaultScreen`. |
 | `screens/` | One file per screen, plus `default_list.yaml`, the list of screens to load. |
 | `includes/` | Reusable groups of instruments. |
 | `buttons/` | Button definitions. |
@@ -42,6 +65,7 @@ files, and replaces them on every pull:
 | `screens/managed_<name>.yaml`, `screens/managed_list.yaml` | A panel with several screens, and the list of them. |
 | `buttons/managed-next*.yaml` | The **SCREEN >** button added to each screen of a multi-screen panel. |
 | `preferences.yaml.custom` | The `includes:` entries that point at the managed screens (`SCREEN_<name>`, and `SCREENS_CONFIG` for several screens), and the units from the aircraft parameters. It leaves every other key in the file alone. |
+| `instruments/managed_<type>.yaml` | The description file of each described instrument the panel uses; a `managed_*.yaml` the panel no longer uses is removed. See [Described Instruments](Described-Instruments). |
 | `.panel_prefs.yaml` | Which unit settings config-pull wrote, so it removes only its own. |
 | `.panel_backup/` | The previous panel, restored if a new one stops pyEFIS starting. |
 
@@ -249,12 +273,11 @@ one bar is built per `preferences` entry.
 ## Described instruments
 
 You can add an instrument type of your own without code: a description file
-that says what to draw, and from which FIX keys. pyEFIS draws it.
-
-Put the file in `instruments/` in the configuration directory, with a `.yaml`
-extension. pyEFIS reads every file there once at start-up, before it builds
-any screen. Each file declares one type, named `user.` and then your name for
-it, and a screen places it like any other type:
+that says what to draw, and from which FIX keys. pyEFIS draws it. Upload the
+file in the configurator and it reaches the device with your panel; or copy
+it into `instruments/` in the configuration directory by hand, with a name
+that does not start with `managed_`. pyEFIS reads every `*.yaml` there once
+at start-up, and a screen places the type like any other:
 
 ```yaml
 - type: user.fuel_bar
@@ -265,38 +288,8 @@ it, and a screen places it like any other type:
     dbkey: FUELQ2          # an option the description declares
 ```
 
-A description has `format: makerplane.instrument/1`, a `type`, a `label`, an
-optional `category`, `family: scale_gauge` (the one family so far), the
-`options` it takes, its `inputs` (each one a `fixkey` option), a `canvas`, a
-`scale`, a `draw` list, and an optional `on_fail` list. The format, with every
-element and rule, is `docs/instrument_description_spec.md` in the pyEFIS
-repository, and `conformance/instrument_description/valid/` has working
-examples. Each option you declare is set from the screen's `options:`, with its
-`default` when the screen leaves it out; the `fixkey` defaults are the keys the
-instrument reads.
-
-What a description cannot do is fixed. It draws only: it writes no FIX key and
-has no buttons or knob. It reads no file, image, font or URL. Red and amber
-come only from the key's limits, never from the file. A failed or old input is
-always drawn the same way: no pointer or bar, the readout as a red `XXX`, the
-limit bands dimmed, plus whatever the file's `on_fail` list adds.
-
-Check a file before you copy it to the device:
-
-```bash
-python -m pyefis.editor.instrument_description instruments/fuel_bar.yaml
-```
-
-**When a file is refused.** pyEFIS never draws part of a refused description.
-The instrument shows `INVALID INSTRUMENT` in a grey dashed box, with its type
-and the rule it broke, and the log names every refusal. The rest of the screen
-loads. The same happens when:
-
-- a screen names a `user.` type that no file provides;
-- the file's `type` does not start with `user.`, or names a type pyEFIS
-  already ships (it is then registered as `user.` plus the file name);
-- two files declare the same type (both are refused);
-- the description cannot be drawn at run time.
+The format, its safety rules, a worked example, the upload and what a refused
+file looks like on the glass are on [Described Instruments](Described-Instruments).
 
 ## Preferences
 
@@ -317,8 +310,12 @@ style:
 
 The shipped styles are `basic`, `segmented` (LED-like segmented gauges),
 `dseg` (a segmented digital font), `ghost` (faint unlit segments, with `dseg`),
-`8khz` (8.33 kHz radio channel spacing) and `radio_confirm` (confirm a radio
-frequency after typing it).
+`8khz` (8.33 kHz radio channel spacing: digit entry shows 8.33 kHz channels,
+the stock COM standby knob steps the ICAO 8.33 kHz channel names, and a
+`com_radio` with `channel_spacing: auto` follows it) and `radio_confirm`
+(confirm a radio frequency after typing it). The stock ADF head's frequency
+uses its own preference entry, `TEXT7`, so `radio_confirm` applies to it but
+`8khz` does not.
 
 `styles:` says what each style changes, per gauge family:
 
@@ -401,6 +398,34 @@ The groups are `Temperature` (°F, °C), `Pressure` (inHg, hPa) and `Altitude`
 any case; an unknown one is logged and ignored. config-pull writes
 `units.Pressure` from the aircraft's altimeter-setting units. The **Units**
 button and the `set instrument units` action switch at runtime.
+
+### Nearest list: `nearest`
+
+The aircraft's minimum runway length, in feet:
+
+```yaml
+nearest:
+  min_runway_ft: 2500
+```
+
+The Direct-To page's nearest-airport list draws an airport whose longest
+runway is shorter in grey. It is never hidden: it stays in the list with its
+runway length and can still be selected. An airport with no runway length on
+file is not dimmed. Unset, or a value that is not a positive number (logged),
+dims nothing. config-pull writes it from the aircraft profile's minimum runway.
+
+### Aircraft category: `aircraft`
+
+```yaml
+aircraft:
+  category: fixed_wing    # or rotorcraft
+```
+
+A `fixed_wing` aircraft's Direct-To nearest-airport list leaves heliports off.
+The list goes by the airports pack's facility type, not by pad length, so a
+pack built before the pack carried that type lists every heliport as before.
+Unset, `rotorcraft`, or an unknown value (logged) leaves nothing off.
+config-pull writes it from the aircraft profile's category.
 
 ### Includes: `includes`
 
@@ -501,16 +526,49 @@ ping key in the database, or a failure to start), pyEFIS shows an amber
 **LINK MON OFF** box at the top centre of every screen. It stays until pyEFIS
 restarts with the watchdog running. Touches pass through it.
 
+### The freeze monitor
+
+A screen that stops repainting still shows the last values, which look good.
+The freeze monitor catches that. Once armed, if pyEFIS draws no frame for
+3 seconds, a small helper process kills pyEFIS so that systemd restarts it.
+Only pyEFIS is killed.
+
+- It arms after the first frame is painted and then 30 seconds of frames with
+  no 3-second gap. A stall during those 30 seconds starts the count again.
+- After two freeze kills in one boot, the next start comes up disarmed. It
+  stays off until a power cycle or until you re-arm it from the
+  [system menu](The-Panel-at-a-Glance#the-system-menu).
+- Whenever it is off, every screen shows an amber **FREEZE MONITOR OFF** box
+  under the **LINK MON OFF** position. The box also shows while it waits to
+  arm again after a freeze restart or a re-arm. Touches pass through it.
+- The system menu's **Disarm Freeze Monitor** turns it off at any time, and
+  **Arm Freeze Monitor** turns it back on.
+
+Both settings go in `main/default.yaml`:
+
+| Key | Default | What it does |
+|---|---|---|
+| `FrameMonitor` | `auto` | `auto` arms only when pyEFIS runs under systemd (the `INVOCATION_ID` environment variable is set). `true` arms without that check. `false`, `off` or `no` turns it off. |
+| `FrameMonitorStateFile` | `$XDG_STATE_HOME/pyefis/frame_monitor.json`, else `~/.local/state/pyefis/frame_monitor.json` | Where it records the kills of this boot. The longest stalls go in `frame_monitor_stats.json` in the same folder. If the file cannot be written, the monitor stays off. |
+
+With `auto`, a desktop run that is not under systemd has nothing to restart it,
+so the monitor stays off and shows **FREEZE MONITOR OFF** all the time.
+
 ### Alert tones
 
 pyEFIS plays the crew alert tones on the computer's own audio output: the
 headphone jack, HDMI audio, or a USB audio adapter. Feed it into the intercom
-or a speaker. There are three tones:
+or a speaker. There are three alert tones and a power-up chime:
 
 - **Autopilot disconnect**: three falling sweeps, repeating until the
   disconnect is acknowledged (a tap on the autopilot mode strip).
 - **Warning**: three quick beeps, repeating until acknowledged.
 - **Caution**: a two-note chime every 5 seconds until acknowledged.
+- **Power-up chime**: three rising notes, once each time pyEFIS starts. It
+  plays on the same output at the same level as the alerts, so it is the
+  check that the alerts will be heard. **Listen for the chime at power-up; no
+  chime means no alert tones.** It rises where every alert holds or falls, and
+  any alert cuts it off (it then plays once the alert is acknowledged).
 
 Advisories have no tone. One tone plays at a time: a warning cuts a caution
 off, and a caution waits for every warning to be acknowledged. The disconnect
@@ -523,12 +581,27 @@ state fix-gateway publishes (`CASTOP`, `APDISC`). The display's own alerts,
 The tones are not a replacement for the CAS window and marker: with no audio
 device, or the device unplugged, pyEFIS logs it and the visual alerts work as
 before. It keeps trying the device every 5 seconds. A muted mixer, a pulled
-audio cable or an intercom input turned down is not detected at all, so listen
-for a tone when you install it.
+audio cable or an intercom input turned down is not detected by pyEFIS: the
+power-up chime is how you find out, so listen for it with your headset on at
+every start. A fault after power-up is not detected. A chime heard later in
+flight means the audio device has just come back after a fault.
+
+**Check the level when you install it.** The chime normally plays before
+engine start, so the daily check proves the audio is connected, not that it is
+loud enough over the engine. At installation, and after any change to the
+audio wiring or the intercom: run the engine, put your headset on, set the
+intercom to its flight setting, restart the display (or pyEFIS), and confirm
+the chime is clearly heard over the engine.
+
+**At power-up**, the intercom (or audio panel) and your headset must be
+powered and on when the display starts. If the intercom is on the avionics
+master and comes on after the display, or you missed the chime, restart the
+display to hear it again. If you heard no chime with the intercom on, check
+the mixer, the cable and the intercom input before you rely on alert tones.
 
 | Key | Default | What it does |
 |---|---|---|
-| `AuralEnabled` | `true` | `false` turns the tones off on this display |
+| `AuralEnabled` | `true` | `false` turns the tones, and the power-up chime, off on this display |
 | `AuralDevice` | `default` | The ALSA device to play on. `default` follows PipeWire or PulseAudio when they run. `aplay -L` lists the others |
 | `AuralVolume` | `0.8` | Tone level, `0.0` to `1.0`, before the system mixer |
 
@@ -584,6 +657,9 @@ Gauge editing options:
 | `encoder_coarse_multiplier` | Outer-ring step, as a multiple (10). |
 | `encoder_set_real_time` | Write each step at once (still put back on timeout). |
 | `encoder_num_mask` | Digit-by-digit entry with a mask such as `"000.000"`, for radio tuning. |
+| `encoder_set_scale` | The knob writes the value times this (1). `1000` sends a MHz display to a kHz key. |
+| `encoder_radio_spacing` | `25` or `8.33`: the knob tunes a radio's standby frequency live, outer ring 1 MHz (wrapping 118 to 136), inner one channel (wrapping inside the MHz). The gauge keeps the knob with no timeout. Blank is off. |
+| `encoder_push_command`, `encoder_push_verb` | With radio tuning, the push writes `"<seq> VERB"` to this key (`SWAP` by default), for example `COMCMD1`. |
 | `clipping` | Keep the value inside the key's range. |
 | `touch_edit` | Allow selecting it by touch too. |
 

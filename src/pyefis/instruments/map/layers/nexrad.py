@@ -43,7 +43,7 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QImage, QPen
 
 from pyefis import weather_client
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
-from pyefis.instruments.map.layers import (MapLayer, RenderHistory,
+from pyefis.instruments.map.layers import (PollWorkerLayer, RenderHistory,
                                            paint_window_images, range_bucket,
                                            register_layer)
 
@@ -100,6 +100,26 @@ def ddhhmmz(iso):
     if not iso or len(iso) < 16 or iso[10] != "T":
         return iso or ""
     return "%s%s%sZ" % (iso[8:10], iso[11:13], iso[14:16])
+
+
+def lost_line(source, reception):
+    """The legend's lost-source banner, or None: "NO FIS-B: last uplink
+    DDHHMMZ" for FIS-B, "NO NET WX: last fetch DDHHMMZ" for the internet
+    source (WXNET2). *reception* is ``weather_client.reception``'s tuple."""
+    _reported, lost, last = reception
+    if not lost:
+        return None
+    banner, event = weather_client.lost_words(source)
+    if last:
+        return "%s: last %s %s" % (banner, event, ddhhmmz(last))
+    return "%s: no %s" % (banner, event)
+
+
+def tagged(word, source):
+    """"RADAR" for FIS-B, "RADAR (NET)" for the internet source, an unknown
+    source verbatim in the brackets (WXNET2)."""
+    tag = weather_client.source_tag(source)
+    return word if tag is None else "%s (%s)" % (word, tag)
 
 
 def window_geometry(lat0, lon0, range_nm, w, cover_h, range_px):
@@ -225,7 +245,7 @@ def levels_image(levels):
 
 
 @register_layer
-class NexradLayer(MapLayer):
+class NexradLayer(PollWorkerLayer):
     id = "nexrad"
     label = "Radar"
     z = 12                      # over terrain, rivers and roads; under the nav layers
@@ -234,7 +254,6 @@ class NexradLayer(MapLayer):
 
     def __init__(self):
         super().__init__()
-        self._owner = None
         self.refresh_s = 15.0
         self.control = False
         self._request_fn = weather_client.request_nexrad
@@ -242,13 +261,13 @@ class NexradLayer(MapLayer):
         self._img = None              # (QImage, key, meta)
         self._history = RenderHistory()
         self._job = None
-        self._worker = None
-        self._wake = threading.Event()
         # the last good reply: (box, reply dict, monotonic time, signature)
         self._reply = None
         # the legend's snapshot (see _publish_status)
         self._status = {"result": None, "ok_t": None, "oldest": None,
-                        "truncated": False, "fisb": None, "drawn": 0}
+                        "truncated": False, "drawn": 0,
+                        "source": weather_client.FISB,
+                        "reception": (False, False, None)}
 
     def configure(self, owner):
         self._owner = owner
@@ -312,28 +331,13 @@ class NexradLayer(MapLayer):
             perf = getattr(self._owner, "perf", None)
             if perf is not None:
                 perf.layer(self.id).jobs_requested += 1
-            if self._worker is None:
-                self._worker = threading.Thread(
-                    target=self._worker_loop, name="map-" + self.id,
-                    daemon=True)
-                self._worker.start()
+            self._start_worker()
         self._wake.set()
 
-    def _worker_loop(self):
-        state = {"rendered": None, "last_try": None, "shown": None}
-        while True:
-            self._wake.wait(0.25)
-            self._wake.clear()
-            try:
-                changed = self._step(state)
-            except Exception:
-                log.exception("map nexrad worker step failed")
-                changed = False
-                time.sleep(1.0)
-            # Repaint only when what the map shows moved: a new image, a new
-            # legend, or the radar going stale. A still mosaic costs nothing.
-            if changed and not self._frame():
-                return
+    def _poll_state(self):
+        # Repaint only when what the map shows moved: a new image, a new
+        # legend, or the radar going stale. A still mosaic costs nothing.
+        return {"rendered": None, "last_try": None, "shown": None}
 
     def _step(self, state):
         """One pass of the worker: ask the gateway when the refresh is due
@@ -382,7 +386,8 @@ class NexradLayer(MapLayer):
             self._reply = (box, reply, now, blocks_signature(reply))
             self._publish_status(result=weather_client.OK, ok_t=now,
                                  truncated=bool(reply.get("truncated")),
-                                 fisb=reply.get("fisb"))
+                                 source=result.source,
+                                 reception=weather_client.reception(reply))
         else:
             log.info("map nexrad: %s (%s)", result.status, result.detail)
             self._publish_status(result=result.status)
@@ -414,21 +419,6 @@ class NexradLayer(MapLayer):
         st.update(changes)
         self._status = st
 
-    def _frame(self):
-        """Ask the map for a repaint on its frame clock; False once the
-        widget is gone."""
-        owner = self._owner
-        if owner is None:
-            return True
-        try:
-            if hasattr(owner, "request_frame"):
-                owner.request_frame()
-            else:
-                owner.update()
-        except RuntimeError:
-            return False
-        return True
-
     # --- legend and toggle (drawn every frame, over the layer image) -------
     def legend_lines(self, now=None):
         """The legend's text lines as ``(text, colour)``, top to bottom,
@@ -443,16 +433,17 @@ class NexradLayer(MapLayer):
         if self.stale(now):
             return [("RADAR NOT UPDATED", ALERT_COLOR),
                     (STATUS_TEXT.get(res, "NO RADAR"), ALERT_COLOR)]
-        fisb = st["fisb"] or {}
-        if fisb.get("receiving") is False:
-            last = fisb.get("last_uplink")
-            lines.append(("NO FIS-B: last uplink %s" % ddhhmmz(last) if last
-                          else "NO FIS-B: no uplink", ALERT_COLOR))
+        lost = lost_line(st["source"], st["reception"])
+        if lost:
+            lines.append((lost, ALERT_COLOR))
+        # A source other than FIS-B is named on the RADAR line (WXNET2):
+        # labelled, never locked out.
+        radar = tagged("RADAR", st["source"])
         if st["oldest"]:
-            lines.append(("RADAR %s" % ddhhmmz(st["oldest"]), LEGEND_COLOR))
+            lines.append(("%s %s" % (radar, ddhhmmz(st["oldest"])), LEGEND_COLOR))
             lines.append((CAVEAT, LEGEND_COLOR))
         else:
-            lines.append(("RADAR: no blocks in view", LEGEND_COLOR))
+            lines.append(("%s: no blocks in view" % radar, LEGEND_COLOR))
         if st["truncated"]:
             lines.append(("PARTIAL: zoom in for all", ALERT_COLOR))
         return lines
@@ -513,5 +504,6 @@ class NexradLayer(MapLayer):
             p.drawText(QPointF(xk, y + fm.ascent() + (lh - fm.height()) / 2.0),
                        "dBZ")
         p.restore()
+        x.legend_floor = box.top()      # the category legend stacks above
         if self.control and targets is not None:
             targets.append((QRectF(box), self.toggle))

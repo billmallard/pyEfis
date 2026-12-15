@@ -1,0 +1,25 @@
+type: simple
+text: "METAR"
+dbkey: TSBTN{id}61
+fg_color: "#ffffff"
+# Turns the moving map's METAR flight category dots on and off (MAPCTL2,
+# CAP-217).
+# MAPMETAR is the layer's state, shared by every map and head. A map
+# follows it only if its flight_category_key names MAPMETAR.
+# The button writes only MAPMETAR, never the layer, and shows the state:
+# green on, grey off. A control head pulses this slot (the data binding
+# beside it), so a press acts on every screen.
+condition_keys:
+  - MAPMETAR
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - toggle bit: "MAPMETAR"
+  - when: "MAPMETAR"
+    actions:
+      - set bg color: "#1f6b1f"
+    continue: true
+  - when: "not MAPMETAR"
+    actions:
+      - set bg color: "#3a3a3a"
+    continue: true

@@ -10,7 +10,7 @@ handles Direct-To, holds and suspend. Every edit you make here is sent to the
 engine at once. How the engine works is in the fix-gateway wiki:
 [Flight Plan Engine](https://github.com/billmallard/fix-gateway/wiki/Flight-Plan-Engine).
 
-![The bench's Flight Plan tab in the WINCH hold on the KSMX RNAV 30 with GVO transition: header with the plan name, LEG and the remaining 2 NM and 0:01, MISSED in green; the leg list with the flown legs grey and the active leg WINCH MAHP magenta; DTK, DIS and CUM columns; the four soft keys along the bottom](../images/flightplan/bench_fpl_tab_hold.png)
+![The bench's Flight Plan tab in the WINCH hold on the KSMX RNAV 30 with GVO transition: header with the plan name, LEG and the remaining 2 NM and 0:01, MISSED in green, and RNAV AIRAC 2611 EXPIRED in amber; the flown approach grey and the missed approach to WINCH MAHP magenta; DTK, DIS and CUM columns; the five soft keys along the bottom](../images/flightplan/bench_fpl_tab_hold.png)
 
 ## Reading the page
 
@@ -20,7 +20,7 @@ a state badge in orange, and the remaining distance and time in cyan.
 | Badge | Means |
 |---|---|
 | `LEG` | Flying the plan leg by leg. |
-| `DIRECT` | Flying a Direct-To. |
+| `DIRECT <fix>` | Flying a Direct-To, for example `DIRECT GSO`. The fix is the engine's TO waypoint (`WPNAME`), or the Direct-To target until the engine has written it. Without room for the fix, the badge reads `DIRECT`. |
 | `SUSP` | Sequencing is suspended: the engine holds the current leg and does not move on. |
 | `OBS` | GPS OBS: you set the course through the waypoint you are flying to. See [the menu](#the-menu). |
 
@@ -29,6 +29,20 @@ a state badge in orange, and the remaining distance and time in cyan.
 the type of the loaded approach and the AIRAC cycle its procedures came from,
 for example `RNAV  AIRAC 2611`. Once that cycle has expired the text turns
 amber and reads `RNAV  AIRAC 2609 EXPIRED`.
+
+**Under the header**, when the engine's keys are there: `DTK 073°   TRK 071°`.
+`DTK` is the desired track of the leg being flown (`FPLCRS`), in magenta. It
+reads `---` with no plan being flown or no valid course. `TRK` is the present
+ground track, magnetic, in white: `TRACKM`, or `TRACK` corrected by `MAGVAR`,
+else `---`.
+
+Where fix-gateway sends the plan to X-Plane (crossfill), its message sits
+between the two: cyan when it only informs (`XP SENT 15`), amber when the
+simulator is not flying this plan or cannot be reached (`XP NO APPROACH`,
+`XP NO FIX <fix>`, `XP NO LINK`). In step, or with crossfill off, there is no
+message. The message is always drawn whole when it fits: if it and the
+approach type and cycle do not both fit, the type and cycle give way. With
+too little room it is cut short.
 
 **The list.** Each row is a waypoint: a symbol for its type, the ident and any
 procedure role (`IAF`, `FAF`, `MAP`, `MAHP`), then the columns.
@@ -55,7 +69,7 @@ starts the missed approach.
 
 ## Building a plan
 
-![An empty plan: NO FLT PLAN, NO WAYPOINTS, and the soft keys ADD WPT, DIRECT TO, CATALOG and MENU](../images/flightplan/bench_fpl_empty.png) ![ADD WPT: the ident field, the Recent / Nearest / FPL / User tabs with bearing and distance to each, and the keypad](../images/flightplan/bench_add_wpt.png)
+![A plan suspended at the missed approach point: VXV-PENCE, SUSP and LNAV in the header, the RNAV 10 approach with RW10 MAP active in magenta, the missed approach below, the SUSP AT MAP strip with Fly the missed, and the soft keys ADD WPT, DIRECT TO, PROC, CATALOG and MENU](../images/flightplan/bench_fpl_susp_map.png) ![ADD WPT: the ident field, the Recent / Nearest / FPL / User tabs with bearing and distance to each, and the keypad](../images/flightplan/bench_add_wpt.png)
 
 1. Touch **ADD WPT**. The entry page opens.
 2. Type the ident on the keypad, or pick it from a tab: **Recent**, **Nearest**,
@@ -219,6 +233,11 @@ Touch **DIRECT TO**, choose the destination on one of three tabs, and touch
 - **Waypoint:** type an ident.
 - **FPL:** a waypoint in the plan.
 - **NRST APT:** the nearest airports, with bearing, distance and longest runway.
+  An airport whose longest runway is under the aircraft's minimum
+  ([`nearest: min_runway_ft`](Customizing-Beyond-the-Configurator#nearest-list-nearest))
+  is drawn grey but can still be chosen. With
+  [`aircraft: category: fixed_wing`](Customizing-Beyond-the-Configurator#aircraft-category-aircraft)
+  heliports are left out.
 
 While a Direct-To is active the button reads **REMOVE**, in red, and cancels
 it. With nothing chosen, `SELECT A WAYPOINT` reminds you.
@@ -263,7 +282,7 @@ long push goes from a chart to the list, then to the flight plan page.
 
 ## The menu
 
-![MENU: Invert, Store, Clear, Suspend, CDI Scale (AUTO), Delete and Cancel](../images/flightplan/bench_fpl_menu.png)
+![MENU, with the plan suspended at the missed approach point: Route, Invert, Store, Clear, Hold at PPOS, Fly the missed, OBS, CDI Scale (AUTO), Delete and Cancel](../images/flightplan/bench_fpl_menu.png)
 
 | Item | What it does |
 |---|---|
@@ -299,8 +318,24 @@ cannot store, and the Recent and User tabs are empty.
 
 Make your own waypoint from the entry page's **User** tab (**+ CREATE USER
 WAYPOINT**), or from the map's **CREATE WPT**, which fills in the position you
-touched. You are asked for an ident (blank picks one), a comment, and the
-latitude and longitude. The waypoint is saved with the plans and shows on the
+touched. You are asked for an ident (blank picks one) and a comment. From the
+map you then get the latitude and longitude. From the User tab you are asked
+`REF VOR (BLANK=LAT/LON)` next:
+
+- Blank asks for the latitude and longitude.
+- A VOR ident asks for the `RADIAL`, then `DIST NM (BLANK=CROSS RADIAL)`. A
+  distance puts the waypoint on that radial at that distance (up to 999 NM).
+  A blank distance asks for a `2ND VOR` and `2ND RADIAL`, and puts the
+  waypoint where the two radials cross.
+
+A radial is magnetic and is turned into a true bearing with the station's
+declination from the navaids pack, not with `MAGVAR`. A refused entry
+reopens its field with the reason, for example `NOT FOUND: VTU`,
+`VTU IS NOT A VOR`, `NO DECLINATION FOR VTU: OLD PACK`, `RADIAL 0-360`,
+`DISTANCE 0-999 NM` or `RADIALS DO NOT CROSS`. With the comment left blank,
+the waypoint's comment says how it was made: `VTU090/25` or `VTU090/RZS180`.
+
+The waypoint is saved with the plans and shows on the
 map as a filled diamond when it is in the plan. Open it with **WPT Info** to edit or delete it.
 
 ## The knob and a keyboard
@@ -358,6 +393,7 @@ Touching it opens the flight plan page.
 | Physical keyboard (`keyboard`) | off | on | |
 | Default page (`default_page`) | `fpl` | | `entry` opens on the entry page. |
 | Hold speed (`hold_speed_kt`) | 90 kt | | A hold coded in minutes is flown as a distance: one minute at this speed. |
+| X-Plane importer (`xplane_import`) | off | on, on one display | With fix-gateway's crossfill both ways (`XFILL` 2), an edit made on X-Plane's flight plan page becomes the route here, built from this display's navdata. If a fix, airway or procedure is not in that navdata, the route stays as it was and the header says which (`XP FIX ABCDE NOT IN 2611`). If the route was changed on the glass at the same time, the glass wins (`XP EDIT LOST`). |
 | List row height (`row_height_mm`) | 14 mm | | Taller rows are easier to touch; shorter ones show more legs. Needs the screen size set right. |
 | Active / future / past leg colour | `#ff00ff` / `#ffffff` / `#808080` | | |
 | HMI group (`hmi_group`) | | | The name screen buttons use to open this page. |
@@ -404,7 +440,12 @@ Direct-To target (`DTOID`, `DTOLAT`, `DTOLON`, `DTOTYPE`), and commands to
 <course>` to enter GPS OBS, `OBS OFF` to leave it). It answers a plan or
 route offered from an EFB with `FPLIMPDONE` or `FPLRTEDONE`. It reads the
 engine's state back (`FPLSTATE`, `FPLACTLEG`, `FPLAPR`, `FPLINTEG`, `FPLCRS`,
-`FPLREMDIS`, `FPLREMETE`, `WPETE`, `FPLSUSPMAP`, `FPLLDSEQ`, `FPLMSG`). Without the engine's keys the
+`FPLREMDIS`, `FPLREMETE`, `WPNAME`, `WPETE`, `FPLSUSPMAP`, `FPLLDSEQ`,
+`FPLMSG`), the ground track (`TRACKM`, or `TRACK` with `MAGVAR`), and
+the X-Plane crossfill's `XFSTAT` and `XFMSG` where the gateway has them. A
+display with `xplane_import` on reads `XFSEQ` and the rest of X-Plane's plan,
+and answers with `XFAMSG` (why it refused, empty when it took the plan) then
+`XFACK`. Without the engine's keys the
 page shows the plan read-only, with `FPL: GATEWAY KEYS MISSING` in red. See
 [FIX Database Keys](FIX-Database-Keys).
 

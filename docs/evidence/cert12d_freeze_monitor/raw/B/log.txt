@@ -1,0 +1,12 @@
+pyEfis ae583ccf aer-7482/frame-liveness-monitor
+ARMED 1796599112.380
+B0_live t=1796599115.382 pid=145962 stat=Rsl restarts=0 gw=@rROLL;-6.0201;00000
+B0 plane=python python_master=145962:y,
+HANG_START 1796599116.591220590
+B1_hang_1s t=1796599117.674 pid=145962 stat=Ssl restarts=0 gw=@rROLL;-9.0324;00000
+BACK=1 1796599126.804
+B2_back t=1796599128.807 pid=146504 stat=Ssl restarts=1 gw=@rROLL;0.8064;00000
+B3_back_12s t=1796599139.858 pid=146504 stat=Ssl restarts=1 gw=@rROLL;6.2658;00000
+REARMED 1796599140.939
+B4_rearmed t=1796599140.940 pid=146504 stat=Ssl restarts=1 gw=@rROLL;14.7826;00000
+pid 145962 -> 146504, restarts 0 -> 1

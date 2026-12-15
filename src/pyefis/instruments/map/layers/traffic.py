@@ -37,6 +37,13 @@ Reading rules, each from the spec:
 Symbology follows GDL90's display recommendations (G§3.5.1.1, G§3.5.1.6):
 alert = yellow, flashing; degraded (NIC or NACp 4 or lower) = an open
 outline instead of a filled symbol; stale = grey, dashed.
+
+The pilot may turn the layer off (MAPCTL3, MAP-DCL-001 as rewritten): it is
+a pilot-toggle layer, bound to ``MAPTRAFFIC`` through ``layer_keys``, and
+still never hidden by declutter. While it is off the map's chip says
+``TFC OFF`` (MAP-DCL-006), and :meth:`TrafficLayer.paint_off` still draws
+every alerted target, flashing, and ``TFC FAIL`` (MAP-DCL-007): turning
+traffic off removes the picture, never an alert.
 """
 
 import logging
@@ -74,6 +81,7 @@ class TrafficLayer(MapLayer):
     z = 50                      # over the flight plan, under ownship
     default_on = True
     declutter_essential = True  # MAP-DCL-001: never decluttered
+    pilot_toggle = True         # MAPCTL3: the pilot's TRAFFIC toggle
 
     def __init__(self):
         super().__init__()
@@ -113,8 +121,9 @@ class TrafficLayer(MapLayer):
 
     def _tick(self):
         """Flash alerted targets and drop over-age stale ones. Repaints
-        only while one of them is on screen."""
-        if self._block is None or not self.enabled:
+        only while one of them is on screen. An alert flashes with the
+        layer off too (MAP-DCL-007); a stale target is drawn only while on."""
+        if self._block is None:
             return
         self._flash_on = not self._flash_on
         now = time.monotonic()
@@ -122,7 +131,8 @@ class TrafficLayer(MapLayer):
             if t.alert and not t.stale:
                 self._mark_dirty()
                 return
-            if t.stale and now - t.t_write > STALE_HIDE_S:
+            if (self.enabled and t.stale
+                    and now - t.t_write > STALE_HIDE_S):
                 self._mark_dirty()
                 return
 
@@ -146,18 +156,27 @@ class TrafficLayer(MapLayer):
         return [] if self._block is None else self._block.targets()
 
     def paint(self, p, x):
+        self._timed_paint(p, x, alerts_only=False)
+
+    def paint_off(self, p, x):
+        """The layer is off (the pilot's TRAFFIC toggle): draw only the
+        alerted targets, as they would draw with it on, and ``TFC FAIL``,
+        since a failed source can raise no alert (MAP-DCL-007)."""
+        self._timed_paint(p, x, alerts_only=True)
+
+    def _timed_paint(self, p, x, alerts_only):
         if self._block is None:
             return
         t0 = time.perf_counter()
         try:
-            self._paint(p, x)
+            self._paint(p, x, alerts_only)
         finally:
             perf = getattr(self._owner, "perf", None)
             if perf is not None:
                 perf.layer(self.id).record_render_ms(
                     (time.perf_counter() - t0) * 1000.0)
 
-    def _paint(self, p, x):
+    def _paint(self, p, x, alerts_only=False):
         now = time.monotonic()
         palt = self.palt_ft()
         magvar = self.magvar()
@@ -169,7 +188,7 @@ class TrafficLayer(MapLayer):
         rot_deg = math.degrees(x.rot)
         margin = 3.0 * s
         for t in draw_order(self._block.targets()):
-            if not visible(t, now):
+            if not visible(t, now) or (alerts_only and not t.alert):
                 continue
             c = x.to_screen(t.lat, t.lon)
             if (c.x() < -margin or c.y() < -margin

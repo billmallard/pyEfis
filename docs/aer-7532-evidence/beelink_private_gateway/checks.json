@@ -1,0 +1,287 @@
+[
+ {
+  "name": "layer_keys MAP binds traffic to MAPTRAFFIC",
+  "ok": true,
+  "bound": {
+   "layer_airports": "MAPAIRPORTS",
+   "layer_fixes": "MAPFIXES",
+   "layer_navaids": "MAPNAVAIDS",
+   "layer_airways": "MAPAIRWAYS",
+   "layer_roads": "MAPROADS",
+   "layer_rivers": "MAPRIVERS",
+   "layer_traffic": "MAPTRAFFIC"
+  }
+ },
+ {
+  "name": "a live position (the demo's KSBA flight)",
+  "ok": true
+ },
+ {
+  "name": "the four targets arrive, one in alert",
+  "ok": true,
+  "n": 4,
+  "error": null
+ },
+ {
+  "name": "traffic on: the quiet targets draw white, the alert yellow",
+  "ok": true,
+  "targets": [
+   [
+    "ALERT",
+    true,
+    [
+     255,
+     210,
+     0
+    ]
+   ],
+   [
+    "TFC1",
+    false,
+    [
+     255,
+     255,
+     255
+    ]
+   ],
+   [
+    "TFC2",
+    false,
+    [
+     255,
+     255,
+     255
+    ]
+   ],
+   [
+    "TFC3",
+    false,
+    [
+     255,
+     255,
+     255
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "traffic on: no TFC OFF on the chip",
+  "ok": true,
+  "chip": "10 NM  NORTH UP"
+ },
+ {
+  "name": "MAPTRAFFIC 0 -> the traffic layer off",
+  "ok": true
+ },
+ {
+  "name": "traffic off: TFC OFF on the chip",
+  "ok": true,
+  "chip": "10 NM  NORTH UP  TFC OFF"
+ },
+ {
+  "name": "traffic off: the alerted target still draws yellow",
+  "ok": true,
+  "targets": [
+   [
+    "ALERT",
+    true,
+    [
+     255,
+     210,
+     0
+    ]
+   ],
+   [
+    "TFC1",
+    false,
+    [
+     89,
+     120,
+     73
+    ]
+   ],
+   [
+    "TFC2",
+    false,
+    [
+     60,
+     110,
+     160
+    ]
+   ],
+   [
+    "TFC3",
+    false,
+    [
+     60,
+     110,
+     160
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "traffic off: no other target draws",
+  "ok": true,
+  "targets": [
+   [
+    "ALERT",
+    true,
+    [
+     255,
+     210,
+     0
+    ]
+   ],
+   [
+    "TFC1",
+    false,
+    [
+     89,
+     120,
+     73
+    ]
+   ],
+   [
+    "TFC2",
+    false,
+    [
+     60,
+     110,
+     160
+    ]
+   ],
+   [
+    "TFC3",
+    false,
+    [
+     60,
+     110,
+     160
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "traffic off, alert cleared: no target draws",
+  "ok": true,
+  "targets": [
+   [
+    "ALERT",
+    false,
+    [
+     81,
+     114,
+     71
+    ]
+   ],
+   [
+    "TFC1",
+    false,
+    [
+     89,
+     120,
+     73
+    ]
+   ],
+   [
+    "TFC2",
+    false,
+    [
+     60,
+     110,
+     160
+    ]
+   ],
+   [
+    "TFC3",
+    false,
+    [
+     60,
+     110,
+     160
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "MAPTRAFFIC 1 -> traffic restored",
+  "ok": true
+ },
+ {
+  "name": "traffic on again: the targets draw, no TFC OFF",
+  "ok": true,
+  "targets": [
+   [
+    "ALERT",
+    false,
+    [
+     255,
+     255,
+     255
+    ]
+   ],
+   [
+    "TFC1",
+    false,
+    [
+     255,
+     255,
+     255
+    ]
+   ],
+   [
+    "TFC2",
+    false,
+    [
+     255,
+     255,
+     255
+    ]
+   ],
+   [
+    "TFC3",
+    false,
+    [
+     255,
+     255,
+     255
+    ]
+   ]
+  ],
+  "chip": "10 NM  NORTH UP"
+ },
+ {
+  "name": "declutter 4 never hides traffic",
+  "ok": true
+ },
+ {
+  "name": "the layer panel lists Traffic",
+  "ok": true,
+  "panel": [
+   "airports",
+   "airways",
+   "fixes",
+   "navaids",
+   "rivers",
+   "roads",
+   "traffic"
+  ]
+ },
+ {
+  "name": "a tap on the panel's Traffic key turns traffic off, MAPTRAFFIC 0",
+  "ok": true,
+  "value": "False"
+ },
+ {
+  "name": "a second tap turns it back on, MAPTRAFFIC 1",
+  "ok": true,
+  "value": "True"
+ },
+ {
+  "name": "the traffic source wrote throughout",
+  "ok": true,
+  "rounds": 9,
+  "error": null
+ }
+]

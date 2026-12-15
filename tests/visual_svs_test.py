@@ -16,10 +16,6 @@ Optional env vars:
     SVS_ROLL        roll angle deg   (default: 0)
     SVS_HEAD        heading deg      (default: 360)
     SVS_RANGE       range_nm         (default: 30)
-    SVS_RENDERER    cpu_sparse | cpu_dense | cpu_ultra | polar | opengl
-                    (default: cpu_sparse). polar uses a forward (range,
-                    azimuth) fan with finer cells near the aircraft —
-                    see docs/svs_rendering.md.
     SVS_WATER_PATH  path to a water polygons sqlite (default: first
                     water/water_rtree*.sqlite in the repo, if present)
     SVS_PERF_LOG    1 to enable the per-segment SVS perf log (implies
@@ -71,7 +67,6 @@ PITCH     = float(os.environ.get("SVS_PITCH", "0"))
 ROLL      = float(os.environ.get("SVS_ROLL",  "0"))
 HEAD      = float(os.environ.get("SVS_HEAD",  "360"))
 RANGE_NM   = float(os.environ.get("SVS_RANGE", "30"))
-RENDERER   = os.environ.get("SVS_RENDERER", "cpu_sparse")
 AUTO_RANGE = os.environ.get("SVS_AUTO_RANGE", "true").lower() != "false"
 # FAA NASR SQLite (richer data, preferred): defaults to in-repo nasr/airports.sqlite.
 _DEFAULT_NASR = str(Path(__file__).parent.parent / "nasr" / "airports.sqlite")
@@ -142,7 +137,7 @@ app = QApplication(sys.argv)
 
 win = QMainWindow()
 win.setWindowTitle(
-    f"SVS Visual Test — {RENDERER}  lat={LAT} lon={LON} alt={ALT} ft  "
+    f"SVS Visual Test — lat={LAT} lon={LON} alt={ALT} ft  "
     f"hdg={HEAD}° range={RANGE_NM} nm"
 )
 win.resize(int(os.environ.get("SVS_W", "800")), int(os.environ.get("SVS_H", "600")))
@@ -171,7 +166,6 @@ widget.terrain_only = os.environ.get("SVS_TERRAIN_ONLY", "").lower() \
 widget.set_svs_config({
     "enabled":            True,
     "tile_path":          TILE_PATH,
-    "renderer":           RENDERER,
     "range_nm":           RANGE_NM,
     "auto_range":         AUTO_RANGE,
     "clearance_green_ft": 1000,
@@ -276,7 +270,7 @@ if SCREENSHOT:
 print(f"SVS visual test window open.")
 print(f"  Tile path : {TILE_PATH}")
 print(f"  Position  : lat={LAT}  lon={LON}  alt={ALT} ft")
-print(f"  Heading   : {HEAD}°   range: {RANGE_NM} nm   renderer: {RENDERER}")
+print(f"  Heading   : {HEAD}°   range: {RANGE_NM} nm")
 print()
 print("Suggested altitude tests for Fort Worth (terrain ~600-900 ft MSL):")
 print("  SVS_ALT=3000  -> green  (>1000 ft clearance)")
@@ -285,7 +279,7 @@ print("  SVS_ALT=1000  -> red    (0-499 ft clearance)")
 print("  SVS_ALT=500   -> magenta (below terrain — underground)")
 print()
 print("Override with env vars (SVS_LAT, SVS_LON, SVS_ALT, SVS_PITCH, SVS_ROLL,")
-print("  SVS_HEAD, SVS_RANGE, SVS_RENDERER, SVS_TILE_PATH)")
+print("  SVS_HEAD, SVS_RANGE, SVS_TILE_PATH)")
 print()
 print("Close window to exit.")
 

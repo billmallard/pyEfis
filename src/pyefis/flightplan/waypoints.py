@@ -33,6 +33,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from pyefis.common.pack_reader import connect_ro
+
 from . import geo
 from . import vocab
 from .model import SAME_FIX_NM
@@ -113,6 +115,12 @@ class Waypoint:
     # The ICAO region code (``K2``, ``PA``) where the source codes one: NASR
     # fixes do, NASR navaids and airports do not.
     icao_region: str = ""
+    # The station declination of a navaid, degrees east positive (BRF21,
+    # AER-7926): what its radials are aligned to, from NASR MAG_VARN. None for
+    # every other type, for a navaid NASR gives none (DME), and for every
+    # record of a pack built before the column. A radial is never turned into
+    # a true bearing without it.
+    declination: float | None = None
 
 
 @dataclass
@@ -127,6 +135,10 @@ class ImportResult:
 class _IndexEntry:
     waypoint: Waypoint
     runway_len_ft: float | None = None
+    # The NASR facility type of an airport record (``site_type``, SITE_TYPE_CODE:
+    # "A" airport, "H" heliport, "C" seaplane base, ...). None for every other
+    # record, and for an airport in a pack built before the column (NRSTHELI1).
+    site_type: str | None = None
 
 
 _norm_ident = vocab.norm
@@ -176,8 +188,11 @@ def airport_idents(raw: str, icao_id=None, *,
     if not legacy:
         canonical = _norm_ident(icao_id) or norm
         return canonical, [norm] if norm and norm != canonical else []
-    if len(norm) == 3 and norm.isalpha():
-        return "K" + norm, [norm]
+    k = vocab.k_form(norm)
+    if k.isalpha():
+        # An ICAO ident only when all letters: 06C stays 06C (K06C is a
+        # METAR station name, not an airport ident).
+        return k, [norm]
     if len(norm) == 4 and norm[0] == "K" and norm[1:].isalpha():
         return norm, [norm[1:]]
     return norm, []
@@ -511,17 +526,19 @@ class WaypointIndex:
         self._built.set()
 
     def _load_airports(self, entries, by_ident):
-        con = sqlite3.connect(str(self._airports_db_path))
+        con = connect_ro(self._airports_db_path)
         try:
             con.row_factory = sqlite3.Row
             runway_len = dict(con.execute(
                 "SELECT site_no, MAX(length_ft) FROM runways GROUP BY site_no"))
             legacy = not airport_pack_has_icao_id(con)
             icao_id_col = "NULL" if legacy else "icao_id"
-            state = _opt(_columns(con, "airports"), "state")
+            cols = _columns(con, "airports")
+            state = _opt(cols, "state")
+            site_type = _opt(cols, "site_type")
             for row in con.execute(
                     f"SELECT site_no, icao, {icao_id_col} AS icao_id, name, "
-                    f"lat, lon, elev_ft, {state} FROM airports"):
+                    f"lat, lon, elev_ft, {state}, {site_type} FROM airports"):
                 raw_id = row["icao"] or ""
                 if not raw_id:
                     continue
@@ -532,7 +549,8 @@ class WaypointIndex:
                               name=(row["name"] or "").strip(),
                               elev_ft=row["elev_ft"], region=_region(row["state"], ""))
                 entry = _IndexEntry(waypoint=wp,
-                                     runway_len_ft=runway_len.get(row["site_no"]))
+                                     runway_len_ft=runway_len.get(row["site_no"]),
+                                     site_type=row["site_type"] or None)
                 entries.append(entry)
                 for ident in (canonical, *aliases):
                     by_ident.setdefault(ident, []).append(entry)
@@ -540,11 +558,11 @@ class WaypointIndex:
             con.close()
 
     def _load_navaids(self, entries, by_ident):
-        con = sqlite3.connect(str(self._navaids_db_path))
+        con = connect_ro(self._navaids_db_path)
         try:
             con.row_factory = sqlite3.Row
             cols = _columns(con, "navaids")
-            where = ", ".join(_opt(cols, c) for c in ("state", "country"))
+            where = ", ".join(_opt(cols, c) for c in ("state", "country", "declination"))
             for row in con.execute(
                     f"SELECT id, type, name, freq, elev_ft, lat, lon, {where} FROM navaids"):
                 ident = _norm_ident(row["id"])
@@ -556,7 +574,8 @@ class WaypointIndex:
                 wp = Waypoint(id=ident, type=wtype, lat=row["lat"], lon=row["lon"],
                               name=(row["name"] or "").strip(),
                               elev_ft=row["elev_ft"], freq=(row["freq"] or None),
-                              region=_region(row["state"], row["country"]))
+                              region=_region(row["state"], row["country"]),
+                              declination=row["declination"])
                 entry = _IndexEntry(waypoint=wp)
                 entries.append(entry)
                 by_ident.setdefault(ident, []).append(entry)
@@ -660,12 +679,19 @@ class WaypointIndex:
 
     def nearest(self, ref_lat: float, ref_lon: float,
                 radius_nm: float = DEFAULT_NEAREST_RADIUS_NM,
-                limit: int = DEFAULT_NEAREST_LIMIT, types=None):
+                limit: int = DEFAULT_NEAREST_LIMIT, types=None,
+                exclude_site_types=None):
         """Nearest waypoints within *radius_nm*, nearest first. Returns
         ``(Waypoint, dist_nm, brg_true, extra)`` — *extra* is the longest
-        runway length in ft for an airport, else ``None``."""
+        runway length in ft for an airport, else ``None``.
+
+        *exclude_site_types* drops the airport records whose pack facility
+        type is in the set (``{"H"}``: heliports), before *limit* is applied,
+        so the list still fills. A record with no facility type (a pack built
+        before the column, a user waypoint) is never dropped (NRSTHELI1)."""
         self._wait_built()
         type_set = set(types) if types else None
+        excluded = set(exclude_site_types) if exclude_site_types else None
         lat_cos = math.cos(math.radians(ref_lat))
         deg_lat = radius_nm / 60.0
         deg_lon = deg_lat / max(lat_cos, 1e-6)
@@ -686,6 +712,8 @@ class WaypointIndex:
             results.append((wp, dist, brg, extra))
 
         for entry in self._entries:
+            if excluded and entry.site_type in excluded:
+                continue
             consider(entry.waypoint, entry.runway_len_ft)
         for wp in self.user.list():
             consider(wp, None)

@@ -18,6 +18,14 @@ FLIGHTPLAN:
       span:
         rows: 100
         columns: 100
+      options:
+        # The map's shared keys (MAPCTL2): the layer toggles, the style, the
+        # radar and the METAR dots follow a control head's buttons and the
+        # stock map buttons (buttons/map-*.yaml), and survive a restart.
+        layer_keys: MAP
+        map_style_key: MAPSTYLE
+        nexrad_key: MAPRADAR
+        flight_category_key: MAPMETAR
 
     - type: nav_status
       row: 100

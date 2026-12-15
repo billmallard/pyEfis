@@ -1,0 +1,171 @@
+"""Stock and builder data-binding layers (BINDMERGE1).
+
+The stock bindings ship in databindings/stock.yaml, which is replaced at
+every upgrade and loads first; databindings/default.yaml is the builder's
+layer and is never rewritten after the first start.  A builder's entry on a
+key replaces every stock entry on it (keys compared after {id}), and
+`action: none` removes the stock binding.  On the bench, an edited
+bindings file that predated the MAPCTL2 lines left the Tessera MAP page dead;
+with the stock layer a new stock binding reaches every install.  These tests
+load the real shipped files through the real include path.
+"""
+import logging
+import shutil
+
+import pytest
+import yaml
+
+import pyefis.hmi as hmi
+from pyefis import cfg
+from pyefis.hmi import data
+
+CONFIG = "src/pyefis/config"
+STOCK = CONFIG + "/databindings/stock.yaml"
+TOP = CONFIG + "/default.yaml"
+
+# MAPCTL2's map keys: slot -> the key a press toggles.
+MAP_SLOTS = {53: "MAPAIRPORTS", 54: "MAPFIXES"}
+
+
+def _stock():
+    with open(STOCK) as f:
+        return yaml.safe_load(f)["items"]
+
+
+def _pulse(key):
+    # What fix-gateway's {pulse: KEY} writes: True, then False.
+    data.fix.db.set_value(key, True)
+    data.fix.db.set_value(key, False)
+
+
+def _load(tmp_path, builder_items):
+    """The databindings list the real config yields with the shipped
+    stock.yaml and a builder's default.yaml holding builder_items."""
+    folder = tmp_path / "databindings"
+    folder.mkdir(exist_ok=True)
+    shutil.copy(STOCK, folder / "stock.yaml")
+    (folder / "default.yaml").write_text(yaml.safe_dump({"items": builder_items}))
+    with open(TOP) as f:
+        top = yaml.safe_load(f)
+    (tmp_path / "default.yaml").write_text(
+        yaml.safe_dump({"databindings": top["databindings"]}))
+    with open(CONFIG + "/preferences.yaml") as f:
+        includes = yaml.safe_load(f)["includes"]
+    prefs = {"includes": {k: includes[k]
+                          for k in ("DATABINDING_STOCK", "DATABINDING_CONFIG")}}
+    return cfg.from_yaml(str(tmp_path / "default.yaml"), preferences=prefs)["databindings"]
+
+
+def _start(bindings, node_id=1):
+    hmi.initialize({"databindings": bindings, "main": {"nodeID": node_id}})
+
+
+def _loaded():
+    return [str(b) for b in vars(data)["__bindings"]]
+
+
+@pytest.fixture
+def map_keys(fix, qapp):
+    for slot in MAP_SLOTS:
+        key = f"TSBTN1{slot}"
+        fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
+        fix.db.set_value(key, False)
+    for key, initial in (("MAPAIRPORTS", True), ("MAPFIXES", False)):
+        fix.db.define_item(key, key, "bool", None, None, "", 0, "")
+        fix.db.set_value(key, initial)
+        fix.db.get_item(key).bad = False
+        fix.db.get_item(key).fail = False
+    return fix
+
+
+def test_the_shipped_config_loads_stock_first_then_the_builders_file():
+    with open(TOP) as f:
+        top = yaml.safe_load(f)
+    assert top["databindings"] == [{"include": "DATABINDING_STOCK"},
+                                   {"include": "DATABINDING_CONFIG"}]
+    with open(CONFIG + "/databindings/default.yaml") as f:
+        assert yaml.safe_load(f)["items"] is None
+
+
+def test_an_edited_file_missing_the_map_lines_gains_them(tmp_path, map_keys, caplog):
+    # The bench's case: a builder's own file that has never heard of MAPCTL2.
+    caplog.set_level(logging.INFO, logger="pyefis.hmi.data")
+    own = {"key": "OILP1", "condition": "< 25", "action": "Show Screen", "args": "EMS"}
+    _start(_load(tmp_path, [own]))
+    assert data.binds("TSBTN153")
+    _pulse("TSBTN153")
+    assert map_keys.db.get_item("MAPAIRPORTS").value is False
+    _pulse("TSBTN154")
+    assert map_keys.db.get_item("MAPFIXES").value is True
+    # Nothing was overridden, so nothing is logged as such
+    assert "Stock data binding" not in caplog.text
+
+
+def test_a_key_in_both_keeps_the_builders_entry(tmp_path, map_keys, caplog):
+    # The builder moved the APT key to the waypoints layer.  Their entry runs
+    # alone: the stock one on the same key is replaced.
+    caplog.set_level(logging.INFO, logger="pyefis.hmi.data")
+    _start(_load(tmp_path, [{"key": "TSBTN{id}53", "condition": True,
+                             "action": "set value", "args": "MAPFIXES,true"}]))
+    _pulse("TSBTN153")
+    assert map_keys.db.get_item("MAPFIXES").value is True
+    assert map_keys.db.get_item("MAPAIRPORTS").value is True
+    assert "Stock data binding on TSBTN153 overridden" in caplog.text
+    # One INFO line per overridden stock key
+    lines = [r for r in caplog.records if "Stock data binding" in r.getMessage()]
+    assert len(lines) == 1 and lines[0].levelno == logging.INFO
+
+
+def test_a_literal_node_key_replaces_the_stock_id_key(tmp_path, map_keys, caplog):
+    # On node 1, TSBTN153 written out is the same key as TSBTN{id}53, so the
+    # stock toggle does not fire beside the builder's command.
+    caplog.set_level(logging.INFO, logger="pyefis.hmi.data")
+    _start(_load(tmp_path, [{"key": "TSBTN153", "condition": True,
+                             "action": "set value", "args": "MAPFIXES,true"}]))
+    _pulse("TSBTN153")
+    assert map_keys.db.get_item("MAPFIXES").value is True
+    assert map_keys.db.get_item("MAPAIRPORTS").value is True
+    assert "Stock data binding on TSBTN153 overridden" in caplog.text
+
+
+def test_action_none_removes_a_stock_binding(tmp_path, map_keys, caplog):
+    caplog.set_level(logging.INFO, logger="pyefis.hmi.data")
+    _start(_load(tmp_path, [{"key": "TSBTN{id}53", "action": "none"}]))
+    assert not data.binds("TSBTN153")
+    _pulse("TSBTN153")
+    assert map_keys.db.get_item("MAPAIRPORTS").value is True
+    assert "Stock data binding on TSBTN153 removed by action: none" in caplog.text
+    # The opt-out is a convention, not a bad binding
+    assert "Action Not Found" not in caplog.text
+    # and it removes only its own key
+    assert data.binds("TSBTN154")
+
+
+def test_an_unedited_install_loads_exactly_as_before(tmp_path, map_keys, caplog):
+    # Before the split, the stock entries were the whole bindings list.
+    caplog.set_level(logging.INFO, logger="pyefis.hmi.data")
+    data.initialize(_stock(), 1)
+    before = _loaded()
+    _start(_load(tmp_path, None))
+    assert _loaded() == before
+    assert "Stock data binding" not in caplog.text
+
+
+def test_a_key_with_two_stock_entries_keeps_both_or_loses_both(tmp_path):
+    # TSBTN{id}44 is a launcher: show the screen, then the page.
+    pair = [b for b in _stock() if b["key"] == "TSBTN{id}44"]
+    assert len(pair) == 2
+    kept = data.resolve_layers(_load(tmp_path, None))
+    assert [b for b in kept if b["key"] == "TSBTN{id}44"] == \
+        [dict(b, layer="stock") for b in pair]
+    own = {"key": "TSBTN{id}44", "condition": True, "action": "show screen",
+           "args": "EMS"}
+    kept = data.resolve_layers(_load(tmp_path, [own]))
+    assert [b for b in kept if b["key"] == "TSBTN{id}44"] == [own]
+
+
+def test_untagged_lists_load_as_one_layer():
+    # A list with no layer tags (a test or a hand-made config) keeps every
+    # entry, as before the stock layer.
+    items = [{"key": "A", "action": "x"}, {"key": "A", "action": "y"}]
+    assert data.resolve_layers(items) == items

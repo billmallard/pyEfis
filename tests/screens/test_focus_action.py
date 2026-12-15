@@ -28,7 +28,7 @@ from pyefis.instruments.hsi import HSI
 from pyefis.instruments.map import MovingMap
 from pyefis.screens.screenbuilder import Screen
 
-BINDINGS = "src/pyefis/config/databindings/default.yaml"
+BINDINGS = "src/pyefis/config/databindings/stock.yaml"
 
 
 # Screens built by _screen in this test, kept alive until teardown.

@@ -53,6 +53,11 @@ may have no effect". Where such an option does work, the reference page says
 so. The unit switches (`temperature`, `temperature_difference`, `pressure`, `altitude`) and
 `egt_mode_switching` work only on the types whose tables list them.
 
+**A FIX key the gateway does not define.** The instrument still builds and
+draws its own fail look, as if the key had failed, and pyEFIS logs a warning
+naming the key. The rest of the screen is unaffected. A `button` whose `dbkey`
+is missing is drawn but cannot be pressed.
+
 **Ganged instruments.** A `ganged_` prefix on a type (`ganged_vertical_bar_gauge`)
 repeats it across groups; the stock screens build their cylinder rows this way.
 See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
@@ -80,6 +85,7 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `cas_marker` | CAS Marker | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_marker) |
 | `cas_window` | CAS Window | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_window) |
 | `checklist` | Checklist | list | -- | [Text & Interactive](Widgets-Text-and-Interactive#checklist) |
+| `com_radio` | COM Radio | navigation | `COMACTFREQ1`, `COMACTNAME1`, `COMSTDFREQ1`, `COMSTDNAME1`, `COMACTTX1`, `COMACTRX1`, `COMSTDRX1`, `COMRXVOL1`, `COMSQUELCH1`, `COMSTDFREQSET1`, `COMCMD1` | [Text & Interactive](Widgets-Text-and-Interactive#com_radio) |
 | `data_annunciation` | Data Annunciation | system | -- | [System & Containers](Widgets-System#data_annunciation) |
 | `data_status` | Data Status (hidden) | system | -- | [System & Containers](Widgets-System#data_status) |
 | `flight_plan` | Flight Plan | navigation | `FPLCOUNT`, `FPLNAME`, `FPLSEQ`, `FPLSTATE`, `FPLACTLEG`, `FPLAPR`, `FPLINTEG` | [Navigation](Widgets-Navigation#flight_plan) |
@@ -89,6 +95,7 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `horizontal_situation_indicator` | Horizontal Situation Indicator (HSI) | navigation | `COURSE`, `CDI`, `GSI`, `HEAD`, `BRG1`, `BRG2`, `BRG1SRC`, `BRG2SRC` | [Flight Instruments](Widgets-Flight-Instruments#horizontal_situation_indicator) |
 | `listbox` | Listbox | list | -- | [Text & Interactive](Widgets-Text-and-Interactive#listbox) |
 | `moving_map` | Moving Map | navigation | `LAT`, `LONG`, `TRACKM`, `TRACK` | [Navigation](Widgets-Navigation#moving_map) |
+| `nav_radio` | NAV Radio | navigation | `NAV1FREQ`, `NAV1STDFREQ`, `NAV1ID`, `NAV1TYPE`, `NAV1STDFREQSET`, `NAVCMD1` | [Text & Interactive](Widgets-Text-and-Interactive#nav_radio) |
 | `nav_status` | Nav Status | navigation | `FPLSTATE`, `FPLPHASE`, `WPFROM`, `WPNAME`, `WPNEXT`, `WPDIS`, `WPETE`, `FPLAPRTYPE`, `FPLDBCYC`, `FPLTURN` | [Navigation](Widgets-Navigation#nav_status) |
 | `numeric_display` | Numeric Display | text | -- | [Engine & Data Gauges](Widgets-Engine-Gauges#numeric_display) |
 | `static_text` | Static Text | text | -- | [Text & Interactive](Widgets-Text-and-Interactive#static_text) |
@@ -109,6 +116,6 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 panels that use them keep working.
 
 Types named `user.` come from your own description files; see
-[Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#described-instruments).
+[Described Instruments](Described-Instruments).
 
 The FIX keys themselves are described on [FIX Database Keys](FIX-Database-Keys).

@@ -35,6 +35,7 @@ from . import geo
 from . import model
 from . import proc_load
 from . import vocab
+from . import xp_import
 
 log = logging.getLogger(__name__)
 
@@ -81,9 +82,12 @@ ENGINE_OUTPUT_KEYS = (
 # from FPLSEQ after a rejected commit, when the slots on the bus hold a
 # route the engine refused. FPLHOLDSLOT/FPLHOLDENT/FPLHOLDCOMMIT
 # (HOLDENT1): the next hold's slot, its AIM 5-3-8 entry, and whether that
-# entry is the one being flown or a prediction.
+# entry is the one being flown or a prediction. XFSTAT/XFMSG (fix-gateway
+# FPLX4): the X-Plane crossfill's state and message, written by the
+# gateway's xplane plugin only where crossfill is configured.
 OPTIONAL_ENGINE_OUTPUT_KEYS = ("FPLSUSPMAP", "FPLLDSEQ",
-                               "FPLHOLDSLOT", "FPLHOLDENT", "FPLHOLDCOMMIT")
+                               "FPLHOLDSLOT", "FPLHOLDENT", "FPLHOLDCOMMIT",
+                               "XFSTAT", "XFMSG")
 
 # TURN3 (fix-gateway flightplan.yaml, AER-5418): FPLfTA, each slot's fly-by
 # turn anticipation in nm, the one slot field the engine writes. Read and
@@ -117,6 +121,11 @@ SEGMENT_FIELDS = (
     ("FIRST", "int", 0), ("LAST", "int", 0),
 )
 KIND_TO_WIRE = {kind: n for n, kind in enumerate(model.SEGMENT_KINDS)}
+# A procedure row's coded ident, transition and runway (FPLX7, fix-gateway
+# ``FPLSkPID``/``TRN``/``RWY``). Apart from SEGMENT_FIELDS because a gateway
+# from before FPLX7 has none of them: the bridge then neither writes nor
+# reads them, and a procedure read back off the bus has none.
+SEGMENT_CODE_FIELDS = (("PID", "str", ""), ("TRN", "str", ""), ("RWY", "str", ""))
 
 # Staging blocks (EFB4b, AER-6706; PROV0, AER-6749): a plan an outside source
 # has put on the bus beside the route block, waiting for the pilot to accept
@@ -163,6 +172,20 @@ class RouteTextBlock:
 
 
 FPLRTE = RouteTextBlock(text="FPLRTE", seq="FPLRTESEQ", done="FPLRTEDONE")
+# X-Plane's plan for the importer (fix-gateway FPLX6, doc/flightplan_keys.md
+# "X-Plane's plan, for the importer"): the xplane plugin writes each en-route
+# entry XF<n>ID/TYPE/VIA/LAT/LON, the header's procedure names, XFCYC,
+# XFCOUNT and XFBASE, then XFSEQ last. The importer answers XFACK = XFSEQ
+# once it has committed the plan, or XFAMSG then XFACK = -XFSEQ. A plan is
+# waiting while XFSEQ > 0 and |XFACK| differs from it. Only the display
+# configured as the importer reads it; a gateway from before FPLX6 has none.
+XF_HEADER = (("DEPRWY", "XFDEPRWY"), ("SID", "XFSID"), ("SIDTRANS", "XFSIDTR"),
+             ("DESRWY", "XFDESRWY"), ("STAR", "XFSTAR"), ("STARTRANS", "XFSTARTR"),
+             ("APP", "XFAPP"), ("APPTRANS", "XFAPPTR"))
+XF_FIELDS = (("ID", "str", ""), ("TYPE", "int", 0), ("VIA", "str", ""),
+             ("LAT", "float", 0.0), ("LON", "float", 0.0))
+XFSEQ = "XFSEQ"
+
 # The keys whose write can start, replace or withdraw a staged plan or route.
 STAGING_WATCH_KEYS = frozenset([k for b in STAGING_BLOCKS for k in (b.seq, b.done)]
                                + [FPLRTE.seq, FPLRTE.done])
@@ -222,10 +245,31 @@ def staging_key_specs(block=FPLIMP):
                 (block.seq, "int", 0), (block.done, "int", 0))
 
 
+def segment_code_key_specs():
+    """``(key, dtype, blank)`` for the segment table's coded procedure
+    fields (FPLX7), apart from :func:`route_key_specs` because a gateway
+    may not have them."""
+    for n in range(1, MAX_SLOTS + 1):
+        for name, dtype, blank in SEGMENT_CODE_FIELDS:
+            yield _seg_key(n, name), dtype, blank
+
+
 def route_text_key_specs():
     """``(key, dtype, blank)`` for the staged route string (RTE2), which a
     gateway from before it does not have."""
     yield from ((FPLRTE.text, "str", ""), (FPLRTE.seq, "int", 0), (FPLRTE.done, "int", 0))
+
+
+def xfpl_key_specs():
+    """``(key, dtype, blank)`` for the XFPL block, XFACK and XFAMSG (FPLX6),
+    which a gateway from before it does not have."""
+    for n in range(1, MAX_SLOTS + 1):
+        for name, dtype, blank in XF_FIELDS:
+            yield f"XF{n}{name}", dtype, blank
+    for _name, key in XF_HEADER:
+        yield key, "str", ""
+    yield from (("XFCYC", "str", ""), ("XFCOUNT", "int", 0), ("XFBASE", "int", 0),
+                (XFSEQ, "int", 0), ("XFACK", "int", 0), ("XFAMSG", "str", ""))
 
 
 def _probe_keys():
@@ -263,6 +307,9 @@ class RouteSegment:
     exit: str
     first: int  # 1-based slot numbers, as on the bus
     last: int
+    pid: str = ""   # FPLX7; "" from a gateway without the fields
+    trn: str = ""
+    rwy: str = ""
 
 
 @dataclass
@@ -283,7 +330,11 @@ class ItemValue:
 
 
 @dataclass
-class StagedPoint:
+class DirectTo:
+    """A fix as the bus carries one by itself: ident, position and type.
+    The staged direct-to point (``DTO*``), and each point of a staging
+    block (:class:`StagedPlan`), which has the same four fields (CONCEPT1,
+    AER-7294)."""
     id: str
     lat: float
     lon: float
@@ -297,15 +348,7 @@ class StagedPlan:
     block: StagingBlock
     seq: int
     name: str
-    points: list[StagedPoint] = field(default_factory=list)
-
-
-@dataclass
-class DirectTo:
-    id: str
-    lat: float
-    lon: float
-    type: str
+    points: list[DirectTo] = field(default_factory=list)
 
 
 class _KeyedWrite:
@@ -346,6 +389,10 @@ class FixBridge:
                              if self.available and self._probe_staging(b))
         # Whether this gateway has the staged route string (RTE2).
         self.route_text = self.available and self._probe_route_text()
+        # Whether this gateway has the coded procedure fields (FPLX7).
+        self.segment_codes = self.available and self._probe_segment_codes()
+        # Whether this gateway has X-Plane's plan for the importer (FPLX6).
+        self.xfpl = self.available and self._probe_xfpl()
         if self.available:
             self._published_count = int(self._get("FPLCOUNT").value)
             self._published_segcnt = int(self._get("FPLSEGCNT").value)
@@ -366,6 +413,24 @@ class FixBridge:
             keys.extend(f"{block.prefix}{n}{name}" for name, _, _ in STAGING_POINT_FIELDS)
         try:
             for key in keys:
+                self._fix.db.get_item(key)
+            return True
+        except KeyError:
+            return False
+
+    def _probe_segment_codes(self) -> bool:
+        try:
+            for n in (1, MAX_SLOTS):
+                for name, _dtype, _blank in SEGMENT_CODE_FIELDS:
+                    self._fix.db.get_item(_seg_key(n, name))
+            return True
+        except KeyError:
+            return False
+
+    def _probe_xfpl(self) -> bool:
+        try:
+            for key in ("XF1ID", f"XF{MAX_SLOTS}LON", XFSEQ, "XFACK", "XFAMSG", "XFBASE",
+                        "XFCOUNT", "XFCYC") + tuple(k for _n, k in XF_HEADER):
                 self._fix.db.get_item(key)
             return True
         except KeyError:
@@ -479,6 +544,9 @@ class FixBridge:
             if k > segcnt:
                 for name, _, blank in SEGMENT_FIELDS:
                     self._set(_seg_key(k, name), blank)
+                if self.segment_codes:
+                    for name, _, blank in SEGMENT_CODE_FIELDS:
+                        self._set(_seg_key(k, name), blank)
                 continue
             seg = plan.segments[k - 1]
             last = first + len(seg.legs) - 1
@@ -486,6 +554,10 @@ class FixBridge:
                       "ENT": seg.entry, "EXT": seg.exit, "FIRST": first, "LAST": last}
             for name, _, _ in SEGMENT_FIELDS:
                 self._set(_seg_key(k, name), values[name])
+            if self.segment_codes:
+                codes = {"PID": seg.pid, "TRN": seg.trn, "RWY": seg.rwy}
+                for name, _, _ in SEGMENT_CODE_FIELDS:
+                    self._set(_seg_key(k, name), codes[name])
             first = last + 1
         self._set("FPLSEGCNT", segcnt)
         self._set("FPLCOUNT", count)
@@ -583,6 +655,8 @@ class FixBridge:
         if self.route_text:
             for key in (FPLRTE.seq, FPLRTE.done):
                 self._watch(key, self._get(key))
+        if self.xfpl:
+            self._watch(XFSEQ, self._get(XFSEQ))
         for n in range(1, MAX_SLOTS + 1):
             key = _slot_key(n, TURN_FIELD)
             try:
@@ -642,11 +716,15 @@ class FixBridge:
         for k in range(1, int(self._get("FPLSEGCNT").value) + 1):
             v = dict(zip(_SEG_NAMES, [item.value for item in self._row(_seg_keys(k))]))
             kind = int(v["KIND"])
+            codes = {}
+            if self.segment_codes:
+                codes = {name.lower(): self._get(_seg_key(k, name)).value or ""
+                         for name, _, _ in SEGMENT_CODE_FIELDS}
             segments.append(RouteSegment(
                 kind=model.SEGMENT_KINDS[kind] if 0 <= kind < len(model.SEGMENT_KINDS)
                 else "waypoint",
                 ident=v["ID"] or "", entry=v["ENT"] or "", exit=v["EXT"] or "",
-                first=int(v["FIRST"]), last=int(v["LAST"])))
+                first=int(v["FIRST"]), last=int(v["LAST"]), **codes))
         return RouteBlock(name=self._get("FPLNAME").value,
                            seq=int(self._get("FPLSEQ").value), waypoints=slots,
                            segments=segments, cycle=self._get("FPLDBCYC").value or "")
@@ -718,8 +796,7 @@ class FixBridge:
         for n in range(1, count + 1):
             ident, lat, lon, typ = (self._get(f"{block.prefix}{n}{name}").value
                                     for name, _, _ in STAGING_POINT_FIELDS)
-            points.append(StagedPoint(id=str(ident or ""), lat=float(lat), lon=float(lon),
-                                      type=FPLTYPE_TO_TYPE.get(int(typ), "unknown")))
+            points.append(_bus_fix(ident, lat, lon, typ))
         return StagedPlan(block=block, seq=seq, name=str(self._get(block.name).value or ""),
                           points=points)
 
@@ -751,15 +828,56 @@ class FixBridge:
         if self.route_text:
             self._set(FPLRTE.done, int(seq))  # writes: FPLRTEDONE
 
+    def read_xfpl(self) -> xp_import.XfplBlock | None:
+        """X-Plane's plan waiting on the XFPL block (FPLX6), or None: none
+        since start, answered already, or a gateway without the block."""
+        if not self.xfpl:
+            return None
+        try:
+            seq = int(self._get(XFSEQ).value)
+            ack = abs(int(self._get("XFACK").value or 0))
+            count = max(0, min(int(self._get("XFCOUNT").value or 0), MAX_SLOTS))
+        except (TypeError, ValueError):
+            return None
+        if seq <= 0 or ack == seq:
+            return None
+        entries = []
+        for n in range(1, count + 1):
+            ident, typ, via, lat, lon = (self._get(f"XF{n}{name}").value
+                                         for name, _, _ in XF_FIELDS)
+            entries.append(xp_import.XfplEntry(
+                id=str(ident or "").strip().upper(), type=int(typ or 0),
+                via=str(via or "").strip().upper(), lat=float(lat), lon=float(lon)))
+        header = tuple((name, str(self._get(key).value or "").strip().upper())
+                       for name, key in XF_HEADER if str(self._get(key).value or "").strip())
+        return xp_import.XfplBlock(seq=seq, base=int(self._get("XFBASE").value or 0),
+                                  cycle=str(self._get("XFCYC").value or ""),
+                                  entries=tuple(entries), header=header)
+
+    def answer_xfpl(self, seq: int, refusal: str = "") -> None:
+        """The importer's answer to X-Plane's plan *seq*: committed (no
+        *refusal*; the plan is published first, through :meth:`publish`), or
+        refused with *refusal* on XFAMSG, written before XFACK."""
+        if not self.xfpl:
+            return
+        self._set("XFAMSG", str(refusal)[:xp_import.MSG_MAX_LEN])
+        self._set("XFACK", -int(seq) if refusal else int(seq))
+
     def read_direct_to(self) -> DirectTo | None:
         """The staged direct-to point (``DTO*``, Appendix A) -- consumed by
         the map layer (FP6) to draw the activation-point-to-DTO line when
         off-route (``FPLSTATE=DIRECT``, ``FPLACTLEG=0``)."""
         if not self.available:
             return None
-        return DirectTo(id=self._get("DTOID").value, lat=self._get("DTOLAT").value,
-                         lon=self._get("DTOLON").value,
-                         type=FPLTYPE_TO_TYPE.get(int(self._get("DTOTYPE").value), "unknown"))
+        return _bus_fix(self._get("DTOID").value, self._get("DTOLAT").value,
+                        self._get("DTOLON").value, self._get("DTOTYPE").value)
+
+
+def _bus_fix(ident, lat, lon, typ) -> DirectTo:
+    """The point a fix's four bus values (ID, LAT, LON, TYPE) describe: the
+    direct-to point's and a staging block's alike."""
+    return DirectTo(id=str(ident or ""), lat=float(lat), lon=float(lon),
+                    type=FPLTYPE_TO_TYPE.get(int(typ), "unknown"))
 
 
 def _slot_to_waypoint(slot: RouteSlot, coded_crs: bool) -> model.Waypoint:
@@ -836,7 +954,8 @@ def _segments_from_table(route: RouteBlock, wps):
         try:
             segments.append(model.Segment(
                 kind=row.kind, legs=wps[row.first - 1:row.last], ident=row.ident,
-                cycle=route.cycle if row.kind != "waypoint" else ""))
+                cycle=route.cycle if row.kind != "waypoint" else "",
+                pid=row.pid, trn=row.trn, rwy=row.rwy))
         except model.FlightPlanError:
             return None
         expected_first = row.last + 1

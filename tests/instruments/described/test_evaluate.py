@@ -160,6 +160,26 @@ def test_band_regions_partial_limits():
                                   (20, 100, "state.valid")]
 
 
+@pytest.mark.parametrize("limit, value, region, token", [
+    ("lowAlarm", -10, (-50, 0, "state.warning"), "state.warning"),
+    ("lowWarn", -10, (-50, 0, "state.caution"), "state.caution"),
+    ("highWarn", 10, (0, 50, "state.caution"), "state.caution"),
+    ("highAlarm", 10, (0, 50, "state.warning"), "state.warning"),
+])
+def test_a_limit_of_zero_is_a_limit_in_bands_and_value_alike(
+        limit, value, region, token):
+    """BRF7 (#788): 0 is a limit, not "no limit", for the regions and the
+    value colour alike -- the rule the legacy gauges now share."""
+    doc = _doc("oil_pressure_dial.yaml")
+    scale = ev._Scale(doc, {"Min": -50, "Max": 50})
+    aux = {k: None for k in ev._AUX}
+    aux.update({"Min": -50, "Max": 50, limit: 0})
+    assert region in scale.regions(aux)
+    assert ev.band_token(_st(value, aux=aux)) == token
+    # On the safe side of the limit the value is not coloured.
+    assert ev.band_token(_st(-value, aux=aux)) == "ink.primary"
+
+
 def test_band_colour_follows_abstract_gauge_order():
     aux = LIMITS
     assert ev.band_token(_st(50)) == "ink.primary"

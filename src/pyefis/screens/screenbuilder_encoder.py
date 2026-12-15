@@ -162,6 +162,8 @@ class EncoderController:
     def changed(self, value=0):
         curr_time = time.time_ns() // 1000000
         if value == 0:
+            if self._holds_focus():
+                return
             if curr_time - self.screen.encoder_timeout >= self.screen.encoder_timestamp:
                 if self._has_selection():
                     self._end_control()
@@ -228,10 +230,10 @@ class EncoderController:
             self._long_press_button(value)
             return
 
-        if value and not (
+        if value and (self._holds_focus() or not (
             (time.time_ns() // 1000000) - self.screen.encoder_timeout
             >= self.screen.encoder_timestamp
-        ):
+        )):
             if self.screen.encoder_control:
                 self._after_handler(self._selected_instrument().enc_clicked())
             elif self.screen.encoder_list_sorted:
@@ -292,7 +294,21 @@ class EncoderController:
 
     def _keep_control(self):
         self.screen.encoder_timestamp = time.time_ns() // 1000000
+        if self._holds_focus():
+            # A radio's standby knob (TESS6) keeps the knob until focus moves
+            # away: a touch elsewhere, another focus, or a screen change.
+            self.screen.encoder_timer.stop()
+            return
         self.screen.encoder_timer.start(self.screen.encoder_timeout + 500)
+
+    def _holds_focus(self):
+        """True when the value in control keeps it with no edit timeout."""
+        if not self.screen.encoder_control or not self._has_selection():
+            return False
+        try:
+            return bool(getattr(self._selected_instrument(), "enc_holds_focus", False))
+        except (IndexError, KeyError, TypeError):
+            return False
 
     def _end_control(self):
         """Leave control (or a knob-walk highlight): stop the timeout, clear

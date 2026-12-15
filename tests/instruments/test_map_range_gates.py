@@ -111,7 +111,7 @@ def _paint(layer, x):
 def _airports(opts, x, strip):
     lay = airports_layer.AirportsLayer()
     lay.configure(_Owner(**opts))
-    lay._db_all = lay._db_paved = _Ready()
+    lay._db_all = _Ready()
     rows = [{"icao": "" if strip == "airports_ident_max_nm" else "KABC",
              "lat": LAT0, "lon": LON0, "longest": 3000.0, "hard": False,
              "rwys": [], "runways": [], "span_nm": 0.0}]

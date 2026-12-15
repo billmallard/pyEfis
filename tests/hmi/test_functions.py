@@ -142,10 +142,10 @@ def _wrap_args_shipped():
             for act in cond.get("actions", []) or []:
                 if "change value wrap" in act:
                     out.append((f.name, act["change value wrap"]))
-    db = yaml.safe_load((cfg / "databindings" / "default.yaml").read_text())
+    db = yaml.safe_load((cfg / "databindings" / "stock.yaml").read_text())
     for b in db["items"]:
         if isinstance(b, dict) and b.get("action") == "change value wrap":
-            out.append(("databindings/default.yaml", b["args"]))
+            out.append(("databindings/stock.yaml", b["args"]))
     return out
 
 

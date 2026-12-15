@@ -36,6 +36,7 @@ from pyefis import hmi
 import time
 from pyefis.instruments import helpers
 from pyefis.instruments import conditions
+from pyefis.instruments.helpers import bugs
 
 class Button(QWidget):
     def __init__(self, parent=None, config_file=None, config=None, font_family="DejaVu Sans Condensed",
@@ -68,7 +69,16 @@ class Button(QWidget):
         # Repalce {id} in the dbkey so we can have different 
         # button names per node without having 
         # to duplicate all buttons.
-        self._dbkey = fix.db.get_item(self.config['dbkey'].replace('{id}', str(self.parent.parent.nodeID)))
+        dbkey = self.config['dbkey'].replace('{id}', str(self.parent.parent.nodeID))
+        # A key the gateway does not define: the button still builds, so the
+        # screen around it survives, but stays disabled, since a press could
+        # reach nothing (IFLAG5).
+        try:
+            self._dbkey = fix.db.get_item(dbkey)
+            self._missing = False
+        except KeyError:
+            self._dbkey = bugs.item_or_failed(dbkey, dtype="bool")
+            self._missing = True
         time.sleep(0.01)
         #self._button.setChecked(self._dbkey.value)
 
@@ -102,7 +112,7 @@ class Button(QWidget):
             self._button.setAutoRepeatDelay(self.config.get('repeat_delay', 300))
         else:
             raise SyntaxError(f"Unknown button type '{btype}'")
-        self._button.setEnabled(True)
+        self._button.setEnabled(not self._missing)
         #self._dbkey = fix.db.get_item(self.config['dbkey'])
         #self._dbkey.valueChanged[bool].connect(self.dbkeyChanged)
 
@@ -128,7 +138,7 @@ class Button(QWidget):
         # init self._db and connect to signals; the state dict is the shared
         # conditions grammar's (instruments/conditions.py)
         for key in self.condition_keys:
-            self._db[key] = fix.db.get_item(key)
+            self._db[key] = bugs.item_or_failed(key)
             # Setup connections first
             conditions.connect_item(self._db[key], lambda key, signal: self.dataChanged(key=key, signal=signal))
             self._db_data.update(conditions.item_fields(self._db[key]))
@@ -162,7 +172,7 @@ class Button(QWidget):
         # Button can be toggled by _dbkey or by clicking the button
         # Make sure they stay in sync
         logger.debug(f"{self._button.text()}:buttonToggled:self._button.isChecked({self._button.isChecked()})")
-        if not self.isVisible(): return
+        if not self.isVisible() or self._missing: return
 
         # Toggle button toggled
         if self._toggle and self._button.isChecked() != self._dbkey.value:
@@ -293,7 +303,7 @@ class Button(QWidget):
             if args.lower() == 'disable':
               self._button.setEnabled(False)
             elif args.lower() == 'enable':
-              self._button.setEnabled(True)
+              self._button.setEnabled(not self._missing)
             elif args.lower() == 'checked' and not self._button.isChecked():
                 self._button.blockSignals(True)
                 self._button.setChecked(True)

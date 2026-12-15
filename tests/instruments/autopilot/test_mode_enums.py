@@ -14,6 +14,13 @@ So each declared mode, reported active, must light a key, or be in the
 head's ``NO_KEY_LATERAL`` / ``NO_KEY_VERTICAL`` (``ROL``, ``PIT``); each
 declared request must be a key or in ``NO_KEY_REQUESTS`` (``DISC``).
 
+Which state lights which key is declared there too (BRF45, AER-7831): the
+lamp tables and ``lamp_state``, beside the names. The file imports nothing,
+so it is run here as it stands, and ``lamp_state`` must give the head's
+``reported_state`` answer for every key on every state built from the
+declared names. A lamp rule changed on either side goes red in both repos'
+CI until the other agrees.
+
 Both sides are read as source with ``ast``, and the head's own
 ``reported_state`` is compiled from it and run, so fix-gateway's CI runs
 this file from a sparse pyEfis checkout with no Qt, as it runs
@@ -113,6 +120,64 @@ def control_head():
     return head(_HEAD.read_text())
 
 
+def lamps(source):
+    """fix-gateway's lamp table and ``lamp_state``, run from source. It
+    must import nothing: there is no fixgw here."""
+    tree = ast.parse(source)
+    assert not [n for n in ast.walk(tree)
+                if isinstance(n, (ast.Import, ast.ImportFrom))], (
+        "autopilot_names.py imports something; it must run without fixgw")
+    ns = {}
+    exec(compile(tree, "<autopilot_names>", "exec"), ns)
+    assert "lamp_state" in ns, "autopilot_names.py declares no lamp_state"
+    return SimpleNamespace(**ns)
+
+
+@pytest.fixture(scope="module")
+def gateway(declared):
+    return lamps(_names_path()[0].read_text())
+
+
+def states(names):
+    """Reported states from the declared names: each axis alone (active,
+    armed, both, and the ALT capture), the two axes together, and the
+    engage flags. Every name is tried on both axes, with "" and a name no
+    one declares."""
+    names = ("", "XYZ") + tuple(sorted(names))
+    arms = [()] + [(n,) for n in names[1:]] + [tuple(names[1:])]
+    quiet = dict(APENG=False, FDENG=False, YDENG=False, APALTCAP=False,
+                 APLAT="", APLATARM=(), APVERT="", APVERTARM=())
+    out = []
+    for active in names:
+        for armed in arms:
+            out.append(dict(quiet, APLAT=active, APLATARM=armed))
+            for cap in (False, True):
+                out.append(dict(quiet, APVERT=active, APVERTARM=armed,
+                                APALTCAP=cap))
+        for vert in names:
+            out.append(dict(quiet, APLAT=active, APVERT=vert))
+    for ap in (False, True):
+        for fd in (False, True):
+            for yd in (False, True):
+                out.append(dict(quiet, APENG=ap, FDENG=fd, YDENG=yd))
+    return out
+
+
+def disagreements(h, gw, names):
+    """(key, state, head's answer, gateway's) wherever the two differ."""
+    out = []
+    for st in states(names):
+        snap = SimpleNamespace(
+            ap=st["APENG"], fd=st["FDENG"], yd=st["YDENG"], lat=st["APLAT"],
+            latarm=st["APLATARM"], vert=st["APVERT"], vertarm=st["APVERTARM"],
+            altcap=st["APALTCAP"], caps=())
+        for key in h.ALL_BUTTONS:
+            mine, theirs = h.reported_state(key, snap), gw.lamp_state(key, st)
+            if mine != theirs:
+                out.append((key, st, mine, theirs))
+    return out
+
+
 @pytest.mark.parametrize("axis,names,no_key,known", [
     ("lat", "LATERAL_MODES", "NO_KEY_LATERAL", {"HDG", "GPS", "ROL"}),
     ("vert", "VERTICAL_MODES", "NO_KEY_VERTICAL", {"ALT", "GS", "PIT"})])
@@ -142,6 +207,44 @@ def test_every_declared_request_is_a_key_or_declared_keyless(declared, control_h
     assert keys & no_key == set()
     assert (keys | no_key) - requests == set(), (
         "the head sends a request fix-gateway does not declare")
+
+
+def test_every_key_lights_by_the_declared_table(declared, control_head, gateway):
+    names = set(declared["LATERAL_MODES"]) | set(declared["VERTICAL_MODES"])
+    assert (control_head.OFF, control_head.ARMED, control_head.ACTIVE) == (
+        gateway.OFF, gateway.ARMED, gateway.ACTIVE)
+    lit_there = (set(gateway.LATERAL_LAMPS) | set(gateway.VERTICAL_LAMPS)
+                 | set(gateway.ENGAGED_BY))
+    assert lit_there <= set(control_head.ALL_BUTTONS), (
+        "fix-gateway's lamp table lights a key the head does not have")
+    wrong = disagreements(control_head, gateway, names)
+    assert wrong == [], (
+        f"{len(wrong)} states where the head's reported_state and fix-gateway's "
+        "lamp_state (autopilot_names.py) light a key differently; first: "
+        f"{wrong[0][0]} on {wrong[0][1]}: head {wrong[0][2]}, table {wrong[0][3]}")
+
+
+def test_the_lamp_check_catches_a_changed_rule(declared, control_head, gateway):
+    """The table check fails for the change it exists to catch, from either
+    side: a mode dropped from the gateway's NAV row, an arm rule changed
+    there, and a head that lost the ALT capture."""
+    gw_src = _names_path()[0].read_text()
+    gw = gateway
+    names = set(declared["LATERAL_MODES"]) | set(declared["VERTICAL_MODES"])
+    assert disagreements(control_head, gw, names) == []
+    seeded = gw_src.replace('"NAV": ("GPS", "VOR", "LOC", "BC")',
+                            '"NAV": ("GPS", "VOR", "LOC")')
+    assert seeded != gw_src
+    assert {k for k, *_ in disagreements(control_head, lamps(seeded), names)} == {"NAV"}
+    seeded = gw_src.replace('NEVER_ARMED = ("LVL",)', 'NEVER_ARMED = ()')
+    assert seeded != gw_src
+    assert {k for k, *_ in disagreements(control_head, lamps(seeded), names)} == {"LVL"}
+    head_src = _HEAD.read_text().replace(
+        "if st == OFF and s.altcap:", "if False:")
+    assert head_src != _HEAD.read_text()
+    assert {k for k, *_ in disagreements(head(head_src), gw, names)} == {"ALT"}
+    with pytest.raises(AssertionError, match="imports"):
+        lamps("import os\n" + gw_src)
 
 
 def test_the_readers_catch_a_new_name(control_head):

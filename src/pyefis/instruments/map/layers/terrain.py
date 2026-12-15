@@ -11,8 +11,6 @@
 #  when map + SVS run on one screen.
 
 import math
-import threading
-import time
 
 import numpy as np
 from PyQt6.QtCore import QPointF, Qt
@@ -22,8 +20,8 @@ from PyQt6.QtGui import (QBrush, QColor, QImage, QPainter, QPainterPath,
 from pyefis.instruments.ai import terrain_shading
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
 from pyefis.instruments.map import raster
-from pyefis.instruments.map.layers import (STANDARD_PALETTE, MapLayer,
-                                           RenderHistory, map_style, palette,
+from pyefis.instruments.map.layers import (STANDARD_PALETTE,
+                                           JobWorkerLayer, RenderHistory, map_style, palette,
                                            paint_window_images, range_bucket,
                                            register_layer)
 
@@ -78,7 +76,7 @@ def _decimate_to_pixel_grid(xs, ys, ring_ends):
 
 
 @register_layer
-class TerrainLayer(MapLayer):
+class TerrainLayer(JobWorkerLayer):
     id = "terrain"
     label = "Terrain"
     z = 0
@@ -137,9 +135,6 @@ class TerrainLayer(MapLayer):
         self._mode = "relief"
         self._img = None            # (QImage, key, meta)
         self._history = RenderHistory()   # MP13: recent images, pinch-out
-        self._job = None            # latest requested key
-        self._worker = None
-        self._lock = threading.Lock()
         self._alt_ft = 0.0
         self._water = None          # WaterDB (set in configure)
         # G12 (#135): map_style nav_only renders WATER ONLY -- no relief,
@@ -155,26 +150,30 @@ class TerrainLayer(MapLayer):
     def configure(self, owner):
         tile_path = str(getattr(owner, "tile_path", "") or "")
         self._mode = str(getattr(owner, "terrain_mode", "relief"))
-        self._flat = map_style(owner) == "nav_only"
-        self._water_rgba = palette(owner)["water"]
+        self.restyle(owner)
         # Same airport source and filter as the SVS (make_airport_db:
-        # nasr_db_path, paved_only by default). Caution mode only.
+        # nasr_db_path + airport_provider_dir, paved_only by default), and
+        # the same connections (NASRAirportDB shares one per pack). Caution
+        # mode only.
         self._apt_db = None
         self._apt_gate = None
         self._apt_cell = None
         nasr_path = str(getattr(owner, "nasr_db_path", "") or "")
-        if self._mode == "caution" and nasr_path:
+        provider_dir = str(getattr(owner, "airport_provider_dir", "") or "")
+        if self._mode == "caution" and (nasr_path or provider_dir):
             try:
-                from pyefis.instruments.ai.airport_db import NASRAirportDB
-                self._apt_db = NASRAirportDB(nasr_path, paved_only=True)
+                from pyefis.instruments.ai.airport_db import \
+                    open_airport_packs
+                self._apt_db = open_airport_packs(nasr_path, provider_dir,
+                                                  paved_only=True)
             except Exception:
                 import logging
                 logging.getLogger(__name__).exception(
                     "map airport db unavailable")
         if tile_path:
-            from pathlib import Path
-            from pyefis.instruments.ai.svs import TileCache
-            self._cache = TileCache(Path(tile_path))
+            # One cache per tile tree, shared with the SVS (BRF10).
+            from pyefis.instruments.ai.svs import shared_tile_cache
+            self._cache = shared_tile_cache(tile_path)
         # Water pack (#91): lakes + crisp coastline rasterized into the
         # window image on the worker thread. Own WaterDB instance (own
         # sqlite connection) -- never shared with the SVS's.
@@ -191,6 +190,12 @@ class TerrainLayer(MapLayer):
                 logging.getLogger(__name__).exception(
                     "map water db unavailable")
         self._owner = owner
+
+    def restyle(self, owner):
+        """Relief, or nav_only's flat water fill. The window key carries
+        the mode, so the next paint asks for an image in the new style."""
+        self._flat = map_style(owner) == "nav_only"
+        self._water_rgba = palette(owner)["water"]
 
     # --- window key: snapped centre + range bucket ------------------------
     def _key(self, x):
@@ -280,75 +285,18 @@ class TerrainLayer(MapLayer):
         # the relief blit stays nearest-neighbour (G12).
         paint_window_images(p, x, img, self._history, key, smooth=self._flat)
 
-    # --- async build --------------------------------------------------------
+    # --- async build (JobWorkerLayer: newest wins, AER-588) ---------------
     def _request(self, key, x):
-        job = (key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h, x.range_px)
-        with self._lock:
-            # Same window already queued/in flight: do NOT refresh the
-            # job. The tuple carries the raw (unsnapped) pose, so each
-            # repaint used to post a same-key-different-pose job; the
-            # worker's latest-wins check then threw away every finished
-            # image while the aircraft moved -- an endless render loop
-            # that never updated the display (#89).
-            if self._job is not None and self._job[0] == key:
-                return
-            self._job = job
-            perf = getattr(self._owner, "perf", None)
-            if perf is not None:
-                perf.layer(self.id).jobs_requested += 1
-            if self._worker is None:
-                self._worker = threading.Thread(
-                    target=self._worker_loop, name="map-terrain",
-                    daemon=True)
-                self._worker.start()
+        self._post((key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
+                    x.range_px))
 
-    def _worker_loop(self):
-        last = None
-        while True:
-            with self._lock:
-                job = self._job
-            if job is None or job == last:
-                time.sleep(0.05)
-                continue
-            self._process_job(job)
-            last = job
-            try:
-                self._owner.update()
-            except RuntimeError:
-                return                        # widget destroyed
+    def _work(self, job):
+        return self._render(job)
 
-    def _process_job(self, job):
-        """Render *job* and publish it unconditionally -- MP6
-        instrumentation around the newest-wins publish rule (AER-588):
-        paint() already blits a stale image by its own meta and
-        re-requests on key mismatch, so a finished render is always
-        used even if a newer job replaced ``_job`` while it ran. That
-        race is still counted as ``jobs_superseded`` (published, but
-        already stale by the time it landed)."""
-        perf = getattr(self._owner, "perf", None)
-        ls = perf.layer(self.id) if perf is not None else None
-        if ls is not None:
-            ls.jobs_started += 1
-        t0 = time.perf_counter()
-        try:
-            img, meta = self._render(job)
-            ms = (time.perf_counter() - t0) * 1000.0
-            with self._lock:
-                superseded = self._job != job
-                self._img = (img, job[0], meta)
-            self._history.add(self._img)
-            if ls is not None:
-                ls.record_render_ms(ms)
-                ls.jobs_published += 1
-                if superseded:
-                    ls.jobs_superseded += 1
-        except Exception:
-            import logging
-            logging.getLogger(__name__).exception(
-                "map terrain render failed")
-            with self._lock:
-                if self._job == job:
-                    self._job = None   # let the next paint re-request
+    def _store(self, job, result):
+        img, meta = result
+        self._img = (img, job[0], meta)
+        self._history.add(self._img)
 
     def _window(self, job):
         """Window image geometry for *job*: ``(n, mpp, lat_cos, lats,

@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import *
 
 import pyavtools.fix as fix
 from pyefis.instruments import helpers
+from pyefis.instruments.helpers import bugs
 
 
 class StaticText(QWidget):
@@ -313,7 +314,7 @@ class ValueDisplay(QWidget):
         return self._dbkey
 
     def setDbkey(self, key):
-        self.item = fix.db.get_item(key)
+        self.item = bugs.item_or_failed(key)
         self.item.reportReceived.connect(self.setupGauge)
         self.item.annunciateChanged.connect(self.annunciateFlag)
         self.item.oldChanged.connect(self.oldFlag)

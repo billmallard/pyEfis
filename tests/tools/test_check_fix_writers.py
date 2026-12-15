@@ -14,6 +14,7 @@ import subprocess
 import textwrap
 
 import pytest
+import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("check_fix_writers", ROOT / "tools" / "check_fix_writers.py")
@@ -103,8 +104,9 @@ def test_a_declared_writer_that_stopped_writing_is_a_notice(pinned, tmp_path):
 def test_a_new_class_waypoint_fails(pinned, tmp_path):
     fixgw, _, _, catalog = pinned
     allowed = (ROOT / cfw.CONCEPTS).read_text()
-    listed = {"src/pyefis/flightplan/" + f: (ROOT / "src/pyefis/flightplan" / f).read_text()
-              for f in ("model.py", "waypoints.py", "fixbridge.py", "procedures.py")}
+    # Every file the list names, so the only failure is the new class.
+    listed = {f: (ROOT / f).read_text()
+              for files in yaml.safe_load(allowed).values() for f in files or []}
     root = tree(tmp_path, dict(listed, **{
         cfw.CONCEPTS: allowed,
         "src/pyefis/instruments/map/route.py": """
@@ -117,6 +119,22 @@ def test_a_new_class_waypoint_fails(pinned, tmp_path):
         "class Waypoint: defined in src/pyefis/instruments/map/route.py, and concept_names.yaml "
         "allows it only in src/pyefis/flightplan/model.py, src/pyefis/flightplan/waypoints.py.  "
         "Use the existing Waypoint, or name the new shape for what it is; adding the file to "
+        "tests/arch/concept_names.yaml is an architecture change (ORG-018) for review"]
+
+
+def test_a_class_named_for_a_concept_by_its_suffix_fails(pinned, tmp_path):
+    """CONCEPT1 (AER-7294): `StagedPoint` passed the exact-name check.  At the
+    pin, a name that ends with a guarded one falls under it unless listed."""
+    fixgw, _, _, catalog = pinned
+    root = tree(tmp_path, {cfw.CONCEPTS: "Point: []\nAirwayLeg: [src/pyefis/flightplan/airways.py]\n"
+                                         "Leg: []\n",
+                           "src/pyefis/flightplan/airways.py": "class AirwayLeg:\n    pass\n",
+                           "src/pyefis/flightplan/fixbridge.py": "class StagedPoint:\n    pass\n"})
+    fails, _, _ = cfw.run_checks(root, fixgw, catalog)
+    assert fails == [
+        "class StagedPoint: defined in src/pyefis/flightplan/fixbridge.py; the name ends with "
+        "Point, a route concept, and concept_names.yaml does not list StagedPoint.  Use the "
+        "existing Point, or name the new shape for what it is; listing StagedPoint in "
         "tests/arch/concept_names.yaml is an architecture change (ORG-018) for review"]
 
 

@@ -244,6 +244,33 @@ PAIRS = {
         ("text_color", "bg_color", TEXT_FLOOR),
         ("line_color", "bg_color", GRAPHIC_FLOOR),
     ],
+    # com_radio (TESS6c): frequencies, labels, names and an unlit lamp's
+    # label on the ground; the standby frequency on its box's opaque black
+    # fill (draw_readout_panel, fill_alpha 1.0); a lit lamp's label is the
+    # ground colour on the lamp; the flip-flop arrows on the key face.
+    "com_radio": [
+        ("active_color", "bg_color", TEXT_FLOOR),
+        ("standby_color", "#000000", TEXT_FLOOR),
+        ("caution_color", "bg_color", TEXT_FLOOR),
+        ("warning_color", "bg_color", TEXT_FLOOR),
+        ("label_color", "bg_color", TEXT_FLOOR),
+        ("lamp_color", "bg_color", TEXT_FLOOR),
+        ("bg_color", "lamp_color", TEXT_FLOOR),
+        ("line_color", "bg_color", GRAPHIC_FLOOR),
+        ("line_color", "key_color", GRAPHIC_FLOOR),
+    ],
+    # nav_radio (NAVR3): as com_radio, with the VOR/LOC tag (an outlined
+    # tile, its text in the tag colour on the ground) in place of the lamps.
+    "nav_radio": [
+        ("active_color", "bg_color", TEXT_FLOOR),
+        ("standby_color", "#000000", TEXT_FLOOR),
+        ("caution_color", "bg_color", TEXT_FLOOR),
+        ("warning_color", "bg_color", TEXT_FLOOR),
+        ("label_color", "bg_color", TEXT_FLOOR),
+        ("tag_color", "bg_color", TEXT_FLOOR),
+        ("line_color", "bg_color", GRAPHIC_FLOOR),
+        ("line_color", "key_color", GRAPHIC_FLOOR),
+    ],
     "flight_plan": [
         ("active_color", "#000000", TEXT_FLOOR),
         ("future_color", "#000000", TEXT_FLOOR),

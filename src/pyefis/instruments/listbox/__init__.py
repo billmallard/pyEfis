@@ -14,7 +14,7 @@ import yaml
 import os
 import operator
 from pyefis.instruments import misc
-from pyefis.instruments.helpers import font_scale
+from pyefis.instruments.helpers import bugs, font_scale
 import geopy.distance
 
 class ListBox(QGraphicsView):
@@ -55,8 +55,8 @@ class ListBox(QGraphicsView):
 
         self.nearest = False
 
-        self.lng_item = fix.db.get_item("LONG")
-        self.lat_item = fix.db.get_item("LAT")
+        self.lng_item = bugs.item_or_failed("LONG")
+        self.lat_item = bugs.item_or_failed("LAT")
 
         self.lng = self.lng_item.value
         self.lat = self.lat_item.value
@@ -352,7 +352,7 @@ class ListBox(QGraphicsView):
 #    Identifier: K6CM        <- are used here
 #    Frequency: 122.900 Mhz
 #    set:  <- One or more FIXDB items to set to a value when this record is selected
-#      COMACTFREQSET{radio_id}: 122.900
+#      COMACTFREQSET{radio_id}: 122900  <- int kHz, the unit the key takes
 # 
 #    One could set a waypoint name, LONG, LAT, ALT etc, whatever you want to do
 

@@ -124,6 +124,20 @@ enabled:
 #units:
 #  Pressure: hPa
 
+# The aircraft's minimum runway length in feet. The Direct-To nearest list
+# dims an airport whose longest runway is shorter; it stays listed and
+# selectable. Unset dims nothing. The configurator sets it from the aircraft
+# profile's performance section.
+#nearest:
+#  min_runway_ft: 2500
+
+# The aircraft's category: fixed_wing or rotorcraft. A fixed_wing aircraft's
+# Direct-To nearest list leaves heliports off (by the airports pack's facility
+# type; a pack built before that column lists them all). Unset lists
+# everything. The configurator sets it from the aircraft profile.
+#aircraft:
+#  category: fixed_wing
+
 # Here you can define what include files are used to render some
 # portion of the screen so you can customize as needed easily
 includes:
@@ -131,7 +145,10 @@ includes:
   MAIN_CONFIG: main/default.yaml
   # The keybinding section of the configuration
   KEYBINDING_CONFIG: keybindings/default.yaml
-  # The databinding section of the configuration
+  # The stock data bindings, replaced at every upgrade (do not edit)
+  DATABINDING_STOCK: databindings/stock.yaml
+  # The databinding section of the configuration: your bindings, loaded
+  # after the stock ones
   DATABINDING_CONFIG: databindings/default.yaml
   # The outputs section of the configuration:
   OUTPUTS_CONFIG: outputs/default.yaml
@@ -642,6 +659,8 @@ gauges:
       8khz:
         encoder_multiplier: 0.008333333333
         encoder_num_8khz_channels: true
+        # The standby knob tunes live in ICAO 8.33 kHz channel names (TESS6).
+        encoder_radio_spacing: "8.33"
       ghost:
         font_ghost_mask: "~~~.~~~"
       dseg:
@@ -653,3 +672,18 @@ gauges:
     styles:
       ghost:
         font_ghost_mask: "~~~~~~~~~~~~" 
+
+  TEXT7:
+    #ADF1 Freq (includes/radio/adf1.yaml). Its own entry, not TEXT1: the
+    #8khz style is VHF COM channel spacing and must not reach a kHz ADF
+    #entry in 0.5 kHz steps (billmallard/pyEfis#766). radio_confirm is the
+    #pilot's choice for every radio, so it applies here as on the COM. The
+    #looks follow the COM displays.
+    styles:
+      radio_confirm:
+        encoder_num_require_confirm: true
+      ghost:
+        font_ghost_mask: "~~~~.~"
+      dseg:
+        encoder_num_mask_blank_character: "!"
+        font_family: "DSEG14 Classic"

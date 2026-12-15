@@ -1256,12 +1256,15 @@ def test_user_waypoint_create_edit_delete_and_active_plan_refusal(fix, qtbot, tm
     qtbot.addWidget(w)
     _install_index(w, _build_fixture_index(tmp_path))
 
-    # create: ident, comment, lat, lon
+    # create: ident, comment, no reference VOR, lat, lon
     w._open_user_wpt_creator()
     w._modal["value"] = "TESTW"
     w._modal_enter()
     w._modal["value"] = "A COMMENT"
     w._modal_enter()
+    assert w._modal["title"] == "REF VOR (BLANK=LAT/LON)"
+    w._modal_enter()
+    assert w._modal["title"] == "LAT"
     w._modal["value"] = "34.5000N"
     w._modal_enter()
     w._modal["value"] = "120.5000W"
@@ -1301,6 +1304,141 @@ def test_user_waypoint_create_edit_delete_and_active_plan_refusal(fix, qtbot, tm
     w._plan = fp_model.FlightPlan()
     w._user_wpt_delete_request(edited)
     assert w._ensure_waypoint_index().user.lookup("TESTW") == []
+
+
+# User waypoint by radial/distance or radial/radial (BRF21, AER-7926). Real
+# rows (NASR effective 2026/10/29): VTU VOR/DME 15E, RZS VORTAC 14E. FIM
+# carries no declination, as in a pack built before the column.
+RADIAL_NAVAIDS = [
+    ("VTU", "VOR/DME", "Ventura", "108.2", 0, 34.11506461, -119.04949866, 15.0),
+    ("RZS", "VORTAC", "San Marcus", "114.9", 0, 34.50953197, -119.77098813, 14.0),
+    ("FIM", "VORTAC", "Fillmore", "112.5", 0, 34.35669361, -118.88129111, None),
+]
+
+
+def _radial_widget(fix, qtbot, tmp_path):
+    _define_all_fp1_keys(fix)
+    fix.db.set_value("LAT", 34.0)
+    fix.db.set_value("LONG", -120.0)
+    path = tmp_path / "navaids.sqlite"
+    con = sqlite3.connect(str(path))
+    con.executescript(
+        "CREATE TABLE navaids (id TEXT, type TEXT, name TEXT, freq TEXT, "
+        "  elev_ft REAL, lat REAL, lon REAL, declination REAL);"
+        "CREATE TABLE fixes (id TEXT, use_code TEXT, lat REAL, lon REAL);")
+    con.executemany("INSERT INTO navaids VALUES (?,?,?,?,?,?,?,?)", RADIAL_NAVAIDS)
+    con.commit()
+    con.close()
+    idx = fp_waypoints.WaypointIndex(navaids_db_path=path,
+                                      user_file=tmp_path / "user.json")
+    idx.wait_ready(5.0)
+    w = flight_plan.FlightPlan(None)
+    qtbot.addWidget(w)
+    _install_index(w, idx)
+    return w
+
+
+def _enter(w, title, value):
+    assert w._modal is not None and w._modal["title"] == title
+    w._modal["value"] = value
+    w._modal_enter()
+
+
+def test_user_waypoint_by_radial_and_distance(fix, qtbot, tmp_path):
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w._open_user_wpt_creator()
+    _enter(w, "IDENT (BLANK=AUTO)", "VTU25")
+    _enter(w, "COMMENT", "")
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "VTU")
+    _enter(w, "RADIAL", "090")
+    _enter(w, "DIST NM (BLANK=CROSS RADIAL)", "25")
+    assert w._modal is None
+    assert w._message == "CREATED VTU25"
+    wp, = w._ensure_waypoint_index().user.lookup("VTU25")
+    # VTU is aligned to 15E: the 090 radial is true 105.
+    want = fp_geo.destination_point(34.11506461, -119.04949866, 105.0, 25.0)
+    assert (wp.lat, wp.lon) == pytest.approx(want, abs=1e-9)
+    assert fp_geo.distance_nm(34.11506461, -119.04949866, wp.lat, wp.lon) == pytest.approx(25.0)
+    assert wp.comment == "VTU090/25"
+
+
+def test_user_waypoint_by_two_radials(fix, qtbot, tmp_path):
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w._open_user_wpt_creator()
+    _enter(w, "IDENT (BLANK=AUTO)", "XING")
+    _enter(w, "COMMENT", "MY CROSSING")
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "VTU")
+    _enter(w, "RADIAL", "270")
+    _enter(w, "DIST NM (BLANK=CROSS RADIAL)", "")
+    _enter(w, "2ND VOR", "RZS")
+    _enter(w, "2ND RADIAL", "180")
+    assert w._message == "CREATED XING"
+    wp, = w._ensure_waypoint_index().user.lookup("XING")
+    # On VTU's 270 radial (true 285) and on RZS's 180 radial (true 194).
+    assert fp_geo.initial_bearing(34.11506461, -119.04949866, wp.lat, wp.lon) \
+        == pytest.approx(285.0, abs=1e-6)
+    assert fp_geo.initial_bearing(34.50953197, -119.77098813, wp.lat, wp.lon) \
+        == pytest.approx(194.0, abs=1e-6)
+    assert wp.comment == "MY CROSSING"
+
+
+def test_radial_refusals_reopen_their_field(fix, qtbot, tmp_path):
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w._open_user_wpt_creator()
+    _enter(w, "IDENT (BLANK=AUTO)", "")
+    _enter(w, "COMMENT", "")
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "FIM")
+    assert w._modal["message"] == "NO DECLINATION FOR FIM: OLD PACK"
+    assert w._modal["value"] == "FIM"
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "VTU")
+    _enter(w, "RADIAL", "400")
+    assert w._modal["message"] == "RADIAL 0-360"
+    _enter(w, "RADIAL", "360")
+    _enter(w, "DIST NM (BLANK=CROSS RADIAL)", "")
+    _enter(w, "2ND VOR", "RZS")
+    # VTU's 360 radial (true 015) runs north-north-east, east of RZS, and
+    # RZS's 270 radial runs west, away from it: the lines meet only behind
+    # RZS. Its 090 radial does reach VTU's.
+    _enter(w, "2ND RADIAL", "270")
+    assert w._modal["message"] == "RADIALS DO NOT CROSS"
+    assert w._ensure_waypoint_index().user.list() == []
+    _enter(w, "2ND RADIAL", "090")
+    assert w._message == "CREATED USR001"
+    assert w._ensure_waypoint_index().user.lookup("USR001")[0].comment == "VTU360/RZS090"
+
+
+def _keypad_top(w):
+    """The top of the modal's first keypad row: the lowest-y tap target
+    below the cancel X."""
+    w.grab()
+    box_y = w.height() * 0.1
+    return min(y for x, y, tw, th, _ in w._tap_targets if y > box_y + w.height() * 0.8 * 0.1)
+
+
+def test_radial_refusal_is_drawn_clear_of_the_keypad(fix, qtbot, tmp_path):
+    """The shared modal kept a line for a refusal only on the route modal;
+    elsewhere the keypad covered it. A radial field keeps the line from the
+    start (box 22-28%), so the keypad does not move when a refusal appears."""
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w.resize(800, 480)
+    w._open_user_wpt_creator()
+    _enter(w, "IDENT (BLANK=AUTO)", "")
+    _enter(w, "COMMENT", "")
+    box_y, box_h = w.height() * 0.1, w.height() * 0.8
+    before = _keypad_top(w)
+    _enter(w, "REF VOR (BLANK=LAT/LON)", "FIM")
+    assert w._modal["message"]
+    after = _keypad_top(w)
+    assert after == pytest.approx(before)
+    assert after >= box_y + box_h * 0.28 - 1e-6
+
+
+def test_map_tap_prefill_skips_the_reference_vor(fix, qtbot, tmp_path):
+    w = _radial_widget(fix, qtbot, tmp_path)
+    w._act_create_waypoint((34.5, -120.0))
+    _enter(w, "IDENT (BLANK=AUTO)", "TAP")
+    _enter(w, "COMMENT", "")
+    assert w._modal["title"] == "LAT"
 
 
 # ---------------------------------------------------------------------------
@@ -1364,3 +1502,99 @@ def test_keyboard_disabled_consumes_nothing(fix, qtbot):
 
     assert evt.isAccepted() is False
     assert w._entry_field == ""
+
+
+# ---------------------------------------------------------------------------
+# The X-Plane crossfill line (fix-gateway FPLX4, AER-7315)
+# ---------------------------------------------------------------------------
+def _crossfill_widget(fix, qtbot, xfstat=1, xfmsg="", define=True, size=(480, 320)):
+    _define_all_fp1_keys(fix)
+    if define:
+        _define(fix, "XFSTAT", "int", xfstat)
+        _define(fix, "XFMSG", "str", xfmsg)
+    w = flight_plan.FlightPlan(None)
+    qtbot.addWidget(w)
+    w.resize(*size)
+    w._plan = _plan(3)
+    w._commit()
+    w._sync_engine_from_bridge()
+    return w
+
+
+def test_crossfill_message_shows_in_cyan_when_in_step(fix, qtbot):
+    w = _crossfill_widget(fix, qtbot, xfstat=1, xfmsg="XP SENT 15")
+    assert w._crossfill_text() == ("XP SENT 15", flight_plan._XF_INFO_COLOR)
+    w.grab()
+    assert w._crossfill_drawn == "XP SENT 15"
+
+
+@pytest.mark.parametrize("xfstat,xfmsg", [(3, "XP NO APPROACH"), (4, "XP NO FIX BLOSS"),
+                                          (0, "XP NO LINK")])
+def test_crossfill_caution_states_are_amber(fix, qtbot, xfstat, xfmsg):
+    w = _crossfill_widget(fix, qtbot, xfstat=xfstat, xfmsg=xfmsg)
+    assert w._crossfill_text() == (xfmsg, flight_plan._EXPIRED_COLOR)
+
+
+def test_crossfill_old_state_is_amber_whatever_its_value(fix, qtbot):
+    # The link lost: XFSTAT old (the gateway flags it), the message says why.
+    w = _crossfill_widget(fix, qtbot, xfstat=1, xfmsg="XP NO LINK")
+    fix.db.get_item("XFSTAT").old = True
+    w._sync_engine_from_bridge()
+    assert w._crossfill_text() == ("XP NO LINK", flight_plan._EXPIRED_COLOR)
+
+
+def test_no_message_no_line(fix, qtbot):
+    # In step, crossfill off (XFSTAT never written: 0 and old), or nothing to say.
+    w = _crossfill_widget(fix, qtbot, xfstat=0, xfmsg="")
+    fix.db.get_item("XFSTAT").old = True
+    w._sync_engine_from_bridge()
+    assert w._crossfill_text() is None
+    w.grab()
+    assert w._crossfill_drawn is None
+
+
+def test_older_gateway_without_the_keys_draws_no_line(fix, qtbot):
+    w = _crossfill_widget(fix, qtbot, define=False)
+    assert w._bridge.available is True
+    assert w._crossfill_text() is None
+    w.grab()
+    assert w._crossfill_drawn is None
+
+
+def test_a_new_crossfill_message_alone_repaints(fix, qtbot):
+    w = _crossfill_widget(fix, qtbot, xfstat=1, xfmsg="")
+    fix.db.set_value("XFMSG", "XP NO FIX BLOSS")   # no explicit sync: the listener
+    fix.db.set_value("XFSTAT", 4)
+    assert w._crossfill_text() == ("XP NO FIX BLOSS", flight_plan._EXPIRED_COLOR)
+
+
+def test_crossfill_line_never_covers_the_approach_or_procedure_text(fix, qtbot, monkeypatch):
+    """Whatever the font: the line starts after the approach state, ends
+    before the procedure text it leaves standing, and is whole when the line
+    can hold it (the procedure text gives way first)."""
+    for size in ((649, 993), (800, 480), (480, 320)):
+        w = _crossfill_widget(fix, qtbot, xfstat=3, xfmsg="XP NO APPROACH", size=size)
+        fix.db.set_value("FPLAPR", 2)
+        fix.db.set_value("FPLINTEG", True)        # no LOI
+        monkeypatch.setattr(w, "_procedure_text", lambda: ("RNAV  AIRAC 2611", "#9a9a9a"))
+        w._sync_engine_from_bridge()
+        w.grab()
+        r = w._crossfill_rect
+        assert r is not None, size
+        assert r.left() > 4, size                 # after "LNAV" and its gap
+        assert r.right() < w._proc_ink_left, size
+        if w._crossfill_drawn != "XP NO APPROACH":
+            # Cut only once the procedure text has given way.
+            assert w._proc_ink_left == w.width() - 4, size
+
+
+def test_on_a_narrow_pane_the_procedure_text_gives_way(fix, qtbot, monkeypatch):
+    # A procedure text too long to share the line with any font: it gives way,
+    # and the crossfill message is drawn whole.
+    w = _crossfill_widget(fix, qtbot, xfstat=0, xfmsg="XP NO LINK", size=(400, 320))
+    fix.db.set_value("FPLINTEG", True)
+    monkeypatch.setattr(w, "_procedure_text", lambda: ("RNAV  AIRAC 2611  " * 6, "#9a9a9a"))
+    w._sync_engine_from_bridge()
+    w.grab()
+    assert w._crossfill_drawn == "XP NO LINK"
+    assert w._proc_ink_left == w.width() - 4      # no procedure text drawn

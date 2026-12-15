@@ -56,6 +56,8 @@ INSTRUMENTS = {
     "HeadingDisplay": "pyefis.instruments.hsi",
     "Button": "pyefis.instruments.button",
     "AutopilotPanel": "pyefis.instruments.autopilot",
+    "ComRadio": "pyefis.instruments.radio",
+    "NavRadio": "pyefis.instruments.radio",
     "ModeAnnunciator": "pyefis.instruments.autopilot.fma",
     "Annunciator": "pyefis.instruments.annunciator",
     "TabSection": "pyefis.instruments.tab_section",

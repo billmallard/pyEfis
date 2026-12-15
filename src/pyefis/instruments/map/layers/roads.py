@@ -34,8 +34,6 @@
 #  exactly. Rivers keep the tier pens and no casing.
 
 import math
-import threading
-import time
 
 import numpy as np
 from PyQt6.QtCore import QByteArray, QDataStream
@@ -43,7 +41,7 @@ from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
 from pyefis.instruments.ai.road_ribbon import DEFAULT_WIDTH_M, width_for_class
-from pyefis.instruments.map.layers import (MapLayer, RenderHistory,
+from pyefis.instruments.map.layers import (JobWorkerLayer, RenderHistory,
                                            paint_window_images, palette,
                                            range_bucket, range_gate,
                                            register_layer)
@@ -167,12 +165,13 @@ def _with_links(bases):
 
 
 @register_layer
-class RoadsLayer(MapLayer):
+class RoadsLayer(JobWorkerLayer):
     id = "roads"
     label = "Roads"
     z = 10
     default_on = True
     declutter_level = 1         # DCLTR1: land data goes first
+    pilot_toggle = True         # DCLTR4
 
     # --- config option names (subclasses point these elsewhere) ----------
     _DB_OPTION = "highway_db_path"
@@ -224,15 +223,26 @@ class RoadsLayer(MapLayer):
                               if self._CASING_OPTION else "")
         self._img = None           # (QImage, key, meta)
         self._history = RenderHistory()   # MP13: recent images, pinch-out
-        self._job = None
-        self._worker = None
-        self._lock = threading.Lock()
         self._max_nm = self._BAND_BASE[-1][0]
 
     def configure(self, owner):
         self._owner = owner
         self._max_nm = range_gate(owner, self._MAX_OPTION,
                                   self._BAND_BASE[-1][0])
+        self.restyle(owner)
+        path = str(getattr(owner, self._DB_OPTION, "") or "")
+        if path:
+            try:
+                from pyefis.instruments.ai.highway_db import HighwayDB
+                self._db = HighwayDB(path)   # own connection, not the SVS's
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception(
+                    "map %s db unavailable", self.id)
+
+    def restyle(self, owner):
+        """The line colours under the owner's ``map_style``. They are
+        painted into the window image, so the window key carries them."""
         self._color = str(getattr(owner, self._COLOR_OPTION, "")
                           or self._DEFAULT_COLOR)
         # A map_style swaps the DEFAULT colour only; a colour the screen
@@ -247,15 +257,6 @@ class RoadsLayer(MapLayer):
             if (self._casing_color.strip().lower()
                     == self._DEFAULT_CASING_COLOR):
                 self._casing_color = palette(owner)[self._PALETTE_CASING_KEY]
-        path = str(getattr(owner, self._DB_OPTION, "") or "")
-        if path:
-            try:
-                from pyefis.instruments.ai.highway_db import HighwayDB
-                self._db = HighwayDB(path)   # own connection, not the SVS's
-            except Exception:
-                import logging
-                logging.getLogger(__name__).exception(
-                    "map %s db unavailable", self.id)
 
     # --- LOD ---------------------------------------------------------------
     def _classes_for_range(self, range_nm):
@@ -285,7 +286,8 @@ class RoadsLayer(MapLayer):
         snap = span_m * self._SNAP_FRAC
         return (round(x.lat0 * M_PER_DEG_LAT / snap),
                 round(x.lon0 * M_PER_DEG_LAT / snap),
-                range_bucket(x.range_nm), round(x.w), round(x.cover_h), round(x.range_px))
+                range_bucket(x.range_nm), round(x.w), round(x.cover_h), round(x.range_px),
+                self._color, self._casing_color)
 
     def is_settled(self, x):
         if self._db is None or not self._db.ready \
@@ -308,69 +310,18 @@ class RoadsLayer(MapLayer):
             self._request(key, x)
         paint_window_images(p, x, img, self._history, key, smooth=True)
 
-    # --- async build ------------------------------------------------------
+    # --- async build (JobWorkerLayer: newest wins, AER-588) -------------
     def _request(self, key, x):
-        job = (key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h, x.range_px)
-        with self._lock:
-            # same-key reposts must not refresh the in-flight job (#89)
-            if self._job is not None and self._job[0] == key:
-                return
-            self._job = job
-            perf = getattr(self._owner, "perf", None)
-            if perf is not None:
-                perf.layer(self.id).jobs_requested += 1
-            if self._worker is None:
-                self._worker = threading.Thread(
-                    target=self._worker_loop, name="map-" + self.id,
-                    daemon=True)
-                self._worker.start()
+        self._post((key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
+                    x.range_px))
 
-    def _worker_loop(self):
-        last = None
-        while True:
-            with self._lock:
-                job = self._job
-            if job is None or job == last:
-                time.sleep(0.05)
-                continue
-            self._process_job(job)
-            last = job
-            try:
-                self._owner.update()
-            except RuntimeError:
-                return                        # widget destroyed
+    def _work(self, job):
+        return self._render(job)
 
-    def _process_job(self, job):
-        """MP6 instrumentation around the newest-wins render/publish the
-        terrain layer uses (AER-588): a finished render is always
-        published, even if a newer job replaced ``_job`` while it ran --
-        see terrain.py's ``_process_job`` for the rationale. That race is
-        still counted as ``jobs_superseded`` (published, but already
-        stale by the time it landed)."""
-        perf = getattr(self._owner, "perf", None)
-        ls = perf.layer(self.id) if perf is not None else None
-        if ls is not None:
-            ls.jobs_started += 1
-        t0 = time.perf_counter()
-        try:
-            img, meta = self._render(job)
-            ms = (time.perf_counter() - t0) * 1000.0
-            with self._lock:
-                superseded = self._job != job
-                self._img = (img, job[0], meta)
-            self._history.add(self._img)
-            if ls is not None:
-                ls.record_render_ms(ms)
-                ls.jobs_published += 1
-                if superseded:
-                    ls.jobs_superseded += 1
-        except Exception:
-            import logging
-            logging.getLogger(__name__).exception(
-                "map %s render failed", self.id)
-            with self._lock:
-                if self._job == job:
-                    self._job = None   # let the next paint re-request
+    def _store(self, job, result):
+        img, meta = result
+        self._img = (img, job[0], meta)
+        self._history.add(self._img)
 
     def _pens(self):
         """Build one QPen per tier from the layer colour (cached per render)."""

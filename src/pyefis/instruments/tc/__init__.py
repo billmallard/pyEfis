@@ -23,7 +23,7 @@ import math
 import pyavtools.fix as fix
 import pyavtools.filters as filters
 
-from pyefis.instruments.helpers.bugs import BugBinding
+from pyefis.instruments.helpers.bugs import BugBinding, item_or_failed
 
 class TurnCoordinator(QWidget):
     def __init__(self, parent=None, dial=True, ss_only=False, filter_depth=0, font_family="DejaVu Sans Condensed"):
@@ -44,11 +44,11 @@ class TurnCoordinator(QWidget):
             self.filter = filters.AvgFilter(filter_depth)
         else:
             self.filter = None
-        self.alat_item = fix.db.get_item("ALAT")
+        self.alat_item = item_or_failed("ALAT")
         self.alat_item.valueChanged[float].connect(self.setLatAcc)
         self._alat_quality = BugBinding("ALAT", self)
         self._alat_quality.qualityChanged.connect(self.quality_change)
-        self.rot_item = fix.db.get_item("ROT")
+        self.rot_item = item_or_failed("ROT")
         self.rot_item.valueChanged[float].connect(self.setROT)
         self._rot_quality = BugBinding("ROT", self)
         self._rot_quality.qualityChanged.connect(self.quality_change)

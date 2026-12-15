@@ -30,6 +30,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pyefis.common.pack_reader import PackReader, current_packs
 from pyefis.flightplan.waypoints import airport_idents, airport_pack_has_icao_id
 
 log = logging.getLogger(__name__)
@@ -104,9 +105,17 @@ class AirportRecord:
 # ---------------------------------------------------------------------------
 # NASR sqlite backend
 # ---------------------------------------------------------------------------
-class NASRAirportDB:
+class NASRAirportDB(PackReader):
     """SVS airport/runway data source backed by ``airports.sqlite`` —
     built once by ``tools/build_airport_db.py`` from the FAA NASR CSVs."""
+
+    TABLES = ("airports",)
+    # The NASR pack ships as kind "navdata"; provider packs as "airports".
+    KINDS = ("airports", "navdata")
+    # One connection per pack file for the whole process (BRF10): the SVS,
+    # the map's airports layer and caution terrain all read the same pack.
+    # The paved filter is per reader, applied in Python.
+    SHARED = True
 
     def __init__(self, sqlite_path: str | Path | None, paved_only=True):
         # Filter to paved runways (ASPH/CONC/PEM
@@ -115,27 +124,15 @@ class NASRAirportDB:
         # declutter (DFW turf strips).
         self._paved_only = bool(paved_only)
         self._path = Path(sqlite_path) if sqlite_path else None
-        self._con: sqlite3.Connection | None = None
         self._legacy_idents = True
-        if self._path is None or not self._path.is_file():
-            log.info("NASRAirportDB: %s not found — falling back", self._path)
+        if not self._open_pack(self._path):
             return
         try:
-            self._con = sqlite3.connect(str(self._path),
-                                        check_same_thread=False)
-            self._con.row_factory = sqlite3.Row
-        except Exception as e:
-            log.warning("NASRAirportDB: cannot open %s: %s", self._path, e)
-            self._con = None
-            return
-        try:
-            self._legacy_idents = not airport_pack_has_icao_id(self._con)
+            with self._lock:
+                self._con.row_factory = sqlite3.Row
+                self._legacy_idents = not airport_pack_has_icao_id(self._con)
         except Exception as e:
             log.warning("NASRAirportDB: cannot read %s: %s", self._path, e)
-
-    @property
-    def ready(self) -> bool:
-        return self._con is not None
 
     def airports_in_range(self, ac_lat: float, ac_lon: float,
                           range_nm: float):
@@ -151,12 +148,12 @@ class NASRAirportDB:
 
         # First pass: airports within the bounding box.
         icao_id_col = "NULL" if self._legacy_idents else "icao_id"
-        cur = self._con.execute(
-            f"SELECT site_no, icao, {icao_id_col} AS icao_id, name, lat, lon, "
-            "elev_ft FROM airports "
-            "WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",
-            (lat_lo, lat_hi, lon_lo, lon_hi))
-        airport_rows = cur.fetchall()
+        with self._lock:
+            airport_rows = self._con.execute(
+                f"SELECT site_no, icao, {icao_id_col} AS icao_id, name, "
+                "lat, lon, elev_ft FROM airports "
+                "WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",
+                (lat_lo, lat_hi, lon_lo, lon_hi)).fetchall()
         if not airport_rows:
             return
 
@@ -183,16 +180,19 @@ class NASRAirportDB:
     def _runways_for(self, site_no: str):
         # Fetch all runways and ends for this site, then pair each end pair
         # into a single RunwayRecord.
-        rwys = self._con.execute(
-            "SELECT rwy_id, length_ft, width_ft, surface FROM runways "
-            "WHERE site_no = ?", (site_no,)).fetchall()
+        with self._lock:
+            rwys = self._con.execute(
+                "SELECT rwy_id, length_ft, width_ft, surface FROM runways "
+                "WHERE site_no = ?", (site_no,)).fetchall()
+            end_rows = self._con.execute(
+                "SELECT * FROM runway_ends WHERE site_no = ?",
+                (site_no,)).fetchall()
         if self._paved_only:
             rwys = [r for r in rwys
                     if any(t in (r["surface"] or "").upper()
                            for t in ("ASPH", "CONC", "PEM"))]
         ends_by_rwy: dict[str, list] = {}
-        for e in self._con.execute(
-            "SELECT * FROM runway_ends WHERE site_no = ?", (site_no,)):
+        for e in end_rows:
             ends_by_rwy.setdefault(e["rwy_id"], []).append(e)
 
         for r in rwys:
@@ -275,35 +275,45 @@ class _MultiAirportDB:
                 yield ap
 
 
-def make_airport_db(config: dict):
-    """Pick the best available airport DB backend for an SVS config.
+def open_airport_packs(nasr_path, provider_dir, paved_only=True):
+    """The airports every reader draws: the NASR primary pack
+    (*nasr_path*) plus any provider packs discovered under *provider_dir*
+    (``<dir>/*/current/airports.sqlite``), merged. ``None`` when none of
+    them opens.
 
-    Preference order:
-      1. NASR primary (``nasr_db_path``) + any provider packs discovered under
-         ``airport_provider_dir`` (``<dir>/*/current/airports.sqlite``), merged.
-      2. A no-op stub (``ready == False``).
-
-    Provider packs auto-discover: dropping a new airports-<x> pack into the
-    provider dir makes its airports appear with no config change.
-    """
-    paved = bool(config.get("paved_only", True))
+    BRF11 (pyEfis#792): the SVS and the moving map both open their
+    airports here, so a provider pack (for example Canada) that draws in
+    the SVS draws on the map too. Provider packs auto-discover: dropping a
+    new airports-<x> pack into the provider dir makes its airports appear
+    with no config change."""
     dbs = []
-    nasr_path = config.get("nasr_db_path", "")
     if nasr_path:
-        dbs.append(NASRAirportDB(nasr_path, paved_only=paved))
-
-    provider_dir = config.get("airport_provider_dir", "")
+        dbs.append(NASRAirportDB(nasr_path, paved_only=paved_only))
     if provider_dir:
-        import glob
-        pat = str(Path(provider_dir) / "*" / "current" / "airports.sqlite")
-        for p in sorted(glob.glob(pat)):
-            dbs.append(NASRAirportDB(p, paved_only=paved))
+        for p in current_packs(provider_dir, "airports.sqlite"):
+            dbs.append(NASRAirportDB(str(p), paved_only=paved_only))
 
     dbs = [d for d in dbs if getattr(d, "ready", False)]
     if len(dbs) == 1:
         return dbs[0]
     if dbs:
         return _MultiAirportDB(dbs)
+    return None
+
+
+def make_airport_db(config: dict):
+    """Pick the best available airport DB backend for an SVS config.
+
+    Preference order:
+      1. NASR primary (``nasr_db_path``) + any provider packs discovered under
+         ``airport_provider_dir``, merged (``open_airport_packs``).
+      2. A no-op stub (``ready == False``).
+    """
+    db = open_airport_packs(config.get("nasr_db_path", ""),
+                            config.get("airport_provider_dir", ""),
+                            paved_only=bool(config.get("paved_only", True)))
+    if db is not None:
+        return db
 
     if config.get("cifp_path"):
         # VVFR1: the CIFP airport backend is gone. Say so rather than draw

@@ -48,6 +48,8 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from pyefis.common.pack_reader import current_packs
+
 from . import vocab
 
 log = logging.getLogger(__name__)
@@ -229,13 +231,13 @@ class PlateIndex:
             return [path]
         if not path.is_dir():
             return []
-        # The device installs a pack as <kind>/<pack id>/current/<file>, so
-        # three levels is deep enough for any layout the updater writes.
-        found = []
-        for pattern in ("*", "*/*", "*/*/*", "*/*/*/*"):
-            found += [p for p in sorted(path.glob(pattern))
-                      if p.is_file() and p.suffix in (".sqlite", ".pack")]
-        return found
+        # A pack file in the directory itself (a dev box, or a path to one
+        # pack's current/), then the device layout the updater writes,
+        # plates/<pack id>/current/plates.sqlite. Only current: a staged
+        # next cycle or an old one beside it must not supply a chart (BRF2).
+        found = [p for p in sorted(path.iterdir())
+                 if p.is_file() and p.suffix in (".sqlite", ".pack")]
+        return found + current_packs(path, "plates.sqlite")
 
     @property
     def ready(self) -> bool:

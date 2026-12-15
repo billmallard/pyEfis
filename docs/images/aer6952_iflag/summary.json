@@ -73,8 +73,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('TAS')"
+    "diff_vs_normal": 1675,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 559,
@@ -124,8 +124,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('IAS')"
+    "diff_vs_normal": 6684,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 2251,
@@ -175,8 +175,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('IAS')"
+    "diff_vs_normal": 43509,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 42302,
@@ -226,8 +226,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('IAS')"
+    "diff_vs_normal": 0,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 0,
@@ -277,8 +277,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('ALT')"
+    "diff_vs_normal": 3408,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 2808,
@@ -328,8 +328,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('ALT')"
+    "diff_vs_normal": 46775,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 46746,
@@ -379,8 +379,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('VS')"
+    "diff_vs_normal": 6494,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 6183,
@@ -547,8 +547,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('DEMOGAUGE')"
+    "diff_vs_normal": 16897,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 13875,
@@ -597,12 +597,12 @@
     "kind": "render"
    },
    "fail_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 101135,
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('PITCH')"
+    "diff_vs_normal": 101544,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 100770,
@@ -931,6 +931,67 @@
    }
   }
  },
+ "com_radio": {
+  "keys": [
+   "COMACTFREQ1",
+   "COMACTNAME1",
+   "COMSTDFREQ1",
+   "COMSTDNAME1",
+   "COMACTTX1",
+   "COMACTRX1",
+   "COMSTDRX1",
+   "COMRXVOL1",
+   "COMSQUELCH1",
+   "COMSTDFREQSET1",
+   "COMCMD1"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 9950,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 9950,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 10745,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 10745,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 13811,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 9339,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 10745,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 10745,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 5666,
+    "kind": "render"
+   }
+  }
+ },
  "data_annunciation": {
   "keys": [],
   "offscreen_renderable": true,
@@ -1109,8 +1170,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('HEAD')"
+    "diff_vs_normal": 3536,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 2819,
@@ -1211,8 +1272,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('DEMOGAUGE')"
+    "diff_vs_normal": 5807,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 5483,
@@ -1269,8 +1330,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('COURSE')"
+    "diff_vs_normal": 5783,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 3159,
@@ -1400,6 +1461,62 @@
    }
   }
  },
+ "nav_radio": {
+  "keys": [
+   "NAV1FREQ",
+   "NAV1STDFREQ",
+   "NAV1ID",
+   "NAV1TYPE",
+   "NAV1STDFREQSET",
+   "NAVCMD1"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 6330,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 6330,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 6615,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 6615,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 9681,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 6616,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 6615,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 6615,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 4286,
+    "kind": "render"
+   }
+  }
+ },
  "nav_status": {
   "keys": [
    "FPLSTATE",
@@ -1483,8 +1600,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('DEMOGAUGE')"
+    "diff_vs_normal": 7158,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 4190,
@@ -1633,8 +1750,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('ALAT')"
+    "diff_vs_normal": 3248,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 2332,
@@ -1684,8 +1801,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('DEMOGAUGE')"
+    "diff_vs_normal": 3685,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 2049,
@@ -1735,8 +1852,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('DEMOGAUGE')"
+    "diff_vs_normal": 5087,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 4758,
@@ -1843,8 +1960,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('VS')"
+    "diff_vs_normal": 2127,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 928,
@@ -1894,8 +2011,8 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": null,
-    "kind": "raises: KeyError('VS')"
+    "diff_vs_normal": 8085,
+    "kind": "render"
    },
    "never": {
     "diff_vs_zero": 8175,

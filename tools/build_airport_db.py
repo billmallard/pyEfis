@@ -7,7 +7,8 @@ NASR (National Airspace System Resource) is the FAA's free public airport
 database. We use three of its CSV files:
 
     APT_BASE.csv     — one row per airport: FAA ident, ICAO ident, name,
-                       location, elevation, magnetic variation
+                       location, elevation, magnetic variation, facility
+                       type (SITE_TYPE_CODE)
     APT_RWY.csv      — one row per runway: dimensions, surface, lighting
     APT_RWY_END.csv  — two rows per runway (one per end): exact threshold
                        lat/lon, true alignment, marking type, displaced
@@ -56,7 +57,10 @@ CREATE TABLE IF NOT EXISTS airports (
     mag_var   REAL,                  -- signed: +E, -W
     state     TEXT,
     city      TEXT,
-    icao_id   TEXT                   -- ICAO_ID, e.g. "KSBA", "PANC"; NULL if none
+    icao_id   TEXT,                  -- ICAO_ID, e.g. "KSBA", "PANC"; NULL if none
+    site_type TEXT                   -- SITE_TYPE_CODE: "A" airport, "H" heliport,
+                                     -- "C" seaplane base, "G" gliderport,
+                                     -- "U" ultralight, "B" balloonport; NULL if blank
 );
 
 CREATE INDEX IF NOT EXISTS idx_airports_lat ON airports(lat);
@@ -167,9 +171,10 @@ def build(nasr_dir: Path, out_path: Path) -> dict:
                 r.get("STATE_CODE", "").strip(),
                 r.get("CITY", "").strip(),
                 _s(r.get("ICAO_ID", "")),
+                _s(r.get("SITE_TYPE_CODE", "")),
             ))
         con.executemany(
-            "INSERT OR REPLACE INTO airports VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
+            "INSERT OR REPLACE INTO airports VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
         counts["airports"] = len(rows)
 
     # --- Runways -----------------------------------------------------------

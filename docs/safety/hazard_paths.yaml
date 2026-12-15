@@ -111,6 +111,8 @@ not_listed:
     reason: BaroProxy writes BARO from the encoder. This is the input path, not the display path. A wrong step gives a misset baro (PFD-4), which the baro box on the tape shows to the pilot (AL-BARO-001).
   - path: src/pyefis/screens/screenbuilder_encoder.py
     reason: Routes the knob to the focused widget. Input path, as hmi/menu.py.
+  - path: src/pyefis/pitch_offset.py
+    reason: Writes PITCHSET from the system menu and shows the gateway's read-back (GW-5, H7). Input path, as hmi/menu.py; it is core for the write check (core_modules.yaml). A NaN PITCHSET once aborted pyEfis from here, taking every instrument on the display with it (GW-7, pyEfis#856).
   - path: src/pyefis/instruments/misc/__init__.py
     reason: ValueDisplay (value_text) can show any key, but no shipped screen binds a PFD key to it. A PFD value placed there is an installation choice. Revisit if a shipped screen does.
   - path: src/pyefis/instruments/live_binding.py
@@ -119,6 +121,6 @@ not_listed:
 # On the data path but outside this repository, so not measured here.
 outside_this_repository:
   - module: pyavtools.fix
-    reason: The FIX database client every widget reads from (flags, time-to-live, the socket). It is a pinned dependency from makerplane/pyAvTools.
+    reason: The FIX database client every widget reads from (flags, time-to-live, the socket). It is a pinned dependency from makerplane/pyAvTools. Its bound check, like the gateway's, is false for a NaN, so a NaN the gateway holds reaches the widgets with valid flags (GW-7).
   - module: fix-gateway
-    reason: The database, the network server and the source plugins (GW-1 to GW-4). Measured in fix-gateway's own CI once it has requirement IDs (O4).
+    reason: The database, the network server and the source plugins (GW-1 to GW-5, GW-7). rpi_bno055 applies the pitch offset (GW-5), and the database stores a value that is not a finite number with clean flags (GW-7, O16). Measured in fix-gateway's own CI once it has requirement IDs (O4).
