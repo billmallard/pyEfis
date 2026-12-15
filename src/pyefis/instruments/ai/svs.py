@@ -612,6 +612,14 @@ class SVSRenderer:
         # colouring from before (safe_gradient applies only there).
         self.terrain_shading = terrain_shading.shading_mode(
             config.get("terrain_shading", terrain_shading.DEFAULT_SHADING))
+        # SVSNIGHT1: the light the scene is drawn in -- `day` (stock) or
+        # `night` -- and whether the panel dimmer (FIX key DIM) scales
+        # the scene's luminance. Alert colours change with neither.
+        self.scene_palette = terrain_shading.scene_palette(
+            config.get("scene_palette",
+                       terrain_shading.DEFAULT_SCENE_PALETTE))
+        self.follow_dimmer = bool(config.get("follow_dimmer", True))
+        self._dim_item = None
         self.terrain_texture = float(config.get("terrain_texture", 0.35))
         # World-anchored surface grid (NASA-SVS style fishnet), 300 m
         # cells draped on the terrain and gaussian-faded by ~2 NM.
@@ -1714,6 +1722,47 @@ class SVSRenderer:
             return
         self.traffic = t if t.available else None
 
+    def attach_dimmer(self, db):
+        """Read the panel dimmer, FIX key DIM, from database *db*
+        (SVSNIGHT1). A write marks the frame dirty so a static scene
+        repaints at the new level. Never raises: no key, or
+        ``follow_dimmer: false``, leaves the scene at full brightness."""
+        if not self.follow_dimmer or db is None:
+            return
+        try:
+            item = db.get_item("DIM")
+        except KeyError:
+            log.warning("SVS: no DIM key on the bus; the scene does not "
+                        "follow the panel dimmer")
+            return
+        self._dim_item = item
+        for sig in ("valueChanged", "oldChanged", "badChanged",
+                    "failChanged"):
+            try:
+                getattr(item, sig).connect(
+                    lambda *_a: self._async_dirty.set())
+            except Exception:
+                log.debug("SVS: DIM has no %s signal", sig)
+
+    def dim_level(self):
+        """The panel dimmer level (0..100), or None when the scene does
+        not follow it: no DIM key, or DIM is old, bad or failed."""
+        item = self._dim_item
+        if item is None or item.old or item.bad or item.fail:
+            return None
+        try:
+            return float(item.value)
+        except (TypeError, ValueError):
+            return None
+
+    def scene_light(self):
+        """This frame's scene uniforms (terrain_shading.scene_light): the
+        configured scene palette at the panel dimmer's level."""
+        return terrain_shading.scene_light(
+            getattr(self, "scene_palette",
+                    terrain_shading.DEFAULT_SCENE_PALETTE),
+            self.dim_level() if getattr(self, "_dim_item", None) else None)
+
     def consume_async_dirty(self):
         """Check-and-clear the AER-1714 wake signal.
 
@@ -2719,11 +2768,13 @@ class SVSRenderer:
 # ---------------------------------------------------------------------------
 def create_background_renderer(config: dict) -> "SVSRenderer":
     """The ``svs`` entry in instrument_table.RENDERERS: the renderer, with
-    ADS-B traffic attached to the FIX bus (SVSTFC1). The renderer reads the
-    TFC block itself; a bus without one leaves it inert."""
+    ADS-B traffic (SVSTFC1) and the panel dimmer (SVSNIGHT1) attached to
+    the FIX bus. The renderer reads the TFC block and DIM itself; a bus
+    without them leaves each inert."""
     import pyavtools.fix as fix
     renderer = SVSRenderer(config)
     renderer.attach_traffic(getattr(fix, "db", None))
+    renderer.attach_dimmer(getattr(fix, "db", None))
     return renderer
 
 

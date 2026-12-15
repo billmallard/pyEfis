@@ -101,7 +101,7 @@ def _glsl_fn(name, env):
     shader. The function must be written as `if (C) return E;` / `return
     E;` lines (the shader's comment says so); C and E are evaluated with
     && / || / ! translated."""
-    m = re.search(r"\b(?:int|float|bool)\s+" + name +
+    m = re.search(r"\b(?:int|float|bool|vec3)\s+" + name +
                   r"\(([^)]*)\)\s*\{(.*?)\n\}", _FRAG_BODY, re.S)
     assert m, f"{name}() not found in the fragment shader"
     params = [p.split()[-1] for p in m.group(1).split(",") if p.strip()]
@@ -464,3 +464,299 @@ def test_gl_relief_base_and_bands(tmp_path):
                            safe_gradient=False)
     want = [v * lit for v in ts.PALETTES["clearance"][0]]
     assert legacy == pytest.approx(want, abs=2)
+
+
+# ------------------------------------- scene palette and panel dimmer (SVSNIGHT1)
+
+class _Sig:
+    def __init__(self):
+        self.slots = []
+
+    def connect(self, slot):
+        self.slots.append(slot)
+
+    def emit(self, *args):
+        for slot in self.slots:
+            slot(*args)
+
+
+class _DimItem:
+    """A FIX item stand-in: value, the three quality flags, the signals."""
+    def __init__(self, value=100):
+        self.value = value
+        self.old = self.bad = self.fail = False
+        self.valueChanged = _Sig()
+        self.oldChanged = _Sig()
+        self.badChanged = _Sig()
+        self.failChanged = _Sig()
+
+
+class _Db:
+    def __init__(self, items):
+        self.items = items
+
+    def get_item(self, key):
+        return self.items[key]
+
+
+def _renderer(dim=None, **cfg):
+    r = SVSRenderer(dict({"enabled": True}, **cfg))
+    if dim is not None:
+        r.attach_dimmer(_Db({"DIM": _DimItem(dim)}))
+    return r
+
+
+@pytest.mark.parametrize("dim,want", [
+    (100, 1.0), (50, 0.6), (10, 0.28), (0, 0.2),
+    (None, 1.0), (150, 1.0), (-5, 0.2)])
+def test_dim_gain_in_closed_form(dim, want):
+    # Linear from DIM_FLOOR at DIM 0 to 1 at DIM 100; no DIM is full.
+    assert ts.DIM_FLOOR == 0.2
+    assert ts.dim_gain(dim) == pytest.approx(want)
+
+
+@pytest.mark.parametrize("dim", [None, 100])
+def test_day_at_full_brightness_is_the_old_scene(dim):
+    light = ts.scene_light("day", dim)
+    assert light == {"gain": 1.0, "ambient": 0.35, "diffuse": 0.65,
+                     "sky": (1.0, 1.0, 1.0), "haze": (0.65, 0.77, 0.90)}
+
+
+@pytest.mark.parametrize("pal", ["day", "night"])
+@pytest.mark.parametrize("dim", [0, 50, 100])
+def test_dim_scales_scene_luminance(pal, dim):
+    full = ts.scene_light(pal, 100)
+    light = ts.scene_light(pal, dim)
+    g = ts.dim_gain(dim)
+    assert light["gain"] == pytest.approx(full["gain"] * g)
+    assert light["sky"] == pytest.approx([c * g for c in full["sky"]])
+    assert light["haze"] == pytest.approx([c * g for c in full["haze"]])
+    # The dimmer scales colour, not the sun: relief contrast is kept.
+    assert (light["ambient"], light["diffuse"]) == \
+        (full["ambient"], full["diffuse"])
+
+
+def test_night_is_darker_everywhere_and_keeps_relative_contrast():
+    day, night = ts.scene_light("day", 100), ts.scene_light("night", 100)
+    assert night["gain"] < day["gain"]
+    assert night["ambient"] < day["ambient"]
+    assert night["diffuse"] < day["diffuse"]
+    assert all(n < d for n, d in zip(night["sky"], day["sky"]))
+    # One gain over the whole hypsometric table: every stop ratio holds.
+    assert ts.SCENE_PALETTES["night"]["gain"] == night["gain"]
+    # Haze is the day haze under the same sky factor, so far terrain still
+    # melts into the sky it sits under.
+    assert night["haze"] == pytest.approx(
+        [h * s for h, s in zip(ts.DAY_HAZE, night["sky"])])
+
+
+@pytest.mark.parametrize("value,want", [
+    ("night", "night"), ("Night", "night"), ("day", "day"),
+    (None, "day"), ("dusk", "day")])
+def test_scene_palette_option(value, want):
+    cfg = {} if value is None else {"scene_palette": value}
+    assert _renderer(**cfg).scene_palette == want
+
+
+def test_dimmer_reader_reads_dim_and_falls_back_to_full():
+    r = _renderer(dim=50)
+    assert r.dim_level() == 50.0
+    assert r.scene_light() == ts.scene_light("day", 50)
+    item = r._dim_item
+    for flag in ("old", "bad", "fail"):
+        setattr(item, flag, True)
+        assert r.dim_level() is None
+        assert r.scene_light() == ts.scene_light("day", None)
+        setattr(item, flag, False)
+
+
+def test_dimmer_reader_without_dim_key_or_when_off():
+    r = SVSRenderer({"enabled": True})
+    r.attach_dimmer(_Db({}))                    # no DIM on the bus
+    assert r._dim_item is None
+    assert r.scene_light() == ts.scene_light("day", None)
+    off = SVSRenderer({"enabled": True, "follow_dimmer": False})
+    off.attach_dimmer(_Db({"DIM": _DimItem(10)}))
+    assert off._dim_item is None
+    assert off.scene_light() == ts.scene_light("day", None)
+
+
+def test_dim_write_wakes_the_frame_clock():
+    r = _renderer(dim=100)
+    assert not r.consume_async_dirty()
+    r._dim_item.value = 40
+    r._dim_item.valueChanged.emit(40)
+    assert r.consume_async_dirty()
+    r._dim_item.failChanged.emit(True)
+    assert r.consume_async_dirty()
+
+
+def test_background_renderer_attaches_the_dimmer(monkeypatch):
+    import pyavtools.fix as fix
+    from pyefis.instruments.ai import svs
+    monkeypatch.setattr(fix, "db", _Db({"DIM": _DimItem(30)}),
+                        raising=False)
+    r = svs.create_background_renderer({"enabled": True,
+                                        "scene_palette": "night"})
+    assert r.scene_light() == ts.scene_light("night", 30)
+
+
+def _scene_shader(light):
+    env = dict(_glsl_consts(), u_green_ft=1000.0, u_yellow_ft=500.0,
+               u_near_airport=0.0, u_apt_gate_ft=1.0e9,
+               DAY_HAZE=ts.DAY_HAZE, u_scene_gain=light["gain"],
+               u_haze_color=light["haze"],
+               v_lit_day="lit_day", v_lit_scene="lit_scene")
+    return {n: _glsl_fn(n, env) for n in
+            ("is_alert", "light", "color_gain", "haze_color")}
+
+
+_MATRIX = [(pal, dim) for pal in ("day", "night")
+           for dim in (None, 0, 10, 50, 100)]
+
+
+def test_shader_alert_terrain_is_identical_across_palettes_and_dim():
+    """An alert band's colour factor, light and haze -- everything the
+    fragment applies to it -- are the same in every palette at every DIM."""
+    seen = set()
+    for pal, dim in _MATRIX:
+        f = _scene_shader(ts.scene_light(pal, dim))
+        seen.add((f["color_gain"](True), f["light"](True),
+                  tuple(f["haze_color"](True))))
+    assert seen == {(1.0, "lit_day", ts.DAY_HAZE)}
+
+
+def test_shader_scene_terrain_follows_the_uniforms():
+    for pal, dim in _MATRIX:
+        light = ts.scene_light(pal, dim)
+        f = _scene_shader(light)
+        assert f["color_gain"](False) == light["gain"]
+        assert f["light"](False) == "lit_scene"
+        assert f["haze_color"](False) == light["haze"]
+
+
+@pytest.mark.parametrize("band,water,want", [
+    (ts.BAND_NONE, 0.0, False), (ts.BAND_CAUTION, 0.0, True),
+    (ts.BAND_WARNING, 0.0, True), (ts.BAND_CONFLICT, 0.0, True),
+    (ts.BAND_CONFLICT, 1.0, False), (ts.BAND_NONE, 1.0, False)])
+def test_shader_alert_is_a_band_on_land(band, water, want):
+    f = _scene_shader(ts.scene_light("day", None))
+    assert f["is_alert"](band, water) is want
+
+
+def test_shader_main_applies_the_scene_functions():
+    from pyefis.instruments.ai.svs_gl import _VERT_BODY
+    body = _FRAG_BODY[_FRAG_BODY.index("void main()"):]
+    assert "bool alert = is_alert(band, v_is_water);" in body
+    assert "float lit = light(alert);" in body
+    order = [body.index(s) for s in (
+        "lit = hazard_light(band, lit);", "base *= color_gain(alert);",
+        "vec3 shaded = base * lit;", "mix(shaded, haze_color(alert), fog)")]
+    assert order == sorted(order)
+    # The two lights, in the vertex shader: the scene's from the palette
+    # uniforms, the alert's from the day constants.
+    assert "v_lit_scene = u_ambient + u_diffuse * diff;" in _VERT_BODY
+    assert "v_lit_day   = DAY_AMBIENT + DAY_DIFFUSE * diff;" in _VERT_BODY
+    consts = ts.glsl_light_constants()
+    assert "DAY_AMBIENT = 0.35;" in consts and "DAY_DIFFUSE = 0.65;" in consts
+
+
+@pytest.mark.parametrize("pal", ["day", "night"])
+@pytest.mark.parametrize("dim", [0, 50, 100])
+def test_gl_uploads_scene_uniforms_from_config(pal, dim):
+    from pyefis.instruments.ai.svs_gl import SVSGLRenderer, _SCENE_UNIFORMS
+    r = _renderer(dim=dim, scene_palette=pal)
+    gl = SVSGLRenderer(r)
+    gl._u = {u: 60 + i for i, u in enumerate(_SCENE_UNIFORMS)}
+    gl._begin_frame_light()
+    prog = mock.Mock()
+    gl._set_scene_uniforms(prog)
+    got = {c.args[0]: c.args[1:] for c in prog.setUniformValue.call_args_list}
+    light = ts.scene_light(pal, dim)
+    assert got == {60: (pytest.approx(light["gain"]),),
+                   61: (light["ambient"],), 62: (light["diffuse"],),
+                   63: tuple(pytest.approx(c) for c in light["haze"])}
+
+
+def test_overlay_gain_scales_scene_overlays_only():
+    import inspect
+    from pyefis.instruments.ai import svs_gl
+    gl = svs_gl.SVSGLRenderer(_renderer(dim=50, scene_palette="night"))
+    gl._begin_frame_light()
+    g = ts.scene_light("night", 50)["gain"]
+    assert gl._scene_rgba((1.0, 0.5, 0.25, 0.8)) == pytest.approx(
+        (g, 0.5 * g, 0.25 * g, 0.8))
+    src = inspect.getsource(svs_gl.SVSGLRenderer._render_overlays)
+    # Obstacles keep their colours (alert tokens); runway text and airport
+    # flag text follow the scene.
+    assert re.search(r'groups, "obstacle",[^)]*pixels_per_deg\)', src)
+    assert re.search(r'"runway_designator",[^)]*scene=True\)', src)
+    assert re.search(r'text_groups, "flag",[^)]*scene=True\)', src)
+    # Every ground and symbology overlay draws in the scene gain.
+    for slot in ('"highways_casing", casing',
+                 '"highways", fill', '"runway_poly"', '"runway_markings"',
+                 '"flag_poles" + sfx, poles', '"flag_tris" + sfx, tris'):
+        at = src.index(slot)
+        assert "self._scene_rgba(" in src[at:at + 160], slot
+    water = src[src.index("# Phase 1"):src.index("# Highways")]
+    assert "color = self._scene_rgba(" in water
+    # PAPI lights and traffic never go through the scene gain.
+    papi = src[src.index("# PAPI"):src.index("# Phase 5")]
+    traffic = src[src.index("# Traffic (SVSTFC1)"):]
+    assert "_scene_rgba" not in papi and "_scene_rgba" not in traffic
+
+
+def test_sky_pass_draws_nothing_by_day_at_full_brightness(monkeypatch):
+    from pyefis.instruments.ai import svs_gl
+    gl = svs_gl.SVSGLRenderer(_renderer(dim=100))
+    gl._begin_frame_light()
+
+    def boom():
+        raise AssertionError("sky program built for a day frame")
+    monkeypatch.setattr(gl, "_ensure_sky_program", boom)
+    gl._draw_sky()                                     # no GL touched
+
+    night = svs_gl.SVSGLRenderer(_renderer(dim=100, scene_palette="night"))
+    night._begin_frame_light()
+
+    class _Built(Exception):
+        pass
+
+    def built():
+        raise _Built
+    monkeypatch.setattr(night, "_ensure_sky_program", built)
+    with pytest.raises(_Built):
+        night._draw_sky()
+
+
+def test_editor_scene_palette_props_mirror_the_shared_module():
+    from pyefis.screens import screenbuilder_factory as f
+    vvfr = {p.name: p for p in f.REGISTRY["virtual_vfr"].properties}
+    assert vvfr["svs_scene_palette"].default == ts.DEFAULT_SCENE_PALETTE
+    assert vvfr["svs_scene_palette"].enum == list(ts.SCENE_PALETTES)
+    assert vvfr["svs_follow_dimmer"].default is True
+
+
+@pytest.mark.parametrize("scene", [False, True])
+def test_text_groups_draw_scene_text_in_the_scene_gain(monkeypatch, scene):
+    """Runway designators and flag identifiers (scene=True) draw dimmed;
+    obstacle symbols (scene=False) keep their colour. The cached slot is
+    keyed by the unscaled colour either way."""
+    from pyefis.instruments.ai import svs_gl
+    gl = svs_gl.SVSGLRenderer(_renderer(dim=50, scene_palette="night"))
+    gl._begin_frame_light()
+    monkeypatch.setattr(svs_gl, "gl", mock.Mock())
+    monkeypatch.setattr(gl, "_ensure_text_program", lambda: None)
+    gl._text_program = mock.Mock()
+    gl._text_u = mock.MagicMock()
+    gl._frame_vp = gl._frame_ac_e = gl._frame_ac_n = gl._frame_curv = 0.0
+    gl._text_atlas_tex_id = 1
+    drawn = []
+    monkeypatch.setattr(gl, "_draw_text_quads_cached",
+                        lambda slot, verts, color: drawn.append((slot, color)))
+    white = (0.96, 0.96, 0.96, 1.0)
+    gl._render_text_groups_cached({white: np.ones((6, 5), np.float32)},
+                                  "t", 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                                  scene=scene)
+    want = gl._scene_rgba(white) if scene else white
+    assert drawn == [(f"t:{white}", want)]
