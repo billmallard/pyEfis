@@ -41,6 +41,8 @@ from PyQt6.QtGui import QColor, QPainterPath, QPolygonF
 
 import pyavtools.fix as fix
 
+from pyefis.instruments.helpers import late_keys
+
 logger = logging.getLogger(__name__)
 
 #: Garmin cyan, the pilot-selected colour (matches heading_bug_color).
@@ -94,23 +96,36 @@ class BugBinding(QObject):
     - ``qualityChanged`` fires on an old, bad or fail change only, the
       "any flag, repaint" subscription most widgets hand-rolled.
 
+    A key that is missing at construction and defined later (the gateway
+    restarted with more keys) is bound then, on the GUI thread (KEYLATE1):
+    :attr:`item` is set, ``bound`` fires, then ``qualityChanged`` and
+    ``changed`` so the host repaints with the live value.
+
     :meth:`unbind` drops every connection this binding made to the item."""
 
     changed = pyqtSignal()
     qualityChanged = pyqtSignal()
+    #: The key was missing at construction and is now defined.
+    bound = pyqtSignal()
 
     def __init__(self, key, parent=None, warn=True):
         super().__init__(parent)
         self.key = key
         self.item = None
         self._connections = []
+        self._late = None
         try:
-            self.item = fix.db.get_item(key)
+            item = fix.db.get_item(key)
         except KeyError:
             if warn:
                 logger.warning("FIX key %s not in the database; its bug is off",
                                key)
+            self._late = late_keys.watch(key, self._bind_late)
             return
+        self._bind(item)
+
+    def _bind(self, item):
+        self.item = item
         try:
             value_sig = self.item.valueChanged[self.item.dtype]
         except (KeyError, TypeError):
@@ -121,13 +136,22 @@ class BugBinding(QObject):
             self._connect(sig, self._emit_quality)
         self._connect(self.item.annunciateChanged, self._emit)
 
+    def _bind_late(self, item):
+        self._late = None
+        self._bind(item)
+        self.bound.emit()
+        self._emit_quality()
+
     def _connect(self, sig, slot):
         sig.connect(slot)
         self._connections.append((sig, slot))
 
     def unbind(self):
         """Disconnect from the item; neither signal fires again. Safe to call
-        twice, and on a binding whose key was missing."""
+        twice, and on a binding whose key was missing (it is not bound if the
+        key is defined later)."""
+        late_keys.cancel(self._late)
+        self._late = None
         for sig, slot in self._connections:
             try:
                 sig.disconnect(slot)
