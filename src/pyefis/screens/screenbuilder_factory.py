@@ -704,20 +704,32 @@ def _tank_prop():
 # Unit switching (AER-6586, INS3). screenbuilder_options switches an option's
 # units only on a type whose record declares it, so these declarations decide
 # which instruments switch. The readout starts in the first unit named here
-# unless the preferences ``units:`` block names the other.
+# unless the preferences ``units:`` block names the other. Unticked, the
+# readout shows the bus value and never converts, so the label names the
+# units rather than reading as an optional extra (UNITLBL1, pyEfis#876):
+# (label, the units the bus carries, the unit the readout starts in).
 _UNIT_SWITCH_LABELS = {
-    "temperature": ("Switch temperature units", "deg F and deg C"),
-    "temperature_difference": ("Switch temperature-difference units",
-                               "deg F and deg C, as a difference (a span)"),
-    "pressure": ("Switch pressure units", "inHg and hPa"),
-    "altitude": ("Switch altitude units", "feet and metres"),
+    "temperature": ("Temperature in \N{DEGREE SIGN}F/\N{DEGREE SIGN}C "
+                    "(Units button switches)",
+                    "\N{DEGREE SIGN}C", "\N{DEGREE SIGN}F"),
+    "temperature_difference": (
+        "Temperature difference in \N{DEGREE SIGN}F/\N{DEGREE SIGN}C "
+        "(Units button switches)",
+        "\N{DEGREE SIGN}C, as a difference (a span)",
+        "\N{DEGREE SIGN}F"),
+    "pressure": ("Pressure in inHg/hPa (Units button switches)",
+                 "inHg", "inHg"),
+    "altitude": ("Altitude in ft/m (Units button switches)", "feet", "feet"),
 }
 
 
 def _unit_switch_prop(name):
-    label, units = _UNIT_SWITCH_LABELS[name]
+    label, bus, first = _UNIT_SWITCH_LABELS[name]
     return Prop(name, "boolean", default=False, apply="special", label=label,
-                help=f"the Units button switches the readout between {units}")
+                help=f"ticked: the readout starts in {first} (or the unit "
+                     f"the preferences units: block names) and the Units "
+                     f"button switches it; unticked: it shows the bus "
+                     f"units, {bus}, and does not switch")
 
 
 def _egt_mode_prop():
