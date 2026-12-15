@@ -188,6 +188,7 @@ gauge slots (`ARC1`, `BAR15`; see
 | `CHT11` to `CHT1c` | Cylinder head temperature per cylinder (same count); `CHTMAX1` is the hottest |
 | `FUELP1` / `FUELF1` | Fuel pressure / flow |
 | `FUELQT`, `FUELQ1` to `FUELQ3` | Fuel quantity, total and per tank |
+| `FUELREMX` | Fuel remaining reported by an external fuel computer (a Shadin FC-10); shown under the fuel bars with the `FUEL_COMPUTER` flag |
 | `VOLT` / `CURRNT` | Bus voltage / current |
 | `THR1` | Throttle |
 

@@ -358,8 +358,13 @@ settings. So a slot's settings override the screen file.
 
 Flags that turn parts of the stock screens on and off: `CYLINDER_1` to
 `CYLINDER_4`, `TRIM_CONTROLS` and `PITCH_TRIM` / `YAW_TRIM` / `ROLL_TRIM`,
-`WIND_DISPLAY`, `VSI_BALL`, `VSI_TAPE`, and `AUTO_START` (needed for pyEFIS to
-stay running when started by systemd).
+`WIND_DISPLAY`, `VSI_BALL`, `VSI_TAPE`, `FUEL_COMPUTER`, and `AUTO_START`
+(needed for pyEFIS to stay running when started by systemd).
+
+`FUEL_COMPUTER` is for an installation with an external fuel computer, such as
+a Shadin FC-10, whose remaining fix-gateway publishes as `FUELREMX`. Set it
+`true` and the stock fuel bars shorten to make room for an `FC REM:` readout of
+that key below them. It ships `false`.
 
 An instrument refers to a flag with `disabled:`:
 
@@ -369,7 +374,8 @@ An instrument refers to a flag with `disabled:`:
 | `options: {disabled: FLAG}` in a ganged group | Built, then hidden; its slot is kept. | yes |
 | `options: {disabled: FLAG}` on any other instrument | Built, then hidden. | yes |
 
-A flag that is not in `enabled:` stops the screen loading.
+A flag that is not in `enabled:` reads as `false`, so an older
+`preferences.yaml` does not stop a newer screen loading.
 
 ```yaml
 enabled:

@@ -1,5 +1,8 @@
 instruments:
+  # The stock fuel bars, at full height when no external fuel computer is
+  # fitted (preference FUEL_COMPUTER off, the default).
   - type: ganged_vertical_bar_gauge
+    disabled: not FUEL_COMPUTER
     gang_type: horizontal
     ratio: 0.2
     row: 0
@@ -9,7 +12,7 @@ instruments:
       columns: 45
     groups:
       - name: FUEL
-        gap: 0 
+        gap: 0
         common_options:
           show_units: true
           small_font_percent: 0.060
@@ -20,9 +23,9 @@ instruments:
         instruments:
           -
             preferences: BAR1
-          -   
+          -
             preferences: BAR2
-          - 
+          -
             preferences: BAR3
           -
             preferences: BAR4
@@ -30,3 +33,62 @@ instruments:
             preferences: BAR5
           -
             preferences: BAR6
+  # With an external fuel computer (a Shadin FC-10, FUELC9): the same bars,
+  # shortened to make room for the computer's own remaining below them.
+  # FUELREMX is that computer's figure, read as published; the display
+  # computes nothing from it (fix-gateway doc/fuel_computer.md section 1).
+  - type: ganged_vertical_bar_gauge
+    disabled: FUEL_COMPUTER
+    gang_type: horizontal
+    ratio: 0.2
+    row: 0
+    column: 0
+    span:
+      rows: 34
+      columns: 45
+    groups:
+      - name: FUEL
+        gap: 0
+        common_options:
+          show_units: true
+          small_font_percent: 0.060
+          big_font_percent: 0.085
+          bar_width_percent: 0.5
+          line_width_percent: 0.7
+          text_gap: 8
+        instruments:
+          -
+            preferences: BAR1
+          -
+            preferences: BAR2
+          -
+            preferences: BAR3
+          -
+            preferences: BAR4
+          -
+            preferences: BAR5
+          -
+            preferences: BAR6
+  - type: static_text
+    disabled: FUEL_COMPUTER
+    row: 34.5
+    column: 1
+    span:
+      rows: 5
+      columns: 22
+    options:
+      text: "FC REM:"
+      font_mask: "XXXXXXX"
+      alignment: AlignRight
+  - type: numeric_display
+    disabled: FUEL_COMPUTER
+    row: 34.5
+    column: 24
+    span:
+      rows: 5
+      columns: 20
+    options:
+      font_mask: "000.0"
+      dbkey: FUELREMX
+      decimal_places: 1
+      show_units: true
