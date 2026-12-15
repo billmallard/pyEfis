@@ -1,0 +1,36 @@
+py-spy record --rate 50 --duration 20 (non-idle samples), Beelink, X-Plane SR22 live
+
+before: dev, stock EMS button files
+  samples 849; in Button code 639 (75%); setStyleSheet line 393; pycond 140
+     389  setStyle (pyefis/instruments/button/__init__.py:337)
+      95  main (pyefis/main.py:578)
+      32  value (pyavtools/fix/__init__.py:163)
+      30  parse (ast.py:52)
+
+after1: fix, stock files, min 1-8
+  samples 941; in Button code 0 (0%); setStyleSheet line 0; pycond 0
+     290  main (pyefis/main.py:578)
+      58  run (pyavtools/fix/client.py:182)
+      36  blit_window_image (pyefis/instruments/map/layers/__init__.py:283)
+      35  polylines_in_range (pyefis/instruments/ai/highway_db.py:103)
+
+after2: fix, stock files, min 9-18
+  samples 911; in Button code 1 (0%); setStyleSheet line 0; pycond 0
+     310  main (pyefis/main.py:578)
+      47  blit_window_image (pyefis/instruments/map/layers/__init__.py:283)
+      42  run (pyavtools/fix/client.py:182)
+      38  polylines_in_range (pyefis/instruments/ai/highway_db.py:103)
+
+after3: fix, stock files, RADIO screen
+  samples 717; in Button code 0 (0%); setStyleSheet line 0; pycond 0
+     220  main (pyefis/main.py:578)
+      68  paintEvent (pyefis/instruments/ai/ai_widget.py:1774)
+      41  run (pyavtools/fix/client.py:182)
+      34  paintEvent (pyefis/instruments/altimeter/__init__.py:540)
+
+interim: dev, interim files (CHT/EGT removed)
+  samples 821; in Button code 7 (1%); setStyleSheet line 1; pycond 0
+     251  main (pyefis/main.py:578)
+      41  run (pyavtools/fix/client.py:182)
+      34  blit_window_image (pyefis/instruments/map/layers/__init__.py:283)
+      19  paintEvent (pyefis/instruments/ai/ai_widget.py:1774)
