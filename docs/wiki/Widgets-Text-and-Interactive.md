@@ -183,11 +183,12 @@ focus keys and KNOB FREE, the six flight plan launchers, map DCLTR, the
 COM1 and COM2 standby focus keys, the
 eleven map toggles (`buttons/map-airports.yaml` to `map-metar.yaml`, then
 `map-traffic.yaml` and `map-airspace.yaml`, see
-[Moving Map](Moving-Map#using-it)), and the NAV1 and NAV2 standby focus keys
-(`buttons/nav1-standby-focus.yaml`, `nav2-standby-focus.yaml`). Each
+[Moving Map](Moving-Map#using-it)), the NAV1 and NAV2 standby focus keys
+(`buttons/nav1-standby-focus.yaml`, `nav2-standby-focus.yaml`) and the map
+orientation (`buttons/map-orientation.yaml`). Each
 runs its button file's command on that button's key (`TSBTN{id}1` to
 `TSBTN{id}11`, `TSBTN{id}27` to `TSBTN{id}33` and `TSBTN{id}36` to
-`TSBTN{id}65`), on every
+`TSBTN{id}66`), on every
 screen; a launcher's two actions are two bindings on its key, run in file
 order. A binding whose key the gateway does not define is skipped, with an
 error in the log, and the display still starts: the keys from `TSBTN{id}41`

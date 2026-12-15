@@ -195,14 +195,19 @@ panel under the TRK box, clear of the deviation scale.
 - **Map buttons:** one stock button per toggle turns a layer, the style, the
   radar or the METAR dots on and off: `buttons/map-airports.yaml`,
   `map-waypoints`, `map-navaids`, `map-airways`, `map-roads`, `map-rivers`,
-  `map-style`, `map-radar`, `map-metar`, `map-traffic` and `map-airspace`.
+  `map-style`, `map-radar`, `map-metar`, `map-traffic`, `map-airspace` and
+  `map-orientation`.
   Each writes one shared key (`MAPAIRPORTS` ... `MAPRIVERS`, `MAPSTYLE`,
-  `MAPRADAR`, `MAPMETAR`, `MAPTRAFFIC`, `MAPAIRSPACE`). A
-  toggle lights green while it is on; the style button reads STD or NAV. A
+  `MAPRADAR`, `MAPMETAR`, `MAPTRAFFIC`, `MAPAIRSPACE`, `MAPORIENT`). A
+  toggle lights green while it is on; the style button reads STD or NAV, the
+  orientation button TRK UP or N UP. A
   control head reaches the same toggles by pulsing the button's slot
-  (`TSBTN{id}53` to `TSBTN{id}63`), so the head and the glass always agree. The map
-  follows a key only if it is bound (`layer_keys: MAP`, `map_style_key`,
-  `nexrad_key`, `flight_category_key`); the stock map screens bind all four.
+  (`TSBTN{id}53` to `TSBTN{id}63`, and `TSBTN{id}66` for the orientation, which
+  the Tessera map page's ORIENT key pulses), so the head and the glass always
+  agree. The map follows a key only if it is bound (`layer_keys: MAP`,
+  `map_style_key`, `nexrad_key`, `flight_category_key`, `orientation_key`);
+  the stock map screens bind all five. The navigation display stays track up
+  whatever `MAPORIENT` says.
 - **Layer panel:** with `layer_panel` on, a **LAYERS** key at the bottom left
   opens one-tap toggles for airports, airspace, waypoints, navaids, airways,
   roads, rivers and traffic. A filled key is on, an outline is off, and a dimmed key

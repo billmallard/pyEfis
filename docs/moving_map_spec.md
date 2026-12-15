@@ -650,10 +650,10 @@ toggle the glass has. A head pulses the button's `TSBTN{id}NN` slot; the
 stock data binding on that slot (`databindings/stock.yaml`) runs the
 button's command on any screen, so pyEfis stays the one writer of the map
 keys. Each button writes only its key, never a layer, and shows the key's
-state (green on, grey off; STYLE shows STD or NAV). A map follows a key
-only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
-`nexrad_key`, `flight_category_key`); the shipped map screens
-(`FLIGHTPLAN`, `MAP_CTL_TEST`) bind all four.
+state (green on, grey off; STYLE shows STD or NAV, ORIENT TRK UP or N UP).
+A map follows a key only if its screen binds it (`layer_keys: MAP`,
+`map_style_key`, `nexrad_key`, `flight_category_key`, `orientation_key`);
+the shipped map screens (`FLIGHTPLAN`, `MAP_CTL_TEST`) bind all five.
 
 | Slot | Button file | Key | Command |
 |---|---|---|---|
@@ -668,16 +668,21 @@ only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
 | 61 | `map-metar.yaml` | `MAPMETAR` | toggle |
 | 62 | `map-traffic.yaml` (MAPCTL3) | `MAPTRAFFIC` | toggle |
 | 63 | `map-airspace.yaml` (AIRSP5) | `MAPAIRSPACE` | toggle |
+| 66 | `map-orientation.yaml` (MAPORIENT1) | `MAPORIENT` | cycle TRK UP, N UP |
 
-The slots need a fix-gateway with 63 touchscreen buttons a node; on an
-older one each binding on a missing slot is skipped with a log line, and
-the rest load.
+The slots need a fix-gateway with 63 touchscreen buttons a node (66 for
+the orientation); on an older one each binding on a missing slot is
+skipped with a log line, and the rest load. A map that binds `MAPORIENT`
+after a head set it adopts the key; one that binds while the key is still
+at its initial (0, track up) seeds it from its own `orientation`. 64 and 65
+are the NAV standby focus keys.
 
 | ID | Requirement | Verified by |
 |---|---|---|
 | **MAP-CTL-001** | A write to a bound `MAPSTYLE`, `MAPRADAR` or `MAPMETAR` drives the map's style or layer, with no Qt call on the FIX thread and no screen reload; a value restored before the map binds wins over the screen. | `tests/instruments/test_map_control_keys.py::test_a_style_write_restyles_the_map_without_a_reload`, `::test_a_style_write_off_the_gui_thread_makes_no_qt_call`, `::test_a_weather_key_drives_its_layer_and_wakes_its_worker`, `::test_a_restored_style_wins_over_the_screen` |
 | **MAP-CTL-002** | The RADAR key on the map writes `MAPRADAR`, so the glass and a head agree. | `tests/instruments/test_map_control_keys.py::test_the_radar_key_on_the_map_writes_mapradar` |
 | **MAP-CTL-003** | Each map button, pressed on the glass or pulsed by a head, writes only its own key. | `tests/hmi/test_panel_bindings.py::test_each_map_pulse_toggles_only_its_key`, `::test_each_map_button_file_writes_only_its_key` |
+| **MAP-CTL-004** | A head's ORIENT press steps `MAPORIENT` track up, north up, track up on any screen, and a map that binds the key after it was set takes the key's orientation rather than seeding its own over it. | `tests/hmi/test_panel_bindings.py::test_orientation_pulse_steps_track_up_and_north_up`, `tests/instruments/test_live_binding.py::test_a_map_binding_late_adopts_north_up_set_by_a_head` |
 
 ### 5.14 Airspace (`airspace`, z=15, default on, AIRSP4, CAP-204, billmallard/pyEfis#757)
 
