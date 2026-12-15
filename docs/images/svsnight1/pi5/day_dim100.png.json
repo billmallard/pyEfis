@@ -1,0 +1,56 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "ee6fead7",
+ "run": "local: tools/svs_capture.py --offscreen --lat 34.43 --lon -119.70 --alt 2900 --heading 350 --pitch 0 --width 800 --height 480 --range 30 --tiles /data/makerplane-data/terrain/tiles --water /data/makerplane-data/water/current/water.sqlite --nasr /data/makerplane-data/navdata/current/airports.sqlite --dof /data/makerplane-data/obstacles/current/obstacles.sqlite --scene-palette day --dim 100 --out /home/wpballard/bench-scratch/aer8175/out/day_dim100.png",
+ "device": "Raspberry Pi 5 Model B Rev 1.1 (eglfs)",
+ "sha256": "a93fde29e0e85ad58116196d44e50762f1d8c0d00414e5e55a2281ee086d828d",
+ "created_utc": "2026-12-15T16:30:20Z",
+ "platform": {
+  "board": "Raspberry Pi 5 Model B Rev 1.1",
+  "soc": "brcm,bcm2712",
+  "soc_variant": "bcm2712d0",
+  "cpu_part": "0x41:0xd0b",
+  "cpu_model": "Cortex-A76",
+  "revision": "d04171",
+  "cpus_online": "0-3",
+  "cpus_online_count": 4,
+  "cpufreq": [
+   {
+    "policy": "policy0",
+    "cpus": "0 1 2 3",
+    "driver": "cpufreq-dt",
+    "governor": "ondemand",
+    "min_khz": 1500000,
+    "max_khz": 2400000,
+    "hw_min_khz": 1500000,
+    "hw_max_khz": 2400000,
+    "cur_khz": 2400000
+   }
+  ],
+  "governor": "ondemand",
+  "affinity": "0-3",
+  "affinity_count": 4,
+  "throttle": {
+   "get_throttled": "0x0",
+   "now": [],
+   "since_boot": [],
+   "under_voltage_alarm": false
+  },
+  "temperature_c": {
+   "cpu-thermal": 52.35
+  },
+  "soc_temp_c": 52.35,
+  "kernel_cmdline": "reboot=w coherent_pool=1M 8250.nr_uarts=1 pci=pcie_bus_safe cgroup_disable=memory numa_policy=interleave nvme.max_host_mem_size_mb=32 numa=fake=8 system_heap.max_order=0 iommu_dma_numa_policy=interleave smsc95xx.macaddr=<redacted> vc_mem.mem_base=0x3fc00000 vc_mem.mem_size=0x40000000 console=ttyAMA10,115200 console=tty1 root=PARTUUID=<redacted> rootfstype=ext4 fsck.repair=yes rootwait quiet splash plymouth.ignore-serial-consoles cfg80211.ieee80211_regdom=US ds=<redacted>"
+ },
+ "pyefis_rev": "ee6fead7",
+ "capture_mode": "offscreen",
+ "requested_size": [
+  800,
+  480
+ ],
+ "actual_size": [
+  800,
+  480
+ ],
+ "argv": "tools/svs_capture.py --offscreen --lat 34.43 --lon -119.70 --alt 2900 --heading 350 --pitch 0 --width 800 --height 480 --range 30 --tiles /data/makerplane-data/terrain/tiles --water /data/makerplane-data/water/current/water.sqlite --nasr /data/makerplane-data/navdata/current/airports.sqlite --dof /data/makerplane-data/obstacles/current/obstacles.sqlite --scene-palette day --dim 100 --out /home/wpballard/bench-scratch/aer8175/out/day_dim100.png"
+}

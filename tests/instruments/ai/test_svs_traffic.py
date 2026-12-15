@@ -252,7 +252,8 @@ def test_traffic_is_the_last_overlay_drawn_with_no_depth_test(
     g = svs_gl.SVSGLRenderer(renderer)
     g._overlay_program = _Prog()
     g._overlay_u = {k: 0 for k in ("u_vp", "u_ac_e", "u_ac_n",
-                                   "u_earth_curv", "u_haze_inv")}
+                                   "u_earth_curv", "u_haze_inv",
+                                   "u_haze_color")}
     g._frame_vp = g._frame_ac_e = g._frame_ac_n = 0.0
     g._frame_curv = g._frame_haze_inv = 0.0
     g._text_atlas_uvs = UVS
