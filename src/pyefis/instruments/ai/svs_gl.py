@@ -110,9 +110,12 @@ uniform float u_morph_on;          // 1 = geomorph toward the next-coarser
                                    // outermost level — nothing to match)
 uniform sampler2D u_heightmap;     // R32F, single-channel metres
 uniform vec3  u_sun_dir;           // light vector, ENU (sun_position)
+uniform float u_ambient;           // scene palette lighting (SVSNIGHT1)
+uniform float u_diffuse;
 
 out float v_clearance_ft;
-out float v_intensity;
+out float v_lit_scene;            // non-alert terrain lighting
+out float v_lit_day;              // alert terrain: the day lighting
 out float v_is_water;
 out float v_dist;                  // metres from aircraft (haze)
 out vec2  v_tex;                   // world-anchored noise coords
@@ -120,8 +123,6 @@ out vec2  v_tex;                   // world-anchored noise coords
 const float M_PER_FT      = 0.3048;
 const float FT_PER_M      = 3.28084;
 const float SLOPE_EXAG    = 1.0;
-const float AMBIENT       = 0.35;
-const float DIFFUSE       = 0.65;
 const float WATER_THR_M   = -1000.0;
 // Geomorph band: fraction of the level half-extent where the blend to
 // the next-coarser surface starts / completes. Ends short of 1.0 so the
@@ -169,8 +170,11 @@ void main() {
     float dN = ((elev_n_m - elev_m) / max(texel_m.y, 1.0)) * SLOPE_EXAG;
     float mag = sqrt(dE * dE + dN * dN + 1.0);
     vec3 normal = vec3(-dE / mag, -dN / mag, 1.0 / mag);
+    // Direction from u_sun_dir (SVSSUN1); strength from the scene
+    // palette and dimmer, or the day light for alert terrain (SVSNIGHT1).
     float diff = clamp(dot(normal, normalize(u_sun_dir)), 0.0, 1.0);
-    v_intensity = AMBIENT + DIFFUSE * diff;
+    v_lit_scene = u_ambient + u_diffuse * diff;
+    v_lit_day   = DAY_AMBIENT + DAY_DIFFUSE * diff;
 
     // --- clipmap vertex-morph band -----------------------------------
     // Near this level's outer edge, morph the vertex height onto the
@@ -221,10 +225,13 @@ void main() {
 # order (safe, caution, warning, conflict, water).
 _PALETTE_UNIFORMS = ("COLOR_SAFE", "COLOR_CAUTION", "COLOR_WARNING",
                      "COLOR_CONFLICT", "COLOR_WATER")
+# Scene-palette uniforms (SVSNIGHT1), set from SVSRenderer.scene_light().
+_SCENE_UNIFORMS = ("u_scene_gain", "u_ambient", "u_diffuse", "u_haze_color")
 
 _FRAG_BODY = """
 in float v_clearance_ft;
-in float v_intensity;
+in float v_lit_scene;
+in float v_lit_day;
 in float v_is_water;
 in float v_dist;
 in vec2  v_tex;
@@ -252,9 +259,13 @@ uniform vec3 COLOR_WARNING;
 uniform vec3 COLOR_CONFLICT;
 uniform vec3 COLOR_WATER;
 
-// Washed-out horizon tone the haze fades toward — keyed to the AI's
-// sky gradient at the horizon so far terrain melts into the sky.
-const vec3 HAZE_COLOR     = vec3(0.65, 0.77, 0.90);
+// The scene palette at the panel dimmer's level (terrain_shading.
+// scene_light, SVSNIGHT1). They scale and haze the non-alert scene only
+// (u_ambient / u_diffuse light it, in the vertex shader); alert terrain
+// keeps the day lighting and DAY_HAZE.
+uniform float u_scene_gain;      // non-alert colour factor
+uniform vec3  u_haze_color;      // the tone far scene terrain fades
+                                 // toward: the sky at the horizon
 // Low-clearance end of the graded SAFE band — olive/tan, so rising
 // terrain warms as it approaches the green threshold (shape-from-
 // color, the G1000-style depth cue).
@@ -312,6 +323,26 @@ float hazard_light(int band, float lit) {
     return lit;
 }
 
+// Alert terrain is a painted hazard band on land. Its colours are
+// immutable tokens: lit and hazed as by day at full brightness, whatever
+// the scene palette or the panel dimmer (SVSNIGHT1).
+bool is_alert(int band, float water) {
+    if (water > 0.5) return false;
+    return band > BAND_NONE;
+}
+float light(bool alert) {
+    if (alert) return v_lit_day;
+    return v_lit_scene;
+}
+float color_gain(bool alert) {
+    if (alert) return 1.0;
+    return u_scene_gain;
+}
+vec3 haze_color(bool alert) {
+    if (alert) return DAY_HAZE;
+    return u_haze_color;
+}
+
 // The map's hypsometric base (terrain_shading.HYPSO_STOPS), linear
 // between stops and clamped at both ends, as np.interp does on the map.
 vec3 hypso(float e) {
@@ -328,8 +359,9 @@ vec3 hypso(float e) {
 void main() {
     float elev_ft = u_ac_alt_ft - v_clearance_ft;
     int band = terrain_band(v_clearance_ft, elev_ft);
+    bool alert = is_alert(band, v_is_water);
     vec3 base;
-    float lit = v_intensity;
+    float lit = light(alert);
     if (v_is_water > 0.5) {
         base = COLOR_WATER;
     } else if (band == BAND_CONFLICT) {
@@ -354,6 +386,7 @@ void main() {
     if (u_relief > 0.5 && v_is_water < 0.5) {
         lit = hazard_light(band, lit);
     }
+    base *= color_gain(alert);
     vec3 shaded = base * lit;
 
     // World-anchored ground texture: two octaves of value noise,
@@ -391,7 +424,7 @@ void main() {
 
     if (u_haze_inv > 0.0) {
         float fog = 1.0 - exp(-v_dist * u_haze_inv);
-        shaded = mix(shaded, HAZE_COLOR, fog);
+        shaded = mix(shaded, haze_color(alert), fog);
     }
 
     outColor = vec4(shaded, 1.0);
@@ -443,17 +476,39 @@ in float v_dist;
 uniform vec4 u_color;
 uniform float u_haze_inv;        // 1 / haze_distance_m, or 0 = off
 uniform float u_fog_strength;    // per-layer: water 1.0, symbology less
+uniform vec3 u_haze_color;       // the scene palette's haze (SVSNIGHT1)
 out vec4 outColor;
-
-const vec3 HAZE_COLOR = vec3(0.65, 0.77, 0.90);
 
 void main() {
     vec3 c = u_color.rgb;
     if (u_haze_inv > 0.0 && u_fog_strength > 0.0) {
         float fog = (1.0 - exp(-v_dist * u_haze_inv)) * u_fog_strength;
-        c = mix(c, HAZE_COLOR, fog);
+        c = mix(c, u_haze_color, fog);
     }
     outColor = vec4(c, u_color.a);
+}
+"""
+
+
+# ---------------------------------------------------------------------------
+# Sky pass (SVSNIGHT1): one full-viewport quad, multiply-blended over what
+# the AI painted beneath the SVS -- its sky gradient, which is also its land
+# fill while the SVS draws terrain -- so the night palette and the panel
+# dimmer darken the sky and keep its gradient. Drawn before the terrain.
+# ---------------------------------------------------------------------------
+_SKY_VERT_BODY = """
+in vec2 a_ndc;
+void main() {
+    gl_Position = vec4(a_ndc, 0.0, 1.0);
+}
+"""
+
+_SKY_FRAG_BODY = """
+uniform vec3 u_sky_mul;
+out vec4 outColor;
+
+void main() {
+    outColor = vec4(u_sky_mul, 1.0);
 }
 """
 
@@ -756,6 +811,15 @@ class SVSGLRenderer:
         self._text_atlas_tex_id: int | None = None
         self._text_atlas_uvs: dict[str, tuple] = {}
 
+        # Sky pass (SVSNIGHT1) and the frame's scene light: the scene
+        # palette at the panel dimmer's level, read once per frame.
+        self._sky_program: QOpenGLShaderProgram | None = None
+        self._sky_vao: QOpenGLVertexArrayObject | None = None
+        self._sky_vbo: QOpenGLBuffer | None = None
+        self._sky_u_mul = -1
+        self._frame_light = terrain_shading.scene_light(
+            terrain_shading.DEFAULT_SCENE_PALETTE, None)
+
         log.info("SVSGLRenderer initialised (direct-to-viewport, P5)")
 
     # ------------------------------------------------------------------
@@ -806,6 +870,8 @@ class SVSGLRenderer:
             gl.glViewport(0, 0,
                           int(round(w * device_pixel_ratio)),
                           int(round(h * device_pixel_ratio)))
+            self._begin_frame_light()
+            self._draw_sky()
             self._render_frame(
                 w, h, ac_lat, ac_lon, ac_alt_ft, pitch_deg, roll_deg,
                 heading_deg, pixels_per_deg, range_nm)
@@ -957,6 +1023,7 @@ class SVSGLRenderer:
                 self._program.setUniformValue(
                     self._u["u_yellow_ft"], float(p.yellow_ft))
                 self._set_palette_uniforms(self._program)
+                self._set_scene_uniforms(self._program)
                 near = self._near_airport(ac_lat, ac_lon)
                 self._program.setUniformValue(
                     self._u["u_near_airport"], 1.0 if near else 0.0)
@@ -1071,6 +1138,76 @@ class SVSGLRenderer:
             gl.glActiveTexture(gl.GL_TEXTURE0)
             gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
 
+    def _draw_sky(self):
+        """Multiply what lies beneath the SVS by the frame's sky factor.
+        Nothing is drawn when the factor is 1 (day, full brightness), so
+        that scene is the one from before SVSNIGHT1, pixel for pixel."""
+        mul = tuple(float(c) for c in self._frame_light["sky"])
+        if all(c >= 1.0 for c in mul):
+            return
+        self._ensure_sky_program()
+        was_blend = bool(gl.glIsEnabled(gl.GL_BLEND))
+        funcs = [int(gl.glGetIntegerv(e)) for e in (
+            gl.GL_BLEND_SRC_RGB, gl.GL_BLEND_DST_RGB,
+            gl.GL_BLEND_SRC_ALPHA, gl.GL_BLEND_DST_ALPHA)]
+        self._sky_program.bind()
+        self._sky_vao.bind()
+        try:
+            gl.glEnable(gl.GL_BLEND)
+            # dst * src: the sky keeps its gradient, scaled per channel.
+            gl.glBlendFunc(gl.GL_DST_COLOR, gl.GL_ZERO)
+            self._sky_program.setUniformValue(self._sky_u_mul, *mul)
+            gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, 4)
+        finally:
+            gl.glBlendFuncSeparate(*funcs)
+            if not was_blend:
+                gl.glDisable(gl.GL_BLEND)
+            self._sky_vao.release()
+            self._sky_program.release()
+
+    def _ensure_sky_program(self):
+        if self._sky_program is not None:
+            return
+        header = self._shader_header()
+        fheader = header
+        if "es" in header:
+            fheader = "#version 300 es\nprecision mediump float;\n"
+        prog = QOpenGLShaderProgram()
+        if not prog.addShaderFromSourceCode(
+                QOpenGLShader.ShaderTypeBit.Vertex, header + _SKY_VERT_BODY):
+            raise RuntimeError(f"sky vertex shader compile failed: {prog.log()}")
+        if not prog.addShaderFromSourceCode(
+                QOpenGLShader.ShaderTypeBit.Fragment,
+                fheader + _SKY_FRAG_BODY):
+            raise RuntimeError(
+                f"sky fragment shader compile failed: {prog.log()}")
+        if not prog.link():
+            raise RuntimeError(f"sky shader link failed: {prog.log()}")
+        a_ndc = prog.attributeLocation("a_ndc")
+        self._sky_u_mul = prog.uniformLocation("u_sky_mul")
+        if a_ndc < 0 or self._sky_u_mul < 0:
+            raise RuntimeError("sky shader: a_ndc or u_sky_mul not found")
+        quad = np.array([-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0],
+                        np.float32)
+        self._sky_vao = QOpenGLVertexArrayObject()
+        self._sky_vao.create()
+        self._sky_vbo = QOpenGLBuffer(QOpenGLBuffer.Type.VertexBuffer)
+        self._sky_vbo.create()
+        self._sky_vao.bind()
+        try:
+            self._sky_vbo.bind()
+            try:
+                self._sky_vbo.allocate(quad.tobytes(), quad.nbytes)
+                prog.bind()
+                prog.enableAttributeArray(a_ndc)
+                prog.setAttributeBuffer(a_ndc, gl.GL_FLOAT, 0, 2, 8)
+                prog.release()
+            finally:
+                self._sky_vbo.release()
+        finally:
+            self._sky_vao.release()
+        self._sky_program = prog
+
     def _near_airport(self, ac_lat: float, ac_lon: float) -> bool:
         """Cached airport-proximity test — see SVSRenderer.near_airport
         (position-keyed; replaces the per-frame sqlite query)."""
@@ -1104,7 +1241,8 @@ class SVSGLRenderer:
         if self._overlay_a_world_pos < 0:
             raise RuntimeError("overlay shader: a_world_pos not found")
         for name in ("u_vp", "u_ac_e", "u_ac_n", "u_earth_curv",
-                     "u_color", "u_haze_inv", "u_fog_strength"):
+                     "u_color", "u_haze_inv", "u_fog_strength",
+                     "u_haze_color"):
             loc = prog.uniformLocation(name)
             if loc < 0:
                 raise RuntimeError(f"overlay shader: {name} not found")
@@ -1434,14 +1572,16 @@ class SVSGLRenderer:
     def _render_text_groups_cached(self, groups, slot_prefix,
                                    w, h, ac_lat, ac_lon, ac_alt_ft,
                                    pitch_deg, roll_deg, heading_deg,
-                                   pixels_per_deg):
+                                   pixels_per_deg, scene=False):
         """Draw a dict ``{color_rgba: verts_np}`` of textured quads with
         the shared text-program state bound ONCE, then one cached draw
         per colour group. Replaces the previous per-group
         _render_text_overlay loop, which rebound the program, re-set
         every uniform, re-bound the atlas, and re-uploaded the buffer
         for each of the (up to eight) obstacle colour groups every
-        frame."""
+        frame. *scene* draws each group in its colour scaled by the
+        scene gain (``_scene_rgba``); the cached slot stays keyed by the
+        unscaled colour, so the dimmer never multiplies the slots."""
         if not groups:
             return
         self._ensure_text_program()
@@ -1463,7 +1603,8 @@ class SVSGLRenderer:
                 if verts is None or verts.size == 0:
                     continue
                 self._draw_text_quads_cached(
-                    f"{slot_prefix}:{color}", verts, color)
+                    f"{slot_prefix}:{color}", verts,
+                    self._scene_rgba(color) if scene else color)
             gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
         finally:
             prog.release()
@@ -1549,6 +1690,8 @@ class SVSGLRenderer:
                                  float(self._frame_curv))
             prog.setUniformValue(self._overlay_u["u_haze_inv"],
                                  float(self._frame_haze_inv))
+            prog.setUniformValue(self._overlay_u["u_haze_color"],
+                                 *self._frame_light["haze"])
 
 
             # Phase 1 — water.
@@ -1563,7 +1706,8 @@ class SVSGLRenderer:
                     if tris is not None and tris.size > 0:
                         # The palette's water band, so polygon water
                         # matches void/ocean terrain cells.
-                        color = (*p.palette_rgb01()[4], 1.0)
+                        color = self._scene_rgba(
+                            (*p.palette_rgb01()[4], 1.0))
                         with p._perf.time("water.gl_draw"):
                             self._draw_overlay_cached(
                                 "water", tris, color,
@@ -1591,12 +1735,12 @@ class SVSGLRenderer:
                             if casing is not None and casing.size:
                                 self._draw_overlay_cached(
                                     "highways_casing", casing,
-                                    p._road_casing_color,
+                                    self._scene_rgba(p._road_casing_color),
                                     gl.GL_TRIANGLES, fog_strength=1.0)
                             if fill is not None and fill.size:
                                 self._draw_overlay_cached(
                                     "highways", fill,
-                                    p._road_color,
+                                    self._scene_rgba(p._road_color),
                                     gl.GL_TRIANGLES, fog_strength=1.0)
 
             # Obstacles: world-scaled FAA-symbol billboards (the
@@ -1647,7 +1791,8 @@ class SVSGLRenderer:
                             self._draw_overlay_cached(
                                 "runway_poly",
                                 rwy_tris,
-                                (55/255.0, 55/255.0, 55/255.0, 1.0),
+                                self._scene_rgba(
+                                    (55/255.0, 55/255.0, 55/255.0, 1.0)),
                                 gl.GL_TRIANGLES, fog_strength=0.4)
 
                 # Phase 4a — non-text runway markings (threshold bars,
@@ -1667,8 +1812,8 @@ class SVSGLRenderer:
                             self._draw_overlay_cached(
                                 "runway_markings",
                                 mk_tris,
-                                (245/255.0, 245/255.0,
-                                 245/255.0, 1.0),
+                                self._scene_rgba((245/255.0, 245/255.0,
+                                                  245/255.0, 1.0)),
                                 gl.GL_TRIANGLES)
 
             # Phase 4b — runway designator text. Collected as
@@ -1706,7 +1851,7 @@ class SVSGLRenderer:
                                     "runway_designator",
                                     w, h, ac_lat, ac_lon, ac_alt_ft,
                                     pitch_deg, roll_deg, heading_deg,
-                                    pixels_per_deg)
+                                    pixels_per_deg, scene=True)
                         finally:
                             prog.bind()
 
@@ -1760,13 +1905,15 @@ class SVSGLRenderer:
                             if poles is not None and poles.size:
                                 self._set_pole_line_width()
                                 self._draw_overlay_cached(
-                                    "flag_poles" + sfx, poles, pc,
+                                    "flag_poles" + sfx, poles,
+                                    self._scene_rgba(pc),
                                     gl.GL_LINES, fog_strength=0.4)
                                 gl.glLineWidth(1.0)
                             tris = flags.get("flags" + sfx)
                             if tris is not None and tris.size:
                                 self._draw_overlay_cached(
-                                    "flag_tris" + sfx, tris, qc,
+                                    "flag_tris" + sfx, tris,
+                                    self._scene_rgba(qc),
                                     gl.GL_TRIANGLES, fog_strength=0.4)
                         # Identifier text: both variants under one text-
                         # program binding, keyed by colour so the normal
@@ -1786,7 +1933,7 @@ class SVSGLRenderer:
                                     text_groups, "flag",
                                     w, h, ac_lat, ac_lon, ac_alt_ft,
                                     pitch_deg, roll_deg, heading_deg,
-                                    pixels_per_deg)
+                                    pixels_per_deg, scene=True)
                             finally:
                                 prog.bind()
 
@@ -1857,7 +2004,7 @@ class SVSGLRenderer:
         if self._program is not None:
             return
         header = self._shader_header()
-        vsrc = header + _VERT_BODY
+        vsrc = header + terrain_shading.glsl_light_constants() + _VERT_BODY
         # Fragment needs explicit precision for ES 3.0; on desktop it's
         # ignored. We add it inside the body's frag header below.
         fheader = header
@@ -1893,7 +2040,7 @@ class SVSGLRenderer:
                      "u_green_ft", "u_yellow_ft", "u_near_airport",
                      "u_apt_gate_ft", "u_safe_grad", "u_relief",
                      "u_tex_amp",
-                     "u_grid_amp") + _PALETTE_UNIFORMS:
+                     "u_grid_amp") + _PALETTE_UNIFORMS + _SCENE_UNIFORMS:
             loc = prog.uniformLocation(name)
             if loc < 0:
                 log.warning("uniform %s not found (optimised out?)", name)
@@ -1906,6 +2053,28 @@ class SVSGLRenderer:
         mode = getattr(self._parent, "terrain_shading",
                        terrain_shading.DEFAULT_SHADING)
         return 1.0 if mode == "relief" else 0.0
+
+    def _begin_frame_light(self):
+        """Read this frame's scene light (palette at the dimmer's level)
+        once, so the terrain, the overlays and the sky agree."""
+        self._frame_light = self._parent.scene_light()
+
+    def _set_scene_uniforms(self, prog):
+        """Upload the scene palette at the panel dimmer's level (the
+        frame's ``scene_light``) to the terrain shader (SVSNIGHT1)."""
+        light = self._frame_light
+        prog.setUniformValue(self._u["u_scene_gain"], float(light["gain"]))
+        prog.setUniformValue(self._u["u_ambient"], float(light["ambient"]))
+        prog.setUniformValue(self._u["u_diffuse"], float(light["diffuse"]))
+        prog.setUniformValue(self._u["u_haze_color"],
+                             *(float(c) for c in light["haze"]))
+
+    def _scene_rgba(self, rgba):
+        """*rgba* scaled by the frame's scene gain: the colour a non-alert
+        overlay (water, roads, runways, airport flags) draws in. Alert
+        overlays (obstacles, traffic) and PAPI lights never pass here."""
+        g = self._frame_light["gain"]
+        return (rgba[0] * g, rgba[1] * g, rgba[2] * g, rgba[3])
 
     def _set_palette_uniforms(self, prog):
         """Upload the selected terrain palette's band colours to the
