@@ -132,12 +132,16 @@ def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     wraps = [a["change value wrap"] for b in buttons for c in b["conditions"]
              for a in c["actions"] if "change value wrap" in a]
     assert opts["nd_mode_key"] == "MAPNDMODE"
-    # The ND button is the stock file since TESSND1, with an explicit span 3.
-    assert wraps.count("MAPNDMODE, 1, 3") == 1
+    # The ND button is the stock file since TESSND1, with an explicit span 3,
+    # and skips the arc in north up since NDNUP1.
+    nd_wrap = "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1"
+    assert wraps.count(nd_wrap) == 1
     assert len({b["dbkey"] for b in buttons}) == len(buttons)
 
     fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, 3, "index", 0, "")
     fix.db.set_value("MAPNDMODE", 0)
+    fix.db.define_item("MAPORIENT", "MAPORIENT", "int", 0, 2, "index", 0, "")
+    fix.db.set_value("MAPORIENT", 0)
     item = fix.db.get_item("MAPNDMODE")
     item.bad = item.fail = False
     m = _map(qtbot, nd_mode_key=opts["nd_mode_key"])
@@ -145,7 +149,7 @@ def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     seen = []
     for _ in range(4):
         seen.append(m.nd_mode)
-        functions.changeValueWrap("MAPNDMODE, 1, 3")
+        functions.changeValueWrap(nd_wrap)
     assert seen == ["off", "expanded", "ctr", "off"]
 
 
