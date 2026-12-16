@@ -14,6 +14,8 @@
 #  along with this program; if not, write to the Free Software
 #  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
+import re
+
 import pyavtools.fix as fix
 
 
@@ -41,9 +43,23 @@ def changeValue(arg):
 # max - min, which suits an index key (NAVSRC 0..3 cycles 0, 1, 2).  A circular
 # key declares its circle as the period: HEADBUG is 0.0..359.9 on the bus, so
 # "HEADBUG, -1" alone would land 0 on 358.9; "HEADBUG, -1, 360" lands it on 359.
+# A fourth part, "skip V while OTHER W", steps over V while the key OTHER holds
+# W: "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1" steps the ND off, ctr, off in
+# north up, where a map draws the arc as the ctr rose (NDNUP1), and off, arc,
+# ctr in track up.  A held V is not rewritten; the next step leaves it.
+_SKIP = re.compile(r"^skip\s+(-?\d+)\s+while\s+(\S+)\s+(-?\d+)$")
+
+
 def changeValueWrap(arg):
     args = arg.split(",")
     i = fix.db.get_item(args[0].strip())
+    skip = None
+    if len(args) > 3:
+        m = _SKIP.match(args[3].strip())
+        if m is None:
+            raise ValueError("change value wrap: {!r} is not "
+                             "'skip V while KEY W'".format(args[3].strip()))
+        skip = (int(m.group(1)), fix.db.get_item(m.group(2)), int(m.group(3)))
     if len(args) > 2:
         span = float(args[2])
     else:
@@ -51,9 +67,22 @@ def changeValueWrap(arg):
     if span <= 0:
         i.value += i.dtype(args[1])
     else:
-        v = (float(i.value) + float(args[1]) - i.min) % span
-        i.value = i.dtype(i.min + v)
+        value = _wrapped(float(i.value), float(args[1]), i.min, span)
+        if skip and value == skip[0] and _holds(skip[1], skip[2]):
+            value = _wrapped(value, float(args[1]), i.min, span)
+        i.value = i.dtype(value)
     i.output_value()
+
+
+def _wrapped(value, delta, low, span):
+    return low + (value + delta - low) % span
+
+
+def _holds(item, value):
+    try:
+        return int(round(float(item.value))) == value
+    except (TypeError, ValueError, OverflowError):
+        return False
 
 
 # Copy one key's value into another.  arg should be "dest,source"; used for a
