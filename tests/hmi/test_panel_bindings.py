@@ -383,6 +383,96 @@ def test_nd_button_names_the_mode_set(panel_keys, qtbot):
         assert w._button.text() == text
 
 
+def _set(db, key, value):
+    item = db.get_item(key)
+    item.value = value
+    item.output_value()
+
+
+def test_nd_pulse_skips_the_arc_in_north_up(panel_keys):
+    # NDNUP1: in north up a map draws the arc as the centred rose, so the
+    # Tessera ND key's pulse steps off (0), ctr (2), off.
+    _start()
+    _set(panel_keys.db, "MAPORIENT", 1)
+    nd = panel_keys.db.get_item("MAPNDMODE")
+    seen = []
+    for _ in range(4):
+        _pulse("TSBTN167")
+        seen.append(nd.value)
+    assert seen == [2, 0, 2, 0]
+
+
+def test_nd_pulse_keeps_a_held_arc_across_an_orientation_flip(panel_keys):
+    # NDNUP1: a held arc is not rewritten when the map turns north up
+    # (MAPORIENT2 draws it as the rose); the next pulse goes to ctr.  Back in
+    # track up an arc held through north up still steps on to ctr, and the
+    # cycle runs through the arc again.
+    _start()
+    db = panel_keys.db
+    nd = db.get_item("MAPNDMODE")
+    _pulse("TSBTN167")
+    assert nd.value == 1
+    _pulse("TSBTN166")                       # the ORIENT key: north up
+    assert db.get_item("MAPORIENT").value == 1 and nd.value == 1
+    _pulse("TSBTN167")
+    assert nd.value == 2
+    _set(db, "MAPNDMODE", 1)                 # an arc set before the flip
+    _pulse("TSBTN166")                       # track up
+    assert db.get_item("MAPORIENT").value == 0 and nd.value == 1
+    seen = []
+    for _ in range(3):
+        _pulse("TSBTN167")
+        seen.append(nd.value)
+    assert seen == [2, 0, 1]
+
+
+ND_CYAN, ND_GREY = "#00ffff", "#6e7681"
+
+
+def _nd_look(w):
+    return w._button.text(), w._style["fg"].name()
+
+
+@pytest.mark.parametrize("orient, cycle", [
+    (0, [("ND ARC", ND_CYAN), ("ND CTR", ND_CYAN), ("ND OFF", ND_CYAN),
+         ("ND ARC", ND_CYAN)]),
+    (1, [("ND CTR", ND_CYAN), ("ND OFF", ND_CYAN), ("ND CTR", ND_CYAN),
+         ("ND OFF", ND_CYAN)]),
+], ids=["track-up", "north-up"])
+def test_nd_button_touch_cycles_by_orientation(panel_keys, qtbot, orient, cycle):
+    # NDNUP1: a touch on the glass button steps as the Tessera key's pulse
+    # does: off, arc, ctr in track up; off, ctr in north up.  With the stock
+    # binding live the touch acts once.
+    _start()
+    _set(panel_keys.db, "MAPORIENT", orient)
+    w = _button(qtbot, "map-nd.yaml", visible=True)
+    seen = []
+    for _ in range(4):
+        qtbot.mouseClick(w._button, Qt.MouseButton.LeftButton)
+        seen.append(_nd_look(w))
+    assert seen == cycle
+
+
+def test_nd_button_greys_a_held_arc_in_north_up(panel_keys, qtbot):
+    # NDNUP1: a held arc in north up still reads ND ARC (the mode set) but
+    # grey, as the Tessera ND key does; OFF and CTR, and the arc in track
+    # up, keep the button's cyan.  Each flip of either key restyles it.
+    hmi.initialize({"main": {"nodeID": 1}})
+    w = _button(qtbot, "map-nd.yaml", visible=True)
+    db = panel_keys.db
+    _set(db, "MAPNDMODE", 1)
+    assert _nd_look(w) == ("ND ARC", ND_CYAN)
+    _set(db, "MAPORIENT", 1)
+    assert _nd_look(w) == ("ND ARC", ND_GREY)
+    for mode, text in ((2, "ND CTR"), (0, "ND OFF")):
+        _set(db, "MAPNDMODE", mode)
+        assert _nd_look(w) == (text, ND_CYAN)
+    _set(db, "MAPNDMODE", 1)
+    assert _nd_look(w) == ("ND ARC", ND_GREY)
+    _set(db, "MAPORIENT", 0)
+    assert _nd_look(w) == ("ND ARC", ND_CYAN)
+
+
 def test_nd_binding_is_skipped_on_a_gateway_without_slot_67(fix, caplog):
     # A fix-gateway older than TESSND1 has 66 touchscreen slots: the ND
     # binding is skipped with a log line, and the orientation's still loads.

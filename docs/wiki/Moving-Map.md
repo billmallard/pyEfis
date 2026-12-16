@@ -201,7 +201,9 @@ panel under the TRK box, clear of the deviation scale.
   `MAPRADAR`, `MAPMETAR`, `MAPTRAFFIC`, `MAPAIRSPACE`, `MAPORIENT`,
   `MAPNDMODE`). A
   toggle lights green while it is on; the style button reads STD or NAV, the
-  orientation button TRK UP or N UP, the ND button ND OFF, ND ARC or ND CTR. A
+  orientation button TRK UP or N UP, the ND button ND OFF, ND ARC or ND CTR.
+  In north up the ND button skips the arc, which the map draws as the
+  centred rose: off, centred, off, and a held ND ARC reads grey. A
   control head reaches the same toggles by pulsing the button's slot
   (`TSBTN{id}53` to `TSBTN{id}63`, `TSBTN{id}66` for the orientation and
   `TSBTN{id}67` for the ND, which the Tessera map page's ORIENT and ND keys
