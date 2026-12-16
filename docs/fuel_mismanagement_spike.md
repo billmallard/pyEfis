@@ -271,13 +271,13 @@ without it.
 
 | Id | What | Chains | Repo | Issue |
 |---|---|---|---|---|
-| FUELMM2 | Fuel at the destination below the reserve: a CAS caution and a reserve setting in minutes | X1 | fix-gateway | ISSUE_FUELMM2 |
-| FUELMM8 | `FUELDEST` on the EMS fuel strip | X1 | pyEfis | ISSUE_FUELMM8 |
-| FUELMM3 | A tank below its low limit while another holds fuel, and fuel pressure low, as CAS cautions from the existing annunciate flags | S1, S2, S4, X2 | fix-gateway | ISSUE_FUELMM3 |
-| FUELMM4 | The totalizer disagreeing with the tanks, and a load entered above the tanks, as CAS lines | X2, X3 | fix-gateway | ISSUE_FUELMM4 |
-| FUELMM5 | Tank imbalance beyond a per-airplane limit, as a CAS caution | S1, S3 | fix-gateway | ISSUE_FUELMM5 |
-| FUELMM6 | A tank-switch reminder the pilot starts, as a CAS advisory | S1 | fix-gateway | ISSUE_FUELMM6 |
-| FUELMM7 | No fuel load set, or a restored load not confirmed, once the engine runs, as a CAS advisory | X3 | fix-gateway | ISSUE_FUELMM7 |
+| FUELMM2 | Fuel at the destination below the reserve: a CAS caution and a reserve setting in minutes | X1 | fix-gateway | to be linked when published |
+| FUELMM8 | `FUELDEST` on the EMS fuel strip | X1 | pyEfis | to be linked when published |
+| FUELMM3 | A tank below its low limit while another holds fuel, and fuel pressure low, as CAS cautions from the existing annunciate flags | S1, S2, S4, X2 | fix-gateway | to be linked when published |
+| FUELMM4 | The totalizer disagreeing with the tanks, and a load entered above the tanks, as CAS lines | X2, X3 | fix-gateway | to be linked when published |
+| FUELMM5 | Tank imbalance beyond a per-airplane limit, as a CAS caution | S1, S3 | fix-gateway | to be linked when published |
+| FUELMM6 | A tank-switch reminder the pilot starts, as a CAS advisory | S1 | fix-gateway | to be linked when published |
+| FUELMM7 | No fuel load set, or a restored load not confirmed, once the engine runs, as a CAS advisory | X3 | fix-gateway | to be linked when published |
 
 The rows carry each item's accident evidence, definition of done and
 Architecture line. The order above is the recommended order, by the share
