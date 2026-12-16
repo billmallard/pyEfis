@@ -119,6 +119,12 @@ class ArcGauge(AbstractGauge):
             if highAlarmAngle > sweep: highAlarmAngle = sweep
         else:
             highAlarmAngle = sweep
+        if self.redDepth > 0:
+            # The red band below the calibrated zero: the low red arc
+            # reaches at least to zero, and no yellow or green arc enters it.
+            bandAngle = self.interpolate(self.lowRange, sweep)
+            lowAlarmAngle = max(lowAlarmAngle, bandAngle)
+            lowWarnAngle = max(lowWarnAngle, bandAngle)
         centerX = self.arcCenter.x()
         centerY = self.arcCenter.y()
         p = QPainter(self)

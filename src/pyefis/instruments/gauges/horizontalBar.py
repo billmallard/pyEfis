@@ -145,6 +145,11 @@ class HorizontalBar(AbstractGauge):
             x = self.interpolate(self.highAlarm, self.width())
             p.drawRect(QRectF(x, self.barTop,
                               self.width() - x, self.barHeight))
+        if self.redDepth > 0:
+            # The red band below the calibrated zero, over any low band.
+            p.drawRect(QRectF(0, self.barTop,
+                              self.interpolate(self.lowRange, self.width()),
+                              self.barHeight))
 
 
         # Draw black bars to create segments

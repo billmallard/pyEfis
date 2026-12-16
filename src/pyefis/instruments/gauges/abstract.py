@@ -57,6 +57,10 @@ class AbstractGauge(QWidget):
         self.lowAlarm = None
         self.highRange = 100.0
         self.lowRange = 0.0
+        # The key's redDepth aux (FUELQt): a red band this deep drawn below
+        # lowRange, the calibrated zero (14 CFR 25.1553, FUELT2). The
+        # configurator applies the rule; the gauge only draws it. 0 = none.
+        self.redDepth = 0.0
         self._dbkey = None
         self.highlight_key = None
         self._highlightValue = 0.0
@@ -174,9 +178,15 @@ class AbstractGauge(QWidget):
         self.unitsOverride = None
         self.conversionFunction = lambda x: x
 
+    @property
+    def scaleLow(self):
+        """The bottom of the drawn scale: lowRange, or below it by the red
+        band's depth."""
+        return self.lowRange - self.redDepth
+
     def interpolate(self, value, range_):
         h = float(range_)
-        l = float(self.lowRange)
+        l = float(self.scaleLow)
         m = float(self.highRange)
         if m != l:
             return ((value - l) / (m - l)) * h
@@ -425,6 +435,14 @@ class AbstractGauge(QWidget):
             self.highWarn = self.conversionFunction(auxdata["highWarn"])
         if "highAlarm" in auxdata and auxdata["highAlarm"] != None:
             self.highAlarm = self.conversionFunction(auxdata["highAlarm"])
+        # Absent (an older gateway), unset or 0: no band. Converted like the
+        # other aux, which is right for volume only (no offset), so the aux
+        # stays on FUELQt.
+        depth = auxdata.get("redDepth")
+        if depth is not None and depth > 0:
+            self.redDepth = self.conversionFunction(depth)
+        else:
+            self.redDepth = 0.0
         self.update()
 
     def setColors(self):

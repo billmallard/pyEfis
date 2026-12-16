@@ -263,6 +263,12 @@ class VerticalBar(AbstractGauge):
             p.drawRect(QRectF(self.barLeft, self.barTop,
                               self.barWidth,
                               self.barHeight - self.interpolate(self.highAlarm, self.barHeight)))
+        if self.redDepth > 0:
+            # The red band below the calibrated zero, over any low band.
+            x = self.interpolate(self.lowRange, self.barHeight)
+            p.drawRect(QRectF(self.barLeft, self.barBottom - x,
+                              self.barWidth,
+                              x + 1))
 
         # Draw black bars to create segments
         if self.segments > 0:
