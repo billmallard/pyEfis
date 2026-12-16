@@ -672,7 +672,7 @@ all six.
 | 62 | `map-traffic.yaml` (MAPCTL3) | `MAPTRAFFIC` | toggle |
 | 63 | `map-airspace.yaml` (AIRSP5) | `MAPAIRSPACE` | toggle |
 | 66 | `map-orientation.yaml` (MAPORIENT1) | `MAPORIENT` | cycle TRK UP, N UP |
-| 67 | `map-nd.yaml` (TESSND1) | `MAPNDMODE` | cycle off, arc (`expanded`), centred (`ctr`) |
+| 67 | `map-nd.yaml` (TESSND1, NDNUP1) | `MAPNDMODE` | cycle off, arc (`expanded`), centred (`ctr`); off, centred while `MAPORIENT` is 1 (north up) |
 
 The slots need a fix-gateway with 63 touchscreen buttons a node (66 for
 the orientation, 67 for the ND); on an older one each binding on a missing
@@ -690,6 +690,7 @@ focus keys.
 | **MAP-CTL-004** | A head's ORIENT press steps `MAPORIENT` track up, north up, track up on any screen, and a map that binds the key after it was set takes the key's orientation rather than seeding its own over it. | `tests/hmi/test_panel_bindings.py::test_orientation_pulse_steps_track_up_and_north_up`, `tests/instruments/test_live_binding.py::test_a_map_binding_late_adopts_north_up_set_by_a_head` |
 | **MAP-CTL-005** | On a map whose `orientation_key` is bound, north up over an EXPANDED ND draws the CTR rose and the map north up, and track up restores EXPANDED; a CTR ND turns north up the same way, and with the ND off north up is the plain map. The rose's lubber moves round to the track. The configured mode (`nd_mode`, `nd_mode_key`'s value) is never rewritten, and a map with no `orientation_key` keeps the ND track up (MAPORIENT2). | `tests/instruments/test_map_nd.py::test_north_up_over_expanded_draws_the_ctr_rose_north_up`, `::test_north_up_over_ctr_turns_the_rose_north_up`, `::test_north_up_with_the_nd_off_is_the_plain_map`, `::test_unbound_map_keeps_the_nd_track_up`, `::test_north_up_rose_numerals_and_lubber` |
 | **MAP-CTL-006** | A head's ND press steps `MAPNDMODE` off, arc, centred, off on any screen; the glass ND button reads the mode the key holds; and a map that binds the key after it was set takes the key's mode rather than seeding its own over it. | `tests/hmi/test_panel_bindings.py::test_nd_pulse_steps_off_arc_and_centred`, `::test_nd_button_names_the_mode_set`, `tests/instruments/test_live_binding.py::test_a_map_binding_late_adopts_an_nd_mode_set_by_a_head` |
+| **MAP-CTL-007** | While `MAPORIENT` is 1 (north up), a head's ND press or a touch on the glass ND button steps `MAPNDMODE` off, centred, off, skipping the arc, which a north-up map draws as the centred rose (MAP-CTL-005); from a held arc it goes to centred. An arc held across a flip either way is never rewritten. The glass button reads ND ARC in grey (`#6e7681`) while the arc is held in north up, and in its own cyan otherwise (NDNUP1). | `tests/hmi/test_panel_bindings.py::test_nd_pulse_skips_the_arc_in_north_up`, `::test_nd_pulse_keeps_a_held_arc_across_an_orientation_flip`, `::test_nd_button_touch_cycles_by_orientation`, `::test_nd_button_greys_a_held_arc_in_north_up`, `tests/hmi/test_functions.py::test_changeValueWrap_skip_while` |
 
 ### 5.14 Airspace (`airspace`, z=15, default on, AIRSP4, CAP-204, billmallard/pyEfis#757)
 
