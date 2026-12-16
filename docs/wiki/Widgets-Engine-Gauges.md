@@ -199,6 +199,13 @@ Values it reads from the FIX item, set in fix-gateway (the aircraft parameters),
 
 A limit of 0 is drawn like any other value. Only a limit that is not set draws no band.
 
+A fuel tank key (`FUELQ1` to `FUELQ3`) can also carry `redDepth`: the depth, in
+gallons, of the unusable-fuel red band (14 CFR 25.1553) below the tank's zero.
+The configurator writes it from the tank's capacity and unusable fuel; you do
+not set it. When it is above 0, the arc and bar gauges extend their scale that
+far below zero and draw the strip red. The pointer stops at zero, since the
+key never reads below it. A key without it draws the gauge as before.
+
 ---
 
 ## `numeric_display`
