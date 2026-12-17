@@ -63,7 +63,7 @@ AFC1, fix-gateway `src/fixgw/config/database/autopilot.yaml` and
 | `APALTREF` | the number after `ALT` (optional: not part of the freshness reading) | autopilot source | 2000 ms |
 | `APDISC` | the disconnect alert; latched by the source until `DISC` | autopilot source | 2000 ms |
 | `VSSEL`, `IASSEL` | targets (strip text, bugs, box); the IAS box writes `IASSEL` | pilot (several writers) | 0 |
-| `APCMD`, `APCMDSEQ` | `DISC` acknowledgement: command, then counter | pilot | 0 |
+| `APCMD` | `DISC` acknowledgement: one `"<seq> DISC"` line | pilot | 0 |
 
 Freshness: all eight state keys are read as one reading. One key old, bad or failed
 blanks the whole strip and every gated cue. A target key with no usable value shows the
@@ -81,7 +81,7 @@ mode name with no number.
 | **AP-ANN-003** | A change of active mode (armed to active, a reversion, a mode that changed while the strip was blank) is boxed and flashes for `mode_flash_s`, default 10 s. The first reading is a baseline. | AC 25.1329-1C §44.d(1)-(2) p.42 | shipped |
 | **AP-ANN-004** | Altitude capture is annunciated (`ALT CAP`). | AC 25.1329-1C §44.d(1) p.42 | shipped |
 | **AP-DISC-001** | A disconnect (`APDISC`) is a warning: red, boxed, flashing `AP`, held with no display time limit while the source holds the flag. | AC 25.1329-1C §27.b(2)(a) p.32; AC 25-11B Table 5-1 p.43; brief §5.7 | shipped (visual) |
-| **AP-DISC-002** | A tap acknowledges with `APCMD` `DISC` then `APCMDSEQ`+1, only while `APDISC` is set, fresh, and `APENG` is false, so the tap cannot disconnect anything. | AC 25.1329-1C §27.b(2)(b) p.32 ("another acceptable means"); AFC1 `DISC` semantics | shipped |
+| **AP-DISC-002** | A tap acknowledges with one `APCMD` line, `"<seq> DISC"`, its seq one past the line on the bus (AFC9), only while `APDISC` is set, fresh, and `APENG` is false, so the tap cannot disconnect anything. | AC 25.1329-1C §27.b(2)(b) p.32 ("another acceptable means"); AFC1 `DISC` semantics | shipped |
 | **AP-DISC-003** | The disconnect warning has an aural part. | AC 25.1329-1C §27.b(2)(a)-(b) p.32 | **deviation-accepted**: no audio exists in pyEfis yet (brief §5.5 item 1, "when audio exists") |
 | **AP-STALE-001** | Any state key old, bad or failed: `NO AP DATA`, never the last reading. | AC 25.1329-1C §28.a(2)(c) p.35 (by analogy: invalid guidance removed); AC 25-11B §4.2 p.21-22; brief §5.7 | shipped |
 | **AP-STALE-002** | `NO AP DATA` is amber when the autopilot was engaged at the last fresh reading, grey otherwise. | AC 25-11B Table 5-1 p.43 (amber: caution) | shipped |
