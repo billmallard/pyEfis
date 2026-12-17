@@ -25,6 +25,40 @@ from pyefis.instruments import edit_focus
 logger = logging.getLogger(__name__)
 
 
+def _focus_editors(screen):
+    """Every instrument on ``screen`` that answers the ``focus`` action, in
+    the screen's file order, with a tab section's pages in its place, tab by
+    tab (nested sections included)."""
+    from pyefis.instruments.tab_section import TabSection
+    for inst in (getattr(screen, "instruments", None) or {}).values():
+        if callable(getattr(inst, "edit_focus_key", None)):
+            yield inst
+        if isinstance(inst, TabSection):
+            for page in inst.pages:
+                yield from _focus_editors(page)
+
+
+def _focus_on_hidden_tab(inst, key):
+    """Show the tab(s) holding ``inst`` and offer it ``key``, as a touch
+    would. If it does not take the key, the tabs go back as they were, so a
+    press nothing takes changes nothing on the glass."""
+    from pyefis.instruments.tab_section import TabSection, reveal
+    shown = []
+    w = inst.parentWidget()
+    while w is not None:
+        if isinstance(w, TabSection):
+            shown.append((w, w.stack.currentWidget()))
+        w = w.parentWidget()
+    if not shown:   # hidden, but not by a tab: nothing to show
+        return False
+    reveal(inst)
+    if inst.isVisible() and inst.edit_focus_key(key):
+        return True
+    for section, page in shown:
+        section.show_tab_containing(page)
+    return False
+
+
 class EncoderController:
     """Routes the screen's encoder keys to the instrument that holds control.
 
@@ -80,6 +114,9 @@ class EncoderController:
 
     def configure_inputs(self, fix_module):
         self._connect_step_action()
+        # Every screen: one with no editor of its own still answers for the
+        # values on its tab sections' pages (focus_key).
+        self._connect_focus_action()
         touch = self._touch_instruments()
         if len(self.screen.encoder_list) == 0 and not touch:
             return
@@ -87,7 +124,6 @@ class EncoderController:
         # The timeout has to run for a touch focus even on a screen without
         # encoder keys (nothing would ever clear it otherwise).
         self._connect_timer()
-        self._connect_focus_action()
 
         if self.screen.encoder and self.screen.encoder_button:
             self.screen.encoder_list_sorted = [
@@ -355,26 +391,43 @@ class EncoderController:
     def focus_key(self, key):
         """The ``focus`` action: give control to the value on this screen
         that edits FIX key ``key``, as a touch on it would. Only the visible
-        screen answers; where several values edit the key, the first
-        instrument in the screen's file wins, and one that is not showing
-        (on another tab) is passed over. Returns True when one took control;
-        a screen with none showing does nothing."""
+        screen answers, for its own instruments and those on its tab
+        sections' pages; where several values edit the key, the first
+        instrument in the screen's file wins. A showing value wins over one
+        on a tab not showing; only when none takes the key does the first
+        one on a hidden tab that does get its tab shown (FOCUS1, AER-8360).
+        Returns True when one took control; a screen with none does
+        nothing."""
         key = str(key or "").strip()
         if not key:
             return False
-        insts = getattr(self.screen, "instruments", None) or {}
-        for inst in insts.values():
-            take = getattr(inst, "edit_focus_key", None)
-            try:
-                # False on a hidden screen as well as on a hidden tab.
-                if not callable(take) or not inst.isVisible():
-                    continue
-            except RuntimeError:   # the screen's Qt objects are gone
+        try:
+            # A tab page's values are answered for by the screen holding
+            # the tab section, so the showing tab cannot beat a hidden one
+            # that comes first in the file only by answering first.
+            if self._in_tab_page() or not self.screen.isVisible():
                 return False
-            if take(key):
-                return True
+            editors = list(_focus_editors(self.screen))
+            for inst in editors:
+                if inst.isVisible() and inst.edit_focus_key(key):
+                    return True
+            for inst in editors:
+                if not inst.isVisible() and _focus_on_hidden_tab(inst, key):
+                    logger.info("focus %s: showed the tab holding it", key)
+                    return True
+        except RuntimeError:   # the screen's Qt objects are gone
+            return False
         logger.info("focus %s: no value on screen %s edits it", key,
                     getattr(self.screen, "screenName", "?"))
+        return False
+
+    def _in_tab_page(self):
+        from pyefis.instruments.tab_section import TabSection
+        w = self.screen.parentWidget()
+        while w is not None:
+            if isinstance(w, TabSection):
+                return True
+            w = w.parentWidget()
         return False
 
     def step_key(self, arg):
