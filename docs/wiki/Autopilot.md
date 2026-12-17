@@ -163,11 +163,26 @@ altitude (`APALTCAP`) the vertical mode reads `ALT CAP`.
 default). This includes armed to active, a reversion and the start of
 altitude capture. The first reading after start-up does not flash.
 
-**A disconnect.** While the autopilot holds `APDISC`, the strip shows a red
-boxed `AP` that blinks. It stays as long as the autopilot holds the flag. With
-`touch_ack` on (the default), a tap on the strip acknowledges it: pyEFIS sends
-`APCMD` `DISC`. The tap works only while `APDISC` is set and `APENG` is false,
-so it cannot disconnect anything.
+**A disconnect.** While the autopilot holds `APDISC`, the strip shows a boxed
+`AP` that blinks, with the disconnect tone. The autopilot also says why it
+disconnected, in `APDISCSRC`, and that sets the colour and how the alert ends:
+
+- **You disconnected it** (`APDISCSRC` `PILOT`: the disconnect switch, or `AP`
+  or `DISC` from the control head). The `AP` is amber (`caution_color`). The
+  autopilot drops the alert by itself after about 5 seconds, and the blinking
+  `AP` and the tone stop with it. There is nothing to acknowledge.
+- **It disconnected without you** (`APDISCSRC` `AUTO`: a failure, a mode
+  change from the transmitter, anything else). The `AP` is red
+  (`warning_color`) and the tone repeats until you acknowledge it: press the
+  disconnect switch again. A tap on the strip does the same, as a fallback.
+  If the cause is missing (a fix-gateway older than this alert), empty or not
+  current, pyEFIS shows this red alert: when unsure, the alert that waits.
+
+With `touch_ack` on (the default), a tap on the strip sends `APCMD` `DISC`,
+which acknowledges either alert (it only ends an amber one early). The tap
+works only while `APDISC` is set and `APENG` is false, so it cannot disconnect
+anything. Acknowledging the CAS list never acknowledges an autopilot
+disconnect: the two are separate.
 
 **No data.** The strip draws nothing until it has had one good reading, so an
 aircraft with no autopilot gets no caption. After that, if any of its state
@@ -226,16 +241,17 @@ FIX keys it reads by default: `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `A
 
 **Autopilot Mode Annunciator** · palette category `attitude`
 
-FIX keys it reads by default: `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `VSSEL`, `IASSEL`.
+FIX keys it reads by default: `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `APDISCSRC`, `VSSEL`, `IASSEL`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
 | `ap_position` | AP/YD position | `left` | `left`, `center` | left: AP YD \| lateral \| vertical; center: lateral \| AP YD \| vertical, the control head's order |
 | `mode_flash_s` | Mode change flash (s) | `10` |  | how long a new active mode is boxed and flashes |
-| `touch_ack` | Tap acknowledges disconnect | on | on / off | a tap on the strip sends APCMD DISC while a disconnect alert (APDISC) is shown and the autopilot is disengaged |
+| `touch_ack` | Tap acknowledges disconnect | on | on / off | a tap on the strip sends APCMD DISC while a disconnect alert (APDISC) is shown and the autopilot is disengaged: the fallback to a second press of the disconnect switch. A pilot disconnect clears itself and needs no tap |
 | `active_color` | Active mode colour | `#00ff00` | colour | active modes and AP/YD engaged (AC 25-11B Table 5-1: engaged modes green) |
 | `armed_color` | Armed mode colour | `#ffffff` | colour | armed modes |
-| `warning_color` | Disconnect warning colour | `#ff0000` | colour | the flashing AP of a disconnect alert (APDISC) |
+| `warning_color` | Disconnect warning colour | `#ff0000` | colour | the flashing AP of an automatic disconnect (APDISC with APDISCSRC AUTO, empty or absent), held until acknowledged |
+| `caution_color` | Pilot disconnect colour | `#ffaa00` | colour | the flashing AP of a disconnect the pilot made (APDISCSRC PILOT), which clears itself after about 5 s |
 | `background_color` | Background colour | `#000000` | colour | the strip's fill |
 | `background_opacity` | Background opacity | `0.75` |  | 0 (clear) to 1 (opaque) |
 

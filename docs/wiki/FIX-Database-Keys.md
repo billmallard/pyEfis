@@ -144,7 +144,8 @@ reads its state and sends it requests.
 | `APLATARM`, `APVERTARM` | The armed lateral and vertical modes, a comma list (`GS,ALT`) | `autopilot_panel`, `ap_annunciator` | the autopilot |
 | `APALTCAP` | Capturing the selected altitude | `autopilot_panel`, `ap_annunciator`, the altitude tape (ALTSEL box border) | the autopilot |
 | `APALTREF` | The altitude ALT hold is holding | `ap_annunciator` | the autopilot |
-| `APDISC` | Disconnect alert, held by the autopilot until acknowledged | `ap_annunciator`; the alert tones (the disconnect tone) | the autopilot |
+| `APDISC` | Disconnect alert. A pilot disconnect clears itself after about 5 s; any other is held until acknowledged | `ap_annunciator`; the alert tones (the disconnect tone) | the autopilot |
+| `APDISCSRC` | Why the disconnect alert is held: `PILOT`, `AUTO`, or empty when none is. pyEFIS treats empty or missing as `AUTO` | `ap_annunciator` (amber for `PILOT`, red otherwise) | the autopilot |
 | `APCAPS` | The modes the autopilot can fly, a comma list | `autopilot_panel` | the autopilot |
 | `APMSG` | The autopilot's message | `autopilot_panel` | the autopilot |
 | `FDPITCH`, `FDROLL` | Flight director commanded pitch and bank | the attitude displays | the autopilot |

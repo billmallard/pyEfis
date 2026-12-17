@@ -80,9 +80,12 @@ mode name with no number.
 | **AP-ANN-002** | The active vertical mode carries its target (`VS` with `VSSEL`, `IAS` with `IASSEL`). No number where the contract has no reference key. | AC 25.1329-1C §44.c(1) p.41 ("target information") | shipped (ALT with `APALTREF`, Bill, AER-5808) |
 | **AP-ANN-003** | A change of active mode (armed to active, a reversion, a mode that changed while the strip was blank) is boxed and flashes for `mode_flash_s`, default 10 s. The first reading is a baseline. | AC 25.1329-1C §44.d(1)-(2) p.42 | shipped |
 | **AP-ANN-004** | Altitude capture is annunciated (`ALT CAP`). | AC 25.1329-1C §44.d(1) p.42 | shipped |
-| **AP-DISC-001** | A disconnect (`APDISC`) is a warning: red, boxed, flashing `AP`, held with no display time limit while the source holds the flag. | AC 25.1329-1C §27.b(2)(a) p.32; AC 25-11B Table 5-1 p.43; brief §5.7 | shipped (visual) |
+| **AP-DISC-001** | A disconnect (`APDISC`) is a boxed, flashing `AP`, held with no display time limit while the source holds the flag: the source's latch decides when it ends. | AC 25.1329-1C §27.b(2)(a) p.32; AC 25-11B Table 5-1 p.43; brief §5.7 | shipped (visual) |
 | **AP-DISC-002** | A tap acknowledges with `APCMD` `DISC` then `APCMDSEQ`+1, only while `APDISC` is set, fresh, and `APENG` is false, so the tap cannot disconnect anything. | AC 25.1329-1C §27.b(2)(b) p.32 ("another acceptable means"); AFC1 `DISC` semantics | shipped |
-| **AP-DISC-003** | The disconnect warning has an aural part. | AC 25.1329-1C §27.b(2)(a)-(b) p.32 | **deviation-accepted**: no audio exists in pyEfis yet (brief §5.5 item 1, "when audio exists") |
+| **AP-DISC-003** | The disconnect warning has an aural part. | AC 25.1329-1C §27.b(2)(a)-(b) p.32 | shipped: the disconnect tone of the CAS tone player (CAS4, `instruments/cas/aural.py`), keyed off `APDISC` |
+| **AP-DISC-004** | `APDISCSRC` `PILOT` (a disconnect the pilot made) draws the `AP` in the caution colour (`caution_color`, amber). The source drops the latch after about 5 s, and the cell goes with it; nothing needs acknowledging. The disconnect tone is keyed off `APDISC`, so it is heard whole in that window and stops when the latch drops (R5). | Bill, 2026-12-15, ruling 1 (BRF16, pyEfis#797); crew-alerting brief, the Garmin G3X pattern; fix-gateway APDISC1 | shipped |
+| **AP-DISC-005** | `APDISCSRC` `AUTO`, empty, absent (a gateway older than APDISC1), stale or any other name is the red warning of AP-DISC-001, held until acknowledged: a second press of the disconnect switch, or the tap of AP-DISC-002 as a fallback. `APDISCSRC` is not a state key: it never blanks the strip. | Bill, 2026-12-15, ruling 2; fix-gateway `doc/autopilot_keys.md` (reader rule) | shipped |
+| **AP-DISC-006** | A CAS acknowledge never acknowledges an autopilot disconnect: nothing in the CAS package writes `APCMD`. | Bill, 2026-12-15, ruling 3 | shipped |
 | **AP-STALE-001** | Any state key old, bad or failed: `NO AP DATA`, never the last reading. | AC 25.1329-1C §28.a(2)(c) p.35 (by analogy: invalid guidance removed); AC 25-11B §4.2 p.21-22; brief §5.7 | shipped |
 | **AP-STALE-002** | `NO AP DATA` is amber when the autopilot was engaged at the last fresh reading, grey otherwise. | AC 25-11B Table 5-1 p.43 (amber: caution) | shipped |
 | **AP-STALE-003** | Nothing is drawn before any source has been seen, or on a gateway without the AFC1 keys; construction never raises. | pyEfis graceful FIX-key init | shipped |
@@ -111,7 +114,10 @@ test docstring names its IDs. Writes are asserted on the bytes queued to fix-gat
 | AP-ANN-003 | `test_mode_change_flashes_for_the_flash_time`, `test_flash_time_is_configurable`, `test_reversion_flashes_too`, `test_first_reading_is_a_baseline`, `test_recovery_flashes_only_what_changed_while_blank`, `test_blink_hides_text_on_the_off_phase` |
 | AP-ANN-004 | `test_capture_is_annunciated` |
 | AP-DISC-001 | `test_disconnect_flashes_red_ap_until_the_source_clears_it`, `test_disconnect_latch_is_the_sources` |
-| AP-DISC-002 | `test_tap_acknowledges_with_disc`, `test_tap_never_sends_disc_otherwise`, `test_seq_wraps_at_its_max` |
+| AP-DISC-002 | `test_tap_acknowledges_with_disc`, `test_tap_never_sends_disc_otherwise`, `test_seq_wraps_at_its_max`, `test_tap_during_a_pilot_flash_only_clears_it_early` |
+| AP-DISC-004 | `test_pilot_disconnect_is_a_caution_that_needs_no_acknowledge`, `test_pilot_disconnect_paints_in_the_caution_colour`, `test_cause_change_repaints`; `tests/instruments/cas/test_aural.py`: `test_a_pilot_disconnect_window_plays_the_tone_whole`, `test_a_pilot_disconnect_tone_stops_with_the_latch`, `test_the_tone_is_one_rule_whatever_the_cause` |
+| AP-DISC-005 | `test_automatic_or_unknown_disconnect_is_todays_red_latch` (AUTO, empty, absent, unknown, stale), `test_a_stale_cause_never_blanks_the_strip`, `test_causes_match_the_gateway_declaration` |
+| AP-DISC-006 | `test_a_cas_acknowledge_never_writes_apcmd`, `test_cas_package_has_no_autopilot_writer` |
 | AP-STALE-001 | `test_any_stale_key_blanks_to_no_data` (8 keys x old/bad/fail), `test_no_data_paints_no_mode_text`, `test_recovery_restores_the_reading` |
 | AP-STALE-002 | `test_no_data_is_amber_after_engaged_grey_otherwise` |
 | AP-STALE-003 | `test_never_seen_source_draws_nothing`, `test_missing_keys_build_and_draw_nothing` |
@@ -127,6 +133,9 @@ mode gates, the alert-outranks-capture rule, the seen-live latch, and the baseli
 recovery. AER-5808 follow-up: the IAS box's hidden-box guard, its release on mode
 loss, the 1 kt floor, the no-airspeed guard, the AP-first default and the
 "degraded reference shows no number" rule, each broken in turn, each went red.
+BRF16 (AER-8332): the cause read as always `AUTO`, as always `PILOT`, without
+its stale check, without its change signal, the `PILOT` cell drawn red, and the
+caution role painted in the warning colour, each broken in turn, each went red.
 
 ## 6. Conventions and standards basis
 
@@ -145,7 +154,10 @@ own strings (AFC1), drawn as given: no vendor naming or trade dress.
   in the first 2 s after fix-gateway starts, a key nobody has written is not old yet,
   so a source without `APALTREF` that reports ALT in that window would show `ALT 0`
   until the key ages out.
-- **Aural disconnect warning** (AP-DISC-003): when pyEfis has audio.
+- **Aural disconnect warning** (AP-DISC-003): closed by CAS4. A pilot disconnect
+  plays the same warning-level disconnect tone, repeating for its 5 s window
+  (about five times alone); whether a deliberate disconnect wants a softer or
+  one-shot tone is Bill's call (BRF16 PR), not invented here.
 - **Failure to engage or arm** (AC 25.1329-1C §44.e p.42) is the control head's
   (AFC3: request pending, then amber and `APMSG`). The strip does not show `APMSG`.
 - **FD de-selection** (§28.b p.35) is AFC5's.
