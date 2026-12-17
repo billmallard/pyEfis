@@ -263,21 +263,21 @@ Architecture line.
 
 ## 5. The drafted items
 
-All seven are drafted `needs-Bill` in maos-workspace `makerplane/BACKLOG.md`
-and are published as GitHub issues by the backlog dispatcher. Every alert
+All seven are published as `needs-Bill` GitHub issues, sub-issues of the
+fuel epic (pyEfis#900). Every alert
 level, threshold, default and colour below is a proposal for Bill's ruling:
 alerts and thresholds are his call, and none of these ships on by default
 without it.
 
 | Id | What | Chains | Repo | Issue |
 |---|---|---|---|---|
-| FUELMM2 | Fuel at the destination below the reserve: a CAS caution and a reserve setting in minutes | X1 | fix-gateway | to be linked when published |
-| FUELMM8 | `FUELDEST` on the EMS fuel strip | X1 | pyEfis | to be linked when published |
-| FUELMM3 | A tank below its low limit while another holds fuel, and fuel pressure low, as CAS cautions from the existing annunciate flags | S1, S2, S4, X2 | fix-gateway | to be linked when published |
-| FUELMM4 | The totalizer disagreeing with the tanks, and a load entered above the tanks, as CAS lines | X2, X3 | fix-gateway | to be linked when published |
-| FUELMM5 | Tank imbalance beyond a per-airplane limit, as a CAS caution | S1, S3 | fix-gateway | to be linked when published |
-| FUELMM6 | A tank-switch reminder the pilot starts, as a CAS advisory | S1 | fix-gateway | to be linked when published |
-| FUELMM7 | No fuel load set, or a restored load not confirmed, once the engine runs, as a CAS advisory | X3 | fix-gateway | to be linked when published |
+| FUELMM2 | Fuel at the destination below the reserve: a CAS caution and a reserve setting in minutes | X1 | fix-gateway | [fix-gateway#584](https://github.com/billmallard/fix-gateway/issues/584) |
+| FUELMM8 | `FUELDEST` on the EMS fuel strip | X1 | pyEfis | [pyEfis#906](https://github.com/billmallard/pyEfis/issues/906) |
+| FUELMM3 | A tank below its low limit while another holds fuel, and fuel pressure low, as CAS cautions from the existing annunciate flags | S1, S2, S4, X2 | fix-gateway | [fix-gateway#585](https://github.com/billmallard/fix-gateway/issues/585) |
+| FUELMM4 | The totalizer disagreeing with the tanks, and a load entered above the tanks, as CAS lines | X2, X3 | fix-gateway | [fix-gateway#586](https://github.com/billmallard/fix-gateway/issues/586) |
+| FUELMM5 | Tank imbalance beyond a per-airplane limit, as a CAS caution | S1, S3 | fix-gateway | [fix-gateway#587](https://github.com/billmallard/fix-gateway/issues/587) |
+| FUELMM6 | A tank-switch reminder the pilot starts, as a CAS advisory | S1 | fix-gateway | [fix-gateway#588](https://github.com/billmallard/fix-gateway/issues/588) |
+| FUELMM7 | No fuel load set, or a restored load not confirmed, once the engine runs, as a CAS advisory | X3 | fix-gateway | [fix-gateway#589](https://github.com/billmallard/fix-gateway/issues/589) |
 
 The rows carry each item's accident evidence, definition of done and
 Architecture line. The order above is the recommended order, by the share
