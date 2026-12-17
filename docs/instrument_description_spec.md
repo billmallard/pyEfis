@@ -18,6 +18,7 @@ is checked without running the file.
 | Evaluator (Qt-free) and painter | `src/pyefis/instruments/described/evaluate.py`, `paint.py` |
 | Loader, widget and placeholder | `src/pyefis/instruments/described/loader.py`, `widget.py` |
 | Tests | `tests/editor/test_instrument_description.py`, `tests/instruments/described/` |
+| Static art from an SVG face (proposed, INS12; not built) | `docs/instrument_art_spec.md` |
 
 The first valid case is the study's worked example,
 `conformance/instrument_description/valid/oil_pressure_dial.yaml`, commented line by line.
@@ -330,8 +331,11 @@ Open:
 - **The dim** (section 6) and **a gauge with no readout** (on fail it loses its pointer and its
   bands dim, with no `XXX` of its own) are looks the project owner rules on from the bench
   captures.
-- **Families beyond `scale_gauge`** (a tape, lamps, readouts) and static bezel art: version 2
-  at the earliest.
+- **Families beyond `scale_gauge`** (a tape, lamps, readouts): version 2 at the earliest.
+- **Static bezel art** is proposed as an additive version 1 change by the INS12 spike: an SVG
+  face converted on upload into an `art` block of ordinary elements, with no SVG stored or
+  shipped (`docs/instrument_art_spec.md`; build items INS13-INS18). Until those land, this
+  document is the contract and a file with `art` is refused under B1.
 
 ## 11. Requirements
 
