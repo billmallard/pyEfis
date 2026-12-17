@@ -186,3 +186,63 @@ def test_the_band_follows_an_aux_change(fix, qtbot, cls):
     fix.db.get_item(key).set_aux_value("redDepth", 0)
     assert w.scaleLow == 0
     assert w.grab().toImage() == before
+
+
+# The zero mark (Bill on pyEfis#905, AER-8278): a thin line at zero, between
+# the band and the builder's low red, that still shows past the pointer when
+# the tank reads empty.
+
+def _bright(c):
+    # The pen colour, white; the test grab's window background is light grey.
+    return min(c.red(), c.green(), c.blue()) > 250
+
+
+@pytest.mark.parametrize("value", [20.0, 0.0])
+def test_vertical_bar_marks_zero_past_the_pointer(fix, qtbot, value):
+    w = _gauge(gauges.VerticalBar, fix, qtbot,
+               _tank(fix, "FUELQ1", depth=4, low_alarm=6, value=value))
+    img = w.grab().toImage()
+    y = int(w.barBottom - w.interpolate(0, w.barHeight) - 0.5)
+    # Outside the bar and past the pointer's end: background unless marked.
+    assert w.lineLeft > 3
+    assert img.pixelColor(2, y) == QColor(w.penColor)
+    if value:
+        # Across the red, between the band and lowAlarm.
+        assert img.pixelColor(int(w.barLeft + w.barWidth / 2), y) == QColor(
+            w.penColor)
+
+
+@pytest.mark.parametrize("value", [20.0, 0.0])
+def test_horizontal_bar_marks_zero_past_the_pointer(fix, qtbot, value):
+    w = _gauge(gauges.HorizontalBar, fix, qtbot,
+               _tank(fix, "FUELQ1", depth=4, low_alarm=6, value=value))
+    img = w.grab().toImage()
+    x = int(w.interpolate(0, w.width()))
+    # Above the bar, past the pointer's top (barTop - 4).
+    assert img.pixelColor(x, int(w.barTop - 5)) == QColor(w.penColor)
+    if value:
+        assert img.pixelColor(x, int(w.barTop + w.barHeight / 2)) == QColor(
+            w.penColor)
+
+
+@pytest.mark.parametrize("value", [20.0, 0.0])
+def test_arc_marks_zero_past_the_needle(fix, qtbot, value):
+    import math
+    w = _gauge(gauges.ArcGauge, fix, qtbot,
+               _tank(fix, "FUELQ1", depth=4, low_alarm=6, value=value))
+    img = w.grab().toImage()
+    a = math.radians(w.startAngle + w.sweepAngle * (1 - 4 / 43))
+    r = w.arcRadius
+    # Outside the band's outer edge and past the needle's tip (1.1 r).
+    lo = max(r + w.r_height * 0.09 + 1, r * 1.1 + 2)
+    hi = r + w.r_height * 0.09 + w.r_height * 0.06 - 1
+    assert hi > lo
+    hits = 0
+    for i in range(5):
+        rad = lo + (hi - lo) * i / 4
+        x = w.arcCenter.x() + math.cos(a) * rad
+        y = w.arcCenter.y() - math.sin(a) * rad
+        if any(_bright(img.pixelColor(int(x) + dx, int(y) + dy))
+               for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+            hits += 1
+    assert hits == 5
