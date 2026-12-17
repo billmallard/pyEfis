@@ -269,6 +269,12 @@ class VerticalBar(AbstractGauge):
             p.drawRect(QRectF(self.barLeft, self.barBottom - x,
                               self.barWidth,
                               x + 1))
+            # The zero mark, across the whole gauge, so it shows past both
+            # ends of the pointer when the tank reads empty (Bill, AER-8278).
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(self.penColor)
+            p.drawRect(QRectF(0, self.barBottom - x - 1, self.width(), 2))
+            p.setPen(pen)
 
         # Draw black bars to create segments
         if self.segments > 0:

@@ -147,9 +147,14 @@ class HorizontalBar(AbstractGauge):
                               self.width() - x, self.barHeight))
         if self.redDepth > 0:
             # The red band below the calibrated zero, over any low band.
-            p.drawRect(QRectF(0, self.barTop,
-                              self.interpolate(self.lowRange, self.width()),
-                              self.barHeight))
+            x = self.interpolate(self.lowRange, self.width())
+            p.drawRect(QRectF(0, self.barTop, x, self.barHeight))
+            # The zero mark, past both ends of the pointer, so it shows when
+            # the tank reads empty (Bill, AER-8278).
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(self.penColor)
+            p.drawRect(QRectF(x - 1, self.barTop - 6, 2, self.barHeight + 12))
+            p.setPen(pen)
 
 
         # Draw black bars to create segments
