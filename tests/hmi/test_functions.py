@@ -131,6 +131,50 @@ def test_changeValueWrap_navsrc_cycles_0_1_2(fix_mock):
     assert seen == [1, 2, 0, 1]
 
 
+def _nd_items(nd, orient):
+    """MAPNDMODE (int 0..3, fix-gateway map.yaml) and MAPORIENT, by name."""
+    items = {"MAPNDMODE": _Item(nd, 0, 3), "MAPORIENT": _Item(orient, 0, 2)}
+    for item in items.values():
+        item.dtype = int
+    return items
+
+
+# NDNUP1: "skip V while KEY W" steps over V while KEY holds W.  North up
+# skips the arc (1): off, ctr, off.  Track up keeps off, arc, ctr.
+@pytest.mark.parametrize("orient, cycle", [(0, [1, 2, 0, 1]), (1, [2, 0, 2, 0])],
+                         ids=["track-up", "north-up"])
+def test_changeValueWrap_skip_while(fix_mock, orient, cycle):
+    items = _nd_items(0, orient)
+    fix_mock.db.get_item.side_effect = items.__getitem__
+    seen = []
+    for _ in range(4):
+        pyefis.hmi.functions.changeValueWrap(
+            "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1")
+        seen.append(items["MAPNDMODE"].value)
+    assert seen == cycle
+
+
+# NDNUP1: a held arc in north up is not rewritten; the next step leaves it
+# for ctr.
+def test_changeValueWrap_skip_leaves_a_held_value(fix_mock):
+    items = _nd_items(1, 1)
+    fix_mock.db.get_item.side_effect = items.__getitem__
+    pyefis.hmi.functions.changeValueWrap(
+        "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1")
+    assert items["MAPNDMODE"].value == 2
+
+
+@pytest.mark.parametrize("clause", ["skip 1", "skip 1 while MAPORIENT",
+                                    "skip one while MAPORIENT 1",
+                                    "1 while MAPORIENT 1"])
+def test_changeValueWrap_refuses_a_malformed_skip(fix_mock, clause):
+    items = _nd_items(0, 1)
+    fix_mock.db.get_item.side_effect = items.__getitem__
+    with pytest.raises(ValueError):
+        pyefis.hmi.functions.changeValueWrap("MAPNDMODE, 1, 3, " + clause)
+    assert items["MAPNDMODE"].value == 0
+
+
 def _wrap_args_shipped():
     """Every 'change value wrap' arg in the shipped buttons and databindings."""
     import pathlib
