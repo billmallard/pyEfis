@@ -19,6 +19,12 @@ section 5.7, "stale is removed, not frozen").
   default database exists whether or not an autopilot is installed, so "no
   data" is only worth showing once a source has been seen.
 
+The disconnect's cause (``APDISCSRC``, APDISC1) is read beside the state
+keys but is not one of them: a gateway older than APDISC1 lacks it, and that
+must not blank the strip. :attr:`APState.disconnect_cause` reads an absent,
+empty, stale or unknown cause as ``AUTO``, the alert that waits for an
+acknowledge (fix-gateway ``doc/autopilot_keys.md``, the reader rule).
+
 It only reads. Writing a request (``APCMD`` then ``APCMDSEQ``) is
 :func:`send_request`, used by a display that offers one.
 """
@@ -29,12 +35,21 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 import pyavtools.fix as fix
 
+from pyefis.instruments import conditions
+
 logger = logging.getLogger(__name__)
 
 #: The state and health keys a mode annunciation reads (AFC1 section "State"
 #: and "Health"). All have tol 2000 ms.
 STATE_KEYS = ("APENG", "YDENG", "APLAT", "APLATARM", "APVERT", "APVERTARM",
               "APALTCAP", "APDISC")
+
+#: Why the latched disconnect happened (fix-gateway APDISC1): ``PILOT`` or
+#: ``AUTO``, ``""`` when none is latched. Optional, so not a state key.
+CAUSE_KEY = "APDISCSRC"
+#: The causes, as fix-gateway ``autopilot_names.DISC_SOURCES`` declares them.
+CAUSE_PILOT = "PILOT"
+CAUSE_AUTO = "AUTO"
 
 #: Request keys (pilot-written, tol 0): the command, then its counter.
 CMD_KEY = "APCMD"
@@ -82,6 +97,17 @@ class APState(QObject):
             logger.warning("autopilot: FIX keys %s not defined by the "
                            "gateway (fix-gateway older than AFC1); no "
                            "autopilot annunciation", ",".join(self.missing))
+        try:
+            self._cause = fix.db.get_item(CAUSE_KEY)
+        except KeyError:
+            self._cause = None
+            if not self.missing:
+                logger.warning("autopilot: FIX key %s not defined by the "
+                               "gateway (fix-gateway older than APDISC1); "
+                               "every disconnect is shown as automatic",
+                               CAUSE_KEY)
+        else:
+            conditions.connect_item(self._cause, self._emit)
         self.seen_live = False
         # APENG as of the last fresh reading: was the autopilot flying when
         # the source went quiet?
@@ -127,6 +153,22 @@ class APState(QObject):
         mode strip flashes on it and the disconnect tone sounds on it (CAS4),
         one rule for both."""
         return self.fresh and bool(self.value("APDISC"))
+
+    @property
+    def disconnect_cause(self):
+        """Why the disconnect alert holds: :data:`CAUSE_PILOT` only when the
+        source says so on a good ``APDISCSRC``; :data:`CAUSE_AUTO` for any
+        other alert (absent key, ``""``, stale or an unknown name: when
+        unsure, the alert that waits). None when no alert holds."""
+        if not self.disconnected:
+            return None
+        item = self._cause
+        if item is None or item.old or item.bad or item.fail:
+            return CAUSE_AUTO
+        value = item.value
+        if isinstance(value, str) and value.strip().upper() == CAUSE_PILOT:
+            return CAUSE_PILOT
+        return CAUSE_AUTO
 
     @property
     def lateral(self):
