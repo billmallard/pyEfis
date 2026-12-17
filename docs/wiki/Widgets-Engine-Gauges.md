@@ -203,8 +203,9 @@ A fuel tank key (`FUELQ1` to `FUELQ3`) can also carry `redDepth`: the depth, in
 gallons, of the unusable-fuel red band (14 CFR 25.1553) below the tank's zero.
 The configurator writes it from the tank's capacity and unusable fuel; you do
 not set it. When it is above 0, the arc and bar gauges extend their scale that
-far below zero and draw the strip red. The pointer stops at zero, since the
-key never reads below it. A key without it draws the gauge as before.
+far below zero, draw the strip red, and mark zero with a thin line that
+shows past the pointer. The pointer stops at zero, since the key never reads
+below it. A key without it draws the gauge as before.
 
 ---
 
