@@ -88,18 +88,19 @@ def _alt_tape(qtbot, fix):
 ])
 def test_ias_target_shown_while_ias_active_or_armed(
         ap_db, qtbot, vert, arm, shown, active):
-    """TGT-IAS-001, TGT-IAS-002: box and bug only while IAS is the active or an
-    armed vertical mode; the box accent says which."""
+    """TGT-IAS-001, TGT-IAS-002: the bug only while IAS is the active or an
+    armed vertical mode; the box in every mode (APTGT1), its accent saying
+    which."""
     ap_db("APENG", True)
     ap_db("APVERT", vert)
     ap_db("APVERTARM", arm)
     ap_db("IASSEL", 85.0)
     w = _ias_tape(qtbot, ap_db.fix)
+    assert w.ias_box_shown()
+    assert w.ias_box_text() == "85"
     assert w.ias_target_shown() is shown
     assert w.ias_target_active() is active
     assert (w.ias_bug_y() is not None) is shown
-    if shown:
-        assert w.ias_box_text() == "85"
 
 
 def test_ias_bug_sits_on_the_target_speed(ap_db, qtbot):
@@ -137,27 +138,35 @@ def test_ias_unset_target_shows_dashes_and_no_bug(ap_db, qtbot):
 
 @pytest.mark.parametrize("flag", ["old", "bad", "fail"])
 def test_ias_target_goes_with_stale_state(ap_db, qtbot, flag):
-    """TGT-IAS-003: an old, bad or failed autopilot state removes box and bug."""
+    """TGT-IAS-003: an old, bad or failed autopilot state removes the bug and
+    the box's active look; the box stays (APTGT1)."""
     ap_db("APVERT", "IAS")
     ap_db("IASSEL", 85.0)
     w = _ias_tape(qtbot, ap_db.fix)
     ap_db("APVERT", **{flag: True})
     assert not w.ias_target_shown()
+    assert not w.ias_target_active()
     assert w.ias_bug_y() is None
+    assert w.ias_box_shown()
+    assert w.ias_box_text() == "85"
 
 
 def test_ias_target_option_off_and_missing_keys(fix, qtbot):
     """TGT-IAS-003: the tape builds on a gateway with no autopilot keys and
-    shows nothing; ias_bug off hides it."""
+    no IASSEL and shows nothing; ias_bug off hides box and bug."""
     w = _ias_tape(qtbot, fix)
+    assert not w.ias_box_shown()
     assert not w.ias_target_shown()
+    assert not w.ias_box_editable()
     w.ias_bug = False
+    assert not w.ias_box_shown()
     assert not w.ias_target_shown()
 
 
 def test_ias_box_pixels_appear_and_go(ap_db, qtbot):
-    """TGT-IAS-001, TGT-IAS-003: the box is painted (a green border while IAS
-    is active) and gone once the state goes old."""
+    """TGT-IAS-001, TGT-IAS-003: the box is painted with a green border while
+    IAS is active; once the state goes old the green goes and the box stays
+    (APTGT1)."""
     ap_db("APVERT", "IAS")
     ap_db("IASSEL", 85.0)
     w = _ias_tape(qtbot, ap_db.fix)
@@ -170,9 +179,18 @@ def test_ias_box_pixels_appear_and_go(ap_db, qtbot):
                    and img.pixelColor(x, y).blue() < 80
                    for x in range(int(r.width())) for y in range(int(r.height())))
 
+    def blacks():
+        # The box's opaque panel; the bare tape top is the translucent scale.
+        img = w.grab().toImage()
+        r = w.ias_box_rect()
+        return sum(max(img.pixelColor(x, y).red(), img.pixelColor(x, y).green(),
+                       img.pixelColor(x, y).blue()) < 8
+                   for x in range(int(r.width())) for y in range(int(r.height())))
+
     assert greens() > 0
     ap_db("APVERT", old=True)
     assert greens() == 0
+    assert blacks() > int(w.ias_box_rect().width() * w.ias_box_rect().height()) // 3
 
 
 # -- TGT-IAS-004: touch and knob editable like the ALTSEL box ----------------
@@ -206,28 +224,29 @@ def test_ias_box_touch_focuses_and_knob_edits(ap_db, qtbot):
     assert edit_focus.owner() is None
 
 
-def test_ias_box_not_editable_while_hidden(ap_db, qtbot):
-    """TGT-IAS-004: no box, no edit. With IAS not reported (or the state old)
-    a touch on the top of the tape takes no focus and writes nothing."""
+def test_ias_box_editable_outside_ias(ap_db, qtbot):
+    """TGT-IAS-004 (APTGT1): the box is editable in every mode, as the ALTSEL
+    box is. With VS the active mode a touch takes focus and the knob writes
+    IASSEL; the bug stays off the scale."""
     ap_db("APENG", True)
     ap_db("APVERT", "VS")
     ap_db("IASSEL", 85.0)
     host = _Host()
     qtbot.addWidget(host)
     t = _ias_tape_on(qtbot, ap_db.fix, host)
+    ctl = host.encoder_controller
     ap_db.fix.db.clientthread.sendqueue.put.reset_mock()
     qtbot.mouseClick(t.viewport(), Qt.MouseButton.LeftButton,
                      pos=t.ias_box_zone().center().toPoint())
-    assert host.encoder_controller.focused_instrument() is None
-    assert t.enc_selectable() is False
-    assert t.enc_select() is False
-    assert t.enc_changed(1) is False
-    assert _iassel_writes(ap_db.fix) == []
+    assert ctl.focused_instrument() is t
+    ctl.changed(1)
+    assert _iassel_writes(ap_db.fix) == [86.0]
+    assert t.ias_bug_y() is None
 
 
-def test_ias_focus_released_when_ias_leaves(ap_db, qtbot):
-    """TGT-IAS-004: the box held focus and IAS stopped being reported (a mode
-    change, or the state went old): the edit ends with the box."""
+def test_ias_focus_kept_when_ias_leaves(ap_db, qtbot):
+    """TGT-IAS-004 (APTGT1): the box held focus and IAS stopped being reported
+    (a mode change, or the state went old): the box stays, so the edit does."""
     ap_db("APENG", True)
     ap_db("APVERT", "IAS")
     ap_db("IASSEL", 85.0)
@@ -237,9 +256,11 @@ def test_ias_focus_released_when_ias_leaves(ap_db, qtbot):
     ctl = host.encoder_controller
     assert ctl.touch_focus(t) is True
     ap_db("APVERT", "ALT")
-    assert ctl.focused_instrument() is None
-    assert edit_focus.owner() is None
-    assert t.enc_changed(1) is False
+    ap_db("APVERT", old=True)
+    assert ctl.focused_instrument() is t
+    assert edit_focus.owner() is ctl
+    assert t.enc_changed(1) is True
+    assert ap_db.fix.db.get_item("IASSEL").value == 86.0
 
 
 def test_ias_press_outside_the_box_releases(ap_db, qtbot):

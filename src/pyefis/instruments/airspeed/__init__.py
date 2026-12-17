@@ -315,13 +315,15 @@ class Airspeed_Tape(QGraphicsView):
         self.majorDiv = 10
         self.minorDiv = 5
 
-        # Selected airspeed (AFC4, brief section 5.5 item 4): the IASSEL bug
-        # and a target box at the top of the tape, shown while IAS is the
-        # active or an armed autopilot vertical mode on a fresh reading, the
-        # twin of the ALTSEL box (TK5). AC 25-11B A.4.2 (p.71) asks for a mark
-        # showing the flight guidance system's target airspeed. While shown,
-        # the box is touch and knob editable like the ALTSEL box (Bill,
-        # AER-5808): the same edit focus (#308), the rules in iassel.py.
+        # Selected airspeed (AFC4, brief section 5.5 item 4): a target box at
+        # the top of the tape and the IASSEL bug on the scale. AC 25-11B A.4.2
+        # (p.71) asks for a mark showing the flight guidance system's target
+        # airspeed. The box is the twin of the ALTSEL box (TK5): shown
+        # whenever IASSEL exists, autopilot or not (APTGT1, Bill 2026-12-17),
+        # and touch and knob editable like it (Bill, AER-5808): the same edit
+        # focus (#308), the rules in iassel.py. The bug is drawn only while IAS
+        # is the active or an armed vertical mode on a fresh reading, so the
+        # scale never shows a target the autopilot is not flying.
         self.ias_bug = ias_bug
         self.ias_bug_color = ias_bug_color
         self.ias_bug_dbkey = ias_bug_dbkey
@@ -493,7 +495,7 @@ class Airspeed_Tape(QGraphicsView):
         self.resetTransform()
         self.centerOn(self.scene.width() / 2, -self._airspeed * self.pph + tape_start)
         if (helpers.tape_invalid(self.item) or self.item.bad
-                or self.ias_target_shown()):
+                or self.ias_box_shown()):
             # centerOn() may blit-scroll the viewport, which would drag the
             # fixed failed-tape X, suspect frame or IASSEL box along with the
             # scale.
@@ -597,20 +599,22 @@ class Airspeed_Tape(QGraphicsView):
     # --- selected airspeed (AFC4) -------------------------------------------
 
     def _ap_changed(self, *_):
-        if self._ias_focused and not self.ias_target_shown():
-            # IAS left the reported modes (or the state went old) while the
-            # box held focus: the box is gone, so is the edit.
-            ctl = self._encoder_controller()
-            if ctl is not None:
-                ctl.release_focus()
-            self._ias_focused = False
+        # The box stays through a mode change (APTGT1), so the edit does too;
+        # only the bug and the box's active/armed look follow the autopilot.
         self.viewport().update()
 
+    def ias_box_shown(self):
+        """The target box is up: ``ias_bug`` on and the IASSEL key exists,
+        as the ALTSEL box is, whatever the autopilot reports (APTGT1). IASSEL
+        0 means "not set" (AFC1), so the box shows dashes."""
+        return (bool(self.ias_bug) and self._iassel is not None
+                and self._iassel.item is not None)
+
     def ias_target_shown(self):
-        """Box and bug are up: IAS active or armed on a fresh autopilot
-        reading. IASSEL 0 means "not set" (AFC1), so the box shows dashes and
-        there is no bug."""
-        return (bool(self.ias_bug) and self._ap is not None
+        """The bug is up: the box is, and IAS is active or armed on a fresh
+        autopilot reading. With IASSEL 0 ("not set") there is still no
+        bug."""
+        return (self.ias_box_shown() and self._ap is not None
                 and self._ap.vertical_reported("IAS"))
 
     def ias_target_active(self):
@@ -658,7 +662,7 @@ class Airspeed_Tape(QGraphicsView):
                                   self._tas_box_top())
 
     def _paint_ias_target(self, p):
-        if not self.ias_target_shown():
+        if not self.ias_box_shown():
             return
         w = self.width()
         color = self._iassel.color(QColor(self.ias_bug_color))
@@ -675,7 +679,8 @@ class Airspeed_Tape(QGraphicsView):
                                           point_right=False))
             p.restore()
         # The box: border in the active-mode colour while IAS is the active
-        # vertical mode, plain white while it is only armed (brief 5.3).
+        # vertical mode, plain white while it is only armed (brief 5.3) or
+        # not an autopilot mode at all.
         r = self.ias_box_rect()
         border = (QColor(0, 255, 0) if self.ias_target_active()
                   else QColor(Qt.GlobalColor.white))
@@ -699,7 +704,7 @@ class Airspeed_Tape(QGraphicsView):
     # The EncoderController protocol (#308), as the altimeter tape's ALTSEL
     # box has it: a touch on the box takes focus, the inner knob steps 1 kt,
     # the outer ring 10 kt, a push syncs to the current airspeed and ends the
-    # edit. Only while the box is shown, so only while IAS is reported.
+    # edit. Whenever the box is shown, so with or without an autopilot mode.
 
     def _current_ias(self):
         item = self.item
@@ -707,7 +712,7 @@ class Airspeed_Tape(QGraphicsView):
 
     def ias_box_editable(self):
         return (self._touch_edit and self._iassel_editor is not None
-                and self._iassel_editor.writable and self.ias_target_shown())
+                and self._iassel_editor.writable and self.ias_box_shown())
 
     @property
     def touch_edit(self):
@@ -773,6 +778,16 @@ class Airspeed_Tape(QGraphicsView):
         if not self.ias_box_editable():
             return False
         return not self._iassel_editor.sync()
+
+    def edit_focus_key(self, key):
+        """The ``focus`` action (EncoderController.focus_key): take focus on
+        the box when ``key`` is the one it edits (the tape's ias_bug_dbkey),
+        as a touch on it would. A Tessera IAS SEL press lands here when no
+        autopilot panel on the showing screen answers first."""
+        if key != self.ias_bug_dbkey or not self.ias_box_editable():
+            return False
+        ctl = self._encoder_controller()
+        return ctl is not None and ctl.touch_focus(self)
 
     def edit_focus_hit(self, global_pos):
         local = self.viewport().mapFromGlobal(global_pos.toPoint())
