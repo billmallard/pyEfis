@@ -12,8 +12,8 @@ live parts. **No SVG is stored, shipped or rendered.** The device never sees mar
 side keeps one painter, held to the other by the corpus.
 
 ```
-face.svg --converter--> art: {draw: [path, circle, rect, text ...]} in the description
-         (configurator upload, or the validator CLI)
+face.svg --converter--> art: {draw: [curve, circle, rect, text ...]} in the description
+         (configurator upload)
 description --evaluator--> display list --painter--> QPainter (pyEfis) / SVG nodes (configurator)
 ```
 
@@ -28,7 +28,7 @@ prototype (section 11). Four were made in Inkscape. None was written for this fo
 | Altimeter (Badseed, public domain) | 34.2 KB | 66 | 172 | 373 | 0 | 24 (24) | 9.7 KB | 5.1 ms | 72 ms | 3 elements: two red-orange markers, the ALT badge | none |
 | ASI (Marek Cel, CC BY-SA 4.0) | 55.2 KB | 85 | 1053 | 2864 | 4 | 0 (numerals drawn as paths) | 43.4 KB | 10.0 ms | 159 ms | 1 element: the Vne radial | none |
 | Three-pointer altimeter (Bsayusd, public domain) | 68.5 KB | 6 | 3198 | 3617 | 0 | 0 (numerals drawn as paths) | 48.5 KB | 16.4 ms | 139 ms | none | none |
-| Altimeter (Marek Cel, CC BY-SA 3.0) | 502.5 KB | 435 | 1053 | 10354 | 4 | 0 (numerals drawn as paths) | 159.4 KB | 29.0 ms (35.8 at 800 px) | 627 ms | none | 1 element: a blur `filter` (A2) |
+| Altimeter (Marek Cel, CC BY-SA 3.0) | 502.5 KB | 435 | 1053 | 10354 | 4 | 0 (numerals drawn as paths) | 159.4 KB | 29.0 ms (35.8 at 800 px) | 627 ms | none | 1 element: a blur `filter` (SVG2) |
 
 - "Points" counts coordinate pairs in path data, after arcs become cubic segments.
 - "Converted" is the `art` block as YAML.
@@ -53,33 +53,35 @@ What the numbers decided:
 The converter accepts the subset below and refuses everything else, naming one rule per
 refusal. **Refuse, do not warn-and-apply**: what the builder previews is what they drew, or the
 upload is refused with the element that stopped it. The B rules are the description's own
-(spec section 4). The A rules are new, and apply to the SVG input only:
+(spec section 4). The SVG rules are new, and apply to the SVG input only. Their prefix is one nothing else
+holds: A1-A4 are the FHA's assumptions (`docs/safety/fha_avionics_stack.md`) and S1 is the
+description's own well-formedness rule.
 
-- **A1, the subset.** An element, attribute or CSS feature outside this table.
-- **A2, compositing the painters do not share.** Effects that need an offscreen layer, or
+- **SVG1, the subset.** An element, attribute or CSS feature outside this table.
+- **SVG2, compositing the painters do not share.** Effects that need an offscreen layer, or
   that QPainter and browsers composite differently.
-- **A3, text the format cannot hold.** Text that cannot become a `text` element faithfully.
-- **A4, paint outside the gradient subset** (section 3.3).
+- **SVG3, text the format cannot hold.** Text that cannot become a `text` element faithfully.
+- **SVG4, paint outside the gradient subset** (section 3.3).
 
 | SVG | Accepted as | Refused (rule) |
 |---|---|---|
-| `svg` root | `viewBox` becomes the canvas, each side up to 2000. With no `viewBox`, `width` and `height` in px, mm, cm, in or pt (96 per inch). `preserveAspectRatio` default only | percentage sizes; a canvas over 2000 (B5); any `preserveAspectRatio` but `xMidYMid meet` (A1) |
-| `g` | flattened: its transform and inherited style pass to its children | `opacity` below 1 on a group (A2: group opacity needs an offscreen layer) |
-| `path` | `path` (section 3.2). Every command, relative or absolute, including `S`, `T`, `H`, `V` and `A`. Arcs become cubic segments of at most 90 degrees (radial error under 0.03 percent of the radius) | |
-| `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` | `rect` or `circle` when a similarity transform maps them exactly, otherwise `path` | |
-| `text`, `tspan` | one `text` element per run (section 3.4) | rotated or skewed text, per-glyph `x` or `y` lists, `textPath`, a font with no mapping, more than 32 characters, `<`, `>` or `&` (A3, B8) |
+| `svg` root | `viewBox` becomes the canvas, each side up to 2000. With no `viewBox`, `width` and `height` in px, mm, cm, in or pt (96 per inch). `preserveAspectRatio` default only | percentage sizes; a canvas over 2000 (B5); any `preserveAspectRatio` but `xMidYMid meet` (SVG1) |
+| `g` | flattened: its transform and inherited style pass to its children | `opacity` below 1 on a group (SVG2: group opacity needs an offscreen layer) |
+| `path` | `curve` (section 3.2). Every command, relative or absolute, including `S`, `T`, `H`, `V` and `A`. Arcs become cubic segments of at most 90 degrees (radial error under 0.03 percent of the radius) | |
+| `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` | `rect` or `circle` when a similarity transform maps them exactly, otherwise `curve` | |
+| `text`, `tspan` | one `text` element per run (section 3.4) | rotated or skewed text, per-glyph `x` or `y` lists, `textPath`, a font with no mapping, more than 32 characters, `<`, `>` or `&` (SVG3, B8) |
 | `use` | expanded in place when it references an element in the same file (`#id`) | any other reference (B4) |
-| `linearGradient`, `radialGradient`, `stop` | gradient paint (section 3.3); `href` chains inside the file are resolved | `spreadMethod` other than `pad`; `objectBoundingBox` units; a radial focal point away from the centre (A4) |
-| `transform` (`matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`) | folded into the coordinates; no transform reaches the output | a stroke under a scale that differs by more than 10 percent between axes (A2). Within 10 percent, the width scales by the square root of the determinant |
+| `linearGradient`, `radialGradient`, `stop` | gradient paint (section 3.3); `href` chains inside the file are resolved | `spreadMethod` other than `pad`; `objectBoundingBox` units; a radial focal point away from the centre (SVG4) |
+| `transform` (`matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`) | folded into the coordinates; no transform reaches the output | a stroke under a scale that differs by more than 10 percent between axes (SVG2). Within 10 percent, the width scales by the square root of the determinant |
 | presentation attributes, and the `style` attribute's declarations: `fill`, `stroke`, `stroke-width`, `fill-opacity`, `stroke-opacity`, `opacity` on a drawn element, `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, `font-family`, `font-size`, `font-weight`, `text-anchor`, `display`, `visibility`, `color` | the element's paint. Opacity multiplies into the colour's alpha. `display: none` and `visibility: hidden` drop the element | |
-| colours: `#rgb`, `#rrggbb`, `rgb()`, `currentColor`, CSS named colours | `#rrggbb`, or `#rrggbbaa` below full opacity | `hsl()`, system colours (A1) |
+| colours: `#rgb`, `#rrggbb`, `rgb()`, `currentColor`, CSS named colours | `#rrggbb`, or `#rrggbbaa` below full opacity | `hsl()`, system colours (SVG1) |
 | `title`, `desc`, `metadata`, and elements and attributes in other namespaces (Inkscape's `sodipodi:*` and `inkscape:*`, RDF) | ignored | |
-| a `filter`, `mask`, `clipPath`, `pattern`, `marker` or `symbol` that an element uses | | A2 (the same element defined and unused is ignored) |
+| a `filter`, `mask`, `clipPath`, `pattern`, `marker` or `symbol` that an element uses | | SVG2 (the same element defined and unused is ignored) |
 | `script`, `on*` event attributes, `a` | | B2 |
 | `image`, `foreignObject`, `font`, `font-face`, any reference outside the file (`href` to a URL, `url()` other than `#id`) | | B4 |
-| `style` elements, `class` attributes, `@import` | | A1 (CSS beyond presentation attributes) |
+| `style` elements, `class` attributes, `@import` | | SVG1 (CSS beyond presentation attributes) |
 | `animate`, `animateTransform`, `animateMotion`, `set` | | B1 (geometry bound to time is an expression) |
-| a DOCTYPE with an internal subset, any `ENTITY` | | B5 (entity expansion is unbounded cost) |
+| a DOCTYPE with an internal subset, any `ENTITY` | | B5 (entity expansion is unbounded cost). Checked on the raw text before `DOMParser` sees it, because a browser's XML parser expands internal entities while parsing |
 | a source file over 2 MiB | | B5 |
 
 **Text in the art becomes `text` in a shipped font, or the file is refused. It is never outlined
@@ -91,7 +93,7 @@ silently.** The converter maps a `font-family` list by its first entry it knows:
   and `Ubuntu` map to the instrument's `font_family` (the `font` field is left out).
 
 Every substitution is listed in the conversion report. A list with no known entry is refused
-(A3). Text the author already turned into outlines in their editor stays outlines: that was
+(SVG3). Text the author already turned into outlines in their editor stays outlines: that was
 their choice, and three of the five faces made it.
 
 ## 3. Format additions
@@ -104,7 +106,7 @@ A new optional top-level field:
 
 | Field | Required | Meaning |
 |---|---|---|
-| `draw` | yes | 1 to 1024 art elements, back to front: `path`, `circle`, `rect`, `line`, `polyline`, `polygon`, `arc`, `text` |
+| `draw` | yes | 1 to 1024 art elements, back to front: `curve`, `circle`, `rect`, `line`, `polyline`, `polygon`, `arc`, `text` |
 | `gradients` | no | named gradient paints, at most 32 (section 3.3) |
 | `visible_if` | no | a `boolean` option: the whole layer, as on any element (B1) |
 | `source` | no | provenance: `{name, sha256, converter}`. `name` is literal text (B8, at most 64 characters), `sha256` 64 lower-case hex, `converter` the converter's id and version (`makerplane.svg_art/1`). Recorded, never read back |
@@ -117,16 +119,25 @@ A new optional top-level field:
   or colour options, because the art is a picture and a theme must not recolour part of one.
   B6 applies to every literal and every gradient stop (section 5).
 
-### 3.2 The `path` primitive
+### 3.2 The `curve` primitive
 
-`path: {d, fill, stroke, width, dash, cap, join, fill_rule}`, with `d` required. It is allowed in
+`curve: {d, fill, stroke, width, dash, cap, join, fill_rule}`, with `d` required. It is allowed in
 `art.draw`, and also in `draw` and `on_fail` as a static primitive, where a `group` maps it like
 any other.
 
+- **Why not `path`.** `path` is already a B4 closure word (`CLOSURE_VOCABULARY["B4"]`,
+  `instrument_description.py:94`, and its twin `configurator/public/instrument_draw.js:56`), so
+  an older interpreter would refuse a `path` element as "no external resources", which
+  misreads a valid new file. `curve` is in no vocabulary, so an older interpreter refuses it
+  under B1 as an unknown field, and `path` keeps refusing a file-path field under B4.
 - `d` is one string in a closed grammar, checked by a schema `pattern` without running
   anything. It is `M x y`, then any of `M x y`, `L x y`, `C x1 y1 x2 y2 x y`, `Q x1 y1 x y`
   and `Z`. Commands are absolute, separated by single spaces, and numbers match
-  `-?[0-9]+(\.[0-9]{1,2})?`. Every command is a distinct letter, so the pattern is linear to
+  `-?[0-9]{1,5}(\.[0-9]{1,2})?`. `d` has a `maxLength` of 90112 characters: 4096 points at
+  22 characters each at most (two numbers of up to 9 characters, their spaces, and a command
+  letter). Both schema engines then bound the match before the validator counts points. On the five measured faces
+  the pattern matched all 646 converted paths; the longest `d` was 42461 characters, and no
+  path used more than 16.2 characters per point. Every command is a distinct letter, so the pattern is linear to
   match. There is no arc command. The converter writes arcs as cubics, so the painters only
   ever draw polynomial segments, and endpoint-arc handling cannot diverge between QPainter
   and browsers.
@@ -152,7 +163,7 @@ art:
 - Rules: 2 to 16 stops, offsets ascending in [0, 1], pad spread only, focal point at the centre.
 - `matrix` is optional. It maps gradient space to canvas space, and is how an elliptical
   radial or a skewed linear gradient is carried.
-- A gradient is used as `fill` or `stroke` on `path`, `circle`, `rect` and `polygon` in
+- A gradient is used as `fill` or `stroke` on `curve`, `circle`, `rect` and `polygon` in
   `art.draw`, as `gradient.<name>`. An undeclared name is refused (B1).
 
 ### 3.4 Text weight
@@ -168,8 +179,8 @@ converter writes `bold` for `font-weight` 600 and above or `bold`, and `normal` 
   translation to 0.01.
 - Art ops come first, in order, each with `from: art[i]`. `art.visible_if` false emits none.
 - **The display list** (`makerplane.display_list/1`, additive):
-  - a `path` op `{d, fill, stroke, width, dash, cap, join, fill_rule}`, with `d` in span pixels
-    in the same grammar, at most 65536 characters;
+  - a `curve` op `{d, fill, stroke, width, dash, cap, join, fill_rule}`, with `d` in span
+    pixels in the same grammar and the same 90112-character bound;
   - a paint value that may be a gradient object
     `{linear | radial, matrix?, stops: [[offset, #rrggbb or #rrggbbaa]]}` in span pixels;
   - `weight` on `text`.
@@ -219,7 +230,7 @@ because geometry has no meaning. A detector was tried and is not good enough:
   3, of the 5 faces, and flagged 2 elements that were not needles.
 
 So the check is the preview, not a detector:
-- The upload preview (INS16) shows the converted art under the live parts in the **fail** state
+- The upload preview (INS15) shows the converted art under the live parts in the **fail** state
   beside the live state.
 - A needle left in the art is then the only needle on a failed gauge.
 - The conversion report reminds the builder to delete needles, painted limit arcs and any value
@@ -237,8 +248,8 @@ numerals are just shapes.
 - It is the FHA's installer-configuration class (CFG-2: a scale that disagrees with its painted
   numbers), now much easier to reach. Two mitigations:
   - The preview places the pointer at each printed numeral the builder picks.
-  - A piecewise-linear scale (INS18) lets the mapping follow the face.
-- Until INS18 lands, a non-linear face cannot be matched, and the spec says so rather than
+  - A piecewise-linear scale (INS17, INS18) lets the mapping follow the face.
+- Until INS17 lands, a non-linear face cannot be matched, and the spec says so rather than
   pretending.
 
 ## 7. Limits (B5)
@@ -269,8 +280,9 @@ corpus carries a file at each cap, and INS14 times it on the Pi before merge.
 (INS14).
 - **Why.** The measured uncached cost (section 1) is a large share of a frame, and the art
   never changes with the value.
-- **What invalidates the cache:** span size, theme, the `art.visible_if` option, and the
-  description itself. A value change does not.
+- **What invalidates the cache:** span size, the `art.visible_if` option, the instrument's
+  `font_family` (art text with no `font` uses it), and the description itself. Not the theme:
+  art colours are literals (section 3.1) and read nothing from it. A value change does not.
 - **Memory.** The image costs width x height x 4 bytes: 0.9 MB at 480 px, 2.6 MB at 800 px.
   That is ordinary process memory, not the GPU's CMA pool.
 - **Glyph timing.** Text in the cached image is drawn by the same `drawText` call at cache time
@@ -279,31 +291,35 @@ corpus carries a file at each cap, and INS14 times it on the Pi before merge.
 The configurator twin may draw the art as SVG nodes each time: a browser composites a static
 subtree cheaply.
 
-## 9. Where conversion runs, and the shared test
+## 9. Where conversion runs, and its test
 
-Conversion runs in two places, and both must produce the same elements:
+**One converter, in the configurator** (Architecture, AER-8343).
+- **Where.** `configurator/public/svg_art.js` in makerplane-data runs in the browser when a
+  builder uploads an SVG in the Panel Editor (INS15).
+- **How it parses.** The raw text is checked for a DOCTYPE internal subset or `ENTITY` first.
+  Only then is it parsed with `DOMParser` as XML, which runs no script.
+- **What is kept.** Only the converted description is saved; the SVG is discarded.
 
-| Where | Who | Implementation |
-|---|---|---|
-| Panel Editor upload | builders in the configurator | `configurator/public/svg_art.js`, run in the browser on upload. The SVG is parsed with `DOMParser` as XML, which runs no script. Only the converted description is saved. The SVG is discarded (INS16) |
-| Validator CLI | builders who author offline | `python -m pyefis.editor.instrument_description --art face.svg --into file.yaml` writes or replaces the `art` block and prints the report. `pyefis.editor.svg_art` parses with a no-DTD, no-entity parser (INS15) |
+The configurator is where described files are authored, and config-pull ships them from there
+(spec section 12). So conversion has one runtime need. A second converter in Python would
+re-implement the whole SVG front end (CSS, transforms, arcs to cubics, named colours, font
+mapping), and every future subset rule would land twice. That is the twin cost the
+architecture register counts (`briefs/architecture_audit.md` section 4, D4-D5).
 
-**The shared test is a converter corpus**, `conformance/instrument_art/`, on pyEfis `dev`. It
-works as the evaluation corpus does (spec section 9):
-- `manifest.json` lists each case: an `.svg` input with either its expected `art` block, or the
-  rule ids it must be refused under.
-- The cases include each subset row of section 2, each refusal, and two of the measured faces
-  (the public-domain ones).
-- `tests/editor/test_svg_art_corpus.py` runs the Python converter against it.
-- `test/svg_art_corpus.test.mjs` in makerplane-data runs the JS converter against pyEfis `dev`'s
-  copy.
-- pyEfis CI runs the JS side too, as `test_refusal.py` does today (AER-6212).
-- Numbers compare within 0.01; strings and refusal ids exactly.
-- A new subset rule lands in the corpus first, so the side that lags goes red.
+**Offline conversion is out of this design.** A builder without the configurator can still
+hand-write an `art` block, which is valid on the same terms. If a Python or CLI converter is
+wanted later, it is its own `needs-Bill` item that names its user and carries the twin cost.
 
-A converted file then goes through the ordinary validator and the evaluation corpus. The
-converter is a convenience in front of the format, never an authority over it: a hand-written
-`art` block is valid on the same terms.
+**The converter's test is a corpus beside it** in makerplane-data: `svg_art` cases under the
+configurator's test directory, with a `manifest.json` listing each case. Each case is an `.svg`
+input with either its expected `art` block (numbers within 0.01) or the SVG and B rule ids it
+must be refused under. The cases cover each subset row of section 2, each refusal, and the two
+public-domain measured faces.
+
+**The format keeps one authority.** A converted file, like a hand-written one, then goes
+through the pyEfis validator and the evaluation corpus on pyEfis `dev` (spec section 9), which
+the configurator's evaluator already runs against. The converter is a convenience in front of
+the format, never an authority over it.
 
 ## 10. Versioning
 
@@ -312,16 +328,26 @@ change (a new optional field, a new primitive) lands in the schema and the corpu
 and keeps `format: makerplane.instrument/1`.
 - **Nothing in an existing file changes meaning.** Every file valid today stays valid and draws
   the same.
-- **A version 2 would buy no safety.** An older interpreter refuses a file with `art`, `path`,
+- **A version 2 would buy no safety.** An older interpreter refuses a file with `art`, `curve`,
   `weight` or `gradient.*` under the closure (B1: unknown field) and draws the
   `INVALID INSTRUMENT` placeholder, never part of the instrument. A `format: .../2` would be
   refused under B9 with the same placeholder, and would force every existing file and corpus
   case to move.
-- **The cost is a vaguer log line on an old device** ("unknown field art" under B1, not "unknown
-  format"). The configurator can name the minimum pyEfis release beside an upload that uses
-  art. That is a message, not a rule.
-- **`makerplane.display_list/1` gains the `path` op, gradient paint and `weight` the same way.**
-  The two painters move with their evaluators in INS14 and INS17.
+- **What an older device logs.** A file with `art` is refused `B1 (file): unknown field 'art'`
+  (positive control on `dev` by Architecture, AER-8343). A `curve` in `draw` is refused
+  `B1 draw[n]: unknown field 'curve'`. That is a vaguer line than "unknown format", but not a
+  wrong one (section 3.2 explains why the primitive is not called `path`).
+- **The skew, stated plainly.** A builder who adds art to a gauge that works today gets the
+  `INVALID INSTRUMENT` placeholder **in place of that gauge** on every device running pyEfis
+  older than INS13 and INS14. It is the safe direction, never a partial drawing, but the gauge
+  is gone from that panel until the device is updated. The configurator names the minimum
+  pyEfis release beside an upload that uses art. That is a message, not a rule.
+- **Release order.** INS13 and INS14 reach pyEfis `master` before INS15's upload reaches the
+  configurator's `main` tier. The configurator deploys per tier (`dev`, `qa`, `main`), and
+  config-pull writes a served file to whatever pyEfis the device runs. So the upload must not
+  be live for builders before a released pyEfis can draw what it produces.
+- **`makerplane.display_list/1` gains the `curve` op, gradient paint and `weight` the same way.**
+  The two painters move with their evaluators, in INS14 and INS16.
 
 ## 11. Evidence
 
@@ -367,24 +393,25 @@ links are added when INTAKE publishes them, after Architecture's review of this 
 
 | Id | Repo | What | Est. |
 |---|---|---|---|
-| INS13 | pyEfis | Format: schema, validator, evaluator and evaluation-corpus additions (`art`, `path`, gradients, `weight`, the B5 art limits, display-list schema), with cases at each cap | M |
-| INS14 | pyEfis | Painter: `path` op, gradient paint, text weight, the art cache; Pi timing at the caps; bench captures of real art in each quality state for the project owner's look | M |
-| INS15 | pyEfis | Converter: `pyefis.editor.svg_art`, the CLI `--art`, and the converter corpus `conformance/instrument_art/` | M |
-| INS16 | makerplane-data | Converter twin `svg_art.js`, the Panel Editor upload flow (preview live and failed side by side, the conversion report, refusal messages naming rule and element), the corpus test against pyEfis `dev` | M |
-| INS17 | makerplane-data | Configurator evaluator and SVG painter twin for `art`, `path`, gradients and `weight` | S |
-| INS18 | pyEfis + makerplane-data | A piecewise-linear scale, so the mapping can follow a printed non-linear face (section 6). Separate from art, and the last of these | M |
+| INS13 | pyEfis | Format: schema, validator, evaluator and evaluation-corpus additions (`art`, `curve`, gradients, `weight`, the B5 art limits, the `d` bound, display-list schema), with cases at each cap | M |
+| INS14 | pyEfis | Painter: `curve` op, gradient paint, text weight, the art cache; Pi timing at the caps; bench captures of real art in each quality state for the project owner's look | M |
+| INS15 | makerplane-data | Converter `svg_art.js` and its corpus, the Panel Editor upload flow (preview live and failed side by side, the conversion report, refusal messages naming rule and element), and the minimum-release message | M |
+| INS16 | makerplane-data | Configurator evaluator and SVG painter twin for `art`, `curve`, gradients and `weight` | S |
+| INS17 | pyEfis | A piecewise-linear scale, so the mapping can follow a printed non-linear face (section 6): schema, validator, evaluator and corpus | M |
+| INS18 | makerplane-data | The configurator evaluator twin of INS17 | S |
 
-Order: INS13 first (corpus first), then INS14 and INS17, then INS15, then INS16.
+Order: INS13 first (corpus first), then INS14 and INS16, then INS15. INS15's upload reaches
+the configurator's `main` only after INS13 and INS14 are on pyEfis `master` (section 10).
+INS17 and INS18 are separate from art and come last.
 
 ## 13. Requirements
 
-- **INSA-SUB-001:** The converter accepts every case the converter corpus lists as accepted and produces its expected `art` block, each number within 0.01.
-- **INSA-SUB-002:** The converter refuses every case the corpus lists as refused, under the rule ids it names and no other; no SVG is stored or served.
+- **INSA-SUB-001:** The configurator's converter accepts every case the converter corpus lists as accepted and produces its expected `art` block, each number within 0.01.
+- **INSA-SUB-002:** The configurator's converter refuses every case the corpus lists as refused, under the rule ids it names and no other; no SVG is stored or served.
 - **INSA-SUB-003:** Text in an SVG becomes `text` in a shipped font or the instrument font, or the file is refused; the converter never outlines text.
 - **INSA-FMT-001:** A file with `art` validates under `makerplane.instrument/1`; a file without it is read exactly as before.
 - **INSA-FMT-002:** No art element can name an input, a value-bound primitive, a token or an option.
 - **INSA-B6-001:** Red or amber in any art colour or gradient stop is refused under B6, by the converter and by the validator.
 - **INSA-B7-001:** In every quality state the art is drawn unchanged, beneath the value-bound elements, and the family's fail look applies on top.
 - **INSA-B5-001:** The validator refuses art past each limit of section 7, under B5.
-- **INSA-PAINT-001:** The pyEfis painter draws art from a cache that only span, theme, `art.visible_if` and the description invalidate.
-- **INSA-PAR-001:** The Python and JS converters agree on every converter corpus case.
+- **INSA-PAINT-001:** The pyEfis painter draws art from a cache that only span, `art.visible_if`, the instrument's `font_family` and the description invalidate.
