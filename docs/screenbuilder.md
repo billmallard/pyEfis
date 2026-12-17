@@ -1316,6 +1316,14 @@ Options:
 Options:
   * font_family - default 'DejaVu Sans Condensed'
   * font_percent
+  * vs_bug - the VSSEL bug on the scale while the autopilot reports VS active (default true)
+  * vs_bug_color - colour of the VSSEL bug and the target box value (default '#00ffff')
+  * vs_box - the VSSEL target box at the top of the tape (default true); the scale
+    shrinks to clear it. Turn it off on a narrow layout.
+  * touch_edit - touch the VSSEL box (or use the `focus: VSSEL` action), then turn the
+    knob: inner ring 100 fpm, outer ring 500 fpm, push syncs to the current vertical
+    speed rounded to 100 fpm (default true)
+  * encoder_order
 
 ## weston
 Runs weston compositor inside pyEFIS and starts waydroid to display within it
