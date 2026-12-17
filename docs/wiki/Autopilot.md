@@ -130,7 +130,10 @@ On the knob walk the panel is one stop, and it starts on the first box.
   action on `ALTSEL`, `VSSEL` and `IASSEL`, and so do the stock bindings on
   those keys. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) does the same
   for `HEADBUG`. See
-  [Actions](Widgets-Text-and-Interactive#actions).
+  [Actions](Widgets-Text-and-Interactive#actions). The first showing value
+  that edits the key takes it: on a screen with no autopilot panel showing,
+  `IASSEL` goes to the airspeed tape's IAS box and `ALTSEL` to the altitude
+  tape's box.
 - `touch_edit: false` turns touch editing off.
 
 These are the same keys the HSI, the airspeed tape and the altitude tape set,
@@ -182,7 +185,7 @@ was engaged at the last good reading, grey if not. The keys it checks are
 
 The tapes and the attitude display carry their own autopilot cues:
 
-- The `IASSEL` bug and box on the airspeed tape, the capture border on the
+- The `IASSEL` box (always) and bug (IAS modes) on the airspeed tape, the capture border on the
   altitude tape's `ALTSEL` box, and the `VSSEL` bug on `vsi_pfd` and on an
   altitude tape set to `VS`: see
   [Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed).

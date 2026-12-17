@@ -87,10 +87,10 @@ mode name with no number.
 | **AP-STALE-002** | `NO AP DATA` is amber when the autopilot was engaged at the last fresh reading, grey otherwise. | AC 25-11B Table 5-1 p.43 (amber: caution) | shipped |
 | **AP-STALE-003** | Nothing is drawn before any source has been seen, or on a gateway without the AFC1 keys; construction never raises. | pyEfis graceful FIX-key init | shipped |
 | **AP-LAYOUT-001** | AP/YD first, then lateral, then vertical (Bill, AER-5808); `ap_position: center` for the control head's order. | AC 25.1329-1C §43.b(4) p.41 (the `center` option); Bill's ruling for the default | shipped |
-| **TGT-IAS-001** | `IASSEL` bug and target box on the airspeed tape while IAS is active or armed; dashes and no bug when not set; pegged off scale. | AC 25-11B App. A A.4.2 p.71; brief §5.5 item 4 | shipped |
-| **TGT-IAS-002** | The box border says active (green) or armed (white). | AC 25.1329-1C §44.c(4) p.42; brief §5.3 | shipped |
-| **TGT-IAS-003** | Box and bug removed when the autopilot state goes old, bad or failed. | brief §5.7 | shipped |
-| **TGT-IAS-004** | While shown, the box is touch and knob editable like the `ALTSEL` box (1 kt / 10 kt, push syncs); the edit ends when the box goes. | Bill, AER-5808; AFC1 (PFD boxes may write targets) | shipped |
+| **TGT-IAS-001** | `IASSEL` target box on the airspeed tape whenever `IASSEL` exists, as the `ALTSEL` box is (APTGT1, Bill 2026-12-17); the `IASSEL` bug only while IAS is active or armed; dashes and no bug when not set; pegged off scale. | AC 25-11B App. A A.4.2 p.71; brief §5.5 item 4; Bill, APTGT1 | shipped |
+| **TGT-IAS-002** | The box border says active (green), or armed or not an autopilot mode (white). | AC 25.1329-1C §44.c(4) p.42; brief §5.3 | shipped |
+| **TGT-IAS-003** | The bug and the box's active look removed when the autopilot state goes old, bad or failed; the box stays (APTGT1). | brief §5.7 | shipped |
+| **TGT-IAS-004** | The box is touch and knob editable like the `ALTSEL` box (1 kt / 10 kt, push syncs) in any autopilot mode or none, and the `focus: IASSEL` action (the Tessera IAS SEL key) gives it the knob; a mode change does not end the edit (APTGT1). | Bill, AER-5808 and APTGT1; AFC1 (PFD boxes may write targets) | shipped |
 | **TGT-VS-001** | `VSSEL` bug on a VS tape and on the PFD VSI while VS is the active mode; removed on stale state. | brief §5.5 item 5 | shipped |
 | **AL-CAP-001** | The `ALTSEL` box changes look while `APALTCAP` is set; the deviation alert outranks it. | AC 25.1329-1C §44.d(1) p.42; brief §5.5 item 3 | shipped |
 
@@ -116,8 +116,8 @@ test docstring names its IDs. Writes are asserted on the bytes queued to fix-gat
 | AP-STALE-002 | `test_no_data_is_amber_after_engaged_grey_otherwise` |
 | AP-STALE-003 | `test_never_seen_source_draws_nothing`, `test_missing_keys_build_and_draw_nothing` |
 | AP-LAYOUT-001 | `test_groups_put_ap_yd_first_by_default`, `test_template_fits_every_slot` |
-| TGT-IAS-001..003 | `test_ias_target_*` |
-| TGT-IAS-004 | `test_ias_box_touch_focuses_and_knob_edits`, `test_ias_box_not_editable_while_hidden`, `test_ias_focus_released_when_ias_leaves`, `test_ias_press_outside_the_box_releases`, `test_iassel_edit_rules`, `test_iassel_no_airspeed_writes_nothing`, `test_ias_touch_edit_option` |
+| TGT-IAS-001..003 | `test_ias_target_*`, `test_ias_box_pixels_appear_and_go`; with no autopilot keys, `tests/instruments/airspeed/test_iassel_box.py` |
+| TGT-IAS-004 | `test_ias_box_touch_focuses_and_knob_edits`, `test_ias_box_editable_outside_ias`, `test_ias_focus_kept_when_ias_leaves`, `test_ias_press_outside_the_box_releases`, `test_touch_and_knob_write_iassel`, `test_tessera_ias_sel_key_gives_the_box_the_knob`, `test_iassel_edit_rules`, `test_iassel_no_airspeed_writes_nothing`, `test_ias_touch_edit_option` |
 | TGT-VS-001 | `test_vs_tape_bug_*`, `test_vs_bug_defaults_follow_the_key`, `test_vsi_pfd_bug_only_while_vs_active` |
 | AL-CAP-001 | `test_altsel_box_changes_look_while_capturing`, `test_deviation_alert_outranks_the_capture_look` |
 
@@ -127,6 +127,8 @@ mode gates, the alert-outranks-capture rule, the seen-live latch, and the baseli
 recovery. AER-5808 follow-up: the IAS box's hidden-box guard, its release on mode
 loss, the 1 kt floor, the no-airspeed guard, the AP-first default and the
 "degraded reference shows no number" rule, each broken in turn, each went red.
+APTGT1 (AER-8361) removed the hidden-box guard and the release on mode loss; putting
+the release back turns `test_ias_focus_kept_when_ias_leaves` red.
 
 ## 6. Conventions and standards basis
 
