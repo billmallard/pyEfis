@@ -447,17 +447,20 @@ def test_vsi_cat_pfd_invalid_annunciation(fix, qtbot):
     event = _show_widget(qtbot, widget)
     widget.value = 500
 
+    # The X crosses the scale, below the VSSEL box (APTGT2).
+    top = widget.scale_top()
+    centre = widget.width() // 2, int(top + (widget.height() - top) / 2)
     item.fail = True
     widget.repaint()
     img = widget.grab().toImage()
-    c = img.pixelColor(img.width() // 2, img.height() // 2)
+    c = img.pixelColor(*centre)
     assert (c.red(), c.green(), c.blue()) == (255, 0, 0)      # red fail X (CERT1a)
 
     item.fail = False
     item.old = True
     widget.repaint()
     img = widget.grab().toImage()
-    c = img.pixelColor(img.width() // 2, img.height() // 2)
+    c = img.pixelColor(*centre)
     assert (c.red(), c.green(), c.blue()) == (255, 0, 0)      # expired -> red X (CERT1b)
 
     item.old = False
