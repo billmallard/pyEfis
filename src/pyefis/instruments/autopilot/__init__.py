@@ -326,6 +326,23 @@ class TargetEditor:
         item.output_value()  # writes: HEADBUG, VSSEL, IASSEL
 
 
+def vs_target_editor(binding, current):
+    """The VS box's edit rules: push syncs to the vertical speed rounded to
+    100 fpm, clamped to +/-30000 fpm. The VSI tape's VSSEL box (APTGT2) edits
+    with these too, so the two boxes cannot drift apart."""
+    return TargetEditor(binding, current, sync_round=100,
+                        limits=(-30000, 30000))
+
+
+def vs_target_text(value):
+    """A VS target as the boxes show it: signed, ``0`` for level, dashes
+    for None."""
+    if value is None:
+        return DASHES
+    v = int(round(float(value)))
+    return "%+d" % v if v else "0"
+
+
 class TargetBox(QWidget):
     """One value box: a small label over the value, the edit marks, and a
     press that becomes a touch focus for the panel."""
@@ -556,9 +573,7 @@ class AutopilotPanel(QWidget):
             elif box == BOX_HDG:
                 self._editors[box] = TargetEditor(binding, current, wrap=True)
             elif box == BOX_VS:
-                self._editors[box] = TargetEditor(
-                    binding, current, sync_round=100,
-                    limits=(-30000, 30000))
+                self._editors[box] = vs_target_editor(binding, current)
             else:
                 self._editors[box] = TargetEditor(
                     binding, current, unset=0, limits=(0, 999.9),
@@ -746,13 +761,13 @@ class AutopilotPanel(QWidget):
                 return DASHES
             return str(int(round(ed.binding.value)))
         v = ed.value()
+        if which == BOX_VS:
+            return vs_target_text(v)
         if v is None:
             return DASHES
         v = int(round(float(v)))
         if which == BOX_HDG:
             return "%03d" % (v % 360)
-        if which == BOX_VS:
-            return "%+d" % v if v else "0"
         return str(v)
 
     def box_color(self, which):
