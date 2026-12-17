@@ -193,6 +193,27 @@ def test_ias_box_pixels_appear_and_go(ap_db, qtbot):
     assert blacks() > int(w.ias_box_rect().width() * w.ias_box_rect().height()) // 3
 
 
+@pytest.mark.parametrize("flag", ["old", "fail"])
+def test_ias_box_stays_over_a_failed_ias(ap_db, qtbot, flag):
+    """TGT-IAS-001 with AS-ANN-001 (APTGT1): under a failed or expired IAS the
+    scale is blanked under the red X, and the bug with it, but the box stays,
+    as the ALTSEL box does over a failed altitude. It is painted: its opaque
+    panel holds the X out of the box."""
+    ap_db("APVERT", "IAS")
+    ap_db("IASSEL", 85.0)
+    w = _ias_tape(qtbot, ap_db.fix)
+    assert w.ias_bug_y() is not None
+    setattr(ap_db.fix.db.get_item("IAS"), flag, True)
+    assert w.ias_bug_y() is None
+    assert w.ias_box_shown() and w.ias_box_text() == "85"
+    img = w.grab().toImage()
+    r = w.ias_box_rect().toRect().adjusted(3, 3, -3, -3)
+    black = sum(max(img.pixelColor(x, y).red(), img.pixelColor(x, y).green(),
+                    img.pixelColor(x, y).blue()) < 8
+                for x in range(r.left(), r.right()) for y in range(r.top(), r.bottom()))
+    assert black > r.width() * r.height() // 3
+
+
 # -- TGT-IAS-004: touch and knob editable like the ALTSEL box ----------------
 
 def test_ias_box_touch_focuses_and_knob_edits(ap_db, qtbot):

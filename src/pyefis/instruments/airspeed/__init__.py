@@ -531,8 +531,11 @@ class Airspeed_Tape(QGraphicsView):
             helpers.draw_failed_tape_x(p, QRectF(self.viewport().rect()))
         elif self.item.bad:
             helpers.draw_suspect_tape_frame(p, QRectF(self.viewport().rect()))
-        if not failed:
-            self._paint_ias_target(p)
+        # The IASSEL box stays over a failed IAS, as the ALTSEL box does over a
+        # failed altitude (AL-ANN-001): it is the selected target, not a speed
+        # read off the pitot. The bug, a mark on the scale, goes with the
+        # scale (ias_bug_y).
+        self._paint_ias_target(p)
 
         # TAS box at the bottom of the tape. P5c: the same rounded, translucent
         # readout panel the boxed IAS uses (it used to be a solid-white slab
@@ -652,8 +655,10 @@ class Airspeed_Tape(QGraphicsView):
 
     def ias_bug_y(self):
         """``(y, off)`` for the IASSEL bug in viewport pixels, pegged between
-        the target box and the TAS box (bugs.clamp_to_span), or None."""
-        if not (self.ias_target_shown() and self.ias_target_set()):
+        the target box and the TAS box (bugs.clamp_to_span), or None. None
+        under a failed or expired IAS too: the scale it marks is blanked."""
+        if not (self.ias_target_shown() and self.ias_target_set()) \
+                or helpers.tape_invalid(self.item):
             return None
         tape_start = self.max * self.pph + self.height() / 2
         y = self.mapFromScene(
