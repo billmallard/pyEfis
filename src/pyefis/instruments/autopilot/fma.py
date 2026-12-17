@@ -233,6 +233,9 @@ class ModeAnnunciator(QWidget):
         self.active_color = "#00ff00"
         self.armed_color = "#ffffff"
         self.warning_color = "#ff0000"
+        # A pilot disconnect (BRF16): the amber the autopilot panel's
+        # caution_color defaults to. Not a configurator option yet: the
+        # configurator's twin of this strip would have to learn it first.
         self.caution_color = "#ffaa00"
         self.background_color = "#000000"
         self.background_opacity = 0.75

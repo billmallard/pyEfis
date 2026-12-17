@@ -168,7 +168,7 @@ altitude capture. The first reading after start-up does not flash.
 disconnected, in `APDISCSRC`, and that sets the colour and how the alert ends:
 
 - **You disconnected it** (`APDISCSRC` `PILOT`: the disconnect switch, or `AP`
-  or `DISC` from the control head). The `AP` is amber (`caution_color`). The
+  or `DISC` from the control head). The `AP` is amber. The
   autopilot drops the alert by itself after about 5 seconds, and the blinking
   `AP` and the tone stop with it. There is nothing to acknowledge.
 - **It disconnected without you** (`APDISCSRC` `AUTO`: a failure, a mode
@@ -251,7 +251,6 @@ FIX keys it reads by default: `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `
 | `active_color` | Active mode colour | `#00ff00` | colour | active modes and AP/YD engaged (AC 25-11B Table 5-1: engaged modes green) |
 | `armed_color` | Armed mode colour | `#ffffff` | colour | armed modes |
 | `warning_color` | Disconnect warning colour | `#ff0000` | colour | the flashing AP of an automatic disconnect (APDISC with APDISCSRC AUTO, empty or absent), held until acknowledged |
-| `caution_color` | Pilot disconnect colour | `#ffaa00` | colour | the flashing AP of a disconnect the pilot made (APDISCSRC PILOT), which clears itself after about 5 s |
 | `background_color` | Background colour | `#000000` | colour | the strip's fill |
 | `background_opacity` | Background opacity | `0.75` |  | 0 (clear) to 1 (opaque) |
 

@@ -440,7 +440,6 @@ def test_pilot_disconnect_paints_in_the_caution_colour(ap_db, qtbot):
     _cause(ap_db, "PILOT")
     ap_db("APDISC", True)
     w = _strip(qtbot, clock)
-    w.caution_color = "#ffaa00"
     rect = w.slot_rects()["ap"]
     img = w.grab().toImage()
     amber = red = 0

@@ -203,7 +203,6 @@ PAIRS = {
         ("active_color", "background_color", TEXT_FLOOR),
         ("armed_color", "background_color", TEXT_FLOOR),
         ("warning_color", "background_color", TEXT_FLOOR),
-        ("caution_color", "background_color", TEXT_FLOOR),
     ],
     "horizontal_situation_indicator": [
         ("fg_color", "bg_color", TEXT_FLOOR),

@@ -2187,10 +2187,6 @@ _register(InstrumentSpec(
              help="the flashing AP of an automatic disconnect (APDISC with "
                   "APDISCSRC AUTO, empty or absent), held until "
                   "acknowledged"),
-        Prop("caution_color", "color", default="#ffaa00",
-             label="Pilot disconnect colour",
-             help="the flashing AP of a disconnect the pilot made (APDISCSRC "
-                  "PILOT), which clears itself after about 5 s"),
         Prop("background_color", "color", default="#000000",
              label="Background colour", help="the strip's fill"),
         Prop("background_opacity", "number", default=0.75,
