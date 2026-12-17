@@ -17,12 +17,19 @@ modes are green, armed modes white and in their own place (44.c(1), (2) and
   start of altitude capture -- is boxed and flashes for ``mode_flash_s``
   seconds (AC 25.1329-1C 44.d(1)-(2), p.42: "boxing and flashing ... for
   example, ten seconds").
-- ``APDISC`` (an autopilot disconnect, any cause) flashes a red boxed ``AP``
-  for as long as the source holds the flag. The latch is the source's (AFC1):
-  this strip never times it out, and every display clears together. A tap on
-  the strip acknowledges it -- ``APCMD`` ``DISC`` -- but only while the flag is
+- ``APDISC`` (an autopilot disconnect) flashes a boxed ``AP`` for as long as
+  the source holds the flag, in a colour set by its cause, ``APDISCSRC``
+  (BRF16; Bill, 2026-12-15, the Garmin G3X pattern in the crew-alerting
+  brief). ``PILOT``, a disconnect the pilot made, is the caution colour, and
+  the source drops it by itself after about 5 s: nothing to acknowledge.
+  ``AUTO``, and any cause that is absent, empty, stale or unknown (a gateway
+  older than APDISC1 holds every disconnect), is the red warning, held until
+  the pilot presses the disconnect switch again. The latch and its timing are
+  the source's (AFC1, APDISC1): this strip never times it out, and every
+  display clears together. A tap on the strip acknowledges either --
+  ``APCMD`` ``DISC``, the fallback to the switch -- but only while the flag is
   set and the autopilot reads disengaged, so the tap can never disconnect
-  anything.
+  anything. A CAS acknowledge never reaches the autopilot.
 - Only reported state is drawn (brief section 3). When any state key goes old,
   bad or failed the strip shows ``NO AP DATA`` instead (brief section 5.7),
   amber if the autopilot was engaged at the last fresh reading, grey if not.
@@ -53,6 +60,7 @@ logger = logging.getLogger(__name__)
 ROLE_ACTIVE = "active"
 ROLE_ARMED = "armed"
 ROLE_WARNING = "warning"
+ROLE_CAUTION = "caution"
 ROLE_NODATA = "nodata"
 ROLE_NODATA_CAUTION = "nodata_caution"
 
@@ -184,7 +192,9 @@ class FMAModel:
         now = self.clock() if now is None else now
         out = {}
         if self.disconnect:
-            out["ap"] = Cell("AP", ROLE_WARNING, boxed=True, blink=True)
+            role = (ROLE_CAUTION if ap.disconnect_cause == apstate.CAUSE_PILOT
+                    else ROLE_WARNING)
+            out["ap"] = Cell("AP", role, boxed=True, blink=True)
         elif ap.value("APENG"):
             out["ap"] = Cell("AP", ROLE_ACTIVE)
         if ap.value("YDENG"):
@@ -205,7 +215,8 @@ class FMAModel:
     def can_acknowledge(self):
         """A disconnect alert the pilot may clear from here: set, and the
         autopilot disengaged, so ``DISC`` acknowledges and cannot also
-        disconnect (AFC1: ``DISC`` while engaged disconnects)."""
+        disconnect (AFC1: ``DISC`` while engaged disconnects). Either cause:
+        a ``PILOT`` alert clears itself, and ``DISC`` only clears it early."""
         return self.disconnect and not self.ap.value("APENG")
 
 
@@ -222,6 +233,7 @@ class ModeAnnunciator(QWidget):
         self.active_color = "#00ff00"
         self.armed_color = "#ffffff"
         self.warning_color = "#ff0000"
+        self.caution_color = "#ffaa00"
         self.background_color = "#000000"
         self.background_opacity = 0.75
 
@@ -310,6 +322,7 @@ class ModeAnnunciator(QWidget):
         return {ROLE_ACTIVE: QColor(self.active_color),
                 ROLE_ARMED: QColor(self.armed_color),
                 ROLE_WARNING: QColor(self.warning_color),
+                ROLE_CAUTION: QColor(self.caution_color),
                 ROLE_NODATA: QColor(bugs.BUG_DEGRADED_COLOR),
                 ROLE_NODATA_CAUTION: QColor(bugs.BUG_ALERT_COLOR)}[role]
 

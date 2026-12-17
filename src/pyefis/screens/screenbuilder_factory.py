@@ -2160,7 +2160,8 @@ _register(InstrumentSpec(
     builds_in_isolation=True,
     offscreen_renderable=True,
     dbkeys=["APENG", "YDENG", "APLAT", "APLATARM", "APVERT", "APVERTARM",
-            "APALTCAP", "APALTREF", "APDISC", "VSSEL", "IASSEL"],
+            "APALTCAP", "APALTREF", "APDISC", "APDISCSRC", "VSSEL",
+            "IASSEL"],
     properties=[
         Prop("ap_position", "enum", default="left", enum=["left", "center"],
              label="AP/YD position",
@@ -2172,7 +2173,9 @@ _register(InstrumentSpec(
         Prop("touch_ack", "boolean", default=True,
              label="Tap acknowledges disconnect",
              help="a tap on the strip sends APCMD DISC while a disconnect "
-                  "alert (APDISC) is shown and the autopilot is disengaged"),
+                  "alert (APDISC) is shown and the autopilot is disengaged: "
+                  "the fallback to a second press of the disconnect switch. "
+                  "A pilot disconnect clears itself and needs no tap"),
         Prop("active_color", "color", default="#00ff00",
              label="Active mode colour",
              help="active modes and AP/YD engaged (AC 25-11B Table 5-1: "
@@ -2181,7 +2184,13 @@ _register(InstrumentSpec(
              label="Armed mode colour", help="armed modes"),
         Prop("warning_color", "color", default="#ff0000",
              label="Disconnect warning colour",
-             help="the flashing AP of a disconnect alert (APDISC)"),
+             help="the flashing AP of an automatic disconnect (APDISC with "
+                  "APDISCSRC AUTO, empty or absent), held until "
+                  "acknowledged"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Pilot disconnect colour",
+             help="the flashing AP of a disconnect the pilot made (APDISCSRC "
+                  "PILOT), which clears itself after about 5 s"),
         Prop("background_color", "color", default="#000000",
              label="Background colour", help="the strip's fill"),
         Prop("background_opacity", "number", default=0.75,
