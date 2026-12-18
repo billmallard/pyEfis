@@ -1,8 +1,10 @@
 #  SPDX-License-Identifier: GPL-2.0-or-later
 """Render the APTGT2 evidence sheet offscreen (see README.md beside this file).
 
-Drives the real VSI_PFD from an in-memory FIX database (tests/mock_db), one
-panel per state, and writes vssel_box.png here (2x, nearest neighbour).
+Drives the real VSI_PFD (top row, 64 x 440) and Alt_Trend_Tape (bottom row,
+67 x 393, its size on the Beelink PFD at 1920 x 1080) from an in-memory FIX
+database (tests/mock_db), one panel per state, and writes vssel_box.png here
+(2x, nearest neighbour).
 """
 
 import glob
@@ -39,8 +41,14 @@ fix.db.define_item("VS", "VS", "float", -10000, 10000, "ft/min", 2000, "")
 from pyefis.instruments import vsi  # noqa: E402
 from tests.instruments.altimeter.test_altsel import _Host  # noqa: E402
 
-W, H = 64, 440
+ROWS = [(vsi.VSI_PFD, 64, 440), (vsi.Alt_Trend_Tape, 67, 393)]
+W = max(w for _c, w, _h in ROWS)
 SCALE = 2
+
+
+class _Screen(_Host):
+    def get_config_item(self, _name):
+        return None
 
 
 def put(key, value=None, old=False, bad=False, fail=False):
@@ -89,15 +97,15 @@ CASES = [
 ]
 
 
-def render(setup, action):
+def render(setup, action, cls, w_px, h_px):
     reset()
     setup()
-    host = _Host()
+    host = _Screen()
     host.setStyleSheet("background: #203040")
-    w = vsi.VSI_PFD(host)
+    w = cls(host)
     host.instruments[0] = w
-    host.resize(W, H)
-    w.resize(W, H)
+    host.resize(w_px, h_px)
+    w.resize(w_px, h_px)
     host.show()
     host.encoder_controller.configure_inputs(None)
     app.processEvents()
@@ -107,6 +115,8 @@ def render(setup, action):
         host.encoder_controller.changed(2)
     if action == "off":
         w.vs_box = False
+    if hasattr(w, "_redraw_now"):
+        w._redraw_now()
     app.processEvents()
     img = host.grab().toImage()
     host.encoder_controller.release_focus()
@@ -117,7 +127,9 @@ def render(setup, action):
 def main():
     label_h = 40
     gap = 16
-    sheet = QImage((W + gap) * len(CASES) + gap, H + label_h + gap,
+    row_h = [h for _c, _w, h in ROWS]
+    sheet = QImage((W + gap) * len(CASES) + gap,
+                   label_h + sum(row_h) + gap * len(ROWS),
                    QImage.Format.Format_RGB32)
     sheet.fill(QColor(16, 16, 16))
     p = QPainter(sheet)
@@ -126,7 +138,10 @@ def main():
     p.setFont(f)
     for i, (text, setup, action) in enumerate(CASES):
         x = gap + i * (W + gap)
-        p.drawImage(x, label_h, render(setup, action))
+        y = label_h
+        for cls, w_px, h_px in ROWS:
+            p.drawImage(x, y, render(setup, action, cls, w_px, h_px))
+            y += h_px + gap
         p.setPen(QColor(Qt.GlobalColor.white))
         p.drawText(QRectF(x - gap / 2, 2, W + gap, label_h - 4),
                    int(Qt.AlignmentFlag.AlignCenter), text)
