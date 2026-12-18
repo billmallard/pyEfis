@@ -128,16 +128,19 @@ bench panel. Pick it to suit the aircraft's climb and descent performance.
 ## Autopilot targets
 
 When an autopilot publishes its state, the tapes show the targets it is
-flying to. See [Autopilot](Autopilot). Each cue shows only while the
+flying to. See [Autopilot](Autopilot). Each mode cue shows only while the
 autopilot's state keys are all current; if any goes old, bad or failed, the
 cues go.
 
-- **Selected airspeed** (`IASSEL`). A box at the top of the airspeed tape and
-  a bug on its right edge, shown while IAS is the active or an armed vertical
-  mode. The box border is green while IAS is active and white while it is only
-  armed. `---` means no target is set (`IASSEL` 0), and there is no bug.
-  Touch the box, then turn the knob: the inner knob steps 1 kt and the outer
-  ring 10 kt, never below 1 kt. Push sets it to your current airspeed.
+- **Selected airspeed** (`IASSEL`). A box at the top of the airspeed tape,
+  shown whenever the gateway has `IASSEL`, like the selected-altitude box,
+  autopilot or not. `---` means no target is set (`IASSEL` 0). The bug on
+  the tape's right edge shows only while IAS is the active or an armed
+  vertical mode, so the scale never marks a speed the autopilot is not
+  flying. The box border is green while IAS is active, white otherwise.
+  Touch the box (or press IAS SEL on a Tessera), then turn the knob: the
+  inner knob steps 1 kt and the outer ring 10 kt, never below 1 kt. Push sets
+  it to your current airspeed.
 - **Altitude capture.** While the autopilot captures the selected altitude
   (`APALTCAP`), the selected-altitude box border turns green
   (`altsel_capture_color`) and thickens. The amber deviation alert outranks it.
