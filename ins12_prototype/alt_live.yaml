@@ -1,0 +1,23 @@
+# INS12 evidence only: the live parts over the converted Badseed altimeter art
+# (public domain). One revolution is 1000 ft, as the face's 0-9 dial prints it.
+format: makerplane.instrument/1
+type: user.alt_badseed_demo
+label: Altimeter demo (converted art)
+family: scale_gauge
+options:
+  - {name: dbkey, kind: fixkey, default: ALT}
+inputs:
+  value: {option: dbkey}
+canvas: {width: 393.94, height: 387.88}
+scale:
+  input: value
+  range: {from: 0, to: 1000}
+  angle: {start: 0, sweep: 360, center: {x: 196.47, y: 197.45}}
+  clamp: true
+draw:
+  - pointer:
+      pivot: {x: 196.47, y: 197.45}
+      shape: [[-5, 20], [0, -130], [5, 20]]
+      fill: ink.primary
+  - circle: {cx: 196.47, cy: 197.45, r: 8, fill: line.border}
+  - readout: {x: 188.7, y: 172, mask: "00000", size: 30, anchor: middle}
