@@ -45,6 +45,10 @@ MINIMAL = "valid/minimal.yaml"
 ART = "valid/art_face.yaml"
 CURVE = "valid/curve_in_draw.yaml"
 FUEL = {"Min": 0, "Max": 30, "lowAlarm": 3, "lowWarn": 6}
+ASI = "valid/printed_scale_asi.yaml"
+PBAR = "valid/printed_scale_bar.yaml"
+IAS = {"Min": 0, "Max": 300, "lowAlarm": None, "lowWarn": 50,
+       "highWarn": 160, "highAlarm": 200}
 
 # name -> (description, why, span, options, state, theme)
 CASES = {
@@ -114,6 +118,13 @@ CASES = {
                           {"value": st(7), "second": st(-0.004)}, {}),
     "minimal_mid": (MINIMAL, "closed form: value 50 points at 12 o'clock",
                     (200, 200), {}, {"value": st(50)}, {}),
+    "asi_printed_numerals": (ASI, "scale.points: the pointer at 80 kt sits "
+                             "on the printed 80 kt graduation, not where a "
+                             "linear scale puts it", (300, 300), {},
+                             {"value": st(80, IAS)}, {}),
+    "bar_printed_scale": (PBAR, "scale.points on an axis: the fill bar and "
+                          "pointer at 10 gal reach half the bar", (480, 120),
+                          {}, {"qty": st(10, FUEL)}, {}),
     "art_live": (ART, "art first, each from art[i]: gradients mapped to the "
                  "span, curves, bold text; the live parts on top", (300, 300),
                  {}, {"value": st(62)}, {}),

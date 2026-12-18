@@ -126,6 +126,32 @@ The scale maps a value to a place on the drawing.
   `to` at the second. A scale has `angle` or `axis`, not both.
 - `clamp: true` pins a value past either end at the end stop.
 
+The mapping is a straight line from `from` to `to`. Many steam airspeed
+faces are printed with uneven spacing, so a straight line puts the pointer
+beside the painted numbers. `points` makes the scale follow the face instead:
+
+```yaml
+scale:
+  input: value
+  range: {from: 40, to: 240}
+  angle: {start: 25.14, sweep: 307.86}
+  clamp: true
+  points: [[40, 0], [60, 0.07393], [80, 0.17349], [100, 0.28178], ...]
+```
+
+- Each point is `[value, position]`. The position is a fraction of the
+  scale: 0 at `start` (or the axis's first point), 1 at `start + sweep` (or
+  the second point). For a round face, measure each numeral's angle and
+  write `(angle - start) / sweep`.
+- The mapping is a straight line between neighbouring points. Bands, ticks,
+  labels, the pointer and the fill bar all follow it.
+- 2 to 32 points. Values and positions must both go up, and each position
+  is between 0 and 1.
+- Past the first or last point the end segment carries on, unless `clamp`
+  pins the value to the range first.
+- `range` still sets the ends of the bands and ticks and where `clamp` stops.
+  Let it match the printed scale.
+
 If either end of the range is missing, or both are equal, the instrument
 draws no bands, ticks, labels, pointer or fill bar; a readout still shows.
 

@@ -97,7 +97,9 @@ def test_cases_tool_reports_no_drift():
 @pytest.mark.parametrize("name", ["oil_pressure_dial.yaml",
                                   "horizontal_bar.yaml", "primitives.yaml",
                                   "limits.yaml", "max_elements.yaml",
-                                  "art_face.yaml", "curve_in_draw.yaml"])
+                                  "art_face.yaml", "curve_in_draw.yaml",
+                                  "printed_scale_asi.yaml",
+                                  "printed_scale_bar.yaml"])
 @pytest.mark.parametrize("flags", [{}, {"fail": True}, {"bad": True},
                                    {"annunciate": True}])
 def test_every_valid_description_yields_a_schema_valid_list(name, flags):
@@ -235,6 +237,109 @@ def test_group_rotation_is_clockwise_about_its_translate():
     assert fr.pt(0, -10) == [60, 50]
     assert fr.rotation == 90
     del doc
+
+
+# The printed numerals of the measured airspeed face behind
+# valid/printed_scale_asi.yaml: the angle, in degrees clockwise from 12
+# o'clock, of the graduation each numeral labels. Written here in degrees,
+# independently of the file's fractions, so a wrong fraction fails.
+ASI_NUMERALS = {40: 25.14, 60: 47.90, 80: 78.55, 100: 111.89, 120: 146.25,
+                140: 181.16, 160: 212.95, 180: 245.32, 200: 277.01,
+                220: 302.69, 240: 333.00}
+
+
+def _pointer_angle(doc, value, span=(300, 300)):
+    """The angle the pointer's tip makes about the dial centre, read back
+    from the display list."""
+    dl = ev.evaluate(doc, {}, {"value": _st(value, {"Min": 0, "Max": 300})},
+                     span)
+    (ptr,) = [o["polygon"] for o in dl["ops"]
+              if "polygon" in o and o["polygon"]["from"] == "draw[4]"]
+    x, y = ptr["points"][1]
+    cx, cy = span[0] / 2, span[1] / 2
+    return math.degrees(math.atan2(x - cx, cy - y)) % 360
+
+
+@pytest.mark.parametrize("value", sorted(ASI_NUMERALS))
+def test_pointer_lands_on_each_printed_numeral(value):
+    """INSD-EVAL-005: on the measured face's breakpoints, the pointer is
+    within 0.5 degrees of every printed numeral."""
+    got = _pointer_angle(_doc("printed_scale_asi.yaml"), value)
+    assert abs(got - ASI_NUMERALS[value]) <= 0.5, (value, got)
+
+
+def test_a_linear_scale_misses_the_printed_numerals():
+    """The control for the test above: the same face without its points is
+    the version 1 straight line over the same arc, and misses by degrees."""
+    doc = _doc("printed_scale_asi.yaml")
+    del doc["scale"]["points"]
+    misses = {v: abs(_pointer_angle(doc, v) - a)
+              for v, a in ASI_NUMERALS.items()}
+    assert misses[40] < 0.5 and misses[240] < 0.5   # the shared end points
+    assert max(misses.values()) > 8                 # 80 kt: 8.2 degrees
+
+
+def test_ticks_labels_and_bands_follow_the_points():
+    doc = _doc("printed_scale_asi.yaml")
+    aux = {"Min": 0, "Max": 300, "lowWarn": 50, "highWarn": 160,
+           "highAlarm": 200}
+    dl = ev.evaluate(doc, {}, {"value": _st(100, aux)}, (200, 200))
+
+    def angle(x, y):
+        return math.degrees(math.atan2(x - 100, 100 - y)) % 360
+
+    ticks = [o["line"] for o in dl["ops"]
+             if "line" in o and o["line"]["from"] == "draw[2]"]
+    assert len(ticks) == 21                         # 40, 50, ... 240
+    assert angle(ticks[4]["x1"], ticks[4]["y1"]) == pytest.approx(
+        ASI_NUMERALS[80], abs=0.05)
+    labels = [o["text"] for o in dl["ops"]
+              if "text" in o and o["text"]["from"] == "draw[3]"]
+    l80 = next(t for t in labels if t["text"] == "80")
+    # A label is centred on its placement point, then moved down 0.35 size.
+    assert angle(l80["x"], l80["y"] - 0.35 * 14) == pytest.approx(
+        ASI_NUMERALS[80], abs=0.05)
+    arcs = [o["arc"] for o in dl["ops"]
+            if "arc" in o and o["arc"]["from"] == "draw[1]"]
+    # caution 40..50, valid 50..160, caution 160..200, warning 200..240.
+    assert [a["start"] for a in arcs] == pytest.approx(
+        [ASI_NUMERALS[40], 25.14 + 0.07393 / 2 * 307.86, ASI_NUMERALS[160],
+         ASI_NUMERALS[200]], abs=0.01)
+    assert arcs[1]["start"] + arcs[1]["sweep"] == pytest.approx(
+        ASI_NUMERALS[160], abs=0.01)
+
+
+def test_fill_bar_and_pointer_follow_the_points_on_an_axis():
+    # Axis 20..220 for 0..30, with 10 at half the bar: x 120, at span x2.
+    doc = _doc("printed_scale_bar.yaml")
+    dl = ev.evaluate(doc, {}, {"qty": _st(10, {"Min": 0, "Max": 30})},
+                     (480, 120))
+    (bar,) = [o["polygon"] for o in dl["ops"]
+              if "polygon" in o and o["polygon"]["from"] == "draw[1]"]
+    assert [p[0] for p in bar["points"]] == [40, 240, 240, 40]
+    (ptr,) = [o["polygon"] for o in dl["ops"]
+              if "polygon" in o and o["polygon"]["from"] == "draw[4]"]
+    assert ptr["points"][2][0] == 240
+
+
+def test_points_extrapolate_past_the_ends_and_clamp_pins_to_the_range():
+    bar = ev._Scale(_doc("printed_scale_bar.yaml"), {"Min": 0, "Max": 30})
+    # Past 30 the last segment continues: 0.5 + 10 / 20 * 0.5 at 40.
+    assert bar.t(40) == pytest.approx(1.25)
+    assert bar.t(-2) == pytest.approx(-0.1)
+    asi = ev._Scale(_doc("printed_scale_asi.yaml"), {})
+    assert asi.t(300) == asi.t(240) == 1.0
+    assert asi.t(0) == asi.t(40) == 0.0
+    assert asi.t(70) == pytest.approx((0.07393 + 0.17349) / 2)
+
+
+def test_two_points_at_the_range_ends_are_the_linear_scale():
+    doc = _doc("minimal.yaml")
+    linear = ev._Scale(doc, {})
+    doc["scale"]["points"] = [[0, 0], [100, 1]]
+    piecewise = ev._Scale(doc, {})
+    for v in (-20, 0, 12.5, 50, 99, 100, 130):
+        assert piecewise.t(v) == pytest.approx(linear.t(v), abs=1e-12)
 
 
 def _aux_range(doc):

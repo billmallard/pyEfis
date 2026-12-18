@@ -177,6 +177,28 @@ def test_removing_a_rule_turns_its_cases_red(rule, monkeypatch):
     assert cases and not survivors
 
 
+_POINTS_CASES = sorted(c["file"] for c in INVALID
+                       if c["file"].startswith("invalid/s1_points_"))
+
+
+def test_removing_the_scale_points_check_turns_its_cases_valid(monkeypatch):
+    """INS17's S1 checks, one level finer than the rule: each scale.points
+    case is refused by the points check and by nothing else, so the
+    rule-level mutation above is red on them for the right reason."""
+    assert len(_POINTS_CASES) == 3
+    monkeypatch.setattr(idesc, "_scale_points_refusals", lambda points: ())
+    for f in _POINTS_CASES:
+        assert idesc.validate_file(CORPUS / f) == [], f
+
+
+def test_scale_points_refusals_name_the_pair():
+    refusals = idesc.validate_file(
+        CORPUS / "invalid/s1_points_value_descending.yaml")
+    assert [r.path for r in refusals] == ["scale.points[2][0]"]
+    refusals = idesc.validate_file(CORPUS / "invalid/s1_points_off_scale.yaml")
+    assert [r.path for r in refusals] == ["scale.points[1][1]"]
+
+
 @pytest.mark.parametrize("rule", sorted(idesc.RULES))
 def test_removing_a_rule_keeps_the_valid_cases_valid(rule, monkeypatch):
     """The mutation removes enforcement only: no valid case starts failing,

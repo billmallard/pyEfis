@@ -288,8 +288,13 @@ numerals are just shapes.
   numbers), now much easier to reach. Two mitigations:
   - The preview places the pointer at each printed numeral the builder picks.
   - A piecewise-linear scale (INS17, INS18) lets the mapping follow the face.
-- Until INS17 lands, a non-linear face cannot be matched, and the spec says so rather than
-  pretending.
+- INS17 has landed in the pyEfis evaluator: `scale.points` (description spec section 2).
+  The corpus carries this face's breakpoints, measured on its graduations rather than its
+  numeral text: 1.14 degrees per knot from 40 to 60 kt, 1.59 from 140 to 160, and 6 kt low at
+  40 kt on the straight line through 60 and 200. Over its 40 to 240 kt arc, a straight line
+  misses the printed 80 kt graduation by 8.2 degrees. With the points, every numeral is within
+  0.5 degrees. The figures above were taken from the numeral text, whose position depends on
+  the font. The configurator evaluator does not match these faces until INS18 lands.
 
 ## 7. Limits (B5)
 
