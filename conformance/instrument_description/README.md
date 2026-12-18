@@ -32,3 +32,11 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/editor/test_inst
 ```
 
 Add a rule's case here before the rule's code: the side that lags goes red.
+
+A format change and its configurator twin land in turn, not together. pyEfis and
+makerplane-data each require this check against the other's `dev`, so open the twin in
+makerplane-data under **the same branch name** as the pyEfis PR. pyEfis CI reads a
+same-named makerplane-data branch on a pull request (`.github/workflows/ci.yml`, "Pick the
+configurator twins' ref"), so the pyEfis PR goes green and merges first. The twin then
+passes against pyEfis `dev` and merges. Between the two merges, other PRs in either repo
+see the mismatch, so merge the twin promptly.
