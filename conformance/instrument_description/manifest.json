@@ -220,6 +220,201 @@
       "file": "invalid/b9_unknown_family.yaml",
       "expect": "B9",
       "why": "a family version 1 does not define"
+    },
+    {
+      "file": "valid/art_face.yaml",
+      "expect": "valid",
+      "why": "art: a radial gradient under a matrix, a linear one, curves with every command, bold text, visible_if and source (INS13)"
+    },
+    {
+      "file": "valid/curve_in_draw.yaml",
+      "expect": "valid",
+      "why": "minimal.yaml with curves in draw and on_fail and a bold text: curve is a static primitive outside art too (INS13)"
+    },
+    {
+      "file": "valid/art_limits.yaml",
+      "expect": "valid",
+      "why": "every art limit at once: 1024 art elements, 32 gradients of 16 stops, 16384 curve points, a d of 90112 characters, 262144 bytes (INS13)"
+    },
+    {
+      "file": "invalid/b1_art_token_colour.yaml",
+      "expect": "B1",
+      "why": "an art colour names a token; art colours are literals"
+    },
+    {
+      "file": "invalid/b1_art_option_colour.yaml",
+      "expect": "B1",
+      "why": "an art colour names a colour option; art colours are literals"
+    },
+    {
+      "file": "invalid/b1_art_element_visible_if.yaml",
+      "expect": "B1",
+      "why": "an art element names an option; only the layer has visible_if"
+    },
+    {
+      "file": "invalid/b1_art_input.yaml",
+      "expect": "B1",
+      "why": "an art element names an input; art binds to nothing"
+    },
+    {
+      "file": "invalid/b1_art_visible_if_not_boolean.yaml",
+      "expect": "B1",
+      "why": "art.visible_if names an option that is not boolean"
+    },
+    {
+      "file": "invalid/b1_art_ticks.yaml",
+      "expect": "B1",
+      "why": "ticks in art: not an art primitive"
+    },
+    {
+      "file": "invalid/b1_art_group.yaml",
+      "expect": "B1",
+      "why": "a group in art: art is a flat list"
+    },
+    {
+      "file": "invalid/b1_art_undeclared_gradient.yaml",
+      "expect": "B1",
+      "why": "an art fill names a gradient that is not declared"
+    },
+    {
+      "file": "invalid/b1_art_gradient_on_line.yaml",
+      "expect": "B1",
+      "why": "a gradient on a line: gradients paint curve, circle, rect and polygon"
+    },
+    {
+      "file": "invalid/b1_gradient_in_draw.yaml",
+      "expect": "B1",
+      "why": "a gradient outside art"
+    },
+    {
+      "file": "invalid/b1_curve_arc_command.yaml",
+      "expect": "B1",
+      "why": "an arc command in d: the grammar is M, L, C, Q and Z"
+    },
+    {
+      "file": "invalid/b1_curve_relative_command.yaml",
+      "expect": "B1",
+      "why": "a relative command in d: commands are absolute"
+    },
+    {
+      "file": "invalid/b4_path_element.yaml",
+      "expect": "B4",
+      "why": "an element named path: path is a file-path word; the primitive is curve"
+    },
+    {
+      "file": "invalid/b5_art_elements.yaml",
+      "expect": "B5",
+      "why": "1025 art elements, at most 1024"
+    },
+    {
+      "file": "invalid/b5_curve_points.yaml",
+      "expect": "B5",
+      "why": "one curve of 4097 points, at most 4096"
+    },
+    {
+      "file": "invalid/b5_art_total_points.yaml",
+      "expect": "B5",
+      "why": "16385 curve points in the file, at most 16384"
+    },
+    {
+      "file": "invalid/b5_curve_d_length.yaml",
+      "expect": "B5",
+      "why": "a d of 90113 characters, at most 90112"
+    },
+    {
+      "file": "invalid/b5_art_gradients.yaml",
+      "expect": "B5",
+      "why": "33 gradients, at most 32"
+    },
+    {
+      "file": "invalid/b5_gradient_stops.yaml",
+      "expect": "B5",
+      "why": "a gradient of 17 stops, at most 16"
+    },
+    {
+      "file": "invalid/b5_art_file_size.yaml",
+      "expect": "B5",
+      "why": "262145 bytes with art, at most 262144"
+    },
+    {
+      "file": "invalid/b5_file_size_no_art.yaml",
+      "expect": "B5",
+      "why": "65537 bytes without art: the version 1 limit of 65536 stands"
+    },
+    {
+      "file": "invalid/b6_art_red_radial.yaml",
+      "expect": "B6",
+      "why": "a red radial in art (a Vne mark): limit marks come from the key's bands"
+    },
+    {
+      "file": "invalid/b6_art_translucent_red.yaml",
+      "expect": "B6",
+      "why": "a red art fill below full opacity is still red"
+    },
+    {
+      "file": "invalid/b6_art_amber_stop.yaml",
+      "expect": "B6",
+      "why": "an amber gradient stop"
+    },
+    {
+      "file": "invalid/b6_art_orange_text.yaml",
+      "expect": "B6",
+      "why": "orange art text"
+    },
+    {
+      "file": "invalid/b6_curve_red_in_draw.yaml",
+      "expect": "B6",
+      "why": "a red curve in draw, outside on_fail"
+    },
+    {
+      "file": "invalid/b7_art_pointer.yaml",
+      "expect": "B7",
+      "why": "a pointer in art: art binds to no value"
+    },
+    {
+      "file": "invalid/b7_art_readout.yaml",
+      "expect": "B7",
+      "why": "a readout in art: art binds to no value"
+    },
+    {
+      "file": "invalid/b8_art_source_markup.yaml",
+      "expect": "B8",
+      "why": "markup in the art's source name"
+    },
+    {
+      "file": "invalid/s1_text_weight.yaml",
+      "expect": "S1",
+      "why": "a text weight outside normal and bold"
+    },
+    {
+      "file": "invalid/s1_curve_cap.yaml",
+      "expect": "S1",
+      "why": "a curve cap outside butt, round and square"
+    },
+    {
+      "file": "invalid/s1_art_empty_draw.yaml",
+      "expect": "S1",
+      "why": "an art block that draws nothing"
+    },
+    {
+      "file": "invalid/s1_art_text_without_fill.yaml",
+      "expect": "S1",
+      "why": "art text with no fill: art reads no theme"
+    },
+    {
+      "file": "invalid/s1_gradient_descending.yaml",
+      "expect": "S1",
+      "why": "stop offsets that do not ascend"
+    },
+    {
+      "file": "invalid/s1_gradient_one_stop.yaml",
+      "expect": "S1",
+      "why": "a gradient of one stop"
+    },
+    {
+      "file": "invalid/s1_gradient_linear_and_radial.yaml",
+      "expect": "S1",
+      "why": "a gradient both linear and radial"
     }
   ],
   "display_lists": [
@@ -242,6 +437,26 @@
       "file": "display_list/invalid/upper_case_hex.json",
       "expect": "invalid",
       "why": "colours are canonical lower-case hex"
+    },
+    {
+      "file": "display_list/valid/art_face.json",
+      "expect": "valid",
+      "why": "art ops: curves, gradient paint with and without a matrix, text weight (INS13)"
+    },
+    {
+      "file": "display_list/invalid/relative_curve.json",
+      "expect": "invalid",
+      "why": "a relative command in a curve op's d"
+    },
+    {
+      "file": "display_list/invalid/gradient_on_line.json",
+      "expect": "invalid",
+      "why": "a gradient on a line op: only curve, circle, rect and polygon take one"
+    },
+    {
+      "file": "display_list/invalid/numeric_weight.json",
+      "expect": "invalid",
+      "why": "a text weight outside normal and bold"
     }
   ],
   "cases": [
@@ -344,6 +559,30 @@
     {
       "file": "cases/minimal_mid.json",
       "why": "closed form: value 50 points at 12 o'clock"
+    },
+    {
+      "file": "cases/art_live.json",
+      "why": "art first, each from art[i]: gradients mapped to the span, curves, bold text; the live parts on top"
+    },
+    {
+      "file": "cases/art_fail.json",
+      "why": "fail: the art is drawn unchanged; no pointer, red XXX, on_fail on top"
+    },
+    {
+      "file": "cases/art_hidden.json",
+      "why": "art.visible_if false: no art op, the live parts unchanged"
+    },
+    {
+      "file": "cases/art_wide_span.json",
+      "why": "a wide span: the gradient matrix takes the centring offset, a matrix-free gradient's points move"
+    },
+    {
+      "file": "cases/curve_live.json",
+      "why": "curve in draw: a token, an option colour, a dash, a rotated group; bold text"
+    },
+    {
+      "file": "cases/curve_fail.json",
+      "why": "fail: the on_fail curve in red, square caps"
     }
   ]
 }

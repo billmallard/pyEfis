@@ -135,7 +135,7 @@ Every refusal names one rule id. A file is valid when it has no refusal.
 | B2 | **No command.** No action, event, write or knob vocabulary | the closure, named by `CLOSURE_VOCABULARY["B2"]`; `_check_b2` (knob options) | `b2_*` |
 | B3 | **No input but declared keys.** Every input reads a `fixkey` option; every `input` names a declared input | `_check_b3` | `b3_*` |
 | B4 | **No external resources.** No URL, include, image or font file | the closure, named by `CLOSURE_VOCABULARY["B4"]`; the font list (`x-rule: B4`) | `b4_*` |
-| B5 | **Bounded cost.** At most 64 KiB, 256 elements in all, 64 points per shape, 32 characters per text, 4 levels of grouping; no YAML aliases | every `max*` keyword; `_check_b5`; the parser's size and alias checks | `b5_*` |
+| B5 | **Bounded cost.** At most 64 KiB, 256 elements in all, 64 points per shape, 32 characters per text, 4 levels of grouping; no YAML aliases. A file with `art` has the art limits of `docs/instrument_art_spec.md` section 7 | every `max*` keyword; `_check_b5`; the parser's size and alias checks | `b5_*` |
 | B6 | **Red and amber come only from the key** (section 3) | `_check_b6` | `b6_*` |
 | B7 | **Quality is not authorable.** No field addresses quality; `on_fail` holds static elements only, so it cannot draw a failed value | the closure, named by `CLOSURE_VOCABULARY["B7"]`; `x-rule: B7` on `on_fail` elements | `b7_*` |
 | B8 | **Text is text.** Literal strings, never markup | `x-rule: B8` patterns. Painters must also create text as text: `textContent` in the DOM, never parsed markup | `b8_*` |
@@ -285,7 +285,9 @@ ops}`. Ops are back to front, each one key of seven: `circle`, `rect`, `line`, `
 `#rrggbb` or `#rrggbbaa`; fonts are resolved family names; there are no tokens, options or
 conditions. A boxed text is a `rect` and a `text`. `from` (optional) names the element that
 produced the op (`draw[3]`, `on_fail[0]`), for diffing. A painter is a switch over the seven
-kinds with no logic: QPainter in pyEfis, SVG nodes in the configurator.
+kinds with no logic: QPainter in pyEfis, SVG nodes in the configurator. Instrument art (INS13)
+adds an eighth, `curve`, a gradient paint and a text `weight`: `docs/instrument_art_spec.md`
+section 4.
 
 ## 9. The conformance corpus
 

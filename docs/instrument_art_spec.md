@@ -1,7 +1,9 @@
 # Instrument art -- SVG faces for described instruments
 
-Status: **proposed, not built.** INS12 spike (AER-8331, pyEfis#908). This document is the contract
-for the build items in section 12. The version 1 contract for what is built today stays
+Status: **the format is built (INS13, pyEfis#916); the painter, converter and configurator twin
+are not.** INS12 spike (AER-8331, pyEfis#908). This document is the contract for the build items
+in section 12. Until the painter draws curves and gradients (INS14), a description that needs them
+shows the `INVALID INSTRUMENT` placeholder on the device, never a partial drawing. The version 1 contract for what is built today stays
 `docs/instrument_description_spec.md`; nothing here changes how a file without `art` is read.
 
 A described instrument (`user.*`) can draw only circles, rects, lines, polylines, polygons,
@@ -128,8 +130,13 @@ A new optional top-level field:
 | `source` | no | provenance: `{name, sha256, converter}`. `name` is literal text (B8, at most 64 characters), `sha256` 64 lower-case hex, `converter` the converter's id and version (`makerplane.svg_art/1`). Recorded, never read back |
 
 - **Static.** No `group`, `bands`, `ticks`, `tick_labels`, `pointer`, `fill_bar`, `readout`,
-  `input` or `role` in `art`. The closure refuses each (B7 for the value-bound ones, B1
-  otherwise). Art binds to nothing, so a value can never move it.
+  `input` or `role` in `art`. The closure refuses each: B7 for the value-bound primitives
+  (`pointer`, `fill_bar` and `readout`, now in the B7 closure vocabulary, so they read B7 in
+  `on_fail` and in `art` alike), B1 otherwise. Art binds to nothing, so a value can never move
+  it.
+- **No option on an element.** An art element has no `visible_if`; only the layer has one.
+- **Art text names its colour.** `fill` is required on an art `text`: a version 1 text with no
+  fill is drawn `ink.primary`, which the theme sets, and the art reads no theme.
 - **Beneath the live parts.** The evaluator emits every art op before `draw[0]`.
 - **Colours** are literals only: `#rrggbb`, `#rrggbbaa` or `gradient.<name>`. There are no tokens
   or colour options, because the art is a picture and a theme must not recolour part of one.
@@ -176,9 +183,12 @@ art:
     glass: {radial: [cx, cy, r], matrix: [a, b, c, d, e, f], stops: [[0, "#ffffff00"], [1, "#ffffff40"]]}
 ```
 
-- Rules: 2 to 16 stops, offsets ascending in [0, 1], pad spread only, focal point at the centre.
-- `matrix` is optional. It maps gradient space to canvas space, and is how an elliptical
-  radial or a skewed linear gradient is carried.
+- Rules: 2 to 16 stops, offsets ascending in [0, 1] (two equal offsets make a hard edge, as in
+  SVG), pad spread only, focal point at the centre. Each stop is `[offset, #rrggbb or #rrggbbaa]`.
+- `matrix` is optional. It maps gradient space to canvas space, in SVG's order `[a, b, c, d, e,
+  f]` (`x' = a x + c y + e`, `y' = b x + d y + f`), and is how an elliptical radial or a skewed
+  linear gradient is carried. With a matrix, the gradient's points and radius are in gradient
+  space.
 - A gradient is used as `fill` or `stroke` on `curve`, `circle`, `rect` and `polygon` in
   `art.draw`, as `gradient.<name>`. An undeclared name is refused (B1).
 
@@ -190,16 +200,28 @@ converter writes `bold` for `font-weight` 600 and above or `bold`, and `normal` 
 ## 4. Evaluation and the display list
 
 - Art elements map from canvas to span exactly as other elements do (spec section 7, Span),
-  and round the same way. A gradient's points and radius map the same way, and its `matrix`
-  becomes span transform times `matrix`. The linear entries round to 0.00001, the
-  translation to 0.01.
+  and round the same way. A gradient with no `matrix` has its points and radius mapped the same
+  way. A gradient with a `matrix` keeps its points and radius in gradient space (rounded to
+  0.01), and its `matrix` becomes span transform times `matrix`. The linear entries round to
+  0.00001, the translation to 0.01.
+- A curve's points map like a polygon's. In the output `d`, each number is written as
+  `toFixed(2)` with trailing zeros and a bare point dropped (`12.5`, `3`, `-0.01`). A point that
+  maps past 99999.99 px cannot be written in the grammar, so the evaluation stops and the device
+  shows its placeholder (B5 at run time), never a partial drawing.
 - Art ops come first, in order, each with `from: art[i]`. `art.visible_if` false emits none.
 - **The display list** (`makerplane.display_list/1`, additive):
   - a `curve` op `{d, fill, stroke, width, dash, cap, join, fill_rule}`, with `d` in span
-    pixels in the same grammar and the same 90112-character bound;
+    pixels in the same grammar. `cap` and `join` are written, defaults resolved, when the op
+    has a stroke, and `fill_rule` when it has a fill;
+  - **the bound on the op's `d` is 155648 characters, not 90112** (corrected by INS13's at-cap
+    case). Mapping lengthens a number to at most 9 characters, so a point to at most 22, while
+    `Z` stays 2. A description `d` of p points and z closings is at least 5 + 6 (p - 1) + 2 z
+    characters, and its span form at most 21 + 22 (p - 1) + 2 z; under 90112 characters and
+    4096 points that is at most 90128 + 16 x 4095 = 155648;
   - a paint value that may be a gradient object
     `{linear | radial, matrix?, stops: [[offset, #rrggbb or #rrggbbaa]]}` in span pixels;
-  - `weight` on `text`.
+  - `weight` on `text`, written only when the element sets one, so a file without it
+    evaluates byte-identically.
   A painter is still a switch over the op kinds with no logic, now eight.
 - Art counts toward the 4096-op evaluation bound (spec section 7, Bounds). 1024 art elements
   plus the 256 `draw` elements cannot reach it, unless ticks fill the rest.
@@ -288,8 +310,15 @@ What the limits buy on the Pi 5:
 - The uncached art paint grew with points: 29 ms at 10354. At 16384 points that is about 46 ms
   at 480 px and 57 ms at 800 px, once per span change, because the art is cached.
 
-Both bounded figures are extrapolations from the measured points, not runs at the cap. INS13's
-corpus carries a file at each cap, and INS14 times it on the Pi before merge.
+Both bounded figures were extrapolations from the measured points. INS13's corpus carries a file
+at every cap at once (`valid/art_limits.yaml`: 1024 elements, 32 gradients of 16 stops, 16384
+points, a `d` of 90112 characters, 262144 bytes), and it measured the parse:
+- **The validator takes 1.63 s on the Pi 5 for the at-cap file** (median of 3, pyEfis's venv,
+  pure-Python YAML; 0.03 s for the worked example). That is above the 1 s extrapolated, once
+  per file at startup. The cost is the three YAML passes over the long `d` strings.
+- A file over 64 KiB is read only to find its `art` block: one that turns out not to have
+  `art` is refused under B5 exactly as before, with the same message.
+- INS14 times the uncached paint at the cap on the Pi before merge.
 
 ## 8. Painting: the art is cached
 

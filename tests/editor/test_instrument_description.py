@@ -21,8 +21,10 @@ docs/instrument_description_spec.md."""
 import copy
 import json
 import os
+import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -40,6 +42,25 @@ INVALID = [c for c in CASES if c["expect"] != "valid"]
 
 def _ids(cases):
     return [Path(c["file"]).stem for c in cases]
+
+
+_PARSED = {}
+
+
+@pytest.fixture(autouse=True)
+def _parse_once(monkeypatch):
+    """The YAML passes are pure, and slow on the 256 KiB art files; each file
+    is read once per session. Every check after the parse still runs."""
+    real = idesc._parse
+
+    def cached(raw):
+        # The mutation check replaces the parse-time checks _parse calls.
+        key = (raw, idesc._refuse_aliases, idesc._refuse_duplicate_keys)
+        if key not in _PARSED:
+            _PARSED[key] = real(raw)
+        doc, refusals = _PARSED[key]
+        return copy.deepcopy(doc), list(refusals)
+    monkeypatch.setattr(idesc, "_parse", cached)
 
 
 def _rules(refusals):
@@ -101,7 +122,8 @@ def _strip_rule(schema, rule):
         if not isinstance(node, dict):
             return
         for kw in [k for k in node if k in idesc._ASSERTIONS
-                   and k not in ("$defs", "$ref", "properties", "items")]:
+                   and k not in ("$defs", "$ref", "properties", "items",
+                                 "prefixItems")]:
             if kw == "additionalProperties" and node[kw] is not False:
                 visit(node[kw])
                 continue
@@ -118,6 +140,8 @@ def _strip_rule(schema, rule):
                 visit(sub)
         if "items" in node:
             visit(node["items"])
+        for sub in node.get("prefixItems", ()):
+            visit(sub)
 
     visit(schema)
     return schema
@@ -316,3 +340,247 @@ def test_cli_cannot_run_without_shipped_types(tmp_path):
     res = _cli("--shipped-types-from", str(tmp_path / "missing.json"),
                str(CORPUS / "valid" / "minimal.yaml"))
     assert res.returncode == 2
+
+
+# --------------------------------------------------------------------------
+# Instrument art (INS13): docs/instrument_art_spec.md sections 3, 5 and 7.
+# --------------------------------------------------------------------------
+
+MINIMAL = (CORPUS / "valid" / "minimal.yaml").read_text(encoding="utf-8")
+
+
+def _has_art(case):
+    doc, _ = idesc.parse((CORPUS / case["file"]).read_bytes())
+    return isinstance(doc, dict) and "art" in doc
+
+
+def _with_art(lines, extra=""):
+    return MINIMAL + "\nart:\n" + extra + "  draw:\n" + "".join(
+        f"    - {line}\n" for line in lines)
+
+
+def test_minimal_with_a_curve_is_valid_and_with_path_is_b4():
+    """The primitive is `curve`: an element named `path` is still refused
+    under B4, as a file-path word, and nothing else."""
+    curve = MINIMAL + '  - curve: {d: "M 10 50 L 90 50", stroke: ink.primary}\n'
+    assert idesc.validate_text(curve, shipped_types=()) == []
+    path = curve.replace("- curve:", "- path:")
+    assert _rules(idesc.validate_text(path, shipped_types=())) == {"B4"}
+
+
+def test_art_validates_and_a_file_without_it_reads_as_before():
+    """INSA-FMT-001: files with `art` validate under makerplane.instrument/1.
+    Every file without it keeps its version 1 verdict, including the 64 KiB
+    limit, which art does not lift."""
+    with_art = [c for c in VALID if _has_art(c)]
+    assert {c["file"] for c in with_art} == {"valid/art_face.yaml",
+                                             "valid/art_limits.yaml"}
+    for case in with_art:
+        doc, _ = idesc.parse((CORPUS / case["file"]).read_bytes())
+        assert doc["format"] == idesc.FORMAT
+        assert idesc.validate_file(CORPUS / case["file"]) == []
+    big = (CORPUS / "invalid" / "b5_file_size_no_art.yaml").read_bytes()
+    assert len(big) == idesc.MAX_FILE_BYTES + 1
+    assert [str(r) for r in idesc.validate_text(big, shipped_types=())] == [
+        f"B5 (file): {len(big)} bytes, at most {idesc.MAX_FILE_BYTES}"]
+
+
+@pytest.mark.parametrize("name,rule", [
+    ("b1_art_input", "B1"),                 # an input
+    ("b7_art_pointer", "B7"),               # a value-bound primitive
+    ("b7_art_readout", "B7"),
+    ("b1_art_token_colour", "B1"),          # a token
+    ("b1_art_option_colour", "B1"),         # an option, as a colour
+    ("b1_art_element_visible_if", "B1"),    # an option, as visible_if
+])
+def test_no_art_element_names_an_input_primitive_token_or_option(name, rule):
+    """INSA-FMT-002: each way an art element could reach something live is
+    refused, under the rule the spec names for it."""
+    assert _rules(idesc.validate_file(
+        CORPUS / "invalid" / f"{name}.yaml", shipped_types=())) == {rule}
+
+
+_ART_PAINTS = [("curve", '{d: "M 10 10 L 90 90", %s}', ("fill", "stroke")),
+               ("circle", "{cx: 50, cy: 50, r: 40, %s}", ("fill", "stroke")),
+               ("rect", "{x: 10, y: 10, w: 80, h: 80, %s}", ("fill", "stroke")),
+               ("polygon", "{points: [[0, 0], [9, 0], [9, 9]], %s}",
+                ("fill", "stroke")),
+               ("line", "{x1: 0, y1: 0, x2: 9, y2: 9, %s}", ("stroke",)),
+               ("polyline", "{points: [[0, 0], [9, 9]], %s}", ("stroke",)),
+               ("arc", "{cx: 50, cy: 50, r: 40, start: 0, sweep: 90, %s}",
+                ("stroke",)),
+               ("text", "{x: 5, y: 5, text: A, size: 9, %s}", ("fill",))]
+_RED_AMBER = ["#ff0000", "#FF0000", "#ffaa00", "#cc3300", "#ffcc00",
+              "#ff000001"]
+
+
+@pytest.mark.parametrize("colour", _RED_AMBER)
+def test_red_or_amber_anywhere_in_art_is_b6(colour):
+    """INSA-B6-001: every colour field of every art primitive, and every
+    gradient stop, refuses red and amber under B6 alone, at any alpha.
+    A neutral in the same place is valid, so the refusal is the colour's."""
+    for kind, body, fields in _ART_PAINTS:
+        for field in fields:
+            other = {"line": "stroke", "polyline": "stroke", "arc": "stroke",
+                     "text": "fill"}.get(kind)
+            def text(c):
+                paint = f"{field}: \"{c}\""
+                if other and other != field:
+                    paint += f", {other}: \"#ffffff\""
+                return _with_art([f"{kind}: " + body % paint])
+            assert idesc.validate_text(text("#c0c0c0"), shipped_types=()) \
+                == [], (kind, field)
+            assert _rules(idesc.validate_text(text(colour), shipped_types=())
+                          ) == {"B6"}, (kind, field)
+    for i in (0, 1):
+        stops = ['[0, "#202020"]', '[1, "#808080"]']
+        stops[i] = stops[i].replace("#202020" if i == 0 else "#808080",
+                                    colour)
+        text = _with_art(["circle: {cx: 50, cy: 50, r: 40, fill: gradient.g}"],
+                         "  gradients:\n    g: {linear: [0, 0, 9, 0], stops: ["
+                         + ", ".join(stops) + "]}\n")
+        refusals = idesc.validate_text(text, shipped_types=())
+        assert _rules(refusals) == {"B6"}
+        assert refusals[0].path == f"art.gradients.g.stops[{i}]"
+
+
+@pytest.mark.parametrize("name", [
+    "b5_art_elements", "b5_curve_points", "b5_art_total_points",
+    "b5_curve_d_length", "b5_art_gradients", "b5_gradient_stops",
+    "b5_art_file_size"])
+def test_art_past_each_limit_is_b5(name):
+    """INSA-B5-001: one past each art limit of section 7 is refused under B5
+    alone; art_limits.yaml, at every limit at once, is valid."""
+    assert _rules(idesc.validate_file(CORPUS / "invalid" / f"{name}.yaml",
+                                      shipped_types=())) == {"B5"}
+
+
+def test_the_limit_file_sits_exactly_at_every_art_limit():
+    raw = (CORPUS / "valid" / "art_limits.yaml").read_bytes()
+    assert len(raw) == idesc.MAX_ART_FILE_BYTES
+    doc, _ = idesc.parse(raw)
+    art = doc["art"]
+    assert len(art["draw"]) == 1024
+    assert len(art["gradients"]) == 32
+    assert {len(g["stops"]) for g in art["gradients"].values()} == {16}
+    curves = [el["curve"]["d"] for el in art["draw"] if "curve" in el]
+    assert [idesc.curve_points(d) for d in curves] == [
+        idesc.MAX_CURVE_POINTS] * 4
+    assert sum(map(idesc.curve_points, curves)) == idesc.MAX_FILE_CURVE_POINTS
+    assert max(map(len, curves)) == 90112
+    assert idesc.validate(doc, shipped_types=()) == []
+
+
+def test_art_limit_files_are_what_the_tool_writes():
+    r = subprocess.run([sys.executable, "tools/described_art_corpus.py",
+                        "--check"], cwd=ROOT, capture_output=True, text=True,
+                       env={"PYTHONPATH": "src", "PATH": ""}, timeout=300)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("d,points", [
+    ("M 0 0", 1), ("M 0 0 L 1 1 Z", 2), ("M 0 0 Q 1 1 2 2", 3),
+    ("M 0 0 C 1 1 2 2 3 3 Z M 4 4", 5), ("not a path", 0), (None, 0)])
+def test_curve_points(d, points):
+    assert idesc.curve_points(d) == points
+
+
+def _d_pattern():
+    return idesc.load_schema()["$defs"]["curve_d"]["pattern"]
+
+
+@pytest.mark.parametrize("d,ok", [
+    ("M 0 0", True), ("M -12345.67 99999.9 L 1 2 Z", True),
+    ("M 1 2 Z Z", True), ("M 0 0 C 1 2 3 4 5 6 Q 1 2 3 4 M 5 6", True),
+    ("L 0 0", False), ("M 0", False), ("M 0 0 ", False), ("M  0 0", False),
+    ("M 0 0 l 1 1", False), ("M 0 0 A 1 1 0 0 1 2 2", False),
+    ("M 123456 0", False), ("M 1.234 0", False), ("M 1e3 0", False),
+    ("M 0 0,L 1 1", False), ("M 0 0 H 5", False), ("M .5 0", False)])
+def test_curve_grammar(d, ok):
+    assert (re.search(_d_pattern(), d) is not None) is ok
+
+
+def test_curve_grammar_is_linear_to_refuse():
+    """The longest d, broken at its last character, is refused quickly: the
+    pattern has no ambiguous repetition to backtrack through."""
+    d = "M 1 2" + " L -12345.67 -12345.67" * 4095
+    for bad in (d + " X", d + " L 1", d[:-1] + "."):
+        start = time.perf_counter()
+        assert re.search(_d_pattern(), bad) is None
+        assert time.perf_counter() - start < 1.0
+
+
+def test_walker_reads_prefix_items():
+    schema = {"type": "array", "prefixItems": [{"type": "number"},
+                                               {"type": "string"}],
+              "items": {"type": "boolean"}}
+    w = idesc._Walker(schema)
+    assert w.errors([1, "a", True]) == []
+    assert [r.path for r in w.errors(["a", 1, 2])] == ["[0]", "[1]", "[2]"]
+
+
+def test_value_bound_words_are_b7_in_every_static_layer():
+    """A pointer, fill_bar or readout is refused under B7 in on_fail and in
+    art alike: the closure vocabulary names them."""
+    for word in idesc.VALUE_BOUND_KINDS:
+        assert word in idesc.CLOSURE_VOCABULARY["B7"]
+    on_fail = MINIMAL + "\non_fail:\n  - readout: {x: 5, y: 5, mask: '0', size: 9}\n"
+    assert _rules(idesc.validate_text(on_fail, shipped_types=())) == {"B7"}
+
+
+# Where each INS13 case is refused, and why. Version 1 refused every file with
+# art as "B1 (file): unknown field 'art'", and every file over 64 KiB on its
+# size, so a rule id alone cannot show that the new check, not the old
+# closure, refused it. This table fails against dev for every art case.
+_ART_REFUSALS = {
+    "b1_art_token_colour": ("art.draw[0].circle.fill", "'surface.base'"),
+    "b1_art_option_colour": ("art.draw[0].circle.fill", "'face_color'"),
+    "b1_art_element_visible_if": ("art.draw[0].circle",
+                                  "unknown field 'visible_if'"),
+    "b1_art_input": ("art.draw[0].circle", "unknown field 'input'"),
+    "b1_art_visible_if_not_boolean": ("art.visible_if",
+                                      "not a declared boolean option"),
+    "b1_art_ticks": ("art.draw[0]", "unknown field 'ticks'"),
+    "b1_art_group": ("art.draw[0]", "unknown field 'group'"),
+    "b1_art_undeclared_gradient": ("art.draw[0].circle.fill",
+                                   "names no gradient"),
+    "b1_art_gradient_on_line": ("art.draw[0].line.stroke",
+                                "'gradient.bezel' does not match"),
+    "b1_curve_arc_command": ("draw[1].curve.d", "does not match its grammar"),
+    "b1_curve_relative_command": ("art.draw[0].curve.d",
+                                  "does not match its grammar"),
+    "b5_art_elements": ("art.draw", "1025 items, at most 1024"),
+    "b5_curve_points": ("art.draw[0].curve.d", "4097 points, at most 4096"),
+    "b5_art_total_points": ("", "16385 curve points in the file"),
+    "b5_curve_d_length": ("art.draw[0].curve.d", "90113 characters"),
+    "b5_art_gradients": ("art.gradients", "33 fields, at most 32"),
+    "b5_gradient_stops": ("art.gradients.g0.stops", "17 items, at most 16"),
+    "b5_art_file_size": ("", "at most 262144 even with art"),
+    "b6_art_red_radial": ("art.draw[0].curve.stroke", "#ff0000"),
+    "b6_art_translucent_red": ("art.draw[0].circle.fill", "#ff000040"),
+    "b6_art_amber_stop": ("art.gradients.brass.stops[1]", "#cc8800"),
+    "b6_art_orange_text": ("art.draw[0].text.fill", "#ffcc00"),
+    "b6_curve_red_in_draw": ("draw[1].curve.stroke", "#ff0000"),
+    "b7_art_pointer": ("art.draw[0]", "unknown field 'pointer'"),
+    "b7_art_readout": ("art.draw[0]", "unknown field 'readout'"),
+    "b8_art_source_markup": ("art.source.name", "'<b>face</b>.svg'"),
+    "s1_text_weight": ("draw[1].text.weight", "'heavy'"),
+    "s1_curve_cap": ("draw[1].curve.cap", "'rounded'"),
+    "s1_art_empty_draw": ("art.draw", "0 items, at least 1"),
+    "s1_art_text_without_fill": ("art.draw[0].text",
+                                 "missing required field 'fill'"),
+    "s1_gradient_descending": ("art.gradients.bezel.stops",
+                               "offsets must ascend"),
+    "s1_gradient_one_stop": ("art.gradients.bezel.stops", "1 items"),
+    "s1_gradient_linear_and_radial": ("art.gradients.bezel",
+                                      "more than one alternative"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_ART_REFUSALS))
+def test_each_art_case_is_refused_for_its_own_reason(name):
+    path, words = _ART_REFUSALS[name]
+    refusals = idesc.validate_file(CORPUS / "invalid" / f"{name}.yaml",
+                                   shipped_types=())
+    assert [(r.path, words in r.message) for r in refusals] == [(path, True)], \
+        [str(r) for r in refusals]

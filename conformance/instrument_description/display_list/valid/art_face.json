@@ -1,0 +1,191 @@
+{
+ "format": "makerplane.display_list/1",
+ "width": 300.0,
+ "height": 300.0,
+ "ops": [
+  {
+   "circle": {
+    "cx": 150.0,
+    "cy": 150.0,
+    "r": 147.0,
+    "fill": {
+     "radial": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "matrix": [
+      147.0,
+      0.0,
+      0.0,
+      141.0,
+      150.0,
+      150.0
+     ],
+     "stops": [
+      [
+       0,
+       "#3a3a3a"
+      ],
+      [
+       0.85,
+       "#202020"
+      ],
+      [
+       1,
+       "#7a7a7a"
+      ]
+     ]
+    },
+    "from": "art[0]"
+   }
+  },
+  {
+   "circle": {
+    "cx": 150.0,
+    "cy": 150.0,
+    "r": 126.0,
+    "fill": "#101010",
+    "stroke": "#c0c0c0",
+    "width": 2.25,
+    "from": "art[1]"
+   }
+  },
+  {
+   "curve": {
+    "d": "M 60.75 225 Q 150 258.38 239.25 225",
+    "stroke": "#e0e0e0",
+    "width": 3.0,
+    "cap": "round",
+    "join": "miter",
+    "from": "art[2]"
+   }
+  },
+  {
+   "curve": {
+    "d": "M 138 54 L 162 54 L 150 36 Z M 90 96 C 105 81 120 81 135 96",
+    "fill": "#ffffff",
+    "stroke": "#808080",
+    "width": 1.5,
+    "cap": "butt",
+    "join": "round",
+    "fill_rule": "evenodd",
+    "from": "art[3]"
+   }
+  },
+  {
+   "text": {
+    "x": 150.0,
+    "y": 112.5,
+    "text": "OIL PSI",
+    "font": "DejaVu Sans Condensed",
+    "size": 21.0,
+    "fill": "#ffffff",
+    "anchor": "middle",
+    "weight": "bold",
+    "from": "art[4]"
+   }
+  },
+  {
+   "text": {
+    "x": 150.0,
+    "y": 207.0,
+    "text": "x10",
+    "font": "DejaVu Sans Condensed",
+    "size": 15.0,
+    "fill": "#c0c0c0",
+    "anchor": "middle",
+    "weight": "normal",
+    "from": "art[5]"
+   }
+  },
+  {
+   "polygon": {
+    "points": [
+     [
+      144.0,
+      279.0
+     ],
+     [
+      156.0,
+      279.0
+     ],
+     [
+      150.0,
+      291.0
+     ]
+    ],
+    "fill": "#c0c0c0",
+    "from": "art[6]"
+   }
+  },
+  {
+   "rect": {
+    "x": 24.0,
+    "y": 24.0,
+    "w": 252.0,
+    "h": 252.0,
+    "rx": 126.0,
+    "fill": {
+     "linear": [
+      150.0,
+      24.0,
+      150.0,
+      276.0
+     ],
+     "stops": [
+      [
+       0,
+       "#ffffff30"
+      ],
+      [
+       0.5,
+       "#ffffff00"
+      ],
+      [
+       0.5,
+       "#00000000"
+      ],
+      [
+       1,
+       "#00000020"
+      ]
+     ]
+    },
+    "from": "art[7]"
+   }
+  },
+  {
+   "polygon": {
+    "points": [
+     [
+      138.16,
+      160.25
+     ],
+     [
+      212.69,
+      51.21
+     ],
+     [
+      145.76,
+      165.08
+     ]
+    ],
+    "fill": "#ffffff",
+    "from": "draw[0]"
+   }
+  },
+  {
+   "text": {
+    "x": 150.0,
+    "y": 240.0,
+    "text": "062",
+    "font": "DejaVu Sans Condensed",
+    "size": 24.0,
+    "fill": "#ffffff",
+    "anchor": "middle",
+    "from": "draw[1]"
+   }
+  }
+ ]
+}

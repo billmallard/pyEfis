@@ -79,9 +79,11 @@ def test_every_valid_description_has_a_case():
                  for c in CASES}
     valid = {c["file"] for c in MANIFEST["descriptions"]
              if c["expect"] == "valid"}
-    # limits and max_elements test the validator's bounds, not drawing.
+    # limits, max_elements and art_limits test the validator's bounds, not
+    # drawing (art_limits is evaluated below, against the op bound).
     assert valid - described == {"valid/limits.yaml",
-                                 "valid/max_elements.yaml"}
+                                 "valid/max_elements.yaml",
+                                 "valid/art_limits.yaml"}
 
 
 def test_cases_tool_reports_no_drift():
@@ -94,7 +96,8 @@ def test_cases_tool_reports_no_drift():
 
 @pytest.mark.parametrize("name", ["oil_pressure_dial.yaml",
                                   "horizontal_bar.yaml", "primitives.yaml",
-                                  "limits.yaml", "max_elements.yaml"])
+                                  "limits.yaml", "max_elements.yaml",
+                                  "art_face.yaml", "curve_in_draw.yaml"])
 @pytest.mark.parametrize("flags", [{}, {"fail": True}, {"bad": True},
                                    {"annunciate": True}])
 def test_every_valid_description_yields_a_schema_valid_list(name, flags):
@@ -380,3 +383,171 @@ def test_the_interpreter_writes_no_fix_key():
                 if isinstance(t, ast.Attribute) and t.attr in _WRITE_ATTRS:
                     found.append(f"{path.name}:{t.lineno} .{t.attr} =")
     assert found == []
+
+
+# --------------------------------------------------------------------------
+# Art, curves, gradients and weight (INS13, docs/instrument_art_spec.md
+# section 4)
+# --------------------------------------------------------------------------
+
+def _froms(dl):
+    return [o[next(iter(o))]["from"] for o in dl["ops"]]
+
+
+def _art_ops(dl):
+    return [o for o in dl["ops"] if o[next(iter(o))]["from"].startswith("art[")]
+
+
+def test_art_comes_first_in_order():
+    dl = ev.evaluate(_doc("art_face.yaml"), {}, {"value": _st(62)}, (300, 300))
+    froms = _froms(dl)
+    n = len(_doc("art_face.yaml")["art"]["draw"])
+    assert froms[:n] == [f"art[{i}]" for i in range(n)]
+    assert not any(f.startswith("art[") for f in froms[n:])
+
+
+@pytest.mark.parametrize("flags", [{"fail": True}, {"old": True},
+                                   {"bad": True}, {"annunciate": True},
+                                   {"value": None}])
+def test_art_is_drawn_unchanged_in_every_quality_state(flags):
+    """INSA-B7-001 (evaluator half): the art ops are the same in every
+    state; only the live parts change."""
+    doc = _doc("art_face.yaml")
+    live = ev.evaluate(doc, {}, {"value": _st(62)}, (300, 300))
+    value = flags.pop("value", 62)
+    other = ev.evaluate(doc, {}, {"value": _st(value, **flags)}, (300, 300))
+    assert _art_ops(other) == _art_ops(live)
+    assert other["ops"] != live["ops"]
+
+
+def test_art_visible_if_hides_the_layer_only():
+    doc = _doc("art_face.yaml")
+    shown = ev.evaluate(doc, {}, {"value": _st(62)}, (300, 300))
+    hidden = ev.evaluate(doc, {"show_art": False}, {"value": _st(62)},
+                         (300, 300))
+    assert _art_ops(hidden) == []
+    assert hidden["ops"] == shown["ops"][len(_art_ops(shown)):]
+
+
+def test_art_reads_no_theme():
+    doc = _doc("art_face.yaml")
+    plain = ev.evaluate(doc, {}, {"value": _st(62)}, (300, 300))
+    themed = ev.evaluate(doc, {}, {"value": _st(62)}, (300, 300),
+                         theme={t: "#123456" for t in
+                                ("ink.primary", "ink.secondary",
+                                 "surface.base", "line.border")})
+    assert _art_ops(themed) == _art_ops(plain)
+
+
+def test_gradient_without_a_matrix_maps_its_points():
+    # glass: linear [100, 16, 100, 184]. A 200-unit canvas in 400x200 is
+    # scale 1, offset 100 in x.
+    dl = ev.evaluate(_doc("art_face.yaml"), {}, {"value": _st(62)}, (400, 200))
+    glass = dl["ops"][7]["rect"]["fill"]
+    assert glass["linear"] == [200, 16, 200, 184] and "matrix" not in glass
+    dl = ev.evaluate(_doc("art_face.yaml"), {}, {"value": _st(62)}, (300, 300))
+    assert dl["ops"][7]["rect"]["fill"]["linear"] == [150, 24, 150, 276]
+
+
+@pytest.mark.parametrize("span,matrix", [
+    ((300, 300), [147, 0, 0, 141, 150, 150]),     # scale 1.5
+    ((400, 200), [98, 0, 0, 94, 200, 100])])      # scale 1, offset 100
+def test_gradient_matrix_is_span_times_matrix(span, matrix):
+    # bezel: radial [0, 0, 1] under [98, 0, 0, 94, 100, 100]; the points
+    # stay in gradient space.
+    dl = ev.evaluate(_doc("art_face.yaml"), {}, {"value": _st(62)}, span)
+    bezel = dl["ops"][0]["circle"]["fill"]
+    assert bezel["radial"] == [0, 0, 1]
+    assert bezel["matrix"] == matrix
+
+
+def test_gradient_matrix_composition_closed_form():
+    """A skewed matrix: span (A..F) times file (a..f), in SVG's order, the
+    linear entries to 0.00001 and the translation to 0.01."""
+    base = ev._Frame((1.5, 0.0, 10.0, 0.0, 1.5, 20.0), 1.5, 0)
+    grad = {"linear": [0, 0, 1, 0], "matrix": [0.333333, 0.25, -0.125, 2,
+                                               3.333, -4.444],
+            "stops": [[0, "#000000"], [1, "#FFFFFF80"]]}
+    out = ev._gradient(grad, base)
+    assert out["matrix"] == [0.5, 0.375, -0.1875, 3, 15, 13.33]
+    assert out["stops"] == [[0, "#000000"], [1, "#ffffff80"]]
+
+
+def test_curve_points_map_to_the_span():
+    doc = _doc("minimal.yaml")
+    doc["draw"] = [{"curve": {"d": "M 10 20 L 30.5 40 Q 1 2 3.25 4 "
+                              "C 0 0 50 50 100 100 Z", "fill": "#808080"}}]
+    (op,) = ev.evaluate(doc, {}, {"value": _st(50)}, (200, 200))["ops"]
+    assert op["curve"] == {"d": "M 20 40 L 61 80 Q 2 4 6.5 8 "
+                                "C 0 0 100 100 200 200 Z",
+                           "fill": "#808080", "fill_rule": "nonzero",
+                           "from": "draw[0]"}
+
+
+def test_curve_stroke_carries_cap_and_join_and_fill_carries_the_rule():
+    doc = _doc("minimal.yaml")
+    doc["draw"] = [{"curve": {"d": "M 0 0 L 1 1", "stroke": "ink.primary",
+                              "cap": "round", "fill_rule": "evenodd"}}]
+    (op,) = ev.evaluate(doc, {}, {"value": _st(50)}, (100, 100))["ops"]
+    assert op["curve"] == {"d": "M 0 0 L 1 1", "stroke": "#ffffff",
+                           "width": 1, "cap": "round", "join": "miter",
+                           "from": "draw[0]"}
+
+
+@pytest.mark.parametrize("v,text", [(0.0, "0"), (12.5, "12.5"), (3.0, "3"),
+                                    (-0.01, "-0.01"), (100.1, "100.1"),
+                                    (99999.99, "99999.99")])
+def test_d_number(v, text):
+    assert ev.d_number(v) == text
+
+
+def test_a_curve_point_past_the_grammar_refuses_the_list():
+    """A point mapped past 99999.99 px cannot be written in the grammar:
+    the evaluation stops, and the widget shows its placeholder."""
+    doc = _doc("minimal.yaml")
+    doc["draw"] = [{"curve": {"d": "M 0 0 L 99999 0", "stroke": "#808080"}}]
+    with pytest.raises(ev.EvaluationLimit):
+        ev.evaluate(doc, {}, {"value": _st(50)}, (200, 200))
+
+
+def test_text_weight_is_carried_only_when_given():
+    doc = _doc("curve_in_draw.yaml")
+    dl = ev.evaluate(doc, {}, {"value": _st(50, fail=True)}, (200, 200))
+    texts = [o["text"] for o in dl["ops"] if "text" in o]
+    assert [t.get("weight") for t in texts] == ["bold"]
+    oil = ev.evaluate(_doc("oil_pressure_dial.yaml"), {},
+                      {"value": _st(50)}, (200, 200))
+    assert not any("weight" in o["text"] for o in oil["ops"] if "text" in o)
+
+
+def test_art_limits_evaluates_within_the_op_bound():
+    """Every art element of the at-cap file draws, and the list is still
+    under MAX_OPS and schema-valid."""
+    doc, _ = idesc.parse((CORPUS / "valid" / "art_limits.yaml").read_bytes())
+    dl = ev.evaluate(doc, {}, {"value": _st(50)}, (333, 211))
+    assert len(_art_ops(dl)) == 1024
+    assert len(dl["ops"]) <= ev.MAX_OPS
+    assert idesc.validate_display_list(dl) == []
+
+
+def test_display_list_d_bound_holds_for_the_worst_valid_d():
+    """A description d of p points and z closings is at least 5 + 6 (p - 1)
+    + 2 z characters; in span pixels it is at most 21 + 22 (p - 1) + 2 z.
+    Over every p up to 4096 with the description under 90112 characters,
+    the span form stays within the display list's bound, and reaches it
+    within a character."""
+    bound = idesc.load_schema(idesc.DISPLAY_LIST_SCHEMA_PATH)[
+        "$defs"]["op_curve"]["properties"]["d"]["maxLength"]
+    worst = 0
+    for p in range(1, 4097):
+        z = (90112 - (5 + 6 * (p - 1))) // 2
+        worst = max(worst, 21 + 22 * (p - 1) + 2 * z)
+    assert worst <= bound <= worst + 1
+    wide = "-12345.67"
+    p, z = 4096, (90112 - (5 + 6 * 4095)) // 2
+    d = " ".join([f"M {wide} {wide}"] + [f"L {wide} {wide}"] * (p - 1)
+                 + ["Z"] * z)
+    assert len(d) == worst
+    dl = {"format": "makerplane.display_list/1", "width": 1, "height": 1,
+          "ops": [{"curve": {"d": d, "fill": "#808080"}}]}
+    assert idesc.validate_display_list(dl) == []

@@ -1,0 +1,27 @@
+# Refused under B6: a red radial in the art, the Vne mark a face prints; a limit comes from the key's bands.
+# valid/minimal.yaml with one change.
+
+format: makerplane.instrument/1
+type: user.minimal_dial
+label: Minimal dial
+family: scale_gauge
+
+options:
+  - {name: dbkey, kind: fixkey, default: OILP1}
+
+inputs:
+  value: {option: dbkey}
+
+canvas: {width: 100, height: 100}
+
+scale:
+  input: value
+  range: {from: 0, to: 100}
+  angle: {start: -135, sweep: 270}
+
+draw:
+  - pointer: {pivot: {x: 50, y: 50}, shape: [[-2, 5], [0, -40], [2, 5]], fill: ink.primary}
+
+art:
+  draw:
+    - curve: {d: "M 81.82 18.18 L 76.16 23.84", stroke: "#ff0000", width: 3}

@@ -11,6 +11,11 @@ configurator INS10). The contract is `docs/instrument_description_spec.md`; the 
   case. `limits.yaml` and `max_elements.yaml` sit exactly at each bound.
 - `invalid/` -- each is `valid/minimal.yaml` with one change, named in its header comment and
   prefixed by its rule id.
+- Instrument art (INS13, `docs/instrument_art_spec.md`): `valid/art_face.yaml` and
+  `valid/curve_in_draw.yaml` carry evaluation cases; `valid/art_limits.yaml` sits at every art
+  limit at once. It and the `invalid/b5_*` files one past each art limit are too large to write
+  by hand: `tools/described_art_corpus.py --write` generates them and `--check` (run by the
+  tests) holds them to it.
 - `display_list/` -- samples for the display-list schema.
 - `cases/` (INS9) -- a description, options, state and span with the expected display list.
 
