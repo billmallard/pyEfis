@@ -264,11 +264,50 @@ def test_painter_converts_angles_and_alpha(qtbot):
     assert p.calls[1] == ("text", "<b>x</b>", "#00ff00")
 
 
+# The cases whose lists hold a curve op or a gradient paint (INS13), which this
+# painter does not draw until INS14. That item empties this set.
+NOT_YET_PAINTED = {"cases/art_live.json", "cases/art_fail.json",
+                   "cases/art_wide_span.json", "cases/curve_live.json",
+                   "cases/curve_fail.json"}
+
+
 def test_painter_draws_every_case(qtbot):
+    painted = set()
     for case in MANIFEST["cases"]:
         dl = json.loads((CORPUS / case["file"]).read_text())["expect"]
+        if paint.unsupported(dl):
+            continue
+        painted.add(case["file"])
         img = QImage(int(dl["width"]), int(dl["height"]),
                      QImage.Format.Format_ARGB32)
         p = QPainter(img)
         paint.paint(p, dl)
         p.end()
+    assert {c["file"] for c in MANIFEST["cases"]} - painted == NOT_YET_PAINTED
+
+
+def test_a_list_the_painter_cannot_draw_shows_the_placeholder(
+        fix, qtbot, tmp_path, caplog, monkeypatch):
+    """Never a partial drawing: until the painter draws curves and gradients
+    (INS14), a description that needs them paints the placeholder and says
+    why, and paint() is never called."""
+    w = _build(tmp_path, qtbot, {"dbkey": "NUMOK"}, "valid/art_face.yaml")
+    assert isinstance(w, DescribedInstrument)
+    assert paint.unsupported(w.display_list()) == "a gradient fill (art[0])"
+    import pyefis.instruments.described.widget as wmod
+    drawn, painted = [], []
+    monkeypatch.setattr(wmod, "paint_invalid", lambda p, *a: drawn.append(a))
+    monkeypatch.setattr(paint, "paint", lambda *a: painted.append(a))
+    with caplog.at_level(logging.ERROR):
+        w.grab()
+    assert drawn and not painted
+    assert "cannot draw a gradient fill (art[0]) yet" in caplog.text
+
+
+def test_unsupported_names_the_first_op_it_cannot_draw():
+    assert paint.unsupported({"ops": [
+        {"line": {"x1": 0, "y1": 0, "x2": 1, "y2": 1, "stroke": "#ffffff"}},
+        {"curve": {"d": "M 0 0 L 1 1", "stroke": "#ffffff",
+                   "from": "draw[1]"}}]}) == "the 'curve' op (draw[1])"
+    assert paint.unsupported({"ops": [
+        {"circle": {"cx": 1, "cy": 1, "r": 1, "fill": "#ffffff"}}]}) is None
