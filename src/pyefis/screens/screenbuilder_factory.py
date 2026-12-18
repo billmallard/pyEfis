@@ -1398,7 +1398,20 @@ _register(InstrumentSpec(
              help="tape face colour",
              token="surface.base"),
         _bg_opacity_prop(),
+        # APTGT2: the selected vertical speed as a box above the header.
+        Prop("vs_box", "boolean", default=True, label="VSSEL box",
+             help="a box at the top of the tape showing the autopilot's "
+                  "selected vertical speed (dashes when not set); turn off "
+                  "on a narrow layout"),
+        Prop("touch_edit", "boolean", default=True,
+             label="Touch to set VSSEL",
+             help="touch the VSSEL box, then turn the knob to set the "
+                  "autopilot's target vertical speed: inner ring 100 fpm, "
+                  "outer ring 500 fpm, push syncs to the current vertical "
+                  "speed"),
+        _encoder_order_prop(),
     ],
+    encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
 ))
 
 _register(InstrumentSpec(

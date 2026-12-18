@@ -671,6 +671,13 @@ Options:
 
 Options
   * font_family - default 'DejaVu Sans Condensed'
+  * maxvs, minorDiv, numberedDiv, bg_color, bg_opacity - the scale and the face
+  * vs_box - the VSSEL target box above the "VSI" header (default true); the header and
+    the scale move down to make room. Turn it off on a narrow layout.
+  * touch_edit - touch the VSSEL box (or use the `focus: VSSEL` action), then turn the
+    knob: inner ring 100 fpm, outer ring 500 fpm, push syncs to the current vertical
+    speed rounded to 100 fpm (default true)
+  * encoder_order
 
 
 ## atitude_indicator
