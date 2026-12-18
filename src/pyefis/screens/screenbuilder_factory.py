@@ -2374,7 +2374,7 @@ _register(InstrumentSpec(
 ))
 
 # The autopilot mode controller (AFC3, brief autopilot_control_head_plan.md
-# sections 5.1-5.4). Presses write APCMD + APCMDSEQ; every key is drawn from
+# sections 5.1-5.4). Presses write one APCMD line; every key is drawn from
 # the state the autopilot source reports, never from the press.
 _register(InstrumentSpec(
     type="autopilot_panel",
@@ -2383,7 +2383,7 @@ _register(InstrumentSpec(
     builder=build_autopilot_panel,
     builds_in_isolation=True,
     offscreen_renderable=True,
-    dbkeys=["APCMD", "APCMDSEQ", "APENG", "FDENG", "YDENG", "APLAT",
+    dbkeys=["APCMD", "APENG", "FDENG", "YDENG", "APLAT",
             "APLATARM", "APVERT", "APVERTARM", "APALTCAP", "APCAPS", "APMSG",
             "HEADBUG", "VSSEL", "IASSEL", "ALTSEL", "HEAD", "VS", "IAS",
             "ALT"],

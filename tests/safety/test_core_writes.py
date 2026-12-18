@@ -180,7 +180,7 @@ def test_key_classes(doc, key, cls):
 # through the same recorder, on the real edit paths.
 AP_KEYS = [
     ("IASSEL", "float", 0.0, 999.9, 0, 0.0), ("VSSEL", "int", -30000, 30000, 0, 0),
-    ("APCMD", "str", None, None, 0, ""), ("APCMDSEQ", "int", 0, 2147483647, 0, 0),
+    ("APCMD", "str", None, None, 0, ""),
     ("APENG", "bool", None, None, 2000, True), ("FDENG", "bool", None, None, 2000, False),
     ("YDENG", "bool", None, None, 2000, False), ("APLAT", "str", None, None, 2000, "HDG"),
     ("APLATARM", "str", None, None, 2000, ""), ("APVERT", "str", None, None, 2000, "IAS"),

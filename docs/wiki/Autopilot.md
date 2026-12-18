@@ -42,14 +42,16 @@ There are four target boxes: **HDG**, **VS**, **IAS** and **ALT SEL**.
 
 ### Pressing a key
 
-A press sends the key's name to the autopilot. pyEFIS writes `APCMD` (for
-example `HDG`) and then adds one to `APCMDSEQ`. The autopilot acts when the
-counter changes.
+A press sends the key's name to the autopilot. pyEFIS writes one `APCMD`
+line, a sequence number and the key's name (for example `42 HDG`). The number
+is one past the line already on the bus, so a press on another head, such as
+the Tessera autopilot page, is never lost or repeated. The autopilot acts on
+each line once.
 
 - A press is never confirmed and never waits on anything. `LVL` is one press.
 - A greyed key still sends its request. The autopilot refuses what it cannot
   fly and says why on the message line.
-- If the gateway has no `APCMD` or `APCMDSEQ`, the press is dropped and logged.
+- If the gateway has no `APCMD`, the press is dropped and logged.
 
 ### What a key shows
 
@@ -202,7 +204,7 @@ The tapes and the attitude display carry their own autopilot cues:
 
 **Autopilot Panel** · palette category `navigation`
 
-FIX keys it reads by default: `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT`.
+FIX keys it reads by default: `APCMD`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
