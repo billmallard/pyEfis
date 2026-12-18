@@ -174,8 +174,9 @@ def test_key_classes(doc, key, cls):
     assert core_rules.key_class(key, doc) == cls
 
 
-# The autopilot targets. No shipped default screen edits IASSEL or VSSEL (the PFD VSI and
-# its VSSEL box, APTGT2, ship behind the VSI_BALL preference, off), and the IAS box on the
+# The autopilot targets. No shipped default screen edits IASSEL or VSSEL (the VSSEL boxes,
+# APTGT2: the PFD VSI ships behind the VSI_BALL preference, off, and the boot drive
+# does not reach the trend tape's), and the IAS box on the
 # airspeed tape is editable only while the autopilot reports IAS mode, which the boot
 # drive never does. So the drive above cannot reach their writers: drive them here,
 # through the same recorder, on the real edit paths.
@@ -211,8 +212,8 @@ def target_writes(fix, monkeypatch):
 
 def test_the_autopilot_target_writers_are_core_write_paths(doc, target_writes, qtbot):
     """IASSEL from the IAS box on the airspeed tape and from the control head, VSSEL
-    from the control head and from the VSSEL box on the PFD VSI (which edits through the
-    control head's rules, so the same path): each one a listed core write path, so a
+    from the control head and from the VSSEL boxes on the PFD VSI and the trend tape
+    (which edit through the control head's rules, so the same path): each one a listed core write path, so a
     writer dropped from pilot_set fails here."""
     from pyefis.instruments import airspeed, vsi
     from pyefis.instruments import autopilot as ap
@@ -227,6 +228,11 @@ def test_the_autopilot_target_writers_are_core_write_paths(doc, target_writes, q
     assert pfd_vsi.enc_select()
     assert pfd_vsi.enc_changed(1)
     assert not pfd_vsi.enc_clicked()           # push: sync to VS
+
+    trend = vsi.Alt_Trend_Tape()
+    qtbot.addWidget(trend)
+    assert trend.enc_select()
+    assert trend.enc_changed(1)
 
     panel = ap.AutopilotPanel()
     qtbot.addWidget(panel)
@@ -243,7 +249,7 @@ def test_the_autopilot_target_writers_are_core_write_paths(doc, target_writes, q
     assert writers["IASSEL"] == {"src/pyefis/instruments/airspeed/iassel.py",
                                  "src/pyefis/instruments/autopilot/__init__.py"}, writers
     assert writers["VSSEL"] == {"src/pyefis/instruments/autopilot/__init__.py"}, writers
-    # The VSI box's step and sync, then the control head's step: three writes, each
-    # recorded at the value set and at output_value().
-    assert sum(w["key"] == "VSSEL" for w in target_writes) == 6, target_writes
+    # The PFD VSI box's step and sync, the trend tape box's step, then the control
+    # head's step: four writes, each recorded at the value set and at output_value().
+    assert sum(w["key"] == "VSSEL" for w in target_writes) == 8, target_writes
     assert core_rules.write_violations(doc, target_writes) == {}
