@@ -63,11 +63,36 @@ jobs:
     # INS10: the configurator's instrument-description interpreter (validator,
     # evaluator) and its copies of the two instrument schemas, run against this
     # checkout's conformance corpus below. package-lock.json is for js-yaml.
+    # A format change and its configurator twin each read the other's dev, and both
+    # checks are required, so neither could land first (AER-8409). While dev's copies
+    # of the two instrument schemas differ from this tree's, a commit pinned in
+    # .github/configurator_twin_ref is read instead: the twin PR's head. Once the twin
+    # lands, dev's copies match and dev is read again, so the pin expires by itself.
+    - name: Pick the configurator twin's ref
+      id: twin
+      run: |
+        ref=dev
+        pin=$(sed -n 's/^\([0-9a-f]\{40\}\)\b.*/\1/p' .github/configurator_twin_ref 2>/dev/null | head -n 1)
+        if [ -n "$pin" ]; then
+          raw=https://raw.githubusercontent.com/billmallard/makerplane-data/dev/configurator/public
+          same=yes
+          for f in instrument_description.schema.json instrument_display_list.schema.json; do
+            curl -fsSL "$raw/$f" -o "$RUNNER_TEMP/dev_$f" || { same=no; continue; }
+            cmp -s "$RUNNER_TEMP/dev_$f" "src/pyefis/editor/$f" || same=no
+          done
+          if [ "$same" = yes ]; then
+            echo "::warning file=.github/configurator_twin_ref::makerplane-data dev already carries this tree's schemas; the pin $pin is unused, remove it"
+          else
+            ref=$pin
+            echo "::notice file=.github/configurator_twin_ref::reading the configurator twin at the pinned $pin, not dev"
+          fi
+        fi
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"
     - name: Check out the configurator's twins
       uses: actions/checkout@v6
       with:
         repository: billmallard/makerplane-data
-        ref: dev
+        ref: ${{ steps.twin.outputs.ref }}
         path: _mpd
         sparse-checkout: |
           configurator/package.json

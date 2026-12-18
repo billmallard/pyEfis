@@ -312,6 +312,17 @@ INS10's evaluator runs against this corpus on pyEfis `dev`, and pyEfis CI runs t
 configurator's evaluator against it, as `test_refusal.py` does today (AER-6212). A new rule
 lands in the corpus first, so the side that lags goes red.
 
+**Landing a format change with its twin.** Both checks are required, so a change to either
+instrument schema would hold both PRs red: each reads the other's `dev` (AER-8409). So pyEfis
+lands first, against a pinned twin:
+1. Open the configurator twin PR in makerplane-data, built against the pyEfis PR's branch.
+2. In the pyEfis PR, write the twin PR's head commit into `.github/configurator_twin_ref`:
+   one line, the 40-character SHA, then the twin PR's reference. CI reads the twin at that commit
+   only while makerplane-data `dev`'s copies of the two schemas differ from the tree's. The
+   pyEfis PR goes green and merges.
+3. The twin PR now passes against pyEfis `dev` and merges. `dev`'s copies then match, so CI
+   reads `dev` again and warns that the pin is unused. Remove the file in the next PR.
+
 ## 10. Versioning and open items
 
 `format` carries the major version. An interpreter refuses any other (B9). An additive change
