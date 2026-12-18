@@ -81,5 +81,39 @@ alerts, from `analyze.py`:
 | 3 | AUTO | AUTO | warning | #ff0000 | 20.1 | 18 | 0.00 | 0.01 |
 | 4 | AUTO | AUTO | warning | #ff0000 | 10.3 | 9 | -0.00 | 0.01 |
 
-The live X-Plane run is session `c22b167675ef`, queued for the 2026-12-17/18
-night window. Its output lands in `xplane/` here.
+## `xplane/`: the live X-Plane run
+
+Sim-bench session `c22b167675ef`, flown 2026-12-18 05:21:57 to 05:38:22 UTC,
+with `sim_follow.py` on the Beelink starting `session.sh` at take-off. Private
+gateway fix-gateway `b8ad5ba4` (dev, with APDISC1) on X-Plane at
+10.110.10.167; pyEfis `ce3dae78` (this branch, before the AFC9 merge from
+dev; the disconnect-by-cause code is unchanged by that merge). All 17 driver
+steps passed (`drive.log`, `steps.jsonl`). Alerts, from `analyze.py`
+(`alerts.md`):
+
+| # | APDISCSRC | cause read | cell | colour | held (s) | whole tones | last tone audio after the drop (s) | flush after the drop |
+|---|---|---|---|---|---|---|---|---|
+| 1 | PILOT | PILOT | caution | #ffaa00 | 5.1 | 5 | 0.00 | 0.01 |
+| 2 | PILOT | PILOT | caution | #ffaa00 | 5.1 | 5 | -0.00 | 0.01 |
+| 3 | AUTO | AUTO | warning | #ff0000 | 20.2 | 18 | -0.00 | 0.01 |
+| 4 | AUTO | AUTO | warning | #ff0000 | 10.1 | 9 | -0.00 | 0.01 |
+
+1. `APCMD DISC` from the head while engaged: amber, cleared by the source.
+2. The stick-switch stand-in (`BTN30`) while engaged: amber, cleared by the
+   source.
+3. X-Plane's autopilot failed (`rel_otto` 6): red, still latched 20 s later
+   with nothing pressed, cleared by one `BTN30` press.
+4. Failed again: red, held 10 s, cleared by a tap on the pyEfis strip.
+
+- `frames/`: every strip frame `watch.py` saved (640x48, named
+  `HHMMSS_<cell role>.png`, UTC). A frame where the strip draws nothing is
+  light grey, the offscreen window background.
+- `sequence_2x.png`: seven of them, 2x nearest-neighbour, captioned.
+- `gateway.log`, `watch.log`, `session.log`: the bus every 10 s, what pyEfis
+  drew, and the follower's start and stop. `watch.log`'s `tone:` field is the
+  player's state at the moment of the log line and lags the bus by up to one
+  100 ms poll; `tone.csv` (not committed, 150 kB) and `analyze.py` are the
+  tone record.
+
+`tone.wav` (13 MB) and the per-poll CSVs stay on the Beelink in
+`~/bench-scratch/aer8332/out/`.
