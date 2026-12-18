@@ -656,3 +656,46 @@ def test_display_list_d_bound_holds_for_the_worst_valid_d():
     dl = {"format": "makerplane.display_list/1", "width": 1, "height": 1,
           "ops": [{"curve": {"d": d, "fill": "#808080"}}]}
     assert idesc.validate_display_list(dl) == []
+
+
+# --------------------------------------------------------------------------
+# The art evaluated once (INS14, docs/instrument_art_spec.md section 8)
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("case", CASES, ids=[Path(c["file"]).stem
+                                              for c in CASES])
+def test_reusing_the_art_ops_gives_the_same_list(case):
+    """The widget evaluates the art once per span and hands it back: the
+    list is the case's own, op for op."""
+    data = json.loads((CORPUS / case["file"]).read_text(encoding="utf-8"))
+    doc, _ = idesc.parse((CORPUS / data["description"]).read_bytes())
+    art = ev.evaluate_art(doc, data["options"], data["span"],
+                          font_family=data["font_family"])
+    got = ev.evaluate(doc, data["options"], data["state"], data["span"],
+                      font_family=data["font_family"], theme=data["theme"],
+                      art=art)
+    assert got == ev.evaluate(doc, data["options"], data["state"],
+                              data["span"], font_family=data["font_family"],
+                              theme=data["theme"])
+
+
+def test_the_art_reads_no_state_and_no_theme():
+    """What the cache keys on is all the art reads: the state and the theme
+    are not arguments, and a theme that recolours every token leaves the art
+    ops of a full evaluation unchanged."""
+    doc = _doc("art_face.yaml")
+    art = ev.evaluate_art(doc, {}, (300, 300))
+    themed = ev.evaluate(doc, {}, {"value": _st(5, fail=True)}, (300, 300),
+                         theme={"ink.primary": "#123456",
+                                "surface.base": "#654321"})
+    assert art == _art_ops(themed)
+    assert ev.evaluate_art(doc, {"show_art": False}, (300, 300)) == []
+    assert ev.evaluate_art(_doc("minimal.yaml"), {}, (300, 300)) == []
+
+
+def test_reused_art_still_counts_toward_the_op_bound():
+    doc = _doc("art_face.yaml")
+    art = ev.evaluate_art(doc, {}, (300, 300))
+    with pytest.raises(ev.EvaluationLimit):
+        ev.evaluate(doc, {}, {"value": _st(62)}, (300, 300),
+                    art=art * (ev.MAX_OPS // len(art) + 1))

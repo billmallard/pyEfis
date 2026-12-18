@@ -472,6 +472,12 @@ class _Ops:
             raise EvaluationLimit(f"more than {MAX_OPS} display-list ops")
         self.ops.append({kind: body})
 
+    def extend(self, ops):
+        """Ops already evaluated, counted toward the bound like any other."""
+        if len(self.ops) + len(ops) > MAX_OPS:
+            raise EvaluationLimit(f"more than {MAX_OPS} display-list ops")
+        self.ops.extend(ops)
+
 
 def _stroke_fields(fr, body, stroke):
     out = {"stroke": stroke}
@@ -511,8 +517,24 @@ def _text_op(ops, fr, body, text, fill, font, where):
                      "weight": body.get("weight")}, where)
 
 
+def _base_frame(doc, span):
+    """The canvas fitted and centred in ``span`` (spec section 7, Span)."""
+    width, height = float(span[0]), float(span[1])
+    cw, ch = doc["canvas"]["width"], doc["canvas"]["height"]
+    s = min(width / cw, height / ch)
+    ox, oy = (width - cw * s) / 2, (height - ch * s) / 2
+    return _Frame((s, 0.0, ox, 0.0, s, oy), s, 0)
+
+
+def _instance_options(doc, options):
+    decl = {o["name"]: o for o in doc.get("options") or []}
+    opts = {n: o.get("default") for n, o in decl.items()}
+    opts.update({k: v for k, v in (options or {}).items() if k in decl})
+    return decl, opts
+
+
 def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
-             theme=None):
+             theme=None, art=None):
     """The display list for one description.
 
     ``doc`` must already be valid (``instrument_description.validate``).
@@ -520,16 +542,12 @@ def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
     ``{value, old, bad, fail, annunciate, aux}``; ``span`` is ``(width,
     height)`` in pixels; ``font_family`` is the instrument's (used where an
     element names no font); ``theme`` maps colour tokens to the active theme's
-    values."""
+    values. ``art``, when given, is ``evaluate_art`` for the same description,
+    options, span and font family, taken as the list's first ops instead of
+    evaluating the art again; the list is the same either way."""
     width, height = float(span[0]), float(span[1])
-    cw, ch = doc["canvas"]["width"], doc["canvas"]["height"]
-    s = min(width / cw, height / ch)
-    ox, oy = (width - cw * s) / 2, (height - ch * s) / 2
-    base = _Frame((s, 0.0, ox, 0.0, s, oy), s, 0)
-
-    decl = {o["name"]: o for o in doc.get("options") or []}
-    opts = {n: o.get("default") for n, o in decl.items()}
-    opts.update({k: v for k, v in (options or {}).items() if k in decl})
+    base = _base_frame(doc, span)
+    decl, opts = _instance_options(doc, options)
     colours = _Colours(doc, opts, theme)
     switches = _switches(decl, opts)
 
@@ -542,7 +560,10 @@ def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
                       for st in states.values())
 
     ops = _Ops()
-    _art(ops, doc, base, colours, switches, font_family)
+    if art is None:
+        _art(ops, doc, base, colours, switches, font_family)
+    else:
+        ops.extend(art)
     for where, kind, body, layer, groups in _walk(doc):
         if layer == "on_fail" and not any_lost:
             continue
@@ -623,6 +644,21 @@ def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
 # --------------------------------------------------------------------------
 # Art (docs/instrument_art_spec.md sections 3 and 4)
 # --------------------------------------------------------------------------
+
+def evaluate_art(doc, options, span, *, font_family=DEFAULT_FONT):
+    """The art ops alone, as ``evaluate`` emits them first.
+
+    They read only the description, the span, the ``art.visible_if`` option
+    and the font family: no state and no theme (section 3.1). So the painter
+    can draw them once per span and keep the image (section 8, INS14)."""
+    if not doc.get("art"):
+        return []
+    decl, opts = _instance_options(doc, options)
+    ops = _Ops()
+    _art(ops, doc, _base_frame(doc, span), _Colours(doc, opts, None),
+         _switches(decl, opts), font_family)
+    return ops.ops
+
 
 def _art(ops, doc, base, colours, switches, font_family):
     """The art ops, before every other op, each ``from: art[i]``. Art binds
