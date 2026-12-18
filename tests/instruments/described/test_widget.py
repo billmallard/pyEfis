@@ -2,13 +2,15 @@
 
 import json
 import logging
+import math
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-from PyQt6.QtGui import QColor, QImage, QPainter
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen
 
 from pyefis.instruments.described import evaluate as ev
 from pyefis.instruments.described import loader, paint
@@ -264,50 +266,236 @@ def test_painter_converts_angles_and_alpha(qtbot):
     assert p.calls[1] == ("text", "<b>x</b>", "#00ff00")
 
 
-# The cases whose lists hold a curve op or a gradient paint (INS13), which this
-# painter does not draw until INS14. That item empties this set.
-NOT_YET_PAINTED = {"cases/art_live.json", "cases/art_fail.json",
-                   "cases/art_wide_span.json", "cases/curve_live.json",
-                   "cases/curve_fail.json"}
-
-
 def test_painter_draws_every_case(qtbot):
-    painted = set()
+    """Every case's list, curves and gradients included (INS14)."""
     for case in MANIFEST["cases"]:
         dl = json.loads((CORPUS / case["file"]).read_text())["expect"]
-        if paint.unsupported(dl):
-            continue
-        painted.add(case["file"])
+        assert paint.unsupported(dl) is None, case["file"]
         img = QImage(int(dl["width"]), int(dl["height"]),
                      QImage.Format.Format_ARGB32)
         p = QPainter(img)
         paint.paint(p, dl)
         p.end()
-    assert {c["file"] for c in MANIFEST["cases"]} - painted == NOT_YET_PAINTED
 
 
 def test_a_list_the_painter_cannot_draw_shows_the_placeholder(
         fix, qtbot, tmp_path, caplog, monkeypatch):
-    """Never a partial drawing: until the painter draws curves and gradients
-    (INS14), a description that needs them paints the placeholder and says
-    why, and paint() is never called."""
-    w = _build(tmp_path, qtbot, {"dbkey": "NUMOK"}, "valid/art_face.yaml")
-    assert isinstance(w, DescribedInstrument)
-    assert paint.unsupported(w.display_list()) == "a gradient fill (art[0])"
+    """Never a partial drawing: an op kind this painter has no case for (a
+    newer format's) paints the placeholder and says why."""
+    w = _build(tmp_path, qtbot, {"dbkey": "NUMOK"})
+    real = ev.evaluate
+
+    def newer(*a, **k):
+        dl = real(*a, **k)
+        dl["ops"].append({"blob": {"from": "draw[9]"}})
+        return dl
+    monkeypatch.setattr(ev, "evaluate", newer)
     import pyefis.instruments.described.widget as wmod
     drawn, painted = [], []
     monkeypatch.setattr(wmod, "paint_invalid", lambda p, *a: drawn.append(a))
-    monkeypatch.setattr(paint, "paint", lambda *a: painted.append(a))
+    monkeypatch.setattr(paint, "paint_ops", lambda *a: painted.append(a))
     with caplog.at_level(logging.ERROR):
         w.grab()
     assert drawn and not painted
-    assert "cannot draw a gradient fill (art[0]) yet" in caplog.text
+    assert "cannot draw the 'blob' op (draw[9]) yet" in caplog.text
 
 
 def test_unsupported_names_the_first_op_it_cannot_draw():
     assert paint.unsupported({"ops": [
         {"line": {"x1": 0, "y1": 0, "x2": 1, "y2": 1, "stroke": "#ffffff"}},
-        {"curve": {"d": "M 0 0 L 1 1", "stroke": "#ffffff",
-                   "from": "draw[1]"}}]}) == "the 'curve' op (draw[1])"
+        {"blob": {"from": "draw[1]"}}]}) == "the 'blob' op (draw[1])"
     assert paint.unsupported({"ops": [
-        {"circle": {"cx": 1, "cy": 1, "r": 1, "fill": "#ffffff"}}]}) is None
+        {"curve": {"d": "M 0 0 L 1 1", "stroke": "#ffffff"}},
+        {"circle": {"cx": 1, "cy": 1, "r": 1, "fill": {
+            "linear": [0, 0, 1, 0],
+            "stops": [[0, "#000000"], [1, "#ffffff"]]}}}]}) is None
+
+
+# --------------------------------------------------------------------------
+# The painter: curve, gradients, weight (INS14, art spec sections 3 and 4)
+# --------------------------------------------------------------------------
+
+def _draw(ops, w=100, h=100):
+    img = QImage(w, h, QImage.Format.Format_ARGB32)
+    img.fill(QColor("#000000"))
+    p = QPainter(img)
+    paint.paint(p, {"ops": ops})
+    p.end()
+    return img
+
+
+def _rgb(img, x, y):
+    c = img.pixelColor(x, y)
+    return (c.red(), c.green(), c.blue())
+
+
+def test_curve_draws_every_command():
+    """M, L, C, Q and Z: a filled shape whose cubic and quadratic sides
+    bulge out past the straight chords between their end points."""
+    img = _draw([{"curve": {
+        "d": "M 10 50 C 10 0 90 0 90 50 Q 50 100 10 50 Z",
+        "fill": "#ffffff"}}])
+    assert _rgb(img, 50, 50) == (255, 255, 255)
+    assert _rgb(img, 50, 20) == (255, 255, 255)    # inside the cubic's bulge
+    assert _rgb(img, 50, 70) == (255, 255, 255)    # inside the quad's bulge
+    assert _rgb(img, 50, 5) == (0, 0, 0)
+    assert _rgb(img, 50, 85) == (0, 0, 0)
+
+
+def test_curve_path_parses_the_grammar_and_closes():
+    path = paint.curve_path("M 0 0 L 10 0 L 10 10 Z M 20 20 L 30 20 L 30 30")
+    assert path.elementCount() == 7          # Z adds the closing line
+    assert path.elementAt(3).x == 0 and path.elementAt(3).y == 0
+
+
+def test_curve_fill_rule():
+    """Two nested squares drawn the same way round: nonzero fills the hole,
+    evenodd leaves it."""
+    d = ("M 10 10 L 90 10 L 90 90 L 10 90 Z "
+         "M 30 30 L 70 30 L 70 70 L 30 70 Z")
+    nonzero = _draw([{"curve": {"d": d, "fill": "#ffffff",
+                                "fill_rule": "nonzero"}}])
+    evenodd = _draw([{"curve": {"d": d, "fill": "#ffffff",
+                                "fill_rule": "evenodd"}}])
+    assert _rgb(nonzero, 50, 50) == (255, 255, 255)
+    assert _rgb(evenodd, 50, 50) == (0, 0, 0)
+    assert _rgb(evenodd, 20, 50) == (255, 255, 255)
+
+
+class _PenRecorder(QPainter):
+    def __init__(self, dev):
+        super().__init__(dev)
+        self.pens, self.fonts = [], []
+
+    def drawPath(self, path):
+        self.pens.append(QPen(self.pen()))
+        super().drawPath(path)
+
+    def drawText(self, *args):
+        self.fonts.append(QFont(self.font()))
+        super().drawText(*args)
+
+
+@pytest.mark.parametrize("cap,join,qcap,qjoin", [
+    ("butt", "miter", Qt.PenCapStyle.FlatCap, Qt.PenJoinStyle.SvgMiterJoin),
+    ("round", "round", Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin),
+    ("square", "bevel", Qt.PenCapStyle.SquareCap,
+     Qt.PenJoinStyle.BevelJoin)])
+def test_curve_cap_and_join(cap, join, qcap, qjoin):
+    img = QImage(50, 50, QImage.Format.Format_ARGB32)
+    p = _PenRecorder(img)
+    paint.paint(p, {"ops": [{"curve": {
+        "d": "M 5 5 L 40 5 L 5 40", "stroke": "#ffffff", "width": 3,
+        "dash": [6, 3], "cap": cap, "join": join}}]})
+    p.end()
+    (pen,) = p.pens
+    assert pen.capStyle() == qcap and pen.joinStyle() == qjoin
+    assert pen.miterLimit() == 4 and pen.widthF() == 3
+    assert pen.dashPattern() == [2.0, 1.0]       # in units of the width
+
+
+@pytest.mark.parametrize("ratio,bevelled", [(3.5, False), (4.5, True)])
+def test_a_miter_past_svgs_limit_is_bevelled(ratio, bevelled):
+    """SVG's miter limit 4: a corner whose miter length is ``ratio`` stroke
+    widths (1 / sin of half its angle) keeps its point under 4 and is cut to
+    a bevel past it, as a browser draws it. Qt's own MiterJoin would clip
+    the point instead."""
+    half = math.asin(1 / ratio)
+    h = 80 * math.tan(half)
+    img = _draw([{"curve": {"d": f"M 10 {100 - h:.2f} L 90 100 L 10 "
+                                 f"{100 + h:.2f}",
+                            "stroke": "#ffffff", "width": 6}}], 200, 200)
+    tip = max(x for x in range(200) if img.pixelColor(x, 100).red() > 127)
+    # The miter's point is at 90 + 3 ratio; a bevel ends within a pixel of
+    # the corner.
+    if bevelled:
+        assert tip <= 91
+    else:
+        assert tip >= 90 + 3 * ratio - 3
+
+
+def test_a_zero_width_stroke_draws_nothing():
+    """SVG draws no outline at width 0; Qt's zero-width pen is a 1 px line."""
+    img = _draw([{"line": {"x1": 10, "y1": 50, "x2": 90, "y2": 50,
+                           "stroke": "#ffffff", "width": 0}},
+                 {"curve": {"d": "M 10 20 L 90 20", "stroke": "#ffffff",
+                            "width": 0}}])
+    assert _rgb(img, 50, 50) == (0, 0, 0)
+    assert _rgb(img, 50, 20) == (0, 0, 0)
+
+
+def test_linear_gradient_fill_pads_past_its_ends():
+    img = _draw([{"rect": {"x": 0, "y": 0, "w": 100, "h": 100, "fill": {
+        "linear": [25, 0, 75, 0],
+        "stops": [[0, "#000000"], [1, "#ffffff"]]}}}])
+    assert _rgb(img, 5, 50) == (0, 0, 0)            # pad before the start
+    assert _rgb(img, 95, 50) == (255, 255, 255)     # pad past the end
+    mid = _rgb(img, 50, 50)[0]
+    assert 120 <= mid <= 136
+    assert _rgb(img, 50, 5) == _rgb(img, 50, 95)    # constant across y
+
+
+def test_equal_offsets_make_a_hard_edge():
+    """[0.5, red-free grey] then [0.5, white]: SVG's hard edge. Qt keeps one
+    stop per offset, so without the nudge the first colour would vanish."""
+    img = _draw([{"rect": {"x": 0, "y": 0, "w": 100, "h": 100, "fill": {
+        "linear": [0, 0, 100, 0],
+        "stops": [[0, "#404040"], [0.5, "#404040"], [0.5, "#ffffff"],
+                  [1, "#ffffff"]]}}}])
+    assert _rgb(img, 45, 50) == (64, 64, 64)
+    assert _rgb(img, 55, 50) == (255, 255, 255)
+
+
+def test_stop_offsets_are_distinct_and_in_range():
+    assert paint.stop_offsets([0, 0.5, 0.5, 1]) == [0, 0.5, 0.5 + 1e-6, 1]
+    out = paint.stop_offsets([0, 1, 1])
+    assert out[-1] == 1 and out[1] == pytest.approx(1 - 1e-6) and out[0] == 0
+    assert paint.stop_offsets([0, 0]) == [0, 1e-6]
+
+
+def test_radial_gradient_under_a_matrix_is_elliptical():
+    """radial [0, 0, 1] under matrix [40, 0, 0, 20, 50, 50]: an ellipse
+    40 wide and 20 tall about (50, 50). Points 30 px out along x are inside
+    it; 30 px out along y are past its edge, where the pad holds the last
+    stop."""
+    img = _draw([{"rect": {"x": 0, "y": 0, "w": 100, "h": 100, "fill": {
+        "radial": [0, 0, 1], "matrix": [40, 0, 0, 20, 50, 50],
+        "stops": [[0, "#ffffff"], [1, "#000000"]]}}}])
+    assert _rgb(img, 50, 50)[0] >= 245
+    # Half the radius along each axis is the same level: 20 px out along x,
+    # 10 px out along y.
+    assert abs(_rgb(img, 70, 50)[0] - _rgb(img, 50, 60)[0]) <= 8
+    assert 100 <= _rgb(img, 70, 50)[0] <= 140
+    assert _rgb(img, 80, 50)[0] > 30                 # 0.75 along x: inside
+    assert _rgb(img, 50, 80) == (0, 0, 0)           # 1.5 along y: padded
+
+
+def test_gradient_stroke_and_alpha_stops():
+    img = _draw([{"curve": {"d": "M 0 50 L 100 50", "width": 10, "stroke": {
+        "linear": [0, 0, 100, 0],
+        "stops": [[0, "#ffffff"], [1, "#ffffff00"]]}}}])
+    assert _rgb(img, 2, 50)[0] >= 245
+    assert _rgb(img, 98, 50)[0] <= 10
+    assert _rgb(img, 50, 30) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("kind,body", [
+    ("circle", {"cx": 50, "cy": 50, "r": 45}),
+    ("polygon", {"points": [[5, 5], [95, 5], [95, 95], [5, 95]]})])
+def test_gradient_fill_on_each_paintable_kind(kind, body):
+    img = _draw([{kind: {**body, "fill": {
+        "linear": [0, 0, 100, 0],
+        "stops": [[0, "#000000"], [1, "#ffffff"]]}}}])
+    assert _rgb(img, 20, 50)[0] < _rgb(img, 50, 50)[0] < _rgb(img, 80, 50)[0]
+
+
+def test_text_weight():
+    img = QImage(100, 50, QImage.Format.Format_ARGB32)
+    p = _PenRecorder(img)
+    base = {"x": 5, "y": 30, "text": "OIL", "font": "DejaVu Sans",
+            "size": 20, "fill": "#ffffff", "anchor": "start"}
+    paint.paint(p, {"ops": [{"text": {**base, "weight": "bold"}},
+                            {"text": {**base, "weight": "normal"}},
+                            {"text": base}]})
+    p.end()
+    assert [f.bold() for f in p.fonts] == [True, False, False]
