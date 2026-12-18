@@ -92,6 +92,8 @@ mode name with no number.
 | **TGT-IAS-003** | The bug and the box's active look removed when the autopilot state goes old, bad or failed; the box stays (APTGT1). | brief §5.7 | shipped |
 | **TGT-IAS-004** | The box is touch and knob editable like the `ALTSEL` box (1 kt / 10 kt, push syncs) in any autopilot mode or none, and the `focus: IASSEL` action (the Tessera IAS SEL key) gives it the knob; a mode change does not end the edit (APTGT1). | Bill, AER-5808 and APTGT1; AFC1 (PFD boxes may write targets) | shipped |
 | **TGT-VS-001** | `VSSEL` bug on a VS tape and on the PFD VSI while VS is the active mode; removed on stale state. | brief §5.5 item 5 | shipped |
+| **TGT-VS-002** | A `VSSEL` target box at the top of the PFD VSI (`vsi_pfd`) and of the trend tape (`altimeter_trend_tape`, above its header), always shown as the `ALTSEL` box is: signed value in the bug colour, dashes when the key is missing or failed, border green while VS is the active mode and white otherwise. On `vsi_pfd` the scale keeps zero at mid-height and clears the box; on the trend tape the header and scale move down. `vs_box` turns it off. | Bill, APTGT2 (pyEfis #915; 2026-12-18: "build it on both") | shipped |
+| **TGT-VS-003** | The box is touch and knob editable with the control head's VS box rules (100 / 500 fpm, push syncs to VS rounded to 100 fpm), and `focus: VSSEL` gives it the knob; `touch_edit` off leaves it display only. | Bill, APTGT2; AFC1 (PFD boxes may write targets) | shipped |
 | **AL-CAP-001** | The `ALTSEL` box changes look while `APALTCAP` is set; the deviation alert outranks it. | AC 25.1329-1C §44.d(1) p.42; brief §5.5 item 3 | shipped |
 
 Altitude **deviation** alerting (EFIS-ALTSEL-005/-006/-009/-010) was already shipped by
@@ -119,6 +121,7 @@ test docstring names its IDs. Writes are asserted on the bytes queued to fix-gat
 | TGT-IAS-001..003 | `test_ias_target_*`, `test_ias_box_pixels_appear_and_go`; with no autopilot keys, `tests/instruments/airspeed/test_iassel_box.py` |
 | TGT-IAS-004 | `test_ias_box_touch_focuses_and_knob_edits`, `test_ias_box_editable_outside_ias`, `test_ias_focus_kept_when_ias_leaves`, `test_ias_press_outside_the_box_releases`, `test_touch_and_knob_write_iassel`, `test_tessera_ias_sel_key_gives_the_box_the_knob`, `test_iassel_edit_rules`, `test_iassel_no_airspeed_writes_nothing`, `test_ias_touch_edit_option` |
 | TGT-VS-001 | `test_vs_tape_bug_*`, `test_vs_bug_defaults_follow_the_key`, `test_vsi_pfd_bug_only_while_vs_active` |
+| TGT-VS-002, TGT-VS-003 | `tests/instruments/vsi/test_vssel_box.py` |
 | AL-CAP-001 | `test_altsel_box_changes_look_while_capturing`, `test_deviation_alert_outranks_the_capture_look` |
 
 Mutation check (AER-5808): each of these guards was broken in the source and the suite
