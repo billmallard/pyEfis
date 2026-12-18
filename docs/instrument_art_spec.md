@@ -407,18 +407,17 @@ stays, the pointer goes and `XXX` shows.
 
 ## 12. Build items
 
-Drafted `needs-Bill`, each with its own Architecture line. Ids are reserved here; the issue
-links are added when INTAKE publishes them, after Architecture's review of this format change
-(ORG-018).
+Published `needs-Bill` by INTAKE after Architecture's review of this format change (ORG-018),
+each with its own Architecture line.
 
-| Id | Repo | What | Est. |
+| Id | Issue | What | Est. |
 |---|---|---|---|
-| INS13 | pyEfis | Format: schema, validator, evaluator and evaluation-corpus additions (`art`, `curve`, gradients, `weight`, the B5 art limits, the `d` bound, display-list schema), with cases at each cap | M |
-| INS14 | pyEfis | Painter: `curve` op, gradient paint, text weight, the art cache; Pi timing at the caps; bench captures of real art in each quality state for the project owner's look | M |
-| INS15 | makerplane-data | Converter `svg_art.js` and its corpus, the Panel Editor upload flow (preview live and failed side by side, the conversion report, refusal messages naming rule and element), and the minimum-release message | M |
-| INS16 | makerplane-data | Configurator evaluator and SVG painter twin for `art`, `curve`, gradients and `weight` | S |
-| INS17 | pyEfis | A piecewise-linear scale, so the mapping can follow a printed non-linear face (section 6): schema, validator, evaluator and corpus | M |
-| INS18 | makerplane-data | The configurator evaluator twin of INS17 | S |
+| INS13 | [pyEfis#916](https://github.com/billmallard/pyEfis/issues/916) | Format: schema, validator, evaluator and evaluation-corpus additions (`art`, `curve`, gradients, `weight`, the B5 art limits, the `d` bound, display-list schema), with cases at each cap | M |
+| INS14 | [pyEfis#918](https://github.com/billmallard/pyEfis/issues/918) | Painter: `curve` op, gradient paint, text weight, the art cache; Pi timing at the caps; bench captures of real art in each quality state for the project owner's look | M |
+| INS15 | [makerplane-data#420](https://github.com/billmallard/makerplane-data/issues/420) | Converter `svg_art.js` and its corpus, the Panel Editor upload flow (preview live and failed side by side, the conversion report, refusal messages naming rule and element), and the minimum-release message | M |
+| INS16 | [makerplane-data#419](https://github.com/billmallard/makerplane-data/issues/419) | Configurator evaluator and SVG painter twin for `art`, `curve`, gradients and `weight` | S |
+| INS17 | [pyEfis#917](https://github.com/billmallard/pyEfis/issues/917) | A piecewise-linear scale, so the mapping can follow a printed non-linear face (section 6): schema, validator, evaluator and corpus | M |
+| INS18 | [makerplane-data#421](https://github.com/billmallard/makerplane-data/issues/421) | The configurator evaluator twin of INS17 | S |
 
 Order: INS13 first (corpus first), then INS14 and INS16, then INS15. INS15's upload reaches
 the configurator's `main` only after INS13 and INS14 are on pyEfis `master` (section 10).

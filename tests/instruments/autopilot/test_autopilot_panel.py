@@ -22,7 +22,6 @@ CONTRACT = {
     "VSSEL": ("int", -30000, 30000, 0, 0),
     "IASSEL": ("float", 0.0, 999.9, 0.0, 0),
     "APCMD": ("str", None, None, "", 0),
-    "APCMDSEQ": ("int", 0, 2147483647, 0, 0),
     "APENG": ("bool", None, None, False, 2000),
     "FDENG": ("bool", None, None, False, 2000),
     "YDENG": ("bool", None, None, False, 2000),
@@ -105,7 +104,7 @@ def panel(db, qtbot):
     return _panel(qtbot)
 
 
-def _sent(fix, keys=("APCMD", "APCMDSEQ")):
+def _sent(fix, keys=("APCMD",)):
     out = []
     for call in fix.db.clientthread.sendqueue.put.call_args_list:
         line = call.args[0].decode().strip()
@@ -260,7 +259,7 @@ def test_one_undefined_state_key_is_no_data(fix, qtbot, key):
 
 
 def test_no_autopilot_data_when_the_gateway_lacks_the_keys(fix, qtbot):
-    _define(fix, keys={"APCMD", "APCMDSEQ"})
+    _define(fix, keys={"APCMD"})
     w = _panel(qtbot)
     assert w.display_state("AP") == ap.NO_DATA
     assert w.message()[0] == ap.NO_DATA_TEXT
@@ -273,36 +272,37 @@ def test_lvl_keeps_its_own_colour(panel):
 
 # --- the request wire -------------------------------------------------------
 
-def test_press_writes_apcmd_then_bumps_apcmdseq(panel, db):
-    db.db.set_value("APCMDSEQ", 41)
+def test_press_writes_one_line_its_seq_from_the_bus(panel, db):
+    """AFC9: one APCMD write per press, "<seq> VERB", the seq one past the
+    line on the bus, so a request and its seq never cross another head's."""
+    db.db.set_value("APCMD", "41 NAV")      # another head's last request
     db.db.clientthread.sendqueue.put.reset_mock()
     panel.press("HDG")
     panel.press("HDG")      # a second press is a second command
-    assert _sent(db) == [("APCMD", "HDG"), ("APCMDSEQ", "42"),
-                         ("APCMD", "HDG"), ("APCMDSEQ", "43")]
+    assert _sent(db) == [("APCMD", "42 HDG"), ("APCMD", "43 HDG")]
 
 
 def test_press_on_a_greyed_key_still_asks(panel, db):
     _report(db, APCAPS="")
     panel.press("VNAV")
-    assert _sent(db) == [("APCMD", "VNAV"), ("APCMDSEQ", "1")]
+    assert _sent(db) == [("APCMD", "1 VNAV")]
 
 
-def test_counter_wraps_at_its_max(panel, db):
-    db.db.set_value("APCMDSEQ", 2147483647)
+def test_seq_wraps_to_one_past_its_max(panel, db):
+    db.db.set_value("APCMD", "2147483647 HDG")
     db.db.clientthread.sendqueue.put.reset_mock()
     panel.press("AP")
-    assert _sent(db)[-1] == ("APCMDSEQ", "0")
+    assert _sent(db)[-1] == ("APCMD", "1 AP")
 
 
 def test_touch_on_a_key_writes_the_request(panel, db, qtbot):
     btn = panel.button_widgets["AP"]
     qtbot.mouseClick(btn, Qt.MouseButton.LeftButton, pos=btn.rect().center())
-    assert _sent(db) == [("APCMD", "AP"), ("APCMDSEQ", "1")]
+    assert _sent(db) == [("APCMD", "1 AP")]
 
 
 def test_no_request_keys_drops_the_press_without_raising(fix, qtbot):
-    _define(fix, keys=set(CONTRACT) - {"APCMD", "APCMDSEQ"})
+    _define(fix, keys=set(CONTRACT) - {"APCMD"})
     w = _panel(qtbot)
     assert w.press("AP") is False
 
@@ -356,7 +356,7 @@ def test_lvl_writes_with_any_box_focused_and_no_confirmation(db, qtbot, box):
     db.db.clientthread.sendqueue.put.reset_mock()
     _touch(qtbot, w.button_widgets["LVL"])
     # One press, one request, straight to the bus.
-    assert _sent(db) == [("APCMD", "LVL"), ("APCMDSEQ", "1")]
+    assert _sent(db) == [("APCMD", "1 LVL")]
     # The press also released the edit, as any touch elsewhere does.
     assert ctl.focused_instrument() is None
 
@@ -376,7 +376,7 @@ def test_lvl_writes_with_another_instruments_focus_held(db, qtbot):
     _host, w = _hosted(qtbot)
     edit_focus.claim(other)
     _touch(qtbot, w.button_widgets["LVL"])
-    assert _sent(db) == [("APCMD", "LVL"), ("APCMDSEQ", "1")]
+    assert _sent(db) == [("APCMD", "1 LVL")]
     assert other.released == 1
 
 
@@ -386,7 +386,7 @@ def test_lvl_press_ignores_focus_entirely(db, qtbot, monkeypatch):
     monkeypatch.setattr(edit_focus, "owner",
                         lambda: pytest.fail("press consulted focus"))
     assert w.press("LVL") is True
-    assert _sent(db) == [("APCMD", "LVL"), ("APCMDSEQ", "1")]
+    assert _sent(db) == [("APCMD", "1 LVL")]
 
 
 # --- the value boxes (section 5.3) ------------------------------------------
