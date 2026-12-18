@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen
+from PyQt6.QtWidgets import QWidget
 
 from pyefis.instruments.described import evaluate as ev
 from pyefis.instruments.described import loader, paint
@@ -499,3 +500,111 @@ def test_text_weight():
                             {"text": base}]})
     p.end()
     assert [f.bold() for f in p.fonts] == [True, False, False]
+
+
+# --------------------------------------------------------------------------
+# The art cache (INS14, art spec section 8, INSA-PAINT-001)
+# --------------------------------------------------------------------------
+
+def _art_widget(tmp_path, qtbot, fix):
+    w = _build(tmp_path, qtbot, {"dbkey": "NUMOK"}, "valid/art_face.yaml")
+    assert isinstance(w, DescribedInstrument)
+    w.resize(300, 300)
+    return w
+
+
+def _frame(w):
+    img = QImage(w.width(), w.height(), QImage.Format.Format_ARGB32)
+    img.fill(QColor("#000000"))
+    w.render(img, flags=QWidget.RenderFlag(0))
+    return img
+
+
+def test_art_is_drawn_once_and_a_value_change_does_not_redraw_it(
+        fix, qtbot, tmp_path):
+    """INSA-PAINT-001: the value, every flag and the theme leave the art
+    image alone; the live parts still follow the value."""
+    w = _art_widget(tmp_path, qtbot, fix)
+    first = _frame(w)
+    assert w.art_renders == 1
+    image = w._art.image
+    fix.db.set_value("NUMOK", 88.0)
+    moved = _frame(w)
+    assert "088" in _texts(w) and moved != first
+    item = fix.db.get_item("NUMOK")
+    for flag in ("old", "bad", "fail", "annunciate"):
+        setattr(item, flag, True)
+        _frame(w)
+        setattr(item, flag, False)
+    w.theme = {"ink.primary": "#123456", "surface.base": "#654321"}
+    _frame(w)
+    assert w.art_renders == 1 and w._art.image is image
+
+
+@pytest.mark.parametrize("change", ["span", "visible_if", "font_family",
+                                    "description"])
+def test_what_the_art_reads_redraws_it(change, fix, qtbot, tmp_path):
+    w = _art_widget(tmp_path, qtbot, fix)
+    _frame(w)
+    if change == "span":
+        w.resize(240, 300)
+    elif change == "visible_if":
+        w.show_art = False
+    elif change == "font_family":
+        w.font_family = "DejaVu Sans Mono"
+    else:
+        w.doc = dict(w.doc)
+    _frame(w)
+    hidden = change == "visible_if"
+    assert w.art_renders == (1 if hidden else 2)
+    assert (w._art.ops == []) == hidden
+
+
+def test_the_cached_frame_matches_painting_the_whole_list(
+        fix, qtbot, tmp_path):
+    """Drawing the art from its image changes when it is drawn, not what is
+    drawn: the frame matches the whole list painted straight through, in
+    every quality state (INSA-B7-001's painter half)."""
+    w = _art_widget(tmp_path, qtbot, fix)
+    item = fix.db.get_item("NUMOK")
+    for flag in (None, "old", "bad", "fail"):
+        if flag:
+            setattr(item, flag, True)
+        cached = _frame(w)
+        direct = QImage(300, 300, QImage.Format.Format_ARGB32)
+        direct.fill(QColor("#000000"))
+        p = QPainter(direct)
+        paint.paint(p, w.display_list())
+        p.end()
+        worst = max(abs(a - b) for a, b in zip(
+            _bytes(cached), _bytes(direct)))
+        assert worst <= 2, (flag, worst)
+        if flag:
+            setattr(item, flag, False)
+    assert w.art_renders == 1
+
+
+def _bytes(img):
+    img = img.convertToFormat(QImage.Format.Format_ARGB32)
+    return bytes(img.constBits().asarray(img.sizeInBytes()))
+
+
+def test_an_art_evaluation_past_its_bounds_shows_the_placeholder(
+        fix, qtbot, tmp_path, monkeypatch, caplog):
+    """A curve point past 99999.99 px (B5 at run time): the placeholder, and
+    the failed evaluation is kept rather than retried every frame."""
+    w = _art_widget(tmp_path, qtbot, fix)
+    calls = []
+
+    def boom(*a, **k):
+        calls.append(a)
+        raise ev.EvaluationLimit("a curve point past 99999.99 px")
+    monkeypatch.setattr(ev, "evaluate_art", boom)
+    import pyefis.instruments.described.widget as wmod
+    drawn = []
+    monkeypatch.setattr(wmod, "paint_invalid", lambda p, *a: drawn.append(a))
+    with caplog.at_level(logging.ERROR):
+        _frame(w)
+        _frame(w)
+    assert len(drawn) == 2 and drawn[0][-1] == "B5"
+    assert len(calls) == 1 and w.art_renders == 0

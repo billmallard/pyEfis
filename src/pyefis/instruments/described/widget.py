@@ -18,7 +18,8 @@
 
 ``DescribedInstrument`` reads its inputs from the FIX database and, on every
 paint, evaluates the description into a display list and paints it. It reads
-keys and never writes one (B2).
+keys and never writes one (B2). The art ops are drawn once into an image and
+the image is drawn each paint (docs/instrument_art_spec.md section 8, INS14).
 
 ``InvalidInstrument`` is what a description that failed validation builds:
 ``INVALID INSTRUMENT`` in its span, never a partial drawing (spec section 4).
@@ -26,8 +27,8 @@ keys and never writes one (B2).
 
 import logging
 
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
+from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
 from pyefis.instruments.described import evaluate as ev
@@ -37,6 +38,22 @@ from pyefis.instruments.described import paint
 log = logging.getLogger(__name__)
 
 INVALID_TEXT = "INVALID INSTRUMENT"
+
+
+class _ArtCache:
+    """The art ops of one key, and the image they were drawn into.
+
+    The key is what the art reads (section 8): the span in device pixels,
+    the ``art.visible_if`` option and the font family. The description is
+    compared by identity. A value, a flag, any other option and the theme are
+    not in it, so none of them redraws the art (INSA-PAINT-001)."""
+
+    def __init__(self, doc, key, ops):
+        self.doc = doc
+        self.key = key
+        self.ops = ops          # a list, or the exception evaluating it raised
+        self.image = None
+        self.renders = 0        # images drawn under this key (tests read it)
 
 
 class DescribedInstrument(QWidget):
@@ -62,6 +79,8 @@ class DescribedInstrument(QWidget):
         self.state = {}
         self._items = {}
         self._failed_paint = None
+        self._art = None
+        self.art_renders = 0    # art images drawn by this widget, all keys
         for problem in ev.instance_option_problems(doc, self.options):
             log.warning("%s: %s", doc["type"], problem)
         self._bind()
@@ -141,10 +160,58 @@ class DescribedInstrument(QWidget):
 
     # -- drawing -----------------------------------------------------------
 
+    def _art_key(self):
+        art = self.doc.get("art") or {}
+        switch = art.get("visible_if")
+        return (self.width(), self.height(), self.devicePixelRatioF(),
+                self.options.get(switch) if switch else None,
+                self.font_family)
+
+    def art_ops(self):
+        """The art ops for the current key, evaluated once per key."""
+        key = self._art_key()
+        cache = self._art
+        if cache is None or cache.doc is not self.doc or cache.key != key:
+            try:
+                ops = ev.evaluate_art(self.doc, self.options,
+                                      (self.width(), self.height()),
+                                      font_family=self.font_family)
+            except Exception as exc:  # shown as the placeholder each paint
+                ops = exc
+            cache = self._art = _ArtCache(self.doc, key, ops)
+        if isinstance(cache.ops, Exception):
+            raise cache.ops
+        return cache.ops
+
+    def _art_image(self):
+        """The art ops drawn into a transparent image at the span's device
+        pixels, or None when there is no art. Drawn on the first paint after
+        the key changes, by the same painter (B8: the same drawText)."""
+        cache = self._art
+        if not cache.ops:
+            return None
+        if cache.image is None:
+            dpr = self.devicePixelRatioF()
+            img = QImage(max(1, round(self.width() * dpr)),
+                         max(1, round(self.height() * dpr)),
+                         QImage.Format.Format_ARGB32_Premultiplied)
+            img.setDevicePixelRatio(dpr)
+            img.fill(Qt.GlobalColor.transparent)
+            p = QPainter(img)
+            try:
+                paint.paint_ops(p, cache.ops)
+            finally:
+                p.end()
+            cache.image = img
+            cache.renders += 1
+            self.art_renders += 1
+        return cache.image
+
     def display_list(self):
         return ev.evaluate(self.doc, self.options, self.state,
                            (self.width(), self.height()),
-                           font_family=self.font_family, theme=self.theme)
+                           font_family=self.font_family, theme=self.theme,
+                           art=self.art_ops())
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -153,6 +220,7 @@ class DescribedInstrument(QWidget):
             missing = paint.unsupported(dl)
             if missing:
                 raise ValueError(f"this pyEfis cannot draw {missing} yet")
+            image = self._art_image()
         except Exception as exc:  # never a partial drawing
             if self._failed_paint != str(exc):
                 self._failed_paint = str(exc)
@@ -164,7 +232,9 @@ class DescribedInstrument(QWidget):
             p.end()
             return
         self._failed_paint = None
-        paint.paint(p, dl)
+        if image is not None:
+            p.drawImage(QPointF(0, 0), image)
+        paint.paint_ops(p, dl["ops"][len(self._art.ops):])
         p.end()
 
     def closeEvent(self, event):
