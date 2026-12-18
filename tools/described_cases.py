@@ -42,6 +42,8 @@ OIL = "valid/oil_pressure_dial.yaml"
 BAR = "valid/horizontal_bar.yaml"
 PRIM = "valid/primitives.yaml"
 MINIMAL = "valid/minimal.yaml"
+ART = "valid/art_face.yaml"
+CURVE = "valid/curve_in_draw.yaml"
 FUEL = {"Min": 0, "Max": 30, "lowAlarm": 3, "lowWarn": 6}
 ASI = "valid/printed_scale_asi.yaml"
 PBAR = "valid/printed_scale_bar.yaml"
@@ -123,6 +125,25 @@ CASES = {
     "bar_printed_scale": (PBAR, "scale.points on an axis: the fill bar and "
                           "pointer at 10 gal reach half the bar", (480, 120),
                           {}, {"qty": st(10, FUEL)}, {}),
+    "art_live": (ART, "art first, each from art[i]: gradients mapped to the "
+                 "span, curves, bold text; the live parts on top", (300, 300),
+                 {}, {"value": st(62)}, {}),
+    "art_fail": (ART, "fail: the art is drawn unchanged; no pointer, red "
+                 "XXX, on_fail on top", (300, 300), {},
+                 {"value": st(62, fail=True)}, {}),
+    "art_hidden": (ART, "art.visible_if false: no art op, the live parts "
+                   "unchanged", (300, 300), {"show_art": False},
+                   {"value": st(62)}, {}),
+    "art_wide_span": (ART, "a wide span: the gradient matrix takes the "
+                      "centring offset, a matrix-free gradient's points move",
+                      (400, 200), {}, {"value": st(62)},
+                      {"ink.primary": "#e0e0e0"}),
+    "curve_live": (CURVE, "curve in draw: a token, an option colour, a dash, "
+                   "a rotated group; bold text", (200, 200), {},
+                   {"value": st(50)}, {}),
+    "curve_fail": (CURVE, "fail: the on_fail curve in red, square caps",
+                   (200, 200), {"show_arc": False},
+                   {"value": st(50, fail=True)}, {}),
 }
 
 

@@ -116,6 +116,23 @@ PAINTERS = {
 }
 
 
+def unsupported(display_list):
+    """What in ``display_list`` this painter cannot draw yet, or None.
+
+    The format gained the ``curve`` op and gradient paint (INS13) before this
+    painter draws them (INS14). The widget shows its placeholder for such a
+    list rather than a partial drawing. Text ``weight`` is drawn normal until
+    then."""
+    for op in display_list["ops"]:
+        (kind, body), = op.items()
+        if kind not in PAINTERS:
+            return f"the {kind!r} op ({body.get('from')})"
+        for field in ("fill", "stroke"):
+            if isinstance(body.get(field), dict):
+                return f"a gradient {field} ({body.get('from')})"
+    return None
+
+
 def paint(p, display_list):
     """Draw ``display_list`` on the active QPainter ``p``, back to front."""
     p.setRenderHint(p.RenderHint.Antialiasing)

@@ -79,6 +79,13 @@ MAX_FILE_BYTES = 64 * 1024
 MAX_ELEMENTS = 256
 MAX_GROUP_DEPTH = 4
 
+# The art limits (docs/instrument_art_spec.md section 7). A file with `art` may
+# be larger; the schema holds the element, gradient and stop counts and the
+# length of one curve's `d`, and _check_b5 counts the points.
+MAX_ART_FILE_BYTES = 256 * 1024
+MAX_CURVE_POINTS = 4096
+MAX_FILE_CURVE_POINTS = 16384
+
 # Field names an author might reach for that belong to a banned vocabulary.
 # The schema refuses every unknown field anyway (additionalProperties: false);
 # this only decides which rule the refusal names.
@@ -93,10 +100,13 @@ CLOSURE_VOCABULARY = {
         "bitmap", "file", "font_file", "font_url", "href", "image", "images",
         "import", "imports", "include", "includes", "path", "raster", "src",
         "svg", "uri", "url", "$ref"}),
+    # The value-bound primitives are here so that one named in `art.draw`
+    # (which binds to nothing) is refused under B7, as in `on_fail`.
     "B7": frozenset({
-        "bad", "fail", "fail_look", "flags", "hide_fail", "ignore_quality",
-        "old", "on_bad", "on_never", "on_old", "on_stale", "on_valid",
-        "quality", "show_fail", "stale", "suppress_fail", "valid"}),
+        "bad", "fail", "fail_look", "fill_bar", "flags", "hide_fail",
+        "ignore_quality", "old", "on_bad", "on_never", "on_old", "on_stale",
+        "on_valid", "pointer", "quality", "readout", "show_fail", "stale",
+        "suppress_fail", "valid"}),
 }
 
 # Options a described instrument may not declare. The knob options enrol the
@@ -105,12 +115,15 @@ CLOSURE_VOCABULARY = {
 _COMMON_OPTION_NAMES = frozenset({"font_family", "font_percent"})
 
 STATIC_KINDS = ("circle", "rect", "line", "polyline", "polygon", "arc",
-                "text")
+                "text", "curve")
 VALUE_BOUND_KINDS = ("pointer", "fill_bar", "readout")
 SCALE_BOUND_KINDS = ("bands", "ticks", "tick_labels") + VALUE_BOUND_KINDS
 COLOR_FIELDS = ("fill", "stroke")
 BAND = "band"
 RED_AMBER_TOKENS = frozenset({"state.warning", "state.caution"})
+GRADIENT_PREFIX = "gradient."
+# Points per path command: a coordinate pair is one point.
+CURVE_COMMAND_POINTS = {"M": 1, "L": 1, "Q": 2, "C": 3}
 
 
 class RegistryUnavailable(RuntimeError):
@@ -146,7 +159,7 @@ _ANNOTATIONS = frozenset({"$schema", "$id", "$comment", "title",
 _ASSERTIONS = frozenset({
     "$defs", "$ref", "type", "enum", "const", "minLength", "maxLength",
     "pattern", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
-    "items", "minItems", "maxItems", "properties", "required",
+    "items", "prefixItems", "minItems", "maxItems", "properties", "required",
     "additionalProperties", "propertyNames", "minProperties",
     "maxProperties", "anyOf", "oneOf"})
 SUPPORTED_KEYWORDS = _ANNOTATIONS | _ASSERTIONS
@@ -170,7 +183,7 @@ def check_schema_keywords(schema):
         for key in ("items", "additionalProperties", "propertyNames"):
             if key in node:
                 visit(node[key], f"{path}/{key}")
-        for key in ("anyOf", "oneOf"):
+        for key in ("anyOf", "oneOf", "prefixItems"):
             for i, sub in enumerate(node.get(key) or []):
                 visit(sub, f"{path}/{key}/{i}")
     visit(schema, "#")
@@ -267,8 +280,14 @@ class _Walker:
             self._fail(out, node, "maxLength", path,
                        f"{len(inst)} characters, at most {node['maxLength']}")
         if "pattern" in node and not re.search(node["pattern"], inst):
+            # A curve's d can run to 90112 characters and its grammar to
+            # 700: name both briefly.
+            shown = repr(inst) if len(inst) <= 64 else \
+                f"{inst[:48]!r}... ({len(inst)} characters)"
+            grammar = node["pattern"] if len(node["pattern"]) <= 100 else \
+                "its grammar (see the schema's description)"
             self._fail(out, node, "pattern", path,
-                       f"{inst!r} does not match {node['pattern']}")
+                       f"{shown} does not match {grammar}")
 
     def _number(self, node, inst, path, out):
         for key, bad, word in (
@@ -287,8 +306,11 @@ class _Walker:
         if "maxItems" in node and len(inst) > node["maxItems"]:
             self._fail(out, node, "maxItems", path,
                        f"{len(inst)} items, at most {node['maxItems']}")
+        prefix = node.get("prefixItems", [])
+        for i, (sub, item) in enumerate(zip(prefix, inst)):
+            self._walk(sub, item, path + [i], out)
         if "items" in node:
-            for i, item in enumerate(inst):
+            for i, item in enumerate(inst[len(prefix):], len(prefix)):
                 self._walk(node["items"], item, path + [i], out)
 
     def _object(self, node, inst, path, out):
@@ -389,11 +411,24 @@ def load_schema(path=SCHEMA_PATH):
 
 def parse(text):
     """Parse a description. Returns ``(document, refusals)``; the document is
-    None when the text cannot be read as one plain mapping."""
+    None when the text cannot be read as one plain mapping.
+
+    A file over 64 KiB is read only as far as finding its `art` block: one
+    that is not a plain mapping with `art` is refused under B5 exactly as
+    before art existed."""
     raw = text.encode("utf-8") if isinstance(text, str) else text
-    refusals = _refuse_size(raw)
+    refusals = _refuse_size(raw, True)
     if refusals:
         return None, refusals
+    doc, refusals = _parse(raw)
+    if not (isinstance(doc, dict) and "art" in doc):
+        size = _refuse_size(raw, False)
+        if size:
+            return None, size
+    return doc, refusals
+
+
+def _parse(raw):
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -420,10 +455,12 @@ def parse(text):
     return doc, []
 
 
-def _refuse_size(raw):
-    if len(raw) > MAX_FILE_BYTES:
+def _refuse_size(raw, art):
+    limit = MAX_ART_FILE_BYTES if art else MAX_FILE_BYTES
+    if len(raw) > limit:
+        what = " even with art" if art else ""
         return [Refusal("B5", "", f"{len(raw)} bytes, at most "
-                        f"{MAX_FILE_BYTES}")]
+                        f"{limit}{what}")]
     return []
 
 
@@ -500,7 +537,55 @@ def _elements(doc):
     yield from visit(doc.get("on_fail"), ["on_fail"], "on_fail", 0)
 
 
+def _art(doc):
+    art = doc.get("art")
+    return art if isinstance(art, dict) else {}
+
+
+def _art_elements(doc):
+    """Yield ``(path, kind, body)`` for every well-formed element of
+    ``art.draw``."""
+    draw = _art(doc).get("draw")
+    for i, el in enumerate(draw if isinstance(draw, list) else []):
+        if isinstance(el, dict) and len(el) == 1:
+            kind, body = next(iter(el.items()))
+            if isinstance(body, dict):
+                yield ["art", "draw", i, kind], kind, body
+
+
+def _gradients(doc):
+    grads = _art(doc).get("gradients")
+    return grads if isinstance(grads, dict) else {}
+
+
+def _curves(doc):
+    """``(path, body)`` for every curve: in draw, on_fail and art."""
+    for path, kind, body, _layer, _depth in _elements(doc):
+        if kind == "curve":
+            yield path, body
+    for path, kind, body in _art_elements(doc):
+        if kind == "curve":
+            yield path, body
+
+
+def curve_points(d):
+    """The coordinate pairs in a curve's ``d``: one for M and L, two for Q,
+    three for C. Command letters only, so it reads a malformed ``d`` too."""
+    if not isinstance(d, str):
+        return 0
+    return sum(n * d.count(c) for c, n in CURVE_COMMAND_POINTS.items())
+
+
 def _check_s1(doc, ctx):
+    for name, grad in _gradients(doc).items():
+        stops = grad.get("stops") if isinstance(grad, dict) else None
+        offsets = [s[0] for s in stops if isinstance(s, list) and s
+                   and _is_type(s[0], "number")] \
+            if isinstance(stops, list) else []
+        if any(b < a for a, b in zip(offsets, offsets[1:])):
+            yield Refusal("S1", _fmt_path(["art", "gradients", name,
+                                           "stops"]),
+                          "stop offsets must ascend")
     names = [o.get("name") for o in doc.get("options") or []
              if isinstance(o, dict)]
     for name in sorted({n for n in names if names.count(n) > 1},
@@ -586,6 +671,19 @@ def _check_b1(doc, ctx):
             elif _option_kind(doc, value) != "color":
                 yield Refusal("B1", _fmt_path(path + [field]),
                               f"{value!r} is not a declared colour option")
+    ref = _art(doc).get("visible_if")
+    if isinstance(ref, str) and _option_kind(doc, ref) != "boolean":
+        yield Refusal("B1", "art.visible_if",
+                      f"{ref!r} is not a declared boolean option")
+    gradients = _gradients(doc)
+    for path, _kind, body in _art_elements(doc):
+        for field in COLOR_FIELDS:
+            value = body.get(field)
+            if isinstance(value, str) and value.startswith(GRADIENT_PREFIX) \
+                    and value[len(GRADIENT_PREFIX):] not in gradients:
+                yield Refusal("B1", _fmt_path(path + [field]),
+                              f"{value!r} names no gradient in "
+                              f"art.gradients")
     for name, (i, o) in _options(doc).items():
         default = o.get("default")
         if o.get("kind") == "color" and isinstance(default, str) \
@@ -631,6 +729,16 @@ def _check_b5(doc, ctx):
     if count > MAX_ELEMENTS:
         yield Refusal("B5", "draw", f"{count} elements in all, at most "
                       f"{MAX_ELEMENTS}")
+    total = 0
+    for path, body in _curves(doc):
+        n = curve_points(body.get("d"))
+        total += n
+        if n > MAX_CURVE_POINTS:
+            yield Refusal("B5", _fmt_path(path + ["d"]), f"{n} points, at "
+                          f"most {MAX_CURVE_POINTS} in one curve")
+    if total > MAX_FILE_CURVE_POINTS:
+        yield Refusal("B5", "", f"{total} curve points in the file, at most "
+                      f"{MAX_FILE_CURVE_POINTS}")
 
 
 def is_red_or_amber(hex_color):
@@ -643,6 +751,18 @@ def is_red_or_amber(hex_color):
     hue, sat, val = colorsys.rgb_to_hsv(r, g, b)
     hue *= 360
     return sat >= 0.5 and val >= 0.35 and (hue <= 50 or hue >= 335)
+
+
+def _is_red_or_amber_literal(value):
+    """A literal ``#rrggbb`` or ``#rrggbbaa`` in B6's window, whatever its
+    alpha."""
+    return isinstance(value, str) and re.fullmatch(
+        "#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?", value) is not None \
+        and is_red_or_amber(value[:7])
+
+
+_ART_B6 = ("in art, red and amber are refused: a limit marking comes from "
+           "the key's limits (the family's bands), never from the picture")
 
 
 def _red_or_amber_reason(doc, value):
@@ -691,6 +811,21 @@ def _check_b6(doc, ctx):
                 yield Refusal("B6", where, f"{reason}; outside on_fail, red "
                               f"and amber come only from the key's limits "
                               f"(bands, or fill: band)")
+    for path, _kind, body in _art_elements(doc):
+        for field in COLOR_FIELDS:
+            value = body.get(field)
+            if _is_red_or_amber_literal(value):
+                yield Refusal("B6", _fmt_path(path + [field]),
+                              f"{value} is red or amber; {_ART_B6}")
+    for name, grad in _gradients(doc).items():
+        stops = grad.get("stops") if isinstance(grad, dict) else None
+        for i, stop in enumerate(stops if isinstance(stops, list) else []):
+            value = stop[1] if isinstance(stop, list) and len(stop) > 1 \
+                else None
+            if _is_red_or_amber_literal(value):
+                yield Refusal("B6", _fmt_path(["art", "gradients", name,
+                                               "stops", i]),
+                              f"{value} is red or amber; {_ART_B6}")
 
 
 def _check_b9(doc, ctx):

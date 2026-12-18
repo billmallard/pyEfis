@@ -150,6 +150,9 @@ class DescribedInstrument(QWidget):
         p = QPainter(self)
         try:
             dl = self.display_list()
+            missing = paint.unsupported(dl)
+            if missing:
+                raise ValueError(f"this pyEfis cannot draw {missing} yet")
         except Exception as exc:  # never a partial drawing
             if self._failed_paint != str(exc):
                 self._failed_paint = str(exc)

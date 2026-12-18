@@ -1,0 +1,36 @@
+# valid/minimal.yaml with curves in draw and on_fail and a bold text (INS13):
+# curve is a static primitive outside art too, with tokens, options, a
+# group's rotation, and red only in on_fail. No art.
+
+format: makerplane.instrument/1
+type: user.curve_dial
+label: Curve dial
+family: scale_gauge
+
+options:
+  - {name: dbkey, kind: fixkey, default: OILP1}
+  - {name: show_arc, kind: boolean, default: true}
+  - {name: arc_color, kind: color, default: ink.secondary}
+
+inputs:
+  value: {option: dbkey}
+
+canvas: {width: 100, height: 100}
+
+scale:
+  input: value
+  range: {from: 0, to: 100}
+  angle: {start: -135, sweep: 270}
+
+draw:
+  - curve: {d: "M 15 70 C 5 40 25 10 50 10 C 75 10 95 40 85 70", stroke: arc_color, width: 2, dash: [4, 2], visible_if: show_arc}
+  - group:
+      translate: [50, 50]
+      rotate: 90
+      draw:
+        - curve: {d: "M -4 -30 L 4 -30 L 0 -38 Z", fill: ink.primary}
+  - text: {x: 50, y: 80, text: PSI, size: 10, anchor: middle, weight: bold}
+  - pointer: {pivot: {x: 50, y: 50}, shape: [[-2, 5], [0, -40], [2, 5]], fill: ink.primary}
+
+on_fail:
+  - curve: {d: "M 30 30 L 70 70 M 70 30 L 30 70", stroke: state.warning, width: 3, cap: square}
