@@ -134,6 +134,11 @@ class TabSection(QWidget):
         self.tab_bar.blockSignals(False)
         self.stack.setCurrentIndex(index)
 
+    @property
+    def pages(self):
+        """The tab pages (each a ScreenBuilder), in tab order."""
+        return list(self._pages)
+
     def show_tab_containing(self, widget):
         """Show the tab whose page holds *widget*. Returns False if no page
         of this section is an ancestor of it."""
