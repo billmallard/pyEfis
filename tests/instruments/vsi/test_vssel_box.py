@@ -36,6 +36,17 @@ def kind(request):
     return request.param
 
 
+# pytest-qt holds widgets weakly: a screen stand-in nothing else references
+# is collected mid-test and deletes its tape with it. Keep each test's hosts.
+_HOSTS = []
+
+
+@pytest.fixture(autouse=True)
+def _keep_hosts():
+    yield
+    _HOSTS.clear()
+
+
 def _vs(fix, value=0.0):
     fix.db.define_item("VS", "VS", "float", -10000, 10000, "ft/min", 2000, "")
     item = fix.db.get_item("VS")
@@ -49,6 +60,7 @@ def _vsi(qtbot, kind, host=None):
     if host is None:
         host = _Screen()
         qtbot.addWidget(host)
+    _HOSTS.append(host)
     w = KINDS[kind](host)
     host.instruments[0] = w
     host.resize(W, H)
