@@ -21,7 +21,9 @@ Backlog item ARCHG2 (AER-6403). Policy: ORG-018 (maos-workspace).
   is defined in a file `tests/arch/concept_names.yaml` does not list for it, or
   a listed file no longer defines it. A name that ends with a listed one
   (`StagedPoint` under `Point`) counts as that concept unless it is listed by
-  its own name (CONCEPT1).
+  its own name (CONCEPT1). A class whose fields hold an ident (`id`, `ident`,
+  `fix_id`, `icao`) and both `lat` and `lon` is a waypoint shape whatever its
+  name, and fails unless it is listed by name or under `exempt` (CONCEPT2).
 
 When a module the register lists has stopped writing its key, the check prints
 a notice and does not fail. The fix belongs in fix-gateway, and failing here
@@ -107,6 +109,13 @@ and the pyEfis shapes ARCH0 named (`RouteSlot`, `DirectTo`, `Segment`,
 `RouteSegment`, `ProcedureLeg`). Bill's CONCEPT1 ruling (fix-gateway #378) added
 `StagedPlan`, `AirwayLeg` and `FlightPlan`, and folded `StagedPoint` into
 `DirectTo`.
+
+Names alone let `XfplEntry(id, type, via, lat, lon)` land as another shape, so
+since CONCEPT2 (fix-gateway #596, AER-8410) the check also reads fields: a
+class, namedtuple, TypedDict or `make_dataclass` with an ident field and both
+`lat` and `lon` must be listed. Bill's ruling listed `XfplEntry` and put the
+traffic `Target` under `exempt:`, which holds shapes that are not waypoints.
+An exempt name is not guarded, so `FDTarget` is not caught under `Target`.
 
 A failure like `class Waypoint: defined in src/pyefis/instruments/map/route.py`
 means a new shape. Use the existing class, or give the new shape a name that
