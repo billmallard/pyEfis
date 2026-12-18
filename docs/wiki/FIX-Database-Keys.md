@@ -149,8 +149,7 @@ reads its state and sends it requests.
 | `APCAPS` | The modes the autopilot can fly, a comma list | `autopilot_panel` | the autopilot |
 | `APMSG` | The autopilot's message | `autopilot_panel` | the autopilot |
 | `FDPITCH`, `FDROLL` | Flight director commanded pitch and bank | the attitude displays | the autopilot |
-| `APCMD` | A request: a key name (`HDG`, `AP`, `LVL` and so on), or `DISC` | | `autopilot_panel` (key presses), `ap_annunciator` (`DISC` to acknowledge a disconnect) |
-| `APCMDSEQ` | Request counter, written after `APCMD`; the autopilot acts when it changes | | `autopilot_panel`, `ap_annunciator` |
+| `APCMD` | A request, one line per press: a sequence number and a key name (`42 HDG`, `43 AP`, `44 LVL` and so on), or `DISC` | | `autopilot_panel` (key presses), `ap_annunciator` (`DISC` to acknowledge a disconnect) |
 | `VSSEL` | Selected vertical speed, ft/min | `autopilot_panel`, `ap_annunciator`, `vsi_pfd`, an altitude tape set to `VS` | the autopilot panel's VS box |
 | `IASSEL` | Selected airspeed, kt; 0 is no target | `autopilot_panel`, `ap_annunciator`, the airspeed tape | the autopilot panel's IAS box, the airspeed tape's IAS box |
 

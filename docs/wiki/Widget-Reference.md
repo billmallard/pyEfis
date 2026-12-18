@@ -80,7 +80,7 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `ap_annunciator` | Autopilot Mode Annunciator | attitude | `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `APDISCSRC`, `VSSEL`, `IASSEL` | -- |
 | `arc_gauge` | Arc Gauge | gauge | -- | [Engine & Data Gauges](Widgets-Engine-Gauges#arc_gauge) |
 | `atitude_indicator` | Attitude Indicator | attitude | `PITCH`, `ROLL`, `ALAT`, `TAS` | [Attitude & SVS](Widgets-Attitude-and-SVS#atitude_indicator) |
-| `autopilot_panel` | Autopilot Panel | navigation | `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT` | -- |
+| `autopilot_panel` | Autopilot Panel | navigation | `APCMD`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT` | -- |
 | `button` | Button | control | -- | [Text & Interactive](Widgets-Text-and-Interactive#button) |
 | `cas_marker` | CAS Marker | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_marker) |
 | `cas_window` | CAS Window | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_window) |

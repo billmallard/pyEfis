@@ -42,14 +42,16 @@ There are four target boxes: **HDG**, **VS**, **IAS** and **ALT SEL**.
 
 ### Pressing a key
 
-A press sends the key's name to the autopilot. pyEFIS writes `APCMD` (for
-example `HDG`) and then adds one to `APCMDSEQ`. The autopilot acts when the
-counter changes.
+A press sends the key's name to the autopilot. pyEFIS writes one `APCMD`
+line, a sequence number and the key's name (for example `42 HDG`). The number
+is one past the line already on the bus, so a press on another head, such as
+the Tessera autopilot page, is never lost or repeated. The autopilot acts on
+each line once.
 
 - A press is never confirmed and never waits on anything. `LVL` is one press.
 - A greyed key still sends its request. The autopilot refuses what it cannot
   fly and says why on the message line.
-- If the gateway has no `APCMD` or `APCMDSEQ`, the press is dropped and logged.
+- If the gateway has no `APCMD`, the press is dropped and logged.
 
 ### What a key shows
 
@@ -130,7 +132,10 @@ On the knob walk the panel is one stop, and it starts on the first box.
   action on `ALTSEL`, `VSSEL` and `IASSEL`, and so do the stock bindings on
   those keys. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) does the same
   for `HEADBUG`. See
-  [Actions](Widgets-Text-and-Interactive#actions).
+  [Actions](Widgets-Text-and-Interactive#actions). The first showing value
+  that edits the key takes it: on a screen with no autopilot panel showing,
+  `IASSEL` goes to the airspeed tape's IAS box and `ALTSEL` to the altitude
+  tape's box.
 - `touch_edit: false` turns touch editing off.
 
 These are the same keys the HSI, the airspeed tape and the altitude tape set,
@@ -197,7 +202,7 @@ was engaged at the last good reading, grey if not. The keys it checks are
 
 The tapes and the attitude display carry their own autopilot cues:
 
-- The `IASSEL` bug and box on the airspeed tape, the capture border on the
+- The `IASSEL` box (always) and bug (IAS modes) on the airspeed tape, the capture border on the
   altitude tape's `ALTSEL` box, and the `VSSEL` bug on `vsi_pfd` and on an
   altitude tape set to `VS`: see
   [Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed).
@@ -214,7 +219,7 @@ The tapes and the attitude display carry their own autopilot cues:
 
 **Autopilot Panel** · palette category `navigation`
 
-FIX keys it reads by default: `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT`.
+FIX keys it reads by default: `APCMD`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|

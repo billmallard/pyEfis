@@ -59,7 +59,7 @@ def test_strip_shows_reported_state(ap_db, qtbot):
 
 
 def test_a_request_alone_shows_nothing(ap_db, qtbot):
-    """AP-SRC-001: a press writes APCMD/APCMDSEQ; until the source reports a
+    """AP-SRC-001: a press writes an APCMD line; until the source reports a
     state change the strip does not change. A request is never annunciated."""
     w = _strip(qtbot)
     before = _texts(w.model.cells())
@@ -339,16 +339,17 @@ def test_disconnect_latch_is_the_sources(ap_db, qtbot):
 
 
 def test_tap_acknowledges_with_disc(ap_db, qtbot):
-    """AP-DISC-002: a tap sends APCMD DISC, then bumps APCMDSEQ."""
+    """AP-DISC-002: a tap sends APCMD DISC, one line, its seq one past the
+    line on the bus (AFC9)."""
     _flying(ap_db)
     ap_db("APENG", False)
     ap_db("APDISC", True)
-    ap_db("APCMDSEQ", 41)
+    ap_db("APCMD", "41 HDG")   # another head's last request
     fix = ap_db.fix
     fix.db.clientthread.sendqueue.put.reset_mock()
     w = _strip(qtbot)
     qtbot.mouseClick(w, Qt.MouseButton.LeftButton)
-    assert sent(fix) == [("APCMD", "DISC"), ("APCMDSEQ", "42")]
+    assert sent(fix) == [("APCMD", "42 DISC")]
 
 
 @pytest.mark.parametrize("setup", ["no_alert", "engaged", "stale", "off"])
@@ -371,13 +372,13 @@ def test_tap_never_sends_disc_otherwise(ap_db, qtbot, setup):
 
 
 def test_seq_wraps_at_its_max(ap_db, qtbot):
-    """AP-DISC-002: the counter wraps to 0 at its max (AFC1: the source acts on
-    any change, not only an increase)."""
-    ap_db("APCMDSEQ", 2147483647)
+    """AP-DISC-002: the seq wraps to 1 past its max (AFC9: the source acts on
+    each write, whatever its seq)."""
+    ap_db("APCMD", "2147483647 AP")
     fix = ap_db.fix
     fix.db.clientthread.sendqueue.put.reset_mock()
     assert state.send_request("DISC")
-    assert sent(fix)[-1] == ("APCMDSEQ", "0")
+    assert sent(fix)[-1] == ("APCMD", "1 DISC")
 
 
 # -- AP-DISC-004..006: the disconnect by cause (BRF16) ----------------------
@@ -509,12 +510,12 @@ def test_tap_during_a_pilot_flash_only_clears_it_early(ap_db, qtbot):
     _disconnect(ap_db)
     _cause(ap_db, "PILOT")
     ap_db("APDISC", True)
-    ap_db("APCMDSEQ", 7)
+    ap_db("APCMD", "7 AP")
     fix = ap_db.fix
     fix.db.clientthread.sendqueue.put.reset_mock()
     w = _strip(qtbot)
     qtbot.mouseClick(w, Qt.MouseButton.LeftButton)
-    assert sent(fix) == [("APCMD", "DISC"), ("APCMDSEQ", "8")]
+    assert sent(fix) == [("APCMD", "8 DISC")]
     fix.db.clientthread.sendqueue.put.reset_mock()
     ap_db("APENG", True)
     qtbot.mouseClick(w, Qt.MouseButton.LeftButton)
@@ -524,7 +525,7 @@ def test_tap_during_a_pilot_flash_only_clears_it_early(ap_db, qtbot):
 def test_a_cas_acknowledge_never_writes_apcmd(ap_db, qtbot):
     """AP-DISC-006 (Bill, 2026-12-15, ruling 3): no coupling between the CAS
     acknowledge and the autopilot. Acknowledging a CAS list with an AUTO
-    disconnect latched writes CASACK only: no APCMD, no APCMDSEQ, and the red
+    disconnect latched writes CASACK only: no APCMD, and the red
     AP stays."""
     from pyefis.instruments.cas import model as cm
     from tests.instruments.cas.test_model import Bus, Clock as CASClock, make
@@ -540,7 +541,7 @@ def test_a_cas_acknowledge_never_writes_apcmd(ap_db, qtbot):
     m = make(bus, cas_clock)
     assert m.acknowledge()
     assert bus.items[cm.ACK_KEY].sent
-    assert sent(fix, keys=("APCMD", "APCMDSEQ")) == []
+    assert sent(fix, keys=("APCMD",)) == []
     assert w.model.cells()["ap"].role == fma.ROLE_WARNING
 
 

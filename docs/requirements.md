@@ -130,8 +130,8 @@ FAA page cites: [`ap_annunciator_widget_spec.md`](ap_annunciator_widget_spec.md)
 - **EFIS-AP-001:** The PFD shall show the autopilot's mode annunciation strip across the top of the attitude display: AP and YD engagement first, then the active lateral and vertical modes in green, the armed modes in white in their own places, and the active vertical target where the contract names it, including the altitude ALT hold is holding (`APALTREF`), which is not the preselect (`ALTSEL`). This is the "auto-pilot status text" space EFIS-WIND-001 reserves. *(Implemented, AFC4: `ap_annunciator`.)*
 - **EFIS-AP-002:** A change of active mode, including altitude capture, shall be boxed and flash for a brief period (10 s by default). *(Implemented, AFC4.)*
 - **EFIS-AP-003:** An autopilot disconnect (`APDISC`) shall show a red, flashing `AP` until the pilot acknowledges it; the latch is the autopilot source's. *(Visual implemented, AFC4; the aural part waits for audio.)*
-- **EFIS-AP-004:** When the autopilot state keys go old, bad or failed, the strip and every cue the state gates (the `IASSEL` and `VSSEL` bugs, the `IASSEL` box, the `ALTSEL` capture look) shall be removed, and the strip shall show `NO AP DATA`. *(Implemented, AFC4.)*
-- **EFIS-AP-005:** While shown, the `IASSEL` box on the airspeed tape shall be touch and knob editable like the `ALTSEL` box: 1 kt inner, 10 kt outer, push to sync to the current airspeed. *(Implemented, AFC4; Bill, AER-5808.)*
+- **EFIS-AP-004:** When the autopilot state keys go old, bad or failed, the strip and every cue the state gates (the `IASSEL` and `VSSEL` bugs, the `IASSEL` box's active look, the `ALTSEL` capture look) shall be removed, and the strip shall show `NO AP DATA`. *(Implemented, AFC4.)*
+- **EFIS-AP-005:** The `IASSEL` box on the airspeed tape shall be shown whenever `IASSEL` exists, as the `ALTSEL` box is, and be touch and knob editable like it in any autopilot mode or none: 1 kt inner, 10 kt outer, push to sync to the current airspeed. *(Implemented, AFC4; Bill, AER-5808; shown and editable outside IAS, APTGT1.)*
 
 ---
 
