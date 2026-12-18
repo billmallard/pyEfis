@@ -1,0 +1,42 @@
+# A round airspeed scale that follows a printed, non-linear face (INS17).
+#
+# scale.points are the breakpoints of a measured steam airspeed face: the Mysid
+# ASI of docs/instrument_art_spec.md section 1 (Wikimedia Commons, CC BY-SA
+# 3.0). Each is the angle of the graduation a numeral labels, measured about
+# the dial centre, as a fraction of the arc from 40 kt (25.14 degrees) to
+# 240 kt (333.00 degrees). Only these numbers come from the face: no path,
+# text or pixel of it is in this file (the art-provenance rule).
+#
+# On a linear scale over the same arc the pointer misses the printed 80 kt
+# graduation by 8.2 degrees; tests/instruments/described/test_evaluate.py
+# pins every numeral to within 0.5 degrees.
+
+format: makerplane.instrument/1
+type: user.printed_scale_asi
+label: Airspeed (printed scale)
+family: scale_gauge
+
+options:
+  - {name: dbkey, kind: fixkey, default: IAS}
+
+inputs:
+  value: {option: dbkey}
+
+canvas: {width: 200, height: 200}
+
+scale:
+  input: value
+  range: {from: 40, to: 240}
+  angle: {start: 25.14, sweep: 307.86}
+  clamp: true
+  points: [[40, 0.0], [60, 0.07393], [80, 0.17349], [100, 0.28178],
+           [120, 0.39339], [140, 0.50679], [160, 0.61005], [180, 0.7152],
+           [200, 0.81813], [220, 0.90155], [240, 1.0]]
+
+draw:
+  - circle: {cx: 100, cy: 100, r: 98, fill: "#000000", stroke: line.border}
+  - bands: {r: 90, width: 6}
+  - ticks: {r: 96, every: 10, length: 10, stroke: ink.primary, width: 2}
+  - tick_labels: {r: 72, every: 20, size: 14}
+  - pointer: {pivot: {x: 100, y: 100}, shape: [[-3, 10], [0, -88], [3, 10]], fill: ink.primary}
+  - readout: {x: 100, y: 150, mask: "000", size: 16, anchor: middle}

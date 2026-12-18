@@ -32,6 +32,16 @@
       "why": "every static primitive, groups with rotate, a reversed range, a second input (evaluation cases)"
     },
     {
+      "file": "valid/printed_scale_asi.yaml",
+      "expect": "valid",
+      "why": "scale.points: a round scale following the measured breakpoints of a printed non-linear airspeed face (INS17)"
+    },
+    {
+      "file": "valid/printed_scale_bar.yaml",
+      "expect": "valid",
+      "why": "scale.points on an axis scale: bands, ticks, labels, fill bar and pointer follow the breakpoints"
+    },
+    {
       "file": "invalid/s1_missing_scale.yaml",
       "expect": "S1",
       "why": "the required scale mapping is absent"
@@ -369,6 +379,14 @@
     {
       "file": "cases/minimal_mid.json",
       "why": "closed form: value 50 points at 12 o'clock"
+    },
+    {
+      "file": "cases/asi_printed_numerals.json",
+      "why": "scale.points: the pointer at 80 kt sits on the printed 80 kt graduation, not where a linear scale puts it"
+    },
+    {
+      "file": "cases/bar_printed_scale.json",
+      "why": "scale.points on an axis: the fill bar and pointer at 10 gal reach half the bar"
     }
   ]
 }

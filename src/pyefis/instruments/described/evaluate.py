@@ -289,6 +289,9 @@ class _Scale:
         if not self.ok:
             return
         self.lo, self.hi = min(ends), max(ends)
+        # INS17: [value, fraction] breakpoints, or None for the linear map.
+        self.points = [(float(v), float(f)) for v, f in sc["points"]] \
+            if "points" in sc else None
         if "angle" in sc:
             ang = sc["angle"]
             self.kind = "angle"
@@ -307,8 +310,23 @@ class _Scale:
             self.nx, self.ny = (-dy / n, dx / n) if n else (0.0, 0.0)
 
     def t(self, v):
+        if self.points is not None:
+            return self._piecewise(v)
         t = (v - self.frm) / (self.to - self.frm)
         return min(1.0, max(0.0, t)) if self.clamp else t
+
+    def _piecewise(self, v):
+        """The fraction of the scale for ``v``, linear between breakpoints and
+        along the end segment past either end. ``clamp`` pins the value to the
+        range first, as the linear map pins it at the end stop."""
+        if self.clamp:
+            v = min(self.hi, max(self.lo, v))
+        pts = self.points
+        i = 1
+        while i < len(pts) - 1 and v > pts[i][0]:
+            i += 1
+        (v0, f0), (v1, f1) = pts[i - 1], pts[i]
+        return f0 + (v - v0) * (f1 - f0) / (v1 - v0)
 
     def angle(self, v):
         return self.start + self.t(v) * self.sweep
