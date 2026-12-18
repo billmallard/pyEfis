@@ -520,6 +520,7 @@ def _check_s1(doc, ctx):
     if isinstance(scale.get("angle"), dict) \
             and scale["angle"].get("sweep") == 0:
         yield Refusal("S1", "scale.angle.sweep", "a sweep of 0 draws nothing")
+    yield from _scale_points_refusals(scale.get("points"))
     if kind is None:
         return
     for path, el_kind, body, _layer, _depth in _elements(doc):
@@ -535,6 +536,34 @@ def _check_s1(doc, ctx):
                           "a pivot")
         elif el_kind == "fill_bar" and kind != "axis":
             yield Refusal("S1", where, "fill_bar needs an axis scale")
+
+
+def _scale_points_refusals(points):
+    """``scale.points`` (INS17): a mapping that only ever moves forward along
+    the scale, and stays on it. A value or position out of order would fold
+    the scale back on itself, so one printed numeral would have two pointer
+    positions."""
+    if not isinstance(points, list):
+        return
+    pairs = [p for p in points if isinstance(p, list) and len(p) == 2
+             and all(_is_type(x, "number") for x in p)]
+    if len(pairs) != len(points):
+        return  # the schema pass refuses the malformed pair
+    for i, (_v, f) in enumerate(pairs):
+        if not 0 <= f <= 1:
+            yield Refusal("S1", _fmt_path(["scale", "points", i, 1]),
+                          f"position {f!r} is off the scale: a fraction "
+                          f"from 0 to 1")
+    for i in range(1, len(pairs)):
+        (v0, f0), (v1, f1) = pairs[i - 1], pairs[i]
+        if not v1 > v0:
+            yield Refusal("S1", _fmt_path(["scale", "points", i, 0]),
+                          f"value {v1!r} does not follow {v0!r}: values "
+                          f"strictly ascending")
+        if not f1 > f0:
+            yield Refusal("S1", _fmt_path(["scale", "points", i, 1]),
+                          f"position {f1!r} does not follow {f0!r}: "
+                          f"positions strictly ascending")
 
 
 def _check_b1(doc, ctx):

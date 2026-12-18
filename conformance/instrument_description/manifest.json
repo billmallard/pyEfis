@@ -52,6 +52,21 @@
       "why": "a field given twice; YAML would silently keep the last"
     },
     {
+      "file": "invalid/s1_points_value_descending.yaml",
+      "expect": "S1",
+      "why": "scale.points values not strictly ascending"
+    },
+    {
+      "file": "invalid/s1_points_position_descending.yaml",
+      "expect": "S1",
+      "why": "scale.points positions not strictly ascending"
+    },
+    {
+      "file": "invalid/s1_points_off_scale.yaml",
+      "expect": "S1",
+      "why": "a scale.points position outside 0 to 1"
+    },
+    {
       "file": "invalid/b1_visible_if_expression.yaml",
       "expect": "B1",
       "why": "visible_if names a static option, never a condition on the value"
@@ -75,6 +90,11 @@
       "file": "invalid/b1_calculate_element.yaml",
       "expect": "B1",
       "why": "an unknown element; the vocabulary is closed"
+    },
+    {
+      "file": "invalid/b1_points_expression.yaml",
+      "expect": "B1",
+      "why": "a scale.points value given as a string"
     },
     {
       "file": "invalid/b2_hotspot.yaml",
@@ -140,6 +160,11 @@
       "file": "invalid/b5_too_many_elements.yaml",
       "expect": "B5",
       "why": "257 elements (at most 256)"
+    },
+    {
+      "file": "invalid/b5_scale_points.yaml",
+      "expect": "B5",
+      "why": "33 scale.points, at most 32"
     },
     {
       "file": "invalid/b6_literal_red_text.yaml",
