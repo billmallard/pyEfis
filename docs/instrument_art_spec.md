@@ -17,6 +17,22 @@ face.svg --converter--> art: {draw: [curve, circle, rect, text ...]} in the desc
 description --evaluator--> display list --painter--> QPainter (pyEfis) / SVG nodes (configurator)
 ```
 
+## Provenance of instrument art
+
+**Provenance of instrument art (Bill, 2026-12-17).** Art in this repository, whether shipped
+faces, examples, test fixtures or doc evidence, comes from one of two sources: our own work,
+made for this project and carried under the repository's licence, or a work in the public
+domain (including a CC0 dedication). Name the source of each face beside it. Third-party
+content under a share-alike licence (CC BY-SA, GPL-family art licences) or a non-commercial
+licence is not accepted. Neither are renders, traces or derivatives of such content. A
+third-party face may be *measured* and cited in text, as this spec does with its five reference
+faces, but its pixels and paths never enter the repo. Expect our own artwork to be the main
+source of instrument faces.
+
+Under this rule, the images in section 11 are made from the two public-domain faces only, and
+`docs/images/ins12/README.md` names the source of each. The three CC BY-SA faces in section 1
+are measurements, cited in text.
+
 ## 1. What was measured
 
 Five real faces drawn by other people, from Wikimedia Commons, converted by a throwaway
@@ -242,7 +258,8 @@ numerals are just shapes.
 - The Mysid ASI's printed scale is not linear: 1.2 degrees per knot from 40 to 60 kt, and 1.75
   from 140 to 160.
 - Version 1's linear mapping cannot match it. The best straight line through its 60 and 200
-  points puts the pointer at 40 kt about 7 kt low on the printed numerals (image in section 11).
+  points puts the pointer at 40 kt about 7 kt low on the printed numerals. The face is CC BY-SA,
+  so this is a measurement, with no image (see "Provenance of instrument art").
 - Steam airspeed indicators are commonly non-linear, so this is the normal case for the faces
   builders want.
 - It is the FHA's installer-configuration class (CFG-2: a scale that disagrees with its painted
@@ -352,38 +369,41 @@ and keeps `format: makerplane.instrument/1`.
 ## 11. Evidence
 
 The prototype is **evidence only and not merged as product**. It is on the unmerged branch
-`aer-8331/ins12-prototype-evidence`, commit `ad9aee56`, under `ins12_prototype/`:
+`aer-8331/ins12-prototype-pd`, commit `a35c35a2`, under `ins12_prototype/`:
 - `svg2art.py`, the converter;
 - `render_art.py`, a QPainter painter and an SVG-node writer;
 - `compose.py`, the art under v1 live parts;
 - the timing scripts;
-- the five source SVGs with their licences.
+- the two public-domain source SVGs, and `fetch_measured.sh`, which fetches the three CC BY-SA
+  faces by hash into a gitignored directory for measurement only.
 
-Commands are in `docs/images/ins12/README.md`.
+Commands are in `docs/images/ins12/README.md`. The images show the two public-domain faces only
+(see "Provenance of instrument art"); the table below keeps the parity numbers measured on all
+five.
 
-![Five faces. Each row: the source SVG in Chromium, the converted art painted by QPainter, the converted art as SVG nodes in Chromium. 300 px each, on grey.](images/ins12/faces_before_after.png)
+![Two public-domain faces. Each row: the source SVG in Chromium, the converted art painted by QPainter, the converted art as SVG nodes in Chromium. 300 px each, on grey.](images/ins12/faces_before_after.png)
 
-Rows, top to bottom: Mysid ASI, Badseed altimeter, Marek Cel ASI, three-pointer altimeter,
-Marek Cel altimeter. Columns: source in Chromium | converted, QPainter | converted, SVG nodes in
-Chromium.
+Rows, top to bottom: Badseed altimeter, three-pointer altimeter (Bsayusd). Columns: source in
+Chromium | converted, QPainter | converted, SVG nodes in Chromium.
 
 | Face | Source vs converted (both Chromium): mean level difference, pixels off by more than 32 | Converted: SVG nodes vs QPainter |
 |---|---|---|
-| Mysid ASI | 2.36, 2.35 % | 3.70, 2.59 % |
+| Mysid ASI (measured, no image) | 2.36, 2.35 % | 3.70, 2.59 % |
 | Badseed altimeter | 2.41, 2.17 % (bold lost: the prototype has no `weight`) | 1.13, 1.00 % |
-| Marek Cel ASI | 0.19, 0.06 % | 0.65, 0.09 % |
+| Marek Cel ASI (measured, no image) | 0.19, 0.06 % | 0.65, 0.09 % |
 | Three-pointer altimeter | 1.46, 1.09 % | 1.29, 0.62 % |
-| Marek Cel altimeter | 0.32, 0.19 % (the refused blur element left out) | 0.53, 0.04 % |
+| Marek Cel altimeter (measured, no image) | 0.32, 0.19 % (the refused blur element left out) | 0.53, 0.04 % |
 
 The largest painter differences are in text: QPainter and Chromium rasterise the same glyphs
 differently. The sandbox has DejaVu Sans only, so both sides substitute it for every face's
 font.
 
-![The Mysid ASI, left to right: the source; converted art with its needle, Vne radial and painted arcs removed, under a v1 pointer, bands and readout at 120 kt; the same at 40 kt; the same failed.](images/ins12/asi_composed.png)
+![The Badseed altimeter, left to right: the source; converted art with its needle, printed drum digits, red markers and amber badge removed, under a v1 pointer and readout at 700 ft; the same at 250 ft; the same failed.](images/ins12/alt_composed.png)
 
-At 120 kt the pointer is about 2 degrees off the printed 120. At 40 kt it sits about 7 kt low
-on the printed scale, the non-linear-scale problem of section 6. On fail, the art stays, the
-pointer goes, `XXX` shows and the bands dim.
+The art is a 0-9 hundreds dial, so one revolution of the v1 pointer is 1000 ft. The red markers
+and the amber ALT badge are left out as B6 refuses them (section 5). The printed drum digits are
+static art that would contradict the value, so a v1 readout takes their place. On fail, the art
+stays, the pointer goes and `XXX` shows.
 
 ## 12. Build items
 
