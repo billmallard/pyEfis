@@ -1,0 +1,21 @@
+2026-12-18T05:22:15Z start: gateway pid 1160637 fix-gateway b8ad5ba4; watch pid 1160716 pyEfis ce3dae789b082f3f917781f03d6f58de5c55803b; drive pid 1160733
+2026-12-18T05:38:22Z stop: drive stopped by itself
+2026-12-18T05:38:22Z stop: watch stopped by itself
+2026-12-18T05:38:22Z stop: gateway stopped by itself
+2026-12-18T05:38:22Z drive: 2026-12-18T05:22:59Z 0-live PASS X-Plane's autopilot engaged on the private bus
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:01Z 0-guard PASS the driver armed the servo guard
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:04Z 0-guard PASS xpbench servo guard off (read back 0 twice)
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:14Z A-head PASS APCMD DISC while engaged: APDISC True, APDISCSRC PILOT
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:19Z A-head PASS cleared itself with no request
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:21Z A-reengage PASS re-engaged with APCMD AP
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:26Z B-switch PASS BTN30 pressed while engaged: APDISC True, APDISCSRC PILOT
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:31Z B-switch PASS cleared itself with no request
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:34Z B-reengage PASS re-engaged with APCMD AP
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:39Z C-auto PASS rel_otto 6: APDISC True, APDISCSRC AUTO
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:59Z C-auto PASS still latched 20 s later, no request
+2026-12-18T05:38:22Z drive: 2026-12-18T05:23:59Z C-ack PASS BTN30 pressed once, disengaged: cleared
+2026-12-18T05:38:22Z drive: 2026-12-18T05:24:01Z C-reengage PASS re-engaged with APCMD AP
+2026-12-18T05:38:22Z drive: 2026-12-18T05:24:06Z D-auto PASS rel_otto 6 again: APDISC True, APDISCSRC AUTO
+2026-12-18T05:38:22Z drive: 2026-12-18T05:24:16Z D-auto PASS still latched 10 s later, no request
+2026-12-18T05:38:22Z drive: 2026-12-18T05:24:16Z D-tap PASS pyEfis strip tapped (watch.py): cleared
+2026-12-18T05:38:22Z drive: 2026-12-18T05:24:19Z D-reengage PASS re-engaged with APCMD AP

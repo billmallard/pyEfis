@@ -8,8 +8,10 @@ acknowledge on any display silences all of them (BACKLOG CAS4, Bill
 
 - **The autopilot disconnect.** ``APDISC`` on a fresh autopilot reading
   (:attr:`APState.disconnected`, the rule the mode strip flashes on). The
-  source holds the latch until a display acknowledges it, so every display
-  stops together.
+  source holds the latch, so every display stops together: an automatic
+  disconnect until the pilot acknowledges it, a pilot disconnect for about
+  5 s (APDISC1). Either way the tone is the one disconnect tone, cut off
+  when the latch drops (R5).
 - **The CAS level.** The gateway's ``CASTOP``, plus this display's
   unacknowledged local alerts (``GATEWAY LINK LOST``, ``CAS FAIL``):
   :meth:`CASModel.aural_level`. A local alert sounds from here because with

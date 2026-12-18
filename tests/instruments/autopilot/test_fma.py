@@ -381,6 +381,195 @@ def test_seq_wraps_at_its_max(ap_db, qtbot):
     assert sent(fix)[-1] == ("APCMD", "1 DISC")
 
 
+# -- AP-DISC-004..006: the disconnect by cause (BRF16) ----------------------
+
+def _cause(ap_db, value, **flags):
+    """Define APDISCSRC as fix-gateway APDISC1 does (str, tol 2000) and set
+    it. Without this call the gateway is older than APDISC1."""
+    fix = ap_db.fix
+    try:
+        item = fix.db.get_item(state.CAUSE_KEY)
+    except KeyError:
+        fix.db.define_item(state.CAUSE_KEY, state.CAUSE_KEY, "str", None,
+                           None, "", 2000, "")
+        item = fix.db.get_item(state.CAUSE_KEY)
+    item.value = value
+    item.old = flags.get("old", False)
+    item.bad = flags.get("bad", False)
+    item.fail = flags.get("fail", False)
+    return item
+
+
+def _disconnect(ap_db):
+    _flying(ap_db)
+    ap_db("APENG", False)
+
+
+def _ap(w):
+    cell = w.model.cells()["ap"]
+    return (cell.text, cell.role, cell.boxed, cell.blink)
+
+
+def test_pilot_disconnect_is_a_caution_that_needs_no_acknowledge(ap_db, qtbot):
+    """AP-DISC-004: APDISCSRC PILOT shows a caution-coloured, boxed, flashing
+    AP while APDISC holds, and the cell goes when the source drops the latch
+    by itself (about 5 s later): nothing is written, no tap is needed."""
+    clock = Clock()
+    _disconnect(ap_db)
+    _cause(ap_db, "PILOT")
+    w = _strip(qtbot, clock)
+    fix = ap_db.fix
+    fix.db.clientthread.sendqueue.put.reset_mock()
+    ap_db("APDISC", True)
+    for _ in range(5):
+        clock.t += 1.0
+        assert _ap(w) == ("AP", fma.ROLE_CAUTION, True, True)
+        assert w.model.animating()
+    assert w._color(fma.ROLE_CAUTION) == QColor("#ffaa00")
+    # The source's self-clear, in its write order (APDISC first on clear).
+    ap_db("APDISC", False)
+    _cause(ap_db, "")
+    assert "ap" not in w.model.cells()
+    assert not w.model.animating()
+    assert sent(fix) == []
+
+
+def test_pilot_disconnect_paints_in_the_caution_colour(ap_db, qtbot):
+    """AP-DISC-004: the painted box is the caution colour, not red."""
+    clock = Clock(1000.0)
+    _disconnect(ap_db)
+    _cause(ap_db, "PILOT")
+    ap_db("APDISC", True)
+    w = _strip(qtbot, clock)
+    rect = w.slot_rects()["ap"]
+    img = w.grab().toImage()
+    amber = red = 0
+    for x in range(int(rect.left()), int(rect.right())):
+        for y in range(w.height()):
+            c = img.pixelColor(x, y)
+            amber += c.red() > 200 and 130 < c.green() < 200 and c.blue() < 60
+            red += c.red() > 200 and c.green() < 60 and c.blue() < 60
+    assert amber > 0 and red == 0
+
+
+@pytest.mark.parametrize("cause", ["AUTO", "", None, "SERVO", "stale"])
+def test_automatic_or_unknown_disconnect_is_todays_red_latch(ap_db, qtbot,
+                                                             cause):
+    """AP-DISC-005: APDISCSRC AUTO, empty, absent (a gateway older than
+    APDISC1), an unknown name or a stale cause: the red, boxed, flashing AP,
+    held with no display time limit until the source clears it. Unknown means
+    AUTO."""
+    clock = Clock()
+    _disconnect(ap_db)
+    if cause == "stale":
+        _cause(ap_db, "PILOT", old=True)
+    elif cause is not None:
+        _cause(ap_db, cause)
+    w = _strip(qtbot, clock)
+    ap_db("APDISC", True)
+    for _ in range(5):
+        clock.t += 60.0
+        assert _ap(w) == ("AP", fma.ROLE_WARNING, True, True)
+    assert w.model.can_acknowledge()
+    ap_db("APDISC", False)
+    assert "ap" not in w.model.cells()
+
+
+def test_a_stale_cause_never_blanks_the_strip(ap_db, qtbot):
+    """AP-DISC-005, AP-STALE-001: APDISCSRC is not a state key. Old, bad or
+    failed, it makes the alert AUTO; the reading stays on the strip."""
+    _disconnect(ap_db)
+    _cause(ap_db, "PILOT", fail=True)
+    ap_db("APDISC", True)
+    w = _strip(qtbot)
+    cells = w.model.cells()
+    assert "nodata" not in cells
+    assert cells["ap"].role == fma.ROLE_WARNING
+    assert cells["lat"].text == "HDG"
+
+
+def test_cause_change_repaints(ap_db, qtbot):
+    """AP-DISC-004: the strip follows APDISCSRC as it changes: a pilot alert
+    the source re-labels AUTO turns red without any other key moving."""
+    _disconnect(ap_db)
+    _cause(ap_db, "PILOT")
+    ap_db("APDISC", True)
+    w = _strip(qtbot)
+    seen = []
+    w.ap.changed.connect(lambda: seen.append(1))
+    assert w.model.cells()["ap"].role == fma.ROLE_CAUTION
+    _cause(ap_db, "AUTO")
+    assert seen
+    assert w.model.cells()["ap"].role == fma.ROLE_WARNING
+
+
+def test_tap_during_a_pilot_flash_only_clears_it_early(ap_db, qtbot):
+    """AP-DISC-002, AP-DISC-004: a tap during a PILOT flash sends DISC, which
+    the source takes as an early clear (APDISC1); engaged, it sends
+    nothing."""
+    _disconnect(ap_db)
+    _cause(ap_db, "PILOT")
+    ap_db("APDISC", True)
+    ap_db("APCMD", "7 AP")
+    fix = ap_db.fix
+    fix.db.clientthread.sendqueue.put.reset_mock()
+    w = _strip(qtbot)
+    qtbot.mouseClick(w, Qt.MouseButton.LeftButton)
+    assert sent(fix) == [("APCMD", "8 DISC")]
+    fix.db.clientthread.sendqueue.put.reset_mock()
+    ap_db("APENG", True)
+    qtbot.mouseClick(w, Qt.MouseButton.LeftButton)
+    assert sent(fix) == []
+
+
+def test_a_cas_acknowledge_never_writes_apcmd(ap_db, qtbot):
+    """AP-DISC-006 (Bill, 2026-12-15, ruling 3): no coupling between the CAS
+    acknowledge and the autopilot. Acknowledging a CAS list with an AUTO
+    disconnect latched writes CASACK only: no APCMD, and the red
+    AP stays."""
+    from pyefis.instruments.cas import model as cm
+    from tests.instruments.cas.test_model import Bus, Clock as CASClock, make
+    _disconnect(ap_db)
+    _cause(ap_db, "AUTO")
+    ap_db("APDISC", True)
+    w = _strip(qtbot)
+    fix = ap_db.fix
+    fix.db.clientthread.sendqueue.put.reset_mock()
+    cas_clock = CASClock()
+    bus = Bus(cas_clock)
+    bus.publish(["3|0|APDISC|AP DISCONNECT|"])
+    m = make(bus, cas_clock)
+    assert m.acknowledge()
+    assert bus.items[cm.ACK_KEY].sent
+    assert sent(fix, keys=("APCMD",)) == []
+    assert w.model.cells()["ap"].role == fma.ROLE_WARNING
+
+
+def test_cas_package_has_no_autopilot_writer():
+    """AP-DISC-006: nothing under instruments/cas can write an autopilot
+    request; the tone player only reads APState."""
+    import pathlib
+    root = pathlib.Path(fma.__file__).resolve().parents[1] / "cas"
+    for path in root.rglob("*.py"):
+        text = path.read_text()
+        for word in ("send_request", "APCMD", "output_value(\"DISC"):
+            assert word not in text, (path.name, word)
+
+
+def test_causes_match_the_gateway_declaration():
+    """AP-DISC-005: the cause names are fix-gateway's
+    ``autopilot_names.DISC_SOURCES`` (CI sets FIXGW_AUTOPILOT_NAMES)."""
+    import os
+    import pathlib
+    from tests.instruments.autopilot.test_mode_enums import string_tuples
+    env = os.environ.get("FIXGW_AUTOPILOT_NAMES")
+    if not env:
+        pytest.skip("FIXGW_AUTOPILOT_NAMES not set (CI sets it)")
+    declared = string_tuples(pathlib.Path(env).read_text())
+    assert set(declared["DISC_SOURCES"]) == {state.CAUSE_PILOT,
+                                             state.CAUSE_AUTO}
+
+
 # -- AP-STALE-001..003 --------------------------------------------------------
 
 @pytest.mark.parametrize("key", state.STATE_KEYS)
