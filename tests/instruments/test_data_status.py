@@ -927,3 +927,58 @@ def test_fit_detail_elides_without_structured_fields(app):
     pk = {"detail": "a long free-text detail with no cycle fields at all"}
     out = data_status.fit_detail(pk, fm, 80)
     assert out.endswith("…") and fm.horizontalAdvance(out) <= 80
+
+
+# --- VFR charts: one "VFR Charts" row carrying the FAA caution (SECT7) -------
+
+def _charts(region, **over):
+    p = {"id": f"charts-{region}", "name": "Charts", "kind": "charts",
+         "regions": [region], "cycle": "261029", "expires": "2026-12-24",
+         "status": "current", "severity": "none",
+         "detail": "261029 to 2026-12-24"}
+    p.update(over)
+    return p
+
+
+def test_one_charts_pack_is_the_vfr_charts_row_with_the_caution():
+    rows = data_status.display_rows([_bench_packs()[0], _charts("us-west")])
+    c = rows[1]
+    assert c["name"] == "VFR Charts"
+    assert (c["status"], c["detail"], c["cycle"], c["expires"]) == (
+        "current", "261029 to 2026-12-24", "261029", "2026-12-24")
+    assert c["caution"] == data_status.CHARTS_CAUTION
+    assert c["caution"].startswith("Caution: The source charts are primarily "
+                                   "designed for VFR navigational purposes")
+
+
+def test_charts_regions_collapse_like_terrain():
+    packs = _bench_packs() + [
+        _charts("us-west"),
+        _charts("us-central", status="EXPIRED", severity="amber",
+                detail="261029 expired")]
+    rows = data_status.display_rows(packs)
+    c = [r for r in rows if r.get("kind") == "charts"]
+    assert len(c) == 1 and len(rows) == 8
+    assert c[0]["name"] == "VFR Charts (2 regions)"
+    assert (c[0]["status"], c[0]["severity"], c[0]["detail"]) == (
+        "EXPIRED", "amber", "us-central EXPIRED")
+    assert c[0]["caution"] == data_status.CHARTS_CAUTION
+    # Terrain still collapses, and nothing else moved.
+    assert [r["id"] for r in rows] == ["airports-conus", "highways-conus",
+        "navaids-conus", "obstacles-conus", "procedures-conus", "terrain",
+        "water-na", "charts"]
+
+
+def test_the_caution_is_painted_whole_under_the_row(app, tmp_path):
+    doc = dict(SAMPLE, packs=_bench_packs() + [_charts("us-west")])
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)))
+    w.resize(800, 480)
+    w.show()
+    w.grab()
+    assert len(w._painted_cautions) == 1
+    text, rect = w._painted_cautions[0]
+    assert text == data_status.CHARTS_CAUTION       # wrapped, never elided
+    top, bottom = w._pack_span
+    assert rect.top() >= top + 8 * w.row_h          # under the eighth row
+    assert bottom >= rect.bottom()                  # the list ends below it
+    assert bottom <= w.btn_continue.y()             # above the buttons

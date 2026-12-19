@@ -80,6 +80,7 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `ap_annunciator` | Autopilot Mode Annunciator | attitude | `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `APDISCSRC`, `VSSEL`, `IASSEL` | -- |
 | `arc_gauge` | Arc Gauge | gauge | -- | [Engine & Data Gauges](Widgets-Engine-Gauges#arc_gauge) |
 | `atitude_indicator` | Attitude Indicator | attitude | `PITCH`, `ROLL`, `ALAT`, `TAS` | [Attitude & SVS](Widgets-Attitude-and-SVS#atitude_indicator) |
+| `audio_panel` | Audio Panel | control | `AUD1MIC`, `AUD1COM1`, `AUD1COM2`, `AUD1NAV1`, `AUD1NAV2`, `AUD1ADF1`, `AUD1MKR`, `AUD1ALRT`, `AUD1ISO`, `AUD1AUX`, `AUD1VOL`, `AUD1ALRTV`, `AUD1AUXV`, `AUDMODE`, `AUDSQL`, `AUDPATH`, `AUDCMD` | [Text & Interactive](Widgets-Text-and-Interactive#audio_panel) |
 | `autopilot_panel` | Autopilot Panel | navigation | `APCMD`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT` | -- |
 | `button` | Button | control | -- | [Text & Interactive](Widgets-Text-and-Interactive#button) |
 | `cas_marker` | CAS Marker | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_marker) |

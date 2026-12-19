@@ -17,6 +17,7 @@ page is on [Navigation](Widgets-Navigation#flight_plan).
 | `com_radio` | One COM radio: active and standby frequencies, lamps and a flip-flop key. | touch and knob |
 | `nav_radio` | One NAV radio: active and standby frequencies, the station ident, a VOR or LOC tag and a flip-flop key. | touch and knob |
 | `xpdr` | The transponder's control head: code, mode, reply, IDENT, VFR, a 0-7 keypad, and a special code annunciated. | touch and knob |
+| `audio_panel` | The audio panel: seat, intercom mode, mic select, receiver listen, isolation, alerts, AUX and levels, as on the Tessera AUDIO page. | touch |
 
 For a number that turns yellow or red at its own limits, use
 [`numeric_display`](Widgets-Engine-Gauges#numeric_display) instead of
@@ -303,7 +304,7 @@ case-sensitive.
 | `show next screen` / `show previous screen` | any | Step through the screens, wrapping. |
 | `set value` | `KEY,value` | Write a FIX value. |
 | `change value` | `KEY,delta` | Add to a FIX value, held within its range. |
-| `change value wrap` | `KEY,delta[,period[,skip V while OTHER W]]` | Add to a FIX value, wrapping through its range (max - min). A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Without it, `HEADBUG` (0..359.9 on the bus) lands on 358.9. A stepped key gives its step count: `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `MAPDCLTR,1,5`, 0 to 4 and back to 0, and so does the stock binding on that key. A fourth part steps over value V while the key OTHER holds W: `buttons/map-nd.yaml` runs `MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1`, off, arc, centred in track up and off, centred in north up; a held V is left as it is until the next step. |
+| `change value wrap` | `KEY,delta[,period[,skip V while OTHER W]]` | Add to a FIX value, wrapping through its range. Without a period the span is max - min + 1, every value of an index key, whose max is its highest value (fix-gateway BRF38): `MAPSTYLE,1` steps 0, 1, 0. A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Every shipped binding gives its period, so a value added to the key later does not join the cycle: `buttons/cdi-source.yaml` runs `NAVSRC,1,3`, NAV1, NAV2, GPS, and leaves out GPS2 (3). A stepped key gives its step count: `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `MAPDCLTR,1,5`, 0 to 4 and back to 0, and so does the stock binding on that key. A fourth part steps over value V while the key OTHER holds W: `buttons/map-nd.yaml` runs `MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1`, off, arc, centred in track up and off, centred in north up; a held V is left as it is until the next step. |
 | `sync value` | `DEST,SOURCE` | Copy one FIX value to another: `HEADBUG,HEAD`. |
 | `toggle bit` | `KEY` | Invert a boolean FIX value. |
 | `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). Nothing happens, and any focus stays, if no showing value edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run `focus: ALTSEL`, `VSSEL` and `IASSEL`. `COMSTDFREQ1` (or `COMSTDFREQSET1`) gives the knob to COM1's standby frequency, on a `com_radio` or on a gauge whose knob tunes it; `buttons/com1-standby-focus.yaml` and `com2-standby-focus.yaml` (`TSBTN{id}51`, `TSBTN{id}52`) run `focus: COMSTDFREQ1` and `COMSTDFREQ2`. `buttons/nav1-standby-focus.yaml` and `nav2-standby-focus.yaml` (`TSBTN{id}64`, `TSBTN{id}65`) run `focus: NAV1STDFREQ` and `NAV2STDFREQ`, which a `nav_radio` answers. The stock bindings on all these keys do the same. |
@@ -783,6 +784,90 @@ transponder transmits, never the air data altitude (14 CFR 91.217). With no
 - type: xpdr
   options:
     encoder_order: 400050
+```
+
+---
+
+## `audio_panel`
+
+<!-- generated:audio_panel -->
+
+**Audio Panel** · palette category `control`
+
+FIX keys it reads by default: `AUD1MIC`, `AUD1COM1`, `AUD1COM2`, `AUD1NAV1`, `AUD1NAV2`, `AUD1ADF1`, `AUD1MKR`, `AUD1ALRT`, `AUD1ISO`, `AUD1AUX`, `AUD1VOL`, `AUD1ALRTV`, `AUD1AUXV`, `AUDMODE`, `AUDSQL`, `AUDPATH`, `AUDCMD`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `station` | Seat | `1` | 1 to 8, step 1 | the headset station shown at start: 1 the pilot, 2 the copilot, 3 to 8 the passengers. SEAT steps through the stations the installation has; a seat it lacks shows its last |
+| `text_color` | Text colour | `#ffffff` | colour | key names, levels, and DIGITAL or SIM |
+| `label_color` | Label colour | `#aaaaaa` | colour | captions, NONE, and a key with no data or no press |
+| `lamp_color` | Lamp colour | `#00ff00` | colour | a lit key: the seat hears it, or it is selected |
+| `mode_color` | Mode colour | `#4d8dff` | colour | the intercom mode shown on MODE (ISO, CREW or ALL), as the Tessera page's |
+| `caution_color` | Caution colour | `#ffaa00` | colour | AUDIO PATH ANALOG, UNKNOWN, PENDING or NO DATA, and a level the gateway flags bad |
+| `key_color` | Key colour | `#101418` | colour | the key face |
+| `line_color` | Line colour | `#ffffff` | colour | the border of a key that takes a press |
+| `bg_color` | Background | `#000000` | colour | ground behind the keys, and the text on a lit key |
+
+<!-- /generated -->
+
+The audio panel on the glass: a second control head beside the Tessera
+AUDIO page, with the same keys and the same meanings. A builder with no
+Tessera, or with it on the other side of the panel, works the audio panel
+here.
+
+| Row | Keys |
+|---|---|
+| 1 | SEAT, MODE, ISO, ALERTS, AUDIO PATH |
+| 2 | MIC 1, COM 1, MIC 2, COM 2, AUX |
+| 3 | NAV 1, NAV 2, ADF, MKR |
+| 4 | VOLUME with - and +, ALERT LEVEL with - and + |
+| 5 | SQUELCH with - and +, AUX LEVEL with - and + |
+
+- **SEAT** shows the headset station the keys act on (PILOT, COPILOT or
+  PASSENGER) and steps through the stations the installation has, set in
+  the configurator's intercom section, and round. It changes nothing on the
+  bus. `station` picks the seat shown at start.
+- **MODE** shows the intercom mode (ISO, CREW or ALL) and asks for the next
+  one: ISO, CREW, ALL and round. A mode is a preset: it resets every seat's
+  receivers and isolation. It takes a press only at seats 1 and 2; at a
+  passenger's seat it reads SET BY CREW.
+- **ISO, ALERTS, AUX and the receivers** are lamps. Lit (green) means the
+  seat has it; the caption says ON or OFF. The crew's ALERTS read ALWAYS ON
+  and take no press: the crew always hear the alert tones.
+- **MIC 1 and MIC 2** select the radio the seat's push-to-talk keys. A lit
+  key pressed again selects none (intercom only). A passenger has no mic
+  select: the keys read CREW ONLY.
+- **The levels**: VOLUME and AUX LEVEL in dB, SQUELCH in steps, and the
+  ALERT LEVEL above the alert floor the installer set. The floor is the
+  bottom of its range, so the readout says FLOOR there and FLOOR +n above
+  it. Each - or + is one step (2 dB, or one squelch step).
+- **AUDIO PATH** is the one audio state the display annunciates. ANALOG
+  (the failover relays have dropped), UNKNOWN (a mixer is configured and
+  silent) and PENDING (the mixer has not confirmed the routing for 2 s) are
+  amber. NONE (no mixer) is grey; DIGITAL and SIM are white.
+
+**The panel asks, the audio plugin decides.** A press writes one request to
+`AUDCMD` and nothing else, and a lamp lights only from the state the audio
+plugin reports. A refused request (the pilot turning off the COM their mic
+selects, for example) changes no lamp. A switch asks for the state it does
+not show, ON for a dark key and OFF for a lit one, so this panel, a second
+display and a Tessera pressing the same key at once all agree.
+
+**When data is missing.** When the audio plugin stops (`AUDPATH` goes old),
+or a key a control reads is old, bad, failed or not in the database, that
+control reads NO DATA, greyed with a dashed outline, and a press does
+nothing. A level shows `--`. A level reported bad stays, in amber. SEAT
+still works.
+
+The keys are fix-gateway's audio panel block (`database/audio_panel.yaml`).
+
+```yaml
+- type: audio_panel
+  row: 60
+  column: 0
+  span: {rows: 40, columns: 60}
+  options:
+    station: 1
 ```
 
 ---

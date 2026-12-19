@@ -59,6 +59,7 @@ INSTRUMENTS = {
     "ComRadio": "pyefis.instruments.radio",
     "NavRadio": "pyefis.instruments.radio",
     "Transponder": "pyefis.instruments.radio.xpdr",
+    "AudioPanel": "pyefis.instruments.audio",
     "ModeAnnunciator": "pyefis.instruments.autopilot.fma",
     "Annunciator": "pyefis.instruments.annunciator",
     "TabSection": "pyefis.instruments.tab_section",

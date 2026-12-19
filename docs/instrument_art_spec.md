@@ -1,9 +1,8 @@
 # Instrument art -- SVG faces for described instruments
 
-Status: **the format is built (INS13, pyEfis#916); the painter, converter and configurator twin
-are not.** INS12 spike (AER-8331, pyEfis#908). This document is the contract for the build items
-in section 12. Until the painter draws curves and gradients (INS14), a description that needs them
-shows the `INVALID INSTRUMENT` placeholder on the device, never a partial drawing. The version 1 contract for what is built today stays
+Status: **the format (INS13, pyEfis#916) and the pyEfis painter and art cache (INS14,
+pyEfis#918) are built; the converter and configurator twin are not.** INS12 spike (AER-8331,
+pyEfis#908). This document is the contract for the build items in section 12. The version 1 contract for what is built today stays
 `docs/instrument_description_spec.md`; nothing here changes how a file without `art` is read.
 
 A described instrument (`user.*`) can draw only circles, rects, lines, polylines, polygons,
@@ -323,7 +322,26 @@ points, a `d` of 90112 characters, 262144 bytes), and it measured the parse:
   per file at startup. The cost is the three YAML passes over the long `d` strings.
 - A file over 64 KiB is read only to find its `art` block: one that turns out not to have
   `art` is refused under B5 exactly as before, with the same message.
-- INS14 times the uncached paint at the cap on the Pi before merge.
+- **INS14 timed the paint on the Pi 5** (pyEfis's venv, Qt 6.8.2, offscreen, median of 9;
+  `tools/time_described_art.py`, evidence in `docs/images/ins14/`):
+
+  | File | Span | Uncached art paint | First frame (cache miss) | Later frame (cache hit) |
+  |---|---|---|---|---|
+  | `valid/art_face.yaml` | 480 / 800 | 2.5 / 3.8 ms | 3.1 / 6.3 ms | 0.8 / 1.9 ms |
+  | Badseed altimeter (`docs/images/ins14/alt_badseed.yaml`) | 480 / 800 | 3.8 / 6.0 ms | 6.2 / 9.7 ms | 0.8 / 2.0 ms |
+  | `valid/art_limits.yaml` (every cap) | 480 / 800 | 1005 / 2260 ms | 1094 / 2350 ms | 0.9 / 2.1 ms |
+
+- **The at-cap file is 22 to 40 times the estimate above** (46 and 57 ms). The estimate scaled
+  by points; the cost is set by the area the outlines sweep. The at-cap file's three 4096-point
+  curves zig-zag back over one diagonal about 46 times each, and its 1020 small gradient circles
+  cost about 0.2 ms each. The five real faces paint in 2-41 ms with the INS14 painter, as in
+  section 1.
+- **No count limit bounds the cost, in art or in version 1.** A file valid under every limit,
+  with one 4096-point art curve of width 100 crossing the canvas, takes 4.4 s to draw once at
+  480 px and 7.3 s at 800. A version 1 file with 16 polylines of 64 points at width 100 takes
+  2.5 s on every frame at 480 px (`docs/images/ins14/stress.py`). Both pass pyEfis's 3 s freeze
+  monitor. A drawing-cost limit is an open decision (pyEfis#918); the counts above are
+  unchanged.
 
 ## 8. Painting: the art is cached
 
@@ -331,8 +349,9 @@ points, a `d` of 90112 characters, 262144 bytes), and it measured the parse:
 (INS14).
 - **Why.** The measured uncached cost (section 1) is a large share of a frame, and the art
   never changes with the value.
-- **What invalidates the cache:** span size, the `art.visible_if` option, the instrument's
-  `font_family` (art text with no `font` uses it), and the description itself. Not the theme:
+- **What invalidates the cache:** span size (in device pixels, so the device pixel ratio too),
+  the `art.visible_if` option, the instrument's `font_family` (art text with no `font` uses
+  it), and the description itself. Not the theme:
   art colours are literals (section 3.1) and read nothing from it. A value change does not.
 - **Memory.** The image costs width x height x 4 bytes: 0.9 MB at 480 px, 2.6 MB at 800 px.
   That is ordinary process memory, not the GPU's CMA pool.

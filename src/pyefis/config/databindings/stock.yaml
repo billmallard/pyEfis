@@ -116,7 +116,7 @@ items:
   - key: TSBTN{id}33    # buttons/cdi-source.yaml
     condition: True
     action: change value wrap
-    args: "NAVSRC, 1"
+    args: "NAVSRC, 1, 3"
   - key: TSBTN{id}36    # buttons/baro-focus.yaml
     condition: True
     action: focus

@@ -40,9 +40,12 @@ def changeValue(arg):
 
 # Change a value but wrap within the key's [min, max] range instead of clamping.
 # arg should be "key,delta" or "key,delta,period".  Without a period the span is
-# max - min, which suits an index key (NAVSRC 0..3 cycles 0, 1, 2).  A circular
-# key declares its circle as the period: HEADBUG is 0.0..359.9 on the bus, so
-# "HEADBUG, -1" alone would land 0 on 358.9; "HEADBUG, -1, 360" lands it on 359.
+# max - min + 1, every value of an index key, whose max is its highest value,
+# inclusive (fix-gateway BRF38): MAPSTYLE 0..1 steps 0, 1, 0.  A shipped binding
+# still passes its period, so a value added to a key later (NAVSRC 3, GPS2) does
+# not join the cycle: "NAVSRC, 1, 3" steps 0, 1, 2.  A circular key declares its
+# circle as the period: HEADBUG is 0.0..359.9 on the bus, so "HEADBUG, -1, 360"
+# lands 0 on 359.
 # A fourth part, "skip V while OTHER W", steps over V while the key OTHER holds
 # W: "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1" steps the ND off, ctr, off in
 # north up, where a map draws the arc as the ctr rose (NDNUP1), and off, arc,
@@ -63,7 +66,7 @@ def changeValueWrap(arg):
     if len(args) > 2:
         span = float(args[2])
     else:
-        span = i.max - i.min
+        span = i.max - i.min + 1
     if span <= 0:
         i.value += i.dtype(args[1])
     else:
