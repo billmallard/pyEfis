@@ -10,6 +10,15 @@ sys.modules["pyavtools.fix.client"] = tests.mock_db.client
 sys.modules["pyavtools.scheduler"] = tests.mock_db.scheduler
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _one_qapplication_first(qapp):
+    # A worker whose first test paints with no QApplication (a QImage and
+    # drawText, before any qtbot test made one) aborts in Qt's font code, and
+    # takes the worker with it. pytest-qt's session qapp, made before any test,
+    # gives every worker a QApplication whatever order xdist hands it tests in.
+    yield qapp
+
+
 @pytest.fixture(autouse=True)
 def _drop_a_deleted_hmi_actions():
     # CIFAST: pyefis.hmi.actions is a module global. A test that tears down the Qt
