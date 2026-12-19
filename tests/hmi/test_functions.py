@@ -63,13 +63,27 @@ class _Item:
 
 
 # changeValueWrap wraps within [min, max] instead of clamping. Without a
-# period the span is max - min, so HEADBUG (0..359.9) lands 0 - 1 on 358.9.
-def test_changeValueWrap_without_period_spans_max_minus_min(fix_mock):
-    item = _Item(0.0, 0.0, 359.9)
+# period the span is max - min + 1, every value of an index key, whose max is
+# its highest value (fix-gateway BRF38): MAPSTYLE 0..1 steps 0, 1, 0, and
+# MAPNDMODE 0..2 steps 0, 1, 2, 0 either way round.
+def test_changeValueWrap_without_period_steps_every_index_value(fix_mock):
+    item = _Item(0, 0, 1)
+    item.dtype = int
     fix_mock.db.get_item.return_value = item
-    pyefis.hmi.functions.changeValueWrap("HEADBUG, -1")
-    assert round(item.value, 1) == 358.9
+    seen = []
+    for _ in range(3):
+        pyefis.hmi.functions.changeValueWrap("MAPSTYLE, 1")
+        seen.append(item.value)
+    assert seen == [1, 0, 1]
     assert item.output_called
+    item = _Item(0, 0, 2)
+    item.dtype = int
+    fix_mock.db.get_item.return_value = item
+    seen = []
+    for _ in range(4):
+        pyefis.hmi.functions.changeValueWrap("MAPNDMODE, -1")
+        seen.append(item.value)
+    assert seen == [2, 1, 0, 2]
 
 
 # DSP2b (AER-6707): a declared 360 period makes HEADBUG a real circle.
@@ -103,37 +117,36 @@ def test_changeValueWrap_period_360_stays_on_whole_degrees(fix_mock):
     assert seen == [4.0, 3.0, 2.0, 1.0, 0.0, 359.0, 358.0, 357.0, 356.0, 355.0]
 
 
-def test_changeValueWrap_up_across_max(fix_mock):
-    item = _Item(357.0, 0.0, 359.9)
-    fix_mock.db.get_item.return_value = item
-    pyefis.hmi.functions.changeValueWrap("HEADBUG, 5")
-    assert round(item.value, 1) == 2.1
-
-
 def test_changeValueWrap_within_range_is_plain_add(fix_mock):
     item = _Item(100.0, 0.0, 359.9)
     fix_mock.db.get_item.return_value = item
-    pyefis.hmi.functions.changeValueWrap("HEADBUG, 20")
+    pyefis.hmi.functions.changeValueWrap("HEADBUG, 20, 360")
     assert round(item.value, 1) == 120.0
 
 
-# NAVSRC is 0..3 on the bus; the shipped CDI SRC action declares no period, so
-# it cycles 0, 1, 2 and never reaches 3 (GPS2). Nothing writes 3 yet; pinned so
-# a change to the default span is a deliberate one (DSP2b).
+# NAVSRC is 0..3 on the bus, 3 being GPS2. The shipped CDI SRC action declares
+# the span 3, so it cycles 0, 1, 2 and never reaches 3; without the span it
+# would now step to GPS2 (BRF38).
 def test_changeValueWrap_navsrc_cycles_0_1_2(fix_mock):
     item = _Item(0, 0, 3)
     item.dtype = int
     fix_mock.db.get_item.return_value = item
     seen = []
     for _ in range(4):
-        pyefis.hmi.functions.changeValueWrap("NAVSRC, 1")
+        pyefis.hmi.functions.changeValueWrap("NAVSRC, 1, 3")
         seen.append(item.value)
     assert seen == [1, 2, 0, 1]
+    item.value = 0
+    seen = []
+    for _ in range(4):
+        pyefis.hmi.functions.changeValueWrap("NAVSRC, 1")
+        seen.append(item.value)
+    assert seen == [1, 2, 3, 0]
 
 
 def _nd_items(nd, orient):
-    """MAPNDMODE (int 0..3, fix-gateway map.yaml) and MAPORIENT, by name."""
-    items = {"MAPNDMODE": _Item(nd, 0, 3), "MAPORIENT": _Item(orient, 0, 2)}
+    """MAPNDMODE (int 0..2, fix-gateway map.yaml) and MAPORIENT, by name."""
+    items = {"MAPNDMODE": _Item(nd, 0, 2), "MAPORIENT": _Item(orient, 0, 1)}
     for item in items.values():
         item.dtype = int
     return items
@@ -194,7 +207,8 @@ def _wrap_args_shipped():
 
 
 # The shipped heading-bug controls declare the 360 circle (button files and the
-# panel databindings alike); CDI SRC declares none.
+# panel databindings alike); CDI SRC declares its three sources, NAV1, NAV2
+# and GPS (BRF38).
 def test_shipped_wrap_actions_declare_their_circle():
     args = _wrap_args_shipped()
     headbug = [(f, a) for f, a in args if a.split(",")[0].strip() == "HEADBUG"]
@@ -205,7 +219,17 @@ def test_shipped_wrap_actions_declare_their_circle():
         parts = [p.strip() for p in a.split(",")]
         assert len(parts) == 3 and float(parts[2]) == 360.0, (f, a)
     for f, a in navsrc:
-        assert len(a.split(",")) == 2, (f, a)
+        parts = [p.strip() for p in a.split(",")]
+        assert len(parts) == 3 and float(parts[2]) == 3.0, (f, a)
+
+
+# BRF38: no shipped wrap leans on the default span, so a value fix-gateway adds
+# to a key's range later never joins a button's cycle.
+def test_every_shipped_wrap_action_gives_its_period():
+    args = _wrap_args_shipped()
+    assert len(args) >= 10, args
+    for f, a in args:
+        assert len(a.split(",")) >= 3, (f, a)
 
 
 # syncValue copies the source key's value into the destination key.

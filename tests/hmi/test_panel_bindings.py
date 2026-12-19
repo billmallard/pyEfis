@@ -133,11 +133,11 @@ def panel_keys(fix):
         if key == "MAPSTYLE":
             fix.db.define_item(key, key, "int", 0, 1, "index", 0, "")
         elif key == "MAPORIENT":
-            # fix-gateway database/map.yaml: 0 to 2, as shipped.
-            fix.db.define_item(key, key, "int", 0, 2, "index", 0, "")
+            # fix-gateway database/map.yaml: 0 to 1, as shipped (BRF38).
+            fix.db.define_item(key, key, "int", 0, 1, "index", 0, "")
         elif key == "MAPNDMODE":
-            # fix-gateway database/map.yaml: 0 to 3, as shipped.
-            fix.db.define_item(key, key, "int", 0, 3, "index", 0, "")
+            # fix-gateway database/map.yaml: 0 to 2, as shipped (BRF38).
+            fix.db.define_item(key, key, "int", 0, 2, "index", 0, "")
         else:
             fix.db.define_item(key, key, "bool", None, None, "", 0, "")
         fix.db.set_value(key, initial)
@@ -255,8 +255,8 @@ def test_each_binding_is_its_button_files_command():
 
 def test_declutter_pulse_cycles_every_level_with_no_map_showing(panel_keys):
     # DCLTR3: the Tessera map page's DECLUTTER key pulses TSBTN150, and the
-    # level steps 0 -> 1 -> 2 -> 3 -> 4 -> 0 on any screen.  The span 5
-    # matters: MAPDCLTR runs 0 to 4, so the default span (4) would skip 4.
+    # level steps 0 -> 1 -> 2 -> 3 -> 4 -> 0 on any screen, with the
+    # binding's explicit span 5 (MAPDCLTR runs 0 to 4).
     _start()
     level = panel_keys.db.get_item("MAPDCLTR")
     seen = []
@@ -333,8 +333,8 @@ def test_style_pulse_cycles_standard_and_nav_only(panel_keys):
 def test_orientation_pulse_steps_track_up_and_north_up(panel_keys):
     # MAPORIENT1: the Tessera map page's ORIENT key pulses TSBTN166, and
     # the map steps track up (0), north up (1), track up.  MAPORIENT's max
-    # is 2 in fix-gateway; the span 2 keeps the press off 2, which no map
-    # draws, whatever max a gateway gives the key.
+    # is 1 in fix-gateway (BRF38; 2 before it); the span 2 keeps the press
+    # off 2, which no map draws, whatever max a gateway gives the key.
     _start()
     orient = panel_keys.db.get_item("MAPORIENT")
     seen = []
@@ -359,9 +359,9 @@ def test_orientation_binding_is_skipped_on_a_gateway_without_slot_66(
 
 def test_nd_pulse_steps_off_arc_and_centred(panel_keys):
     # TESSND1: the Tessera map page's ND key pulses TSBTN167, and the ND
-    # steps off (0), expanded (1), ctr (2), off.  MAPNDMODE's max is 3 in
-    # fix-gateway; the span 3 keeps the press off 3, which is no mode,
-    # whatever max a gateway gives the key.
+    # steps off (0), expanded (1), ctr (2), off.  MAPNDMODE's max is 2 in
+    # fix-gateway (BRF38; 3 before it); the span 3 keeps the press off 3,
+    # which is no mode, whatever max a gateway gives the key.
     _start()
     nd = panel_keys.db.get_item("MAPNDMODE")
     seen = []

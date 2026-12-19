@@ -94,8 +94,8 @@ def test_mode_follows_key(fix, qtbot):
 
 def test_button_wrap_cycles_modes(fix, qtbot):
     """A button's 'change value wrap' on the key steps off -> expanded -> ctr
-    -> off (key max = the mode count, the MAPORIENT convention)."""
-    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, len(nd.ND_MODES),
+    -> off (key max = the highest mode, fix-gateway BRF38)."""
+    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, len(nd.ND_MODES) - 1,
                        "", 0, "")
     fix.db.set_value("MAPNDMODE", 0)
     item = fix.db.get_item("MAPNDMODE")
@@ -111,8 +111,8 @@ def test_button_wrap_cycles_modes(fix, qtbot):
 
 def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     """G11d (AER-5388): the shipped map-controls screen binds MAPNDMODE and
-    its ND button steps it. The key is defined as fix-gateway's custom.yaml
-    ships it (int, 0..3)."""
+    its ND button steps it. The key is defined as fix-gateway's map.yaml
+    ships it (int, 0..2, BRF38)."""
     from pathlib import Path
 
     import yaml
@@ -138,9 +138,9 @@ def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     assert wraps.count(nd_wrap) == 1
     assert len({b["dbkey"] for b in buttons}) == len(buttons)
 
-    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, 3, "index", 0, "")
+    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, 2, "index", 0, "")
     fix.db.set_value("MAPNDMODE", 0)
-    fix.db.define_item("MAPORIENT", "MAPORIENT", "int", 0, 2, "index", 0, "")
+    fix.db.define_item("MAPORIENT", "MAPORIENT", "int", 0, 1, "index", 0, "")
     fix.db.set_value("MAPORIENT", 0)
     item = fix.db.get_item("MAPNDMODE")
     item.bad = item.fail = False
