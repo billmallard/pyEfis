@@ -768,6 +768,44 @@ altitude.
 | **MAP-ASP-006** | The palette tables carry the airspace keys in both styles, and each nav-only airspace colour is at least 3:1 against black and the water fill. | `tests/instruments/test_map_nav_only.py::test_palette_tables_have_the_same_keys`, `tests/instruments/test_map_airspace_layer.py::test_nav_only_colours_clear_3_to_1_on_black_and_water`, `::test_each_standard_outline_clears_6_to_1_on_its_casing` |
 | **MAP-ASP-007** | With the published pack, the worker render at 160 NM is within 600 ms and the paint p95 with labels at 40 NM within 15 ms (section 9), at Los Angeles, Washington and the Nellis ranges; label text is drawn once per label and blitted after that. | `tests/perf/test_map_airspace_budget.py` (the timed rows need `PYEFIS_AIRSPACE_PACK`; without it they skip) |
 
+### 5.15 VFR charts (`charts`, z=1, default off, SECT7, CAP-206, billmallard/pyEfis#819)
+
+The FAA Sectional and TAC rasters from makerplane-data's charts pack (SECT4,
+makerplane-data `docs/charts.md`), drawn over the terrain relief and under every
+other layer, with ownship on top: Bill reopened guardrail 5 for the FAA VFR
+raster charts on 2026-12-10 (AER-7676), because they carry the FAA's own
+georeferencing. The layer has no projection code: its window is the terrain's
+(`layers.window_grid`) and it is blitted the terrain's way
+(`paint_window_images`). The tiles are already on the map's lat/lon grid, so the
+worker's job is a nearest gather.
+
+- **Reader** (`map/chart_tiles.py`): a `.pack` zip, a directory of them, an
+  extracted pack, or `<pack id>/current/`; only `current` is read. Tiles are
+  640 px spanning 2^-k degrees, Sectional k=0-2, TAC k=3.
+- **Level:** the one whose pitch (174, 87, 43.5, 21.7 m) is nearest the window's
+  metres per pixel, the way terrain picks a mip. At k=3 the Sectional's k=2 is
+  drawn first and the TAC over it, so the Sectional shows where no TAC covers or
+  a TAC masks an inset.
+- **Cache:** palette indices (0.4 MB a tile), LRU under `charts_cache_mb`. An
+  RGBA seam tile is reduced to its own colours on decode. PNGs decode with Qt.
+- Props `layer_charts` (default **off**), `charts_path`, `charts_max_nm`
+  (default 40: a chart read at k=0 is a picture, SECT1 brief 2.2),
+  `charts_cache_mb` (default 32). No pilot toggle and no FIX key yet.
+- **Data Status:** the chart packs collapse to one "VFR Charts" row, as terrain's
+  regions do, with the FAA caution from the charts' metadata under it.
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-CHT-001** | A tile pixel is drawn at its own latitude and longitude (row 0 north, nearest by floor, the builder's pixel-centre sampling), and adjacent tiles meet without a gap. | `tests/instruments/test_map_chart_tiles.py::test_a_pixel_is_drawn_at_its_own_latitude_and_longitude`, `::test_adjacent_tiles_meet_without_a_gap`, `::test_member_names_match_the_builder_layout` |
+| **MAP-CHT-002** | The level is the nearest pitch; at k=3 the TAC draws over the Sectional and its transparent pixels show the Sectional; coarse levels are read at their own level. | `tests/instruments/test_map_chart_tiles.py::test_level_is_the_nearest_pitch`, `::test_tac_draws_over_the_sectional_and_shows_it_through_masks`, `::test_coarse_levels_are_read_at_their_own_level`, `tests/instruments/test_map_charts_layer.py::test_window_level_follows_range` |
+| **MAP-CHT-003** | The cache holds palette indices under its byte cap, least recently used out first; PNG-8 and RGBA tiles both decode to indices; a tile that does not decode is skipped and not read again. | `tests/instruments/test_map_chart_tiles.py::test_cache_holds_indices_under_its_byte_cap`, `::test_png8_decodes_to_its_indices_and_palette`, `::test_rgba_tile_reduces_to_its_own_colours`, `::test_a_tile_that_does_not_decode_is_skipped_and_remembered` |
+| **MAP-CHT-004** | Every install form is read, only `current`; a missing, broken or wrong-kind pack is refused without raising and the layer draws nothing. | `tests/instruments/test_map_chart_tiles.py::test_every_install_form_is_read`, `::test_only_current_is_read`, `::test_missing_or_wrong_kind_is_not_ready`, `tests/instruments/test_map_charts_layer.py::test_layer_without_a_pack_draws_nothing` |
+| **MAP-CHT-005** | The layer is off by default, sits between terrain and rivers, takes its screen options, and draws nothing above `charts_max_nm`. | `tests/instruments/test_map_charts_layer.py::test_layer_is_registered_off_by_default_between_terrain_and_rivers`, `::test_screen_options_reach_the_layer`, `::test_layer_hides_above_its_range_gate`, `::test_layer_renders_the_window_from_the_tiles` |
+| **MAP-CHT-006** | Chart packs show as one "VFR Charts" row with the FAA caution painted whole under it. | `tests/instruments/test_data_status.py::test_one_charts_pack_is_the_vfr_charts_row_with_the_caution`, `::test_charts_regions_collapse_like_terrain`, `::test_the_caution_is_painted_whole_under_the_row` |
+
+Bench evidence (Pi 5, GuiProbe A/B beside the SVS, airport symbols against the
+chart at 2 to 40 NM): `docs/images/aer-8474/`.
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
@@ -775,7 +813,7 @@ section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `flight_category
 section 5.9a), `lightning`,
 `airspace` (shipped as section 5.14, from FAA CIFP rather than NASR),
 `obstacles` (DOF, already on-device), `sectional_raster` (FAA VFR
-chart tiles; mine pyAvMap), and graphical editing on the map (FP10:
+chart tiles; shipped as section 5.15, `charts`), and graphical editing on the map (FP10:
 hit-test a waypoint -> Direct To / Insert). Each is "a provider +
 maybe a pack"; none require core changes if sections 4's contract
 holds.
