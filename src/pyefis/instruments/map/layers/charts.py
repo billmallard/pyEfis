@@ -30,6 +30,7 @@ class ChartsLayer(JobWorkerLayer):
     label = "VFR charts"
     z = 1                       # over the terrain relief, under everything else
     default_on = False          # a screen turns it on (layer_charts)
+    declutter_level = 1         # DCLTR1: land data goes first, with roads
 
     #: fraction of the window's ground span the aircraft travels before the
     #: window re-anchors (the terrain layer's hysteresis)

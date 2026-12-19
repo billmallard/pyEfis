@@ -494,7 +494,7 @@ table is cumulative. Airways and fixes are separate steps, airways first
 | Level | Hides | Layers |
 |---|---|---|
 | 0 | nothing: the map as configured | -- |
-| 1 | land data | `roads`, `rivers` |
+| 1 | land data | `roads`, `rivers`, `charts` (5.15) |
 | 2 | + airways | `airways` |
 | 3 | + fixes | `fixes` |
 | 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports), `airspace` (5.14) |
@@ -790,7 +790,8 @@ worker's job is a nearest gather.
   RGBA seam tile is reduced to its own colours on decode. PNGs decode with Qt.
 - Props `layer_charts` (default **off**), `charts_path`, `charts_max_nm`
   (default 40: a chart read at k=0 is a picture, SECT1 brief 2.2),
-  `charts_cache_mb` (default 32). No pilot toggle and no FIX key yet.
+  `charts_cache_mb` (default 32). No pilot toggle and no FIX key yet. Declutter
+  level 1 hides it with the other land data (5.10).
 - **Data Status:** the chart packs collapse to one "VFR Charts" row, as terrain's
   regions do, with the FAA caution from the charts' metadata under it.
 
