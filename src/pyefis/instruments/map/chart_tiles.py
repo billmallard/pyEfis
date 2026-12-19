@@ -335,26 +335,29 @@ class ChartTiles:
         step = 1.0 / (n * TILE)                    # degrees per tile pixel
         ty = np.floor(lats * n).astype(np.int64)   # per-row tile row
         tx = np.floor(lons * n).astype(np.int64)   # per-column tile column
-        for r_t in np.unique(ty):
-            rsel = np.nonzero(ty == r_t)[0]
-            north = (r_t + 1) / n
-            rows = np.clip(np.floor((north - lats[rsel]) / step)
-                           .astype(np.int64), 0, TILE - 1)
-            for c_t in np.unique(tx):
-                if not self.has(tier, k, int(r_t), int(c_t)):
+        rows = np.clip(np.floor(((ty + 1) / n - lats) / step).astype(np.int64),
+                       0, TILE - 1)
+        cols = np.clip(np.floor((lons - tx / n) / step).astype(np.int64),
+                       0, TILE - 1)
+        for r_t, r0, r1 in _runs(ty):
+            for c_t, c0, c1 in _runs(tx):
+                if not self.has(tier, k, r_t, c_t):
                     continue
-                t = self.tile(tier, k, int(r_t), int(c_t))
+                t = self.tile(tier, k, r_t, c_t)
                 if t is None:
                     continue
-                csel = np.nonzero(tx == c_t)[0]
-                cols = np.clip(np.floor((lons[csel] - c_t / n) / step)
-                               .astype(np.int64), 0, TILE - 1)
                 idx, lut = t
-                vals = lut[idx[np.ix_(rows, cols)]]
+                vals = lut.take(idx.take(rows[r0:r1], axis=0)
+                                .take(cols[c0:c1], axis=1))
                 # A transparent pixel never erases one already drawn: the
                 # TAC's masked insets show the Sectional under them.
-                block = np.ix_(rsel, csel)
-                cur = out[block]
-                hit = vals != 0
-                cur[hit] = vals[hit]
-                out[block] = cur
+                np.copyto(out[r0:r1, c0:c1], vals, where=vals != 0)
+
+
+def _runs(a):
+    """``(value, start, end)`` for each run of equal values in *a*. The
+    window's rows (and columns) fall in a few tiles each, in order."""
+    cut = (np.flatnonzero(np.diff(a)) + 1).tolist()
+    starts = [0] + cut
+    ends = cut + [len(a)]
+    return [(int(a[s]), s, e) for s, e in zip(starts, ends)]
