@@ -281,6 +281,12 @@ def build_nav_radio(screen, config, font_percent=None, font_family=None,
                                   font_percent=font_percent)
 
 
+def build_xpdr(screen, config, font_percent=None, font_family=None,
+               replace=None):
+    return instrument("Transponder")(screen, font_family=font_family,
+                                     font_percent=font_percent)
+
+
 def _preference_8khz(screen):
     """The panel's ``8khz`` style preference (``preferences.yaml``), False
     when the screen carries no preferences (a render, a test host)."""
@@ -2603,6 +2609,74 @@ _register(InstrumentSpec(
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
     preview={"active": "114.90", "ident": "RZS", "type": "VOR",
              "standby": "110.30"},
+))
+
+# The transponder's control head (XPDR3, pyEfis #919), the glass twin of the
+# Tessera XPDR page, beside com_radio and nav_radio. It reads the XPDR1 keys
+# (fix-gateway doc/transponder_keys.md) and writes only XPDRCMD: CODE, VFR,
+# MODE and IDENT. A code being entered is its own edit state, never a key.
+_register(InstrumentSpec(
+    type="xpdr",
+    label="Transponder",
+    category="navigation",
+    builder=build_xpdr,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["XPDRCODE", "XPDRMODE", "XPDRREPLY", "XPDRIDENT", "XPDRALT",
+            "XPDRADSB", "XPDRFLTID", "XPDRSPECIAL", "XPDRCMD"],
+    properties=[
+        Prop("touch_edit", "boolean", default=True, label="Touch to enter",
+             help="touch the code for a 0-7 keypad, which sends the code on "
+                  "the fourth digit; the knob then edits it too: outer ring "
+                  "picks a digit, inner changes it, push sends"),
+        Prop("show_altitude", "boolean", default=True,
+             label="Show altitude",
+             help="the pressure altitude the transponder reports (XPDRALT), "
+                  "labelled PA; blank while it reports none, never the "
+                  "air data altitude"),
+        Prop("show_adsb", "boolean", default=True, label="Show ADS-B",
+             help="the ADS-B Out lamp (XPDRADSB), dashed while the "
+                  "transponder reports no ADS-B state"),
+        Prop("show_flight_id", "boolean", default=True,
+             label="Show flight ID",
+             help="the flight ID the transponder reports (XPDRFLTID)"),
+        Prop("active_color", "color", default="#ffffff",
+             label="Code colour", help="the reported code and mode",
+             token="ink.primary"),
+        Prop("edit_color", "color", default="#00ffff", label="Edit colour",
+             help="a code being entered, and a sent code until the "
+                  "transponder reports it",
+             token="nav.reference"),
+        Prop("lamp_color", "color", default="#00ff00", label="Lamp colour",
+             help="a lit REPLY or ADS-B lamp, a lit IDENT or mode key, and "
+                  "the outline of an unlit lamp",
+             token="state.valid"),
+        Prop("label_color", "color", default="#aaaaaa", label="Label colour",
+             help="the XPDR label, altitude and flight ID, and a lamp or key "
+                  "with no fresh report",
+             token="ink.muted"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Caution colour",
+             help="a value the transponder reports as bad, and code 7777 "
+                  "with RESERVED",
+             token="state.caution"),
+        Prop("warning_color", "color", default="#ff0000",
+             label="Warning colour",
+             help="the XXXX that replaces a code with no fresh report, and "
+                  "an emergency code (7500, 7600, 7700) with its word",
+             token="state.warning"),
+        Prop("key_color", "color", default="#101418", label="Key colour",
+             help="the key faces", token="surface.raised"),
+        Prop("line_color", "color", default="#ffffff", label="Line colour",
+             help="the key and code box borders", token="line.border"),
+        Prop("bg_color", "color", default="#000000", label="Background",
+             help="ground behind the transponder", token="surface.base"),
+        _encoder_order_prop(),
+    ],
+    encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
+    preview={"code": "1200", "mode": "ALT", "reply": True, "ident": False,
+             "altitude": "4500", "adsb": True, "flight_id": "N827MP",
+             "special": ""},
 ))
 
 _register(InstrumentSpec(
