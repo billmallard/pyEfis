@@ -14,15 +14,35 @@
 #  along with this program; if not, write to the Free Software
 #  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
-"""Paint a display list with QPainter (INS9).
+"""Paint a display list with QPainter (INS9, INS14).
 
-A switch over the seven op kinds of ``makerplane.display_list/1`` and nothing
+A switch over the eight op kinds of ``makerplane.display_list/1`` and nothing
 else: every decision was made by ``evaluate.py``. Text is drawn as text with
-``drawText`` (B8: never parsed as markup).
+``drawText`` (B8: never parsed as markup). A paint is a colour or a gradient
+(docs/instrument_art_spec.md section 3.3).
 """
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPen, QPolygonF
+from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetricsF,
+                         QLinearGradient, QPainter, QPainterPath, QPen,
+                         QPolygonF, QRadialGradient, QTransform)
+
+CAPS = {"butt": Qt.PenCapStyle.FlatCap, "round": Qt.PenCapStyle.RoundCap,
+        "square": Qt.PenCapStyle.SquareCap}
+# SVG's miter join: a miter past the limit becomes a bevel (Qt's MiterJoin
+# would clip it instead). The limit is SVG's default, 4.
+JOINS = {"miter": Qt.PenJoinStyle.SvgMiterJoin,
+         "round": Qt.PenJoinStyle.RoundJoin,
+         "bevel": Qt.PenJoinStyle.BevelJoin}
+MITER_LIMIT = 4
+
+# Qt keeps one stop per offset, so two equal offsets (a hard edge, as in SVG)
+# would lose the first colour. The later stop moves this far along instead,
+# well under one entry of Qt's 1024-entry gradient table.
+STOP_EPSILON = 1e-6
+
+# A curve's ``d``: each command letter and the coordinate pairs it takes.
+CURVE_COMMANDS = {"M": 1, "L": 1, "C": 3, "Q": 2, "Z": 0}
 
 
 def colour(hex_):
@@ -35,19 +55,58 @@ def colour(hex_):
     return c
 
 
-def _pen_brush(p, body):
-    if "stroke" in body:
-        pen = QPen(colour(body["stroke"]))
-        width = body.get("width", 1)
-        pen.setWidthF(width)
-        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-        if body.get("dash") and width > 0:
+def stop_offsets(offsets):
+    """The offsets Qt is given: ascending, each distinct. An offset equal to
+    the one before moves ``STOP_EPSILON`` past it; at 1 the earlier ones move
+    back instead, so the last colour still holds from 1 on."""
+    out = []
+    for off in offsets:
+        out.append(off if not out or off > out[-1] else out[-1] + STOP_EPSILON)
+    for i in range(len(out) - 1, -1, -1):
+        cap = 1.0 if i == len(out) - 1 else out[i + 1] - STOP_EPSILON
+        out[i] = max(0.0, min(out[i], cap))
+    return out
+
+
+def brush(paint_):
+    """A display-list paint: a colour, or a gradient object in span pixels
+    (``linear`` or ``radial``, an optional ``matrix`` in SVG's order, the
+    ``stops``), pad spread, the focal point at the centre."""
+    if isinstance(paint_, str):
+        return QBrush(colour(paint_))
+    if "linear" in paint_:
+        g = QLinearGradient(*paint_["linear"])
+    else:
+        cx, cy, r = paint_["radial"]
+        g = QRadialGradient(cx, cy, r)
+    g.setSpread(QLinearGradient.Spread.PadSpread)
+    offsets = stop_offsets([off for off, _c in paint_["stops"]])
+    g.setStops([(off, colour(c))
+                for off, (_o, c) in zip(offsets, paint_["stops"])])
+    b = QBrush(g)
+    if "matrix" in paint_:
+        # SVG's [a b c d e f]: x' = a x + c y + e, y' = b x + d y + f, which
+        # is QTransform's (m11, m12, m21, m22, dx, dy) in the same order.
+        b.setTransform(QTransform(*paint_["matrix"]))
+    return b
+
+
+def _pen_brush(p, body, cap=Qt.PenCapStyle.FlatCap, join=None):
+    width = body.get("width", 1)
+    # A width of 0 draws no outline, as in SVG; Qt would draw a 1 px line.
+    if "stroke" in body and width > 0:
+        pen = QPen(brush(body["stroke"]), width)
+        pen.setCapStyle(cap)
+        if join is not None:
+            pen.setJoinStyle(join)
+            pen.setMiterLimit(MITER_LIMIT)
+        if body.get("dash"):
             pen.setDashPattern([max(d / width, 0.01) for d in body["dash"]])
         p.setPen(pen)
     else:
         p.setPen(Qt.PenStyle.NoPen)
     if "fill" in body:
-        p.setBrush(colour(body["fill"]))
+        p.setBrush(brush(body["fill"]))
     else:
         p.setBrush(Qt.BrushStyle.NoBrush)
 
@@ -94,9 +153,41 @@ def _arc(p, b):
               round((90 - b["start"]) * 16), round(-b["sweep"] * 16))
 
 
+def curve_path(d, fill_rule="nonzero"):
+    """``d`` in the closed grammar (M, L, C, Q, Z, absolute, single spaces)
+    as a QPainterPath. Nothing in it is evaluated (B1)."""
+    path = QPainterPath()
+    toks = d.split(" ")
+    i = 0
+    while i < len(toks):
+        cmd = toks[i]
+        n = 2 * CURVE_COMMANDS[cmd]
+        v = [float(t) for t in toks[i + 1:i + 1 + n]]
+        i += 1 + n
+        if cmd == "M":
+            path.moveTo(*v)
+        elif cmd == "L":
+            path.lineTo(*v)
+        elif cmd == "C":
+            path.cubicTo(*v)
+        elif cmd == "Q":
+            path.quadTo(*v)
+        else:
+            path.closeSubpath()
+    path.setFillRule(Qt.FillRule.OddEvenFill if fill_rule == "evenodd"
+                     else Qt.FillRule.WindingFill)
+    return path
+
+
+def _curve(p, b):
+    _pen_brush(p, b, CAPS[b.get("cap", "butt")], JOINS[b.get("join", "miter")])
+    p.drawPath(curve_path(b["d"], b.get("fill_rule", "nonzero")))
+
+
 def _text(p, b):
     font = QFont(b["font"])
     font.setPixelSize(max(1, round(b["size"])))
+    font.setBold(b.get("weight") == "bold")
     p.setFont(font)
     p.setPen(colour(b["fill"]))
     advance = QFontMetricsF(font).horizontalAdvance(b["text"])
@@ -112,30 +203,30 @@ PAINTERS = {
     "polyline": _polyline,
     "polygon": _polygon_op,
     "arc": _arc,
+    "curve": _curve,
     "text": _text,
 }
 
 
 def unsupported(display_list):
-    """What in ``display_list`` this painter cannot draw yet, or None.
-
-    The format gained the ``curve`` op and gradient paint (INS13) before this
-    painter draws them (INS14). The widget shows its placeholder for such a
-    list rather than a partial drawing. Text ``weight`` is drawn normal until
-    then."""
+    """The first op in ``display_list`` this painter has no case for, or
+    None. A newer format's op kind reaches here only from a newer evaluator;
+    the widget shows its placeholder for it rather than a partial drawing."""
     for op in display_list["ops"]:
         (kind, body), = op.items()
         if kind not in PAINTERS:
             return f"the {kind!r} op ({body.get('from')})"
-        for field in ("fill", "stroke"):
-            if isinstance(body.get(field), dict):
-                return f"a gradient {field} ({body.get('from')})"
     return None
+
+
+def paint_ops(p, ops):
+    """Draw ``ops`` on the active QPainter ``p``, back to front."""
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    for op in ops:
+        (kind, body), = op.items()
+        PAINTERS[kind](p, body)
 
 
 def paint(p, display_list):
     """Draw ``display_list`` on the active QPainter ``p``, back to front."""
-    p.setRenderHint(p.RenderHint.Antialiasing)
-    for op in display_list["ops"]:
-        (kind, body), = op.items()
-        PAINTERS[kind](p, body)
+    paint_ops(p, display_list["ops"])
