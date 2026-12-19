@@ -11,7 +11,8 @@ two red markers and the amber ALT badge, which B6 refuses (section 5); the
 needle, its hub and counterweight, the printed drum digits and the printed
 barometric setting, which are static values (section 6): the live pointer
 and readout replace the first three, and nothing shows the setting. The live
-parts are black, to read on this light face.
+parts are black, to read on this light face. The drum windows are redrawn
+as five boxes, one per readout digit (DRUM below).
 
 Added (our own work): a light dial disc beneath everything. The source leaves
 the dial as a hole in its black plate, for the page behind it to show
@@ -24,6 +25,16 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+# The drum windows (source elements 27-30: four boxes, the last two digits
+# wide) become five abutting boxes, one per readout digit, at the readout's
+# size and spacing (Bill, 2026-12-19, AER-8447). The readout is "00000" at
+# size 30 centred on x 188.7 in DejaVu Sans Condensed, whose digits advance
+# 0.576 em (17.28 canvas units; measured 17.19-17.38 at 300-800 px on the
+# Pi). Height and stroke are the source's.
+DRUM = [{"rect": {"x": round(188.7 + (i - 2.5) * 17.28, 2), "y": 138.26,
+                  "w": 17.28, "h": 39.4, "stroke": "#000000e6",
+                  "width": 1.6}} for i in range(5)]
+DRUM_SOURCE = {27, 28, 29, 30}
 DIAL = {"cx": 196.47, "cy": 197.45, "r": 170, "fill": "#eeeeee"}
 DROP = {2, 4, 17, 18, 31, 42, 43, 44, 55} | set(range(45, 53))
 
@@ -70,7 +81,9 @@ def main(src):
     art = json.loads(Path(src).read_text())
     els = []
     for i, el in enumerate(art["art"]):
-        if i in DROP:
+        if i == min(DRUM_SOURCE):
+            els.extend(DRUM)
+        if i in DROP or i in DRUM_SOURCE:
             continue
         (kind, body), = el.items()
         els.append({("curve" if kind == "path" else kind): body})
