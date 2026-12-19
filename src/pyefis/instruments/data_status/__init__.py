@@ -156,13 +156,50 @@ def annunciation_severity(status):
     return worst_severity(status)
 
 
-def _terrain_region(p):
-    """Region name of a terrain pack: its ``regions`` entry, else its id
-    without the ``terrain-`` prefix."""
+#: The VFR chart packs' Data Status row (SECT7): its name, and the caution
+#: the FAA prints in each chart's FGDC metadata (``Use_Constraints``, read
+#: from Denver SEC, edition 2026-12-24), painted under the row.
+CHARTS_NAME = "VFR Charts"
+CHARTS_CAUTION = (
+    "Caution: The source charts are primarily designed for VFR navigational "
+    "purposes and do not purport to indicate the presence of all power "
+    "transmission and telecommunications lines, terrain, or obstacles "
+    "which may be encountered below reasonable and safe altitudes.")
+
+
+def _region(p):
+    """Region name of a region-split pack: its ``regions`` entry, else its
+    id without the ``<kind>-`` prefix."""
     if p.get("regions"):
         return str(p["regions"][0])
     pid = str(p.get("id", ""))
-    return pid[len("terrain-"):] if pid.startswith("terrain-") else pid
+    prefix = str(p.get("kind", "")) + "-"
+    return pid[len(prefix):] if pid.startswith(prefix) else pid
+
+
+def _collapse(packs, kind, name):
+    """One row for every *kind* pack, *name* (with "(N regions)" when there
+    are two or more): when every region is current the row shows their
+    shared status and detail; otherwise it takes the worst region's
+    severity and status, and the detail names each region that is not
+    current."""
+    worst = max(packs, key=lambda p: _SEV_RANK.get(p.get("severity", "white"), 1))
+    flagged = [p for p in packs if p.get("severity", "white") != "none"]
+    if len(packs) == 1:
+        return dict(packs[0], name=name)
+    if flagged:
+        status = worst.get("status", "")
+        detail = ", ".join(f"{_region(p)} {p.get('status', '')}"
+                           for p in flagged)
+    else:
+        statuses = {p.get("status", "") for p in packs}
+        details = {p.get("detail", "") for p in packs}
+        status = statuses.pop() if len(statuses) == 1 else "current"
+        detail = details.pop() if len(details) == 1 else ""
+    return {"id": kind, "kind": kind,
+            "name": f"{name} ({len(packs)} regions)",
+            "status": status, "detail": detail,
+            "severity": worst.get("severity", "white")}
 
 
 def display_rows(packs):
@@ -170,34 +207,27 @@ def display_rows(packs):
     pack per region, and identical "Terrain current 2024edr4" rows crowded
     the list off the screen (Bill, 2026-11-14 on AER-5616), so two or more
     terrain packs collapse into one row at the first terrain pack's place:
-    "Terrain (N regions)". When every region is current the row shows their
-    shared status and detail; otherwise it takes the worst region's severity
-    and status, and the detail names each region that is not current. Every
+    "Terrain (N regions)". The VFR chart packs are region-split too and
+    collapse the same way, into a "VFR Charts" row (one pack keeps its own
+    status and detail) that carries the FAA's caution (``caution``). Every
     other pack is one row, unchanged."""
+    groups = {}
     terrain = [p for p in packs if p.get("kind") == "terrain"]
-    if len(terrain) < 2:
+    if len(terrain) >= 2:
+        groups["terrain"] = _collapse(terrain, "terrain", "Terrain")
+    charts = [p for p in packs if p.get("kind") == "charts"]
+    if charts:
+        groups["charts"] = dict(_collapse(charts, "charts", CHARTS_NAME),
+                                caution=CHARTS_CAUTION)
+    if not groups:
         return list(packs)
-    worst = max(terrain, key=lambda p: _SEV_RANK.get(p.get("severity", "white"), 1))
-    flagged = [p for p in terrain if p.get("severity", "white") != "none"]
-    if flagged:
-        status = worst.get("status", "")
-        detail = ", ".join(f"{_terrain_region(p)} {p.get('status', '')}"
-                           for p in flagged)
-    else:
-        statuses = {p.get("status", "") for p in terrain}
-        details = {p.get("detail", "") for p in terrain}
-        status = statuses.pop() if len(statuses) == 1 else "current"
-        detail = details.pop() if len(details) == 1 else ""
-    row = {"id": "terrain", "kind": "terrain",
-           "name": f"Terrain ({len(terrain)} regions)",
-           "status": status, "detail": detail,
-           "severity": worst.get("severity", "white")}
-    rows, placed = [], False
+    rows, placed = [], set()
     for p in packs:
-        if p.get("kind") == "terrain":
-            if not placed:
-                rows.append(row)
-                placed = True
+        kind = p.get("kind")
+        if kind in groups:
+            if kind not in placed:
+                rows.append(groups[kind])
+                placed.add(kind)
         else:
             rows.append(p)
     return rows
@@ -704,6 +734,7 @@ class DataStatus(QWidget):
         self._banner_rect = QRectF()
         self._pack_span = None        # (top, bottom) of the last painted pack list
         self._painted_details = []    # detail strings as last painted (tests)
+        self._painted_cautions = []   # (text, QRectF) as last painted (tests)
         self._message_y = None        # y of the last painted message line (tests)
 
         self.btn_continue = QPushButton("Continue", self)
@@ -1233,8 +1264,9 @@ class DataStatus(QWidget):
         else:
             packs = display_rows(self.status.get("packs", []))
             step = self.row_h
-            self._pack_span = (y, y + step * len(packs))     # message line, tests
+            top = y
             self._painted_details = []
+            self._painted_cautions = []
             for pk in packs:
                 color = SEVERITY_COLORS.get(pk.get("severity", "white"),
                                             SEVERITY_COLORS["white"])
@@ -1248,6 +1280,9 @@ class DataStatus(QWidget):
                 self._painted_details.append(detail)
                 p.drawText(QRectF(col_detail, y, dw, step), flags, detail)
                 y += step
+                if pk.get("caution"):
+                    y = self._paint_caution(p, x, y, w - 2 * x, pk["caution"])
+            self._pack_span = (top, y)       # message line, tests
 
         if self.message:
             p.setFont(self.font)
@@ -1260,6 +1295,23 @@ class DataStatus(QWidget):
                 my = max(my, self._pack_span[1])
             self._message_y = my
             p.drawText(QRectF(x, my, w - 2 * x, self.row_h), flags, self.message)
+
+    def _paint_caution(self, p, x, y, width, text):
+        """A pack row's caution (the VFR charts' FAA text), wrapped under
+        the row in a smaller dim font. Returns the y below it."""
+        f = QFont(self.font)
+        f.setPixelSize(max(1, qRound(self.font.pixelSize() * 0.8)))
+        p.save()
+        p.setFont(f)
+        p.setPen(_DIM)
+        wrap = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+                   | Qt.TextFlag.TextWordWrap)
+        r = p.fontMetrics().boundingRect(0, 0, int(width), 10000, wrap, text)
+        rect = QRectF(x, y, width, r.height())
+        p.drawText(rect, wrap, text)
+        p.restore()
+        self._painted_cautions.append((text, rect))
+        return y + r.height() + qRound(self.row_h * 0.2)
 
     def _paint_banner(self, p, block):
         """Amber panel-change banner (CERT17). Returns the y the pack list
