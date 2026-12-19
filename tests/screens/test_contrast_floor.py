@@ -271,6 +271,21 @@ PAIRS = {
         ("line_color", "bg_color", GRAPHIC_FLOOR),
         ("line_color", "key_color", GRAPHIC_FLOOR),
     ],
+    # audio_panel (AUD4): key names, captions and the mode on the key face;
+    # a lit key's text is the ground colour on the lamp; AUDIO PATH and the
+    # levels on the ground; a key's border on the ground.
+    "audio_panel": [
+        ("text_color", "key_color", TEXT_FLOOR),
+        ("label_color", "key_color", TEXT_FLOOR),
+        ("mode_color", "key_color", TEXT_FLOOR),
+        ("bg_color", "lamp_color", TEXT_FLOOR),
+        ("text_color", "bg_color", TEXT_FLOOR),
+        ("label_color", "bg_color", TEXT_FLOOR),
+        ("caution_color", "bg_color", TEXT_FLOOR),
+        ("lamp_color", "bg_color", GRAPHIC_FLOOR),
+        ("line_color", "bg_color", GRAPHIC_FLOOR),
+        ("line_color", "key_color", GRAPHIC_FLOOR),
+    ],
     "flight_plan": [
         ("active_color", "#000000", TEXT_FLOOR),
         ("future_color", "#000000", TEXT_FLOOR),
