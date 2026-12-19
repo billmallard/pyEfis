@@ -518,8 +518,9 @@ toggle.
   `declutter` is not 0, is overwritten by the screen.
 - The glass control (DCLTR3, billmallard/pyEfis#690):
   `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `change value wrap:
-  MAPDCLTR, 1, 5`, 0 to 4 and back to 0; the span is explicit because the
-  key's own range (max - min = 4) would never reach 4. The stock data
+  MAPDCLTR, 1, 5`, 0 to 4 and back to 0; the span is explicit, so the
+  cycle does not follow a later max (before BRF38 the default span, max -
+  min = 4, would never have reached 4). The stock data
   binding runs the same command on that key on every screen, so the Tessera
   map page's DECLUTTER key, which pulses `TSBTN150`, steps it too. On a
   fix-gateway without slot 50 the binding is skipped. `MAP_CTL_TEST`

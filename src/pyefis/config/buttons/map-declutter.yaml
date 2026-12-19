@@ -8,7 +8,7 @@ fg_color: "#00ffff"
 # airways, 3 also fixes, 4 also navaids and airports; the route, traffic and
 # terrain always stay. A map follows it only if its declutter_key names
 # MAPDCLTR, and its status chip then shows DCLTR -n. The span 5 is explicit:
-# MAPDCLTR runs 0 to 4, and the default span (max - min) would skip level 4.
+# MAPDCLTR runs 0 to 4, and the cycle does not follow a later max.
 # The Tessera map page's DECLUTTER key pulses this slot (fix-gateway
 # config/tessera/map.yaml), so the head and the glass step alike.
 conditions:
