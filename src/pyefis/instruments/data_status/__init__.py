@@ -1311,7 +1311,7 @@ class DataStatus(QWidget):
         p.drawText(rect, wrap, text)
         p.restore()
         self._painted_cautions.append((text, rect))
-        return y + r.height() + qRound(self.row_h * 0.2)
+        return y + r.height()
 
     def _paint_banner(self, p, block):
         """Amber panel-change banner (CERT17). Returns the y the pack list
