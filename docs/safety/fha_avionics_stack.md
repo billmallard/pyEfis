@@ -24,7 +24,7 @@ a row here (section 6). Evidence added between editions is noted in section 8.
   **TBD** has no Appendix 1 row checked for it and is flagged for analysis, not asserted.
 - **Mitigating requirements:** the requirement IDs whose implementation turns an M into an L or
   lowers the probability of the failure. Every ID is written in full, exactly as it appears in its
-  spec, with no ranges. IDs beginning `AI-`, `AL-`, `AS-`, `HDG-`, `HSI-`, `TC-`, `VSI-` and `EFIS-`
+  spec, with no ranges. IDs beginning `AI-`, `AL-`, `AS-`, `HDG-`, `HSI-`, `TC-`, `VSI-`, `XPDR-REQ-` and `EFIS-`
   are defined in this repository's `docs/*_widget_spec.md` and `docs/requirements.md`. IDs beginning
   `CFX-` are defined in canfix-spec `src/requirements.rst`. A requirement that is specified but not
   implemented is listed as such. **A mitigation is not credited until it has a test.**
@@ -315,6 +315,27 @@ the pilot could still turn COM1 and COM2 off one at a time.
 | AUD-2 | Radio audio routing shown on the Audio page | M | Min (App. 1, Communication, misleading: Minor; Major only for a data link) | A lamp shows a routing the mixer has not applied (a dropped block, a provider fault); the mic select shown is not the radio keyed; a passenger hears the radio with the lamp off | Lamps follow the bus, not the press (AC 20-175, paragraph 2-6.b, "state of system response, if different from the commanded state"); the `AUDSEQ`/`AUDACK` read-back from the mixer, and `AUDPATH` 5 NOT APPLIED once `AUDACK` has been behind `AUDSEQ` for more than 2 s | The read-back is only as good as the provider: it must read the mixer's own routing, never echo what it sent. The X-Plane provider reads X-Plane's datarefs back and acknowledges only what it heard after sending (AUD1); ICOM1's must do the same from its hardware. `COMACTTXd` (the radio's TX report) is the cross-check for the keyed radio, where the radio reports it. No page draws the lamps yet (AUD2) |
 | AUD-3 | Alert tones at a crew station | L | Min (as CAS-8: CAS is supplementary, assumption A3, and every visual cue stays) | Alerts turned off at a crew station; the level set below audible; the station volume at its minimum; the mixer lost; the failover path without the tones (brief D5) | Gateway I2 (the crew always hear the alerts: a request to turn them off is refused); the alert floor is the bottom of the alert level's range, so no setting goes below it (brief 5.2); the alert path bypasses the station volume (brief 2.6); D5, the analog path sums the tone in at a fixed level | The floor is an installation measurement: an installer who skips it leaves an uncalibrated floor, and nothing detects that. The "too loud" half of AC 25.1322-1 paragraph 2.b(1) is met only by the range's top (floor + 20 dB). The bypass and the D5 summing are ICOM1's to build |
 
+#### 3.2.3 Transponder control head: XPDR-1 to XPDR-3
+
+Added with XPDR3 (pyEfis#919), the `xpdr` instrument, the first transponder control on
+the glass. The bus contract is fix-gateway `doc/transponder_control_spec.md` (XPDR0;
+section 10 names these three rows) and `doc/transponder_keys.md` (XPDR1). The
+transmitter stays a commercial box under its own approval; this function is the head that asks it for a
+code, a mode or IDENT and shows what it reports. Requirement IDs `XPDR-REQ-` are defined
+in `docs/xpdr_widget_spec.md`, each with its test in
+`tests/instruments/radio/test_xpdr.py`. Severities follow AC 23.1309-1E Appendix 1,
+"Transponder" row (Mode A or C; PDF page 43): total loss Minor; misleading "Minor to
+Major depending on the intended function of signals from the transponder", because ATC
+"may receive misleading or loss of airplane identification, or altitude, which increases
+their workload". The X-Plane adapter is the only transponder on the bus today; no real
+box is.
+
+| ID | Function | Mode | Sev. | Mechanism | Mitigating requirements | Open |
+|---|---|---|---|---|---|---|
+| XPDR-1 | Transponder code and mode shown on the head | M | Min to Maj (App. 1, Transponder, misleading) | The head shows a code or mode the box is not set to: a request shown as if set, a frozen last value after the box or the gateway stops, a refused code left on the glass | XPDR-REQ-1 (only the report is shown; a pending or sent code is in the edit colour); XPDR-REQ-3 (a sent code yields to the report within 2 s); XPDR-REQ-4 (an unsent code is dropped); XPDR-REQ-7 (a failed, old or missing code is a red `XXXX`, lamps never their last state); XPDR-REQ-8 (the altitude is the box's report, never `PALT`) | Only as true as the adapter's report: it must read the box's own state back, never echo what it sent. The X-Plane adapter reads X-Plane's datarefs (XPDR1); a real box's plugin must do the same from its hardware |
+| XPDR-2 | Special-code annunciation (7500, 7600, 7700, 7777) | M | Min to Maj (App. 1, Transponder, misleading) | A special code is set and the head does not annunciate it, or annunciates one that is not set: `XPDRSPECIAL` missing or stale, compute not running, a stale code read as "no emergency" | XPDR-REQ-5 (the word and colour come from a fresh `XPDRSPECIAL`, never derived on the head); XPDR-REQ-7 (a stale `XPDRSPECIAL` draws the stale tile, neither an emergency nor none); XPDR-REQ-6 (no special code is refused) | No CAS line for a special code: an alert is the project owner's call (spec section 12, item 3; recommendation no CAS line). The ATC-side alarm is the box's, not the head's |
+| XPDR-3 | Commands to the transponder (code, mode, IDENT) | L | Min (App. 1, Transponder, total loss) | A command does not reach the box: `XPDRCMD` missing in the gateway, the adapter off or not hearing the channel, the box refusing the verb, the gateway or host lost | XPDR-REQ-1 (nothing on the glass changes on a press; the lamp or code changes only when the box reports it, so a lost command is visible as no change); XPDR-REQ-3 (a refused code shows the old code again within 2 s); XPDR-REQ-2 (a code is sent whole); with no `XPDRCMD` the keys are grey and the code cannot be entered (IFLAG row `xpdr`) | No command acknowledgement key by design (spec 4.1): the report is the acknowledgement. The panel-mount box's own controls, where it has them, are the reversion; a remote box with no head of its own has none but the Tessera page (XPDR2), which shares the gateway |
+
 ### 3.3 fix-gateway: the data path
 
 fix-gateway's failures appear in the pyEfis rows as their mechanisms. These rows name them at the
@@ -459,6 +480,20 @@ repository's `dev` branch with tests; this document does not say which release c
 
 Evidence added between editions, each note dated. A note changes no row, severity or open item
 unless it says so.
+
+### 2026-12-19: the transponder control head (pyEfis#919)
+
+**Record:** XPDR3 adds the `xpdr` instrument, the first transponder control on the glass, and
+section 3.2.3 with rows XPDR-1 to XPDR-3, as fix-gateway `doc/transponder_control_spec.md`
+section 10 asked. Their requirement IDs are `XPDR-REQ-1` to `XPDR-REQ-9`
+(`docs/xpdr_widget_spec.md`).
+
+- **Checked:** every requirement cited in the rows has a passing test in
+  `tests/instruments/radio/test_xpdr.py`; the one-send rule (XPDR-REQ-2), the sent code
+  yielding to the report (XPDR-REQ-3) and the special-code colour (XPDR-REQ-5) were each
+  broken in the source once and their tests failed. Severities read from AC 23.1309-1E
+  Appendix 1, "Transponder" row. **Not checked:** no real transponder; the X-Plane adapter
+  stands in for one. Safety and Compliance has not reviewed the rows.
 
 ### 2026-12-17: the computed wind (fix-gateway#608)
 
