@@ -301,6 +301,13 @@ class MovingMap(LiveBindingMixin, QWidget):
         # 2026-09-06; if it reads coarse on the touchscreen the A/B is a
         # step of this item, not a reopened decision.
         self.water_polygon_max_nm = 20.0
+        # FAA VFR raster charts (SECT7, CAP-206): off unless a screen turns
+        # it on. charts_path is the installed charts pack (map/chart_tiles.py
+        # lists the forms it takes).
+        self.layer_charts = False
+        self.charts_path = ""
+        self.charts_max_nm = 40.0
+        self.charts_cache_mb = 32.0
         self.layer_roads = True
         self.highway_db_path = ""              # highways.sqlite (SVS pack)
         self.road_color = "#c0c0c0"
@@ -809,6 +816,7 @@ class MovingMap(LiveBindingMixin, QWidget):
     def _build_layers(self):
         from pyefis.instruments.map.layers import airports  # noqa: F401
         from pyefis.instruments.map.layers import airspace  # noqa: F401
+        from pyefis.instruments.map.layers import charts  # noqa: F401
         from pyefis.instruments.map.layers import flight_category  # noqa: F401
         from pyefis.instruments.map.layers import flight_plan  # noqa: F401
         from pyefis.instruments.map.layers import navaids  # noqa: F401
