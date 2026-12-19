@@ -216,6 +216,14 @@ class DescribedInstrument(QWidget):
     def paintEvent(self, event):
         p = QPainter(self)
         try:
+            self.paint_frame(p)
+        finally:
+            p.end()
+
+    def paint_frame(self, p):
+        """One frame on the active QPainter ``p``: the art image, then the
+        live ops; or the placeholder, never a partial drawing."""
+        try:
             dl = self.display_list()
             missing = paint.unsupported(dl)
             if missing:
@@ -229,13 +237,11 @@ class DescribedInstrument(QWidget):
             paint_invalid(p, self.width(), self.height(),
                           self.doc["type"], "B5" if isinstance(
                               exc, ev.EvaluationLimit) else "")
-            p.end()
             return
         self._failed_paint = None
         if image is not None:
             p.drawImage(QPointF(0, 0), image)
         paint.paint_ops(p, dl["ops"][len(self._art.ops):])
-        p.end()
 
     def closeEvent(self, event):
         self._unbind()

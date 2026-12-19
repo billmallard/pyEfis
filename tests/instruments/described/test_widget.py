@@ -570,7 +570,14 @@ def test_the_cached_frame_matches_painting_the_whole_list(
     for flag in (None, "old", "bad", "fail"):
         if flag:
             setattr(item, flag, True)
-        cached = _frame(w)
+        # Both frames through a plain QPainter on an image: QWidget.render
+        # rasterises text differently under a subpixel fontconfig (Ubuntu's),
+        # with or without art, which is not what this compares.
+        cached = QImage(300, 300, QImage.Format.Format_ARGB32)
+        cached.fill(QColor("#000000"))
+        p = QPainter(cached)
+        w.paint_frame(p)
+        p.end()
         direct = QImage(300, 300, QImage.Format.Format_ARGB32)
         direct.fill(QColor("#000000"))
         p = QPainter(direct)
