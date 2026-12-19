@@ -281,6 +281,12 @@ def build_nav_radio(screen, config, font_percent=None, font_family=None,
                                   font_percent=font_percent)
 
 
+def build_audio_panel(screen, config, font_percent=None, font_family=None,
+                      replace=None):
+    return instrument("AudioPanel")(screen, font_family=font_family,
+                                    font_percent=font_percent)
+
+
 def _preference_8khz(screen):
     """The panel's ``8khz`` style preference (``preferences.yaml``), False
     when the screen carries no preferences (a render, a test host)."""
@@ -2619,6 +2625,59 @@ _register(InstrumentSpec(
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
     preview={"active": "114.90", "ident": "RZS", "type": "VOR",
              "standby": "110.30"},
+))
+
+# The audio panel (AUD4, pyEfis #931), the glass twin of the Tessera AUDIO
+# page: a second control head. It reads the AUD0 key block (fix-gateway
+# database/audio_panel.yaml) for the seat it shows and writes only AUDCMD.
+_register(InstrumentSpec(
+    type="audio_panel",
+    label="Audio Panel",
+    category="control",
+    builder=build_audio_panel,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["AUD1MIC", "AUD1COM1", "AUD1COM2", "AUD1NAV1", "AUD1NAV2",
+            "AUD1ADF1", "AUD1MKR", "AUD1ALRT", "AUD1ISO", "AUD1AUX",
+            "AUD1VOL", "AUD1ALRTV", "AUD1AUXV", "AUDMODE", "AUDSQL",
+            "AUDPATH", "AUDCMD"],
+    properties=[
+        Prop("station", "integer", default=1, minimum=1, maximum=8, step=1,
+             label="Seat",
+             help="the headset station shown at start: 1 the pilot, 2 the "
+                  "copilot, 3 to 8 the passengers. SEAT steps through the "
+                  "stations the installation has; a seat it lacks shows its "
+                  "last"),
+        Prop("text_color", "color", default="#ffffff", label="Text colour",
+             help="key names, levels, and DIGITAL or SIM", token="ink.primary"),
+        Prop("label_color", "color", default="#aaaaaa", label="Label colour",
+             help="captions, NONE, and a key with no data or no press",
+             token="ink.muted"),
+        Prop("lamp_color", "color", default="#00ff00", label="Lamp colour",
+             help="a lit key: the seat hears it, or it is selected",
+             token="state.valid"),
+        Prop("mode_color", "color", default="#4d8dff", label="Mode colour",
+             help="the intercom mode shown on MODE (ISO, CREW or ALL), as "
+                  "the Tessera page's"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Caution colour",
+             help="AUDIO PATH ANALOG, UNKNOWN, PENDING or NO DATA, and a "
+                  "level the gateway flags bad",
+             token="state.caution"),
+        Prop("key_color", "color", default="#101418", label="Key colour",
+             help="the key face", token="surface.raised"),
+        Prop("line_color", "color", default="#ffffff", label="Line colour",
+             help="the border of a key that takes a press",
+             token="line.border"),
+        Prop("bg_color", "color", default="#000000", label="Background",
+             help="ground behind the keys, and the text on a lit key",
+             token="surface.base"),
+    ],
+    preview={"stations": 4, "mode": "ALL", "mic": 1,
+             "com1": True, "com2": True, "nav1": False, "nav2": False,
+             "adf": False, "mkr": True, "iso": False, "alerts": True,
+             "aux": False, "path": "SIM", "volume": -12, "alert_level": 10,
+             "squelch": 3, "aux_level": -12},
 ))
 
 _register(InstrumentSpec(
