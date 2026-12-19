@@ -1,5 +1,15 @@
 # xpdr evidence (XPDR3, pyEfis #919, AER-8477)
 
+- `states.png`: the instrument in nine states, 400x240 each at 1:1, the
+  real widget over the mock FIX db, offscreen: the report; the X-Plane bench
+  (no `XPDRALT` or `XPDRADSB` writer, so no altitude and a dashed ADS-B
+  lamp); the keypad with `77--` pending; a sent code not yet reported; a knob
+  edit with its cursor; IDENT and STBY lit from the report; 7700, 7500 and
+  7777 annunciated from `XPDRSPECIAL`.
+
+      IFLAG_FONT_DIR=<dir of DejaVu TTFs, if not installed> QT_QPA_PLATFORM=offscreen \
+        python docs/images/aer8477_xpdr/states.py . docs/images/aer8477_xpdr/states.png
+
 - `radio_screen.png`: the bench RADIO screen (`radio_screen.yaml`, one `xpdr`)
   rendered offscreen at 1920x1080 over the mock FIX db seeded with the
   registry preview (1200, ALT, replying, ADS-B Out on). It also gives the
