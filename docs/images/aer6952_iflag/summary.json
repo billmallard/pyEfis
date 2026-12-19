@@ -2247,5 +2247,64 @@
     "kind": "render"
    }
   }
+ },
+ "xpdr": {
+  "keys": [
+   "XPDRCODE",
+   "XPDRMODE",
+   "XPDRREPLY",
+   "XPDRIDENT",
+   "XPDRALT",
+   "XPDRADSB",
+   "XPDRFLTID",
+   "XPDRSPECIAL",
+   "XPDRCMD"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 16429,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 16429,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 15540,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 15540,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 18858,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 11944,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 15540,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 15540,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 13975,
+    "kind": "render"
+   }
+  }
  }
 }
