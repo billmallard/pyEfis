@@ -24,9 +24,9 @@ GPS_FILL = QColor("#ff00ff")
 
 @pytest.fixture
 def navsrc(fix):
-    # As fix-gateway defines it (database/ahrs.yaml): the wrap span is
-    # max - min, so max 3.0 is what makes the button a three-step cycle.
-    fix.db.define_item("NAVSRC", "Selected Nav Source (0=NAV1, 1=NAV2, 2=GPS)",
+    # As fix-gateway defines it (database/ahrs.yaml): max 3.0 is GPS2, and the
+    # button's explicit span 3 keeps it out of the cycle (BRF38).
+    fix.db.define_item("NAVSRC", "Selected Nav Source (0=NAV1, 1=NAV2, 2=GPS, 3=GPS2)",
                        "float", 0.0, 3.0, "", 50000, "")
     fix.db.define_item("TSBTN133", "Touch Button", "bool", None, None, "", 50000, "")
     for key, value in (("NAVSRC", 0.0), ("TSBTN133", False)):

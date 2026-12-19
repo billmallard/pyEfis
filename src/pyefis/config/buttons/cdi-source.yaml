@@ -5,8 +5,8 @@ bg_color: "#101418"
 fg_color: "#00ffff"
 # Cycles the nav-source selector NAVSRC on the HSI's scale: 0=NAV1, 1=NAV2,
 # 2=GPS (NAV1 -> NAV2 -> GPS -> NAV1, the same order as tapping the HSI source
-# tab). The wrap span is NAVSRC's database min..max (0..3), so the cycle stays
-# three steps only while fix-gateway defines max 3.0. The fix-gateway "select"
+# tab). The span 3 is explicit: NAVSRC runs 0 to 3 in fix-gateway, where 3 is
+# GPS2, a second navigator, and the button leaves it out. The fix-gateway "select"
 # compute routes the chosen source into the canonical COURSE/CDI the HSI and
 # autopilot read. Colours match the HSI source tab: green fill for a NAV
 # source, magenta for GPS, each with its darkened label tint
@@ -16,7 +16,7 @@ condition_keys:
 conditions:
   - when: "CLICKED eq true"
     actions:
-      - change value wrap: "NAVSRC, 1"
+      - change value wrap: "NAVSRC, 1, 3"
   - when: "NAVSRC lt 1.5"
     actions:
       - set bg color: "#00ff00"
