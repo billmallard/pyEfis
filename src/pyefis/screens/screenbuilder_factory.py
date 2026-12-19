@@ -1601,6 +1601,22 @@ _register(InstrumentSpec(
              label="Terrain tile path",
              help="GLO-30/SRTM HGT tree (the SVS tile_path; on the Pi "
                   "/data/makerplane-data/terrain/tiles)"),
+        Prop("layer_charts", "boolean", default=False,
+             label="Layer: VFR charts",
+             help="FAA Sectional and TAC raster charts under every other "
+                  "layer, ownship on top; the TAC is used where one exists "
+                  "at close range"),
+        Prop("charts_max_nm", "number", default=40.0, minimum=0,
+             maximum=320, step=5, label="VFR charts: max range (NM)",
+             help="the charts are hidden above this range"),
+        Prop("charts_path", "string", default="",
+             label="VFR charts path",
+             help="the installed charts pack: a .pack file, a directory of "
+                  "them, or an extracted pack (on the Pi "
+                  "/data/makerplane-data/charts/current/)"),
+        Prop("charts_cache_mb", "number", default=32.0, minimum=4,
+             maximum=512, step=4, label="VFR charts: tile cache (MB)",
+             help="decoded chart tiles kept in memory, about 0.4 MB each"),
         Prop("layer_roads", "boolean", default=True,
              label="Layer: roads",
              help="roads from the highways pack, LOD by range: interstates "
