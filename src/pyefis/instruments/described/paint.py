@@ -27,6 +27,8 @@ from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetricsF,
                          QLinearGradient, QPainter, QPainterPath, QPen,
                          QPolygonF, QRadialGradient, QTransform)
 
+from pyefis.editor.instrument_description import MIN_DASH
+
 CAPS = {"butt": Qt.PenCapStyle.FlatCap, "round": Qt.PenCapStyle.RoundCap,
         "square": Qt.PenCapStyle.SquareCap}
 # SVG's miter join: a miter past the limit becomes a bevel (Qt's MiterJoin
@@ -101,7 +103,8 @@ def _pen_brush(p, body, cap=Qt.PenCapStyle.FlatCap, join=None):
             pen.setJoinStyle(join)
             pen.setMiterLimit(MITER_LIMIT)
         if body.get("dash"):
-            pen.setDashPattern([max(d / width, 0.01) for d in body["dash"]])
+            pen.setDashPattern([max(d / width, MIN_DASH)
+                                for d in body["dash"]])
         p.setPen(pen)
     else:
         p.setPen(Qt.PenStyle.NoPen)

@@ -87,6 +87,14 @@ MAX_ART_FILE_BYTES = 256 * 1024
 MAX_CURVE_POINTS = 4096
 MAX_FILE_CURVE_POINTS = 16384
 
+# Run-time bounds the evaluator and painter apply. They live here so the
+# drawing cost counts what is drawn: evaluate.py and paint.py import them.
+MAX_MARKS = 128       # ticks or labels per element, whatever the key's range
+CHAR_ADVANCE = 0.6    # a boxed text's frame: average advance, in em
+BOX_PAD = 0.2         # its padding each side, in em
+BOX_HEIGHT = 1.2      # its height, in em
+MIN_DASH = 0.01       # the smallest dash entry, a fraction of the width
+
 # The drawing-cost limits (docs/instrument_art_spec.md section 7, INS19), in
 # canvas sides: `draw` and `on_fail` together are drawn every frame, `art` once
 # per span. The constants are the measure's weights; section 7 gives the
@@ -99,11 +107,7 @@ COST_DENSITY_MAX = 100    # where that weight stops growing
 COST_POINT = 0.001        # per segment or dash
 COST_GLYPH = 0.05         # per character
 COST_GLYPH_SIZE = 0.2     # per character, per canvas side of text size
-# The evaluator's bound on marks per ticks or tick_labels element, the
-# painter's smallest dash entry (a fraction of the width), and the most limit
-# bands a scale draws.
-COST_MARKS = 128
-COST_DASH_MIN = 0.01
+# The most limit bands a scale draws.
 COST_BANDS = 5
 # Characters in a tick label when the range comes from the key's limits.
 COST_AUX_LABEL = 6
@@ -839,7 +843,7 @@ def _path_cost(side, stroke_len, fill_len, segments, width, dash, extent):
     if width > 0 and dash:
         period = 0.0
         for d in dash:
-            period += max(d, COST_DASH_MIN * width)
+            period += max(d, MIN_DASH * width)
         pieces = stroke_len * len(dash) / (2 * period)
     outline = (2 * stroke_len + fill_len + COST_WIDTH * width * segments
                + 2 * width * pieces) / side
@@ -927,9 +931,9 @@ def _marks(scale, every):
         raise _Malformed
     rng = _range(scale)
     if rng is None:
-        return COST_MARKS
+        return MAX_MARKS
     lo, hi = rng
-    return min(COST_MARKS, math.floor(abs(hi - lo) / every + 1e-9) + 1)
+    return min(MAX_MARKS, math.floor(abs(hi - lo) / every + 1e-9) + 1)
 
 
 def _text(value):
@@ -985,10 +989,10 @@ def _element_cost(side, scale, kind, body):
             _text(body.get("mask")) + 1
         cost = _text_cost(side, glyphs, size)
         if body.get("box") is True:
-            # The evaluator's frame: 0.6 em per character, 0.2 em padding
-            # each side, 1.2 em high, width 1.
-            cost += _path_cost(side, size * (1.2 * glyphs + 3.2), 0.0, 4,
-                               1.0, None, size * (0.6 * glyphs + 0.4))
+            # The evaluator's frame, drawn with width 1.
+            w = size * (CHAR_ADVANCE * glyphs + 2 * BOX_PAD)
+            cost += _path_cost(side, 2 * (w + BOX_HEIGHT * size), 0.0, 4,
+                               1.0, None, w)
         return cost
     if kind == "ticks":
         length = _num(body, "length")
