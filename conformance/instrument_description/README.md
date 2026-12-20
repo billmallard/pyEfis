@@ -16,6 +16,12 @@ configurator INS10). The contract is `docs/instrument_description_spec.md`; the 
   limit at once. It and the `invalid/b5_*` files one past each art limit are too large to write
   by hand: `tools/described_art_corpus.py --write` generates them and `--check` (run by the
   tests) holds them to it.
+- Drawing cost (INS19, `docs/instrument_art_spec.md` section 7.1):
+  `valid/drawing_cost_limits.yaml` sits just under both cost caps; `invalid/b5_frame_cost.yaml`
+  and `invalid/b5_art_cost.yaml` are just past them; `invalid/b5_cost_*.yaml` are the four
+  INS14 stress files, valid under every count limit. The same tool writes them. A twin must
+  compute the measure exactly as section 7.1 defines it: the at-cap and past-cap files are
+  0.3 canvas sides from the caps.
 - `display_list/` -- samples for the display-list schema.
 - `cases/` (INS9) -- a description, options, state and span with the expected display list.
 
