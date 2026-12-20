@@ -20,7 +20,7 @@ a state badge in orange, and the remaining distance and time in cyan.
 | Badge | Means |
 |---|---|
 | `LEG` | Flying the plan leg by leg. |
-| `DIRECT` | Flying a Direct-To. |
+| `DIRECT <fix>` | Flying a Direct-To, for example `DIRECT GSO`. The fix is the engine's TO waypoint (`WPNAME`), or the Direct-To target until the engine has written it. Without room for the fix, the badge reads `DIRECT`. |
 | `SUSP` | Sequencing is suspended: the engine holds the current leg and does not move on. |
 | `OBS` | GPS OBS: you set the course through the waypoint you are flying to. See [the menu](#the-menu). |
 
@@ -29,6 +29,12 @@ a state badge in orange, and the remaining distance and time in cyan.
 the type of the loaded approach and the AIRAC cycle its procedures came from,
 for example `RNAV  AIRAC 2611`. Once that cycle has expired the text turns
 amber and reads `RNAV  AIRAC 2609 EXPIRED`.
+
+**Under the header**, when the engine's keys are there: `DTK 073°   TRK 071°`.
+`DTK` is the desired track of the leg being flown (`FPLCRS`), in magenta. It
+reads `---` with no plan being flown or no valid course. `TRK` is the present
+ground track, magnetic, in white: `TRACKM`, or `TRACK` corrected by `MAGVAR`,
+else `---`.
 
 Where fix-gateway sends the plan to X-Plane (crossfill), its message sits
 between the two: cyan when it only informs (`XP SENT 15`), amber when the
@@ -227,6 +233,11 @@ Touch **DIRECT TO**, choose the destination on one of three tabs, and touch
 - **Waypoint:** type an ident.
 - **FPL:** a waypoint in the plan.
 - **NRST APT:** the nearest airports, with bearing, distance and longest runway.
+  An airport whose longest runway is under the aircraft's minimum
+  ([`nearest: min_runway_ft`](Customizing-Beyond-the-Configurator#nearest-list-nearest))
+  is drawn grey but can still be chosen. With
+  [`aircraft: category: fixed_wing`](Customizing-Beyond-the-Configurator#aircraft-category-aircraft)
+  heliports are left out.
 
 While a Direct-To is active the button reads **REMOVE**, in red, and cancels
 it. With nothing chosen, `SELECT A WAYPOINT` reminds you.
@@ -307,8 +318,24 @@ cannot store, and the Recent and User tabs are empty.
 
 Make your own waypoint from the entry page's **User** tab (**+ CREATE USER
 WAYPOINT**), or from the map's **CREATE WPT**, which fills in the position you
-touched. You are asked for an ident (blank picks one), a comment, and the
-latitude and longitude. The waypoint is saved with the plans and shows on the
+touched. You are asked for an ident (blank picks one) and a comment. From the
+map you then get the latitude and longitude. From the User tab you are asked
+`REF VOR (BLANK=LAT/LON)` next:
+
+- Blank asks for the latitude and longitude.
+- A VOR ident asks for the `RADIAL`, then `DIST NM (BLANK=CROSS RADIAL)`. A
+  distance puts the waypoint on that radial at that distance (up to 999 NM).
+  A blank distance asks for a `2ND VOR` and `2ND RADIAL`, and puts the
+  waypoint where the two radials cross.
+
+A radial is magnetic and is turned into a true bearing with the station's
+declination from the navaids pack, not with `MAGVAR`. A refused entry
+reopens its field with the reason, for example `NOT FOUND: VTU`,
+`VTU IS NOT A VOR`, `NO DECLINATION FOR VTU: OLD PACK`, `RADIAL 0-360`,
+`DISTANCE 0-999 NM` or `RADIALS DO NOT CROSS`. With the comment left blank,
+the waypoint's comment says how it was made: `VTU090/25` or `VTU090/RZS180`.
+
+The waypoint is saved with the plans and shows on the
 map as a filled diamond when it is in the plan. Open it with **WPT Info** to edit or delete it.
 
 ## The knob and a keyboard
@@ -401,6 +428,10 @@ From the bench panel:
 A screen button can open the page with the action `flightplan page` (`fpl`,
 `entry`, `dto`, `proc`, `catalog`, `charts`, or `menu` for the FPL page's
 menu), after which the knob works that page, or start a Direct-To with `flightplan direct to <ident>`.
+Only a flight plan on the showing screen opens the page; one in a `tab_section`
+brings its tab forward first. The Tessera flight plan keys stay on a screen
+that has its own flight plan (a Flight Plan tab) and show the stock
+FLIGHTPLAN screen only from a screen that has none.
 An ident that names more than one place opens the Direct To page on the
 duplicate list instead; pick one and the Direct-To starts.
 
@@ -413,8 +444,12 @@ Direct-To target (`DTOID`, `DTOLAT`, `DTOLON`, `DTOTYPE`), and commands to
 <course>` to enter GPS OBS, `OBS OFF` to leave it). It answers a plan or
 route offered from an EFB with `FPLIMPDONE` or `FPLRTEDONE`. It reads the
 engine's state back (`FPLSTATE`, `FPLACTLEG`, `FPLAPR`, `FPLINTEG`, `FPLCRS`,
-`FPLREMDIS`, `FPLREMETE`, `WPETE`, `FPLSUSPMAP`, `FPLLDSEQ`, `FPLMSG`), and
-the X-Plane crossfill's `XFSTAT` and `XFMSG` where the gateway has them. Without the engine's keys the
+`FPLREMDIS`, `FPLREMETE`, `WPNAME`, `WPETE`, `FPLSUSPMAP`, `FPLLDSEQ`,
+`FPLMSG`), the ground track (`TRACKM`, or `TRACK` with `MAGVAR`), and
+the X-Plane crossfill's `XFSTAT` and `XFMSG` where the gateway has them. A
+display with `xplane_import` on reads `XFSEQ` and the rest of X-Plane's plan,
+and answers with `XFAMSG` (why it refused, empty when it took the plan) then
+`XFACK`. Without the engine's keys the
 page shows the plan read-only, with `FPL: GATEWAY KEYS MISSING` in red. See
 [FIX Database Keys](FIX-Database-Keys).
 

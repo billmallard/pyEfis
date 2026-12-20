@@ -38,7 +38,8 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from pyefis.editor.instrument_description import (
-    BAND, RED_AMBER_TOKENS, STATIC_KINDS, is_red_or_amber)
+    BAND, CURVE_COMMAND_POINTS, GRADIENT_PREFIX, RED_AMBER_TOKENS,
+    STATIC_KINDS, is_red_or_amber)
 from pyefis.screens import color_tokens
 
 DISPLAY_LIST_FORMAT = "makerplane.display_list/1"
@@ -65,6 +66,11 @@ BOX_HEIGHT = 1.2
 LABEL_DROP = 0.35
 
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
+_ART_HEX = re.compile(r"#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")
+
+# A curve's `d` in span pixels keeps the description's grammar: no number past
+# five integer digits (docs/instrument_art_spec.md section 4).
+MAX_D_NUMBER = 99999.99
 
 
 class EvaluationLimit(Exception):
@@ -76,6 +82,22 @@ def rnd(x):
     """Round to 0.01 px, half up, with no negative zero."""
     v = math.floor(x * 100 + 0.5) / 100
     return 0.0 if v == 0 else v
+
+
+def rnd5(x):
+    """Round to 0.00001, half up, with no negative zero: a gradient
+    matrix's linear entries."""
+    v = math.floor(x * 100000 + 0.5) / 100000
+    return 0.0 if v == 0 else v
+
+
+def d_number(v):
+    """A rounded span coordinate as written in a curve's ``d``: two decimals
+    (``toFixed(2)``), then trailing zeros and a bare point dropped."""
+    if abs(v) > MAX_D_NUMBER:
+        raise EvaluationLimit(f"a curve point at {v} px is past "
+                              f"{MAX_D_NUMBER}")
+    return f"{v:.2f}".rstrip("0").rstrip(".")
 
 
 def format_number(v, decimals=0, int_digits=1):
@@ -289,6 +311,9 @@ class _Scale:
         if not self.ok:
             return
         self.lo, self.hi = min(ends), max(ends)
+        # INS17: [value, fraction] breakpoints, or None for the linear map.
+        self.points = [(float(v), float(f)) for v, f in sc["points"]] \
+            if "points" in sc else None
         if "angle" in sc:
             ang = sc["angle"]
             self.kind = "angle"
@@ -307,8 +332,23 @@ class _Scale:
             self.nx, self.ny = (-dy / n, dx / n) if n else (0.0, 0.0)
 
     def t(self, v):
+        if self.points is not None:
+            return self._piecewise(v)
         t = (v - self.frm) / (self.to - self.frm)
         return min(1.0, max(0.0, t)) if self.clamp else t
+
+    def _piecewise(self, v):
+        """The fraction of the scale for ``v``, linear between breakpoints and
+        along the end segment past either end. ``clamp`` pins the value to the
+        range first, as the linear map pins it at the end stop."""
+        if self.clamp:
+            v = min(self.hi, max(self.lo, v))
+        pts = self.points
+        i = 1
+        while i < len(pts) - 1 and v > pts[i][0]:
+            i += 1
+        (v0, f0), (v1, f1) = pts[i - 1], pts[i]
+        return f0 + (v - v0) * (f1 - f0) / (v1 - v0)
 
     def angle(self, v):
         return self.start + self.t(v) * self.sweep
@@ -423,12 +463,20 @@ class _Ops:
         if kind == "text" and "fill" not in body:
             return
         if "stroke" not in body:
-            body.pop("width", None)
-            body.pop("dash", None)
+            for key in ("width", "dash", "cap", "join"):
+                body.pop(key, None)
+        if "fill" not in body:
+            body.pop("fill_rule", None)
         body["from"] = where
         if len(self.ops) >= MAX_OPS:
             raise EvaluationLimit(f"more than {MAX_OPS} display-list ops")
         self.ops.append({kind: body})
+
+    def extend(self, ops):
+        """Ops already evaluated, counted toward the bound like any other."""
+        if len(self.ops) + len(ops) > MAX_OPS:
+            raise EvaluationLimit(f"more than {MAX_OPS} display-list ops")
+        self.ops.extend(ops)
 
 
 def _stroke_fields(fr, body, stroke):
@@ -465,12 +513,28 @@ def _text_op(ops, fr, body, text, fill, font, where):
                                 "stroke": fill, "width": fr.len(1)}, where)
     p = fr.pt(x, y)
     ops.add("text", {"x": p[0], "y": p[1], "text": text, "font": font,
-                     "size": fr.len(size), "fill": fill, "anchor": anchor},
-            where)
+                     "size": fr.len(size), "fill": fill, "anchor": anchor,
+                     "weight": body.get("weight")}, where)
+
+
+def _base_frame(doc, span):
+    """The canvas fitted and centred in ``span`` (spec section 7, Span)."""
+    width, height = float(span[0]), float(span[1])
+    cw, ch = doc["canvas"]["width"], doc["canvas"]["height"]
+    s = min(width / cw, height / ch)
+    ox, oy = (width - cw * s) / 2, (height - ch * s) / 2
+    return _Frame((s, 0.0, ox, 0.0, s, oy), s, 0)
+
+
+def _instance_options(doc, options):
+    decl = {o["name"]: o for o in doc.get("options") or []}
+    opts = {n: o.get("default") for n, o in decl.items()}
+    opts.update({k: v for k, v in (options or {}).items() if k in decl})
+    return decl, opts
 
 
 def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
-             theme=None):
+             theme=None, art=None):
     """The display list for one description.
 
     ``doc`` must already be valid (``instrument_description.validate``).
@@ -478,16 +542,12 @@ def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
     ``{value, old, bad, fail, annunciate, aux}``; ``span`` is ``(width,
     height)`` in pixels; ``font_family`` is the instrument's (used where an
     element names no font); ``theme`` maps colour tokens to the active theme's
-    values."""
+    values. ``art``, when given, is ``evaluate_art`` for the same description,
+    options, span and font family, taken as the list's first ops instead of
+    evaluating the art again; the list is the same either way."""
     width, height = float(span[0]), float(span[1])
-    cw, ch = doc["canvas"]["width"], doc["canvas"]["height"]
-    s = min(width / cw, height / ch)
-    ox, oy = (width - cw * s) / 2, (height - ch * s) / 2
-    base = _Frame((s, 0.0, ox, 0.0, s, oy), s, 0)
-
-    decl = {o["name"]: o for o in doc.get("options") or []}
-    opts = {n: o.get("default") for n, o in decl.items()}
-    opts.update({k: v for k, v in (options or {}).items() if k in decl})
+    base = _base_frame(doc, span)
+    decl, opts = _instance_options(doc, options)
     colours = _Colours(doc, opts, theme)
     switches = _switches(decl, opts)
 
@@ -500,6 +560,10 @@ def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
                       for st in states.values())
 
     ops = _Ops()
+    if art is None:
+        _art(ops, doc, base, colours, switches, font_family)
+    else:
+        ops.extend(art)
     for where, kind, body, layer, groups in _walk(doc):
         if layer == "on_fail" and not any_lost:
             continue
@@ -577,6 +641,106 @@ def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
             "height": rnd(height), "ops": ops.ops}
 
 
+# --------------------------------------------------------------------------
+# Art (docs/instrument_art_spec.md sections 3 and 4)
+# --------------------------------------------------------------------------
+
+def evaluate_art(doc, options, span, *, font_family=DEFAULT_FONT):
+    """The art ops alone, as ``evaluate`` emits them first.
+
+    They read only the description, the span, the ``art.visible_if`` option
+    and the font family: no state and no theme (section 3.1). So the painter
+    can draw them once per span and keep the image (section 8, INS14)."""
+    if not doc.get("art"):
+        return []
+    decl, opts = _instance_options(doc, options)
+    ops = _Ops()
+    _art(ops, doc, _base_frame(doc, span), _Colours(doc, opts, None),
+         _switches(decl, opts), font_family)
+    return ops.ops
+
+
+def _art(ops, doc, base, colours, switches, font_family):
+    """The art ops, before every other op, each ``from: art[i]``. Art binds
+    to nothing: no state, no option but the layer's ``visible_if``, no
+    theme."""
+    art = doc.get("art")
+    if not art:
+        return
+    if "visible_if" in art and not switches.get(art["visible_if"], False):
+        return
+    gradients = art.get("gradients") or {}
+    for i, el in enumerate(art["draw"]):
+        (kind, body), = el.items()
+
+        def col(field, body=body):
+            return _art_paint(body.get(field), gradients, base)
+
+        if kind == "text" and col("fill") is None:
+            continue
+        _static(ops, base, kind, body, col, colours, f"art[{i}]",
+                font_family, False)
+
+
+def _art_colour(value):
+    """A literal art colour, lower-case; None for anything else, or for red
+    or amber (B6 at run time: the validator has already refused them)."""
+    if not (isinstance(value, str) and _ART_HEX.fullmatch(value)):
+        return None
+    return None if is_red_or_amber(value[:7]) else value.lower()
+
+
+def _art_paint(value, gradients, base):
+    if isinstance(value, str) and value.startswith(GRADIENT_PREFIX):
+        grad = gradients.get(value[len(GRADIENT_PREFIX):])
+        return _gradient(grad, base) if grad else None
+    return _art_colour(value)
+
+
+def _gradient(grad, base):
+    """A gradient paint in span pixels. Without a matrix its points and
+    radius map like any other; with one, they stay in gradient space and the
+    matrix becomes the span transform times the file's matrix (SVG's order,
+    linear entries to 0.00001, translation to 0.01)."""
+    stops = [[off, _art_colour(c)] for off, c in grad["stops"]]
+    if any(c is None for _off, c in stops):
+        return None
+    out = {}
+    m = grad.get("matrix")
+    if m is None:
+        if "linear" in grad:
+            x1, y1, x2, y2 = grad["linear"]
+            out["linear"] = base.pt(x1, y1) + base.pt(x2, y2)
+        else:
+            cx, cy, r = grad["radial"]
+            out["radial"] = base.pt(cx, cy) + [base.len(r)]
+    else:
+        key = "linear" if "linear" in grad else "radial"
+        out[key] = [rnd(v) for v in grad[key]]
+        A, B, C, D, E, F = base.m
+        a, b, c, d, e, f = m
+        out["matrix"] = [rnd5(A * a + B * b), rnd5(D * a + E * b),
+                         rnd5(A * c + B * d), rnd5(D * c + E * d),
+                         rnd(A * e + B * f + C), rnd(D * e + E * f + F)]
+    out["stops"] = stops
+    return out
+
+
+def _curve_d(fr, d):
+    """``d`` with every point mapped to span pixels, in the same grammar."""
+    toks = d.split(" ")
+    out, i = [], 0
+    while i < len(toks):
+        cmd = toks[i]
+        out.append(cmd)
+        i += 1
+        for _ in range(CURVE_COMMAND_POINTS.get(cmd, 0)):
+            x, y = fr.pt(float(toks[i]), float(toks[i + 1]))
+            out += [d_number(x), d_number(y)]
+            i += 2
+    return " ".join(out)
+
+
 def _static(ops, fr, kind, body, col, colours, where, font_family, alert):
     fill, stroke = col("fill"), col("stroke")
     rotated = fr.rotation % 360 != 0
@@ -617,6 +781,13 @@ def _static(ops, fr, kind, body, col, colours, where, font_family, alert):
                         "start": rnd(body["start"] + fr.rotation),
                         "sweep": rnd(body["sweep"]),
                         **_stroke_fields(fr, body, stroke)}, where)
+    elif kind == "curve":
+        ops.add("curve", {"d": _curve_d(fr, body["d"]), "fill": fill,
+                          **_stroke_fields(fr, body, stroke),
+                          "cap": body.get("cap", "butt"),
+                          "join": body.get("join", "miter"),
+                          "fill_rule": body.get("fill_rule", "nonzero")},
+                where)
     elif kind == "text":
         if fill is None:
             # A text op always has a fill: a text with none is ink.primary.

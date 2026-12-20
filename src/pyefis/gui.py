@@ -49,6 +49,19 @@ BOOT_GROUND_SETTLE_S = 0.25
 # Built-in About/System screen (BACKLOG L4); see _ensure_about_screen().
 ABOUT_SCREEN = "About"
 
+
+def screen_holds(screen, kind):
+    """True if *screen*, or a screen nested in it (a tab_section's pages),
+    places an instrument whose config ``type`` is *kind*. Read from the
+    configs, so no instrument module is imported to answer."""
+    for w in [screen] + screen.findChildren(QWidget):
+        configs = getattr(w, "instrument_config", None)
+        if isinstance(configs, dict) and any(
+                isinstance(c, dict) and c.get("type") == kind
+                for c in configs.values()):
+            return True
+    return False
+
 # This class is just a structure to hold information about a single
 # screen that will be loaded.
 
@@ -232,6 +245,20 @@ class Main(QMainWindow):
             self.showScreen(scr)
         except KeyError:
             log.error("show screen %s: no such screen; ignored", scr)
+
+    def actShowScreenFor(self, arg):
+        """The ``show screen for`` action, ``<instrument type>, <screen>``:
+        stay on the showing screen if it holds an instrument of that type,
+        in any tab; otherwise show the named screen. FPLTAB1: a Tessera flight
+        plan key opens the page in a panel's own Flight Plan tab, and falls
+        back to the stock FLIGHTPLAN screen on a layout without one."""
+        kind, _, fallback = str(arg or "").partition(",")
+        kind, fallback = kind.strip(), fallback.strip()
+        if self.running_screen is not None and kind:
+            current = getattr(screens[self.running_screen], "object", None)
+            if current is not None and screen_holds(current, kind):
+                return
+        self.actShowScreen(fallback)
 
     def showNextScreen(self, s=""):
         if self.running_screen == len(screens)-1:
@@ -721,6 +748,7 @@ def initialize(config, config_path, preferences):
     hmi.actions.showNextScreen.connect(mainWindow.showNextScreen)
     hmi.actions.showPrevScreen.connect(mainWindow.showPrevScreen)
     hmi.actions.showScreen.connect(mainWindow.actShowScreen)
+    hmi.actions.showScreenFor.connect(mainWindow.actShowScreenFor)
     hmi.actions.doExit.connect(mainWindow.doExit)
 
     if 'menu' in config:

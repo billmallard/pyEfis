@@ -1,0 +1,91 @@
+{
+ "format": "makerplane.conformance_case/1",
+ "description": "valid/curve_in_draw.yaml",
+ "why": "curve in draw: a token, an option colour, a dash, a rotated group; bold text",
+ "span": [
+  200,
+  200
+ ],
+ "font_family": "DejaVu Sans Condensed",
+ "theme": {},
+ "options": {},
+ "state": {
+  "value": {
+   "value": 50,
+   "old": false,
+   "bad": false,
+   "fail": false,
+   "annunciate": false,
+   "aux": {
+    "Min": 0,
+    "Max": 100,
+    "lowAlarm": 10,
+    "lowWarn": 25,
+    "highWarn": 80,
+    "highAlarm": 90
+   }
+  }
+ },
+ "expect": {
+  "format": "makerplane.display_list/1",
+  "width": 200.0,
+  "height": 200.0,
+  "ops": [
+   {
+    "curve": {
+     "d": "M 30 140 C 10 80 50 20 100 20 C 150 20 190 80 170 140",
+     "stroke": "#ffffff",
+     "width": 4.0,
+     "dash": [
+      8.0,
+      4.0
+     ],
+     "cap": "butt",
+     "join": "miter",
+     "from": "draw[0]"
+    }
+   },
+   {
+    "curve": {
+     "d": "M 160 92 L 160 108 L 176 100 Z",
+     "fill": "#ffffff",
+     "fill_rule": "nonzero",
+     "from": "draw[1].draw[0]"
+    }
+   },
+   {
+    "text": {
+     "x": 100.0,
+     "y": 160.0,
+     "text": "PSI",
+     "font": "DejaVu Sans Condensed",
+     "size": 20.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "weight": "bold",
+     "from": "draw[2]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       96.0,
+       110.0
+      ],
+      [
+       100.0,
+       20.0
+      ],
+      [
+       104.0,
+       110.0
+      ]
+     ],
+     "fill": "#ffffff",
+     "from": "draw[3]"
+    }
+   }
+  ]
+ }
+}

@@ -33,11 +33,11 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `orientation_key` | Orientation control key | empty | FIX key | optional FIX key that switches orientation at runtime (0=track_up, 1=north_up). Empty = fixed |
 | `nd_mode` | ND mode | `off` | `off`, `expanded`, `ctr` | off = the plain moving map; expanded = Navigation Display EXPANDED MAP: track-up compass arc at the selected range, ownship low (82% down), corner data blocks and a vertical deviation scale from GSI/GSV at the right edge; ctr = CTR MAP: the same with a full compass rose and ownship at the centre. Overrides orientation and ownship position while on |
 | `nd_mode_key` | ND mode control key | empty | FIX key | optional FIX key that switches the ND mode at runtime (0=off, 1=expanded, 2=ctr). Empty = fixed |
-| `declutter` | Declutter level | `0` | `0`, `1`, `2`, `3`, `4` | 0 = the map as configured; 1 hides roads and rivers; 2 also airways; 3 also fixes; 4 also navaids and airports, with their flight-category dots. The route, traffic, terrain, radar and range rings stay. A layer that is off stays off at every level |
+| `declutter` | Declutter level | `0` | `0`, `1`, `2`, `3`, `4` | 0 = the map as configured; 1 hides roads and rivers; 2 also airways; 3 also fixes; 4 also navaids, airspace and airports, with their flight-category dots. The route, traffic, terrain, radar and range rings stay. A layer that is off stays off at every level |
 | `declutter_key` | Declutter control key | empty | FIX key | optional FIX key that sets the declutter level at runtime (0-4; outside that is clamped). Empty = fixed |
 | `declutter_levels` | Declutter table override | empty |  | comma list of layer:level moving a layer in the declutter table, e.g. 'airports:2,roads:2'; level 0 = never hidden. The route, traffic and terrain cannot be moved |
-| `layer_panel` | Layer panel | off | on / off | a LAYERS key at the bottom left of the map opens a panel of one-tap toggles: airports, waypoints, navaids, airways, roads, rivers, traffic. Filled = on, outline = off, dimmed with DCLTR = on but hidden by the declutter level. The route and terrain get no toggle; traffic off shows TFC OFF and still draws alerted targets |
-| `layer_keys` | Layer control key prefix | empty |  | optional FIX key prefix that carries each toggle layer's on/off at runtime: MAP binds MAPAIRPORTS, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS and MAPTRAFFIC. The map publishes a toggle there, follows a write, and adopts a value restored before it starts. Empty = each layer_<id> option stays local to this map |
+| `layer_panel` | Layer panel | off | on / off | a LAYERS key at the bottom left of the map opens a panel of one-tap toggles: airports, airspace, waypoints, navaids, airways, roads, rivers, traffic. Filled = on, outline = off, dimmed with DCLTR = on but hidden by the declutter level. The route and terrain get no toggle; traffic off shows TFC OFF and still draws alerted targets |
+| `layer_keys` | Layer control key prefix | empty |  | optional FIX key prefix that carries each toggle layer's on/off at runtime: MAP binds MAPAIRPORTS, MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS and MAPTRAFFIC. The map publishes a toggle there, follows a write, and adopts a value restored before it starts. Empty = each layer_<id> option stays local to this map |
 | `touch_gestures` | Touch gestures | on | on / off | two-finger pinch=zoom, drag=pan, twist=rotate; mouse wheel zooms and left-drag pans / Shift-drag rotates on desktop; a tap selects (map pointer, Direct To / Insert banner) and a double-tap or the CTR chip re-centres. Off = touch/wheel/drag/tap input ignored |
 | `gesture_timeout` | Gesture auto-revert (s) | `30` | 0 to 600 | seconds after a two-finger pan/rotate before the view re-locks to ownship and the configured orientation. 0 = stay where left until a double-tap, the CTR chip or an HMI recenter |
 | `gesture_frame_rate` | Gesture frame rate (Hz) | `30` | 10 to 60 | repaint clock rate while a pinch/pan/rotate gesture is live (zoom_by/pan_by/rotate_by mark a frame dirty rather than repainting per event); the normal frame rate applies the rest of the time |
@@ -92,11 +92,11 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `flight_plan_max_nm` | Flight plan: symbol range (NM) | `160` | 0 to 320, step 5 | waypoint symbols hidden above this range; the legs always draw |
 | `flight_plan_ident_max_nm` | Flight plan: ident range (NM) | `80` | 0 to 320, step 5 | waypoint idents shown at/below this range; symbols alone above it |
 | `layer_traffic` | Layer: traffic | on | on / off | ADS-B traffic from the FIX TFC block: relative altitude (needs PALT), trend arrow, alerted targets flash yellow, degraded targets drawn open, stale ones grey; TFC FAIL when a working receiver stops (no database). Off: the chip shows TFC OFF and alerted targets still draw. The TRAFFIC button (buttons/map-traffic.yaml) and the layer panel toggle it through layer_keys (MAPTRAFFIC); declutter never hides it |
-| `layer_nexrad` | Layer: radar | off | on / off | FIS-B NEXRAD radar from the gateway's @xnexrad request (needs a stratux plugin with fisb: true): green, yellow, red, magenta from 20 dBZ, a legend with the oldest block's time; whether the map starts with it on |
+| `layer_nexrad` | Layer: radar | off | on / off | NEXRAD radar from the gateway's @xnexrad request (needs a weather source on the gateway: FIS-B from a stratux plugin with fisb: true, or the internet from its wx_online plugin): green, yellow, red, magenta from 20 dBZ, a legend with the oldest block's time; whether the map starts with it on |
 | `nexrad_key` | Radar control key | empty | FIX key | optional FIX key that carries the radar's on/off at runtime, normally MAPRADAR: the RADAR button (buttons/map-radar.yaml) toggles it, the map follows a write, and the RADAR key on the map publishes there. Empty = the radar stays local to this map |
 | `nexrad_control` | Radar toggle on the map | off | on / off | a RADAR key at the bottom right: tap the legend to turn the radar off, RADAR OFF to turn it on (pilot declutter) |
 | `nexrad_refresh_s` | Radar refresh (s) | `15` |  | how often the map asks the gateway for the radar; with no answer for three periods the radar is taken off and the legend says NOT UPDATED |
-| `layer_flight_category` | Layer: flight category | off | on / off | METAR flight category from the gateway's @xstations request (needs a stratux plugin with fisb: true): a dot on each airport drawn, VFR green, MVFR blue, IFR red, LIFR magenta, with a legend; no current METAR, no dot |
+| `layer_flight_category` | Layer: flight category | off | on / off | METAR flight category from the gateway's @xstations request (needs a weather source on the gateway: FIS-B from a stratux plugin with fisb: true, or the internet from its wx_online plugin): a dot on each airport drawn, VFR green, MVFR blue, IFR red, LIFR magenta, with a legend; no current METAR, no dot |
 | `flight_category_key` | Flight category control key | empty | FIX key | optional FIX key that carries the flight category dots' on/off at runtime, normally MAPMETAR: the METAR button (buttons/map-metar.yaml) toggles it and the map follows a write. Empty = fixed |
 | `flight_category_refresh_s` | Flight category refresh (s) | `30` |  | how often the map asks the gateway for the categories; with no answer for three periods the dots are taken off and the legend says NOT UPDATED |
 | `terrain_mode` | Terrain mode | `relief` | `relief`, `caution` | relief = sectional-style hypsometric; caution = the same relief with the SVS hazard bands over it: amber and red by clearance below ownship, magenta above. Needs TALT (GPS MSL height); without it, relief and TERR UNAVAIL |
@@ -208,8 +208,9 @@ writes no FIX key.
 **Header.** `NRST`, `DEST` and `ENTER` choose the station; the selected one is
 drawn in cyan. `NRST` is the nearest airport to `LAT`/`LONG` (it needs
 `nasr_db_path` and a position that is not old or failed). `DEST` is the last
-airport in the active flight plan (a plan whose only airport is its departure
-has none). `ENTER` opens a keypad: `A` to `Z`, `0` to `9`, `BKSP`, `CLR`,
+airport in the active flight plan; in a plan whose only airport is its
+departure, that is the departure. With no airport in the plan, `DEST` shows
+`NO DESTINATION AIRPORT IN THE PLAN`. `ENTER` opens a keypad: `A` to `Z`, `0` to `9`, `BKSP`, `CLR`,
 `CANCEL` and `ENT`, up to five characters. Beside them is the station and, on
 the right, `as of` the gateway's time for its answer (DDHHMMZ).
 
@@ -223,7 +224,8 @@ text exactly as sent, wrapped to the width. `current` and `future` products
 are white; `old` ones, and any state the page does not know, are grey. For a
 station the page asks for both forms of its name (`KCVG` and `CVG`), because
 FIS-B files METARs, TAFs and NOTAMs under the first and PIREPs and winds aloft
-under the second. An empty section reads `No ... received for` the station.
+under the second. A three-character FAA ident gets its K form too, digits
+included (`06C` gives `K06C`). An empty section reads `No ... received for` the station.
 
 TFRs, AIRMETs, SIGMETs and CWAs carry no station in FIS-B. The gateway sends
 every one it holds with each answer, whatever the station, and the page lists

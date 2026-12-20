@@ -15,19 +15,38 @@ start it copies the shipped configuration there:
 - A file you have edited is kept, and the new shipped version is written beside
   it as `<file>.dist`, for you to compare.
 - `databindings/stock.yaml` is the exception: it is always replaced, so new
-  stock bindings always arrive. Your own bindings and overrides go in
-  `databindings/default.yaml`, which loads after it. See
+  stock bindings always arrive. An edited copy is kept as `stock.yaml.bak`.
+  Your own bindings and overrides go in `databindings/default.yaml`, which
+  loads after it. An edited `databindings/default.yaml` is rewritten once, to
+  drop the copies of stock bindings it still holds; the old file is kept as
+  `default.yaml.bak`. See
   [Stock bindings and your own](Widgets-Text-and-Interactive#stock-bindings-and-your-own-two-files).
 
 Run with `--config-file <path>` to use another file instead; nothing is copied
 then, and `preferences.yaml` must sit beside it.
+
+**Log rate limit.** One log line repeated from the same place (same logger,
+level, file and line) more than `per interval` times in `interval` seconds is
+dropped. After the interval ends, the next log line brings one summary
+with it, `suppressed <n> repeats (over <per interval> in <interval> s) of:
+<message>`.
+The settings sit in the top `default.yaml`:
+
+```yaml
+log rate limit:
+  per interval: 10
+  interval: 1.0
+```
+
+These are also the values used when the block is missing. `per interval: 0`
+turns the limit off.
 
 | Path | What it holds |
 |---|---|
 | `default.yaml` | The top of the configuration. Each section is a pointer into the `includes:` map of the preferences. |
 | `preferences.yaml` | The shipped preferences: styles, gauge slots, feature flags, includes. |
 | `preferences.yaml.custom` | Your changes to the preferences. |
-| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor` and `defaultScreen`. |
+| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [freeze monitor](#the-freeze-monitor) (`FrameMonitor`, `FrameMonitorStateFile`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor` and `defaultScreen`. |
 | `screens/` | One file per screen, plus `default_list.yaml`, the list of screens to load. |
 | `includes/` | Reusable groups of instruments. |
 | `buttons/` | Button definitions. |
@@ -46,6 +65,7 @@ files, and replaces them on every pull:
 | `screens/managed_<name>.yaml`, `screens/managed_list.yaml` | A panel with several screens, and the list of them. |
 | `buttons/managed-next*.yaml` | The **SCREEN >** button added to each screen of a multi-screen panel. |
 | `preferences.yaml.custom` | The `includes:` entries that point at the managed screens (`SCREEN_<name>`, and `SCREENS_CONFIG` for several screens), and the units from the aircraft parameters. It leaves every other key in the file alone. |
+| `instruments/managed_<type>.yaml` | The description file of each described instrument the panel uses; a `managed_*.yaml` the panel no longer uses is removed. See [Described Instruments](Described-Instruments). |
 | `.panel_prefs.yaml` | Which unit settings config-pull wrote, so it removes only its own. |
 | `.panel_backup/` | The previous panel, restored if a new one stops pyEFIS starting. |
 
@@ -253,12 +273,11 @@ one bar is built per `preferences` entry.
 ## Described instruments
 
 You can add an instrument type of your own without code: a description file
-that says what to draw, and from which FIX keys. pyEFIS draws it.
-
-Put the file in `instruments/` in the configuration directory, with a `.yaml`
-extension. pyEFIS reads every file there once at start-up, before it builds
-any screen. Each file declares one type, named `user.` and then your name for
-it, and a screen places it like any other type:
+that says what to draw, and from which FIX keys. pyEFIS draws it. Upload the
+file in the configurator and it reaches the device with your panel; or copy
+it into `instruments/` in the configuration directory by hand, with a name
+that does not start with `managed_`. pyEFIS reads every `*.yaml` there once
+at start-up, and a screen places the type like any other:
 
 ```yaml
 - type: user.fuel_bar
@@ -269,38 +288,8 @@ it, and a screen places it like any other type:
     dbkey: FUELQ2          # an option the description declares
 ```
 
-A description has `format: makerplane.instrument/1`, a `type`, a `label`, an
-optional `category`, `family: scale_gauge` (the one family so far), the
-`options` it takes, its `inputs` (each one a `fixkey` option), a `canvas`, a
-`scale`, a `draw` list, and an optional `on_fail` list. The format, with every
-element and rule, is `docs/instrument_description_spec.md` in the pyEFIS
-repository, and `conformance/instrument_description/valid/` has working
-examples. Each option you declare is set from the screen's `options:`, with its
-`default` when the screen leaves it out; the `fixkey` defaults are the keys the
-instrument reads.
-
-What a description cannot do is fixed. It draws only: it writes no FIX key and
-has no buttons or knob. It reads no file, image, font or URL. Red and amber
-come only from the key's limits, never from the file. A failed or old input is
-always drawn the same way: no pointer or bar, the readout as a red `XXX`, the
-limit bands dimmed, plus whatever the file's `on_fail` list adds.
-
-Check a file before you copy it to the device:
-
-```bash
-python -m pyefis.editor.instrument_description instruments/fuel_bar.yaml
-```
-
-**When a file is refused.** pyEFIS never draws part of a refused description.
-The instrument shows `INVALID INSTRUMENT` in a grey dashed box, with its type
-and the rule it broke, and the log names every refusal. The rest of the screen
-loads. The same happens when:
-
-- a screen names a `user.` type that no file provides;
-- the file's `type` does not start with `user.`, or names a type pyEFIS
-  already ships (it is then registered as `user.` plus the file name);
-- two files declare the same type (both are refused);
-- the description cannot be drawn at run time.
+The format, its safety rules, a worked example, the upload and what a refused
+file looks like on the glass are on [Described Instruments](Described-Instruments).
 
 ## Preferences
 
@@ -324,7 +313,9 @@ The shipped styles are `basic`, `segmented` (LED-like segmented gauges),
 `8khz` (8.33 kHz radio channel spacing: digit entry shows 8.33 kHz channels,
 the stock COM standby knob steps the ICAO 8.33 kHz channel names, and a
 `com_radio` with `channel_spacing: auto` follows it) and `radio_confirm`
-(confirm a radio frequency after typing it).
+(confirm a radio frequency after typing it). The stock ADF head's frequency
+uses its own preference entry, `TEXT7`, so `radio_confirm` applies to it but
+`8khz` does not.
 
 `styles:` says what each style changes, per gauge family:
 
@@ -363,12 +354,24 @@ gauges:
 style's family settings, then the slot's settings, then the slot's own style
 settings. So a slot's settings override the screen file.
 
+An edited `preferences.yaml` is kept on upgrade, so it lacks any slot added
+since you edited it. When an instrument names a slot your file does not have,
+pyEFIS uses the shipped slot from this version and logs a warning naming it.
+To change that slot, copy it from `preferences.yaml.dist` into your file.
+Deleting a slot from your file does not remove it; to clear a shipped slot,
+leave it in your file with no settings (`TEXT7:`).
+
 ### Feature flags: `enabled`
 
 Flags that turn parts of the stock screens on and off: `CYLINDER_1` to
 `CYLINDER_4`, `TRIM_CONTROLS` and `PITCH_TRIM` / `YAW_TRIM` / `ROLL_TRIM`,
-`WIND_DISPLAY`, `VSI_BALL`, `VSI_TAPE`, and `AUTO_START` (needed for pyEFIS to
-stay running when started by systemd).
+`WIND_DISPLAY`, `VSI_BALL`, `VSI_TAPE`, `FUEL_COMPUTER`, and `AUTO_START`
+(needed for pyEFIS to stay running when started by systemd).
+
+`FUEL_COMPUTER` is for an installation with an external fuel computer, such as
+a Shadin FC-10, whose remaining fix-gateway publishes as `FUELREMX`. Set it
+`true` and the stock fuel bars shorten to make room for an `FC REM:` readout of
+that key below them. It ships `false`.
 
 An instrument refers to a flag with `disabled:`:
 
@@ -378,7 +381,8 @@ An instrument refers to a flag with `disabled:`:
 | `options: {disabled: FLAG}` in a ganged group | Built, then hidden; its slot is kept. | yes |
 | `options: {disabled: FLAG}` on any other instrument | Built, then hidden. | yes |
 
-A flag that is not in `enabled:` stops the screen loading.
+A flag that is not in `enabled:` reads as `false`, so an older
+`preferences.yaml` does not stop a newer screen loading.
 
 ```yaml
 enabled:
@@ -534,6 +538,34 @@ Whenever the watchdog is not running (`FixLinkTimeout` set to `0` or below, no
 ping key in the database, or a failure to start), pyEFIS shows an amber
 **LINK MON OFF** box at the top centre of every screen. It stays until pyEFIS
 restarts with the watchdog running. Touches pass through it.
+
+### The freeze monitor
+
+A screen that stops repainting still shows the last values, which look good.
+The freeze monitor catches that. Once armed, if pyEFIS draws no frame for
+3 seconds, a small helper process kills pyEFIS so that systemd restarts it.
+Only pyEFIS is killed.
+
+- It arms after the first frame is painted and then 30 seconds of frames with
+  no 3-second gap. A stall during those 30 seconds starts the count again.
+- After two freeze kills in one boot, the next start comes up disarmed. It
+  stays off until a power cycle or until you re-arm it from the
+  [system menu](The-Panel-at-a-Glance#the-system-menu).
+- Whenever it is off, every screen shows an amber **FREEZE MONITOR OFF** box
+  under the **LINK MON OFF** position. The box also shows while it waits to
+  arm again after a freeze restart or a re-arm. Touches pass through it.
+- The system menu's **Disarm Freeze Monitor** turns it off at any time, and
+  **Arm Freeze Monitor** turns it back on.
+
+Both settings go in `main/default.yaml`:
+
+| Key | Default | What it does |
+|---|---|---|
+| `FrameMonitor` | `auto` | `auto` arms only when pyEFIS runs under systemd (the `INVOCATION_ID` environment variable is set). `true` arms without that check. `false`, `off` or `no` turns it off. |
+| `FrameMonitorStateFile` | `$XDG_STATE_HOME/pyefis/frame_monitor.json`, else `~/.local/state/pyefis/frame_monitor.json` | Where it records the kills of this boot. The longest stalls go in `frame_monitor_stats.json` in the same folder. If the file cannot be written, the monitor stays off. |
+
+With `auto`, a desktop run that is not under systemd has nothing to restart it,
+so the monitor stays off and shows **FREEZE MONITOR OFF** all the time.
 
 ### Alert tones
 

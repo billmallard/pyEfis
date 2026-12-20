@@ -42,8 +42,8 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `show_units` | Show units | off | on / off | append the FIX key's engineering units to the readout |
 | `segments` | Segments | `0` |  | 0 = solid band; >0 draws a segmented (LED-style) band |
 | `name_location` | Name location | `top` | `top`, `right` | where the name label sits relative to the gauge |
-| `temperature` | Switch temperature units | off | on / off | the Units button switches the readout between deg F and deg C |
-| `pressure` | Switch pressure units | off | on / off | the Units button switches the readout between inHg and hPa |
+| `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
+| `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
 | `tank` | Tank | unset |  | Bind to a tank from the aircraft page |
 | `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
@@ -96,9 +96,9 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `decimal_places` | Decimal places | `1` |  | digits after the decimal point in the readout |
 | `show_units` | Show units | on | on / off | append the FIX key's engineering units to the readout |
 | `segments` | Segments | `0` |  | 0 = solid bar; >0 draws a segmented (LED-style) bar |
-| `temperature` | Switch temperature units | off | on / off | the Units button switches the readout between deg F and deg C |
-| `temperature_difference` | Switch temperature-difference units | off | on / off | the Units button switches the readout between deg F and deg C, as a difference (a span) |
-| `pressure` | Switch pressure units | off | on / off | the Units button switches the readout between inHg and hPa |
+| `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
+| `temperature_difference` | Temperature difference in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, as a difference (a span), and does not switch |
+| `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
 | `tank` | Tank | unset |  | Bind to a tank from the aircraft page |
 | `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
@@ -162,9 +162,9 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `decimal_places` | Decimal places | `1` |  | digits after the decimal point in the readout |
 | `show_units` | Show units | on | on / off | append the FIX key's engineering units to the readout |
 | `segments` | Segments | `0` |  | 0 = solid bar; >0 draws a segmented (LED-style) bar |
-| `temperature` | Switch temperature units | off | on / off | the Units button switches the readout between deg F and deg C |
-| `temperature_difference` | Switch temperature-difference units | off | on / off | the Units button switches the readout between deg F and deg C, as a difference (a span) |
-| `pressure` | Switch pressure units | off | on / off | the Units button switches the readout between inHg and hPa |
+| `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
+| `temperature_difference` | Temperature difference in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, as a difference (a span), and does not switch |
+| `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
 | `tank` | Tank | unset |  | Bind to a tank from the aircraft page |
 | `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
@@ -197,7 +197,15 @@ Values it reads from the FIX item, set in fix-gateway (the aircraft parameters),
 
 <!-- /generated -->
 
-A limit of exactly 0 is not drawn on a horizontal bar.
+A limit of 0 is drawn like any other value. Only a limit that is not set draws no band.
+
+A fuel tank key (`FUELQ1` to `FUELQ3`) can also carry `redDepth`: the depth, in
+gallons, of the unusable-fuel red band (14 CFR 25.1553) below the tank's zero.
+The configurator writes it from the tank's capacity and unusable fuel; you do
+not set it. When it is above 0, the arc and bar gauges extend their scale that
+far below zero, draw the strip red, and mark zero with a thin line that
+shows past the pointer. The pointer stops at zero, since the key never reads
+below it. A key without it draws the gauge as before.
 
 ---
 
@@ -217,9 +225,9 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `decimal_places` | Decimal places | `1` |  | digits after the decimal point in the readout |
 | `font_mask` | Font mask | `000` |  | widest string the readout reserves space for (sizing) |
 | `show_units` | Show units | off | on / off | append the FIX key's engineering units to the readout |
-| `temperature` | Switch temperature units | off | on / off | the Units button switches the readout between deg F and deg C |
-| `pressure` | Switch pressure units | off | on / off | the Units button switches the readout between inHg and hPa |
-| `altitude` | Switch altitude units | off | on / off | the Units button switches the readout between feet and metres |
+| `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
+| `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
+| `altitude` | Altitude in ft/m (Units button switches) | off | on / off | ticked: the readout starts in feet (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, feet, and does not switch |
 | `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
 | `encoder_multiplier` | Knob step | `1` |  | value change per inner-knob detent |

@@ -503,6 +503,10 @@ def build_widget(args):
     w.river_db_path = args.river_db
     w.nasr_db_path = args.nasr_db
     w.navaid_db_path = args.navaid_db
+    # SECT7: the VFR chart layer, on when a charts pack is given.
+    w.layer_charts = bool(args.charts_path)
+    w.charts_path = args.charts_path
+    w.charts_max_nm = args.charts_max_nm
     # The GUI-thread responsiveness probe (brief section 4's objective
     # GIL-starvation detector) only runs while map_perf_log/overlay is
     # on; a gesture bench without it would always report zeros for the
@@ -971,6 +975,11 @@ def _parse_args(argv):
     ap.add_argument("--river-db", default="", help="rivers.sqlite")
     ap.add_argument("--nasr-db", default="", help="airports.sqlite")
     ap.add_argument("--navaid-db", default="", help="navaids.sqlite")
+    ap.add_argument("--charts-path", default="",
+                    help="VFR charts pack (a .pack, a directory of them, or "
+                         "charts/current/); turns the chart layer on")
+    ap.add_argument("--charts-max-nm", type=float, default=40.0,
+                    help="the chart layer's range gate (charts_max_nm)")
     ap.add_argument("--dof-db", default="",
                     help="obstacles.sqlite (SVS obstacle layer)")
     ap.add_argument("--range-nm", type=float, default=30.0,

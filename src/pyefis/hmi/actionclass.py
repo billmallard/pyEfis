@@ -31,6 +31,9 @@ class ActionClass(QWidget):
     setEgtMode = pyqtSignal(object)
     showScreen = pyqtSignal(object)
     # arg = screen name
+    # arg = "<instrument type>, <screen name>": the showing screen if it holds
+    # that instrument, else the named screen (FPLTAB1).
+    showScreenFor = pyqtSignal(object)
     showNextScreen = pyqtSignal(object)
     showPrevScreen = pyqtSignal(object)
     activateMenuItem = pyqtSignal(object)
@@ -80,6 +83,7 @@ class ActionClass(QWidget):
             "set airspeed mode": self.setAirspeedMode,
             "set egt mode": self.setEgtMode,
             "show screen": self.showScreen,
+            "show screen for": self.showScreenFor,
             "show next screen": self.showNextScreen,
             "show previous screen": self.showPrevScreen,
             "set value": functions.setValue,

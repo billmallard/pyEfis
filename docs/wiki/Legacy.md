@@ -103,10 +103,12 @@ mode key on the left and the frequency in kHz on the right. The key shows the
 receiver's mode (`ADF1MODE`: `OFF`, `ANT`, `ADF` or `BFO`) and a press asks
 for the next of ANT, ADF and BFO, or ADF from OFF (`buttons/adf1-mode.yaml`,
 `TSBTN{id}18`). The frequency (`ADF1FREQ`) is set digit by digit, as on the COM
-displays, from 190.0 to 1799.5 kHz in 0.5 kHz steps. The map's **TUNE ADF**
-writes the same key.
+displays, from 190.0 to 1799.5 kHz in 0.5 kHz steps. With the `radio_confirm`
+style on, a full entry waits for a confirming push, as on the COM displays;
+the `8khz` style does not reach it (its preference is `TEXT7`). The map's
+**TUNE ADF** writes the same key.
 
-![The stock Radio screen with sample data](../images/screen_radio.png)
+![The stock Radio screen with sample data, with the ADF head under the standby frequency. The attitude bundle at the top left is not drawn in this offscreen render](../images/legacy/screen_radio.png)
 
 ### Flight Plan
 

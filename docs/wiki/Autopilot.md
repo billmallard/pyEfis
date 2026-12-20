@@ -42,14 +42,16 @@ There are four target boxes: **HDG**, **VS**, **IAS** and **ALT SEL**.
 
 ### Pressing a key
 
-A press sends the key's name to the autopilot. pyEFIS writes `APCMD` (for
-example `HDG`) and then adds one to `APCMDSEQ`. The autopilot acts when the
-counter changes.
+A press sends the key's name to the autopilot. pyEFIS writes one `APCMD`
+line, a sequence number and the key's name (for example `42 HDG`). The number
+is one past the line already on the bus, so a press on another head, such as
+the Tessera autopilot page, is never lost or repeated. The autopilot acts on
+each line once.
 
 - A press is never confirmed and never waits on anything. `LVL` is one press.
 - A greyed key still sends its request. The autopilot refuses what it cannot
   fly and says why on the message line.
-- If the gateway has no `APCMD` or `APCMDSEQ`, the press is dropped and logged.
+- If the gateway has no `APCMD`, the press is dropped and logged.
 
 ### What a key shows
 
@@ -130,7 +132,10 @@ On the knob walk the panel is one stop, and it starts on the first box.
   action on `ALTSEL`, `VSSEL` and `IASSEL`, and so do the stock bindings on
   those keys. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) does the same
   for `HEADBUG`. See
-  [Actions](Widgets-Text-and-Interactive#actions).
+  [Actions](Widgets-Text-and-Interactive#actions). The first showing value
+  that edits the key takes it: on a screen with no autopilot panel showing,
+  `IASSEL` goes to the airspeed tape's IAS box and `ALTSEL` to the altitude
+  tape's box.
 - `touch_edit: false` turns touch editing off.
 
 These are the same keys the HSI, the airspeed tape and the altitude tape set,
@@ -163,11 +168,26 @@ altitude (`APALTCAP`) the vertical mode reads `ALT CAP`.
 default). This includes armed to active, a reversion and the start of
 altitude capture. The first reading after start-up does not flash.
 
-**A disconnect.** While the autopilot holds `APDISC`, the strip shows a red
-boxed `AP` that blinks. It stays as long as the autopilot holds the flag. With
-`touch_ack` on (the default), a tap on the strip acknowledges it: pyEFIS sends
-`APCMD` `DISC`. The tap works only while `APDISC` is set and `APENG` is false,
-so it cannot disconnect anything.
+**A disconnect.** While the autopilot holds `APDISC`, the strip shows a boxed
+`AP` that blinks, with the disconnect tone. The autopilot also says why it
+disconnected, in `APDISCSRC`, and that sets the colour and how the alert ends:
+
+- **You disconnected it** (`APDISCSRC` `PILOT`: the disconnect switch, or `AP`
+  or `DISC` from the control head). The `AP` is amber. The
+  autopilot drops the alert by itself after about 5 seconds, and the blinking
+  `AP` and the tone stop with it. There is nothing to acknowledge.
+- **It disconnected without you** (`APDISCSRC` `AUTO`: a failure, a mode
+  change from the transmitter, anything else). The `AP` is red
+  (`warning_color`) and the tone repeats until you acknowledge it: press the
+  disconnect switch again. A tap on the strip does the same, as a fallback.
+  If the cause is missing (a fix-gateway older than this alert), empty or not
+  current, pyEFIS shows this red alert: when unsure, the alert that waits.
+
+With `touch_ack` on (the default), a tap on the strip sends `APCMD` `DISC`,
+which acknowledges either alert (it only ends an amber one early). The tap
+works only while `APDISC` is set and `APENG` is false, so it cannot disconnect
+anything. Acknowledging the CAS list never acknowledges an autopilot
+disconnect: the two are separate.
 
 **No data.** The strip draws nothing until it has had one good reading, so an
 aircraft with no autopilot gets no caption. After that, if any of its state
@@ -182,7 +202,7 @@ was engaged at the last good reading, grey if not. The keys it checks are
 
 The tapes and the attitude display carry their own autopilot cues:
 
-- The `IASSEL` bug and box on the airspeed tape, the capture border on the
+- The `IASSEL` box (always) and bug (IAS modes) on the airspeed tape, the capture border on the
   altitude tape's `ALTSEL` box, and the `VSSEL` bug on `vsi_pfd` and on an
   altitude tape set to `VS`: see
   [Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed).
@@ -199,7 +219,7 @@ The tapes and the attitude display carry their own autopilot cues:
 
 **Autopilot Panel** · palette category `navigation`
 
-FIX keys it reads by default: `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT`.
+FIX keys it reads by default: `APCMD`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
@@ -226,16 +246,16 @@ FIX keys it reads by default: `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `A
 
 **Autopilot Mode Annunciator** · palette category `attitude`
 
-FIX keys it reads by default: `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `VSSEL`, `IASSEL`.
+FIX keys it reads by default: `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `APDISCSRC`, `VSSEL`, `IASSEL`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
 | `ap_position` | AP/YD position | `left` | `left`, `center` | left: AP YD \| lateral \| vertical; center: lateral \| AP YD \| vertical, the control head's order |
 | `mode_flash_s` | Mode change flash (s) | `10` |  | how long a new active mode is boxed and flashes |
-| `touch_ack` | Tap acknowledges disconnect | on | on / off | a tap on the strip sends APCMD DISC while a disconnect alert (APDISC) is shown and the autopilot is disengaged |
+| `touch_ack` | Tap acknowledges disconnect | on | on / off | a tap on the strip sends APCMD DISC while a disconnect alert (APDISC) is shown and the autopilot is disengaged: the fallback to a second press of the disconnect switch. A pilot disconnect clears itself and needs no tap |
 | `active_color` | Active mode colour | `#00ff00` | colour | active modes and AP/YD engaged (AC 25-11B Table 5-1: engaged modes green) |
 | `armed_color` | Armed mode colour | `#ffffff` | colour | armed modes |
-| `warning_color` | Disconnect warning colour | `#ff0000` | colour | the flashing AP of a disconnect alert (APDISC) |
+| `warning_color` | Disconnect warning colour | `#ff0000` | colour | the flashing AP of an automatic disconnect (APDISC with APDISCSRC AUTO, empty or absent), held until acknowledged |
 | `background_color` | Background colour | `#000000` | colour | the strip's fill |
 | `background_opacity` | Background opacity | `0.75` |  | 0 (clear) to 1 (opaque) |
 

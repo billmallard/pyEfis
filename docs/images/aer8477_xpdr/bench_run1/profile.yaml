@@ -1,0 +1,14 @@
+# AER-8477 (XPDR3): V27 from 3 nm before HENER at 7,000 ft. The driver only
+# engages the autopilot; the xpdr instrument on the glass enters codes,
+# changes modes and presses IDENT against X-Plane as the transponder
+# (fix-gateway's XPDR1 xpdr adapter). The hook, xpdr3.py, needs about
+# 3 minutes once X-Plane reports.
+name: xpdr3-v27-glass-xpdr
+departure: KSBA
+destination: KSMX
+aircraft: {tas_kt: 110}
+start: {fix: HENER, before_nm: 3.0, alt_ft: 7000, heading: on_course}
+route:
+  - waypoint: GVO
+  - airway: {id: V27, exit: AVOLS}
+end: {after_fix: DOYLE, max_s: 900}

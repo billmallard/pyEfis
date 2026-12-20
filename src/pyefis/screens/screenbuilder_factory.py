@@ -281,6 +281,18 @@ def build_nav_radio(screen, config, font_percent=None, font_family=None,
                                   font_percent=font_percent)
 
 
+def build_xpdr(screen, config, font_percent=None, font_family=None,
+               replace=None):
+    return instrument("Transponder")(screen, font_family=font_family,
+                                     font_percent=font_percent)
+
+
+def build_audio_panel(screen, config, font_percent=None, font_family=None,
+                      replace=None):
+    return instrument("AudioPanel")(screen, font_family=font_family,
+                                    font_percent=font_percent)
+
+
 def _preference_8khz(screen):
     """The panel's ``8khz`` style preference (``preferences.yaml``), False
     when the screen carries no preferences (a render, a test host)."""
@@ -559,6 +571,19 @@ def _svs_props():
              help="relief = the moving map's elevation colours, with amber, "
                   "red and magenta only where clearance is low; clearance = "
                   "every patch coloured by its clearance" + dev),
+        # SVSNIGHT1: defaults mirror terrain_shading.DEFAULT_SCENE_PALETTE
+        # and SCENE_PALETTES; a test pins them equal.
+        Prop("svs_scene_palette", "enum", default="day",
+             enum=["day", "night"], apply="special",
+             label="Scene palette",
+             help="night = a dark sky and darker terrain, water and roads "
+                  "for night flying; the terrain alert colours do not "
+                  "change"),
+        Prop("svs_follow_dimmer", "boolean", default=True, apply="special",
+             label="Scene follows panel dimmer",
+             help="the panel dimmer (DIM) also dims the sky, terrain, water "
+                  "and roads; the terrain alert colours stay at full "
+                  "brightness"),
         Prop("svs_clearance_green_ft", "number", default=1000, apply="special",
              label="Safe clearance (ft)",
              help="amber below this height over terrain (green at/above "
@@ -704,20 +729,32 @@ def _tank_prop():
 # Unit switching (AER-6586, INS3). screenbuilder_options switches an option's
 # units only on a type whose record declares it, so these declarations decide
 # which instruments switch. The readout starts in the first unit named here
-# unless the preferences ``units:`` block names the other.
+# unless the preferences ``units:`` block names the other. Unticked, the
+# readout shows the bus value and never converts, so the label names the
+# units rather than reading as an optional extra (UNITLBL1, pyEfis#876):
+# (label, the units the bus carries, the unit the readout starts in).
 _UNIT_SWITCH_LABELS = {
-    "temperature": ("Switch temperature units", "deg F and deg C"),
-    "temperature_difference": ("Switch temperature-difference units",
-                               "deg F and deg C, as a difference (a span)"),
-    "pressure": ("Switch pressure units", "inHg and hPa"),
-    "altitude": ("Switch altitude units", "feet and metres"),
+    "temperature": ("Temperature in \N{DEGREE SIGN}F/\N{DEGREE SIGN}C "
+                    "(Units button switches)",
+                    "\N{DEGREE SIGN}C", "\N{DEGREE SIGN}F"),
+    "temperature_difference": (
+        "Temperature difference in \N{DEGREE SIGN}F/\N{DEGREE SIGN}C "
+        "(Units button switches)",
+        "\N{DEGREE SIGN}C, as a difference (a span)",
+        "\N{DEGREE SIGN}F"),
+    "pressure": ("Pressure in inHg/hPa (Units button switches)",
+                 "inHg", "inHg"),
+    "altitude": ("Altitude in ft/m (Units button switches)", "feet", "feet"),
 }
 
 
 def _unit_switch_prop(name):
-    label, units = _UNIT_SWITCH_LABELS[name]
+    label, bus, first = _UNIT_SWITCH_LABELS[name]
     return Prop(name, "boolean", default=False, apply="special", label=label,
-                help=f"the Units button switches the readout between {units}")
+                help=f"ticked: the readout starts in {first} (or the unit "
+                     f"the preferences units: block names) and the Units "
+                     f"button switches it; unticked: it shows the bus "
+                     f"units, {bus}, and does not switch")
 
 
 def _egt_mode_prop():
@@ -968,8 +1005,22 @@ _register(InstrumentSpec(
              help="the VSSEL bug on the scale while the autopilot reports "
                   "VS active"),
         Prop("vs_bug_color", "color", default="#00ffff",
-             label="VSSEL bug color", help="colour of the VSSEL bug"),
+             label="VSSEL bug color",
+             help="colour of the VSSEL bug and the target box value"),
+        # APTGT2: the selected vertical speed as a box at the top of the tape.
+        Prop("vs_box", "boolean", default=True, label="VSSEL box",
+             help="a box at the top of the tape showing the autopilot's "
+                  "selected vertical speed (dashes when not set); turn off "
+                  "on a narrow layout"),
+        Prop("touch_edit", "boolean", default=True,
+             label="Touch to set VSSEL",
+             help="touch the VSSEL box, then turn the knob to set the "
+                  "autopilot's target vertical speed: inner ring 100 fpm, "
+                  "outer ring 500 fpm, push syncs to the current vertical "
+                  "speed"),
+        _encoder_order_prop(),
     ],
+    encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
     preview={"value": -350},
 ))
 
@@ -1226,6 +1277,11 @@ _register(InstrumentSpec(
              help="widest string the readout reserves space for (sizing)"),
         Prop("show_units", "boolean", default=False, label="Show units",
              help="append the FIX key's engineering units to the readout"),
+        Prop("value_format", "enum", default="number",
+             enum=["number", "h:mm"], label="Value format",
+             help="number: the value with its decimal places; h:mm: a key in "
+                  "seconds as hours and whole minutes (ENDUR), minutes cut, "
+                  "never rounded up"),
         _unit_switch_prop("temperature"),
         _unit_switch_prop("pressure"),
         _unit_switch_prop("altitude"),
@@ -1354,7 +1410,20 @@ _register(InstrumentSpec(
              help="tape face colour",
              token="surface.base"),
         _bg_opacity_prop(),
+        # APTGT2: the selected vertical speed as a box above the header.
+        Prop("vs_box", "boolean", default=True, label="VSSEL box",
+             help="a box at the top of the tape showing the autopilot's "
+                  "selected vertical speed (dashes when not set); turn off "
+                  "on a narrow layout"),
+        Prop("touch_edit", "boolean", default=True,
+             label="Touch to set VSSEL",
+             help="touch the VSSEL box, then turn the knob to set the "
+                  "autopilot's target vertical speed: inner ring 100 fpm, "
+                  "outer ring 500 fpm, push syncs to the current vertical "
+                  "speed"),
+        _encoder_order_prop(),
     ],
+    encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
 ))
 
 _register(InstrumentSpec(
@@ -1417,8 +1486,8 @@ _register(InstrumentSpec(
         Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3, 4],
              label="Declutter level",
              help="0 = the map as configured; 1 hides roads and rivers; "
-                  "2 also airways; 3 also fixes; 4 also navaids and "
-                  "airports, with their flight-category dots. "
+                  "2 also airways; 3 also fixes; 4 also navaids, airspace "
+                  "and airports, with their flight-category dots. "
                   "The route, traffic, terrain, radar and range rings "
                   "stay. A layer that is off stays off at every level",
              bindable=Binding("enum", key_option="declutter_key")),
@@ -1435,18 +1504,18 @@ _register(InstrumentSpec(
         Prop("layer_panel", "boolean", default=False,
              label="Layer panel",
              help="a LAYERS key at the bottom left of the map opens a "
-                  "panel of one-tap toggles: airports, waypoints, navaids, "
-                  "airways, roads, rivers, traffic. Filled = on, outline = "
-                  "off, dimmed with DCLTR = on but hidden by the declutter "
-                  "level. The route and terrain get no toggle; traffic off "
+                  "panel of one-tap toggles: airports, airspace, waypoints, "
+                  "navaids, airways, roads, rivers, traffic. Filled = on, "
+                  "outline = off, dimmed with DCLTR = on but hidden by the "
+                  "declutter level. The route and terrain get no toggle; traffic off "
                   "shows TFC OFF and still draws alerted targets"),
         Prop("layer_keys", "string", default="",
              label="Layer control key prefix",
              help="optional FIX key prefix that carries each toggle "
                   "layer's on/off at runtime: MAP binds MAPAIRPORTS, "
-                  "MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS "
-                  "and MAPTRAFFIC. The map publishes a toggle there, follows a "
-                  "write, and adopts a value restored before it starts. "
+                  "MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, "
+                  "MAPRIVERS and MAPTRAFFIC. The map publishes a toggle "
+                  "there, follows a write, and adopts a value restored before it starts. "
                   "Empty = each layer_<id> option stays local to this map"),
         Prop("touch_gestures", "boolean", default=True,
              label="Touch gestures",
@@ -1544,6 +1613,22 @@ _register(InstrumentSpec(
              label="Terrain tile path",
              help="GLO-30/SRTM HGT tree (the SVS tile_path; on the Pi "
                   "/data/makerplane-data/terrain/tiles)"),
+        Prop("layer_charts", "boolean", default=False,
+             label="Layer: VFR charts",
+             help="FAA Sectional and TAC raster charts under every other "
+                  "layer, ownship on top; the TAC is used where one exists "
+                  "at close range"),
+        Prop("charts_max_nm", "number", default=40.0, minimum=0,
+             maximum=320, step=5, label="VFR charts: max range (NM)",
+             help="the charts are hidden above this range"),
+        Prop("charts_path", "string", default="",
+             label="VFR charts path",
+             help="the installed charts pack: a .pack file, a directory of "
+                  "them, or an extracted pack (on the Pi "
+                  "/data/makerplane-data/charts/current/)"),
+        Prop("charts_cache_mb", "number", default=32.0, minimum=4,
+             maximum=512, step=4, label="VFR charts: tile cache (MB)",
+             help="decoded chart tiles kept in memory, about 0.4 MB each"),
         Prop("layer_roads", "boolean", default=True,
              label="Layer: roads",
              help="roads from the highways pack, LOD by range: interstates "
@@ -2130,7 +2215,8 @@ _register(InstrumentSpec(
     builds_in_isolation=True,
     offscreen_renderable=True,
     dbkeys=["APENG", "YDENG", "APLAT", "APLATARM", "APVERT", "APVERTARM",
-            "APALTCAP", "APALTREF", "APDISC", "VSSEL", "IASSEL"],
+            "APALTCAP", "APALTREF", "APDISC", "APDISCSRC", "VSSEL",
+            "IASSEL"],
     properties=[
         Prop("ap_position", "enum", default="left", enum=["left", "center"],
              label="AP/YD position",
@@ -2142,7 +2228,9 @@ _register(InstrumentSpec(
         Prop("touch_ack", "boolean", default=True,
              label="Tap acknowledges disconnect",
              help="a tap on the strip sends APCMD DISC while a disconnect "
-                  "alert (APDISC) is shown and the autopilot is disengaged"),
+                  "alert (APDISC) is shown and the autopilot is disengaged: "
+                  "the fallback to a second press of the disconnect switch. "
+                  "A pilot disconnect clears itself and needs no tap"),
         Prop("active_color", "color", default="#00ff00",
              label="Active mode colour",
              help="active modes and AP/YD engaged (AC 25-11B Table 5-1: "
@@ -2151,7 +2239,9 @@ _register(InstrumentSpec(
              label="Armed mode colour", help="armed modes"),
         Prop("warning_color", "color", default="#ff0000",
              label="Disconnect warning colour",
-             help="the flashing AP of a disconnect alert (APDISC)"),
+             help="the flashing AP of an automatic disconnect (APDISC with "
+                  "APDISCSRC AUTO, empty or absent), held until "
+                  "acknowledged"),
         Prop("background_color", "color", default="#000000",
              label="Background colour", help="the strip's fill"),
         Prop("background_opacity", "number", default=0.75,
@@ -2256,6 +2346,14 @@ def build_cas_marker(screen, config, font_percent=None, font_family=None,
                                    font_percent=font_percent)
 
 
+def build_fuel_load(screen, config, font_percent=None, font_family=None,
+                    replace=None):
+    # font_percent is a multiplier on the tile's height-derived text sizes,
+    # the reading build_cas_marker gives it.
+    return instrument("FuelLoad")(screen, font_family=font_family,
+                                  font_percent=font_percent)
+
+
 _CAS_DBKEYS = ["CASMSG{}".format(n) for n in range(1, 13)] + [
     "CASCNT", "CASTOP", "CASSEQ", "CASACK"]
 
@@ -2312,8 +2410,31 @@ _register(InstrumentSpec(
     preview={"level": "caution", "text": "CAUTION"},
 ))
 
+# `fuel_load` (FUELC4, pyEfis#814, CAP-304): the fuel computer's load
+# control. A tile showing FUELSTAT as words and the last FUELCMD answer; a
+# touch opens a panel that writes one "<seq> VERB [gal] [@START]" line and
+# shows FUELCMDACK and FUELMSG. Spec: docs/fuel_computer.md. The readouts are
+# numeric_display gauges on FUELUSED, FUELREM and ENDUR.
+_register(InstrumentSpec(
+    type="fuel_load",
+    label="Fuel Load",
+    category="control",
+    builder=build_fuel_load,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["FUELCMD", "FUELCMDACK", "FUELMSG", "FUELSTAT"],
+    properties=[
+        Prop("start_default", "boolean", default=True,
+             label="As of start, by default",
+             help="the panel opens with AS OF START on, so FULL, TABS and SET "
+                  "apply the load as of engine start (@START) and keep the "
+                  "burn since; the gateway refuses it without a tach"),
+    ],
+    preview={"status": "LOAD SET", "result": "DONE FULL 48.0"},
+))
+
 # The autopilot mode controller (AFC3, brief autopilot_control_head_plan.md
-# sections 5.1-5.4). Presses write APCMD + APCMDSEQ; every key is drawn from
+# sections 5.1-5.4). Presses write one APCMD line; every key is drawn from
 # the state the autopilot source reports, never from the press.
 _register(InstrumentSpec(
     type="autopilot_panel",
@@ -2322,7 +2443,7 @@ _register(InstrumentSpec(
     builder=build_autopilot_panel,
     builds_in_isolation=True,
     offscreen_renderable=True,
-    dbkeys=["APCMD", "APCMDSEQ", "APENG", "FDENG", "YDENG", "APLAT",
+    dbkeys=["APCMD", "APENG", "FDENG", "YDENG", "APLAT",
             "APLATARM", "APVERT", "APVERTARM", "APALTCAP", "APCAPS", "APMSG",
             "HEADBUG", "VSSEL", "IASSEL", "ALTSEL", "HEAD", "VS", "IAS",
             "ALT"],
@@ -2510,6 +2631,127 @@ _register(InstrumentSpec(
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
     preview={"active": "114.90", "ident": "RZS", "type": "VOR",
              "standby": "110.30"},
+))
+
+# The transponder's control head (XPDR3, pyEfis #919), the glass twin of the
+# Tessera XPDR page, beside com_radio and nav_radio. It reads the XPDR1 keys
+# (fix-gateway doc/transponder_keys.md) and writes only XPDRCMD: CODE, VFR,
+# MODE and IDENT. A code being entered is its own edit state, never a key.
+_register(InstrumentSpec(
+    type="xpdr",
+    label="Transponder",
+    category="navigation",
+    builder=build_xpdr,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["XPDRCODE", "XPDRMODE", "XPDRREPLY", "XPDRIDENT", "XPDRALT",
+            "XPDRADSB", "XPDRFLTID", "XPDRSPECIAL", "XPDRCMD"],
+    properties=[
+        Prop("touch_edit", "boolean", default=True, label="Touch to enter",
+             help="touch the code for a 0-7 keypad, which sends the code on "
+                  "the fourth digit; the knob then edits it too: outer ring "
+                  "picks a digit, inner changes it, push sends"),
+        Prop("show_altitude", "boolean", default=True,
+             label="Show altitude",
+             help="the pressure altitude the transponder reports (XPDRALT), "
+                  "labelled PA; blank while it reports none, never the "
+                  "air data altitude"),
+        Prop("show_adsb", "boolean", default=True, label="Show ADS-B",
+             help="the ADS-B Out lamp (XPDRADSB), dashed while the "
+                  "transponder reports no ADS-B state"),
+        Prop("show_flight_id", "boolean", default=True,
+             label="Show flight ID",
+             help="the flight ID the transponder reports (XPDRFLTID)"),
+        Prop("active_color", "color", default="#ffffff",
+             label="Code colour", help="the reported code and mode",
+             token="ink.primary"),
+        Prop("edit_color", "color", default="#00ffff", label="Edit colour",
+             help="a code being entered, and a sent code until the "
+                  "transponder reports it",
+             token="nav.reference"),
+        Prop("lamp_color", "color", default="#00ff00", label="Lamp colour",
+             help="a lit REPLY or ADS-B lamp, a lit IDENT or mode key, and "
+                  "the outline of an unlit lamp",
+             token="state.valid"),
+        Prop("label_color", "color", default="#aaaaaa", label="Label colour",
+             help="the XPDR label, altitude and flight ID, and a lamp or key "
+                  "with no fresh report",
+             token="ink.muted"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Caution colour",
+             help="a value the transponder reports as bad, and code 7777 "
+                  "with RESERVED",
+             token="state.caution"),
+        Prop("warning_color", "color", default="#ff0000",
+             label="Warning colour",
+             help="the XXXX that replaces a code with no fresh report, and "
+                  "an emergency code (7500, 7600, 7700) with its word",
+             token="state.warning"),
+        Prop("key_color", "color", default="#101418", label="Key colour",
+             help="the key faces", token="surface.raised"),
+        Prop("line_color", "color", default="#ffffff", label="Line colour",
+             help="the key and code box borders", token="line.border"),
+        Prop("bg_color", "color", default="#000000", label="Background",
+             help="ground behind the transponder", token="surface.base"),
+        _encoder_order_prop(),
+    ],
+    encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
+    preview={"code": "1200", "mode": "ALT", "reply": True, "ident": False,
+             "altitude": "4500", "adsb": True, "flight_id": "N827MP",
+             "special": ""},
+))
+
+# The audio panel (AUD4, pyEfis #931), the glass twin of the Tessera AUDIO
+# page: a second control head. It reads the AUD0 key block (fix-gateway
+# database/audio_panel.yaml) for the seat it shows and writes only AUDCMD.
+_register(InstrumentSpec(
+    type="audio_panel",
+    label="Audio Panel",
+    category="control",
+    builder=build_audio_panel,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["AUD1MIC", "AUD1COM1", "AUD1COM2", "AUD1NAV1", "AUD1NAV2",
+            "AUD1ADF1", "AUD1MKR", "AUD1ALRT", "AUD1ISO", "AUD1AUX",
+            "AUD1VOL", "AUD1ALRTV", "AUD1AUXV", "AUDMODE", "AUDSQL",
+            "AUDPATH", "AUDCMD"],
+    properties=[
+        Prop("station", "integer", default=1, minimum=1, maximum=8, step=1,
+             label="Seat",
+             help="the headset station shown at start: 1 the pilot, 2 the "
+                  "copilot, 3 to 8 the passengers. SEAT steps through the "
+                  "stations the installation has; a seat it lacks shows its "
+                  "last"),
+        Prop("text_color", "color", default="#ffffff", label="Text colour",
+             help="key names, levels, and DIGITAL or SIM", token="ink.primary"),
+        Prop("label_color", "color", default="#aaaaaa", label="Label colour",
+             help="captions, NONE, and a key with no data or no press",
+             token="ink.muted"),
+        Prop("lamp_color", "color", default="#00ff00", label="Lamp colour",
+             help="a lit key: the seat hears it, or it is selected",
+             token="state.valid"),
+        Prop("mode_color", "color", default="#4d8dff", label="Mode colour",
+             help="the intercom mode shown on MODE (ISO, CREW or ALL), as "
+                  "the Tessera page's"),
+        Prop("caution_color", "color", default="#ffaa00",
+             label="Caution colour",
+             help="AUDIO PATH ANALOG, UNKNOWN, PENDING or NO DATA, and a "
+                  "level the gateway flags bad",
+             token="state.caution"),
+        Prop("key_color", "color", default="#101418", label="Key colour",
+             help="the key face", token="surface.raised"),
+        Prop("line_color", "color", default="#ffffff", label="Line colour",
+             help="the border of a key that takes a press",
+             token="line.border"),
+        Prop("bg_color", "color", default="#000000", label="Background",
+             help="ground behind the keys, and the text on a lit key",
+             token="surface.base"),
+    ],
+    preview={"stations": 4, "mode": "ALL", "mic": 1,
+             "com1": True, "com2": True, "nav1": False, "nav2": False,
+             "adf": False, "mkr": True, "iso": False, "alerts": True,
+             "aux": False, "path": "SIM", "volume": -12, "alert_level": 10,
+             "squelch": 3, "aux_level": -12},
 ))
 
 _register(InstrumentSpec(

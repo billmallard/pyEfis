@@ -340,7 +340,8 @@ half; until it lands the configurator draws the plain map for an ND
 screen.
 
 - **Geometry.** Track-up whatever `orientation` says (the setting is
-  kept for when the ND is switched off). Ownship at `h * 0.82`, the HSI
+  kept for when the ND is switched off), unless `orientation_key` is bound
+  and says north up (MAPORIENT2, MAP-CTL-005). Ownship at `h * 0.82`, the HSI
   arc's `own_y`, overriding `ownship_position`. The selected range ends
   on a compass arc centred on ownship (`MapTransform.range_px`), not at
   the top edge, so a feature on the arc is exactly `range_nm` away. On a
@@ -493,7 +494,7 @@ table is cumulative. Airways and fixes are separate steps, airways first
 | Level | Hides | Layers |
 |---|---|---|
 | 0 | nothing: the map as configured | -- |
-| 1 | land data | `roads`, `rivers` |
+| 1 | land data | `roads`, `rivers`, `charts` (5.15) |
 | 2 | + airways | `airways` |
 | 3 | + fixes | `fixes` |
 | 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports), `airspace` (5.14) |
@@ -517,8 +518,9 @@ toggle.
   `declutter` is not 0, is overwritten by the screen.
 - The glass control (DCLTR3, billmallard/pyEfis#690):
   `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `change value wrap:
-  MAPDCLTR, 1, 5`, 0 to 4 and back to 0; the span is explicit because the
-  key's own range (max - min = 4) would never reach 4. The stock data
+  MAPDCLTR, 1, 5`, 0 to 4 and back to 0; the span is explicit, so the
+  cycle does not follow a later max (before BRF38 the default span, max -
+  min = 4, would never have reached 4). The stock data
   binding runs the same command on that key on every screen, so the Tessera
   map page's DECLUTTER key, which pulses `TSBTN150`, steps it too. On a
   fix-gateway without slot 50 the binding is skipped. `MAP_CTL_TEST`
@@ -650,10 +652,12 @@ toggle the glass has. A head pulses the button's `TSBTN{id}NN` slot; the
 stock data binding on that slot (`databindings/stock.yaml`) runs the
 button's command on any screen, so pyEfis stays the one writer of the map
 keys. Each button writes only its key, never a layer, and shows the key's
-state (green on, grey off; STYLE shows STD or NAV). A map follows a key
-only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
-`nexrad_key`, `flight_category_key`); the shipped map screens
-(`FLIGHTPLAN`, `MAP_CTL_TEST`) bind all four.
+state (green on, grey off; STYLE shows STD or NAV, ORIENT TRK UP or N UP,
+ND the mode set: ND OFF, ND ARC or ND CTR).
+A map follows a key only if its screen binds it (`layer_keys: MAP`,
+`map_style_key`, `nexrad_key`, `flight_category_key`, `orientation_key`,
+`nd_mode_key`); the shipped map screens (`FLIGHTPLAN`, `MAP_CTL_TEST`) bind
+all six.
 
 | Slot | Button file | Key | Command |
 |---|---|---|---|
@@ -668,16 +672,26 @@ only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
 | 61 | `map-metar.yaml` | `MAPMETAR` | toggle |
 | 62 | `map-traffic.yaml` (MAPCTL3) | `MAPTRAFFIC` | toggle |
 | 63 | `map-airspace.yaml` (AIRSP5) | `MAPAIRSPACE` | toggle |
+| 66 | `map-orientation.yaml` (MAPORIENT1) | `MAPORIENT` | cycle TRK UP, N UP |
+| 67 | `map-nd.yaml` (TESSND1, NDNUP1) | `MAPNDMODE` | cycle off, arc (`expanded`), centred (`ctr`); off, centred while `MAPORIENT` is 1 (north up) |
 
-The slots need a fix-gateway with 63 touchscreen buttons a node; on an
-older one each binding on a missing slot is skipped with a log line, and
-the rest load.
+The slots need a fix-gateway with 63 touchscreen buttons a node (66 for
+the orientation, 67 for the ND); on an older one each binding on a missing
+slot is skipped with a log line, and the rest load. A map that binds
+`MAPORIENT` or `MAPNDMODE` after a head set it adopts the key; one that
+binds while the key is still at its initial (0: track up, ND off) seeds it
+from its own `orientation` or `nd_mode`. 64 and 65 are the NAV standby
+focus keys.
 
 | ID | Requirement | Verified by |
 |---|---|---|
 | **MAP-CTL-001** | A write to a bound `MAPSTYLE`, `MAPRADAR` or `MAPMETAR` drives the map's style or layer, with no Qt call on the FIX thread and no screen reload; a value restored before the map binds wins over the screen. | `tests/instruments/test_map_control_keys.py::test_a_style_write_restyles_the_map_without_a_reload`, `::test_a_style_write_off_the_gui_thread_makes_no_qt_call`, `::test_a_weather_key_drives_its_layer_and_wakes_its_worker`, `::test_a_restored_style_wins_over_the_screen` |
 | **MAP-CTL-002** | The RADAR key on the map writes `MAPRADAR`, so the glass and a head agree. | `tests/instruments/test_map_control_keys.py::test_the_radar_key_on_the_map_writes_mapradar` |
 | **MAP-CTL-003** | Each map button, pressed on the glass or pulsed by a head, writes only its own key. | `tests/hmi/test_panel_bindings.py::test_each_map_pulse_toggles_only_its_key`, `::test_each_map_button_file_writes_only_its_key` |
+| **MAP-CTL-004** | A head's ORIENT press steps `MAPORIENT` track up, north up, track up on any screen, and a map that binds the key after it was set takes the key's orientation rather than seeding its own over it. | `tests/hmi/test_panel_bindings.py::test_orientation_pulse_steps_track_up_and_north_up`, `tests/instruments/test_live_binding.py::test_a_map_binding_late_adopts_north_up_set_by_a_head` |
+| **MAP-CTL-005** | On a map whose `orientation_key` is bound, north up over an EXPANDED ND draws the CTR rose and the map north up, and track up restores EXPANDED; a CTR ND turns north up the same way, and with the ND off north up is the plain map. The rose's lubber moves round to the track. The configured mode (`nd_mode`, `nd_mode_key`'s value) is never rewritten, and a map with no `orientation_key` keeps the ND track up (MAPORIENT2). | `tests/instruments/test_map_nd.py::test_north_up_over_expanded_draws_the_ctr_rose_north_up`, `::test_north_up_over_ctr_turns_the_rose_north_up`, `::test_north_up_with_the_nd_off_is_the_plain_map`, `::test_unbound_map_keeps_the_nd_track_up`, `::test_north_up_rose_numerals_and_lubber` |
+| **MAP-CTL-006** | A head's ND press steps `MAPNDMODE` off, arc, centred, off on any screen; the glass ND button reads the mode the key holds; and a map that binds the key after it was set takes the key's mode rather than seeding its own over it. | `tests/hmi/test_panel_bindings.py::test_nd_pulse_steps_off_arc_and_centred`, `::test_nd_button_names_the_mode_set`, `tests/instruments/test_live_binding.py::test_a_map_binding_late_adopts_an_nd_mode_set_by_a_head` |
+| **MAP-CTL-007** | While `MAPORIENT` is 1 (north up), a head's ND press or a touch on the glass ND button steps `MAPNDMODE` off, centred, off, skipping the arc, which a north-up map draws as the centred rose (MAP-CTL-005); from a held arc it goes to centred. An arc held across a flip either way is never rewritten. The glass button reads ND ARC in grey (`#6e7681`) while the arc is held in north up, and in its own cyan otherwise (NDNUP1). | `tests/hmi/test_panel_bindings.py::test_nd_pulse_skips_the_arc_in_north_up`, `::test_nd_pulse_keeps_a_held_arc_across_an_orientation_flip`, `::test_nd_button_touch_cycles_by_orientation`, `::test_nd_button_greys_a_held_arc_in_north_up`, `tests/hmi/test_functions.py::test_changeValueWrap_skip_while` |
 
 ### 5.14 Airspace (`airspace`, z=15, default on, AIRSP4, CAP-204, billmallard/pyEfis#757)
 
@@ -755,6 +769,45 @@ altitude.
 | **MAP-ASP-006** | The palette tables carry the airspace keys in both styles, and each nav-only airspace colour is at least 3:1 against black and the water fill. | `tests/instruments/test_map_nav_only.py::test_palette_tables_have_the_same_keys`, `tests/instruments/test_map_airspace_layer.py::test_nav_only_colours_clear_3_to_1_on_black_and_water`, `::test_each_standard_outline_clears_6_to_1_on_its_casing` |
 | **MAP-ASP-007** | With the published pack, the worker render at 160 NM is within 600 ms and the paint p95 with labels at 40 NM within 15 ms (section 9), at Los Angeles, Washington and the Nellis ranges; label text is drawn once per label and blitted after that. | `tests/perf/test_map_airspace_budget.py` (the timed rows need `PYEFIS_AIRSPACE_PACK`; without it they skip) |
 
+### 5.15 VFR charts (`charts`, z=1, default off, SECT7, CAP-206, billmallard/pyEfis#819)
+
+The FAA Sectional and TAC rasters from makerplane-data's charts pack (SECT4,
+makerplane-data `docs/charts.md`), drawn over the terrain relief and under every
+other layer, with ownship on top: Bill reopened guardrail 5 for the FAA VFR
+raster charts on 2026-12-10 (AER-7676), because they carry the FAA's own
+georeferencing. The layer has no projection code: its window is the terrain's
+(`layers.window_grid`) and it is blitted the terrain's way
+(`paint_window_images`). The tiles are already on the map's lat/lon grid, so the
+worker's job is a nearest gather.
+
+- **Reader** (`map/chart_tiles.py`): a `.pack` zip, a directory of them, an
+  extracted pack, or `<pack id>/current/`; only `current` is read. Tiles are
+  640 px spanning 2^-k degrees, Sectional k=0-2, TAC k=3.
+- **Level:** the one whose pitch (174, 87, 43.5, 21.7 m) is nearest the window's
+  metres per pixel, the way terrain picks a mip. At k=3 the Sectional's k=2 is
+  drawn first and the TAC over it, so the Sectional shows where no TAC covers or
+  a TAC masks an inset.
+- **Cache:** palette indices (0.4 MB a tile), LRU under `charts_cache_mb`. An
+  RGBA seam tile is reduced to its own colours on decode. PNGs decode with Qt.
+- Props `layer_charts` (default **off**), `charts_path`, `charts_max_nm`
+  (default 40: a chart read at k=0 is a picture, SECT1 brief 2.2),
+  `charts_cache_mb` (default 32). No pilot toggle and no FIX key yet. Declutter
+  level 1 hides it with the other land data (5.10).
+- **Data Status:** the chart packs collapse to one "VFR Charts" row, as terrain's
+  regions do, with the FAA caution from the charts' metadata under it.
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-CHT-001** | A tile pixel is drawn at its own latitude and longitude (row 0 north, nearest by floor, the builder's pixel-centre sampling), and adjacent tiles meet without a gap. | `tests/instruments/test_map_chart_tiles.py::test_a_pixel_is_drawn_at_its_own_latitude_and_longitude`, `::test_adjacent_tiles_meet_without_a_gap`, `::test_member_names_match_the_builder_layout` |
+| **MAP-CHT-002** | The level is the nearest pitch; at k=3 the TAC draws over the Sectional and its transparent pixels show the Sectional; coarse levels are read at their own level. | `tests/instruments/test_map_chart_tiles.py::test_level_is_the_nearest_pitch`, `::test_tac_draws_over_the_sectional_and_shows_it_through_masks`, `::test_coarse_levels_are_read_at_their_own_level`, `tests/instruments/test_map_charts_layer.py::test_window_level_follows_range` |
+| **MAP-CHT-003** | The cache holds palette indices under its byte cap, least recently used out first; PNG-8 and RGBA tiles both decode to indices; a tile that does not decode is skipped and not read again. | `tests/instruments/test_map_chart_tiles.py::test_cache_holds_indices_under_its_byte_cap`, `::test_png8_decodes_to_its_indices_and_palette`, `::test_rgba_tile_reduces_to_its_own_colours`, `::test_a_tile_that_does_not_decode_is_skipped_and_remembered` |
+| **MAP-CHT-004** | Every install form is read, only `current`; a missing, broken or wrong-kind pack is refused without raising and the layer draws nothing. | `tests/instruments/test_map_chart_tiles.py::test_every_install_form_is_read`, `::test_only_current_is_read`, `::test_missing_or_wrong_kind_is_not_ready`, `tests/instruments/test_map_charts_layer.py::test_layer_without_a_pack_draws_nothing` |
+| **MAP-CHT-005** | The layer is off by default, sits between terrain and rivers, takes its screen options, and draws nothing above `charts_max_nm`. | `tests/instruments/test_map_charts_layer.py::test_layer_is_registered_off_by_default_between_terrain_and_rivers`, `::test_screen_options_reach_the_layer`, `::test_layer_hides_above_its_range_gate`, `::test_layer_renders_the_window_from_the_tiles` |
+| **MAP-CHT-006** | Chart packs show as one "VFR Charts" row with the FAA caution painted whole under it. | `tests/instruments/test_data_status.py::test_one_charts_pack_is_the_vfr_charts_row_with_the_caution`, `::test_charts_regions_collapse_like_terrain`, `::test_the_caution_is_painted_whole_under_the_row` |
+
+Bench evidence (Pi 5, GuiProbe A/B beside the SVS, airport symbols against the
+chart at 2 to 40 NM): `docs/images/aer-8474/`.
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
@@ -762,7 +815,7 @@ section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `flight_category
 section 5.9a), `lightning`,
 `airspace` (shipped as section 5.14, from FAA CIFP rather than NASR),
 `obstacles` (DOF, already on-device), `sectional_raster` (FAA VFR
-chart tiles; mine pyAvMap), and graphical editing on the map (FP10:
+chart tiles; shipped as section 5.15, `charts`), and graphical editing on the map (FP10:
 hit-test a waypoint -> Direct To / Insert). Each is "a provider +
 maybe a pack"; none require core changes if sections 4's contract
 holds.

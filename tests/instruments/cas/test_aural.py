@@ -158,6 +158,70 @@ def test_disconnect_alone_holds_the_channel():
     assert {i for i, _ in run(s, {D}, 3.0)} == {D}
 
 
+def pilot_window(held, seconds=5.0):
+    """Drive the scheduler through a pilot disconnect's window with *held*
+    active; returns how many disconnect sounds were heard whole. Nothing in
+    the window may flush."""
+    s = tn.Scheduler()
+    whole = 0
+    for _ in range(int(round(seconds / CHUNK_S))):
+        before = s.pos if s.current == D else None
+        ident, _, flush = s.next_chunk(held)
+        assert not flush
+        if ident == D and s.pos >= TONE[D].sound_frames and (
+                before is None or before < TONE[D].sound_frames):
+            whole += 1
+    return s, whole
+
+
+@pytest.mark.parametrize("held,at_least", [({D}, 4), ({D, W}, 2)])
+def test_a_pilot_disconnect_window_plays_the_tone_whole(held, at_least):
+    """CASW-AUR-003, AP-DISC-004 (BRF16): a pilot disconnect holds APDISC for
+    about 5 s (APDISC1 ``pilot_disc_s``). In that window the disconnect tone
+    is heard whole more than once, even taking turns with a CAS warning of
+    the same level."""
+    _, whole = pilot_window(held)
+    assert whole >= at_least
+
+
+@pytest.mark.parametrize("held", [{D}, {D, W}])
+@pytest.mark.parametrize("seconds", [4.75, 5.0, 5.2, 5.5])
+def test_a_pilot_disconnect_tone_stops_with_the_latch(held, seconds):
+    """CASW-AUR-003 (R5), AP-DISC-004 (BRF16): wherever in the cycle the
+    source drops the latch (mid-sound or in the gap), the disconnect tone is
+    gone in the next chunk, and queued audio is dropped if it was the one
+    playing. A CAS warning still held carries on."""
+    s, _ = pilot_window(held, seconds)
+    was = s.current
+    after = held - {D}
+    ident, _, flush = s.next_chunk(after)
+    assert ident != D and s.current != D
+    assert flush == (was == D)
+    assert ident == (W if after else None)
+
+
+def test_the_tone_is_one_rule_whatever_the_cause(ap_keys, qtbot):
+    """AP-DISC-004/005 (BRF16): the tone is keyed off APDISC alone. PILOT,
+    AUTO or no APDISCSRC at all, the tone sounds while APDISC holds, and
+    stops with it."""
+    from pyefis.instruments.autopilot import state
+    ap_keys.db.define_item(state.CAUSE_KEY, state.CAUSE_KEY, "str", None,
+                           None, "", 2000, "")
+    cause = ap_keys.db.get_item(state.CAUSE_KEY)
+    cause.old = cause.bad = cause.fail = False
+    ap = state.APState()
+    tp = aural.TonePlayer(sink=FakeSink(), ap=ap, cas_model=FakePolled(0),
+                          lookup=lambda k: (_ for _ in ()).throw(KeyError(k)),
+                          start=False)
+    disc = ap_keys.db.get_item("APDISC")
+    for value in ("PILOT", "AUTO", ""):
+        cause.value = value
+        disc.value = True
+        assert tp.poll() == {D}
+        disc.value = False
+        assert tp.poll() == set()
+
+
 def test_unknown_ids_are_ignored():
     s = tn.Scheduler()
     assert s.next_chunk({"nonsense"}) == (None, b"", False)

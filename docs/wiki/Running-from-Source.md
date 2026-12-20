@@ -60,11 +60,19 @@ python pyEfis.py          # or the installed entry point: pyefis
 Without `--config-file`, every start copies the shipped configuration to
 `~/makerplane/pyefis/config/` and loads `default.yaml` from there. Files you
 have not edited are replaced; edited ones are kept, with the new version beside
-them as `.dist`. See
+them as `.dist`. `databindings/stock.yaml` is always replaced, an edited copy
+kept as `stock.yaml.bak`. An edited `databindings/default.yaml` is rewritten
+once to drop its copies of stock bindings, the old file kept as
+`default.yaml.bak`. See
 [Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#the-files-on-the-device).
 
 Started by systemd, pyEFIS exits unless `AUTO_START` is on under `enabled:` in
 the preferences. It is on in the shipped `preferences.yaml.custom`.
+
+Run from a terminal, not under systemd, the
+[freeze monitor](Customizing-Beyond-the-Configurator#the-freeze-monitor) stays
+off, so every screen shows an amber **FREEZE MONITOR OFF** box. That is
+expected on a desktop.
 
 The other entry point is `pyefis-accept-notice`; see
 [Setting Up a Device](Setting-Up-a-Device#2-accept-the-software-notice).

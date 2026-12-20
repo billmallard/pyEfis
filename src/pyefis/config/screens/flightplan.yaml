@@ -22,7 +22,11 @@ FLIGHTPLAN:
         # The map's shared keys (MAPCTL2): the layer toggles, the style, the
         # radar and the METAR dots follow a control head's buttons and the
         # stock map buttons (buttons/map-*.yaml), and survive a restart.
+        # The orientation follows MAPORIENT (MAPORIENT1), the Tessera map
+        # page's ORIENT key, and the ND mode MAPNDMODE (TESSND1), its ND key.
         layer_keys: MAP
+        orientation_key: MAPORIENT
+        nd_mode_key: MAPNDMODE
         map_style_key: MAPSTYLE
         nexrad_key: MAPRADAR
         flight_category_key: MAPMETAR

@@ -1,0 +1,275 @@
+{
+ "format": "makerplane.conformance_case/1",
+ "description": "valid/printed_scale_bar.yaml",
+ "why": "scale.points on an axis: the fill bar and pointer at 10 gal reach half the bar",
+ "span": [
+  480,
+  120
+ ],
+ "font_family": "DejaVu Sans Condensed",
+ "theme": {},
+ "options": {},
+ "state": {
+  "qty": {
+   "value": 10,
+   "old": false,
+   "bad": false,
+   "fail": false,
+   "annunciate": false,
+   "aux": {
+    "Min": 0,
+    "Max": 30,
+    "lowAlarm": 3,
+    "lowWarn": 6
+   }
+  }
+ },
+ "expect": {
+  "format": "makerplane.display_list/1",
+  "width": 480.0,
+  "height": 120.0,
+  "ops": [
+   {
+    "polygon": {
+     "points": [
+      [
+       40.0,
+       80.0
+      ],
+      [
+       100.0,
+       80.0
+      ],
+      [
+       100.0,
+       88.0
+      ],
+      [
+       40.0,
+       88.0
+      ]
+     ],
+     "fill": "#ff0000",
+     "from": "draw[0]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       100.0,
+       80.0
+      ],
+      [
+       160.0,
+       80.0
+      ],
+      [
+       160.0,
+       88.0
+      ],
+      [
+       100.0,
+       88.0
+      ]
+     ],
+     "fill": "#ffaa00",
+     "from": "draw[0]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       440.0,
+       80.0
+      ],
+      [
+       440.0,
+       88.0
+      ],
+      [
+       160.0,
+       88.0
+      ]
+     ],
+     "fill": "#00ff00",
+     "from": "draw[0]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       40.0,
+       46.0
+      ],
+      [
+       240.0,
+       46.0
+      ],
+      [
+       240.0,
+       74.0
+      ],
+      [
+       40.0,
+       74.0
+      ]
+     ],
+     "fill": "#ffffff",
+     "from": "draw[1]"
+    }
+   },
+   {
+    "line": {
+     "x1": 40.0,
+     "y1": 40.0,
+     "x2": 40.0,
+     "y2": 52.0,
+     "stroke": "#aaaaaa",
+     "width": 2.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 140.0,
+     "y1": 40.0,
+     "x2": 140.0,
+     "y2": 52.0,
+     "stroke": "#aaaaaa",
+     "width": 2.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 240.0,
+     "y1": 40.0,
+     "x2": 240.0,
+     "y2": 52.0,
+     "stroke": "#aaaaaa",
+     "width": 2.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 290.0,
+     "y1": 40.0,
+     "x2": 290.0,
+     "y2": 52.0,
+     "stroke": "#aaaaaa",
+     "width": 2.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 340.0,
+     "y1": 40.0,
+     "x2": 340.0,
+     "y2": 52.0,
+     "stroke": "#aaaaaa",
+     "width": 2.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 390.0,
+     "y1": 40.0,
+     "x2": 390.0,
+     "y2": 52.0,
+     "stroke": "#aaaaaa",
+     "width": 2.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 440.0,
+     "y1": 40.0,
+     "x2": 440.0,
+     "y2": 52.0,
+     "stroke": "#aaaaaa",
+     "width": 2.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "text": {
+     "x": 40.0,
+     "y": 27.0,
+     "text": "0",
+     "font": "DejaVu Sans Condensed",
+     "size": 20.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 240.0,
+     "y": 27.0,
+     "text": "10",
+     "font": "DejaVu Sans Condensed",
+     "size": 20.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 340.0,
+     "y": 27.0,
+     "text": "20",
+     "font": "DejaVu Sans Condensed",
+     "size": 20.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 440.0,
+     "y": 27.0,
+     "text": "30",
+     "font": "DejaVu Sans Condensed",
+     "size": 20.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       232.0,
+       36.0
+      ],
+      [
+       248.0,
+       36.0
+      ],
+      [
+       240.0,
+       52.0
+      ]
+     ],
+     "fill": "#ffffff",
+     "from": "draw[4]"
+    }
+   }
+  ]
+ }
+}

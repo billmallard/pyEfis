@@ -79,6 +79,7 @@ SIZES = {
     "annunciator": (400, 160), "cas_window": (400, 200),
     "cas_marker": (200, 80), "flight_plan": (400, 400),
     "autopilot_panel": (400, 300), "moving_map": (400, 400),
+    "xpdr": (400, 240),
 }
 
 # Real ranges for the demo keys (render_instrument's auto-define is 0..100).

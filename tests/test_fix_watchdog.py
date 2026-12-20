@@ -36,7 +36,8 @@ def load_real_client():
 REAL_CLIENT = load_real_client()
 
 PRIMARY_FLIGHT_KEYS = ["PITCH", "ROLL", "ALT", "IAS", "HEAD", "VS", "ALAT"]
-OTHER_KEYS = ["OAT", "FUELQ1"]
+# MAPRANGE stands for the keys only pyEfis writes (FAILSTICK1, AER-8142).
+OTHER_KEYS = ["OAT", "FUELQ1", "MAPRANGE"]
 ALL_KEYS = PRIMARY_FLIGHT_KEYS + OTHER_KEYS
 
 TIMEOUT_S = 1.0
@@ -58,6 +59,9 @@ class FakeGateway:
     def __init__(self, keys):
         self.keys = keys
         self.values = {k: 12.5 for k in keys}
+        # Each key's flags as a value frame carries them: annunciate, old,
+        # bad, fail, secondary fail.  A client write sets them.
+        self.flags = {k: "00000" for k in keys}
         self.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.listener.bind(("127.0.0.1", 0))
@@ -66,6 +70,9 @@ class FakeGateway:
         self.conn = None
         self.running = threading.Event()  # cleared = hung: no reads, no writes
         self.running.set()
+        # Set once the client's Database has finished constructing; nothing
+        # is answered before then (see gateway_and_db).
+        self.released = threading.Event()
         self.closed = False
         self.reads = 0
         self.thread = threading.Thread(target=self._serve, daemon=True)
@@ -81,7 +88,13 @@ class FakeGateway:
             return "@s{0}\n".format(key)
         if line.startswith("@r"):
             self.reads += 1
-            return "@r{0};{1};00000\n".format(key, self.values[key])
+            return "@r{0};{1};{2}\n".format(key, self.values[key],
+                                             self.flags[key])
+        if not line.startswith("@") and line.count(";") == 2:
+            # A client write, ID;value;abfs (netfixascii.rst).
+            key, value, abfs = line.split(";")
+            self.values[key] = value
+            self.flags[key] = abfs[0] + "0" + abfs[1:]
         return ""
 
     def _serve(self):
@@ -89,6 +102,7 @@ class FakeGateway:
             self.conn, _ = self.listener.accept()
         except OSError:
             return
+        self.released.wait()
         buff = ""
         while not self.closed:
             self.running.wait()
@@ -117,6 +131,9 @@ class FakeGateway:
                     except OSError:
                         return
 
+    def release(self):
+        self.released.set()
+
     def hang(self):
         self.running.clear()
 
@@ -127,6 +144,7 @@ class FakeGateway:
         """Close the connection with an RST and stop listening."""
         self.closed = True
         self.running.set()
+        self.released.set()
         self.listener.close()
         if self.conn is not None:
             self.conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
@@ -143,8 +161,14 @@ def gateway_and_db(qtbot, monkeypatch):
     gw = FakeGateway(ALL_KEYS)
     monkeypatch.setattr(pyavtools.fix, "client", REAL_CLIENT)
     db = Database("127.0.0.1", gw.port)
+    # pyavtools' Database starts its client thread before it has finished
+    # constructing, and a definition answered in that window is dropped for
+    # good (test_database_starts_its_client_before_it_can_take_a_definition).
+    # A real gateway is never that quick; the fake, on loopback, sometimes
+    # was.  Hold every reply until the constructor has returned.
+    gw.release()
     assert isinstance(db.clientthread, REAL_CLIENT.ClientThread)
-    assert db.wait_for_initialization(5), "client never initialised"
+    assert db.wait_for_initialization(WAIT_MS / 1000), "client never initialised"
     items = [db.get_item(k, wait=False) for k in ALL_KEYS]
     # One good frame per key: the @r answers clear the start-up fail flag.
     qtbot.waitUntil(lambda: not any(i.fail for i in items), timeout=3000)
@@ -159,6 +183,51 @@ def gateway_and_db(qtbot, monkeypatch):
     if sender is not None:
         sender.join(5)
     assert not db.clientthread.is_alive()
+
+
+class RecordingClientThread(REAL_CLIENT.ClientThread):
+    """Records, at start(), whether the Database could take a definition."""
+
+    def start(self):
+        try:
+            self.db._Database__configured_outputs
+            self.db_ready_at_start = True
+        except AttributeError:
+            self.db_ready_at_start = False
+        # Never connect: getout before the first connect attempt.
+        self.getout = True
+
+
+def test_database_starts_its_client_before_it_can_take_a_definition(
+        monkeypatch):
+    # CIFLAKE1 (AER-8289): the reason gateway_and_db holds the fake's replies.
+    # pyavtools.fix.Database.__init__ starts the client thread, then assigns
+    # __configured_outputs.  A @q answer handled in between makes define_item
+    # raise AttributeError, the client logs it at debug level and drops it,
+    # the key stays pending and wait_for_initialization never returns True.
+    # Unheld, that failed about 1 start in 200 on loopback with no load.  If a
+    # pyavtools bump fixes the order this fails, and the hold can go.
+    module = type(REAL_CLIENT)("_recording_client")
+    module.ClientThread = RecordingClientThread
+    monkeypatch.setattr(pyavtools.fix, "client", module)
+    db = Database("127.0.0.1", 9)
+    assert db.clientthread.db_ready_at_start is False
+
+
+def test_fake_gateway_answers_nothing_until_released():
+    gw = FakeGateway(ALL_KEYS)
+    s = socket.create_connection(("127.0.0.1", gw.port), timeout=2)
+    try:
+        s.sendall(b"@l\n")
+        s.settimeout(0.3)
+        with pytest.raises(socket.timeout):
+            s.recv(4096)
+        gw.release()
+        s.settimeout(2)
+        assert s.recv(4096).startswith(b"@l10;0;PITCH,")
+    finally:
+        s.close()
+        gw.close()
 
 
 def primary_items(db):
@@ -227,6 +296,33 @@ def test_next_good_frame_clears_the_failed_state(gateway_and_db, qtbot):
     qtbot.waitUntil(lambda: not any(i.fail for i in all_items(db)),
                     timeout=WAIT_MS)
     assert not w.tripped
+    w.stop()
+
+
+def test_a_key_pyefis_wrote_during_an_outage_recovers_clean(
+        gateway_and_db, qtbot, monkeypatch):
+    # FAILSTICK1 (AER-8142): the map publishes its range while the link is
+    # down and every item is marked failed.  Nothing else writes MAPRANGE,
+    # so the recovery re-read returns whatever flags that write left.
+    monkeypatch.setattr(pyavtools.fix.DB_Item, "output_value",
+                        pyavtools.fix.DB_Item.output_value)
+    fix_watchdog.use_spec_flag_order()
+    gw, db = gateway_and_db
+    monkeypatch.setattr(pyavtools.fix, "db", db, raising=False)
+    w = make_watchdog(db)
+    gw.hang()
+    qtbot.waitUntil(lambda: w.tripped, timeout=WAIT_MS)
+    rng = db.get_item("MAPRANGE", wait=False)
+    assert rng.fail
+    rng.value = 20.0
+    rng.output_value()  # as the map's live binding does
+
+    gw.resume()
+    qtbot.waitUntil(lambda: not w.tripped, timeout=WAIT_MS)
+    qtbot.waitUntil(lambda: not any(i.fail for i in all_items(db)),
+                    timeout=WAIT_MS)
+    assert gw.values["MAPRANGE"] == "20.0"
+    assert gw.flags["MAPRANGE"] == "00000"
     w.stop()
 
 

@@ -219,6 +219,97 @@ def _demo_com_radio(instrument_type, options):
         it.bad = it.fail = it.old = False
 
 
+# The transponder head (XPDR3) reads the XPDR1 keys (fix-gateway
+# doc/transponder_keys.md); two are strings and most are ints, which the
+# generic float auto-define would mistype. The values are the record's
+# preview: 1200 in ALT, replying, ADS-B Out on, no special code.
+_DEMO_XPDR = [
+    ("XPDRCODE", "int", 0, 7777, 1200),
+    ("XPDRMODE", "int", 0, 5, 3),
+    ("XPDRREPLY", "bool", None, None, True),
+    ("XPDRIDENT", "bool", None, None, False),
+    ("XPDRALT", "int", -1000, 126700, 4500),
+    ("XPDRADSB", "bool", None, None, True),
+    ("XPDRFLTID", "str", None, None, "N827MP"),
+    ("XPDRSPECIAL", "int", 0, 4, 0),
+    ("XPDRCMD", "str", None, None, ""),
+]
+
+
+def _demo_xpdr(instrument_type):
+    if instrument_type != "xpdr":
+        return
+    for key, dtype, lo, hi, value in _DEMO_XPDR:
+        fix.db.define_item(key, key, dtype, lo, hi, "", 50000, "")
+        it = fix.db.get_item(key)
+        it.value = value
+        it.bad = it.fail = it.old = False
+
+
+# The audio panel (AUD4) reads the AUD0 key block (fix-gateway
+# database/audio_panel.yaml): dB levels below 0 and an AUDCMD string, which
+# the generic 0..100 float auto-define would clamp and mistype. Four
+# stations, as variables.yaml ships h; the values are the record's preview
+# at the pilot's seat (first boot with COM 2 lit, on the sim bench's path)
+# and a passenger's first boot at seats 3 and 4.
+_DEMO_AUDIO_STATION = [
+    ("MIC", "int", 0, 2, 1, 0), ("COM1", "bool", None, None, True, True),
+    ("COM2", "bool", None, None, True, False),
+    ("NAV1", "bool", None, None, False, False),
+    ("NAV2", "bool", None, None, False, False),
+    ("ADF1", "bool", None, None, False, False),
+    ("MKR", "bool", None, None, True, False),
+    ("ALRT", "bool", None, None, True, False),
+    ("ISO", "bool", None, None, False, False),
+    ("AUX", "bool", None, None, False, False),
+    ("VOL", "int", -40, 0, -12, -12), ("ALRTV", "int", 0, 20, 10, 10),
+    ("AUXV", "int", -40, 0, -12, -12),
+]
+_DEMO_AUDIO = [
+    ("AUDCMD", "str", None, None, "", 0),
+    ("AUDMODE", "int", 1, 3, 3, 0),
+    ("AUDSQL", "int", 0, 10, 3, 0),
+    ("AUDPATH", "int", 0, 5, 3, 50000),
+]
+
+
+def _demo_audio_panel(instrument_type):
+    if instrument_type != "audio_panel":
+        return
+    rows = [(key, dtype, lo, hi, value, tol)
+            for key, dtype, lo, hi, value, tol in _DEMO_AUDIO]
+    for s in range(1, 5):
+        for suffix, dtype, lo, hi, crew, passenger in _DEMO_AUDIO_STATION:
+            rows.append(("AUD%d%s" % (s, suffix), dtype, lo, hi,
+                         crew if s <= 2 else passenger, 0))
+    for key, dtype, lo, hi, value, tol in rows:
+        fix.db.define_item(key, key, dtype, lo, hi, "", tol, "")
+        it = fix.db.get_item(key)
+        it.value = value
+        it.bad = it.fail = it.old = False
+
+
+# The fuel-load control (FUELC4) reads the fuel command keys (fix-gateway
+# doc/fuel_keys.md), two of them strings the generic float auto-define would
+# mistype. The values are the record's preview: a load set, FULL accepted.
+_DEMO_FUEL = [
+    ("FUELCMD", "str", None, None, "1 FULL"),
+    ("FUELMSG", "str", None, None, "FULL 48.0"),
+    ("FUELCMDACK", "int", -2147483647, 2147483647, 1),
+    ("FUELSTAT", "int", 0, 7, 1),
+]
+
+
+def _demo_fuel_load(instrument_type):
+    if instrument_type != "fuel_load":
+        return
+    for key, dtype, lo, hi, value in _DEMO_FUEL:
+        fix.db.define_item(key, key, dtype, lo, hi, "", 0, "")
+        it = fix.db.get_item(key)
+        it.value = value
+        it.bad = it.fail = it.old = False
+
+
 # Types whose appearance is driven by an external config file (button actions,
 # listbox lists) and whose conditions/state aren't meaningful as a standalone
 # thumbnail -- always shown as a labelled placeholder in previews.
@@ -396,6 +487,9 @@ def render_instrument(instrument_type, options=None, seed=None,
     _demo_annunciator(instrument_type, options)
     _demo_cas(instrument_type)
     _demo_com_radio(instrument_type, options)
+    _demo_fuel_load(instrument_type)
+    _demo_xpdr(instrument_type)
+    _demo_audio_panel(instrument_type)
 
     instrument = {"type": instrument_type, "row": 0, "column": 0,
                   "span": {"rows": 10, "columns": 10}}
@@ -460,6 +554,9 @@ def render_instrument_svg(instrument_type, options=None, seed=None,
     _demo_annunciator(instrument_type, options)
     _demo_cas(instrument_type)
     _demo_com_radio(instrument_type, options)
+    _demo_fuel_load(instrument_type)
+    _demo_xpdr(instrument_type)
+    _demo_audio_panel(instrument_type)
     for key, value in (seed or {}).items():
         it = fix.db.get_item(key)
         fix.db.set_value(key, value)

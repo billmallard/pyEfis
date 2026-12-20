@@ -620,7 +620,7 @@ class FlightPlan(QWidget):
         parts = str(arg or "").split()
         page = parts[0].lower() if parts else ""
         group = parts[1] if len(parts) > 1 else ""
-        if not self._targeted(group):
+        if not self._targeted(group) or not self._on_current_screen():
             return
         if kiosk.locked() and page != "fpl":
             # DEMO4: every other page edits the plan or the catalog.
@@ -658,7 +658,25 @@ class FlightPlan(QWidget):
             self._open_charts_page()
         else:
             return
+        # FPLTAB1: a panel's Flight Plan tab comes forward, as for Direct-To,
+        # so the page opens where the pilot can see it and takes the knob.
+        self._reveal()
         self._take_knob()
+
+    def _on_current_screen(self):
+        """True unless this instrument sits on a screen that is not showing.
+        With a flight plan in a panel tab and another on the stock FLIGHTPLAN
+        screen, a launcher key works only the one on the showing screen
+        (FPLTAB1). An instrument under no window has no screen to compare,
+        and counts as showing."""
+        w = self
+        p = w.parentWidget()
+        while p is not None:
+            if p.parentWidget() is None:
+                # w is the screen, a child of the top-level window.
+                return w.isVisibleTo(p)
+            w, p = p, p.parentWidget()
+        return True
 
     def _take_knob(self):
         """Take the screen's knob, as a touch on this instrument would, so a

@@ -37,7 +37,8 @@ SPIKE_PAGE = {
 
 
 #: The map's stock buttons (MAPCTL2): slot -> (button file, the key it
-#: writes); 62 is TRAFFIC (MAPCTL3), 63 AIRSPACE (AIRSP5).
+#: writes); 62 is TRAFFIC (MAPCTL3), 63 AIRSPACE (AIRSP5), 66 the
+#: orientation (MAPORIENT1), 67 the ND mode (TESSND1).
 MAP_BUTTONS = {
     53: ("map-airports.yaml", "MAPAIRPORTS"),
     54: ("map-waypoints.yaml", "MAPFIXES"),
@@ -50,13 +51,19 @@ MAP_BUTTONS = {
     61: ("map-metar.yaml", "MAPMETAR"),
     62: ("map-traffic.yaml", "MAPTRAFFIC"),
     63: ("map-airspace.yaml", "MAPAIRSPACE"),
+    66: ("map-orientation.yaml", "MAPORIENT"),
+    67: ("map-nd.yaml", "MAPNDMODE"),
 }
-#: fix-gateway's initial for each map key (DCLTR8, MAPCTL1, AIRSP4).
+#: Presses that bring a map key back to where it started: two for a toggle,
+#: three for the ND's off, arc, centred.
+MAP_CYCLE = {67: 3}
+#: fix-gateway's initial for each map key (DCLTR8, MAPCTL1, AIRSP4,
+#: map.yaml's MAPORIENT and MAPNDMODE).
 MAP_KEY_INITIAL = {
     "MAPAIRPORTS": True, "MAPFIXES": False, "MAPNAVAIDS": True,
     "MAPAIRWAYS": False, "MAPROADS": True, "MAPRIVERS": True,
     "MAPSTYLE": 0, "MAPRADAR": False, "MAPMETAR": False, "MAPTRAFFIC": True,
-    "MAPAIRSPACE": True,
+    "MAPAIRSPACE": True, "MAPORIENT": 0, "MAPNDMODE": 0,
 }
 
 
@@ -125,6 +132,12 @@ def panel_keys(fix):
     for key, initial in MAP_KEY_INITIAL.items():
         if key == "MAPSTYLE":
             fix.db.define_item(key, key, "int", 0, 1, "index", 0, "")
+        elif key == "MAPORIENT":
+            # fix-gateway database/map.yaml: 0 to 1, as shipped (BRF38).
+            fix.db.define_item(key, key, "int", 0, 1, "index", 0, "")
+        elif key == "MAPNDMODE":
+            # fix-gateway database/map.yaml: 0 to 2, as shipped (BRF38).
+            fix.db.define_item(key, key, "int", 0, 2, "index", 0, "")
         else:
             fix.db.define_item(key, key, "bool", None, None, "", 0, "")
         fix.db.set_value(key, initial)
@@ -206,11 +219,11 @@ def test_each_binding_is_its_button_files_command():
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
     # 29 one-action buttons (the COM standby focus pair is TESS6's), the
-    # eleven map toggles (MAPCTL2, TRAFFIC from MAPCTL3 and AIRSPACE from
-    # AIRSP5), the six two-action flight plan launchers (TESS7) and the NAV
-    # standby focus pair (NAVR2): one binding per action, in the file's
-    # order.
-    assert len(bindings) == 29 + 11 + 6 * 2 + 2
+    # thirteen map toggles (MAPCTL2, TRAFFIC from MAPCTL3, AIRSPACE from
+    # AIRSP5, the orientation from MAPORIENT1 and the ND from TESSND1), the
+    # six two-action flight plan launchers (TESS7) and the NAV standby focus
+    # pair (NAVR2): one binding per action, in the file's order.
+    assert len(bindings) == 29 + 13 + 6 * 2 + 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
@@ -242,8 +255,8 @@ def test_each_binding_is_its_button_files_command():
 
 def test_declutter_pulse_cycles_every_level_with_no_map_showing(panel_keys):
     # DCLTR3: the Tessera map page's DECLUTTER key pulses TSBTN150, and the
-    # level steps 0 -> 1 -> 2 -> 3 -> 4 -> 0 on any screen.  The span 5
-    # matters: MAPDCLTR runs 0 to 4, so the default span (4) would skip 4.
+    # level steps 0 -> 1 -> 2 -> 3 -> 4 -> 0 on any screen, with the
+    # binding's explicit span 5 (MAPDCLTR runs 0 to 4).
     _start()
     level = panel_keys.db.get_item("MAPDCLTR")
     seen = []
@@ -281,15 +294,16 @@ def _changed(before, after):
 @pytest.mark.parametrize("slot", sorted(MAP_BUTTONS))
 def test_each_map_pulse_toggles_only_its_key(panel_keys, slot):
     # MAPCTL2: a head pulses TSBTN1<slot> on any screen, with no map and no
-    # button showing; the press writes its own key and nothing else, and a
-    # second press puts it back.
+    # button showing; the press writes its own key and nothing else, and the
+    # rest of its cycle (a second press for a toggle) puts it back.
     _name, key = MAP_BUTTONS[slot]
     _start()
     before = _watched(panel_keys)
     _pulse(f"TSBTN1{slot}")
     after = _watched(panel_keys)
     assert _changed(before, after) == {key}
-    _pulse(f"TSBTN1{slot}")
+    for _ in range(MAP_CYCLE.get(slot, 2) - 1):
+        _pulse(f"TSBTN1{slot}")
     assert _watched(panel_keys) == before
 
 
@@ -314,6 +328,160 @@ def test_style_pulse_cycles_standard_and_nav_only(panel_keys):
         _pulse("TSBTN159")
         seen.append(style.value)
     assert seen == [1, 0, 1]
+
+
+def test_orientation_pulse_steps_track_up_and_north_up(panel_keys):
+    # MAPORIENT1: the Tessera map page's ORIENT key pulses TSBTN166, and
+    # the map steps track up (0), north up (1), track up.  MAPORIENT's max
+    # is 1 in fix-gateway (BRF38; 2 before it); the span 2 keeps the press
+    # off 2, which no map draws, whatever max a gateway gives the key.
+    _start()
+    orient = panel_keys.db.get_item("MAPORIENT")
+    seen = []
+    for _ in range(4):
+        _pulse("TSBTN166")
+        seen.append(orient.value)
+    assert seen == [1, 0, 1, 0]
+
+
+def test_orientation_binding_is_skipped_on_a_gateway_without_slot_66(
+        fix, caplog):
+    # A fix-gateway older than MAPORIENT1 has 65 touchscreen slots: the
+    # orientation binding is skipped with a log line, and the other map
+    # bindings still load.
+    for n in range(53, 66):
+        fix.db.define_item(f"TSBTN1{n}", "Touch Button", "bool", None, None, "", 0, "")
+    _start()
+    assert data.binds("TSBTN163") and data.binds("TSBTN165")
+    assert not data.binds("TSBTN166")
+    assert "Data binding on TSBTN166 skipped" in caplog.text
+
+
+def test_nd_pulse_steps_off_arc_and_centred(panel_keys):
+    # TESSND1: the Tessera map page's ND key pulses TSBTN167, and the ND
+    # steps off (0), expanded (1), ctr (2), off.  MAPNDMODE's max is 2 in
+    # fix-gateway (BRF38; 3 before it); the span 3 keeps the press off 3,
+    # which is no mode, whatever max a gateway gives the key.
+    _start()
+    nd = panel_keys.db.get_item("MAPNDMODE")
+    seen = []
+    for _ in range(4):
+        _pulse("TSBTN167")
+        seen.append(nd.value)
+    assert seen == [1, 2, 0, 1]
+
+
+def test_nd_button_names_the_mode_set(panel_keys, qtbot):
+    # TESSND1: the glass button reads the mode the key holds, as the
+    # Tessera ND key does: ND OFF, ND ARC, ND CTR.
+    hmi.initialize({"main": {"nodeID": 1}})
+    w = _button(qtbot, "map-nd.yaml", visible=True)
+    nd = panel_keys.db.get_item("MAPNDMODE")
+    for mode, text in ((1, "ND ARC"), (2, "ND CTR"), (0, "ND OFF")):
+        nd.value = mode
+        nd.output_value()
+        assert w._button.text() == text
+
+
+def _set(db, key, value):
+    item = db.get_item(key)
+    item.value = value
+    item.output_value()
+
+
+def test_nd_pulse_skips_the_arc_in_north_up(panel_keys):
+    # NDNUP1: in north up a map draws the arc as the centred rose, so the
+    # Tessera ND key's pulse steps off (0), ctr (2), off.
+    _start()
+    _set(panel_keys.db, "MAPORIENT", 1)
+    nd = panel_keys.db.get_item("MAPNDMODE")
+    seen = []
+    for _ in range(4):
+        _pulse("TSBTN167")
+        seen.append(nd.value)
+    assert seen == [2, 0, 2, 0]
+
+
+def test_nd_pulse_keeps_a_held_arc_across_an_orientation_flip(panel_keys):
+    # NDNUP1: a held arc is not rewritten when the map turns north up
+    # (MAPORIENT2 draws it as the rose); the next pulse goes to ctr.  Back in
+    # track up an arc held through north up still steps on to ctr, and the
+    # cycle runs through the arc again.
+    _start()
+    db = panel_keys.db
+    nd = db.get_item("MAPNDMODE")
+    _pulse("TSBTN167")
+    assert nd.value == 1
+    _pulse("TSBTN166")                       # the ORIENT key: north up
+    assert db.get_item("MAPORIENT").value == 1 and nd.value == 1
+    _pulse("TSBTN167")
+    assert nd.value == 2
+    _set(db, "MAPNDMODE", 1)                 # an arc set before the flip
+    _pulse("TSBTN166")                       # track up
+    assert db.get_item("MAPORIENT").value == 0 and nd.value == 1
+    seen = []
+    for _ in range(3):
+        _pulse("TSBTN167")
+        seen.append(nd.value)
+    assert seen == [2, 0, 1]
+
+
+ND_CYAN, ND_GREY = "#00ffff", "#6e7681"
+
+
+def _nd_look(w):
+    return w._button.text(), w._style["fg"].name()
+
+
+@pytest.mark.parametrize("orient, cycle", [
+    (0, [("ND ARC", ND_CYAN), ("ND CTR", ND_CYAN), ("ND OFF", ND_CYAN),
+         ("ND ARC", ND_CYAN)]),
+    (1, [("ND CTR", ND_CYAN), ("ND OFF", ND_CYAN), ("ND CTR", ND_CYAN),
+         ("ND OFF", ND_CYAN)]),
+], ids=["track-up", "north-up"])
+def test_nd_button_touch_cycles_by_orientation(panel_keys, qtbot, orient, cycle):
+    # NDNUP1: a touch on the glass button steps as the Tessera key's pulse
+    # does: off, arc, ctr in track up; off, ctr in north up.  With the stock
+    # binding live the touch acts once.
+    _start()
+    _set(panel_keys.db, "MAPORIENT", orient)
+    w = _button(qtbot, "map-nd.yaml", visible=True)
+    seen = []
+    for _ in range(4):
+        qtbot.mouseClick(w._button, Qt.MouseButton.LeftButton)
+        seen.append(_nd_look(w))
+    assert seen == cycle
+
+
+def test_nd_button_greys_a_held_arc_in_north_up(panel_keys, qtbot):
+    # NDNUP1: a held arc in north up still reads ND ARC (the mode set) but
+    # grey, as the Tessera ND key does; OFF and CTR, and the arc in track
+    # up, keep the button's cyan.  Each flip of either key restyles it.
+    hmi.initialize({"main": {"nodeID": 1}})
+    w = _button(qtbot, "map-nd.yaml", visible=True)
+    db = panel_keys.db
+    _set(db, "MAPNDMODE", 1)
+    assert _nd_look(w) == ("ND ARC", ND_CYAN)
+    _set(db, "MAPORIENT", 1)
+    assert _nd_look(w) == ("ND ARC", ND_GREY)
+    for mode, text in ((2, "ND CTR"), (0, "ND OFF")):
+        _set(db, "MAPNDMODE", mode)
+        assert _nd_look(w) == (text, ND_CYAN)
+    _set(db, "MAPNDMODE", 1)
+    assert _nd_look(w) == ("ND ARC", ND_GREY)
+    _set(db, "MAPORIENT", 0)
+    assert _nd_look(w) == ("ND ARC", ND_CYAN)
+
+
+def test_nd_binding_is_skipped_on_a_gateway_without_slot_67(fix, caplog):
+    # A fix-gateway older than TESSND1 has 66 touchscreen slots: the ND
+    # binding is skipped with a log line, and the orientation's still loads.
+    for n in range(53, 67):
+        fix.db.define_item(f"TSBTN1{n}", "Touch Button", "bool", None, None, "", 0, "")
+    _start()
+    assert data.binds("TSBTN166")
+    assert not data.binds("TSBTN167")
+    assert "Data binding on TSBTN167 skipped" in caplog.text
 
 
 def test_map_bindings_are_skipped_on_a_gateway_without_their_slots(fix, caplog):

@@ -8,8 +8,8 @@ fg_color: "#00ffff"
 # terrain map), 1 nav only (relief off, the nav layers on black). A map
 # follows it only if its map_style_key names MAPSTYLE, and repaints at once.
 # The label shows the style: STD or NAV. The span 2 is explicit, as on the
-# DCLTR button: MAPSTYLE runs 0 to 1, and the default span (max - min = 1)
-# would never leave 0.
+# DCLTR button: MAPSTYLE runs 0 to 1, and a style added to the key later
+# does not join the cycle.
 condition_keys:
   - MAPSTYLE
 conditions:

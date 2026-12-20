@@ -11,6 +11,11 @@ configurator INS10). The contract is `docs/instrument_description_spec.md`; the 
   case. `limits.yaml` and `max_elements.yaml` sit exactly at each bound.
 - `invalid/` -- each is `valid/minimal.yaml` with one change, named in its header comment and
   prefixed by its rule id.
+- Instrument art (INS13, `docs/instrument_art_spec.md`): `valid/art_face.yaml` and
+  `valid/curve_in_draw.yaml` carry evaluation cases; `valid/art_limits.yaml` sits at every art
+  limit at once. It and the `invalid/b5_*` files one past each art limit are too large to write
+  by hand: `tools/described_art_corpus.py --write` generates them and `--check` (run by the
+  tests) holds them to it.
 - `display_list/` -- samples for the display-list schema.
 - `cases/` (INS9) -- a description, options, state and span with the expected display list.
 
@@ -27,3 +32,11 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/editor/test_inst
 ```
 
 Add a rule's case here before the rule's code: the side that lags goes red.
+
+A format change and its configurator twin land in turn, not together. pyEfis and
+makerplane-data each require this check against the other's `dev`, so open the twin in
+makerplane-data under **the same branch name** as the pyEfis PR. pyEfis CI reads a
+same-named makerplane-data branch on a pull request (`.github/workflows/ci.yml`, "Pick the
+configurator twins' ref"), so the pyEfis PR goes green and merges first. The twin then
+passes against pyEfis `dev` and merges. Between the two merges, other PRs in either repo
+see the mismatch, so merge the twin promptly.

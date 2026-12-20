@@ -247,8 +247,9 @@ def keep_out(widget, x, own=None):
 
 def polished(widget):
     """True when the G11c backing panels, filled TRK box and ring-label
-    keep-out apply: EXPANDED. CTR MAP is drawn as accepted on #441."""
-    return normalize_mode(widget.nd_mode) == "expanded"
+    keep-out apply: EXPANDED as drawn (``view_nd_mode``). CTR MAP is drawn as
+    accepted on #441."""
+    return widget.view_nd_mode() == "expanded"
 
 
 def vdev_geometry(w, h):
@@ -378,6 +379,19 @@ def bottom_left(enabled_layers):
     """The selected map options, one per line, cyan."""
     return [[(label, CYAN)] for lid, label in OPTION_LABELS
             if lid in enabled_layers]
+
+
+def bottom_left_block(widget, h, lines_w, n, lh, pad):
+    """``(backing rect, y of the first line)`` for the option list: at the
+    bottom-left corner, or, while the map draws its LAYERS key there,
+    stacked on the key with the map's own gap, so the key never covers a
+    line (NDLYR1, billmallard/pyEfis#865)."""
+    y = h - 6.0 - lh * n
+    key_rect = getattr(widget, "layer_key_rect", None)
+    key = key_rect() if key_rect is not None else None
+    if key is not None:
+        y = key.top() - widget._ui_metrics()[2] - pad - lh * n
+    return QRectF(6.0 - pad, y - pad, lines_w + 2 * pad, lh * n + 2 * pad), y
 
 
 def vdev(read):
@@ -523,7 +537,7 @@ def paint(widget, p, x, read, now=None, own=None):
     the compass radius; *own* is ownship ``(lat, lon)`` as the map under
     it was drawn, the widget's by default."""
     w, h = float(x.w), float(x.h)
-    g = geometry(widget.nd_mode, w, h, x.font_family)
+    g = geometry(widget.view_nd_mode(), w, h, x.font_family)
     fs = g["fs"]
     family = x.font_family
     osp = x.to_screen(*(own if own is not None
@@ -583,9 +597,18 @@ def paint(widget, p, x, read, now=None, own=None):
         tx += tw + sp
     t = fs * 0.45
     p.setBrush(QBrush(col))
+    # North up (MAPORIENT2) the top of the rose is north, not the track: the
+    # triangle moves round the rose to the track the TRK box reads, outside
+    # it, pointing in.
+    p.save()
+    if widget.nd_north_up():
+        p.translate(osp)
+        p.rotate(widget._track - up)
+        p.translate(-osp)
     p.drawPolygon(QPolygonF([QPointF(osp.x(), apex_y),
                              QPointF(osp.x() - t, apex_y - t),
                              QPointF(osp.x() + t, apex_y - t)]))
+    p.restore()
     p.setBrush(Qt.BrushStyle.NoBrush)
 
     # Corner blocks, each on a backing panel. The top-left panel also backs
@@ -622,11 +645,11 @@ def paint(widget, p, x, read, now=None, own=None):
                             tr_w + 2 * pad, lh * len(tr) + 2 * pad)], fs)
     _draw_lines(p, tr, 0.0, top, lh, align_right=True, right=w - 6.0)
     bl = bottom_left(enabled_layers(widget))
+    bl_rect, bl_y = bottom_left_block(widget, h, _lines_width(fm, bl),
+                                      len(bl), lh, pad)
     if bl and polish:
-        bl_top = h - 6.0 - lh * len(bl)
-        _backing(p, [QRectF(6.0 - pad, bl_top - pad, _lines_width(fm, bl)
-                            + 2 * pad, lh * len(bl) + 2 * pad)], fs)
-    _draw_lines(p, bl, 6.0, h - 6.0 - lh * len(bl), lh)
+        _backing(p, [bl_rect], fs)
+    _draw_lines(p, bl, 6.0, bl_y, lh)
 
     _paint_vdev(p, vdev_geometry(w, h), vdev(read), family, lw)
     p.restore()
@@ -636,7 +659,9 @@ def rose_up(widget, x):
     """The magnetic bearing at the top of the screen, what the rose and the
     wind arrow (``WINDDIR`` is magnetic) are drawn against. The map turns by
     true track (``x.rot``), so the rose is labelled magnetic by ``MAGVAR``,
-    the way a Garmin ND does, and the lubber reads the TRK box (P3g)."""
+    the way a Garmin ND does, and the lubber reads the TRK box (P3g). North
+    up (MAPORIENT2) ``x.rot`` is 0 and the top is true north, read magnetic
+    the same way."""
     return math.degrees(x.rot) + widget.rose_variation()
 
 

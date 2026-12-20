@@ -43,8 +43,9 @@ airspeed bands; see
 |---|---|---|---|---|
 | `HEAD` | deg | Magnetic heading | HSI, heading instruments, synthetic vision | |
 | `MAGVAR` | deg | Magnetic variation | synthetic vision, the moving map, the flight plan page | |
-| `TRACK` | deg | GPS ground track, true | flight path marker, the moving map | |
-| `TRACKM` | deg | GPS ground track, magnetic | HSI (track diamond), the moving map | |
+| `MAGMODEL` | | The magnetic model behind `MAGVAR`, `<name> BUILTIN` or `<name> PACK` | the About screen | the gateway |
+| `TRACK` | deg | GPS ground track, true | flight path marker, the moving map, the flight plan page's TRK readout (with `MAGVAR`) | |
+| `TRACKM` | deg | GPS ground track, magnetic | HSI (track diamond), the moving map, the flight plan page's TRK readout | |
 | `LAT`, `LONG` | deg | Position | synthetic vision, the moving map, the flight plan page, listbox Nearest sort | |
 | `TALT` | ft | GPS altitude, MSL | synthetic vision (camera height), the moving map's caution mode | |
 | `HEADBUG` | deg | Selected heading | HSI, `autopilot_panel` | the HSI's HDG edit, the heading-bug buttons, the autopilot panel's HDG box |
@@ -97,6 +98,7 @@ what pyEFIS touches.
 | `FPLRTEDONE` | | The `FPLRTESEQ` the pilot accepted or rejected | pyEFIS |
 | `FPLSfKIND` / `FPLSfID` | | Segment kind (0 waypoint, 1 airway, 2 departure, 3 arrival, 4 approach, 5 missed) / ident (`V27`) | pyEFIS |
 | `FPLSfENT` / `FPLSfEXT` / `FPLSfFIRST` / `FPLSfLAST` | | Segment entry and exit idents, first and last slot | pyEFIS |
+| `FPLSfPID` / `FPLSfTRN` / `FPLSfRWY` | | A procedure row's coded ident, transition and runway. Written and read only when the gateway has these keys | pyEFIS |
 | `FPLSEGCNT`, `FPLCOUNT` | | Segment rows / slots in use | pyEFIS |
 | `FPLNAME`, `FPLDBCYC` | | Route name / AIRAC cycle the airways and procedures came from | pyEFIS |
 | `FPLAPRTYPE` | | Type of the loaded approach (`RNAV`, `ILS`, `VOR`), empty with none | pyEFIS |
@@ -142,12 +144,12 @@ reads its state and sends it requests.
 | `APLATARM`, `APVERTARM` | The armed lateral and vertical modes, a comma list (`GS,ALT`) | `autopilot_panel`, `ap_annunciator` | the autopilot |
 | `APALTCAP` | Capturing the selected altitude | `autopilot_panel`, `ap_annunciator`, the altitude tape (ALTSEL box border) | the autopilot |
 | `APALTREF` | The altitude ALT hold is holding | `ap_annunciator` | the autopilot |
-| `APDISC` | Disconnect alert, held by the autopilot until acknowledged | `ap_annunciator`; the alert tones (the disconnect tone) | the autopilot |
+| `APDISC` | Disconnect alert. A pilot disconnect clears itself after about 5 s; any other is held until acknowledged | `ap_annunciator`; the alert tones (the disconnect tone) | the autopilot |
+| `APDISCSRC` | Why the disconnect alert is held: `PILOT`, `AUTO`, or empty when none is. pyEFIS treats empty or missing as `AUTO` | `ap_annunciator` (amber for `PILOT`, red otherwise) | the autopilot |
 | `APCAPS` | The modes the autopilot can fly, a comma list | `autopilot_panel` | the autopilot |
 | `APMSG` | The autopilot's message | `autopilot_panel` | the autopilot |
 | `FDPITCH`, `FDROLL` | Flight director commanded pitch and bank | the attitude displays | the autopilot |
-| `APCMD` | A request: a key name (`HDG`, `AP`, `LVL` and so on), or `DISC` | | `autopilot_panel` (key presses), `ap_annunciator` (`DISC` to acknowledge a disconnect) |
-| `APCMDSEQ` | Request counter, written after `APCMD`; the autopilot acts when it changes | | `autopilot_panel`, `ap_annunciator` |
+| `APCMD` | A request, one line per press: a sequence number and a key name (`42 HDG`, `43 AP`, `44 LVL` and so on), or `DISC` | | `autopilot_panel` (key presses), `ap_annunciator` (`DISC` to acknowledge a disconnect) |
 | `VSSEL` | Selected vertical speed, ft/min | `autopilot_panel`, `ap_annunciator`, `vsi_pfd`, an altitude tape set to `VS` | the autopilot panel's VS box |
 | `IASSEL` | Selected airspeed, kt; 0 is no target | `autopilot_panel`, `ap_annunciator`, the airspeed tape | the autopilot panel's IAS box, the airspeed tape's IAS box |
 
@@ -186,6 +188,7 @@ gauge slots (`ARC1`, `BAR15`; see
 | `CHT11` to `CHT1c` | Cylinder head temperature per cylinder (same count); `CHTMAX1` is the hottest |
 | `FUELP1` / `FUELF1` | Fuel pressure / flow |
 | `FUELQT`, `FUELQ1` to `FUELQ3` | Fuel quantity, total and per tank |
+| `FUELREMX` | Fuel remaining reported by an external fuel computer (a Shadin FC-10); shown under the fuel bars with the `FUEL_COMPUTER` flag |
 | `VOLT` / `CURRNT` | Bus voltage / current |
 | `THR1` | Throttle |
 
@@ -204,11 +207,12 @@ Each key's range and limits are its aux values (`Min`, `Max`, `lowWarn`,
 | `HIDEBUTTON` | Hides the stock screens' buttons | pyEFIS (button timeout), the **Show Menu** button |
 | `SYSMENU` | Opens the [system menu](The-Panel-at-a-Glance#the-system-menu) when it changes from `false` to `true`. A momentary command, like a button: write `true` on the press and `false` on the release. A key held `true` does not reopen the menu once it is closed, and a press while the menu is open does nothing. pyEFIS only reads it. Without `SYSMENU` in the database this route is off, with a warning in the log; the corner swipe still works | a control head or knob binding |
 | `DIM` | Display brightness step | the dimmer buttons |
+| `PITCHSET` | AHRS pitch offset in degrees, -10 to +10. After a confirm pyEFIS asks the gateway to send the key back | the system menu's **Setup > Pitch Offset** |
 | `TRIMP`, `TRIMR`, `TRIMY` | Trim position | the trim buttons |
 | `MAPRANGE` | Map range in NM, when a map's `range_key` names it. The map publishes its range, a free one after a pinch, wheel or knob zoom included, and lands a write from elsewhere on its nearest rung. RANGE - and + step the showing map's ladder (`step value`) | the bound map, the RANGE buttons through it, the kiosk reset |
 | `MAPORIENT`, `MAPTERRAIN`, `MAPNDMODE` | Map orientation, terrain layer and ND mode, when a panel binds them | map buttons |
-| `MAPDCLTR` | Map declutter level, 0 to 4, when a map's `declutter_key` names it | the bound map, the DCLTR button and its stock binding |
-| `MAPAIRPORTS`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS` | Each map layer's on/off, when a map's `layer_keys` is `MAP` | the bound map's layer panel, the map toggle buttons and their stock bindings |
+| `MAPDCLTR` | Map declutter level, 0 to 4, when a map's `declutter_key` names it. A restored level other than 0 wins over the screen's `declutter`; a restored 0 is replaced by the screen's `declutter` when that is not 0 | the bound map, the DCLTR button and its stock binding |
+| `MAPAIRPORTS`, `MAPAIRSPACE`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS`, `MAPTRAFFIC` | Each map layer's on/off, when a map's `layer_keys` is `MAP` | the bound map's layer panel, the map toggle buttons and their stock bindings |
 | `MAPSTYLE` | Map style, 0 standard, 1 nav only, when a map's `map_style_key` names it | the STYLE button and its stock binding |
 | `MAPRADAR`, `MAPMETAR` | The map's radar and METAR dots on/off, when a map's `nexrad_key` and `flight_category_key` name them | the bound map's RADAR key (`MAPRADAR`), the RADAR and METAR buttons and their stock bindings |
 | `MAVSTATE`, `MAVMODE`, `MAVMSG`, `MAVADJ`, `MAVWPVALID` | Autopilot state, mode, message, adjustment, waypoint valid | |
@@ -216,8 +220,15 @@ Each key's range and limits are its aux values (`Min`, `Max`, `lowWarn`,
 | `COM*{radio_id}` | Radio frequencies, names and status for the MGL radio screens and `com_radio` (`COMACTFREQ1`) | the radio |
 | `COMSTDFREQSET{radio_id}` | The standby frequency asked for, whole kHz; the radio tunes and reports it back in `COMSTDFREQ{radio_id}` | `com_radio`, the stock COM standby display's knob |
 | `COMCMD{radio_id}` | A request to the radio, `"<seq> SWAP"` | `com_radio`'s flip-flop key and push, the stock COM standby display's push |
+| `NAV{radio_id}FREQ`, `NAV{radio_id}STDFREQ`, `NAV{radio_id}ID`, `NAV{radio_id}TYPE` | A NAV radio's active and standby frequency (MHz), the station ident it decoded, and the station type (0 none, 1 VOR, 2 LOC, 3 LOC back course), read by `nav_radio` | the radio |
+| `NAV{radio_id}STDFREQSET` | The NAV standby frequency asked for, whole kHz | `nav_radio`'s knob |
+| `NAVCMD{radio_id}` | A request to the NAV radio, `"<seq> SWAP"` | `nav_radio`'s flip-flop key and push |
+| `XPDRCODE`, `XPDRMODE`, `XPDRREPLY`, `XPDRIDENT`, `XPDRALT`, `XPDRADSB`, `XPDRFLTID` | The transponder's code (four digits 0-7), mode (0 OFF, 1 STBY, 2 ON, 3 ALT, 4 GND, 5 TEST), reply light, IDENT period, reported pressure altitude, ADS-B Out state and flight ID, read by `xpdr` | the transponder |
+| `XPDRSPECIAL` | The special series the code is in (0 none, 1 7500, 2 7600-7677, 3 7700-7776, 4 7777), which `xpdr` annunciates | fix-gateway's compute |
+| `XPDRCMD` | A request to the transponder, `"<seq> CODE dddd"`, `VFR`, `MODE ...` or `IDENT` | `xpdr`'s keypad, knob and keys |
 | `PYEFIS_VERSION` | pyEFIS's version | pyEFIS |
-| `GATEWAY_VERSION`, `ACID`, `TIMEZ`, `TIMEL` | Gateway version, aircraft ID, UTC and local time, shown on the stock screens | |
+| `GATEWAY_VERSION`, `ACID`, `TIMEZ`, `TIMEL` | Gateway version, aircraft ID, UTC and local time, shown on the stock screens. `GATEWAY_VERSION` also goes into the About screen and the startup log | |
+| `GATEWAY_BUILD` | The gateway's build, for the About screen and the startup log | the gateway |
 | `DEMOLIVE` | The gateway's demo source is running. pyEFIS shows the DEMO marking while it is true and current | the demo source |
 | `DEMOPAGE` | The page the demo script wants up, `SCREEN` or `SCREEN/TAB`. Followed only in kiosk mode | the demo source |
 | `DEMOLOOP` | Changes each time the demo route starts over. In kiosk mode it triggers the visitor reset ([Demo kiosk](Customizing-Beyond-the-Configurator#demo-kiosk)) | the demo source |

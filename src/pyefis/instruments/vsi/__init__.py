@@ -22,9 +22,15 @@ from PyQt6.QtWidgets import *
 
 
 import pyavtools.fix as fix
-from pyefis.instruments import helpers
+from pyefis.instruments import edit_focus, helpers
+from pyefis.instruments import autopilot
 from pyefis.instruments.autopilot import state as apstate
 from pyefis.instruments.helpers import bugs
+
+#: The VSSEL box's value colour while the knob walk highlights it, as the
+#: airspeed tape's IASSEL box.
+_HIGHLIGHT_COLOR = "orange"
+
 
 class VSI_Dial(QWidget):
     FULL_WIDTH = 300
@@ -197,7 +203,220 @@ class VSI_Dial(QWidget):
     roc = property(getROC, setROC)
 
 
-class VSI_PFD(QWidget):
+class VsSelBox:
+    """The VSSEL target box at the top of a vertical-speed tape (APTGT2,
+    pyEfis #915), shared by :class:`VSI_PFD` and :class:`Alt_Trend_Tape`.
+
+    Bill, 2026-12-17: "add a Vertical Speed text box at the top of the VSI
+    tape"; 2026-12-18: "Perhaps build it on both?". Always shown, as the ALT
+    SEL box is, with dashes while the key is not usable; touch and knob
+    editable like the IASSEL box (the same edit focus, #308) with the
+    autopilot panel's VS box rules (autopilot.vs_target_editor): inner knob
+    100 fpm, outer ring 500 fpm, push syncs to the vertical speed rounded to
+    100 fpm.
+
+    The host has ``item`` (VS), ``_vssel`` (a BugBinding), ``_ap`` (an
+    APState), ``vs_bug_color`` and ``font_family``, calls
+    :meth:`_vs_box_init` from its constructor, paints with
+    :meth:`_paint_vs_box`, and supplies the three hooks below."""
+
+    def _vs_box_init(self):
+        self._vs_box = True
+        self._touch_edit = True
+        self.enc_has_outer = False
+        self._vs_walk = False       # knob-walk highlight (not in control)
+        self._vs_focused = False    # holds edit focus
+        self._vssel_editor = autopilot.vs_target_editor(
+            self._vssel, self._current_vs)
+
+    # --- host hooks ----------------------------------------------------------
+
+    def _vs_surface(self):
+        """The widget the box is painted on and touched through."""
+        return self
+
+    def _vs_box_width(self):
+        return float(self.width())
+
+    def _vs_box_relayout(self):
+        """The box was turned on or off: rebuild whatever makes room for it."""
+
+    # --- options -------------------------------------------------------------
+
+    @property
+    def vs_box(self):
+        return self._vs_box
+
+    @vs_box.setter
+    def vs_box(self, on):
+        on = bool(on)
+        if on == self._vs_box:
+            return
+        if not on and self._vs_focused:
+            ctl = self._encoder_controller()
+            if ctl is not None:
+                ctl.release_focus()
+            self._vs_focused = False
+        self._vs_box = on
+        self._vs_box_relayout()
+        self._vs_surface().update()
+
+    @property
+    def touch_edit(self):
+        # The panel option as set; vs_box_editable() adds the box and the key.
+        return self._touch_edit
+
+    @touch_edit.setter
+    def touch_edit(self, on):
+        self._touch_edit = bool(on)
+
+    # --- the VSSEL box (APTGT2) ----------------------------------------------
+
+    def vs_box_zone(self):
+        """The strip at the top of the tape that the box and its focus ring
+        occupy: the box's own height plus the ring's margin on each side, so
+        the edit marks do not shrink it (AER-5808)."""
+        w = self._vs_box_width()
+        m = edit_focus.inset_for_marks(QRectF(0, 0, 100, 100)).top()
+        h = max(16, qRound(w * 0.40)) + 2.0 * m
+        return QRectF(0.0, 0.0, w, h)
+
+    def vs_box_rect(self):
+        """The box itself, inset so the focus ring fits around it."""
+        return edit_focus.inset_for_marks(self.vs_box_zone())
+
+    def vs_box_text(self):
+        return autopilot.vs_target_text(self._vssel_editor.value())
+
+    def vs_target_active(self):
+        return self._ap.vertical_active_is("VS")
+
+    def _paint_vs_box(self, p):
+        r = self.vs_box_rect()
+        if r.width() <= 0 or r.height() <= 0:
+            return
+        # Border in the active-mode colour while VS is the active vertical
+        # mode, plain white otherwise, as the IASSEL box.
+        border = (QColor(0, 255, 0) if self.vs_target_active()
+                  else QColor(Qt.GlobalColor.white))
+        helpers.draw_readout_panel(
+            p, r, helpers.READOUT_RADIUS_RATIO * r.height(), border,
+            pen_width=max(1.0, r.height() * 0.05), fill_alpha=1.0)
+        f = QFont(self.font_family)
+        f.setBold(True)
+        px = max(6, qRound(r.height() * 0.62))
+        f.setPixelSize(px)
+        # A narrow tape: shrink until the widest target fits the box.
+        while px > 6 and QFontMetricsF(f).horizontalAdvance(
+                autopilot.BOX_TEXT_MASK[autopilot.BOX_VS]) > r.width() * 0.92:
+            px -= 1
+            f.setPixelSize(px)
+        p.save()
+        p.setFont(f)
+        fg = (QColor(_HIGHLIGHT_COLOR) if self._vs_walk and not self._vs_focused
+              else self._vssel.color(QColor(self.vs_bug_color)))
+        p.setPen(QPen(fg))
+        p.drawText(r, int(Qt.AlignmentFlag.AlignCenter), self.vs_box_text())
+        p.restore()
+        if self.vs_box_editable() or self._vs_focused:
+            edit_focus.draw_edit_marks(p, r, focused=self._vs_focused,
+                                       bounds=self.vs_box_zone())
+
+    # --- the VSSEL box: touch and knob editing (APTGT2) ----------------------
+    #
+    # The EncoderController protocol (#308), as the airspeed tape's IASSEL box
+    # has it: a touch on the box (or the ``focus: VSSEL`` action) takes focus,
+    # the inner knob steps 100 fpm, the outer ring 500 fpm, a push syncs to
+    # the current vertical speed and ends the edit.
+
+    def _current_vs(self):
+        item = self.item
+        return item.value, not (item.fail or item.bad or item.old)
+
+    def vs_box_editable(self):
+        return (self._vs_box and self._touch_edit
+                and self._vssel_editor.writable)
+
+    def _encoder_controller(self):
+        w = self.parent()
+        while w is not None:
+            ctl = getattr(w, "encoder_controller", None)
+            if ctl is not None:
+                return ctl
+            w = w.parent()
+        return None
+
+    def _vs_refresh(self):
+        # Paint now, not queued, as the tapes' edit boxes do.
+        surface = self._vs_surface()
+        if surface.isVisible():
+            surface.repaint()
+        else:
+            surface.update()
+
+    def _step(self, steps, outer):
+        if not self.vs_box_editable():
+            return False
+        fine, coarse = autopilot.BOX_STEPS[autopilot.BOX_VS]
+        self._vssel_editor.step((coarse if outer else fine) * steps)
+        self._vs_refresh()
+        return True
+
+    def enc_selectable(self):
+        return self.vs_box_editable()
+
+    def enc_highlight(self, onoff):
+        self._vs_walk = bool(onoff)
+        if not onoff:
+            self._vs_focused = False
+        self._vs_refresh()
+
+    def enc_select(self):
+        if not self.vs_box_editable():
+            return False
+        self._vs_walk = False
+        self._vs_focused = True
+        self._vs_refresh()
+        return True
+
+    def enc_changed(self, steps):
+        return self._step(steps, False)
+
+    def enc_outer_changed(self, steps):
+        return self._step(steps, True)
+
+    def enc_clicked(self):
+        # Push: sync to the current vertical speed and end the edit. With no
+        # valid vertical speed nothing is written and the box stays focused.
+        if not self.vs_box_editable():
+            return False
+        synced = self._vssel_editor.sync()
+        self._vs_refresh()
+        return not synced
+
+    def edit_focus_hit(self, global_pos):
+        local = self._vs_surface().mapFromGlobal(global_pos.toPoint())
+        return self.vs_box_zone().contains(QPointF(local))
+
+    def edit_focus_key(self, key):
+        """The ``focus`` action (EncoderController.focus_key): take focus on
+        the box when ``key`` is VSSEL, as a touch on it would."""
+        if key != self._vssel.key or not self.vs_box_editable():
+            return False
+        ctl = self._encoder_controller()
+        return ctl is not None and ctl.touch_focus(self)
+
+    def mousePressEvent(self, event):
+        if self.vs_box_editable() \
+                and self.vs_box_zone().contains(event.position()):
+            ctl = self._encoder_controller()
+            if ctl is not None and ctl.touch_focus(self):
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+
+class VSI_PFD(VsSelBox, QWidget):
     def __init__(self, parent=None, font_percent=0.15, font_family="DejaVu Sans Condensed"):
         super(VSI_PFD, self).__init__(parent)
         self.setStyleSheet("background-color: rgba(0, 0, 0, 0%); border: 0px")
@@ -221,13 +440,28 @@ class VSI_PFD(QWidget):
         self._vssel.changed.connect(self.update)
         self._ap = apstate.APState(parent=self)
         self._ap.changed.connect(self.update)
+        # The VSSEL target box at the top of the tape (APTGT2, VsSelBox).
+        self._vs_box_init()
+        self.dy = 0.0
+
+    def _vs_box_relayout(self):
+        # The scale makes room for the box, so it is rebuilt.
+        if self.width() > 0 and self.height() > 0:
+            self._build_background()
+
+    # --- geometry ------------------------------------------------------------
+
+    def scale_top(self):
+        """Where the scale starts: below the VSSEL box when it is shown."""
+        return self.vs_box_zone().bottom() if self._vs_box else 0.0
 
     def scale_y(self, fpm):
-        """The scale position of ``fpm``, clamped to the widget."""
+        """The scale position of ``fpm``, clamped between the box and the
+        bottom of the widget."""
         h = self.height()
         if fpm >= 0:
             y = h/2 - (fpm**self.scaleRoot / self.max**self.scaleRoot) * self.dy
-            return max(0.0, y)
+            return max(self.scale_top(), y)
         y = h/2 + (abs(fpm)**self.scaleRoot / self.max**self.scaleRoot) * self.dy
         return min(float(h), y)
 
@@ -240,6 +474,9 @@ class VSI_PFD(QWidget):
         return self.scale_y(self._vssel.value)
 
     def resizeEvent(self, event):
+        self._build_background()
+
+    def _build_background(self):
         # Just for convenience
         w = self.width()
         h = self.height()
@@ -267,8 +504,10 @@ class VSI_PFD(QWidget):
         self.max = 0
         for mark in self.marks:
             if mark[0] > self.max: self.max = mark[0]
-        # This is the vertical range in pixels
-        self.dy = h/2 - pixelsHigh/2
+        # This is the vertical range in pixels. Zero stays at mid-height, in
+        # line with the altimeter tape; with the VSSEL box shown the range
+        # shrinks so the top label clears the box.
+        self.dy = max(1.0, h/2 - pixelsHigh/2 - self.scale_top())
 
         def drawMark(y, s):
             p.drawLine(0, qRound(y), qRound(w-pixelsWidth*1.5), qRound(y))
@@ -300,14 +539,20 @@ class VSI_PFD(QWidget):
         # an expired (old) VS is frozen at its last value, so it gets the X
         # too (it used to grey the dot and leave it at the frozen rate); a
         # suspect (bad) VS keeps its dot, amber, inside an amber frame.
+        # The X and the frame cover the scale; the VSSEL box above it shows
+        # the target, not the vertical speed, so it stays, as the ALT SEL box
+        # does over a failed altitude.
+        scale = QRectF(0, self.scale_top(), w, h - self.scale_top())
         if helpers.tape_invalid(self.item):
-            helpers.draw_failed_tape_x(p, QRectF(0, 0, w, h))
+            helpers.draw_failed_tape_x(p, scale)
+            if self._vs_box:
+                self._paint_vs_box(p)
             return
 
         # Insert Background
         p.drawPixmap(0, 0, self.background)
         if self.item.bad:
-            helpers.draw_suspect_tape_frame(p, QRectF(0, 0, w, h))
+            helpers.draw_suspect_tape_frame(p, scale)
 
         dot_color = (QColor(helpers.SUSPECT_TAPE_COLOR) if self.item.bad
                      else QColor(Qt.GlobalColor.magenta))
@@ -326,12 +571,7 @@ class VSI_PFD(QWidget):
         #p.drawEllipse(QPointF(w+4, h/2), 4.0, 4.0)
         dot_size = int(self.width() * 0.4)
         try:
-            if self._value >= 0:
-                y = h/2 - (self._value**self.scaleRoot / self.max**self.scaleRoot) * self.dy
-                if y < 0: y = 0
-            else:
-                y = h/2 + (abs(self._value)**self.scaleRoot / self.max**self.scaleRoot) * self.dy
-                if y > h: y = h
+            y = self.scale_y(self._value)
             p.setPen(QPen(dot_color))
             p.setBrush(QBrush(dot_color))
             p.drawEllipse(QRectF(2,y-int(dot_size/2),dot_size,dot_size))
@@ -339,6 +579,9 @@ class VSI_PFD(QWidget):
             p.setPen(QPen(QColor(Qt.GlobalColor.gray)))
             p.setBrush(QBrush(QColor(Qt.GlobalColor.gray)))
             p.drawEllipse(QRectF(2,h/2,dot_size,dot_size))
+        # Last, so a dot pegged at the top of the scale stays under the box.
+        if self._vs_box:
+            self._paint_vs_box(p)
 
     def getValue(self):
         return self._value
@@ -348,7 +591,6 @@ class VSI_PFD(QWidget):
         self.update()
 
     value = property(getValue, setValue)
-
 
     # We don't want this responding to keystrokes
     def keyPressEvent(self, event):
@@ -475,7 +717,7 @@ class AS_Trend_Tape(QGraphicsView):
         self.redraw()
 
 
-class Alt_Trend_Tape(QGraphicsView):
+class Alt_Trend_Tape(VsSelBox, QGraphicsView):
     RIGHT_MARGIN = 5
 
     def __init__(self, parent=None, font_family="DejaVu Sans Condensed"):
@@ -509,6 +751,26 @@ class Alt_Trend_Tape(QGraphicsView):
         self.myparent = parent
         self.update_period = None
         self._signals_connected = False
+        # The VSSEL target box above the header (APTGT2, VsSelBox; Bill,
+        # 2026-12-18: the trend tape is the VSI on the deployed panels). The
+        # tape carries no VSSEL bug.
+        self.vs_bug_color = "#00ffff"
+        self._vssel = bugs.BugBinding("VSSEL", self)
+        self._vssel.changed.connect(self.viewport().update)
+        self._ap = apstate.APState(parent=self)
+        self._ap.changed.connect(self.viewport().update)
+        self._vs_box_init()
+
+    def _vs_surface(self):
+        return self.viewport()
+
+    def _vs_box_width(self):
+        return float(self.width() - self.RIGHT_MARGIN)
+
+    def _vs_box_relayout(self):
+        # The header and the scale move down to make room for the box.
+        if getattr(self, "scene", None) is not None and self.height() > 0:
+            self.resizeEvent(None)
 
     def resizeEvent(self, event):
         if self.update_period is None:
@@ -527,6 +789,9 @@ class Alt_Trend_Tape(QGraphicsView):
         bf.setBold(True)
 
         self.scene = QGraphicsScene(0, 0, w, h)
+        # A rebuild (a resize, or the VSSEL box turned on or off) drops the
+        # old scene and the VS bar with it.
+        self.indicator_line = None
         self.scene.setFont(f)
         # Face honours bg_color/bg_opacity (percent) like the other boxed
         # instruments: 0 = transparent, show what's behind the tape.
@@ -536,12 +801,13 @@ class Alt_Trend_Tape(QGraphicsView):
         bg.setAlphaF(max(0.0, min(1.0, float(self.bg_opacity) / 100.0)))
         self.scene.addRect(0, 0, self.width(), h,
                            QPen(Qt.PenStyle.NoPen), QBrush(bg))
+        top = self.vs_box_zone().bottom() if self._vs_box else 0.0
         t = self.scene.addText("VSI")
         t.setFont(f)
         t.setDefaultTextColor(QColor(Qt.GlobalColor.white))
         t.setX(0)
-        t.setY(0)
-        y = t.boundingRect().height() * .6
+        t.setY(top)
+        y = top + t.boundingRect().height() * .6
 
         self.vstext = self.scene.addText(str(self._vs))
         self.vstext.setFont(bf)
@@ -695,17 +961,21 @@ class Alt_Trend_Tape(QGraphicsView):
     def paintEvent(self, event):
         super(Alt_Trend_Tape, self).paintEvent(event)
         invalid = self._invalid()
-        if not (invalid or self._bad) or not hasattr(self, "top_margin"):
-            return
-        # CERT1a: the red X spans the scale below the header. CERT1b: a
-        # suspect (bad) VS frames that same area in amber instead.
-        h = self.viewport().height()
-        top = min(float(self.top_margin), float(h))
-        rect = QRectF(0, top, self.viewport().width() - self.RIGHT_MARGIN,
-                      h - top)
         p = QPainter(self.viewport())
-        if invalid:
-            helpers.draw_failed_tape_x(p, rect)
-        else:
-            helpers.draw_suspect_tape_frame(p, rect)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if (invalid or self._bad) and hasattr(self, "top_margin"):
+            # CERT1a: the red X spans the scale below the header. CERT1b: a
+            # suspect (bad) VS frames that same area in amber instead.
+            h = self.viewport().height()
+            top = min(float(self.top_margin), float(h))
+            rect = QRectF(0, top,
+                          self.viewport().width() - self.RIGHT_MARGIN, h - top)
+            if invalid:
+                helpers.draw_failed_tape_x(p, rect)
+            else:
+                helpers.draw_suspect_tape_frame(p, rect)
+        # The box shows the target, not the vertical speed: it stays over a
+        # failed VS, as the ALT SEL box does over a failed altitude.
+        if self._vs_box:
+            self._paint_vs_box(p)
         p.end()

@@ -22,11 +22,26 @@ from PyQt6.QtWidgets import *
 from .abstract import AbstractGauge
 from pyefis.instruments import helpers
 
+#: The value formats a NumericDisplay offers (`value_format`).
+VALUE_FORMATS = ("number", "h:mm")
+
+
+def format_hmm(seconds, font_mask=None):
+    """Seconds as hours and whole minutes, ``4:02``. The minutes are cut,
+    never rounded up, so a time (an endurance) never reads longer than it
+    is."""
+    minutes = max(0, int(float(seconds))) // 60
+    text = "%d:%02d" % divmod(minutes, 60)
+    return text.rjust(len(font_mask)) if font_mask else text
+
+
 class NumericDisplay(AbstractGauge):
     """Represents a simple numeric display type gauge.  The benefit of using this
        over a normal text display is that this will change colors properly when
        limits are reached or when failures occur"""
     draws_edit_marks = True
+    #: "number", or "h:mm" for a key in seconds (ENDUR, FUELC4).
+    value_format = "number"
 
     def __init__(self, parent=None, font_family="DejaVu Sans Condensed"):
         super(NumericDisplay, self).__init__(parent)
@@ -35,6 +50,17 @@ class NumericDisplay(AbstractGauge):
         self.unitsAlignment = Qt.AlignmentFlag.AlignRight  | Qt.AlignmentFlag.AlignVCenter
         self.show_units = False
         self.small_font_percent = 0.4
+
+    def getValueText(self):
+        if self.value_format == "h:mm" and not self.encoder_selected:
+            if self.fail:
+                # The failed look keeps the colon, as it keeps a decimal point.
+                mask = self.font_mask or "0:00"
+                return "".join(c if c in ".:" else "X" for c in mask)
+            return format_hmm(self.value, self.font_mask)
+        return super().getValueText()
+
+    valueText = property(getValueText)
 
     def resizeEvent(self, event):
         self.font_size = self.height()

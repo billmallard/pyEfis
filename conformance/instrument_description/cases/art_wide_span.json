@@ -1,0 +1,222 @@
+{
+ "format": "makerplane.conformance_case/1",
+ "description": "valid/art_face.yaml",
+ "why": "a wide span: the gradient matrix takes the centring offset, a matrix-free gradient's points move",
+ "span": [
+  400,
+  200
+ ],
+ "font_family": "DejaVu Sans Condensed",
+ "theme": {
+  "ink.primary": "#e0e0e0"
+ },
+ "options": {},
+ "state": {
+  "value": {
+   "value": 62,
+   "old": false,
+   "bad": false,
+   "fail": false,
+   "annunciate": false,
+   "aux": {
+    "Min": 0,
+    "Max": 100,
+    "lowAlarm": 10,
+    "lowWarn": 25,
+    "highWarn": 80,
+    "highAlarm": 90
+   }
+  }
+ },
+ "expect": {
+  "format": "makerplane.display_list/1",
+  "width": 400.0,
+  "height": 200.0,
+  "ops": [
+   {
+    "circle": {
+     "cx": 200.0,
+     "cy": 100.0,
+     "r": 98.0,
+     "fill": {
+      "radial": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "matrix": [
+       98.0,
+       0.0,
+       0.0,
+       94.0,
+       200.0,
+       100.0
+      ],
+      "stops": [
+       [
+        0,
+        "#3a3a3a"
+       ],
+       [
+        0.85,
+        "#202020"
+       ],
+       [
+        1,
+        "#7a7a7a"
+       ]
+      ]
+     },
+     "from": "art[0]"
+    }
+   },
+   {
+    "circle": {
+     "cx": 200.0,
+     "cy": 100.0,
+     "r": 84.0,
+     "fill": "#101010",
+     "stroke": "#c0c0c0",
+     "width": 1.5,
+     "from": "art[1]"
+    }
+   },
+   {
+    "curve": {
+     "d": "M 140.5 150 Q 200 172.25 259.5 150",
+     "stroke": "#e0e0e0",
+     "width": 2.0,
+     "cap": "round",
+     "join": "miter",
+     "from": "art[2]"
+    }
+   },
+   {
+    "curve": {
+     "d": "M 192 36 L 208 36 L 200 24 Z M 160 64 C 170 54 180 54 190 64",
+     "fill": "#ffffff",
+     "stroke": "#808080",
+     "width": 1.0,
+     "cap": "butt",
+     "join": "round",
+     "fill_rule": "evenodd",
+     "from": "art[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 200.0,
+     "y": 75.0,
+     "text": "OIL PSI",
+     "font": "DejaVu Sans Condensed",
+     "size": 14.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "weight": "bold",
+     "from": "art[4]"
+    }
+   },
+   {
+    "text": {
+     "x": 200.0,
+     "y": 138.0,
+     "text": "x10",
+     "font": "DejaVu Sans Condensed",
+     "size": 10.0,
+     "fill": "#c0c0c0",
+     "anchor": "middle",
+     "weight": "normal",
+     "from": "art[5]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       196.0,
+       186.0
+      ],
+      [
+       204.0,
+       186.0
+      ],
+      [
+       200.0,
+       194.0
+      ]
+     ],
+     "fill": "#c0c0c0",
+     "from": "art[6]"
+    }
+   },
+   {
+    "rect": {
+     "x": 116.0,
+     "y": 16.0,
+     "w": 168.0,
+     "h": 168.0,
+     "rx": 84.0,
+     "fill": {
+      "linear": [
+       200.0,
+       16.0,
+       200.0,
+       184.0
+      ],
+      "stops": [
+       [
+        0,
+        "#ffffff30"
+       ],
+       [
+        0.5,
+        "#ffffff00"
+       ],
+       [
+        0.5,
+        "#00000000"
+       ],
+       [
+        1,
+        "#00000020"
+       ]
+      ]
+     },
+     "from": "art[7]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       192.11,
+       106.84
+      ],
+      [
+       241.79,
+       34.14
+      ],
+      [
+       197.17,
+       110.05
+      ]
+     ],
+     "fill": "#e0e0e0",
+     "from": "draw[0]"
+    }
+   },
+   {
+    "text": {
+     "x": 200.0,
+     "y": 160.0,
+     "text": "062",
+     "font": "DejaVu Sans Condensed",
+     "size": 16.0,
+     "fill": "#e0e0e0",
+     "anchor": "middle",
+     "from": "draw[1]"
+    }
+   }
+  ]
+ }
+}

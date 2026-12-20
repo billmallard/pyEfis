@@ -139,6 +139,8 @@ What it changes, all under `~/makerplane/pyefis/config`:
 - The aircraft's altimeter setting units, if set in the configurator, are
   merged into `preferences.yaml.custom`. A unit you set by hand is never
   removed.
+- Each [described instrument](Described-Instruments) the panel uses is
+  written to `instruments/managed_<type>.yaml`.
 
 The shipped configuration files are never modified. Before installing, the
 current panel is saved to `.panel_backup/`. If pyEFIS does not come back up on

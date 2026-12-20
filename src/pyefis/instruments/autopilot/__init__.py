@@ -26,7 +26,7 @@ buttons) for small panels and side strips. ``buttons`` is the comma list of
 keys shown; TRK is left out by default (Bill, D6).
 
 **The head asks, the autopilot decides** (brief section 3). A press writes
-``APCMD`` and then bumps ``APCMDSEQ``; it never lights anything. Each key's
+one ``APCMD`` line, ``"<seq> VERB"``; it never lights anything. Each key's
 indicator bar is drawn from the state the autopilot source reports, and only
 from it (:func:`reported_state`):
 
@@ -73,7 +73,7 @@ from pyavtools import fix
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.airspeed import iassel
 from pyefis.instruments.altimeter.altsel import AltSelEditor, round_to_step
-from pyefis.instruments.autopilot.state import APState
+from pyefis.instruments.autopilot.state import APState, send_request
 from pyefis.instruments.helpers import bugs
 
 logger = logging.getLogger(__name__)
@@ -89,7 +89,6 @@ ALL_BUTTONS = LATERAL + CENTRE + VERTICAL
 DEFAULT_BUTTONS = ",".join(b for b in ALL_BUTTONS if b != "TRK")
 
 REQUEST_KEY = "APCMD"
-SEQUENCE_KEY = "APCMDSEQ"
 #: The state and health keys, read through :class:`state.APState`. Any of
 #: them old, bad, failed or undefined puts the panel in the "no autopilot
 #: data" state. The panel also reads FDENG, APCAPS and APMSG, which the mode
@@ -326,6 +325,23 @@ class TargetEditor:
         item.output_value()  # writes: HEADBUG, VSSEL, IASSEL
 
 
+def vs_target_editor(binding, current):
+    """The VS box's edit rules: push syncs to the vertical speed rounded to
+    100 fpm, clamped to +/-30000 fpm. The VSI tape's VSSEL box (APTGT2) edits
+    with these too, so the two boxes cannot drift apart."""
+    return TargetEditor(binding, current, sync_round=100,
+                        limits=(-30000, 30000))
+
+
+def vs_target_text(value):
+    """A VS target as the boxes show it: signed, ``0`` for level, dashes
+    for None."""
+    if value is None:
+        return DASHES
+    v = int(round(float(value)))
+    return "%+d" % v if v else "0"
+
+
 class TargetBox(QWidget):
     """One value box: a small label over the value, the edit marks, and a
     press that becomes a touch focus for the panel."""
@@ -540,7 +556,6 @@ class AutopilotPanel(QWidget):
         self._state = APState(STATE_KEYS, self)
         self._state.changed.connect(self._state_changed)
         self._cmd = self._get_item(REQUEST_KEY)
-        self._seq = self._get_item(SEQUENCE_KEY)
 
         self._bindings = {}
         self._editors = {}
@@ -556,9 +571,7 @@ class AutopilotPanel(QWidget):
             elif box == BOX_HDG:
                 self._editors[box] = TargetEditor(binding, current, wrap=True)
             elif box == BOX_VS:
-                self._editors[box] = TargetEditor(
-                    binding, current, sync_round=100,
-                    limits=(-30000, 30000))
+                self._editors[box] = vs_target_editor(binding, current)
             else:
                 self._editors[box] = TargetEditor(
                     binding, current, unset=0, limits=(0, 999.9),
@@ -710,27 +723,12 @@ class AutopilotPanel(QWidget):
         """A press of ``button``: write the request, then mark it pending.
         Never consults focus and never asks to confirm (LVL is one press,
         always). Returns True when the request was written."""
-        if self._cmd is None or self._seq is None:
+        if self._cmd is None:
             logger.warning("autopilot_panel: %s press dropped, the gateway "
-                           "has no %s/%s", button, REQUEST_KEY, SEQUENCE_KEY)
+                           "has no %s", button, REQUEST_KEY)
             return False
         before = self.reported(button)
-        self._cmd.bad = False
-        self._cmd.fail = False
-        self._cmd.value = button
-        self._cmd.output_value()
-        try:
-            seq = int(self._seq.value or 0)
-        except (TypeError, ValueError):
-            seq = 0
-        nxt = seq + 1
-        hi = getattr(self._seq, "max", None)
-        if hi is not None and nxt > hi:
-            nxt = 0
-        self._seq.bad = False
-        self._seq.fail = False
-        self._seq.value = nxt
-        self._seq.output_value()
+        send_request(button, self._cmd)
         self._requests[button] = _Request(self._clock(), before)
         if not self._timer.isActive():
             self._timer.start()
@@ -746,13 +744,13 @@ class AutopilotPanel(QWidget):
                 return DASHES
             return str(int(round(ed.binding.value)))
         v = ed.value()
+        if which == BOX_VS:
+            return vs_target_text(v)
         if v is None:
             return DASHES
         v = int(round(float(v)))
         if which == BOX_HDG:
             return "%03d" % (v % 360)
-        if which == BOX_VS:
-            return "%+d" % v if v else "0"
         return str(v)
 
     def box_color(self, which):

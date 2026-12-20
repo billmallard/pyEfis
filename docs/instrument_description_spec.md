@@ -18,6 +18,7 @@ is checked without running the file.
 | Evaluator (Qt-free) and painter | `src/pyefis/instruments/described/evaluate.py`, `paint.py` |
 | Loader, widget and placeholder | `src/pyefis/instruments/described/loader.py`, `widget.py` |
 | Tests | `tests/editor/test_instrument_description.py`, `tests/instruments/described/` |
+| Static art from an SVG face (proposed, INS12; not built) | `docs/instrument_art_spec.md` |
 
 The first valid case is the study's worked example,
 `conformance/instrument_description/valid/oil_pressure_dial.yaml`, commented line by line.
@@ -72,6 +73,17 @@ an input target, B2).
 - `axis: {x1, y1, x2, y2}` -- a bar, `from` at the first point and `to` at the second.
 
 `clamp: true` pins a value past the range at the end stop.
+
+`points` (optional, INS17): 2 to 32 `[value, position]` pairs that make the mapping
+piecewise-linear, so it can follow a face printed with uneven spacing (section 7, The mapping).
+The position is a **fraction of the scale**: 0 at `start` or the axis's first point, 1 at
+`start + sweep` or the second point. Values and positions are both strictly ascending, and each
+position is within 0 to 1 (S1). Without `points` the mapping is the straight line over `range`,
+exactly as before.
+- **Why a fraction and not an angle.** An angle list on a round scale would restate `start`
+  and `sweep`, and could disagree with them. With a fraction, `start` and `sweep` keep one
+  meaning (the arc the scale is drawn on), and both scale kinds read the points the same way.
+  A builder measuring a face writes `(angle - start) / sweep`.
 
 **Elements.** Each element is an object with exactly one key, the primitive's name.
 
@@ -134,7 +146,7 @@ Every refusal names one rule id. A file is valid when it has no refusal.
 | B2 | **No command.** No action, event, write or knob vocabulary | the closure, named by `CLOSURE_VOCABULARY["B2"]`; `_check_b2` (knob options) | `b2_*` |
 | B3 | **No input but declared keys.** Every input reads a `fixkey` option; every `input` names a declared input | `_check_b3` | `b3_*` |
 | B4 | **No external resources.** No URL, include, image or font file | the closure, named by `CLOSURE_VOCABULARY["B4"]`; the font list (`x-rule: B4`) | `b4_*` |
-| B5 | **Bounded cost.** At most 64 KiB, 256 elements in all, 64 points per shape, 32 characters per text, 4 levels of grouping; no YAML aliases | every `max*` keyword; `_check_b5`; the parser's size and alias checks | `b5_*` |
+| B5 | **Bounded cost.** At most 64 KiB, 256 elements in all, 64 points per shape, 32 scale points, 32 characters per text, 4 levels of grouping; no YAML aliases. A file with `art` has the art limits of `docs/instrument_art_spec.md` section 7 | every `max*` keyword; `_check_b5`; the parser's size and alias checks | `b5_*` |
 | B6 | **Red and amber come only from the key** (section 3) | `_check_b6` | `b6_*` |
 | B7 | **Quality is not authorable.** No field addresses quality; `on_fail` holds static elements only, so it cannot draw a failed value | the closure, named by `CLOSURE_VOCABULARY["B7"]`; `x-rule: B7` on `on_fail` elements | `b7_*` |
 | B8 | **Text is text.** Literal strings, never markup | `x-rule: B8` patterns. Painters must also create text as text: `textContent` in the DOM, never parsed markup | `b8_*` |
@@ -235,7 +247,14 @@ disagree, that is a defect in one of them.
 - **Angles** are degrees clockwise from 12 o'clock: the point at angle `a`, radius `r` about
   `(cx, cy)` is `(cx + r sin a, cy - r cos a)`.
 - **The mapping**: `t = (v - from) / (to - from)`, clamped to `[0, 1]` when `clamp` is true. An
-  angle scale gives `start + t * sweep`; an axis gives `P1 + t (P2 - P1)`. `from` and `to`
+  angle scale gives `start + t * sweep`; an axis gives `P1 + t (P2 - P1)`. With `points`
+  `[(v0, f0) ... (vn, fn)]`, `t` is read from the points instead. When `clamp` is true, `v` is
+  first pinned to the range `[min(from, to), max(from, to)]`. Then
+  `t = fi + (v - vi) (fj - fi) / (vj - vi)` on the segment `(i, j)` that holds `v`: the first
+  segment for `v <= v1`, the last for `v > v(n-1)`. Past either end point, the end segment
+  carries on. Every scale-bound element (bands, ticks, labels, pointer, fill bar) reads `t`
+  through the same mapping. A band on a round scale is still one arc, from the mapped angle of
+  its start to the mapped angle of its end. `from` and `to`
   resolve from the scale input's aux; when either is missing, or they are equal, no `bands`,
   `ticks`, `tick_labels`, `pointer` or `fill_bar` is drawn (a `readout` still is).
 - **The axis normal** is the axis direction turned 90 degrees clockwise, `(-dy, dx) / |d|`: a
@@ -284,7 +303,9 @@ ops}`. Ops are back to front, each one key of seven: `circle`, `rect`, `line`, `
 `#rrggbb` or `#rrggbbaa`; fonts are resolved family names; there are no tokens, options or
 conditions. A boxed text is a `rect` and a `text`. `from` (optional) names the element that
 produced the op (`draw[3]`, `on_fail[0]`), for diffing. A painter is a switch over the seven
-kinds with no logic: QPainter in pyEfis, SVG nodes in the configurator.
+kinds with no logic: QPainter in pyEfis, SVG nodes in the configurator. Instrument art (INS13)
+adds an eighth, `curve`, a gradient paint and a text `weight`: `docs/instrument_art_spec.md`
+section 4.
 
 ## 9. The conformance corpus
 
@@ -322,14 +343,26 @@ Settled by INS9:
 - **An installer's colour override** is ignored outside `on_fail` when it is red or amber, and
   logged (section 7, Colours). B6 then holds on the glass, not only in the file.
 
+Settled by INS11:
+- **Distribution** (section 12): the configurator stores each file with the design, and
+  config-pull writes it into `instruments/` on the device.
+
+Settled by INS17:
+- **A printed non-linear scale** (FHA CFG-2) can be matched: `scale.points` (section 2) is an
+  additive version 1 field, so an older interpreter refuses a file that uses it under B1
+  (`unknown field 'points'`), never draws it linear. The corpus case
+  `valid/printed_scale_asi.yaml` carries the measured breakpoints of a printed airspeed face.
+  The configurator evaluator's twin is INS18.
+
 Open:
 - **The dim** (section 6) and **a gauge with no readout** (on fail it loses its pointer and its
   bands dim, with no `XXX` of its own) are looks the project owner rules on from the bench
   captures.
-- **Distribution** (section 12): pyEfis reads `instruments/*.yaml` from its config directory.
-  The configurator's config pull does not deliver one yet.
-- **Families beyond `scale_gauge`** (a tape, lamps, readouts) and static bezel art: version 2
-  at the earliest.
+- **Families beyond `scale_gauge`** (a tape, lamps, readouts): version 2 at the earliest.
+- **Static bezel art** is proposed as an additive version 1 change by the INS12 spike: an SVG
+  face converted on upload into an `art` block of ordinary elements, with no SVG stored or
+  shipped (`docs/instrument_art_spec.md`; build items INS13-INS18). Until those land, this
+  document is the contract and a file with `art` is refused under B1.
 
 ## 11. Requirements
 
@@ -346,6 +379,7 @@ Open:
 - **INSD-EVAL-002:** On fail or old, a described gauge draws no pointer and no fill bar, shows `XXX` in `state.warning` in each readout's place, dims its bands and draws its `on_fail` layer; on bad it keeps the last value with its readout and pointer in `state.caution`.
 - **INSD-EVAL-003:** Outside `on_fail`, red and amber reach the glass only from the key: an instance colour option or a theme value that is red or amber is replaced by the file's default or the token's built-in value.
 - **INSD-EVAL-004:** Evaluation is bounded: at most 128 ticks or labels per element and 4096 ops; past that the placeholder is drawn, never part of the instrument.
+- **INSD-EVAL-005:** With `scale.points`, the mapping is linear between neighbouring breakpoints and every scale-bound element follows it: on the measured airspeed face of `valid/printed_scale_asi.yaml`, the pointer lands within 0.5 degrees of each printed numeral. A file without `points` evaluates as before.
 - **INSD-LOAD-001:** A description that fails validation registers its `user.*` type as the `INVALID INSTRUMENT` placeholder and logs every refusal with its rule id; a screen naming a `user.*` type that no file provides gets the same placeholder.
 - **INSD-LOAD-002:** A described type is registered only under `user.`: a refused file never takes a shipped type's name, and two files declaring one type are both refused.
 - **INSD-RO-001:** The interpreter writes no FIX key.
@@ -358,11 +392,18 @@ Open:
   `instrument_table.load_descriptions` before any screen is built. A folder with no `*.yaml`
   imports nothing, so a panel without descriptions is unchanged, and the interpreter is not in
   the primary-flight core (`docs/safety/core_modules.yaml`).
-- **How a file gets there.** Traced 2026-11-29 on makerplane-data `dev` (`51d5cbd`):
-  `pyefis_data/config_pull.py` installs screens (`screens/managed*.yaml`), the `preferences:`,
-  `main:` and `fixgw:` blocks, and nothing else. No path delivers a description file today. A
-  builder copies one into `instruments/` by hand; delivery with the panel is the configurator's
-  side (INS10, or a config-pull change), on the same served config so nothing new is published.
+- **How a file gets there** (INS11). Traced 2026-12-15 on makerplane-data `dev` (`7250a03`).
+  The configurator saves each described type's file with the design: `save()` in
+  `configurator/public/editor.html` refuses a design whose `user.*` type has no file and sends
+  the files with the YAML, and `configurator/src/instrument_descriptions.ts` stores them beside
+  the panel and serves them as a top-level `instrument_descriptions:` block,
+  `{<type>: {sha256, base64}}`, on the same served config. `pyefis_data/config_pull.py`
+  (`_served_descriptions` and `_apply_descriptions`, lines 618-666) checks each entry's hash
+  and writes it to `instruments/managed_<type>.yaml`, and removes a `managed_*.yaml` the panel
+  no longer serves. A malformed block changes nothing. The files are part of the panel
+  snapshot, so a failed install rolls them back with the screens. A file without the
+  `managed_` prefix is the builder's: config-pull never touches it, so copying one in by hand
+  still works. pyEfis validates every file again on load (Registration, below).
 - **Registration.** Each file is validated with B9 checked against the shipped types. A valid
   file becomes an `InstrumentSpec` (its options are the properties, its fixkey defaults the
   default keys) whose builder is `DescribedInstrument`. A refused file, or one of two files

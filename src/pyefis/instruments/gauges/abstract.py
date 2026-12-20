@@ -27,6 +27,7 @@ import pyefis.hmi as hmi
 from pyefis import common
 from pyefis.instruments import edit_focus
 from pyefis.instruments.gauges import radio_tuning
+from pyefis.instruments.helpers import late_keys
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +57,10 @@ class AbstractGauge(QWidget):
         self.lowAlarm = None
         self.highRange = 100.0
         self.lowRange = 0.0
+        # The key's redDepth aux (FUELQt): a red band this deep drawn below
+        # lowRange, the calibrated zero (14 CFR 25.1553, FUELT2). The
+        # configurator applies the rule; the gauge only draws it. 0 = none.
+        self.redDepth = 0.0
         self._dbkey = None
         self.highlight_key = None
         self._highlightValue = 0.0
@@ -73,6 +78,11 @@ class AbstractGauge(QWidget):
         # (a removed tank): no FIX key, the failed-sensor look and its last
         # label (FUEL1 brief section 5, decision D3). See setUnbound().
         self.unbound = False
+        # True while the gateway does not define this gauge's key: the same
+        # look as unbound, but the gauge binds when the key is defined
+        # (KEYLATE1). See setDbkey().
+        self.key_missing = False
+        self._late = None
         self.annunciate = False
         self.highlight = False
         self.peakMode = False
@@ -168,9 +178,15 @@ class AbstractGauge(QWidget):
         self.unitsOverride = None
         self.conversionFunction = lambda x: x
 
+    @property
+    def scaleLow(self):
+        """The bottom of the drawn scale: lowRange, or below it by the red
+        band's depth."""
+        return self.lowRange - self.redDepth
+
     def interpolate(self, value, range_):
         h = float(range_)
-        l = float(self.lowRange)
+        l = float(self.scaleLow)
         m = float(self.highRange)
         if m != l:
             return ((value - l) / (m - l)) * h
@@ -269,15 +285,24 @@ class AbstractGauge(QWidget):
     def setDbkey(self, key):
         if self.unbound:
             return
+        late_keys.cancel(self._late)
+        self._late = None
         try:
             item = fix.db.get_item(key)
         except KeyError:
             # A key the gateway does not define: the unbound look, which is
             # this gauge's fail look, instead of losing the screen (IFLAG5).
+            # Unlike a configured unbound, it binds if the gateway defines
+            # the key later (KEYLATE1).
             log.warning("FIX key %s not in the database; shown as failed", key)
             self._dbkey = key
-            self.setUnbound()
+            self.key_missing = True
+            self.fail = True
+            self._value = 0.0
+            self.setColors()
+            self._late = late_keys.watch(key, self._bindLate)
             return
+        self.key_missing = False
         item.auxChanged.connect(self.setAuxData)
         item.reportReceived.connect(self.setupGauge)
         item.annunciateChanged.connect(self.annunciateFlag)
@@ -291,6 +316,13 @@ class AbstractGauge(QWidget):
         self.encoder_item = fix.db.get_item(self.encoder_set_key)
 
         self.setupGauge()
+
+    def _bindLate(self, item):
+        # The pending-key timer, on the GUI thread: the key is defined now.
+        self._late = None
+        if self.unbound or not self.key_missing:
+            return
+        self.setDbkey(self._dbkey)
 
     dbkey = property(getDbkey, setDbkey)
 
@@ -317,7 +349,7 @@ class AbstractGauge(QWidget):
     # This should get called when the gauge is created and then again
     # anytime a new report of the db item is recieved from the server
     def setupGauge(self):
-        if self.unbound:
+        if self.unbound or self.key_missing:
             return
         item = fix.db.get_item(self.dbkey)
         # min and max should always be set for FIX Gateway data.
@@ -403,6 +435,14 @@ class AbstractGauge(QWidget):
             self.highWarn = self.conversionFunction(auxdata["highWarn"])
         if "highAlarm" in auxdata and auxdata["highAlarm"] != None:
             self.highAlarm = self.conversionFunction(auxdata["highAlarm"])
+        # Absent (an older gateway), unset or 0: no band. Converted like the
+        # other aux, which is right for volume only (no offset), so the aux
+        # stays on FUELQt.
+        depth = auxdata.get("redDepth")
+        if depth is not None and depth > 0:
+            self.redDepth = self.conversionFunction(depth)
+        else:
+            self.redDepth = 0.0
         self.update()
 
     def setColors(self):
@@ -470,7 +510,7 @@ class AbstractGauge(QWidget):
         self.update()
 
     def setUnits(self, args):
-        if self.unbound:
+        if self.unbound or self.key_missing:
             return
         x = args.split(':')
         command = x[1].lower()
@@ -500,8 +540,8 @@ class AbstractGauge(QWidget):
 
     # This instrument is selectable
     def enc_selectable(self):
-        # An unbound gauge has no key to edit.
-        return not self.unbound
+        # An unbound gauge, or one whose key is missing, has no key to edit.
+        return not (self.unbound or self.key_missing)
 
 
     # Highlight this instrument to show it is the current selection

@@ -7,6 +7,11 @@ gateway records a panel's bad as fail, and a panel's fail as secfail with its
 own fail cleared.  The first tests read the sentence DB_Item.output_value()
 queues; the last ones send it to fix-gateway's real netfix server and
 database at tests/arch/fix_gateway.pin and read the gateway's flags back.
+
+FAILSTICK1 (AER-8142): a pyEfis write never sends bad or fail, whatever its
+own copy holds.  pyEfis originates every value it writes, and echoing a
+failed copy (after the link watchdog or a reconnect marked everything
+failed) left its own keys failed on the gateway for good.
 """
 
 import importlib.util
@@ -32,11 +37,11 @@ _spec.loader.exec_module(cfw)
 # (annunciate, bad, fail) on the panel's copy -> the flags field it sends.
 CASES = [
     ((False, False, False), "0000"),
-    ((False, True, False), "0100"),
-    ((False, False, True), "0010"),
-    ((False, True, True), "0110"),
+    ((False, True, False), "0000"),
+    ((False, False, True), "0000"),
+    ((False, True, True), "0000"),
     ((True, False, False), "1000"),
-    ((True, True, True), "1110"),
+    ((True, True, True), "1000"),
 ]
 
 
@@ -87,7 +92,7 @@ def test_a_pilot_write_through_the_value_setter_sends_abfs(sent, spec_order):
     it = item((False, True, False))
     it.output = True
     it.value = 30.01
-    assert sent.lines == ["BARO;30.01;0100\n"]
+    assert sent.lines == ["BARO;30.01;0000\n"]
 
 
 def test_a_just_received_value_is_still_not_echoed(sent, spec_order):
@@ -207,14 +212,18 @@ def test_the_gateway_records_the_panels_flags(gateway, sent, spec_order, flags):
     it = item(flags, value=30.12)
     it.output_value()
     send_and_wait(sock, database, sent.lines[-1], 30.12)
-    assert gateway_flags(database, "BARO") == flags + (False,)
+    assert gateway_flags(database, "BARO") == (flags[0], False, False, False)
 
 
-def test_a_failed_panel_write_keeps_the_gateways_fail(gateway, sent, spec_order):
-    # The reproduction: the gateway had failed the key, and the panel's copy
-    # says so too.  Upstream's sentence set secfail and cleared fail.
+def test_a_write_from_a_failed_database_reads_clean_on_the_gateway(
+        gateway, sent, spec_order):
+    # The FAILSTICK1 reproduction: the link watchdog has marked the whole
+    # database failed, and the gateway holds the key failed from an earlier
+    # write.  A pilot write is a command, not a source: it lands clean.
     database, sock = gateway
     database.get_raw_item("BARO").fail = True
-    item((False, False, True), value=30.05).output_value()
+    it = item((False, False, True), value=30.05)  # as db.mark_all_fail() leaves it
+    it.output_value()
+    assert sent.lines == ["BARO;30.05;0000\n"]
     send_and_wait(sock, database, sent.lines[-1], 30.05)
-    assert gateway_flags(database, "BARO") == (False, False, True, False)
+    assert gateway_flags(database, "BARO") == (False, False, False, False)

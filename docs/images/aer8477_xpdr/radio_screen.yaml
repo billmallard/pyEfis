@@ -1,0 +1,17 @@
+# BENCH ONLY (AER-8477, XPDR3 sim session): one xpdr instrument on the
+# RADIO screen. session.sh stop puts the original radio.yaml back.
+RADIO:
+  include:
+  - HMI_ENCODER_BUTTONS
+  module: pyefis.screens.screenbuilder
+  title: Radio Screen
+  layout:
+    rows: 110
+    columns: 200
+  instruments:
+    - type: xpdr
+      row: 10
+      column: 10
+      span:
+        rows: 60
+        columns: 100

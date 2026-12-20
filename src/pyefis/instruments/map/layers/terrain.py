@@ -23,7 +23,7 @@ from pyefis.instruments.map import raster
 from pyefis.instruments.map.layers import (STANDARD_PALETTE,
                                            JobWorkerLayer, RenderHistory, map_style, palette,
                                            paint_window_images, range_bucket,
-                                           register_layer)
+                                           register_layer, window_grid)
 
 # Hypsometric colour lookup (elev in FEET). The stops moved to
 # terrain_shading.HYPSO_STOPS (SVSSHADE2), the base the SVS paints too.
@@ -303,16 +303,8 @@ class TerrainLayer(JobWorkerLayer):
         lons)`` -- shared by the relief and the flat (nav_only) render so
         the two register identically."""
         key, lat0, lon0, range_nm, w, cover_h, range_px = job
-        # Cover the rotated viewport: half-diagonal in metres, oversize.
-        px_per_m = max(1.0, range_px) / max(1.0, range_nm * 1852.0)
-        half_diag_m = 0.5 * math.hypot(w, cover_h) / px_per_m * 1.25
-        n = int(min(1024, max(64, 2 * half_diag_m * px_per_m * self._RES)))
-        mpp = 2 * half_diag_m / n              # metres per image pixel
-        lat_cos = math.cos(math.radians(lat0))
-        idx = np.arange(n, dtype=np.float64) - (n - 1) / 2.0
-        lats = lat0 + (-idx * mpp) / M_PER_DEG_LAT      # row 0 = north
-        lons = lon0 + (idx * mpp) / (M_PER_DEG_LAT * lat_cos)
-        return n, mpp, lat_cos, lats, lons
+        return window_grid(lat0, lon0, range_nm, w, cover_h, range_px,
+                           self._RES)
 
     def _sample_window(self, lat0, lon0, mpp, lats, lons):
         # Pick the mip whose pitch best matches mpp (native ~30-93 m). The

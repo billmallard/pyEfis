@@ -94,8 +94,8 @@ def test_mode_follows_key(fix, qtbot):
 
 def test_button_wrap_cycles_modes(fix, qtbot):
     """A button's 'change value wrap' on the key steps off -> expanded -> ctr
-    -> off (key max = the mode count, the MAPORIENT convention)."""
-    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, len(nd.ND_MODES),
+    -> off (key max = the highest mode, fix-gateway BRF38)."""
+    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, len(nd.ND_MODES) - 1,
                        "", 0, "")
     fix.db.set_value("MAPNDMODE", 0)
     item = fix.db.get_item("MAPNDMODE")
@@ -105,14 +105,14 @@ def test_button_wrap_cycles_modes(fix, qtbot):
     seen = []
     for _ in range(4):
         seen.append(m.nd_mode)
-        functions.changeValueWrap("MAPNDMODE,1")
+        functions.changeValueWrap("MAPNDMODE, 1, 3")
     assert seen == ["off", "expanded", "ctr", "off"]
 
 
 def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     """G11d (AER-5388): the shipped map-controls screen binds MAPNDMODE and
-    its ND button steps it. The key is defined as fix-gateway's custom.yaml
-    ships it (int, 0..3)."""
+    its ND button steps it. The key is defined as fix-gateway's map.yaml
+    ships it (int, 0..2, BRF38)."""
     from pathlib import Path
 
     import yaml
@@ -132,11 +132,16 @@ def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     wraps = [a["change value wrap"] for b in buttons for c in b["conditions"]
              for a in c["actions"] if "change value wrap" in a]
     assert opts["nd_mode_key"] == "MAPNDMODE"
-    assert wraps.count("MAPNDMODE,1") == 1
+    # The ND button is the stock file since TESSND1, with an explicit span 3,
+    # and skips the arc in north up since NDNUP1.
+    nd_wrap = "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1"
+    assert wraps.count(nd_wrap) == 1
     assert len({b["dbkey"] for b in buttons}) == len(buttons)
 
-    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, 3, "index", 0, "")
+    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, 2, "index", 0, "")
     fix.db.set_value("MAPNDMODE", 0)
+    fix.db.define_item("MAPORIENT", "MAPORIENT", "int", 0, 1, "index", 0, "")
+    fix.db.set_value("MAPORIENT", 0)
     item = fix.db.get_item("MAPNDMODE")
     item.bad = item.fail = False
     m = _map(qtbot, nd_mode_key=opts["nd_mode_key"])
@@ -144,7 +149,7 @@ def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     seen = []
     for _ in range(4):
         seen.append(m.nd_mode)
-        functions.changeValueWrap("MAPNDMODE,1")
+        functions.changeValueWrap(nd_wrap)
     assert seen == ["off", "expanded", "ctr", "off"]
 
 
@@ -672,6 +677,81 @@ def test_bottom_left_lists_enabled_options(qtbot):
                for _, c in line)
 
 
+#: (layer id, option) in list order; the first n are on in a run.
+_OPTIONS = (("airports", "ARPT"), ("fixes", "WPT"), ("navaids", "STA"),
+            ("nexrad", "WXR"))
+
+
+def _paint_bottom_left(qtbot, monkeypatch, w, h, n, **opts):
+    """Paint the ND with the first *n* options on and return ``(map,
+    backing rect, y of the first line)`` for the option list, as painted."""
+    events = []
+    real_backing, real_lines = nd._backing, nd._draw_lines
+    monkeypatch.setattr(nd, "_backing", lambda p, rects, fs: (
+        events.append(("backing", list(rects))), real_backing(p, rects, fs)))
+    monkeypatch.setattr(nd, "_draw_lines", lambda p, lines, x, y, lh, **kw: (
+        events.append(("lines", _texts(lines), y)),
+        real_lines(p, lines, x, y, lh, **kw))[1])
+    m = moving_map.MovingMap(None)
+    qtbot.addWidget(m)
+    m.resize(w, h)
+    m.nd_mode = "expanded"
+    for k, v in opts.items():
+        setattr(m, k, v)
+    for i, (lid, _label) in enumerate(_OPTIONS):
+        setattr(m, "layer_" + lid, i < n)
+    for lid in ("terrain", "roads", "rivers", "range_rings"):
+        setattr(m, "layer_" + lid, False)
+    m._build_layers()
+    m._lat, m._lon = 34.38, -120.0
+    img = QImage(w, h, QImage.Format.Format_ARGB32)
+    m.render(img)
+    want = [[label] for _lid, label in _OPTIONS[:n]]
+    i, = [i for i, e in enumerate(events)
+          if e[0] == "lines" and e[1] == want]
+    assert events[i - 1][0] == "backing"
+    rect, = events[i - 1][1]
+    return m, rect, events[i][2]
+
+
+@pytest.mark.parametrize("w,h", [(800, 272), (W, H), (600, 1024)])
+@pytest.mark.parametrize("n", [1, 2, 3, 4])
+def test_option_list_stacks_on_the_layers_key(fix, qtbot, monkeypatch, w, h, n):
+    """NDLYR1 (billmallard/pyEfis#865): with the LAYERS key drawn, the
+    option list and its backing sit above the key with the map's gap, on a
+    short and a tall map, however many options are on."""
+    m, rect, y = _paint_bottom_left(qtbot, monkeypatch, w, h, n,
+                                    layer_panel=True)
+    key = m.layer_key_rect()
+    assert key is not None
+    assert not rect.intersects(key)
+    gap = m._ui_metrics()[2]
+    assert rect.bottom() == pytest.approx(key.top() - gap)
+    assert rect.top() < y                       # the lines are on the panel
+    assert rect.top() > 0
+
+
+@pytest.mark.parametrize("w,h", [(800, 272), (W, H), (600, 1024)])
+@pytest.mark.parametrize("n", [1, 4])
+@pytest.mark.parametrize("why", ["off", "banner"])
+def test_option_list_unmoved_without_the_key(fix, qtbot, monkeypatch, w,
+                                             h, n, why):
+    """No key drawn (``layer_panel`` off, or hidden under a pointer banner):
+    the list sits where it did before NDLYR1, at ``h - 6`` up."""
+    opts = {"layer_panel": why == "banner"}
+    if why == "banner":
+        opts["_pointer"] = {"lat": 34.38, "lon": -120.0, "objects": [],
+                            "target": None, "choosing": False,
+                            "elev_ft": None}
+    m, rect, y = _paint_bottom_left(qtbot, monkeypatch, w, h, n, **opts)
+    assert m.layer_key_rect() is None
+    g = nd.expanded_geometry(w, h, m.font_family)
+    lh, pad = g["fs"] * 1.3, nd.panel_pad(g["fs"])
+    assert y == h - 6.0 - lh * n
+    assert (rect.left(), rect.top(), rect.height()) == (
+        6.0 - pad, h - 6.0 - lh * n - pad, lh * n + 2 * pad)
+
+
 # --- frame clock and paint -------------------------------------------------
 
 def test_frame_clock_repaints_on_nd_data_only_while_on(fix, qtbot):
@@ -888,3 +968,164 @@ def test_pan_follows_the_finger_under_true_track_up(fix, qtbot):
     after = m._transform().to_screen(m._lat, m._lon)
     assert after.x() - before.x() == pytest.approx(60.0, abs=0.05)
     assert after.y() - before.y() == pytest.approx(-40.0, abs=0.05)
+
+
+# --- MAPORIENT2: north up over the ND, through orientation_key ----------------
+
+_DTYPES.update({"MAPORIENT": "int"})
+
+
+def _oriented_map(fix, qtbot, nd_mode="expanded", **opts):
+    """A map with MAPORIENT bound, as the FPL and configurator maps ship it,
+    and MAPNDMODE bound to the configured mode, on the P3b variation case
+    (TRACK 034 true, MAGVAR -12, TRACKM 022)."""
+    _define(fix, "MAPORIENT", 0)
+    _define(fix, "MAPNDMODE", 0)
+    m = _var_map(fix, qtbot, nd_mode=nd_mode, orientation_key="MAPORIENT",
+                 nd_mode_key="MAPNDMODE", **opts)
+    m.init_live_bindings(m._live_binding_specs())
+    return m
+
+
+def test_north_up_over_expanded_draws_the_ctr_rose_north_up(fix, qtbot):
+    """MAPORIENT 1 over a configured EXPANDED ND: the CTR rose, ownship at
+    the centre, the map north up; MAPORIENT 0 brings back the EXPANDED arc
+    track up. The configured mode, and the key that carries it, never move."""
+    m = _oriented_map(fix, qtbot)
+    ctr, exp = nd.ctr_geometry(W, H), nd.expanded_geometry(W, H)
+    assert fix.db.get_item("MAPNDMODE").value == 1      # seeded: expanded
+
+    fix.db.set_value("MAPORIENT", 1)
+    x = m._transform()
+    assert m.view_nd_mode() == "ctr"
+    assert m.view_orientation() == "north_up"
+    assert x.rot == 0.0
+    assert x.cy == pytest.approx(H * 0.5)
+    assert x.nm_to_px(m.range_nm) == pytest.approx(ctr["r"])
+    assert m.ownship_screen_deg(x) == pytest.approx(34.0)
+    assert m.nd_mode == "expanded"
+    assert fix.db.get_item("MAPNDMODE").value == 1
+
+    fix.db.set_value("MAPORIENT", 0)
+    x = m._transform()
+    assert m.view_nd_mode() == "expanded"
+    assert m.view_orientation() == "track_up"
+    assert math.degrees(x.rot) == pytest.approx(34.0)
+    assert x.cy == pytest.approx(H * 0.82)
+    assert x.nm_to_px(m.range_nm) == pytest.approx(exp["r"])
+    assert m.nd_mode == "expanded"
+    assert fix.db.get_item("MAPNDMODE").value == 1
+
+
+def test_north_up_over_ctr_turns_the_rose_north_up(fix, qtbot):
+    """A configured CTR ND under N UP: the same rose, turned north up, since
+    the rose is drawn over the map and an overlay takes the map's
+    orientation (AC 23.1311-1C 17.12b, AC 25-11B 5.7.4.3)."""
+    m = _oriented_map(fix, qtbot, nd_mode="ctr")
+    fix.db.set_value("MAPORIENT", 1)
+    x = m._transform()
+    assert m.view_nd_mode() == "ctr" and x.rot == 0.0
+    assert x.cy == pytest.approx(H * 0.5)
+    fix.db.set_value("MAPORIENT", 0)
+    assert math.degrees(m._transform().rot) == pytest.approx(34.0)
+    assert m.nd_mode == "ctr"
+
+
+def test_north_up_with_the_nd_off_is_the_plain_map(fix, qtbot):
+    m = _oriented_map(fix, qtbot, nd_mode="off", ownship_position=30)
+    fix.db.set_value("MAPORIENT", 1)
+    x = m._transform()
+    assert not m.nd_active()
+    assert x.rot == 0.0
+    assert x.cy == pytest.approx(H * 0.7)
+
+
+@pytest.mark.parametrize("nd_mode", ["expanded", "ctr"])
+def test_unbound_map_keeps_the_nd_track_up(fix, qtbot, nd_mode):
+    """No orientation_key: north_up in the config (or a touch toggle) leaves
+    the ND track up and EXPANDED as configured, as before MAPORIENT2."""
+    m = _var_map(fix, qtbot, nd_mode=nd_mode, orientation="north_up")
+    x = m._transform()
+    assert m.view_orientation() == "track_up"
+    assert math.degrees(x.rot) == pytest.approx(34.0)
+    assert x.cy == pytest.approx(H * nd.own_y_frac(nd_mode))
+
+
+def test_frame_clock_repaints_on_north_up_over_expanded(fix, qtbot):
+    m = _oriented_map(fix, qtbot)
+    m.isVisible = lambda: True
+    m.update = lambda: None
+    m._frame_tick()
+    pose = m._frame_last_pose
+    fix.db.set_value("MAPORIENT", 1)
+    m._frame_tick()
+    assert m._frame_last_pose != pose
+
+
+def test_north_up_rose_reads_magnetic_with_or_without_track(fix, qtbot,
+                                                            monkeypatch):
+    """North up the top of the rose is true north, read magnetic by MAGVAR
+    (-12, east): 348. A gateway without TRACK turns the map by nothing
+    either, so MAGVAR still applies."""
+    m = _oriented_map(fix, qtbot)
+    fix.db.set_value("MAPORIENT", 1)
+    assert nd.rose_up(m, m._transform()) == pytest.approx(-12.0)
+    m._track_true = None                    # as on a gateway without TRACK
+    assert nd.rose_up(m, m._transform()) == pytest.approx(-12.0)
+    fix.db.set_value("MAPORIENT", 0)
+    assert nd.rose_up(m, m._transform()) == pytest.approx(22.0)
+
+
+def test_north_up_keeps_no_trk_box_label_keep_out(fix, qtbot):
+    """The ring-label keep-out is EXPANDED's; the CTR rose drawn north up
+    keeps CTR's look, which has none."""
+    m = _oriented_map(fix, qtbot)
+    assert nd.keep_out(m, m._transform()) != ()
+    fix.db.set_value("MAPORIENT", 1)
+    assert nd.keep_out(m, m._transform()) == ()
+
+
+def _quiet_layers():
+    return dict(layer_terrain=False, layer_roads=False, layer_rivers=False,
+                layer_range_rings=False, layer_airports=False,
+                layer_navaids=False)
+
+
+def test_north_up_rose_numerals_and_lubber(fix, qtbot, monkeypatch):
+    """Painted north up: magnetic north ("0") sits 12 deg right of the top,
+    where MAGVAR -12 puts it, and the lubber leaves the top of the rose for
+    the track, 034 true (022 magnetic, the TRK box)."""
+    m = _oriented_map(fix, qtbot, **_quiet_layers())
+    m._build_layers()
+    fix.db.set_value("MAPORIENT", 1)
+    x = m._transform()
+    osp = x.to_screen(m._lat, m._lon)
+    zeros = [(cx, cy) for label, cx, cy in _drawn_numerals(m, monkeypatch)
+             if label == "0"]
+    assert len(zeros) == 1
+    cx, cy = zeros[0]
+    assert math.degrees(math.atan2(cx - osp.x(), osp.y() - cy)) \
+        == pytest.approx(12.0, abs=0.5)
+
+    g = nd.ctr_geometry(W, H)
+    img = QImage(W, H, QImage.Format.Format_ARGB32)
+    img.fill(0)
+    m.render(img)
+
+    def lit(deg):
+        # Mid-way through the lubber, just outside the rose at *deg*.
+        rr = g["r"] + g["fs"] * 0.45 * 0.5
+        a = math.radians(deg)
+        c = img.pixelColor(int(round(osp.x() + rr * math.sin(a))),
+                           int(round(osp.y() - rr * math.cos(a))))
+        return min(c.red(), c.green(), c.blue()) > 200
+
+    assert lit(34.0)
+    assert not lit(0.0)
+    fix.db.set_value("MAPORIENT", 0)
+    x = m._transform()
+    osp = x.to_screen(m._lat, m._lon)
+    g = nd.expanded_geometry(W, H, x.font_family)
+    img.fill(0)
+    m.render(img)
+    assert lit(0.0)

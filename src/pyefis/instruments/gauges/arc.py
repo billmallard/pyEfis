@@ -119,6 +119,13 @@ class ArcGauge(AbstractGauge):
             if highAlarmAngle > sweep: highAlarmAngle = sweep
         else:
             highAlarmAngle = sweep
+        bandAngle = None
+        if self.redDepth > 0:
+            # The red band below the calibrated zero: the low red arc
+            # reaches at least to zero, and no yellow or green arc enters it.
+            bandAngle = self.interpolate(self.lowRange, sweep)
+            lowAlarmAngle = max(lowAlarmAngle, bandAngle)
+            lowWarnAngle = max(lowWarnAngle, bandAngle)
         centerX = self.arcCenter.x()
         centerY = self.arcCenter.y()
         p = QPainter(self)
@@ -148,6 +155,21 @@ class ArcGauge(AbstractGauge):
         p.setPen(pen)
         drawCircle(p, self.arcCenter.x(), self.arcCenter.y(), r,
         start + (sweep - highWarnAngle), highWarnAngle-lowWarnAngle)
+
+        if bandAngle is not None:
+            # The zero mark: a radial line through the band and past both
+            # edges, so it shows beside the needle when the tank reads empty
+            # (Bill, AER-8278).
+            a = math.radians(start + sweep - bandAngle)
+            half = pen.widthF() / 2 + self.r_height * 0.06
+            ux, uy = math.cos(a), -math.sin(a)
+            tick = QPen(self.penColor)
+            tick.setWidthF(2)
+            tick.setCapStyle(Qt.PenCapStyle.FlatCap)
+            p.setPen(tick)
+            p.drawLine(QPointF(centerX + ux * (r - half), centerY + uy * (r - half)),
+                       QPointF(centerX + ux * (r + half), centerY + uy * (r + half)))
+            p.setPen(pen)
 
         # Draw segments
         if self.segments > 0:

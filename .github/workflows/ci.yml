@@ -63,11 +63,29 @@ jobs:
     # INS10: the configurator's instrument-description interpreter (validator,
     # evaluator) and its copies of the two instrument schemas, run against this
     # checkout's conformance corpus below. package-lock.json is for js-yaml.
+    # A lockstep twin (AER-8408): both repos require this check against each other's
+    # dev, so a format change and its twin could never land in either order. A pull
+    # request whose head branch also exists in makerplane-data reads that branch
+    # instead: open the twin under the same branch name, this PR goes green against it
+    # and merges, then the twin goes green against pyEfis dev. Pushes and PRs with no
+    # same-named twin read dev as before; the branch name is passed through env.
+    - name: Pick the configurator twins' ref
+      id: twin
+      env:
+        HEAD_REF: ${{ github.event_name == 'pull_request' && github.head_ref || '' }}
+      run: |
+        ref=dev
+        if [ -n "$HEAD_REF" ] && git ls-remote --exit-code --heads \
+            https://github.com/billmallard/makerplane-data.git "refs/heads/$HEAD_REF" >/dev/null; then
+          ref="$HEAD_REF"
+        fi
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"
+        echo "configurator twins read from makerplane-data $ref"
     - name: Check out the configurator's twins
       uses: actions/checkout@v6
       with:
         repository: billmallard/makerplane-data
-        ref: dev
+        ref: ${{ steps.twin.outputs.ref }}
         path: _mpd
         sparse-checkout: |
           configurator/package.json
@@ -133,7 +151,8 @@ jobs:
       # INS10. conformance/instrument_description/: the schema copies match, every
       # description is accepted or refused under its listed rule, and every evaluation
       # case gives its expected display list. makerplane-data's CI runs the same check
-      # against pyEfis dev, so whichever side lags goes red. The schema just built
+      # against pyEfis dev, so whichever side lags goes red; a same-named twin branch
+      # (above) is how a format change and its twin land in turn. The schema just built
       # supplies the shipped types.
       run: |
         npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix _mpd/configurator
@@ -429,8 +448,14 @@ jobs:
           (cd site && python -m zipfile -c ../evidence-site.zip *) && assets="$assets evidence-site.zip"
         fi
         python tools/flown_baseline.py safety --repos "$GITHUB_REPOSITORY" "$OTHER_REPO" > safety.md
+        # AER-8251: CERT7's "flown baseline" means the configuration meant to be
+        # flown, not one that has flown, and a public reader takes the release page
+        # literally. The title says "Baseline" and the body opens with the flight
+        # status. Change both when a baseline is first installed in an aircraft.
         {
-          echo "Promotion of \`qa\` to \`master\` at $GITHUB_SHA ([CI run]($RUN_URL)), the flown baseline \`$TAG\`."
+          echo "Not yet flown in an aircraft; tested on the bench and in X-Plane."
+          echo
+          echo "Promotion of \`qa\` to \`master\` at $GITHUB_SHA ([CI run]($RUN_URL)), the baseline \`$TAG\`."
           echo
           cat pair.txt
           echo
@@ -468,7 +493,7 @@ jobs:
         flags=""
         [ "$BUILD_RESULT" = "success" ] || flags="--prerelease"
         gh release create "$TAG" --verify-tag $flags \
-          --title "Flown baseline $TAG ($short)" --notes-file notes.md $assets
+          --title "Baseline $TAG ($short)" --notes-file notes.md $assets
 
   trailers:
     # FLOW9 (Bill, 2026-11-21, AER-6206): every agent commit in a PR carries
