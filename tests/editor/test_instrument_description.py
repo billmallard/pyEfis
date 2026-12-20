@@ -646,6 +646,33 @@ def test_the_stress_cases_pass_every_count_limit(monkeypatch):
                                        shipped_types=()) == [], name
 
 
+@pytest.mark.parametrize("case", CASES, ids=_ids(CASES))
+def test_each_description_costs_what_the_manifest_says(case):
+    """INSA-B5-002: the drawing cost is the twin's contract, number for
+    number. Every description that parses carries its cost in the manifest,
+    and the configurator's runner holds its twin to the same figures."""
+    doc, _ = idesc.parse((CORPUS / case["file"]).read_bytes())
+    cost = idesc.drawing_cost(doc) if isinstance(doc, dict) else None
+    if cost is None:
+        assert "cost" not in case
+        return
+    assert set(case["cost"]) == {"frame", "art"}
+    for key, value in cost.items():
+        assert case["cost"][key] == pytest.approx(value, rel=0, abs=1e-9), key
+
+
+def test_the_shared_run_time_bounds_are_the_ones_drawn():
+    """The cost counts what the evaluator and painter draw: they read the
+    mark bound, the box geometry and the smallest dash from the validator."""
+    from pyefis.instruments.described import evaluate as ev
+    assert ev.MAX_MARKS is idesc.MAX_MARKS
+    for name in ("CHAR_ADVANCE", "BOX_PAD", "BOX_HEIGHT"):
+        assert getattr(ev, name) is getattr(idesc, name), name
+    paint_src = (ROOT / "src/pyefis/instruments/described/paint.py"
+                 ).read_text(encoding="utf-8")
+    assert "max(d / width, MIN_DASH)" in paint_src
+
+
 def test_the_cost_file_sits_just_under_both_caps():
     doc, _ = idesc.parse(
         (CORPUS / "valid" / "drawing_cost_limits.yaml").read_bytes())

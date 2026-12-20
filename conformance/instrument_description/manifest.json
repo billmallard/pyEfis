@@ -4,42 +4,74 @@
     {
       "file": "valid/oil_pressure_dial.yaml",
       "expect": "valid",
-      "why": "the worked example of the study"
+      "why": "the worked example of the study",
+      "cost": {
+        "frame": 99.4068281098667,
+        "art": 0.0
+      }
     },
     {
       "file": "valid/minimal.yaml",
       "expect": "valid",
-      "why": "the required fields and one pointer"
+      "why": "the required fields and one pointer",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "valid/horizontal_bar.yaml",
       "expect": "valid",
-      "why": "an axis scale: fill_bar, offset placement, literal range"
+      "why": "an axis scale: fill_bar, offset placement, literal range",
+      "cost": {
+        "frame": 8.291992318538325,
+        "art": 0.0
+      }
     },
     {
       "file": "valid/limits.yaml",
       "expect": "valid",
-      "why": "every bound at its limit, yellow just outside B6's window, red and amber in on_fail, band on a pointer"
+      "why": "every bound at its limit, yellow just outside B6's window, red and amber in on_fail, band on a pointer",
+      "cost": {
+        "frame": 20.242885252277226,
+        "art": 0.0
+      }
     },
     {
       "file": "valid/max_elements.yaml",
       "expect": "valid",
-      "why": "exactly 256 elements"
+      "why": "exactly 256 elements",
+      "cost": {
+        "frame": 36.322250535448916,
+        "art": 0.0
+      }
     },
     {
       "file": "valid/primitives.yaml",
       "expect": "valid",
-      "why": "every static primitive, groups with rotate, a reversed range, a second input (evaluation cases)"
+      "why": "every static primitive, groups with rotate, a reversed range, a second input (evaluation cases)",
+      "cost": {
+        "frame": 26.24331660807117,
+        "art": 0.0
+      }
     },
     {
       "file": "valid/printed_scale_asi.yaml",
       "expect": "valid",
-      "why": "scale.points: a round scale following the measured breakpoints of a printed non-linear airspeed face (INS17)"
+      "why": "scale.points: a round scale following the measured breakpoints of a printed non-linear airspeed face (INS17)",
+      "cost": {
+        "frame": 23.239561638115052,
+        "art": 0.0
+      }
     },
     {
       "file": "valid/printed_scale_bar.yaml",
       "expect": "valid",
-      "why": "scale.points on an axis scale: bands, ticks, labels, fill bar and pointer follow the breakpoints"
+      "why": "scale.points on an axis scale: bands, ticks, labels, fill bar and pointer follow the breakpoints",
+      "cost": {
+        "frame": 4.83382565187166,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/s1_missing_scale.yaml",
@@ -49,12 +81,20 @@
     {
       "file": "invalid/s1_offset_on_round_scale.yaml",
       "expect": "S1",
-      "why": "ticks on an angle scale are placed by r, not offset"
+      "why": "ticks on an angle scale are placed by r, not offset",
+      "cost": {
+        "frame": 2.205256022099694,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/s1_option_kind_string.yaml",
       "expect": "S1",
-      "why": "version 1 options are boolean, color or fixkey"
+      "why": "version 1 options are boolean, color or fixkey",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/s1_duplicate_field.yaml",
@@ -64,102 +104,182 @@
     {
       "file": "invalid/s1_points_value_descending.yaml",
       "expect": "S1",
-      "why": "scale.points values not strictly ascending"
+      "why": "scale.points values not strictly ascending",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/s1_points_position_descending.yaml",
       "expect": "S1",
-      "why": "scale.points positions not strictly ascending"
+      "why": "scale.points positions not strictly ascending",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/s1_points_off_scale.yaml",
       "expect": "S1",
-      "why": "a scale.points position outside 0 to 1"
+      "why": "a scale.points position outside 0 to 1",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b1_visible_if_expression.yaml",
       "expect": "B1",
-      "why": "visible_if names a static option, never a condition on the value"
+      "why": "visible_if names a static option, never a condition on the value",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b1_range_expression.yaml",
       "expect": "B1",
-      "why": "a range end is a number or aux.Min/aux.Max, never arithmetic"
+      "why": "a range end is a number or aux.Min/aux.Max, never arithmetic",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b1_number_as_string.yaml",
       "expect": "B1",
-      "why": "a coordinate given as a string is an expression"
+      "why": "a coordinate given as a string is an expression",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b1_undeclared_colour_option.yaml",
       "expect": "B1",
-      "why": "a colour name that is neither a token nor a declared colour option"
+      "why": "a colour name that is neither a token nor a declared colour option",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b1_calculate_element.yaml",
       "expect": "B1",
-      "why": "an unknown element; the vocabulary is closed"
+      "why": "an unknown element; the vocabulary is closed",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b1_points_expression.yaml",
       "expect": "B1",
-      "why": "a scale.points value given as a string"
+      "why": "a scale.points value given as a string",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b2_hotspot.yaml",
       "expect": "B2",
-      "why": "a touch target that writes a key"
+      "why": "a touch target that writes a key",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b2_on_click_field.yaml",
       "expect": "B2",
-      "why": "an action field on a drawn element"
+      "why": "an action field on a drawn element",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b2_encoder_option.yaml",
       "expect": "B2",
-      "why": "a knob option enrols the instrument as an input target"
+      "why": "a knob option enrols the instrument as an input target",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b3_input_not_fixkey.yaml",
       "expect": "B3",
-      "why": "an input read through a boolean option"
+      "why": "an input read through a boolean option",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b3_undeclared_input.yaml",
       "expect": "B3",
-      "why": "a pointer reading an input not declared"
+      "why": "a pointer reading an input not declared",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b4_image.yaml",
       "expect": "B4",
-      "why": "a raster image by URL"
+      "why": "a raster image by URL",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b4_font_file.yaml",
       "expect": "B4",
-      "why": "a font by file; fonts come from the shipped list"
+      "why": "a font by file; fonts come from the shipped list",
+      "cost": {
+        "frame": 1.2129065220996935,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b4_include.yaml",
       "expect": "B4",
-      "why": "an include of another file"
+      "why": "an include of another file",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b5_polygon_points.yaml",
       "expect": "B5",
-      "why": "a pointer shape of 65 points (at most 64)"
+      "why": "a pointer shape of 65 points (at most 64)",
+      "cost": {
+        "frame": 2.2114025441248994,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b5_long_text.yaml",
       "expect": "B5",
-      "why": "a text of 33 characters (at most 32)"
+      "why": "a text of 33 characters (at most 32)",
+      "cost": {
+        "frame": 3.3129065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b5_group_depth.yaml",
       "expect": "B5",
-      "why": "groups nested five deep (at most four)"
+      "why": "groups nested five deep (at most four)",
+      "cost": {
+        "frame": 1.1414137535245925,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b5_yaml_alias.yaml",
@@ -169,207 +289,371 @@
     {
       "file": "invalid/b5_too_many_elements.yaml",
       "expect": "B5",
-      "why": "257 elements (at most 256)"
+      "why": "257 elements (at most 256)",
+      "cost": {
+        "frame": 36.46075776687381,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b5_scale_points.yaml",
       "expect": "B5",
-      "why": "33 scale.points, at most 32"
+      "why": "33 scale.points, at most 32",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b6_literal_red_text.yaml",
       "expect": "B6",
-      "why": "a literal red caption"
+      "why": "a literal red caption",
+      "cost": {
+        "frame": 1.2129065220996935,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b6_literal_orange.yaml",
       "expect": "B6",
-      "why": "a dark orange literal, inside the red-to-amber hue window"
+      "why": "a dark orange literal, inside the red-to-amber hue window",
+      "cost": {
+        "frame": 7.717096039007089,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b6_caution_token_ticks.yaml",
       "expect": "B6",
-      "why": "graduations drawn in state.caution"
+      "why": "graduations drawn in state.caution",
+      "cost": {
+        "frame": 2.205256022099694,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b6_amber_option_default.yaml",
       "expect": "B6",
-      "why": "a colour option whose default is amber, used by the pointer"
+      "why": "a colour option whose default is amber, used by the pointer",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b6_warning_option_token.yaml",
       "expect": "B6",
-      "why": "a colour option reading the state.warning token"
+      "why": "a colour option reading the state.warning token",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b6_band_on_static.yaml",
       "expect": "B6",
-      "why": "the band colour on a static element that has no value"
+      "why": "the band colour on a static element that has no value",
+      "cost": {
+        "frame": 4.09781922915992,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b7_on_old_layer.yaml",
       "expect": "B7",
-      "why": "a layer drawn on old data; the family owns it"
+      "why": "a layer drawn on old data; the family owns it",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b7_pointer_in_on_fail.yaml",
       "expect": "B7",
-      "why": "a value-bound pointer in the on_fail layer would draw a failed value"
+      "why": "a value-bound pointer in the on_fail layer would draw a failed value",
+      "cost": {
+        "frame": 2.005813044199387,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b7_readout_in_on_fail.yaml",
       "expect": "B7",
-      "why": "a readout in the on_fail layer would draw a failed value"
+      "why": "a readout in the on_fail layer would draw a failed value",
+      "cost": {
+        "frame": 1.2989065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b7_suppress_fail.yaml",
       "expect": "B7",
-      "why": "an element that asks to hide the fail look"
+      "why": "an element that asks to hide the fail look",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b8_markup_text.yaml",
       "expect": "B8",
-      "why": "markup in a drawn text"
+      "why": "markup in a drawn text",
+      "cost": {
+        "frame": 1.7029065220996937,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b8_markup_label.yaml",
       "expect": "B8",
-      "why": "an entity in the palette label"
+      "why": "an entity in the palette label",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b9_format_2.yaml",
       "expect": "B9",
-      "why": "an unknown major format version"
+      "why": "an unknown major format version",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b9_type_not_user.yaml",
       "expect": "B9",
-      "why": "a type outside the user. namespace"
+      "why": "a type outside the user. namespace",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b9_shadows_shipped.yaml",
       "expect": "B9",
-      "why": "user.arc_gauge shadows the shipped arc_gauge"
+      "why": "user.arc_gauge shadows the shipped arc_gauge",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b9_unknown_family.yaml",
       "expect": "B9",
-      "why": "a family version 1 does not define"
+      "why": "a family version 1 does not define",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "valid/art_face.yaml",
       "expect": "valid",
-      "why": "art: a radial gradient under a matrix, a linear one, curves with every command, bold text, visible_if and source (INS13)"
+      "why": "art: a radial gradient under a matrix, a linear one, curves with every command, bold text, visible_if and source (INS13)",
+      "cost": {
+        "frame": 1.426036033754621,
+        "art": 21.46700704212791
+      }
     },
     {
       "file": "valid/curve_in_draw.yaml",
       "expect": "valid",
-      "why": "minimal.yaml with curves in draw and on_fail and a bold text: curve is a static primitive outside art too (INS13)"
+      "why": "minimal.yaml with curves in draw and on_fail and a bold text: curve is a static primitive outside art too (INS13)",
+      "cost": {
+        "frame": 9.933875206320012,
+        "art": 0.0
+      }
     },
     {
       "file": "valid/art_limits.yaml",
       "expect": "valid",
-      "why": "every art limit at once: 1024 art elements, 32 gradients of 16 stops, 16384 curve points, a d of 90112 characters, 262144 bytes, drawing cost under its cap (INS13, INS19)"
+      "why": "every art limit at once: 1024 art elements, 32 gradients of 16 stops, 16384 curve points, a d of 90112 characters, 262144 bytes, drawing cost under its cap (INS13, INS19)",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 92.44637202669647
+      }
     },
     {
       "file": "valid/drawing_cost_limits.yaml",
       "expect": "valid",
-      "why": "just under both drawing-cost limits: draw 143.7 canvas sides a frame, art 255.7 (INS19)"
+      "why": "just under both drawing-cost limits: draw 143.7 canvas sides a frame, art 255.7 (INS19)",
+      "cost": {
+        "frame": 143.69979575485968,
+        "art": 255.69885055008177
+      }
     },
     {
       "file": "invalid/b1_art_token_colour.yaml",
       "expect": "B1",
-      "why": "an art colour names a token; art colours are literals"
+      "why": "an art colour names a token; art colours are literals",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/b1_art_option_colour.yaml",
       "expect": "B1",
-      "why": "an art colour names a colour option; art colours are literals"
+      "why": "an art colour names a colour option; art colours are literals",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/b1_art_element_visible_if.yaml",
       "expect": "B1",
-      "why": "an art element names an option; only the layer has visible_if"
+      "why": "an art element names an option; only the layer has visible_if",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/b1_art_input.yaml",
       "expect": "B1",
-      "why": "an art element names an input; art binds to nothing"
+      "why": "an art element names an input; art binds to nothing",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/b1_art_visible_if_not_boolean.yaml",
       "expect": "B1",
-      "why": "art.visible_if names an option that is not boolean"
+      "why": "art.visible_if names an option that is not boolean",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/b1_art_ticks.yaml",
       "expect": "B1",
-      "why": "ticks in art: not an art primitive"
+      "why": "ticks in art: not an art primitive",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 1.2023495000000004
+      }
     },
     {
       "file": "invalid/b1_art_group.yaml",
       "expect": "B1",
-      "why": "a group in art: art is a flat list"
+      "why": "a group in art: art is a flat list",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b1_art_undeclared_gradient.yaml",
       "expect": "B1",
-      "why": "an art fill names a gradient that is not declared"
+      "why": "an art fill names a gradient that is not declared",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/b1_art_gradient_on_line.yaml",
       "expect": "B1",
-      "why": "a gradient on a line: gradients paint curve, circle, rect and polygon"
+      "why": "a gradient on a line: gradients paint curve, circle, rect and polygon",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 1.6991707037037036
+      }
     },
     {
       "file": "invalid/b1_gradient_in_draw.yaml",
       "expect": "B1",
-      "why": "a gradient outside art"
+      "why": "a gradient outside art",
+      "cost": {
+        "frame": 4.09781922915992,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b1_curve_arc_command.yaml",
       "expect": "B1",
-      "why": "an arc command in d: the grammar is M, L, C, Q and Z"
+      "why": "an arc command in d: the grammar is M, L, C, Q and Z",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b1_curve_relative_command.yaml",
       "expect": "B1",
-      "why": "a relative command in d: commands are absolute"
+      "why": "a relative command in d: commands are absolute",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b4_path_element.yaml",
       "expect": "B4",
-      "why": "an element named path: path is a file-path word; the primitive is curve"
+      "why": "an element named path: path is a file-path word; the primitive is curve",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b5_art_elements.yaml",
       "expect": "B5",
-      "why": "1025 art elements, at most 1024"
+      "why": "1025 art elements, at most 1024",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 71.4974561052607
+      }
     },
     {
       "file": "invalid/b5_curve_points.yaml",
       "expect": "B5",
-      "why": "one curve of 4097 points, at most 4096"
+      "why": "one curve of 4097 points, at most 4096",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 5.734400000000017
+      }
     },
     {
       "file": "invalid/b5_art_total_points.yaml",
       "expect": "B5",
-      "why": "16385 curve points in the file, at most 16384"
+      "why": "16385 curve points in the file, at most 16384",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 22.932000000000414
+      }
     },
     {
       "file": "invalid/b5_curve_d_length.yaml",
       "expect": "B5",
-      "why": "a d of 90113 characters, at most 90112"
+      "why": "a d of 90113 characters, at most 90112",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 4.096
+      }
     },
     {
       "file": "invalid/b5_art_gradients.yaml",
       "expect": "B5",
-      "why": "33 gradients, at most 32"
+      "why": "33 gradients, at most 32",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.06975361571244948
+      }
     },
     {
       "file": "invalid/b5_gradient_stops.yaml",
       "expect": "B5",
-      "why": "a gradient of 17 stops, at most 16"
+      "why": "a gradient of 17 stops, at most 16",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.06975361571244948
+      }
     },
     {
       "file": "invalid/b5_art_file_size.yaml",
@@ -384,107 +668,191 @@
     {
       "file": "invalid/b5_frame_cost.yaml",
       "expect": "B5",
-      "why": "draw and on_fail cost 144.3 canvas sides a frame, at most 144 (INS19)"
+      "why": "draw and on_fail cost 144.3 canvas sides a frame, at most 144 (INS19)",
+      "cost": {
+        "frame": 144.29856390460318,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b5_art_cost.yaml",
       "expect": "B5",
-      "why": "art costs 256.3 canvas sides, at most 256 (INS19)"
+      "why": "art costs 256.3 canvas sides, at most 256 (INS19)",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 256.29918507010944
+      }
     },
     {
       "file": "invalid/b5_cost_wide_curve.yaml",
       "expect": "B5",
-      "why": "INS14 stress: one 4096-point art curve of width 100 crossing the canvas (INS19)"
+      "why": "INS14 stress: one 4096-point art curve of width 100 crossing the canvas (INS19)",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 38589.1836634583
+      }
     },
     {
       "file": "invalid/b5_cost_gradient_circles.yaml",
       "expect": "B5",
-      "why": "INS14 stress: 1024 canvas-sized circles with a translucent radial gradient (INS19)"
+      "why": "INS14 stress: 1024 canvas-sized circles with a translucent radial gradient (INS19)",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3521.20912447747
+      }
     },
     {
       "file": "invalid/b5_cost_wide_polylines.yaml",
       "expect": "B5",
-      "why": "INS14 stress, version 1 only: 16 polylines of 64 points at width 100 (INS19)"
+      "why": "INS14 stress, version 1 only: 16 polylines of 64 points at width 100 (INS19)",
+      "cost": {
+        "frame": 7636.866454281856,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b5_cost_curve_in_draw.yaml",
       "expect": "B5",
-      "why": "INS14 stress: one 1024-point curve of width 1 crossing the canvas, in draw (INS19)"
+      "why": "INS14 stress: one 1024-point curve of width 1 crossing the canvas, in draw (INS19)",
+      "cost": {
+        "frame": 8424.606724712663,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b6_art_red_radial.yaml",
       "expect": "B6",
-      "why": "a red radial in art (a Vne mark): limit marks come from the key's bands"
+      "why": "a red radial in art (a Vne mark): limit marks come from the key's bands",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.17999350697704009
+      }
     },
     {
       "file": "invalid/b6_art_translucent_red.yaml",
       "expect": "B6",
-      "why": "a red art fill below full opacity is still red"
+      "why": "a red art fill below full opacity is still red",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/b6_art_amber_stop.yaml",
       "expect": "B6",
-      "why": "an amber gradient stop"
+      "why": "an amber gradient stop",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/b6_art_orange_text.yaml",
       "expect": "B6",
-      "why": "orange art text"
+      "why": "orange art text",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.21000000000000002
+      }
     },
     {
       "file": "invalid/b6_curve_red_in_draw.yaml",
       "expect": "B6",
-      "why": "a red curve in draw, outside on_fail"
+      "why": "a red curve in draw, outside on_fail",
+      "cost": {
+        "frame": 2.7020772258033974,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/b7_art_pointer.yaml",
       "expect": "B7",
-      "why": "a pointer in art: art binds to no value"
+      "why": "a pointer in art: art binds to no value",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 1.0029065220996936
+      }
     },
     {
       "file": "invalid/b7_art_readout.yaml",
       "expect": "B7",
-      "why": "a readout in art: art binds to no value"
+      "why": "a readout in art: art binds to no value",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.29600000000000004
+      }
     },
     {
       "file": "invalid/b8_art_source_markup.yaml",
       "expect": "B8",
-      "why": "markup in the art's source name"
+      "why": "markup in the art's source name",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/s1_text_weight.yaml",
       "expect": "S1",
-      "why": "a text weight outside normal and bold"
+      "why": "a text weight outside normal and bold",
+      "cost": {
+        "frame": 1.2129065220996935,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/s1_curve_cap.yaml",
       "expect": "S1",
-      "why": "a curve cap outside butt, round and square"
+      "why": "a curve cap outside butt, round and square",
+      "cost": {
+        "frame": 2.7020772258033974,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/s1_art_empty_draw.yaml",
       "expect": "S1",
-      "why": "an art block that draws nothing"
+      "why": "an art block that draws nothing",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.0
+      }
     },
     {
       "file": "invalid/s1_art_text_without_fill.yaml",
       "expect": "S1",
-      "why": "art text with no fill: art reads no theme"
+      "why": "art text with no fill: art reads no theme",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 0.21000000000000002
+      }
     },
     {
       "file": "invalid/s1_gradient_descending.yaml",
       "expect": "S1",
-      "why": "stop offsets that do not ascend"
+      "why": "stop offsets that do not ascend",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/s1_gradient_one_stop.yaml",
       "expect": "S1",
-      "why": "a gradient of one stop"
+      "why": "a gradient of one stop",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     },
     {
       "file": "invalid/s1_gradient_linear_and_radial.yaml",
       "expect": "S1",
-      "why": "a gradient both linear and radial"
+      "why": "a gradient both linear and radial",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "art": 3.0949127070602263
+      }
     }
   ],
   "display_lists": [

@@ -290,6 +290,45 @@ def build_cost(body, header):
     return files
 
 
+# Every description that parses carries its drawing cost in manifest.json, so
+# both validators are held to the same number on every file, not only to the
+# verdict (INS19).
+COST_TOLERANCE = 1e-9
+
+
+def manifest_with_costs(text, files):
+    """manifest.json's text with each description's ``cost`` set from the
+    corpus on disk, with ``files`` (name -> text) taking precedence."""
+    manifest = json.loads(text)
+    for entry in manifest["descriptions"]:
+        name = entry["file"]
+        raw = files[name].encode("utf-8") if name in files else \
+            (CORPUS / name).read_bytes()
+        doc, _ = idesc.parse(raw)
+        cost = idesc.drawing_cost(doc) if isinstance(doc, dict) else None
+        if cost is None:
+            entry.pop("cost", None)
+        else:
+            entry["cost"] = cost
+    return json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+
+
+def _costs_drift(on_disk, wanted):
+    a = {e["file"]: e.get("cost") for e in json.loads(on_disk)["descriptions"]}
+    b = {e["file"]: e.get("cost") for e in json.loads(wanted)["descriptions"]}
+    if a.keys() != b.keys():
+        return True
+    for name, want in b.items():
+        have = a[name]
+        if (have is None) != (want is None):
+            return True
+        if want is not None and any(
+                abs(have.get(k, float("inf")) - v) > COST_TOLERANCE
+                for k, v in want.items()):
+            return True
+    return False
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     g = ap.add_mutually_exclusive_group(required=True)
@@ -297,12 +336,20 @@ def main(argv=None):
     g.add_argument("--check", action="store_true")
     args = ap.parse_args(argv)
     drift = []
-    for name, text in build().items():
+    files = build()
+    for name, text in files.items():
         path = CORPUS / name
         if args.write:
             path.write_text(text, encoding="utf-8")
         elif not path.exists() or path.read_text(encoding="utf-8") != text:
             drift.append(name)
+    manifest = CORPUS / "manifest.json"
+    on_disk = manifest.read_text(encoding="utf-8")
+    wanted = manifest_with_costs(on_disk, files)
+    if args.write:
+        manifest.write_text(wanted, encoding="utf-8")
+    elif _costs_drift(on_disk, wanted):
+        drift.append("manifest.json (costs)")
     for name in drift:
         print(f"drift: {name}")
     return 1 if drift else 0
