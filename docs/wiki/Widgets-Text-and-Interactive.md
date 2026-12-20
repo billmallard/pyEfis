@@ -1,6 +1,6 @@
 # Text & Interactive
 
-Text readouts, buttons, lists, checklists, annunciator lamps and COM and NAV radios. Each option table below is
+Text readouts, buttons, lists, checklists, annunciator lamps, COM and NAV radios and the transponder. Each option table below is
 generated from pyEFIS's instrument registry, the same records the
 configurator's Properties panel shows; see
 [Widget Reference](Widget-Reference#how-to-read-these-pages). The flight plan
@@ -16,6 +16,7 @@ page is on [Navigation](Widgets-Navigation#flight_plan).
 | `annunciator` | A block of lamps, each following one FIX key. | no |
 | `com_radio` | One COM radio: active and standby frequencies, lamps and a flip-flop key. | touch and knob |
 | `nav_radio` | One NAV radio: active and standby frequencies, the station ident, a VOR or LOC tag and a flip-flop key. | touch and knob |
+| `xpdr` | The transponder's control head: code, mode, reply, IDENT, VFR, a 0-7 keypad, and a special code annunciated. | touch and knob |
 | `audio_panel` | The audio panel: seat, intercom mode, mic select, receiver listen, isolation, alerts, AUX and levels, as on the Tessera AUDIO page. | touch |
 
 For a number that turns yellow or red at its own limits, use
@@ -702,6 +703,91 @@ With no `NAVCMDd` in the gateway the flip-flop key is grey and does nothing.
 
 ---
 
+## `xpdr`
+
+<!-- generated:xpdr -->
+
+**Transponder** · palette category `navigation`
+
+FIX keys it reads by default: `XPDRCODE`, `XPDRMODE`, `XPDRREPLY`, `XPDRIDENT`, `XPDRALT`, `XPDRADSB`, `XPDRFLTID`, `XPDRSPECIAL`, `XPDRCMD`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `touch_edit` | Touch to enter | on | on / off | touch the code for a 0-7 keypad, which sends the code on the fourth digit; the knob then edits it too: outer ring picks a digit, inner changes it, push sends |
+| `show_altitude` | Show altitude | on | on / off | the pressure altitude the transponder reports (XPDRALT), labelled PA; blank while it reports none, never the air data altitude |
+| `show_adsb` | Show ADS-B | on | on / off | the ADS-B Out lamp (XPDRADSB), dashed while the transponder reports no ADS-B state |
+| `show_flight_id` | Show flight ID | on | on / off | the flight ID the transponder reports (XPDRFLTID) |
+| `active_color` | Code colour | `#ffffff` | colour | the reported code and mode |
+| `edit_color` | Edit colour | `#00ffff` | colour | a code being entered, and a sent code until the transponder reports it |
+| `lamp_color` | Lamp colour | `#00ff00` | colour | a lit REPLY or ADS-B lamp, a lit IDENT or mode key, and the outline of an unlit lamp |
+| `label_color` | Label colour | `#aaaaaa` | colour | the XPDR label, altitude and flight ID, and a lamp or key with no fresh report |
+| `caution_color` | Caution colour | `#ffaa00` | colour | a value the transponder reports as bad, and code 7777 with RESERVED |
+| `warning_color` | Warning colour | `#ff0000` | colour | the XXXX that replaces a code with no fresh report, and an emergency code (7500, 7600, 7700) with its word |
+| `key_color` | Key colour | `#101418` | colour | the key faces |
+| `line_color` | Line colour | `#ffffff` | colour | the key and code box borders |
+| `bg_color` | Background | `#000000` | colour | ground behind the transponder |
+| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+
+<!-- /generated -->
+
+The control head of a remote transponder, the glass twin of the Tessera XPDR
+page. The code is in a box on the left, with the mode the transponder reports
+beside it (OFF, STBY, ON, ALT, GND or TEST) and, under the mode, the pressure
+altitude it reports (`PA 4500`) and its flight ID. Across the top are the
+REPLY and ADS-B Out lamps. Below are IDENT and VFR, then the mode keys STBY,
+ON, ALT and OFF; the key of the reported mode is lit, and IDENT is lit while
+the IDENT period runs.
+
+Everything shown is the transponder's report, from the `XPDR...` keys
+(fix-gateway `doc/transponder_keys.md`). The instrument writes only
+`XPDRCMD`, one line per press: `CODE dddd`, `VFR`, `MODE STBY` (and the
+rest) and `IDENT`. A key press lights nothing by itself; the lamp follows
+when the transponder reports the change.
+
+**Entering a code.** Touch the code and a keypad (0 to 7, CLR and BKSP)
+takes the place of the keys. Nothing is sent until the fourth digit; then the
+code is sent once, so the transponder never passes through 7500, 7600 or 7700
+on the way to a routine code (AIM 4-1-20.e.1). The new code shows in the edit
+colour until the transponder reports it, or for 2 s; then the report shows,
+so a code the transponder refused shows the old one again. CLR clears the
+digits and BKSP removes the last; on an empty entry either closes the keypad.
+Ten seconds with no digit, a touch elsewhere, or leaving the screen drops a
+code not yet sent.
+
+The knob does the same: touch the code (or run the `focus` action on
+`XPDRCODE`) and the outer ring picks a digit, the inner knob changes it 0 to
+7, and the push sends the code. With no outer ring the push moves to the next
+digit and sends on the last.
+
+**VFR** asks the transponder for its configured VFR code (1200 unless the
+installation set another); the instrument never sends 1200 itself.
+**IDENT** sends one `IDENT` per press and does not limit presses.
+
+**Special codes.** No code is refused. When the gateway reports the code in a
+special series (`XPDRSPECIAL`), the code turns red with `HIJACK` (7500),
+`RADIO` (7600-7677) or `EMERG` (7700-7776) under it, or amber with
+`RESERVED` (7777, military interceptors only). The instrument does not work
+the series out from the code itself.
+
+**When data is missing.** A failed, old or missing code shows a red `XXXX`
+and the mode a red `XXX`; a bad one stays, in amber. The lamps, IDENT and the
+mode keys never show their last state when their key is not current: they
+draw a grey dashed outline. So does the place under the code while
+`XPDRSPECIAL` is not current, so a stale code reads neither as an emergency
+nor as none. The altitude and flight ID are blank unless current. On the
+X-Plane bench nothing writes `XPDRALT` or `XPDRADSB`, so the altitude is blank
+and the ADS-B lamp dashed: the altitude shown is only ever the one the
+transponder transmits, never the air data altitude (14 CFR 91.217). With no
+`XPDRCMD` in the gateway the keys are grey and the code cannot be entered.
+
+```yaml
+- type: xpdr
+  options:
+    encoder_order: 400050
+```
+
+---
+
 ## `audio_panel`
 
 <!-- generated:audio_panel -->
@@ -788,7 +874,7 @@ The keys are fix-gateway's audio panel block (`database/audio_panel.yaml`).
 
 ## The knob
 
-`button`, `listbox`, `checklist`, `com_radio` and `nav_radio` can be reached with the knob; give each an
+`button`, `listbox`, `checklist`, `com_radio`, `nav_radio` and `xpdr` can be reached with the knob; give each an
 `encoder_order` to set the order the orange highlight visits them. The stock
 configurations number them in blocks by include (for example `100011`).
 
@@ -800,5 +886,7 @@ configurations number them in blocks by include (for example `100011`).
 - A **`com_radio`** or **`nav_radio`** takes the knob on its standby
   frequency when pushed, and keeps it with no timeout (see
   [`com_radio`](#com_radio)).
+- An **`xpdr`** takes the knob on its code when pushed, and lets go when the
+  code is sent or after 10 s with no digit (see [`xpdr`](#xpdr)).
 
 How the knob is wired is on [Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#the-knob).

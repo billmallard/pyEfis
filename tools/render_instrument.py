@@ -219,6 +219,33 @@ def _demo_com_radio(instrument_type, options):
         it.bad = it.fail = it.old = False
 
 
+# The transponder head (XPDR3) reads the XPDR1 keys (fix-gateway
+# doc/transponder_keys.md); two are strings and most are ints, which the
+# generic float auto-define would mistype. The values are the record's
+# preview: 1200 in ALT, replying, ADS-B Out on, no special code.
+_DEMO_XPDR = [
+    ("XPDRCODE", "int", 0, 7777, 1200),
+    ("XPDRMODE", "int", 0, 5, 3),
+    ("XPDRREPLY", "bool", None, None, True),
+    ("XPDRIDENT", "bool", None, None, False),
+    ("XPDRALT", "int", -1000, 126700, 4500),
+    ("XPDRADSB", "bool", None, None, True),
+    ("XPDRFLTID", "str", None, None, "N827MP"),
+    ("XPDRSPECIAL", "int", 0, 4, 0),
+    ("XPDRCMD", "str", None, None, ""),
+]
+
+
+def _demo_xpdr(instrument_type):
+    if instrument_type != "xpdr":
+        return
+    for key, dtype, lo, hi, value in _DEMO_XPDR:
+        fix.db.define_item(key, key, dtype, lo, hi, "", 50000, "")
+        it = fix.db.get_item(key)
+        it.value = value
+        it.bad = it.fail = it.old = False
+
+
 # The audio panel (AUD4) reads the AUD0 key block (fix-gateway
 # database/audio_panel.yaml): dB levels below 0 and an AUDCMD string, which
 # the generic 0..100 float auto-define would clamp and mistype. Four
@@ -461,6 +488,7 @@ def render_instrument(instrument_type, options=None, seed=None,
     _demo_cas(instrument_type)
     _demo_com_radio(instrument_type, options)
     _demo_fuel_load(instrument_type)
+    _demo_xpdr(instrument_type)
     _demo_audio_panel(instrument_type)
 
     instrument = {"type": instrument_type, "row": 0, "column": 0,
@@ -527,6 +555,7 @@ def render_instrument_svg(instrument_type, options=None, seed=None,
     _demo_cas(instrument_type)
     _demo_com_radio(instrument_type, options)
     _demo_fuel_load(instrument_type)
+    _demo_xpdr(instrument_type)
     _demo_audio_panel(instrument_type)
     for key, value in (seed or {}).items():
         it = fix.db.get_item(key)

@@ -110,6 +110,7 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `weather_page` | Weather (FIS-B) | navigation | `LAT`, `LONG`, `FPLCOUNT`, `FPLSEQ` | [Navigation](Widgets-Navigation#weather_page) |
 | `weston` | Weston | system | -- | [System & Containers](Widgets-System#weston) |
 | `wind_display` | Wind Display | wind | `HWIND`, `XWIND` | [Flight Instruments](Widgets-Flight-Instruments#wind_display) |
+| `xpdr` | Transponder | navigation | `XPDRCODE`, `XPDRMODE`, `XPDRREPLY`, `XPDRIDENT`, `XPDRALT`, `XPDRADSB`, `XPDRFLTID`, `XPDRSPECIAL`, `XPDRCMD` | [Text & Interactive](Widgets-Text-and-Interactive#xpdr) |
 
 <!-- /generated -->
 

@@ -271,6 +271,24 @@ PAIRS = {
         ("line_color", "bg_color", GRAPHIC_FLOOR),
         ("line_color", "key_color", GRAPHIC_FLOOR),
     ],
+    # xpdr (XPDR3): the code box is filled with the ground (#000000, as the
+    # standby box); the key labels sit on the key face, a lit key's label on
+    # the lamp colour; the lamps as com_radio's.
+    "xpdr": [
+        ("active_color", "#000000", TEXT_FLOOR),
+        ("edit_color", "#000000", TEXT_FLOOR),
+        ("caution_color", "#000000", TEXT_FLOOR),
+        ("warning_color", "#000000", TEXT_FLOOR),
+        ("caution_color", "bg_color", TEXT_FLOOR),
+        ("warning_color", "bg_color", TEXT_FLOOR),
+        ("active_color", "bg_color", TEXT_FLOOR),
+        ("label_color", "bg_color", TEXT_FLOOR),
+        ("lamp_color", "bg_color", TEXT_FLOOR),
+        ("bg_color", "lamp_color", TEXT_FLOOR),
+        ("line_color", "key_color", TEXT_FLOOR),
+        ("label_color", "key_color", TEXT_FLOOR),
+        ("line_color", "bg_color", GRAPHIC_FLOOR),
+    ],
     # audio_panel (AUD4): key names, captions and the mode on the key face;
     # a lit key's text is the ground colour on the lamp; AUDIO PATH and the
     # levels on the ground; a key's border on the ground.
