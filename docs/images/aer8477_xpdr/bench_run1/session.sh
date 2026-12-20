@@ -16,7 +16,7 @@ C=$HOME/makerplane/pyefis/config
 S=$C/screens/radio.yaml
 B=$C/databindings/default.yaml
 X=$HOME/makerplane/fixgw/config/connections/xplane.yaml
-BR=aer-8477/xpdr3-glass-instrument
+BR=dev
 say() { echo "$(date -u +%FT%TZ) $*" | tee -a "$D/session.log"; }
 case "$1" in
 start)
