@@ -79,11 +79,13 @@ def test_every_valid_description_has_a_case():
                  for c in CASES}
     valid = {c["file"] for c in MANIFEST["descriptions"]
              if c["expect"] == "valid"}
-    # limits, max_elements and art_limits test the validator's bounds, not
-    # drawing (art_limits is evaluated below, against the op bound).
+    # limits, max_elements, art_limits and drawing_cost_limits test the
+    # validator's bounds, not drawing (art_limits is evaluated below, against
+    # the op bound).
     assert valid - described == {"valid/limits.yaml",
                                  "valid/max_elements.yaml",
-                                 "valid/art_limits.yaml"}
+                                 "valid/art_limits.yaml",
+                                 "valid/drawing_cost_limits.yaml"}
 
 
 def test_cases_tool_reports_no_drift():

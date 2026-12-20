@@ -1,7 +1,8 @@
 # Instrument art -- SVG faces for described instruments
 
-Status: **the format (INS13, pyEfis#916) and the pyEfis painter and art cache (INS14,
-pyEfis#918) are built; the converter and configurator twin are not.** INS12 spike (AER-8331,
+Status: **the format (INS13, pyEfis#916), the pyEfis painter and art cache (INS14,
+pyEfis#918) and the drawing-cost limit (INS19, pyEfis#932, section 7.1) are built; the
+converter and configurator twin are not.** INS12 spike (AER-8331,
 pyEfis#908). This document is the contract for the build items in section 12. The version 1 contract for what is built today stays
 `docs/instrument_description_spec.md`; nothing here changes how a file without `art` is read.
 
@@ -307,6 +308,8 @@ From the measured faces in section 1, with headroom of 1.3 to 2.4 times the larg
 | Points in all paths in the file | 10354 | **16384** |
 | Gradients | 4 used | **32**, each 2 to 16 stops |
 | SVG source, before conversion | 502.5 KB | **2 MiB** (the converter's input only) |
+| Drawing cost of `draw` and `on_fail` (section 7.1) | 99.4 (the worked oil dial at its worst-case key range) | **144 canvas sides** each frame |
+| Drawing cost of `art` (section 7.1) | 108.6 (Marek altimeter) | **256 canvas sides**, once per span |
 
 What the limits buy on the Pi 5:
 - The parse grew about linearly: 627 ms at 159 KB. At 256 KiB that is about 1 s per file, once,
@@ -329,7 +332,10 @@ points, a `d` of 90112 characters, 262144 bytes), and it measured the parse:
   |---|---|---|---|---|
   | `valid/art_face.yaml` | 480 / 800 | 2.5 / 3.8 ms | 3.1 / 6.3 ms | 0.8 / 1.9 ms |
   | Badseed altimeter (`docs/images/ins14/alt_badseed.yaml`) | 480 / 800 | 3.8 / 6.0 ms | 6.2 / 9.7 ms | 0.8 / 2.0 ms |
-  | `valid/art_limits.yaml` (every cap) | 480 / 800 | 1005 / 2260 ms | 1094 / 2350 ms | 0.9 / 2.1 ms |
+  | `valid/art_limits.yaml` (every cap), as INS13 wrote it | 480 / 800 | 1005 / 2260 ms | 1094 / 2350 ms | 0.9 / 2.1 ms |
+
+  INS19 rebuilt `art_limits.yaml` with the same counts in tiny geometry, so it also sits under
+  the drawing-cost cap: 107 / 111 ms uncached, 192 / 201 ms first frame, 0.7 / 1.3 ms later.
 
 - **The at-cap file is 22 to 40 times the estimate above** (46 and 57 ms). The estimate scaled
   by points; the cost is set by the area the outlines sweep. The at-cap file's three 4096-point
@@ -339,9 +345,113 @@ points, a `d` of 90112 characters, 262144 bytes), and it measured the parse:
 - **No count limit bounds the cost, in art or in version 1.** A file valid under every limit,
   with one 4096-point art curve of width 100 crossing the canvas, takes 4.4 s to draw once at
   480 px and 7.3 s at 800. A version 1 file with 16 polylines of 64 points at width 100 takes
-  2.5 s on every frame at 480 px (`docs/images/ins14/stress.py`). Both pass pyEfis's 3 s freeze
-  monitor. A drawing-cost limit is an open decision (pyEfis#918); the counts above are
-  unchanged.
+  2.5 s on every frame at 480 px (`docs/images/ins14/stress.py`). Both pass every count above,
+  and pyEfis's freeze monitor kills the process after 3 s without a frame. Section 7.1 bounds it.
+
+### 7.1 Drawing cost (INS19)
+
+B5 also bounds what a file costs to draw, measured from its geometry in canvas units, without
+drawing it. `draw` and `on_fail` together are drawn every frame and may cost at most **144
+canvas sides**; `art` is drawn once per span and may cost at most **256**. Every file valid
+before INS19 that is not refused by this check reads exactly as before.
+
+**What sets the cost.** Measured offscreen with pyEfis's painter in the sandbox
+(`docs/images/ins19/`); the Pi 5 was as fast or faster on the shapes timed on both:
+- **How many times one path's outline crosses a row, not its total length.** The same 255
+  canvas-crossing segments cost 10-45 ms drawn as 255 lines and 340-2330 ms drawn as one path
+  (480 px). Qt rasterises each path on its own, and its cost grows with the edges that share a
+  row.
+- **Orientation, inside one dense path, up to 7x.** Near-horizontal edges are cheap and steep
+  ones dear; a group's `rotate` turns one into the other.
+- **Dashes.** Each dash is its own piece across the full width. 200 dashed arcs cost 41 s a
+  frame.
+- **Text above about 64 px a glyph**, which Qt draws as outlines instead of from its glyph
+  cache: 32768 size-10 glyphs on a 100-unit canvas cost 0.16 s at 480 px and 7.1 s at 800 px.
+- **The key's range is unknown when the file is checked.** Ticks and tick labels on an
+  `aux.Min`/`aux.Max` range can draw the evaluator's 128 marks each.
+
+Under the first candidate, outline length plus filled area, the costliest file per unit cost
+41 times the cheapest real file at 480 px and 59 times at 800 px. Under the measure below it is
+17 and 24 times, and the costliest per unit is a hostile shape, never a real file.
+
+**The measure.** In canvas sides, where a side is the larger of `canvas.width` and
+`canvas.height`. Lengths are straight-line (`sqrt(dx*dx + dy*dy)`); a curve's length is its
+control polygon, which is never shorter than the curve. A group's `translate` and `rotate` do
+not change any length, so groups are walked through. Every element counts, whatever its
+`visible_if`.
+
+For each path, with `S` its stroked length (0 with no stroke, or width 0), `F` its filled
+outline (0 with no fill), `n` its segments, `w` its stroke width and `e` its extent (the larger
+side of its points' bounding box):
+- dashes `p = S * k / (2 * sum(max(d_i, 0.01 * w)))` for a dash pattern of `k` entries `d_i`
+  (the painter keeps each entry at least a hundredth of the width), else 0;
+- outline `O = (2 S + F + 0.3 w n + 2 w p) / side`;
+- density `D = min(O / ((e + w) / side), 100)`, or 0 when `e + w` is 0;
+- cost `O (1 + 0.03 D) + 0.001 (n + p)`.
+
+A text, readout or tick label costs `0.05 + 0.2 size / side` per character. The paths and
+characters each element draws:
+
+| Element | Paths and characters |
+|---|---|
+| `line` | one path: `S` its length, `n` 1 |
+| `polyline` | one path: `S` the sum of its segments, `n` points minus 1 |
+| `polygon`, `pointer` | one path, closed: `S` and `F` its perimeter, `n` its points |
+| `rect` | one path: `S` and `F` `2 (w + h)`, `n` 4, `e` the larger of `w` and `h` |
+| `circle` | one path: `S` and `F` `2 pi r`, `n` 1, `e` `2 r` |
+| `arc` | one path: `S` `r |sweep| pi / 180`, `n` 1, `e` `2 r` |
+| `curve` | one path over its control polygon: `n` counts L, C, Q and Z; Z closes the subpath; a filled open subpath is closed |
+| `text` | its characters; with `box`, one more path: `S` `size (1.2 c + 3.2)` for `c` characters, `n` 4, `w` 1, `e` `size (0.6 c + 0.4)` |
+| `readout` | its mask's characters plus one, for a sign |
+| `ticks` | one path per mark: `S` `length`, `n` 1, `e` `length` |
+| `tick_labels` | per mark, the longest label: the digits of the larger end of a literal range, plus a sign if the range goes below 0, plus `decimals` and a point; 6 characters plus decimals on a key range |
+| `bands` | on an angle scale, one path: `S` `r |scale sweep| pi / 180`, `n` 5, `w` its width, `e` `2 r`. On an axis, one filled path: `F` `2 L + 10 width` for an axis of length `L`, `n` 5, `e` the larger of `L` and width |
+| `fill_bar` | one filled path: `F` `2 (L + width)`, `n` 4, `e` the larger of `L` and width |
+
+Marks: on a literal range, `min(128, floor(|to - from| / every + 1e-9) + 1)`; on a key range,
+128. An element the measure cannot read (a string or boolean where a number belongs, a `d`
+outside its grammar) adds nothing: the schema pass refuses it.
+
+The constants (0.3, 0.03, 100, 0.001, 0.05, 0.2) were fitted to 72 files timed in the sandbox
+at 800 px, then rounded: the five real faces, the corpus, and the shapes above at both
+orientations. They are `COST_*` in `instrument_description.py`; the configurator's twin uses
+the same numbers.
+
+**The caps.** From the real files with the headroom above:
+- `art`: the five faces cost 24.4 (Mysid ASI), 50.7 (Badseed altimeter as
+  `docs/images/ins14/alt_badseed.yaml`), 63.0 (Marek Cel ASI), 75.8 (three-pointer altimeter)
+  and 108.6 (Marek Cel altimeter). 256 is 2.4 times the largest.
+- `draw` and `on_fail`: the worked oil dial costs 99.4 at its worst-case key range (128 marks
+  for each of its two ticks and its labels); the other valid corpus files cost 1 to 36. 144 is
+  1.45 times the oil dial.
+
+**Timing at the caps, Pi 5** (pyEfis's venv, Qt 6.8.2, offscreen, median of 5, pyEfis running
+on the same box; `docs/images/ins19/README.md`). `valid/drawing_cost_limits.yaml` sits just
+under both caps in size-10 text, the costliest shape per unit measured on the Pi at 800 px:
+
+| File | Span | Art, once per span | Draw and on_fail, each frame |
+|---|---|---|---|
+| `valid/drawing_cost_limits.yaml` (143.7 / 255.7) | 480 / 800 | 11 / 520 ms | 6 / 290 ms |
+| The other at-cap shapes tried (size-20 text, rotated dense paths, filled stars, gradient circles, 16384-point rings) | 480 / 800 | 12-61 / 24-139 ms | 7-94 / 13-201 ms |
+| `valid/oil_pressure_dial.yaml` (99.4), worst-case key range | 480 / 800 | - | 11 / 14 ms |
+
+- **Art at its cap draws once in at most about 0.5 s at 800 px**, well under the 3 s freeze
+  monitor. Through the widget, the first frame after a span change takes 811 ms and later frames
+  291 ms, the draw layer's own cost.
+- **`draw` at its cap is not one frame in the worst case.** A file of size-10 text at the cap
+  takes 290 ms a frame at 800 px: a stutter, not a freeze. Real files stay near a frame: the
+  oil dial at its worst case draws in 14 ms. A cap that held the worst case to one frame (33 ms)
+  would be about a ninth of 144, and would refuse the worked oil dial itself. The per-frame
+  budget is the project owner's call (pyEfis#932); caching the static part of `draw` as art is
+  cached would leave only the pointer, readout and fill bar to draw each frame.
+- Cost per unit still varies: the costliest file tried is 24 times the cheapest real file at
+  800 px, and the costliest per unit sets the timing above. A shape costlier per unit than any tried would draw slower at the
+  cap; the corpus holds the files that set the caps.
+
+Corpus: `valid/drawing_cost_limits.yaml`; `invalid/b5_frame_cost.yaml` and
+`invalid/b5_art_cost.yaml`, 0.3 past each cap; and the four INS14 stress files as
+`invalid/b5_cost_*.yaml`, each valid under every count limit. All are written by
+`tools/described_art_corpus.py`.
 
 ## 8. Painting: the art is cached
 
@@ -471,6 +581,7 @@ each with its own Architecture line.
 | INS16 | [makerplane-data#419](https://github.com/billmallard/makerplane-data/issues/419) | Configurator evaluator and SVG painter twin for `art`, `curve`, gradients and `weight` | S |
 | INS17 | [pyEfis#917](https://github.com/billmallard/pyEfis/issues/917) | A piecewise-linear scale, so the mapping can follow a printed non-linear face (section 6): schema, validator, evaluator and corpus | M |
 | INS18 | [makerplane-data#421](https://github.com/billmallard/makerplane-data/issues/421) | The configurator evaluator twin of INS17 | S |
+| INS19 | [pyEfis#932](https://github.com/billmallard/pyEfis/issues/932) | The drawing-cost limit (section 7.1): validator, corpus and the configurator validator twin together | M |
 
 Order: INS13 first (corpus first), then INS14 and INS16, then INS15. INS15's upload reaches
 the configurator's `main` only after INS13 and INS14 are on pyEfis `master` (section 10).
@@ -486,4 +597,5 @@ INS17 and INS18 are separate from art and come last.
 - **INSA-B6-001:** Red or amber in any art colour or gradient stop is refused under B6, by the converter and by the validator.
 - **INSA-B7-001:** In every quality state the art is drawn unchanged, beneath the value-bound elements, and the family's fail look applies on top.
 - **INSA-B5-001:** The validator refuses art past each limit of section 7, under B5.
+- **INSA-B5-002:** The validator refuses, under B5, a file whose `draw` and `on_fail` cost more than 144 canvas sides or whose `art` costs more than 256, by the measure of section 7.1; the configurator's twin computes the same measure.
 - **INSA-PAINT-001:** The pyEfis painter draws art from a cache that only span, `art.visible_if`, the instrument's `font_family` and the description invalidate.

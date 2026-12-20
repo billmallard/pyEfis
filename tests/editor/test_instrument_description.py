@@ -395,8 +395,9 @@ def test_art_validates_and_a_file_without_it_reads_as_before():
     Every file without it keeps its version 1 verdict, including the 64 KiB
     limit, which art does not lift."""
     with_art = [c for c in VALID if _has_art(c)]
-    assert {c["file"] for c in with_art} == {"valid/art_face.yaml",
-                                             "valid/art_limits.yaml"}
+    assert {c["file"] for c in with_art} == {
+        "valid/art_face.yaml", "valid/art_limits.yaml",
+        "valid/drawing_cost_limits.yaml"}
     for case in with_art:
         doc, _ = idesc.parse((CORPUS / case["file"]).read_bytes())
         assert doc["format"] == idesc.FORMAT
@@ -469,7 +470,7 @@ def test_red_or_amber_anywhere_in_art_is_b6(colour):
 @pytest.mark.parametrize("name", [
     "b5_art_elements", "b5_curve_points", "b5_art_total_points",
     "b5_curve_d_length", "b5_art_gradients", "b5_gradient_stops",
-    "b5_art_file_size"])
+    "b5_art_file_size", "b5_art_cost"])
 def test_art_past_each_limit_is_b5(name):
     """INSA-B5-001: one past each art limit of section 7 is refused under B5
     alone; art_limits.yaml, at every limit at once, is valid."""
@@ -606,3 +607,179 @@ def test_each_art_case_is_refused_for_its_own_reason(name):
                                    shipped_types=())
     assert [(r.path, words in r.message) for r in refusals] == [(path, True)], \
         [str(r) for r in refusals]
+
+
+# --------------------------------------------------------------------------
+# B5's drawing cost (INS19, docs/instrument_art_spec.md section 7)
+# --------------------------------------------------------------------------
+
+_COST_REFUSALS = {
+    "b5_frame_cost": ("draw", "144.3 canvas sides each frame"),
+    "b5_art_cost": ("art", "256.3 canvas sides, at most 256"),
+    "b5_cost_wide_curve": ("art", "canvas sides, at most 256"),
+    "b5_cost_gradient_circles": ("art", "canvas sides, at most 256"),
+    "b5_cost_wide_polylines": ("draw", "each frame (draw and on_fail), at "
+                                       "most 144"),
+    "b5_cost_curve_in_draw": ("draw", "each frame (draw and on_fail), at "
+                                      "most 144"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_COST_REFUSALS))
+def test_each_cost_case_is_refused_for_its_own_reason(name):
+    """INSA-B5-002: past either drawing-cost cap, and each INS14 stress file,
+    is refused under B5 for its cost and nothing else."""
+    path, words = _COST_REFUSALS[name]
+    refusals = idesc.validate_file(CORPUS / "invalid" / f"{name}.yaml",
+                                   shipped_types=())
+    assert [(r.rule, r.path, words in r.message) for r in refusals] == [
+        ("B5", path, True)], [str(r) for r in refusals]
+
+
+def test_the_stress_cases_pass_every_count_limit(monkeypatch):
+    """Without the cost check the INS14 stress files are valid: no count
+    limit bounds what they cost to draw."""
+    monkeypatch.setattr(idesc, "drawing_cost", lambda doc: None)
+    for name in _COST_REFUSALS:
+        if name.startswith("b5_cost_"):
+            assert idesc.validate_file(CORPUS / "invalid" / f"{name}.yaml",
+                                       shipped_types=()) == [], name
+
+
+@pytest.mark.parametrize("case", CASES, ids=_ids(CASES))
+def test_each_description_costs_what_the_manifest_says(case):
+    """INSA-B5-002: the drawing cost is the twin's contract, number for
+    number. Every description that parses carries its cost in the manifest,
+    and the configurator's runner holds its twin to the same figures."""
+    doc, _ = idesc.parse((CORPUS / case["file"]).read_bytes())
+    cost = idesc.drawing_cost(doc) if isinstance(doc, dict) else None
+    if cost is None:
+        assert "cost" not in case
+        return
+    assert set(case["cost"]) == {"frame", "art"}
+    for key, value in cost.items():
+        assert case["cost"][key] == pytest.approx(value, rel=0, abs=1e-9), key
+
+
+def test_the_shared_run_time_bounds_are_the_ones_drawn():
+    """The cost counts what the evaluator and painter draw: they read the
+    mark bound, the box geometry and the smallest dash from the validator."""
+    from pyefis.instruments.described import evaluate as ev
+    assert ev.MAX_MARKS is idesc.MAX_MARKS
+    for name in ("CHAR_ADVANCE", "BOX_PAD", "BOX_HEIGHT"):
+        assert getattr(ev, name) is getattr(idesc, name), name
+    paint_src = (ROOT / "src/pyefis/instruments/described/paint.py"
+                 ).read_text(encoding="utf-8")
+    assert "max(d / width, MIN_DASH)" in paint_src
+
+
+def test_the_cost_file_sits_just_under_both_caps():
+    doc, _ = idesc.parse(
+        (CORPUS / "valid" / "drawing_cost_limits.yaml").read_bytes())
+    cost = idesc.drawing_cost(doc)
+    assert idesc.MAX_FRAME_COST - 0.35 <= cost["frame"] \
+        <= idesc.MAX_FRAME_COST - 0.3
+    assert idesc.MAX_ART_COST - 0.35 <= cost["art"] <= idesc.MAX_ART_COST - 0.3
+    assert idesc.validate(doc, shipped_types=()) == []
+
+
+def _draw_cost(lines, scale=None):
+    text = MINIMAL + "".join(f"  - {line}\n" for line in lines)
+    doc, refusals = idesc.parse(text)
+    assert not refusals
+    if scale:
+        doc["scale"].update(scale)
+    return idesc.drawing_cost(doc)["frame"] - idesc.drawing_cost(
+        idesc.parse(MINIMAL)[0])["frame"]
+
+
+_ZIGZAG = [[(i % 2) * 100, (i * 7) % 100] for i in range(64)]
+
+
+def test_one_dense_path_costs_more_than_the_same_lines_apart():
+    """The same 63 canvas-crossing segments drawn as one path cost 30 to 100
+    times more than drawn as separate lines (spec section 7): one row
+    crosses the one path's outline many times."""
+    one = _draw_cost([f"polyline: {{points: {_ZIGZAG}, stroke: ink.primary}}"])
+    apart = _draw_cost([
+        f"line: {{x1: {a[0]}, y1: {a[1]}, x2: {b[0]}, y2: {b[1]}, "
+        f"stroke: ink.primary}}" for a, b in zip(_ZIGZAG, _ZIGZAG[1:])])
+    assert one > 3 * apart
+
+
+def test_a_group_transform_does_not_change_the_cost():
+    line = f"polyline: {{points: {_ZIGZAG}, stroke: ink.primary, width: 2}}"
+    plain = _draw_cost([line])
+    for rot in (30, 45, 90):
+        moved = _draw_cost([f"group: {{rotate: {rot}, translate: [7, 9], "
+                            f"draw: [{{{line}}}]}}"])
+        assert moved == pytest.approx(plain, rel=1e-12)
+
+
+def test_each_dash_is_a_piece_of_the_outline():
+    """A stroke with a dash pattern costs each dash, at its painted length:
+    the painter keeps every dash entry at least a hundredth of the width."""
+    arc = "arc: {cx: 50, cy: 50, r: 40, start: 0, sweep: 360, " \
+          "stroke: ink.primary, width: 4"
+    solid = _draw_cost([arc + "}"])
+    coarse = _draw_cost([arc + ", dash: [4, 4]}"])
+    fine = _draw_cost([arc + ", dash: [0.4, 0.4]}"])
+    finest = _draw_cost([arc + ", dash: [0.0001, 0.0001]}"])
+    clamped = _draw_cost([arc + ", dash: [0.04, 0.04]}"])
+    assert solid < coarse < fine < finest
+    assert finest == pytest.approx(clamped)
+
+
+def test_hidden_elements_still_count():
+    """visible_if is an installer's switch, so the cost counts the element
+    whether it is on or off."""
+    text = MINIMAL.replace("options:\n", "options:\n  - {name: show, kind: "
+                           "boolean, default: false}\n") + \
+        "  - circle: {cx: 50, cy: 50, r: 40, stroke: ink.primary, " \
+        "visible_if: show}\n"
+    shown = MINIMAL + "  - circle: {cx: 50, cy: 50, r: 40, " \
+        "stroke: ink.primary}\n"
+    assert idesc.validate_text(text, shipped_types=()) == []
+    assert idesc.drawing_cost(idesc.parse(text)[0]) == \
+        idesc.drawing_cost(idesc.parse(shown)[0])
+
+
+def test_marks_from_the_key_limits_count_the_evaluator_bound():
+    """A range from aux.Min and aux.Max is unknown when the file is checked:
+    ticks and labels count the evaluator's 128 marks, a literal range its
+    own."""
+    ticks = "ticks: {r: 45, every: 10, length: 5, stroke: ink.primary}"
+    literal = _draw_cost([ticks])
+    keyed = _draw_cost([ticks], {"range": {"from": "aux.Min",
+                                           "to": "aux.Max"}})
+    assert keyed == pytest.approx(literal * 128 / 11)
+    labels = "tick_labels: {r: 35, every: 10, size: 6}"
+    assert _draw_cost([labels], {"range": {"from": "aux.Min",
+                                           "to": "aux.Max"}}) > \
+        _draw_cost([labels]) * 128 / 11
+
+
+def test_cost_leaves_out_what_the_schema_refuses():
+    """A malformed element adds nothing to the cost (the schema pass refuses
+    it), and neither a string nor a boolean is read as a number."""
+    base = idesc.drawing_cost(idesc.parse(MINIMAL)[0])
+    for bad in ('circle: {cx: 50, cy: 50, r: "40", stroke: ink.primary}',
+                "circle: {cx: 50, cy: 50, r: true, stroke: ink.primary}",
+                'curve: {d: "M 0 0 L 1e3 0", stroke: ink.primary}',
+                'curve: {d: "L 0 0", stroke: ink.primary}'):
+        text = MINIMAL + f"  - {bad}\n"
+        doc, _ = idesc.parse(text)
+        assert idesc.drawing_cost(doc) == base, bad
+        assert "B5" not in _rules(idesc.validate(doc, shipped_types=())), bad
+
+
+def test_the_measured_faces_cost_under_the_art_cap():
+    """The public-domain Badseed altimeter (INS14 evidence) and the worked
+    art face sit well under the art cap; section 7 lists all five measured
+    faces."""
+    for path, low, high in (
+            (ROOT / "docs/images/ins14/alt_badseed.yaml", 45, 56),
+            (CORPUS / "valid/art_face.yaml", 15, 25)):
+        doc, _ = idesc.parse(path.read_bytes())
+        assert low < idesc.drawing_cost(doc)["art"] < high, path
+        assert "B5" not in _rules(idesc.validate(doc, shipped_types=()))

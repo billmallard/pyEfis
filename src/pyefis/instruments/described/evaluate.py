@@ -38,17 +38,17 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from pyefis.editor.instrument_description import (
-    BAND, CURVE_COMMAND_POINTS, GRADIENT_PREFIX, RED_AMBER_TOKENS,
-    STATIC_KINDS, is_red_or_amber)
+    BAND, BOX_HEIGHT, BOX_PAD, CHAR_ADVANCE, CURVE_COMMAND_POINTS,
+    GRADIENT_PREFIX, MAX_MARKS, RED_AMBER_TOKENS, STATIC_KINDS,
+    is_red_or_amber)
 from pyefis.screens import color_tokens
 
 DISPLAY_LIST_FORMAT = "makerplane.display_list/1"
 DEFAULT_FONT = "DejaVu Sans Condensed"
 
-# At most this many ticks or labels per element, whatever the key's range, and
+# At most MAX_MARKS ticks or labels per element, whatever the key's range, and
 # this many ops in all, so a bad aux range cannot make a paint unbounded (B5 at
-# run time).
-MAX_MARKS = 128
+# run time). MAX_MARKS lives with the validator, whose drawing cost counts it.
 MAX_OPS = 4096
 
 # The fail and old look's dim for the limit bands: the band colour at this
@@ -57,12 +57,11 @@ DIM_ALPHA = "66"
 FAIL_TEXT = "XXX"
 
 # Text geometry without font metrics, in units of the text's size. A boxed
-# text's frame is estimated from an average advance of 0.6 em; a tick label is
-# dropped by 0.35 em so its digits centre on the placement point.
-CHAR_ADVANCE = 0.6
-BOX_PAD = 0.2
+# text's frame is estimated from an average advance (CHAR_ADVANCE, with
+# BOX_PAD and BOX_HEIGHT, from the validator, whose drawing cost counts the
+# frame); a tick label is dropped by 0.35 em so its digits centre on the
+# placement point.
 BOX_ASCENT = 0.9
-BOX_HEIGHT = 1.2
 LABEL_DROP = 0.35
 
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")

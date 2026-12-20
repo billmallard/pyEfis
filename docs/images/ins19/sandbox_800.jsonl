@@ -1,0 +1,72 @@
+{"name": "corpus:art_face.yaml", "span": 800, "art_ops": 8, "frame_ops": 2, "art_ms": 5.69, "frame_ms": 0.48}
+{"name": "corpus:art_limits.yaml", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 3098.47, "frame_ms": 0.35}
+{"name": "corpus:curve_in_draw.yaml", "span": 800, "art_ops": 0, "frame_ops": 4, "art_ms": 0.0, "frame_ms": 1.65}
+{"name": "corpus:horizontal_bar.yaml", "span": 800, "art_ops": 0, "frame_ops": 17, "art_ms": 0.0, "frame_ms": 0.92}
+{"name": "corpus:limits.yaml", "span": 800, "art_ops": 0, "frame_ops": 4, "art_ms": 0.0, "frame_ms": 0.74}
+{"name": "corpus:max_elements.yaml", "span": 800, "art_ops": 0, "frame_ops": 256, "art_ms": 0.0, "frame_ms": 8.6}
+{"name": "corpus:minimal.yaml", "span": 800, "art_ops": 0, "frame_ops": 1, "art_ms": 0.0, "frame_ms": 0.45}
+{"name": "corpus:oil_pressure_dial.yaml", "span": 800, "art_ops": 0, "frame_ops": 394, "art_ms": 0.0, "frame_ms": 23.55}
+{"name": "corpus:primitives.yaml", "span": 800, "art_ops": 0, "frame_ops": 23, "art_ms": 0.0, "frame_ms": 3.43}
+{"name": "corpus:printed_scale_asi.yaml", "span": 800, "art_ops": 0, "frame_ops": 36, "art_ms": 0.0, "frame_ms": 4.65}
+{"name": "corpus:printed_scale_bar.yaml", "span": 800, "art_ops": 0, "frame_ops": 14, "art_ms": 0.0, "frame_ms": 0.52}
+{"name": "face:alt_badseed", "span": 800, "art_ops": 51, "frame_ops": 3, "art_ms": 10.32, "frame_ms": 0.53}
+{"name": "face:3-Pointer_Altimeter", "span": 800, "art_ops": 6, "frame_ops": 1, "art_ms": 33.88, "frame_ms": 0.05}
+{"name": "face:Airspeed_Indicator_mk", "span": 800, "art_ops": 84, "frame_ops": 1, "art_ms": 15.85, "frame_ms": 0.1}
+{"name": "face:Airspeed_indicator", "span": 800, "art_ops": 20, "frame_ops": 1, "art_ms": 6.04, "frame_ms": 0.07}
+{"name": "face:Altimeter", "span": 800, "art_ops": 65, "frame_ops": 1, "art_ms": 9.32, "frame_ms": 0.1}
+{"name": "face:Altimeter_marekcel", "span": 800, "art_ops": 435, "frame_ops": 1, "art_ms": 40.75, "frame_ms": 0.18}
+{"name": "art:zigzag n256 w1", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 446.03, "frame_ms": 0.29}
+{"name": "art:zigzag n1024 w1", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 1775.3, "frame_ms": 0.25}
+{"name": "art:zigzag n4096 w1", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 6846.81, "frame_ms": 0.33}
+{"name": "art:zigzag n256 w10", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 452.47, "frame_ms": 0.24}
+{"name": "art:zigzag n1024 w10", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 1754.66, "frame_ms": 0.47}
+{"name": "art:zigzag n4096 w10", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 9186.33, "frame_ms": 0.3}
+{"name": "art:zigzag n256 w100", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 620.02, "frame_ms": 0.31}
+{"name": "art:zigzag n1024 w100", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 2430.01, "frame_ms": 0.63}
+{"name": "art:zigzag n4096 w100", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 8778.19, "frame_ms": 0.24}
+{"name": "art:ring n1024 w2", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 12.16, "frame_ms": 0.24}
+{"name": "art:ring n1024 fill", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 2.99, "frame_ms": 0.28}
+{"name": "art:ring n4096 w2", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 50.7, "frame_ms": 0.35}
+{"name": "art:ring n4096 fill", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 18.69, "frame_ms": 0.68}
+{"name": "art:zigzag n4096 fill", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 4559.2, "frame_ms": 0.39}
+{"name": "art:hlines 1024 w1", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 23.71, "frame_ms": 0.3}
+{"name": "art:vlines 1024 w1", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 40.65, "frame_ms": 0.24}
+{"name": "art:diag lines 1024 w1", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 126.6, "frame_ms": 0.32}
+{"name": "art:1024 gradient circles", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 4024.78, "frame_ms": 0.29}
+{"name": "art:1024 flat circles", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 694.58, "frame_ms": 0.35}
+{"name": "art:1024 translucent rects", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 642.88, "frame_ms": 0.44}
+{"name": "art:1024 stroked circles w100", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 939.99, "frame_ms": 0.24}
+{"name": "art:1024 small circles", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 28.37, "frame_ms": 0.25}
+{"name": "art:dashed circles 64 tiny", "span": 800, "art_ops": 64, "frame_ops": 1, "art_ms": 4424.16, "frame_ms": 0.27}
+{"name": "art:dashed circles 64 w10 tiny", "span": 800, "art_ops": 64, "frame_ops": 1, "art_ms": 22628.71, "frame_ms": 0.44}
+{"name": "art:text 1024x32 s10", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 7067.95, "frame_ms": 0.24}
+{"name": "art:text 256x32 s100", "span": 800, "art_ops": 256, "frame_ops": 1, "art_ms": 1210.99, "frame_ms": 0.24}
+{"name": "art:text 64x32 s500", "span": 800, "art_ops": 64, "frame_ops": 1, "art_ms": 33.84, "frame_ms": 0.24}
+{"name": "art:rot45 zigzag n1024 w10", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 7570.95, "frame_ms": 0.24}
+{"name": "art:rot45 zigzag n256 w1", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 3274.42, "frame_ms": 0.24}
+{"name": "art:rot60 zigzag n1024 w10", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 11376.21, "frame_ms": 0.28}
+{"name": "art:rot60 zigzag n256 w1", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 3926.5, "frame_ms": 0.25}
+{"name": "art:rot90 zigzag n1024 w10", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 4255.22, "frame_ms": 0.47}
+{"name": "art:rot90 zigzag n256 w1", "span": 800, "art_ops": 1, "frame_ops": 1, "art_ms": 3198.68, "frame_ms": 0.51}
+{"name": "art:1024 small dense curves", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 1758.61, "frame_ms": 0.24}
+{"name": "art:text 1024x32 s20", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 5104.11, "frame_ms": 0.51}
+{"name": "art:text 1024x32 s50", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 7478.75, "frame_ms": 0.32}
+{"name": "art:1024 gradient-stroked circles w50", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 3364.44, "frame_ms": 0.3}
+{"name": "art:1024 linear gradient rects", "span": 800, "art_ops": 1024, "frame_ops": 1, "art_ms": 1503.84, "frame_ms": 0.5}
+{"name": "art:dashed lines w100 tiny", "span": 800, "art_ops": 64, "frame_ops": 1, "art_ms": 66.76, "frame_ms": 0.23}
+{"name": "draw:16 polylines 64 w1", "span": 800, "art_ops": 0, "frame_ops": 17, "art_ms": 0.0, "frame_ms": 2139.85}
+{"name": "draw:16 polylines 64 w10", "span": 800, "art_ops": 0, "frame_ops": 17, "art_ms": 0.0, "frame_ms": 3221.0}
+{"name": "draw:16 polylines 64 w100", "span": 800, "art_ops": 0, "frame_ops": 17, "art_ms": 0.0, "frame_ms": 8993.29}
+{"name": "draw:curve 1024 w1", "span": 800, "art_ops": 0, "frame_ops": 2, "art_ms": 0.0, "frame_ms": 2300.68}
+{"name": "draw:200 polygons 64 fill", "span": 800, "art_ops": 0, "frame_ops": 201, "art_ms": 0.0, "frame_ms": 16725.86}
+{"name": "draw:200 circles w100", "span": 800, "art_ops": 0, "frame_ops": 201, "art_ms": 0.0, "frame_ms": 168.59}
+{"name": "draw:200 arcs dash tiny w20", "span": 800, "art_ops": 0, "frame_ops": 201, "art_ms": 0.0, "frame_ms": 73654.64}
+{"name": "draw:200 text 32 s200", "span": 800, "art_ops": 0, "frame_ops": 201, "art_ms": 0.0, "frame_ms": 1204.99}
+{"name": "draw:group rot45 16 polylines w10", "span": 800, "art_ops": 0, "frame_ops": 17, "art_ms": 0.0, "frame_ms": 13880.91}
+{"name": "draw:tick_labels 8x128 s20", "span": 800, "art_ops": 0, "frame_ops": 809, "art_ms": 0.0, "frame_ms": 305.79}
+{"name": "draw:256 dense small polylines rot", "span": 800, "art_ops": 0, "frame_ops": 256, "art_ms": 0.0, "frame_ms": 705.91}
+{"name": "draw:group rot60 16 polylines w1", "span": 800, "art_ops": 0, "frame_ops": 17, "art_ms": 0.0, "frame_ms": 15894.16}
+{"name": "draw:group rot90 16 polylines w10", "span": 800, "art_ops": 0, "frame_ops": 17, "art_ms": 0.0, "frame_ms": 3746.95}
+{"name": "draw:200 star polygons rot", "span": 800, "art_ops": 0, "frame_ops": 201, "art_ms": 0.0, "frame_ms": 97635.79}
+{"name": "draw:256 lines w100", "span": 800, "art_ops": 0, "frame_ops": 256, "art_ms": 0.0, "frame_ms": 70.39}
+{"name": "draw:ticks 8x128 len100 w10", "span": 800, "art_ops": 0, "frame_ops": 1025, "art_ms": 0.0, "frame_ms": 211.67}
