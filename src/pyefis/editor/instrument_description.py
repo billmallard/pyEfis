@@ -777,8 +777,9 @@ def _check_b5(doc, ctx):
 # B5's drawing cost (docs/instrument_art_spec.md section 7, INS19). Computed
 # from the geometry in canvas units, without drawing. Lengths are straight-line
 # lengths (a curve's control polygon, which is never shorter than the curve),
-# with the square root written out so the configurator's twin computes the
-# same number. A group's translate and rotate move an element without changing
+# with the square root written out and every sum a plain left-to-right loop
+# (Python's sum() compensates), so the configurator's twin computes the same
+# number. A group's translate and rotate move an element without changing
 # its lengths, so groups are walked through.
 # --------------------------------------------------------------------------
 
@@ -836,7 +837,9 @@ def _path_cost(side, stroke_len, fill_len, segments, width, dash, extent):
     a piece of its own, with both ends across the full width."""
     pieces = 0.0
     if width > 0 and dash:
-        period = sum(max(d, COST_DASH_MIN * width) for d in dash)
+        period = 0.0
+        for d in dash:
+            period += max(d, COST_DASH_MIN * width)
         pieces = stroke_len * len(dash) / (2 * period)
     outline = (2 * stroke_len + fill_len + COST_WIDTH * width * segments
                + 2 * width * pieces) / side
@@ -956,7 +959,9 @@ def _element_cost(side, scale, kind, body):
         return path(_dist(*p[0], *p[1]), 0.0, 1, _extent(p))
     if kind in ("polyline", "polygon", "pointer"):
         p = _points(body.get("shape" if kind == "pointer" else "points"))
-        length = sum(_dist(*a, *b) for a, b in zip(p, p[1:]))
+        length = 0.0
+        for a, b in zip(p, p[1:]):
+            length += _dist(*a, *b)
         if kind == "polyline":
             return path(length, 0.0, len(p) - 1, _extent(p))
         length += _dist(*p[-1], *p[0])
