@@ -65,6 +65,17 @@ def _numeric_gauge(fix):
     return w, ["NUMOK"]
 
 
+def _numeric_hmm(fix):
+    """The endurance readout as shipped on the EMS2 fuel page: h:mm."""
+    from pyefis.instruments import gauges
+    w = gauges.NumericDisplay()
+    w.setDbkey("NUMOK")
+    w.value_format = "h:mm"
+    w.font_mask = "00:00"
+    w.setupGauge()
+    return w, ["NUMOK"]
+
+
 def _airspeed_tape(fix):
     from pyefis.instruments import airspeed
     return airspeed.Airspeed_Tape(show_tas=False, show_trend=False), ["IAS"]
@@ -172,6 +183,7 @@ CASES = {
     "horizontal_bar": _gauge("HorizontalBar", "NUMOK"),
     "vertical_bar": _gauge("VerticalBar", "NUMOK"),
     "numeric_gauge": _numeric_gauge,
+    "numeric_hmm": _numeric_hmm,
     "airspeed_tape": _airspeed_tape,
     "airspeed_dial": _airspeed_dial,
     "airspeed_box": _airspeed_box,

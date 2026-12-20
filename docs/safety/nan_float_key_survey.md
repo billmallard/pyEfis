@@ -5,7 +5,7 @@ here.** No authority has reviewed this survey. It is evidence for one row of the
 assessment (`fha_avionics_stack.md`, GW-7 and open item O16), written for Experimental
 Amateur-Built use.
 
-**Surveyed:** pyEfis `dev` cdc05d4e and fix-gateway `dev` a6b7352f, 2026-12-20.
+**Surveyed:** pyEfis `dev` 19f0319d and fix-gateway `dev` a6b7352f, 2026-12-20.
 
 ## 1. The question
 
@@ -50,7 +50,7 @@ The outcome classes are the ones the pilot meets:
 
 | Widget (shipped PFD) | Key | Outcome with NaN, flags clean | Line | How |
 |---|---|---|---|---|
-| Airspeed tape | IAS | **Abort** on the write. The slot redraws the numeric box, which does `int(self._value / ...)` | `instruments/NumericalDisplay/__init__.py:201`, from `instruments/airspeed/__init__.py:501` | Run |
+| Airspeed tape | IAS | **Abort** on the write. The slot redraws the numeric box, which does `int(self._value / ...)` | `instruments/NumericalDisplay/__init__.py:201`, from `instruments/airspeed/__init__.py:503` | Run |
 | Altimeter tape (numeric box on, as shipped) | ALT | **Abort** on the write, same line | `NumericalDisplay/__init__.py:201`, from `instruments/altimeter/__init__.py:506` | Run |
 | HSI | HEAD | **Abort** at paint: `round(self._heading / step)` | `instruments/hsi/__init__.py:1131` | Run |
 | Heading box | HEAD | **Abort** at paint: `int(value) % 360` | `instruments/hsi/__init__.py:2982` | Run |
@@ -58,11 +58,11 @@ The outcome classes are the ones the pilot meets:
 | Any of the four above, display restarted while the gateway still holds the NaN | IAS, ALT, HEAD | **Abort** again while the widget is built, so the display does not come back until the key holds a number | as above | Run (airspeed, altimeter, HSI) |
 | HSI | ROT (turn-rate arc, on by default) | **Abort** at paint: `int(round(-d * 16))`; the cap and the near-zero test are both false for NaN | `hsi/__init__.py:1056` | Read |
 | HSI | TOFROM, NAVTYPE, BRGnSRC, ADF1FREQ | **Abort** at paint or in a slot, each an `int(round(...))` of the value | `hsi/__init__.py:1276`, `:2772`, `:2087`, `:2250` | Read |
-| Airspeed tape TAS box; airspeed box | TAS, GS, IAS | **Abort**: `str(int(round(...)))` | `airspeed/__init__.py:825`, `:951` | Read |
-| VSI trend tape (`Alt_Trend_Tape`) | VS | **Abort** in the slot: `str(int(self._vs))` | `instruments/vsi/__init__.py:641` | Read |
+| Airspeed tape TAS box; airspeed box | TAS, GS, IAS | **Abort**: `str(int(round(...)))` | `airspeed/__init__.py:845`, `:971` | Read |
+| VSI trend tape (`Alt_Trend_Tape`) | VS | **Abort** in the slot: `str(int(self._vs))` | `instruments/vsi/__init__.py:904`, `:907` | Read |
 | Selected-altitude box on the altimeter tape | ALTSEL | **Abort** at paint | `instruments/altimeter/altsel.py:158` | Read |
 | Baro box, hPa units | BARO | **Abort** at paint; in inHg (the default) it prints `nan` | `altimeter/__init__.py:605` | Read |
-| Mode annunciator; autopilot target boxes | VSSEL, IASSEL, APALTREF, ALTSEL, HEADBUG | **Abort** at paint, while that mode or box is shown | `instruments/autopilot/fma.py:94-103`; `instruments/autopilot/__init__.py:747`, `:751` | Read |
+| Mode annunciator; autopilot target boxes | VSSEL, IASSEL, APALTREF, ALTSEL, HEADBUG | **Abort** at paint, while that mode or box is shown | `instruments/autopilot/fma.py:102-111`; `instruments/autopilot/__init__.py:745` | Read |
 | Attitude indicator | PITCH | **Misleading.** In 8 repeated runs, from 10 deg nose-up, the picture either filled with sky with no horizon and no ladder (6 runs) or held the last pitch (2 runs). With roll then moved to 30 deg, no run showed the bank: the picture stayed wings-level or broke into a wedge. No flag in any run. It came back within frames of PITCH holding a number again. The unusual-attitude chevrons are suppressed (every test false); with synthetic vision on, the view is clamped to +89 deg nose-up | `instruments/ai/ai_widget.py:2206` (slot), `:1813-1815` (chevrons), `:1631` (SVS clamp) | Run (no SVS); SVS read |
 | Attitude indicator | ROLL | **Misleading or blank.** The picture is drawn through `rotate(nan)`: in the run the sky and ground vanished and only the aircraft symbol stayed, with no flag. The excessive-bank caution is suppressed | `ai_widget.py:1720-1725`, `:1887` | Run |
 | Attitude indicator | ALAT, AOA | **Silent non-alarm**: no slip caution, no pitch-limit cue | `ai_widget.py:1884`, `:1964` | Read |
@@ -71,9 +71,10 @@ The outcome classes are the ones the pilot meets:
 | Heading tape (`DG_Tape`) | HEAD | **Misleading.** In the run the tape moved from 090 to 360 and showed north, valid | `hsi/__init__.py:3100` | Run |
 | HSI | CDI, GSI, COURSE | **Blank.** The deviation bar, the glideslope diamond or the whole course pointer is not drawn, and no NAV or GS flag is raised | `hsi/__init__.py:1244`, `:1274`, `:1304` | Run (CDI, GSI); COURSE read |
 | HSI | GSV, CDIV | **Silent.** A NaN glideslope validity hides the scale without a GS flag; a NaN CDI validity reads as signal present | `hsi/__init__.py:2016`, `:2024` | Read |
-| Airspeed dial, altimeter dial, VSI dial, PFD VSI dot | IAS, ALT, VS | **Blank**: no needle or dot, no flag | `airspeed/__init__.py:212`, `altimeter/__init__.py:180`, `vsi/__init__.py:170`, `:333` | Run |
-| Airspeed trend bar (`AS_Trend_Tape`) | IAS | **Misleading**: pinned at full-scale acceleration, and held there for 3 s after the value returns | `vsi/__init__.py:430` | Read |
-| PFD VSI selected-VS bug | VSSEL | **Misleading**: pinned at the bottom, maximum descent | `vsi/__init__.py:232` | Read |
+| Airspeed dial, altimeter dial, VSI dial | IAS, ALT, VS | **Blank**: no needle, no flag | `airspeed/__init__.py:212`, `altimeter/__init__.py:180`, `vsi/__init__.py:176` | Run |
+| PFD VSI dot | VS | **Misleading.** The dot is placed by `scale_y`, whose descent branch ends in `min(float(h), nan)`, which returns `h`: the dot is drawn at the bottom of the scale, maximum descent, shown valid | `vsi/__init__.py:465-466`, `:575` | Run
+| Airspeed trend bar (`AS_Trend_Tape`) | IAS | **Misleading**: pinned at full-scale acceleration, and held there for 3 s after the value returns | `vsi/__init__.py:672` | Read |
+| PFD VSI selected-VS bug | VSSEL | **Misleading**: pinned at the bottom, maximum descent | `vsi/__init__.py:465-466` (the same `scale_y`) | Read |
 | Turn coordinator | ALAT, ROT | **Blank**: the ball, or the airplane symbol, is not drawn; no excessive-slip caution | `instruments/tc/__init__.py:152-163`, `:224` | Run |
 | Value text (`ValueDisplay`) | any | **Text `nan`** in the normal colour | `instruments/misc/__init__.py:308` | Run |
 | Baro knob, selected-altitude knob | BARO, ALTSEL | **Misleading write.** A knob step from NaN writes the key's maximum (31.50 inHg; the selected altitude's top) back to the gateway | `altimeter/__init__.py:716-717`, `altsel.py:82` | Read |
@@ -82,15 +83,16 @@ The outcome classes are the ones the pilot meets:
 
 | Consumer | Key | Outcome with NaN, flags clean | Line | How |
 |---|---|---|---|---|
-| Arc, horizontal bar, vertical bar and numeric gauges | any engine key | **Silent non-alarm.** All four limit tests in `setColors` are false, so the value takes the normal text colour. A gauge already in alarm goes from red (`#ff0000`) to white (`#ffffff`) when the NaN arrives | `instruments/gauges/abstract.py:428-436` | Run (all four types) |
-| Same gauges, readout and pointer | any | **Text `nan`**; the pointer or indicator line is not drawn. A segmented bar may draw as full (read) | `abstract.py:234-236`; `gauges/arc.py:164-168`; `horizontalBar.py:168-178`; `verticalBar.py:317-327` | Run |
-| Vertical bar peak and lean modes | EGT, CHT | **Latches.** A peak reset or lean press while the value is NaN stores NaN as the reference, and every later comparison is false until the next reset, after the data has recovered | `verticalBar.py:94-98`, `:195-202`; `abstract.py:461` | Read |
+| Arc, horizontal bar, vertical bar and numeric gauges | any engine key | **Silent non-alarm.** All four limit tests in `setColors` are false, so the value takes the normal text colour. A gauge already in alarm goes from red (`#ff0000`) to white (`#ffffff`) when the NaN arrives | `instruments/gauges/abstract.py:468-476` | Run (all four types) |
+| Same gauges, readout and pointer | any | **Text `nan`**; the pointer or indicator line is not drawn. A segmented bar may draw as full (read) | `abstract.py:250-252`; `gauges/arc.py:186-190`; `horizontalBar.py:178-188`; `verticalBar.py:329-339` | Run |
+| Endurance readout, `h:mm` format (shipped on the EMS2 fuel page) | ENDUR | **Abort** at paint: `int(float(seconds))`. The gateway's fuel computer writes 86400 s rather than NaN on a NaN flow (section 5), so this needs a NaN from another writer of ENDUR | `instruments/gauges/numeric.py:33`, from `:60` | Run |
+| Vertical bar peak and lean modes | EGT, CHT | **Latches.** A peak reset or lean press while the value is NaN stores NaN as the reference, and every later comparison is false until the next reset, after the data has recovered | `verticalBar.py:94-98`, `:195-202`; `abstract.py:501` | Read |
 | Hottest-cylinder selection | CHT, EGT | **Silent.** A NaN score stops the swap loop, so a hotter cylinder held off screen is not promoted into view while the NaN lasts | `screens/screenbuilder_cylinders.py:189`, `:203-207` | Read |
-| Gauge knob edit on an int request key; radio tuning knob | the edited key | **Abort** on the first knob detent: `int(round(value))` | `abstract.py:673`; `gauges/radio_tuning.py:89` | Read |
+| Gauge knob edit on an int request key; radio tuning knob | the edited key | **Abort** on the first knob detent: `int(round(value))` | `abstract.py:713`; `gauges/radio_tuning.py:89` | Read |
 | Annunciator value lamp | any | **Misleading**: `bool(nan)` is true, so the lamp lights. Value lamps are capped at status or advisory | `instruments/annunciator/__init__.py:200` | Read |
-| Annunciator `when:` lamp | any | **Silent non-alarm**: `OILP lt 25` is false, so the lamp stays off | `instruments/annunciator/__init__.py:195`, `instruments/conditions.py:83-91` | Read |
+| Annunciator `when:` lamp | any | **Silent non-alarm**: `OILP lt 25` is false, so the lamp stays off | `instruments/annunciator/__init__.py:195`, `instruments/conditions.py:96` | Read |
 | Annunciator enum lamp | any | Guarded (`math.isfinite`) | `annunciator/__init__.py:182` | Read |
-| Described instruments | any, and their limits | Guarded: a NaN value or limit is treated as missing. The readout and pointer are blank, with no fail look, and no alarm colour | `instruments/described/evaluate.py:116` | Read |
+| Described instruments | any, and their limits | Guarded: a NaN value or limit is treated as missing. The readout and pointer are blank, with no fail look, and no alarm colour | `instruments/described/evaluate.py:138` | Read |
 | CAS window and tone | CASSEQ, CASCNT, CASTOP | Not exposed: int keys, which the client refuses NaN for. pyEfis takes no float threshold decision for CAS | `instruments/cas/model.py:218-230` | Read |
 | Link watchdog | frame timing | Not exposed: a NaN still arrives as a frame | `fix_watchdog.py:110` | Read |
 
