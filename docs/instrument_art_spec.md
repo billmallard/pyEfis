@@ -441,9 +441,11 @@ under both caps in size-10 text, the costliest shape per unit measured on the Pi
 - **`draw` at its cap is not one frame in the worst case.** A file of size-10 text at the cap
   takes 290 ms a frame at 800 px: a stutter, not a freeze. Real files stay near a frame: the
   oil dial at its worst case draws in 14 ms. A cap that held the worst case to one frame (33 ms)
-  would be about a ninth of 144, and would refuse the worked oil dial itself. The per-frame
-  budget is the project owner's call (pyEfis#932); caching the static part of `draw` as art is
-  cached would leave only the pointer, readout and fill bar to draw each frame.
+  would be about a ninth of 144, and would refuse the worked oil dial itself. **The project
+  owner accepted 144 with this worst case (2026-12-20, pyEfis#932).** The follow-up is to cache
+  the static part of `draw` the way art is cached, so that only the pointer, readout and fill bar
+  are drawn each frame. That changes what the frame cost counts, so it is its own format change,
+  with its own review.
 - Cost per unit still varies: the costliest file tried is 24 times the cheapest real file at
   800 px, and the costliest per unit sets the timing above. A shape costlier per unit than any tried would draw slower at the
   cap; the corpus holds the files that set the caps.
