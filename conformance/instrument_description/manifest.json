@@ -269,7 +269,12 @@
     {
       "file": "valid/art_limits.yaml",
       "expect": "valid",
-      "why": "every art limit at once: 1024 art elements, 32 gradients of 16 stops, 16384 curve points, a d of 90112 characters, 262144 bytes (INS13)"
+      "why": "every art limit at once: 1024 art elements, 32 gradients of 16 stops, 16384 curve points, a d of 90112 characters, 262144 bytes, drawing cost under its cap (INS13, INS19)"
+    },
+    {
+      "file": "valid/drawing_cost_limits.yaml",
+      "expect": "valid",
+      "why": "just under both drawing-cost limits: draw 143.7 canvas sides a frame, art 255.7 (INS19)"
     },
     {
       "file": "invalid/b1_art_token_colour.yaml",
@@ -375,6 +380,36 @@
       "file": "invalid/b5_file_size_no_art.yaml",
       "expect": "B5",
       "why": "65537 bytes without art: the version 1 limit of 65536 stands"
+    },
+    {
+      "file": "invalid/b5_frame_cost.yaml",
+      "expect": "B5",
+      "why": "draw and on_fail cost 144.3 canvas sides a frame, at most 144 (INS19)"
+    },
+    {
+      "file": "invalid/b5_art_cost.yaml",
+      "expect": "B5",
+      "why": "art costs 256.3 canvas sides, at most 256 (INS19)"
+    },
+    {
+      "file": "invalid/b5_cost_wide_curve.yaml",
+      "expect": "B5",
+      "why": "INS14 stress: one 4096-point art curve of width 100 crossing the canvas (INS19)"
+    },
+    {
+      "file": "invalid/b5_cost_gradient_circles.yaml",
+      "expect": "B5",
+      "why": "INS14 stress: 1024 canvas-sized circles with a translucent radial gradient (INS19)"
+    },
+    {
+      "file": "invalid/b5_cost_wide_polylines.yaml",
+      "expect": "B5",
+      "why": "INS14 stress, version 1 only: 16 polylines of 64 points at width 100 (INS19)"
+    },
+    {
+      "file": "invalid/b5_cost_curve_in_draw.yaml",
+      "expect": "B5",
+      "why": "INS14 stress: one 1024-point curve of width 1 crossing the canvas, in draw (INS19)"
     },
     {
       "file": "invalid/b6_art_red_radial.yaml",

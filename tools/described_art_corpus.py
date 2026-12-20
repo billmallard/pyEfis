@@ -7,13 +7,20 @@ by hand: a file at every cap (``valid/art_limits.yaml``) and, for each cap, a
 file one past it that is otherwise valid (``invalid/b5_*.yaml``). Each is
 ``valid/minimal.yaml`` with an ``art`` block added.
 
+The drawing-cost limits (INS19) are written here too: a file just under both
+cost caps (``valid/drawing_cost_limits.yaml``), one just past each, and the
+four INS14 stress cases, which every count limit accepts.
+
     PYTHONPATH=src python tools/described_art_corpus.py --check   # exit 1 on a drift
     PYTHONPATH=src python tools/described_art_corpus.py --write   # regenerate
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
+
+from pyefis.editor import instrument_description as idesc
 
 ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "conformance" / "instrument_description"
@@ -39,8 +46,10 @@ def minimal_body():
 
 
 def short_d(points):
-    """``points`` coordinate pairs in short numbers: M then L."""
-    parts = ["M 1 2"] + [f"L {i % 97} {i % 89}" for i in range(1, points)]
+    """``points`` coordinate pairs in short numbers, M then L, a hundredth of
+    a unit apart, so the count is the only limit the curve meets."""
+    parts = ["M 1 2"] + [f"L {'1.01' if i % 2 else '1'} 2"
+                         for i in range(1, points)]
     return " ".join(parts)
 
 
@@ -74,7 +83,7 @@ def art_block(curves=(), gradients=0, stops_each=2, fillers=0):
                          f"stops: {stops(stops_each)}}}")
     lines.append("  draw:")
     for d in curves:
-        lines.append(f'    - curve: {{d: "{d}", stroke: "#c0c0c0"}}')
+        lines.append(f'    - curve: {{d: "{d}", fill: "#c0c0c0"}}')
     fill = "gradient.g0" if gradients else '"#808080"'
     for i in range(fillers):
         lines.append(f"    - circle: {{cx: {i % 100}, cy: {i // 100}, r: 1, "
@@ -144,6 +153,140 @@ def build():
         f"Refused under B5: {FILE_BYTES + 1} bytes without art, at most "
         f"{FILE_BYTES} (the version 1 limit stands)."], "",
         FILE_BYTES + 1)
+    files.update(build_cost(body, header))
+    return files
+
+
+# The drawing-cost files. Text of 32 characters at size 10 on a 100-unit
+# canvas is the costliest shape per unit measured on the Pi 5 at 800 px, in
+# both layers (spec section 7): Qt draws glyphs that large as outlines.
+COST_TEXT = "W8@#" * 8
+COST_MARGIN = 0.3
+
+
+def _dump(el):
+    return json.dumps(el, separators=(", ", ": "))
+
+
+def _with(body, draw=(), art=(), gradients=None):
+    text = body
+    if draw:
+        text = text.replace("\ndraw:\n", "\ndraw:\n" + "".join(
+            f"  - {_dump(e)}\n" for e in draw), 1)
+    if art:
+        text += "\nart:\n"
+        if gradients:
+            text += "  gradients:\n" + "".join(
+                f"    {k}: {_dump(v)}\n" for k, v in gradients.items())
+        text += "  draw:\n" + "".join(f"    - {_dump(e)}\n" for e in art)
+    return text
+
+
+def _cost(text):
+    doc, refusals = idesc.parse(text.encode("utf-8"))
+    assert doc is not None, refusals
+    return idesc.drawing_cost(doc)
+
+
+def _to_cost(layer, target, unit, ring, make):
+    """``make(elements)`` with as many ``unit`` as stay under ``target``, then
+    a circle outline (``ring`` with its radius set) sized to land within
+    0.01 below it."""
+    key = "frame" if layer == "draw" else "art"
+    n = 0
+    while _cost(make([unit] * (n + 1)))[key] < target - 1:
+        n += 1
+    lo, hi = 0.0, 50.0
+    for _ in range(40):
+        mid = round((lo + hi) / 2, 2)
+        r = {"circle": dict(ring["circle"], r=mid)}
+        if _cost(make([unit] * n + [r]))[key] <= target:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo <= 0.01:
+            break
+    text = make([unit] * n + [{"circle": dict(ring["circle"], r=lo)}])
+    got = _cost(text)[key]
+    assert target - 0.05 <= got <= target, (layer, target, got)
+    return text
+
+
+def across(n, side=100):
+    """``n`` points, every segment crossing the canvas (INS14 stress)."""
+    return " ".join(["M 0 0"] + [f"L {(i % 2) * side} {(i * 7) % side}"
+                                 for i in range(1, n)])
+
+
+def build_cost(body, header):
+    files = {}
+    text = {"text": {"x": 0, "y": 50, "text": COST_TEXT, "size": 10}}
+    art_text = {"text": dict(text["text"], fill="#c0c0c0")}
+    ring = {"circle": {"cx": 50, "cy": 50, "r": 1, "stroke": "ink.primary",
+                       "width": 1}}
+    art_ring = {"circle": dict(ring["circle"], stroke="#c0c0c0")}
+    frame_cap, art_cap = idesc.MAX_FRAME_COST, idesc.MAX_ART_COST
+
+    def both(frame_target, art_target):
+        draw = _to_cost("draw", frame_target, text, ring,
+                        lambda els: _with(body, draw=els))
+        draw_els = idesc.parse(draw.encode())[0]["draw"][:-1]
+        return _to_cost("art", art_target, art_text, art_ring,
+                        lambda els: _with(body, draw=draw_els, art=els))
+
+    files["valid/drawing_cost_limits.yaml"] = header([
+        "Just under both drawing-cost limits (docs/instrument_art_spec.md "
+        "section 7):",
+        f"draw costs within 0.05 of {frame_cap} canvas sides a frame, art "
+        f"within 0.05 of {art_cap}.",
+        "Size-10 text, the costliest shape per unit measured. Written by "
+        "tools/described_art_corpus.py.",
+    ]) + both(frame_cap - COST_MARGIN, art_cap - COST_MARGIN)
+
+    def invalid(name, lines, text_):
+        files[f"invalid/{name}.yaml"] = header(
+            lines + ["valid/minimal.yaml with one change. Written by "
+                     "tools/described_art_corpus.py."]) + text_
+
+    invalid("b5_frame_cost", [
+        f"Refused under B5: draw costs {frame_cap + COST_MARGIN:g} canvas "
+        f"sides a frame, at most {frame_cap}."],
+        _to_cost("draw", frame_cap + COST_MARGIN, text, ring,
+                 lambda els: _with(body, draw=els)))
+    invalid("b5_art_cost", [
+        f"Refused under B5: art costs {art_cap + COST_MARGIN:g} canvas "
+        f"sides, at most {art_cap}."],
+        _to_cost("art", art_cap + COST_MARGIN, art_text, art_ring,
+                 lambda els: _with(body, art=els)))
+    # The INS14 stress cases (docs/images/ins14/stress.py), each valid under
+    # every count limit and each seconds to draw on the Pi 5.
+    stops = [[round(i / 15, 4), "#%02x%02x%02x80" % ((16 * i,) * 3)]
+             for i in range(16)]
+    polyline = {"polyline": {"points": [[(i % 2) * 100, (i * 7) % 100]
+                                        for i in range(64)],
+                             "stroke": "#c0c0c0", "width": 100}}
+    invalid("b5_cost_wide_curve", [
+        "Refused under B5: one 4096-point art curve of width 100 crossing "
+        "the canvas,",
+        "4.4 s to draw once at 480 px on the Pi 5 (INS14)."],
+        _with(body, art=[{"curve": {"d": across(4096), "stroke": "#c0c0c0",
+                                    "width": 100}}]))
+    invalid("b5_cost_gradient_circles", [
+        "Refused under B5: 1024 canvas-sized circles with a translucent "
+        "radial gradient (INS14)."],
+        _with(body, art=[{"circle": {"cx": 50, "cy": 50, "r": 50,
+                                     "fill": "gradient.g"}}] * 1024,
+              gradients={"g": {"radial": [50, 50, 50], "stops": stops}}))
+    invalid("b5_cost_wide_polylines", [
+        "Refused under B5, version 1 only: 16 polylines of 64 points at "
+        "width 100,",
+        "2.5 s a frame at 480 px on the Pi 5 (INS14)."],
+        _with(body, draw=[polyline] * 16))
+    invalid("b5_cost_curve_in_draw", [
+        "Refused under B5: one 1024-point curve of width 1 crossing the "
+        "canvas, in draw (INS14)."],
+        _with(body, draw=[{"curve": {"d": across(1024),
+                                     "stroke": "#c0c0c0"}}]))
     return files
 
 
