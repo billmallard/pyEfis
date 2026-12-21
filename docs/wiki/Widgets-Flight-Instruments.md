@@ -23,9 +23,10 @@ too. Each table is generated from pyEFIS's instrument registry; see
 | `turn_coordinator` | Rate-of-turn and slip. |
 | `wind_display` | Head/tail and cross wind components. |
 
-The altitude tape's altimeter-setting and selected-altitude boxes, and the
-airspeed tape's selected-airspeed box while it is shown, can be selected with
-the knob; give the tape an `encoder_order`. The HSI's HDG and CRS take the
+The altitude tape's altimeter-setting and selected-altitude boxes, the
+airspeed tape's selected-airspeed box, and the selected-VS box on
+`altimeter_trend_tape` and `vsi_pfd` can be selected with the knob; give the
+instrument an `encoder_order`. The HSI's HDG and CRS take the
 knob after a touch, but are not on the knob walk. The other flight
 instruments are not on the knob.
 
@@ -249,8 +250,10 @@ Values it reads from the FIX item, set in fix-gateway (the aircraft parameters),
 ## `vsi_pfd`
 
 A narrow strip with a dot that rides up and down with the rate, on a scale that
-spreads out the low rates. When `VS` is bad the dot turns amber inside an amber
-frame; when it is old or failed a red X across the strip replaces it. While
+spreads out the low rates. A box at the top shows the selected vertical speed
+(`VSSEL`) and can be touched to set it. When `VS` is bad the dot turns amber
+inside an amber frame; when it is old or failed a red X across the scale
+replaces it, and the box stays. While
 the autopilot reports VS as the active vertical mode, a `VSSEL` bug sits on
 the left edge; see
 [Autopilot targets](Airspeed-Altitude-and-Vertical-Speed#autopilot-targets).
