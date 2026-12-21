@@ -79,6 +79,27 @@ On the stock screens, the **EMS** button turns red while any CHT or EGT is
 annunciating, so you can see from the PFD that the engine wants a look. Touch it
 to go to the EMS screen.
 
+## Fuel computer
+
+fix-gateway's `fuel` plugin turns the fuel flow into fuel used and subtracts it
+from a load you set. pyEFIS shows its figures and computes none itself. The
+stock EMS2 screen carries them in a strip under the bars:
+
+| Label | FIX key | Shows |
+|---|---|---|
+| USED | `FUELUSED` | Fuel used, gallons, one decimal. |
+| REM | `FUELREM` | Fuel remaining, gallons, one decimal. Failed until a load is set. |
+| END | `ENDUR` | Endurance in hours and minutes (`3:47`). The minutes are cut, never rounded up. |
+| FUEL LOAD | `FUELSTAT` | The load's status; touch it to set the load. See [`fuel_load`](Widgets-Text-and-Interactive#fuel_load). |
+
+The `fuel` plugin ships off; without it the strip reads stale or failed. To
+put the strip on another screen, include `includes/fuel/fuel_computer.yaml`;
+it is laid out on 10 rows by 100 columns.
+
+For an external fuel computer such as a Shadin FC-10, see the `FUEL_COMPUTER`
+flag in
+[Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#feature-flags-enabled).
+
 ## Setting a value with a gauge
 
 A gauge can also set the value it shows. Give it an `encoder_set_key` and select it with the knob: turn to change it, push to

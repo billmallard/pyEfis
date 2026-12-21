@@ -1,6 +1,6 @@
 # Text & Interactive
 
-Text readouts, buttons, lists, checklists, annunciator lamps, COM and NAV radios and the transponder. Each option table below is
+Text readouts, buttons, lists, checklists, annunciator lamps, COM and NAV radios, the transponder, the audio panel and the fuel-load control. Each option table below is
 generated from pyEFIS's instrument registry, the same records the
 configurator's Properties panel shows; see
 [Widget Reference](Widget-Reference#how-to-read-these-pages). The flight plan
@@ -18,6 +18,7 @@ page is on [Navigation](Widgets-Navigation#flight_plan).
 | `nav_radio` | One NAV radio: active and standby frequencies, the station ident, a VOR or LOC tag and a flip-flop key. | touch and knob |
 | `xpdr` | The transponder's control head: code, mode, reply, IDENT, VFR, a 0-7 keypad, and a special code annunciated. | touch and knob |
 | `audio_panel` | The audio panel: seat, intercom mode, mic select, receiver listen, isolation, alerts, AUX and levels, as on the Tessera AUDIO page. | touch |
+| `fuel_load` | The fuel computer's load control: the load's status, the last answer, and a panel to set the load. | touch |
 
 For a number that turns yellow or red at its own limits, use
 [`numeric_display`](Widgets-Engine-Gauges#numeric_display) instead of
@@ -774,7 +775,7 @@ and the mode a red `XXX`; a bad one stays, in amber. The lamps, IDENT and the
 mode keys never show their last state when their key is not current: they
 draw a grey dashed outline. So does the place under the code while
 `XPDRSPECIAL` is not current, so a stale code reads neither as an emergency
-nor as none. The altitude and flight ID are blank unless current. On the
+nor as none. The altitude and flight ID are blank when failed, old or missing, and amber when bad. On the
 X-Plane bench nothing writes `XPDRALT` or `XPDRADSB`, so the altitude is blank
 and the ADS-B lamp dashed: the altitude shown is only ever the one the
 transponder transmits, never the air data altitude (14 CFR 91.217). With no
@@ -857,7 +858,7 @@ display and a Tessera pressing the same key at once all agree.
 or a key a control reads is old, bad, failed or not in the database, that
 control reads NO DATA, greyed with a dashed outline, and a press does
 nothing. A level shows `--`. A level reported bad stays, in amber. SEAT
-still works.
+still works. AUDIO PATH itself reads NO DATA in amber.
 
 The keys are fix-gateway's audio panel block (`database/audio_panel.yaml`).
 
@@ -868,6 +869,61 @@ The keys are fix-gateway's audio panel block (`database/audio_panel.yaml`).
   span: {rows: 40, columns: 60}
   options:
     station: 1
+```
+
+---
+
+## `fuel_load`
+
+<!-- generated:fuel_load -->
+
+**Fuel Load** · palette category `control`
+
+FIX keys it reads by default: `FUELCMD`, `FUELCMDACK`, `FUELMSG`, `FUELSTAT`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `start_default` | As of start, by default | on | on / off | the panel opens with AS OF START on, so FULL, TABS and SET apply the load as of engine start (@START) and keep the burn since; the gateway refuses it without a tach |
+
+<!-- /generated -->
+
+The fuel-load control for fix-gateway's `fuel` plugin, which counts fuel used
+from the fuel flow and subtracts it from a load you set. pyEFIS computes no
+fuel figure itself. The tile shows FUEL LOAD, the load's status from
+`FUELSTAT`, and the answer to the last request. The status is NO LOAD SET,
+LOAD SET, RESTORED: CONFIRM or FLOW GAP (both when both apply). It reads NO
+FUEL COMPUTER when `FUELSTAT` is old, bad, failed or missing.
+
+Touch the tile to open the panel over the screen:
+
+- **The command**: FULL, TABS, SET, ADD, TANKS or SAME. The fuel plugin
+  decides what each does.
+- **Gallons** for SET and ADD, on a keypad: up to five characters. The panel
+  checks only that it is a number; the plugin checks the range.
+- **AS OF START** applies the load as of engine start and keeps the burn
+  since. It applies to FULL, TABS and SET only and is never sent with the
+  others. The panel opens with it on unless `start_default` is off. Without
+  a tach the plugin refuses it; turn it off.
+- **SENDS** shows the line SEND will write.
+- **SEND** writes one line to `FUELCMD`. Nothing more is sent until that line
+  is answered or 3 s pass.
+- **CLOSE**, or 30 s with no touch, closes the panel.
+
+The answer line reads SENT while waiting, then DONE or REFUSED with the
+plugin's note or reason (`FUELCMDACK` says which, `FUELMSG` carries the
+text), or NO REPLY after 3 s. NO REPLY never means the load was set; a late
+answer still replaces it.
+
+The readouts beside it on the EMS2 screen are plain `numeric_display` gauges
+on `FUELUSED`, `FUELREM` and `ENDUR`; see
+[Engine Monitoring](Engine-Monitoring#fuel-computer). With no fuel keys in the
+gateway the tile reads NO FUEL COMPUTER and a touch does nothing. pyEFIS looks
+`FUELCMD` up once, when the screen is built.
+
+```yaml
+- type: fuel_load
+  options:
+    start_default: true
 ```
 
 ---
