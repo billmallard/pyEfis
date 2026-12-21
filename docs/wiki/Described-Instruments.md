@@ -226,7 +226,8 @@ The full list of primitives:
 | `polyline` | `points`, `stroke` | `width`, `dash` | 2 to 64 points |
 | `polygon` | `points` | `fill`, `stroke`, `width` | 3 to 64 points |
 | `arc` | `cx`, `cy`, `r`, `start`, `sweep`, `stroke` | `width`, `dash` | angles as in `scale.angle` |
-| `text` | `x`, `y`, `text`, `size` | `font`, `fill`, `anchor`, `box`, `role` | `box: true` frames it |
+| `curve` | `d` | `fill`, `stroke`, `width`, `dash`, `cap`, `join`, `fill_rule` | a path; see [Curves](#curves) |
+| `text` | `x`, `y`, `text`, `size` | `font`, `fill`, `anchor`, `weight`, `box`, `role` | `box: true` frames it; `weight` is `normal` or `bold` |
 | `group` | `draw` | `translate`, `rotate` | at most 4 deep |
 | `bands` | `width` | `r` or `offset` | the limit arcs or bars |
 | `ticks` | `every`, `length`, `stroke` | `r` or `offset`, `width` | |
@@ -251,6 +252,25 @@ A colour (`fill`, `stroke`) is a colour token (`ink.primary`, `line.border`,
 the name of one of the file's `color` options, a literal `#rrggbb`, or `band`
 on a `pointer`, `fill_bar` or `readout`.
 
+### Curves
+
+```yaml
+- curve: {d: "M 15 70 C 5 40 25 10 50 10 C 75 10 95 40 85 70", stroke: ink.secondary, width: 2}
+```
+
+`d` is path data in a fixed form. It starts with `M x y`, then any of
+`M x y`, `L x y`, `Q x1 y1 x y`, `C x1 y1 x2 y2 x y` and `Z`. Commands are
+capital letters with absolute coordinates, separated by single spaces. Each
+number has at most five digits before the point and two after. Anything
+else, such as lower-case commands, commas, `H`, `V` or `A`, is refused.
+
+- `cap` is `butt` (the default), `round` or `square`. `join` is `miter` (the
+  default), `round` or `bevel`. `fill_rule` is `nonzero` (the default) or
+  `evenodd`.
+- A curve may be used in `draw`, `on_fail` and `art`. `M` and `L` are one
+  point, `Q` two and `C` three. A curve has at most 4096 points, and the file
+  at most 16384.
+
 ### on_fail
 
 ```yaml
@@ -265,6 +285,44 @@ appears on failure, it may use any colour, red included. `"OFF"` is quoted:
 unquoted, YAML reads `OFF`, `ON`, `YES` and `NO` as true or false, and the
 file is refused.
 
+### Art
+
+The oil dial has no `art`. `art` is an optional static picture drawn beneath
+everything in `draw`, such as a face, a bezel or printed numerals. pyEFIS draws
+it once for each size of the instrument and reuses it every frame.
+
+```yaml
+art:
+  visible_if: show_art
+  gradients:
+    bezel: {radial: [100, 100, 98], stops: [[0, "#3a3a3a"], [0.85, "#202020"], [1, "#7a7a7a"]]}
+  draw:
+    - circle: {cx: 100, cy: 100, r: 98, fill: gradient.bezel}
+    - text: {x: 100, y: 75, text: OIL PSI, size: 14, fill: "#ffffff", anchor: middle, weight: bold}
+```
+
+- `draw` is 1 to 1024 elements, back to front. They do not count towards the
+  256. They may be `curve`, `circle`, `rect`, `line`, `polyline`, `polygon`,
+  `arc` and `text`. There is no `group` and nothing that follows a value.
+- Art colours are literal: `#rrggbb`, or `#rrggbbaa` where the last two digits
+  are the opacity. They are never a token or an option, so a theme never
+  recolours the art. Red and amber are refused here too, gradient stops
+  included. A `text` in art needs a `fill`.
+- `fill` and `stroke` on a `curve`, `circle`, `rect` or `polygon` may be
+  `gradient.<name>`, one of `gradients`.
+- `gradients` holds at most 32. Each has `linear: [x1, y1, x2, y2]` or
+  `radial: [cx, cy, r]`, and 2 to 16 `stops`. A stop is `[offset, colour]`,
+  with offsets from 0 to 1 in ascending order. An optional
+  `matrix: [a, b, c, d, e, f]` maps the gradient onto the canvas, as in SVG.
+- `visible_if` on `art` hides the whole picture. Art elements take no
+  `visible_if` of their own.
+- `source` (`name`, `sha256`, `converter`) records where the art came from.
+  pyEFIS never reads it.
+- A file with `art` may be up to 256 KiB.
+
+A full example is
+[`art_face.yaml`](https://github.com/billmallard/pyEfis/blob/dev/conformance/instrument_description/valid/art_face.yaml).
+
 ## The safety rules
 
 A described instrument goes on a panel someone flies behind, written by
@@ -278,7 +336,7 @@ see it.
 | **Never writes a key** | There is no action, event, button, knob or write vocabulary at all. | The instrument cannot change the aircraft's data, only show it. |
 | **Reads only declared keys** | Every input reads a `fixkey` option, and every `input` names a declared input. | Every key it reads is visible to the builder in the Properties panel, and can be rebound. |
 | **Nothing from outside** | No URL, include, image or font file. | The file is the whole instrument; it never fetches anything on the device. |
-| **Bounded size** | At most 64 KiB, 256 elements, 64 points per shape, 32 characters per text, 4 levels of group, and no YAML aliases. On the glass, at most 128 ticks or labels per element and 4096 drawing operations. | A file cannot slow the display down. |
+| **Bounded size** | At most 64 KiB (256 KiB with `art`), 256 elements in `draw` and `on_fail` together, 64 points per shape, 32 characters per text, 4 levels of group, and no YAML aliases. A curve has at most 4096 points, and the file at most 16384. The drawing cost is at most 144 for `draw` and `on_fail`, and 256 for `art` (see [Drawing cost](#drawing-cost)). On the glass, at most 128 ticks or labels per element and 4096 drawing operations. | A file cannot slow the display down. |
 | **Red and amber come from the key** | Outside `on_fail`, red and amber are refused: the `state.warning` and `state.caution` tokens, a colour option defaulting to them, and any literal from red through orange to amber, browns included. Yellow (`#ffff00`), magenta and pale pink are allowed. | On the glass red and amber mean "this value is past its limit". Only the key's limits, set in the [aircraft parameters](Designing-Your-Panel#aircraft-parameters), may say that: through `bands`, and through `fill: band`. |
 | **The fail look is the family's** | No field addresses failed, old or bad data. `on_fail` may only add static elements. | A failed sensor must look failed on every gauge, the same way, whoever wrote it. |
 | **Text is text** | Text is at most 32 characters with no `<`, `>`, `&` or control characters. | It is drawn as written, never interpreted as markup. |
@@ -288,6 +346,22 @@ The colour rule holds on the glass too. If a builder sets a colour option to
 red or amber in the configurator, or a theme makes a token red or amber, the
 device uses the file's default or the token's built-in value instead. The option
 case is logged.
+
+### Drawing cost
+
+The check adds up what each element costs to draw, without drawing it. It
+refuses the file under B5 when `draw` and `on_fail` together cost more than
+144, or `art` more than 256. Long outlines, wide strokes, dashes, dense paths
+and text all cost more.
+
+- Every element counts, whether `visible_if` shows it or not.
+- `ticks` and `tick_labels` count each mark. With a range of `aux.Min` and
+  `aux.Max` the check cannot know the range, so each of those elements counts
+  as 128 marks. A literal range costs only the marks it draws.
+
+The refusal gives the cost:
+
+    my_dial.yaml: REFUSED B5 draw: drawing cost 150.2 canvas sides each frame (draw and on_fail), at most 144
 
 What the family draws in each state, whatever the file says:
 
@@ -420,8 +494,8 @@ the log names every refusal, and the rest of the screen loads normally:
 The same placeholder appears when:
 
 - a screen names a `user.` type that no file provides;
-- the file's `type` does not start with `user.`, or names a type pyEFIS ships
-  (it is then registered as `user.` plus the file name);
+- the file's `type` does not start with `user.` (it is then registered as
+  `user.` plus the file name), or names a type pyEFIS ships;
 - two files declare the same type (both are refused);
 - the description cannot be drawn at run time.
 
