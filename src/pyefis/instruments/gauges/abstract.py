@@ -72,6 +72,10 @@ class AbstractGauge(QWidget):
         self.peakValue = 0.0
         self._units = ""
         self.fail = False
+        # True while the key holds NaN or inf (NANDISP1): drawn as failed,
+        # never stored as the value. ORed into the fail tests; the item's
+        # own fail flag is left alone. The next finite value clears it.
+        self._nonfinite = False
         self.bad = False
         self.old = False
         # True when the configurator found nothing for this gauge to bind to
@@ -196,13 +200,26 @@ class AbstractGauge(QWidget):
     def getValue(self):
         return self._value
 
+    @property
+    def failed(self):
+        """Draw the fail look: the key failed, or holds NaN or inf."""
+        return self.fail or self._nonfinite
+
     def setValue(self, value):
         self._rawValue = value
         if self.fail:
             self._value = 0.0
+        elif common.non_finite(value):
+            # A non-finite value takes the fail path (NANDISP1).
+            if not self._nonfinite:
+                self._nonfinite = True
+                self._value = 0.0
+                self.setColors()
+                self.update()
         else:
             cvalue = self.conversionFunction(value)
-            if cvalue != self._value:
+            if self._nonfinite or cvalue != self._value:
+                self._nonfinite = False
                 if self.clipping:
                     self._value = common.bounds(self.lowRange, self.highRange, cvalue)
                 else:
@@ -215,7 +232,7 @@ class AbstractGauge(QWidget):
     value = property(getValue, setValue)
 
     def getValueText(self):
-        if self.fail:
+        if self.failed:
             if self.font_mask:
                 return ''.join('X' if x != '.' else x for x in self.font_mask)
             else:
@@ -446,7 +463,7 @@ class AbstractGauge(QWidget):
         self.update()
 
     def setColors(self):
-        if self.bad or self.fail or self.old:
+        if self.bad or self.failed or self.old:
             self.bgColor = QColor(self.bg_bad_color)
             self.safeColor = self.selectColor or QColor(self.safe_bad_color)
             self.warnColor = QColor(self.warn_bad_color)
@@ -462,7 +479,7 @@ class AbstractGauge(QWidget):
             self.textColor = self.selectColor or QColor(self.text_good_color)
             self.penColor = QColor(self.pen_good_color)
             self.highlightColor = QColor(self.highlight_good_color)
-        if self.annunciate and not self.fail:
+        if self.annunciate and not self.failed:
             self.textColor = self.selectColor or QColor(self.text_annunciate_color)
 
         self.valueColor = self.textColor
@@ -676,6 +693,9 @@ class AbstractGauge(QWidget):
     def _radio_detent(self, inner=0, outer=0):
         if not (inner or outer):
             return True
+        if self._nonfinite:
+            # No frequency to step from (NANDISP1): tune nothing.
+            return True
         self._tuner.detent(self._radio_clock(), self.value, inner=inner, outer=outer)
         self._radio_tick()
         return True
@@ -708,6 +728,9 @@ class AbstractGauge(QWidget):
     def _encoder_write(self, value):
         """Send `value`, on the gauge's own scale, to the knob's key."""
         item = self.encoder_item
+        if self._nonfinite or common.non_finite(value):
+            # A step from an unavailable value writes nothing (NANDISP1).
+            return
         value = value * self.encoder_set_scale
         if item.dtype is int:
             value = int(round(value))
