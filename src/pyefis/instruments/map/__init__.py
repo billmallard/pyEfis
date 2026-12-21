@@ -2428,11 +2428,12 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     def _magvar(self):
         """``MAGVAR`` (positive west, MAG = TRUE + VAR), or None if the
-        gateway does not publish it."""
+        gateway does not publish it, or it holds NaN or inf (NANDISP1)."""
         try:
-            return float(fix.db.get_item("MAGVAR").value or 0.0)
+            var = float(fix.db.get_item("MAGVAR").value or 0.0)
         except (KeyError, TypeError, ValueError):
             return None
+        return None if non_finite(var) else var
 
     @staticmethod
     def _fmt_dm(lat, lon):

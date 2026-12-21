@@ -253,7 +253,7 @@ class ComRadio(QWidget):
         while it turns (standby), red XXX when removed, amber when bad."""
         b = self._bindings[base]
         item = b.item
-        if item is None or item.fail or item.old:
+        if item is None or item.fail or item.old or non_finite(item.value):
             return self.FAIL_TEXT, QColor(self.warning_color)
         normal = self.active_color if base == ACTIVE_FREQ else self.standby_color
         value = item.value
@@ -318,7 +318,7 @@ class ComRadio(QWidget):
         """The standby report to seed the knob from, or None when there is
         no usable report."""
         item = self._bindings[STANDBY_FREQ].item
-        if item is None or item.fail or item.old:
+        if item is None or item.fail or item.old or non_finite(item.value):
             return None
         return item.value
 
