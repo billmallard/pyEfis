@@ -1,0 +1,19 @@
+# Round HSI gauge (RND1a, CAP-124): the horizontal situation indicator alone
+# on a 480x480 round face. The compass card is itself a circle, so the face
+# is the instrument; the corners are behind the bezel.
+ROUND_HSI:
+  module: pyefis.screens.screenbuilder
+  title: Round HSI
+  layout:
+    rows: 48
+    columns: 48
+  instruments:
+    - type: horizontal_situation_indicator
+      row: 0
+      column: 0
+      span:
+        rows: 48
+        columns: 48
+      options:
+        cdi_enabled: true
+        gsi_enabled: true
