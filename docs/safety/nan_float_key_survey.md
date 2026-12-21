@@ -167,7 +167,7 @@ does not reach three things, which the item should take or name:
 ## 7. After NANDISP1 (pyEfis#943)
 
 pyEfis now treats a non-finite value (NaN, -NaN, +inf, -inf) as a failed value, decided where it
-already decides validity (Architecture's ruling, AER-8586): `non_finite()` in `pyefis.common`,
+already decides validity (Architecture's ruling on pyEfis#943): `non_finite()` in `pyefis.common`,
 called from `BugBinding.state`, `tape_invalid` and the gauge base's `setValue`, and a widget-local
 guard in each widget with its own value slot. The value is never stored as drawn state, the
 widget draws its existing fail look, and the next finite value clears it. A knob step from an
