@@ -205,7 +205,7 @@ The configurator writes it from the tank's capacity and unusable fuel; you do
 not set it. When it is above 0, the arc and bar gauges extend their scale that
 far below zero, draw the strip red, and mark zero with a thin line that
 shows past the pointer. The pointer stops at zero, since the key never reads
-below it. A key without it draws the gauge as before.
+below it. A key without it, or with 0, draws no band.
 
 ---
 
