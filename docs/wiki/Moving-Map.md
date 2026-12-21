@@ -16,6 +16,7 @@ right-hand tab column. The instrument type is `moving_map`.
 | **Terrain** | Shaded relief coloured by elevation, from green at sea level to white at 14,000 ft, lit from the north-west. Water is blue. |
 | **Roads** | Grey, wider and bolder for bigger roads. |
 | **Rivers** | Thin blue lines. |
+| **VFR charts** | The FAA Sectional, with the TAC where one covers the area at close range, over the relief and under everything else. Off by default; shown at 40 nm and below. Needs the charts pack (`charts_path`). |
 | **Airports** | Magenta. A hard-surface airport is a circle with its runways drawn inside at their real orientation. A field with a runway over 8,069 ft shows the runways alone, and a soft field is a plain circle. Zoomed in far enough, runways draw to true size. |
 | **Navaids** | A VOR is a hexagon with a centre dot, an NDB a stippled disc. The label is the ident, with the frequency at 40 nm and below. |
 | **Waypoints** | Open triangles with idents, at 20 nm and below, when the layer is on. |
@@ -126,6 +127,7 @@ alert: radar on the map is for strategic avoidance.
 | Item | Shown at or below |
 |---|---|
 | Waypoints | 20 nm |
+| VFR charts | 40 nm |
 | Airport idents, navaid frequencies, airspace labels | 40 nm |
 | Airport symbols, airway labels, flight-plan labels and constraints, Class D airspace | 80 nm |
 | Navaids, airways, flight-plan symbols, other airspace | 160 nm |
@@ -141,8 +143,9 @@ table is a map option (`airports_max_nm`, `airports_far_max_nm`,
 ### ND mode: EXPANDED MAP
 
 With `nd_mode: expanded` the map is drawn as a navigation display. It is
-always track up, whatever `orientation` says, and ownship sits 82% of the way
-down, whatever `ownship_position` says. The selected range reaches the compass
+track up whatever `orientation` says, unless a bound `orientation_key` turns
+it north up; then it is drawn as the [CTR MAP](#ctr-map) rose. Ownship sits
+82% of the way down, whatever `ownship_position` says. The selected range reaches the compass
 arc instead of the top edge.
 
 ![ND EXPANDED on the bench's map panel, 10 NM, tracking 072 toward KSBA: the compass arc with the TRK 072 MAG box, GS, TAS and wind top left, KSBA with its ETA and distance top right, ARPT, WPT and STA bottom left, and the vertical deviation scale at the right edge](../images/aer5085_nd_expanded/panel/nd_approach_standard.png)
@@ -153,7 +156,7 @@ arc instead of the top edge.
 | **TRK box** | `TRK`, the magnetic track and `MAG` over the top of the arc, with a pointer under it. Grey when `TRACKM`, or `TRACK` where the gateway publishes it, is old, bad or failed. |
 | **Top left** | `GS` and `TAS`, then the wind as direction°/speed with an arrow pointing the way it blows. |
 | **Top right** | The active waypoint in magenta, its ETA in UTC (`HHMM.Mz`, now plus `WPETE`) and its distance in NM. Only while a plan is active (`FPLSTATE` not 0); ETA and distance are left out in the `VECTORS` phase. |
-| **Bottom left** | The map layers that are drawn, in cyan: `ARPT` (airports), `WPT` (waypoints), `STA` (navaids), `WXR` (radar). A layer the declutter level hides is not listed. |
+| **Bottom left** | The map layers that are drawn, in cyan: `ARPT` (airports), `WPT` (waypoints), `STA` (navaids), `WXR` (radar). A layer the declutter level hides is not listed. With the layer panel on, the list sits above the LAYERS key. |
 | **Vertical deviation scale** | Right edge, from `GSI`, with a magenta diamond pointer. Hidden when `GSV` is published and below 0.5 (no glidepath). When the scale is up and `GSI` is stale, bad or failed, the diamond is removed and a red `GS` flag shows, as on the HSI. This includes an older gateway that publishes no `GSV`. |
 
 A failed value in a data block reads red `XXX`; an old or bad one is grey. A
@@ -165,6 +168,11 @@ With `nd_mode: ctr` the map shows the same elements around a full compass rose,
 with ownship at the centre of the panel. The rose is at the selected range, so
 the range reaches the same distance ahead and behind. It is sized to fit the
 panel under the TRK box, clear of the deviation scale.
+
+**North up.** On a map whose `orientation_key` says north up (`MAPORIENT`
+1), the ND is drawn north up as this centred rose, in either ND mode. The
+rose reads magnetic, and the pointer under the TRK box moves round the rose
+to your track. The ND mode is kept, so track up brings the arc back.
 
 ![ND CTR MAP on the bench's map panel, 10 NM, tracking 072 toward KSBA: the full compass rose round the centred ownship, with the same TRK box, data blocks and deviation scale as EXPANDED](../images/aer5262_nd_ctr/panel/nd_ctr_approach_standard.png)
 
@@ -210,8 +218,9 @@ panel under the TRK box, clear of the deviation scale.
   pulse), so the head and the glass always
   agree. The map follows a key only if it is bound (`layer_keys: MAP`,
   `map_style_key`, `nexrad_key`, `flight_category_key`, `orientation_key`,
-  `nd_mode_key`); the stock map screens bind all six. The navigation display stays track up
-  whatever `MAPORIENT` says.
+  `nd_mode_key`); the stock map screens bind all six. The navigation display follows
+  `MAPORIENT` too: north up, it is drawn as the centred rose (see
+  [CTR MAP](#ctr-map)).
 - **Layer panel:** with `layer_panel` on, a **LAYERS** key at the bottom left
   opens one-tap toggles for airports, airspace, waypoints, navaids, airways,
   roads, rivers and traffic. A filled key is on, an outline is off, and a dimmed key
@@ -277,7 +286,7 @@ used, with defaults and the bench panel's value where it differs:
 | Orientation control key (`orientation_key`) | | | A FIX key: 0 track up, 1 north up. |
 | ND mode (`nd_mode`) | `off` | | `expanded` draws the [ND EXPANDED MAP](#nd-mode-expanded-map); `ctr` draws [CTR MAP](#ctr-map). |
 | ND mode control key (`nd_mode_key`) | | | A FIX key: 0 off, 1 expanded, 2 ctr. |
-| Declutter level (`declutter`) | 0 | | 1 hides roads and rivers, 2 also airways, 3 also fixes, 4 also navaids, airports, airspace and the METAR dots. The route, traffic, terrain and radar always stay; only traffic's own toggle turns it off. |
+| Declutter level (`declutter`) | 0 | | 1 hides roads, rivers and the VFR charts, 2 also airways, 3 also fixes, 4 also navaids, airports, airspace and the METAR dots. The route, traffic, terrain and radar always stay; only traffic's own toggle turns it off. |
 | Declutter control key (`declutter_key`) | | | A FIX key: the level, 0 to 4, normally `MAPDCLTR`. The DCLTR button (`buttons/map-declutter.yaml`) and the Tessera map page's DECLUTTER key step it 0, 1, 2, 3, 4, 0. At start a level other than 0 already in the key (restored from the last run, or set by another display) wins over `declutter`; a 0 in the key is replaced by `declutter` when that is not 0. |
 | Declutter table override (`declutter_levels`) | | | Moves a layer in that table, e.g. `airports:2`. |
 | Layer panel (`layer_panel`) | off | | The LAYERS key and its panel of toggles. |
@@ -296,6 +305,8 @@ used, with defaults and the bench panel's value where it differs:
 | Layer: terrain / roads / rivers / airports / navaids / airspace / flight plan / traffic / range rings | on | | |
 | Layer: waypoints (`layer_fixes`) | off | on | |
 | Layer: airways (`layer_airways`) | off | on | |
+| Layer: VFR charts (`layer_charts`) | off | | The FAA Sectional and TAC charts. No button or layer-panel key switches them. |
+| VFR charts path (`charts_path`), max range (`charts_max_nm`) | , 40 nm | | Where the charts pack is installed (on the Pi `/data/makerplane-data/charts/current/`), and the range above which the charts are hidden. |
 | Range ring fractions (`range_ring_fractions`) | `0.5,1` | | |
 | Terrain tile path, Airport db path, Airport provider packs dir, Navaid db path, Airspace db path (`airspace_db_path`), Roads db path, Water db path | | the installed packs | Where each navdata pack is installed. Extra airport packs (for example Canada) under the provider packs dir draw with the NASR airports, as they do in the synthetic vision. |
 
