@@ -58,6 +58,10 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `range_ring_label_size` | Range ring label size (px) | `0` | 0 to 48, step 1 | ring label font pixel size; 0 = auto (2.5% of the map width, at least 8 px) |
 | `layer_terrain` | Layer: terrain | on | on / off | hillshaded hypsometric terrain relief |
 | `tile_path` | Terrain tile path | empty |  | GLO-30/SRTM HGT tree (the SVS tile_path; on the Pi /data/makerplane-data/terrain/tiles) |
+| `layer_charts` | Layer: VFR charts | off | on / off | FAA Sectional and TAC raster charts under every other layer, ownship on top; the TAC is used where one exists at close range |
+| `charts_max_nm` | VFR charts: max range (NM) | `40` | 0 to 320, step 5 | the charts are hidden above this range |
+| `charts_path` | VFR charts path | empty |  | the installed charts pack: a .pack file, a directory of them, or an extracted pack (on the Pi /data/makerplane-data/charts/current/) |
+| `charts_cache_mb` | VFR charts: tile cache (MB) | `32` | 4 to 512, step 4 | decoded chart tiles kept in memory, about 0.4 MB each |
 | `layer_roads` | Layer: roads | on | on / off | roads from the highways pack, LOD by range: interstates when zoomed out (<= roads_max_nm), arterials added as you zoom in (trunk <=40 NM, primary <=20 NM, secondary <=5 NM) |
 | `roads_max_nm` | Roads: max range (NM) | `80` | 0 to 320, step 5 | roads hidden above this range; interstates alone draw from 40 NM out to it. The closer-in class bands do not move |
 | `highway_db_path` | Roads db path | empty |  | highways.sqlite (the SVS highway_db_path; on the Pi /data/makerplane-data/highways/current/highways.sqlite) |

@@ -225,6 +225,7 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `decimal_places` | Decimal places | `1` |  | digits after the decimal point in the readout |
 | `font_mask` | Font mask | `000` |  | widest string the readout reserves space for (sizing) |
 | `show_units` | Show units | off | on / off | append the FIX key's engineering units to the readout |
+| `value_format` | Value format | `number` | `number`, `h:mm` | number: the value with its decimal places; h:mm: a key in seconds as hours and whole minutes (ENDUR), minutes cut, never rounded up |
 | `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
 | `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
 | `altitude` | Altitude in ft/m (Units button switches) | off | on / off | ticked: the readout starts in feet (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, feet, and does not switch |
