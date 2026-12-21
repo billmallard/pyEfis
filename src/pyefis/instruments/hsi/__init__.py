@@ -1505,7 +1505,7 @@ class HSI(QGraphicsView):
         # for the tapes), blank under an amber label on a suspect one.
         magcol = white
         magval = None
-        if self._HeadFail or self._HeadOld:
+        if self._HeadFail or self._HeadOld or "HEAD" in self._nonfinite:
             hdg, magcol, magval = "XXX", QColor(255, 0, 0), QColor(255, 0, 0)
         elif self._HeadBad:
             hdg, magcol = "", QColor(255, 150, 0)
@@ -1513,7 +1513,8 @@ class HSI(QGraphicsView):
         # The selected heading reads like its bug (HSI-FAIL-001): dashes on a
         # failed or absent HEADBUG, grey on an old or bad one.
         if getattr(self, "_HdgBugFail", False) \
-                or getattr(self, "hdgbugdb", None) is None:
+                or getattr(self, "hdgbugdb", None) is None \
+                or "HEADBUG" in self._nonfinite:
             sel = "---°"
         elif getattr(self, "_HdgBugOld", False) or getattr(self, "_HdgBugBad", False):
             cyan = QColor(_DEGRADED_GREY)
@@ -1916,6 +1917,7 @@ class HSI(QGraphicsView):
     def isFail(self):
         return self._GsiFail\
             or self._CdiFail\
+            or "GSI" in self._nonfinite or "CDI" in self._nonfinite\
             or not self._heading_valid()\
             or self._CourseBad
 
@@ -3119,8 +3121,7 @@ class DG_Tape(QGraphicsView):
         # NaN or inf (NANDISP1): the XXX, the tape never scrolled to it; the
         # next finite value clears it. The seed takes the same guard.
         self._nonfinite = non_finite(self.item.value)
-        if not self._nonfinite:
-            self._heading = self.item.value
+        self._heading = 0.0 if self._nonfinite else self.item.value
 
         # Heading-invalid annunciation (AC 23.1311-1C sec 8.6.a): a lost/stale
         # heading must be flagged, not scrolled as a frozen tape (loss of
