@@ -14,6 +14,7 @@
 #  along with this program; if not, write to the Free Software
 #  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
+import math
 
 # Constant definitions
 
@@ -30,3 +31,12 @@ def bounds(min, max, value):
         return max
     else:
         return value
+
+
+def non_finite(value):
+    """True only for a float that is NaN or +/-inf (NANDISP1, FHA GW-7).
+
+    A non-finite value is a failed value: a widget draws its existing fail
+    look rather than converting it. False for every other type, so it is safe
+    on int, bool and str keys, where ``math.isfinite`` would raise."""
+    return isinstance(value, float) and not math.isfinite(value)
