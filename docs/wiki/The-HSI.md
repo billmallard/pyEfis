@@ -52,6 +52,10 @@ but nothing in pyEFIS selects it: the tap cycles 0 to 2, and a tap on `GPS2`
 goes to VLOC1. CRS cannot be edited on `GPS2`, and [GPS OBS](#gps-obs) works
 only on `GPS`.
 
+The stock **CDI SRC** button (`buttons/cdi-source.yaml`, `TSBTN{id}33`) steps
+`NAVSRC` the same way, NAV1, NAV2, GPS, and never selects `GPS2`. From `GPS2`
+it goes to NAV2.
+
 ![VOR1 selected, flying TO the station with the course 2 dots to the right; both bearing pointers off, so the green course pointer is the only needle](../images/hsi/vor1_to.png)
 
 - **GPS** is the flight plan. Which navigator supplies it is set by `GPSSRC`:
