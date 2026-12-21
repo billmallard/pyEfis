@@ -54,13 +54,15 @@ to show its page. On the bench panel:
 
 Things to know:
 
-- **Only touch changes tabs.** The knob does not step through them. It works
-  the instruments on the page that is showing, and skips the hidden pages.
+- **The knob does not step through tabs.** It works the instruments on the
+  page that is showing, and skips the hidden pages.
 - **The panel opens on the same tab every time:** the section's **Default
   tab**, not the last one you picked.
 - **pyEFIS can change the tab for you.** **Info** or **Create WPT** on the
   map opens its page on the flight plan instrument, so the Flight Plan tab
-  comes up.
+  comes up. The Tessera flight plan keys do the same. A panel key that selects
+  a value (below) brings forward the tab holding it when no showing value
+  takes it.
 
 The tab bar can sit on any edge of the section. See
 [Designing Your Panel](Designing-Your-Panel#tab-sections).
@@ -174,6 +176,8 @@ That means the knob now changes it.
 | HSI **HDG** (heading bug) | 1° | 10° | Bug to current heading |
 | HSI **CRS** (NAV radio only) | 1° | 10° | Course to the station, TO |
 | **Selected altitude** | 100 ft | 1000 ft | Current altitude, rounded to 100 ft |
+| **Selected airspeed** (airspeed tape) | 1 kt | 10 kt | Current airspeed, rounded to 1 kt |
+| **Selected vertical speed** (VSI) | 100 ft/min | 500 ft/min | Current vertical speed, rounded to 100 ft/min |
 | **Altimeter setting** | 0.01 inHg / 1 hPa | 0.10 inHg / 10 hPa | Standard; push again to undo |
 | COM **standby frequency** | One channel (25 or 8.33 kHz) | 1 MHz | Asks the radio to swap active and standby |
 | NAV **standby frequency** | One 50 kHz channel | 1 MHz | Asks the radio to swap active and standby |
