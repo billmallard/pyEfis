@@ -23,6 +23,7 @@ import math
 import pyavtools.fix as fix
 import pyavtools.filters as filters
 
+from pyefis.common import non_finite
 from pyefis.instruments.helpers.bugs import BugBinding, item_or_failed
 
 class TurnCoordinator(QWidget):
@@ -40,6 +41,11 @@ class TurnCoordinator(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._rate = 0.0
         self._latAcc = 0.0
+        # NaN or inf on ALAT or ROT (NANDISP1): that part's XXX, the value
+        # never stored (nor fed to the filter); the next finite value clears
+        # it.
+        self._alat_nonfinite = False
+        self._rot_nonfinite = False
         if filter_depth:
             self.filter = filters.AvgFilter(filter_depth)
         else:
@@ -159,7 +165,8 @@ class TurnCoordinator(QWidget):
         # ALAT indications agree.
         degraded = self.alat_item.bad or self.alat_item.old
         excessive_thr = self.excessiveSlipFraction * self.max_tc_displacement
-        self._excessive_slip = (not degraded and not self.alat_item.fail
+        alat_failed = self.alat_item.fail or self._alat_nonfinite
+        self._excessive_slip = (not degraded and not alat_failed
                                 and abs(acc_displacement) >= excessive_thr)
         if degraded:
             ball_color = QColor(Qt.GlobalColor.gray)
@@ -179,7 +186,7 @@ class TurnCoordinator(QWidget):
         # 32.185039370079 fps /sec = 1 G
         center = QPointF(centerball,
                          self.boxTop + ball_rad)
-        if self.alat_item.fail:
+        if alat_failed:
             warn_font = QFont(self.font_family, qRound(self.boxHeight), QFont.Weight.Bold)
             p.setPen (QPen(QColor(Qt.GlobalColor.red)))
             p.setBrush (QBrush(QColor(Qt.GlobalColor.red)))
@@ -206,7 +213,7 @@ class TurnCoordinator(QWidget):
         elif self._rate < -5:
             self._rate = -5
         x = self.r - length - thickness / 2
-        if self.rot_item.fail:
+        if self.rot_item.fail or self._rot_nonfinite:
             warn_font = QFont(self.font_family, 20, QFont.Weight.Bold)
             p.setPen (QPen(QColor(Qt.GlobalColor.red)))
             p.setBrush (QBrush(QColor(Qt.GlobalColor.red)))
@@ -232,8 +239,11 @@ class TurnCoordinator(QWidget):
         return self._rate
 
     def setROT(self, rot):
-        if rot != self._rate:
-            self._rate = rot
+        nonfinite = non_finite(rot)
+        if nonfinite or self._rot_nonfinite or rot != self._rate:
+            self._rot_nonfinite = nonfinite
+            if not nonfinite:
+                self._rate = rot
             self.update()
 
     rate = property(getROT, setROT)
@@ -242,6 +252,11 @@ class TurnCoordinator(QWidget):
         return self._latAcc
 
     def setLatAcc(self, acc):
+        if non_finite(acc) or self._alat_nonfinite:
+            self._alat_nonfinite = non_finite(acc)
+            self.update()
+            if self._alat_nonfinite:
+                return
         last_acc = self._latAcc
         if self.filter is not None:
             self._latAcc = self.filter.setValue(acc)
@@ -332,7 +347,8 @@ class TurnCoordinator_Tape(QWidget):
         return self._latAcc
 
     def setLatAcc(self, acc):
-        if acc != self._latAcc:
+        # NaN or inf is never stored; this tape has no fail look (NANDISP1).
+        if not non_finite(acc) and acc != self._latAcc:
             self._latAcc = acc
             self.update()
 

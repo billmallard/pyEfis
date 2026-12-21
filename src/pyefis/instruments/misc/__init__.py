@@ -19,6 +19,7 @@ from PyQt6.QtCore import *
 from PyQt6.QtWidgets import *
 
 import pyavtools.fix as fix
+from pyefis.common import non_finite
 from pyefis.instruments import helpers
 from pyefis.instruments.helpers import bugs
 
@@ -100,6 +101,9 @@ class ValueDisplay(QWidget):
         self._dbkey = None
         self._value = 0.0
         self.fail = False
+        # NaN or inf (NANDISP1): the fail look, the value never stored;
+        # ORed into the fail tests, cleared by the next finite value.
+        self._nonfinite = False
         self.bad = False
         self.old = False
         self.annunciate = False
@@ -275,9 +279,16 @@ class ValueDisplay(QWidget):
     def setValue(self, value):
         if self.fail:
             self._value = 0.0
+        elif non_finite(value):
+            if not self._nonfinite:
+                self._nonfinite = True
+                self._value = 0.0
+                self.setColors()
+                self.update()
         else:
             cvalue = self.conversionFunction(value)
-            if cvalue != self._value:
+            if self._nonfinite or cvalue != self._value:
+                self._nonfinite = False
                 self._value = cvalue
                 self.setColors()
                 self.update()
@@ -285,7 +296,7 @@ class ValueDisplay(QWidget):
     value = property(getValue, setValue)
 
     def getValueText(self):
-        if self.fail:
+        if self.fail or self._nonfinite:
             return "xxx"
         return self._format_value(self.value)
 
@@ -356,7 +367,7 @@ class ValueDisplay(QWidget):
         good = self.textGoodColor
         if getattr(self, "value_color", None):
             good = QColor(self.value_color)
-        if self.bad or self.fail or self.old:
+        if self.bad or self.fail or self._nonfinite or self.old:
             self.bgColor = self.bgBadColor
             self.textColor = self.textBadColor
             self.highlightColor = self.highlightBadColor
@@ -364,7 +375,7 @@ class ValueDisplay(QWidget):
             self.bgColor = self.bgGoodColor
             self.textColor = good
             self.highlightColor = self.highlightGoodColor
-        if self.annunciate and not self.fail:
+        if self.annunciate and not (self.fail or self._nonfinite):
             self.textColor = self.textAnnunciateColor
 
         self.update()
