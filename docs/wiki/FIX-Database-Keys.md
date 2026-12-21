@@ -145,15 +145,15 @@ reads its state and sends it requests.
 | `APALTCAP` | Capturing the selected altitude | `autopilot_panel`, `ap_annunciator`, the altitude tape (ALTSEL box border) | the autopilot |
 | `APALTREF` | The altitude ALT hold is holding | `ap_annunciator` | the autopilot |
 | `APDISC` | Disconnect alert. A pilot disconnect clears itself after about 5 s; any other is held until acknowledged | `ap_annunciator`; the alert tones (the disconnect tone) | the autopilot |
-| `APDISCSRC` | Why the disconnect alert is held: `PILOT`, `AUTO`, or empty when none is. pyEFIS treats empty or missing as `AUTO` | `ap_annunciator` (amber for `PILOT`, red otherwise) | the autopilot |
+| `APDISCSRC` | Why the disconnect alert is held: `PILOT`, `AUTO`, or empty when none is. pyEFIS treats empty, missing, old, bad or unknown as `AUTO` | `ap_annunciator` (amber for `PILOT`, red otherwise) | the autopilot |
 | `APCAPS` | The modes the autopilot can fly, a comma list | `autopilot_panel` | the autopilot |
 | `APMSG` | The autopilot's message | `autopilot_panel` | the autopilot |
 | `FDPITCH`, `FDROLL` | Flight director commanded pitch and bank | the attitude displays | the autopilot |
-| `APCMD` | A request, one line per press: a sequence number and a key name (`42 HDG`, `43 AP`, `44 LVL` and so on), or `DISC` | | `autopilot_panel` (key presses), `ap_annunciator` (`DISC` to acknowledge a disconnect) |
-| `VSSEL` | Selected vertical speed, ft/min | `autopilot_panel`, `ap_annunciator`, `vsi_pfd`, an altitude tape set to `VS` | the autopilot panel's VS box |
+| `APCMD` | A request, one line per press: a sequence number and a key name (`42 HDG`, `43 AP`, `44 LVL` and so on), or `DISC` (`45 DISC`) | `autopilot_panel`, `ap_annunciator` (the sequence number of the last line) | `autopilot_panel` (key presses), `ap_annunciator` (`DISC` to acknowledge a disconnect) |
+| `VSSEL` | Selected vertical speed, ft/min | `autopilot_panel`, `ap_annunciator`, `vsi_pfd`, `altimeter_trend_tape`, an altitude tape set to `VS` | the autopilot panel's VS box, the VSI's VS box |
 | `IASSEL` | Selected airspeed, kt; 0 is no target | `autopilot_panel`, `ap_annunciator`, the airspeed tape | the autopilot panel's IAS box, the airspeed tape's IAS box |
 
-The airspeed tape, the altitude tape and `vsi_pfd` also check that `APENG`,
+The airspeed tape, the altitude tape, `altimeter_trend_tape` and `vsi_pfd` also check that `APENG`,
 `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP` and `APDISC`
 are current before they draw an autopilot cue. `HEADBUG` and `ALTSEL`, which
 the panel also sets, are in the tables above.
