@@ -1,6 +1,6 @@
 # Text & Interactive
 
-Text readouts, buttons, lists, checklists, annunciator lamps, COM and NAV radios and the transponder. Each option table below is
+Text readouts, buttons, lists, checklists, annunciator lamps, COM and NAV radios, the transponder, the audio panel and the fuel-load control. Each option table below is
 generated from pyEFIS's instrument registry, the same records the
 configurator's Properties panel shows; see
 [Widget Reference](Widget-Reference#how-to-read-these-pages). The flight plan
@@ -18,6 +18,7 @@ page is on [Navigation](Widgets-Navigation#flight_plan).
 | `nav_radio` | One NAV radio: active and standby frequencies, the station ident, a VOR or LOC tag and a flip-flop key. | touch and knob |
 | `xpdr` | The transponder's control head: code, mode, reply, IDENT, VFR, a 0-7 keypad, and a special code annunciated. | touch and knob |
 | `audio_panel` | The audio panel: seat, intercom mode, mic select, receiver listen, isolation, alerts, AUX and levels, as on the Tessera AUDIO page. | touch |
+| `fuel_load` | The fuel computer's load control: the load's status, the last answer, and a panel to set the load. | touch |
 
 For a number that turns yellow or red at its own limits, use
 [`numeric_display`](Widgets-Engine-Gauges#numeric_display) instead of
@@ -304,10 +305,10 @@ case-sensitive.
 | `show next screen` / `show previous screen` | any | Step through the screens, wrapping. |
 | `set value` | `KEY,value` | Write a FIX value. |
 | `change value` | `KEY,delta` | Add to a FIX value, held within its range. |
-| `change value wrap` | `KEY,delta[,period[,skip V while OTHER W]]` | Add to a FIX value, wrapping through its range. Without a period the span is max - min + 1, every value of an index key, whose max is its highest value (fix-gateway BRF38): `MAPSTYLE,1` steps 0, 1, 0. A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Every shipped binding gives its period, so a value added to the key later does not join the cycle: `buttons/cdi-source.yaml` runs `NAVSRC,1,3`, NAV1, NAV2, GPS, and leaves out GPS2 (3). A stepped key gives its step count: `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `MAPDCLTR,1,5`, 0 to 4 and back to 0, and so does the stock binding on that key. A fourth part steps over value V while the key OTHER holds W: `buttons/map-nd.yaml` runs `MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1`, off, arc, centred in track up and off, centred in north up; a held V is left as it is until the next step. |
+| `change value wrap` | `KEY,delta[,period[,skip V while OTHER W]]` | Add to a FIX value, wrapping through its range. Without a period the span is max - min + 1, every value of an index key, whose max is its highest value: `MAPSTYLE,1` steps 0, 1, 0. A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Every shipped binding gives its period, so a value added to the key later does not join the cycle: `buttons/cdi-source.yaml` runs `NAVSRC,1,3`, NAV1, NAV2, GPS, and leaves out GPS2 (3). A stepped key gives its step count: `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `MAPDCLTR,1,5`, 0 to 4 and back to 0, and so does the stock binding on that key. A fourth part steps over value V while the key OTHER holds W: `buttons/map-nd.yaml` runs `MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1`, off, arc, centred in track up and off, centred in north up; a held V is left as it is until the next step. |
 | `sync value` | `DEST,SOURCE` | Copy one FIX value to another: `HEADBUG,HEAD`. |
 | `toggle bit` | `KEY` | Invert a boolean FIX value. |
-| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). Nothing happens, and any focus stays, if no showing value edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run `focus: ALTSEL`, `VSSEL` and `IASSEL`. `COMSTDFREQ1` (or `COMSTDFREQSET1`) gives the knob to COM1's standby frequency, on a `com_radio` or on a gauge whose knob tunes it; `buttons/com1-standby-focus.yaml` and `com2-standby-focus.yaml` (`TSBTN{id}51`, `TSBTN{id}52`) run `focus: COMSTDFREQ1` and `COMSTDFREQ2`. `buttons/nav1-standby-focus.yaml` and `nav2-standby-focus.yaml` (`TSBTN{id}64`, `TSBTN{id}65`) run `focus: NAV1STDFREQ` and `NAV2STDFREQ`, which a `nav_radio` answers. The stock bindings on all these keys do the same. |
+| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way, or the selected-VS box of a `vsi_pfd` or `altimeter_trend_tape` and the airspeed tape's selected-airspeed box. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). If no showing value edits it, the first one on a tab that is not showing brings its tab forward and takes the knob. Nothing happens, and any focus stays, if no value on the screen or its tabs edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run `focus: ALTSEL`, `VSSEL` and `IASSEL`. `COMSTDFREQ1` (or `COMSTDFREQSET1`) gives the knob to COM1's standby frequency, on a `com_radio` or on a gauge whose knob tunes it; `buttons/com1-standby-focus.yaml` and `com2-standby-focus.yaml` (`TSBTN{id}51`, `TSBTN{id}52`) run `focus: COMSTDFREQ1` and `COMSTDFREQ2`. `buttons/nav1-standby-focus.yaml` and `nav2-standby-focus.yaml` (`TSBTN{id}64`, `TSBTN{id}65`) run `focus: NAV1STDFREQ` and `NAV2STDFREQ`, which a `nav_radio` answers. The stock bindings on all these keys do the same. |
 | `release focus` | none | The value holding the knob lets go of it, as a touch elsewhere on the glass makes it. Nothing happens when nothing holds focus. A panel page that takes the knob for itself can pulse it as it opens, so a turn there does not also turn a value here. `buttons/release-focus.yaml` (`TSBTN{id}40`) runs it, and so does the stock binding on that key. |
 | `step value` | `KEY,steps` | Step the value on the showing screen that edits `KEY` along its own scale, `steps` at a time (negative for down). `MAPRANGE` steps a moving map whose `range_key` is `MAPRANGE` (or which has none) one rung of its own ladder a step, and stops at the ends: on `2,10,50,200` a + from 10 goes to 50. A fixed `change value` cannot do this, since `MAPRANGE` is the range in NM. Nothing happens if no showing value edits the key. `buttons/map-range-down.yaml` (`TSBTN{id}37`) and `buttons/map-range-up.yaml` (`TSBTN{id}38`) run `step value: MAPRANGE, -1` and `MAPRANGE, 1`, and so do the stock bindings on those keys. |
 | `set instrument units` | `NAMES:command` | `NAMES` is a comma list of FIX keys, unit groups (`Temperature`, `Pressure`, `Altitude`) or `*`; `command` is `toggle` or a unit name (`Pressure:hPa`). |
@@ -774,7 +775,7 @@ and the mode a red `XXX`; a bad one stays, in amber. The lamps, IDENT and the
 mode keys never show their last state when their key is not current: they
 draw a grey dashed outline. So does the place under the code while
 `XPDRSPECIAL` is not current, so a stale code reads neither as an emergency
-nor as none. The altitude and flight ID are blank unless current. On the
+nor as none. The altitude and flight ID are blank when failed, old or missing, and amber when bad. On the
 X-Plane bench nothing writes `XPDRALT` or `XPDRADSB`, so the altitude is blank
 and the ADS-B lamp dashed: the altitude shown is only ever the one the
 transponder transmits, never the air data altitude (14 CFR 91.217). With no
@@ -857,7 +858,7 @@ display and a Tessera pressing the same key at once all agree.
 or a key a control reads is old, bad, failed or not in the database, that
 control reads NO DATA, greyed with a dashed outline, and a press does
 nothing. A level shows `--`. A level reported bad stays, in amber. SEAT
-still works.
+still works. AUDIO PATH itself reads NO DATA in amber.
 
 The keys are fix-gateway's audio panel block (`database/audio_panel.yaml`).
 
@@ -868,6 +869,61 @@ The keys are fix-gateway's audio panel block (`database/audio_panel.yaml`).
   span: {rows: 40, columns: 60}
   options:
     station: 1
+```
+
+---
+
+## `fuel_load`
+
+<!-- generated:fuel_load -->
+
+**Fuel Load** · palette category `control`
+
+FIX keys it reads by default: `FUELCMD`, `FUELCMDACK`, `FUELMSG`, `FUELSTAT`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `start_default` | As of start, by default | on | on / off | the panel opens with AS OF START on, so FULL, TABS and SET apply the load as of engine start (@START) and keep the burn since; the gateway refuses it without a tach |
+
+<!-- /generated -->
+
+The fuel-load control for fix-gateway's `fuel` plugin, which counts fuel used
+from the fuel flow and subtracts it from a load you set. pyEFIS computes no
+fuel figure itself. The tile shows FUEL LOAD, the load's status from
+`FUELSTAT`, and the answer to the last request. The status is NO LOAD SET,
+LOAD SET, RESTORED: CONFIRM or FLOW GAP (both when both apply). It reads NO
+FUEL COMPUTER when `FUELSTAT` is old, bad, failed or missing.
+
+Touch the tile to open the panel over the screen:
+
+- **The command**: FULL, TABS, SET, ADD, TANKS or SAME. The fuel plugin
+  decides what each does.
+- **Gallons** for SET and ADD, on a keypad: up to five characters. The panel
+  checks only that it is a number; the plugin checks the range.
+- **AS OF START** applies the load as of engine start and keeps the burn
+  since. It applies to FULL, TABS and SET only and is never sent with the
+  others. The panel opens with it on unless `start_default` is off. Without
+  a tach the plugin refuses it; turn it off.
+- **SENDS** shows the line SEND will write.
+- **SEND** writes one line to `FUELCMD`. Nothing more is sent until that line
+  is answered or 3 s pass.
+- **CLOSE**, or 30 s with no touch, closes the panel.
+
+The answer line reads SENT while waiting, then DONE or REFUSED with the
+plugin's note or reason (`FUELCMDACK` says which, `FUELMSG` carries the
+text), or NO REPLY after 3 s. NO REPLY never means the load was set; a late
+answer still replaces it.
+
+The readouts beside it on the EMS2 screen are plain `numeric_display` gauges
+on `FUELUSED`, `FUELREM` and `ENDUR`; see
+[Engine Monitoring](Engine-Monitoring#fuel-computer). With no fuel keys in the
+gateway the tile reads NO FUEL COMPUTER and a touch does nothing. pyEFIS looks
+`FUELCMD` up once, when the screen is built.
+
+```yaml
+- type: fuel_load
+  options:
+    start_default: true
 ```
 
 ---

@@ -58,6 +58,13 @@ draws its own fail look, as if the key had failed, and pyEFIS logs a warning
 naming the key. The rest of the screen is unaffected. A `button` whose `dbkey`
 is missing is drawn but cannot be pressed.
 
+If the gateway defines the key later (it restarts with more cylinders, a
+plugin is turned on, or it starts after pyEFIS), gauges, and the bugs and
+target boxes that read a key such as `VSSEL`, bind to it within about a
+second, and the log says the key is "now defined". A command key such as
+`XPDRCMD` or `FUELCMD` is looked up once, when the screen is built; restart
+pyEFIS for it.
+
 **Ganged instruments.** A `ganged_` prefix on a type (`ganged_vertical_bar_gauge`)
 repeats it across groups; the stock screens build their cylinder rows this way.
 See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
@@ -90,6 +97,7 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `data_annunciation` | Data Annunciation | system | -- | [System & Containers](Widgets-System#data_annunciation) |
 | `data_status` | Data Status (hidden) | system | -- | [System & Containers](Widgets-System#data_status) |
 | `flight_plan` | Flight Plan | navigation | `FPLCOUNT`, `FPLNAME`, `FPLSEQ`, `FPLSTATE`, `FPLACTLEG`, `FPLAPR`, `FPLINTEG` | [Navigation](Widgets-Navigation#flight_plan) |
+| `fuel_load` | Fuel Load | control | `FUELCMD`, `FUELCMDACK`, `FUELMSG`, `FUELSTAT` | [Text & Interactive](Widgets-Text-and-Interactive#fuel_load) |
 | `heading_display` | Heading Display (hidden) | navigation | `HEAD` | [Flight Instruments](Widgets-Flight-Instruments#heading_display) |
 | `heading_tape` | Heading Tape | navigation | `HEAD` | [Flight Instruments](Widgets-Flight-Instruments#heading_tape) |
 | `horizontal_bar_gauge` | Horizontal Bar Gauge | gauge | -- | [Engine & Data Gauges](Widgets-Engine-Gauges#horizontal_bar_gauge) |

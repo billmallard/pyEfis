@@ -145,15 +145,15 @@ reads its state and sends it requests.
 | `APALTCAP` | Capturing the selected altitude | `autopilot_panel`, `ap_annunciator`, the altitude tape (ALTSEL box border) | the autopilot |
 | `APALTREF` | The altitude ALT hold is holding | `ap_annunciator` | the autopilot |
 | `APDISC` | Disconnect alert. A pilot disconnect clears itself after about 5 s; any other is held until acknowledged | `ap_annunciator`; the alert tones (the disconnect tone) | the autopilot |
-| `APDISCSRC` | Why the disconnect alert is held: `PILOT`, `AUTO`, or empty when none is. pyEFIS treats empty or missing as `AUTO` | `ap_annunciator` (amber for `PILOT`, red otherwise) | the autopilot |
+| `APDISCSRC` | Why the disconnect alert is held: `PILOT`, `AUTO`, or empty when none is. pyEFIS treats empty, missing, old, bad or unknown as `AUTO` | `ap_annunciator` (amber for `PILOT`, red otherwise) | the autopilot |
 | `APCAPS` | The modes the autopilot can fly, a comma list | `autopilot_panel` | the autopilot |
 | `APMSG` | The autopilot's message | `autopilot_panel` | the autopilot |
 | `FDPITCH`, `FDROLL` | Flight director commanded pitch and bank | the attitude displays | the autopilot |
-| `APCMD` | A request, one line per press: a sequence number and a key name (`42 HDG`, `43 AP`, `44 LVL` and so on), or `DISC` | | `autopilot_panel` (key presses), `ap_annunciator` (`DISC` to acknowledge a disconnect) |
-| `VSSEL` | Selected vertical speed, ft/min | `autopilot_panel`, `ap_annunciator`, `vsi_pfd`, an altitude tape set to `VS` | the autopilot panel's VS box |
+| `APCMD` | A request, one line per press: a sequence number and a key name (`42 HDG`, `43 AP`, `44 LVL` and so on), or `DISC` (`45 DISC`) | `autopilot_panel`, `ap_annunciator` (the sequence number of the last line) | `autopilot_panel` (key presses), `ap_annunciator` (`DISC` to acknowledge a disconnect) |
+| `VSSEL` | Selected vertical speed, ft/min | `autopilot_panel`, `ap_annunciator`, `vsi_pfd`, `altimeter_trend_tape`, an altitude tape set to `VS` | the autopilot panel's VS box, the VSI's VS box |
 | `IASSEL` | Selected airspeed, kt; 0 is no target | `autopilot_panel`, `ap_annunciator`, the airspeed tape | the autopilot panel's IAS box, the airspeed tape's IAS box |
 
-The airspeed tape, the altitude tape and `vsi_pfd` also check that `APENG`,
+The airspeed tape, the altitude tape, `altimeter_trend_tape` and `vsi_pfd` also check that `APENG`,
 `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP` and `APDISC`
 are current before they draw an autopilot cue. `HEADBUG` and `ALTSEL`, which
 the panel also sets, are in the tables above.
@@ -189,11 +189,15 @@ gauge slots (`ARC1`, `BAR15`; see
 | `FUELP1` / `FUELF1` | Fuel pressure / flow |
 | `FUELQT`, `FUELQ1` to `FUELQ3` | Fuel quantity, total and per tank |
 | `FUELREMX` | Fuel remaining reported by an external fuel computer (a Shadin FC-10); shown under the fuel bars with the `FUEL_COMPUTER` flag |
+| `FUELUSED`, `FUELREM`, `ENDUR` | Fuel used and remaining (gallons) and endurance (seconds), from fix-gateway's `fuel` plugin; the EMS2 fuel strip shows them |
+| `FUELSTAT` | The fuel load's state, bits: 1 load set, 2 restored, 4 flow gap; read by `fuel_load` |
+| `FUELCMD`, `FUELCMDACK`, `FUELMSG` | A fuel-load request, `"<seq> VERB [gal] [@START]"`, written by `fuel_load`; the plugin's answer (`seq` accepted, `-seq` refused) and its note or reason |
 | `VOLT` / `CURRNT` | Bus voltage / current |
 | `THR1` | Throttle |
 
 Each key's range and limits are its aux values (`Min`, `Max`, `lowWarn`,
-`lowAlarm`, `highWarn`, `highAlarm`); see
+`lowAlarm`, `highWarn`, `highAlarm`; a fuel tank key can also carry `redDepth`,
+its unusable-fuel band); see
 [Engine Monitoring](Engine-Monitoring#reading-a-gauge). The EGT buttons write
 `EGTBTN1` to `EGTBTN4`.
 
@@ -210,7 +214,7 @@ Each key's range and limits are its aux values (`Min`, `Max`, `lowWarn`,
 | `PITCHSET` | AHRS pitch offset in degrees, -10 to +10. After a confirm pyEFIS asks the gateway to send the key back | the system menu's **Setup > Pitch Offset** |
 | `TRIMP`, `TRIMR`, `TRIMY` | Trim position | the trim buttons |
 | `MAPRANGE` | Map range in NM, when a map's `range_key` names it. The map publishes its range, a free one after a pinch, wheel or knob zoom included, and lands a write from elsewhere on its nearest rung. RANGE - and + step the showing map's ladder (`step value`) | the bound map, the RANGE buttons through it, the kiosk reset |
-| `MAPORIENT`, `MAPTERRAIN`, `MAPNDMODE` | Map orientation, terrain layer and ND mode, when a panel binds them | map buttons |
+| `MAPORIENT`, `MAPTERRAIN`, `MAPNDMODE` | Map orientation (0 track up, 1 north up), terrain layer and ND mode (0 off, 1 arc, 2 centred), when a panel binds them | map buttons; the orientation and ND buttons and their stock bindings (`TSBTN{id}66`, `TSBTN{id}67`) |
 | `MAPDCLTR` | Map declutter level, 0 to 4, when a map's `declutter_key` names it. A restored level other than 0 wins over the screen's `declutter`; a restored 0 is replaced by the screen's `declutter` when that is not 0 | the bound map, the DCLTR button and its stock binding |
 | `MAPAIRPORTS`, `MAPAIRSPACE`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS`, `MAPTRAFFIC` | Each map layer's on/off, when a map's `layer_keys` is `MAP` | the bound map's layer panel, the map toggle buttons and their stock bindings |
 | `MAPSTYLE` | Map style, 0 standard, 1 nav only, when a map's `map_style_key` names it | the STYLE button and its stock binding |
@@ -226,6 +230,10 @@ Each key's range and limits are its aux values (`Min`, `Max`, `lowWarn`,
 | `XPDRCODE`, `XPDRMODE`, `XPDRREPLY`, `XPDRIDENT`, `XPDRALT`, `XPDRADSB`, `XPDRFLTID` | The transponder's code (four digits 0-7), mode (0 OFF, 1 STBY, 2 ON, 3 ALT, 4 GND, 5 TEST), reply light, IDENT period, reported pressure altitude, ADS-B Out state and flight ID, read by `xpdr` | the transponder |
 | `XPDRSPECIAL` | The special series the code is in (0 none, 1 7500, 2 7600-7677, 3 7700-7776, 4 7777), which `xpdr` annunciates | fix-gateway's compute |
 | `XPDRCMD` | A request to the transponder, `"<seq> CODE dddd"`, `VFR`, `MODE ...` or `IDENT` | `xpdr`'s keypad, knob and keys |
+| `AUD{s}MIC`, `AUD{s}COM1`, `AUD{s}COM2`, `AUD{s}NAV1`, `AUD{s}NAV2`, `AUD{s}ADF1`, `AUD{s}MKR`, `AUD{s}ALRT`, `AUD{s}ISO`, `AUD{s}AUX` | Headset station `s`'s mic select (0 none, 1 COM 1, 2 COM 2), what it hears, its isolation and AUX, read by `audio_panel` | the audio plugin |
+| `AUD{s}VOL`, `AUD{s}ALRTV`, `AUD{s}AUXV` | Station `s`'s volume and AUX level in dB, and its alert level above the floor | the audio plugin |
+| `AUDMODE`, `AUDSQL`, `AUDPATH` | The intercom mode (1 ISO, 2 CREW, 3 ALL), the squelch, and the audio path (0 NONE, 1 DIGITAL, 2 ANALOG, 3 SIM, 4 UNKNOWN, 5 pending) | the audio plugin |
+| `AUDCMD` | A request to the audio plugin, `"<seq> VERB args"` (`LISTEN`, `ISO`, `AUX`, `MIC`, `MODE`, `VOLSTEP`, `ALRTSTEP`, `SQLSTEP`, `AUXSTEP`) | `audio_panel` |
 | `PYEFIS_VERSION` | pyEFIS's version | pyEFIS |
 | `GATEWAY_VERSION`, `ACID`, `TIMEZ`, `TIMEL` | Gateway version, aircraft ID, UTC and local time, shown on the stock screens. `GATEWAY_VERSION` also goes into the About screen and the startup log | |
 | `GATEWAY_BUILD` | The gateway's build, for the About screen and the startup log | the gateway |

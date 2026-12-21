@@ -119,8 +119,9 @@ already shows `BARO`, the tape leaves its box off.
 
 The scale beside the altitude tape shows vertical speed, `VS`, in ft/min. A
 white bar grows from zero to the present rate. The number under the `VSI` label
-at the top is the rate itself: `638` in the climb picture above. Scale labels
-are in hundreds, so `20` is 2,000 ft/min.
+is the rate itself: `638` in the climb picture above. Scale labels
+are in hundreds, so `20` is 2,000 ft/min. With `vs_box` on (the default) the
+[selected vertical speed](#autopilot-targets) sits above the label.
 
 **Range** sets full scale up and down: 2,500 ft/min by default, 2,000 on the
 bench panel. Pick it to suit the aircraft's climb and descent performance.
@@ -144,9 +145,18 @@ cues go.
 - **Altitude capture.** While the autopilot captures the selected altitude
   (`APALTCAP`), the selected-altitude box border turns green
   (`altsel_capture_color`) and thickens. The amber deviation alert outranks it.
-- **Selected vertical speed** (`VSSEL`). A bug on the vertical speed scale
-  while VS is the active vertical mode: on the right edge of an
-  `altimeter_tape` showing `VS`, on the left edge of a `vsi_pfd`.
+- **Selected vertical speed** (`VSSEL`). A box at the top of the VSI, on
+  `altimeter_trend_tape` (above the `VSI` label) and on `vsi_pfd`. It shows
+  whenever `vs_box` is on, like the selected-altitude box, autopilot or not.
+  The value is signed (`+500`, `0`, `-700`); `---` means `VSSEL` is missing or
+  failed, and grey means it is old or bad. The box border is green while VS is
+  the active vertical mode, white otherwise. Touch the box (or press a key
+  bound to `focus: VSSEL`), then turn the knob: the inner knob steps 100
+  ft/min and the outer ring 500 ft/min. Push sets it to your current vertical
+  speed, rounded to 100 ft/min; the first step from `---` starts there too. A
+  bug marks the same rate while VS is the active vertical mode: on the right
+  edge of an `altimeter_tape` showing `VS`, on the left edge of a `vsi_pfd`.
+  The trend tape has no bug.
 
 pyEFIS shows these targets. It does not fly to them.
 
@@ -158,9 +168,9 @@ the tapes treat it as failed.
 
 | Instrument | Bad | Old or failed |
 |---|---|---|
-| Airspeed or altitude tape | An amber frame round the tape; the scale stays. The readout digits and drum stay, in amber | A red X across the whole tape, with the scale, bands, bug and trend arrow removed. The readout is a grey box with a red `XXX` |
+| Airspeed or altitude tape | An amber frame round the tape; the scale stays. The readout digits and drum stay, in amber | A red X across the whole tape, with the scale, bands, bug and trend arrow removed. The readout is a grey box with a red `XXX`. The selected-airspeed box stays |
 | TAS box | `---` | `---`. It also reads `---` while `IAS` is old or failed |
-| VSI | An amber frame round the scale; the bar stays, the number stays in amber | The scale and bar removed, a red X across the scale, a red `XXX` |
+| VSI | An amber frame round the scale; the bar stays, the number stays in amber | The scale and bar removed, a red X across the scale, a red `XXX`. The selected-VS box stays |
 | Round airspeed or altimeter dial | Needle(s) and markings in amber | A red `XXX`, no needle |
 
 | Instrument | Old or bad | Failed |
@@ -223,6 +233,8 @@ The tape always reads `IAS`. Its V-speeds are not panel options; they are
 | Numbered interval (`numberedDiv`) | 200 | 400 | Labels print in hundreds. |
 | Background (`bg_color`) | `#000000` | | |
 | Background opacity (`bg_opacity`) | 100 | 30 | Percent; lower lets the synthetic vision show through. |
+| VSSEL box (`vs_box`) | on | | The [selected-VS](#autopilot-targets) box. Turn it off on a narrow layout. |
+| Touch to set VSSEL (`touch_edit`) | on | | Touch the box, then turn the knob. |
 
 ### In YAML
 
@@ -268,8 +280,8 @@ Each option is listed with the others for its type in
 | `ALTSEL` | Altitude tape | yes, when you set it |
 | `VS` | VSI | no |
 | `IASSEL` | Airspeed tape (selected-airspeed box and bug) | yes, when you set it |
-| `VSSEL` | VS tape, `vsi_pfd` (selected-VS bug) | no |
-| `APVERT`, `APVERTARM`, `APALTCAP`, and the other autopilot state keys | Airspeed tape, altitude tape, VS tape, `vsi_pfd` (when the targets show) | no |
+| `VSSEL` | VSI and `vsi_pfd` (selected-VS box), VS tape and `vsi_pfd` (selected-VS bug) | yes, when you set it |
+| `APVERT`, `APVERTARM`, `APALTCAP`, and the other autopilot state keys | Airspeed tape, altitude tape, VS tape, VSI, `vsi_pfd` (when the targets show) | no |
 
 See [FIX Database Keys](FIX-Database-Keys).
 

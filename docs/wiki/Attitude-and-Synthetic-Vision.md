@@ -154,7 +154,8 @@ band is a dark olive rather than the stock amber.
 goes dark, and the terrain, water, roads, runways and airport flags are drawn
 darker. The terrain keeps the same elevation colours relative to each other.
 The **panel dimmer** dims the scene further: at 100 the scene is at its full
-level, and at 0 it is at a fifth of that. The amber, red and magenta terrain,
+level, and at 0 it is at a fifth of that. With no `DIM` key, or `DIM` old,
+bad or failed, the scene stays at its full level. The amber, red and magenta terrain,
 the obstacles and the traffic keep their full colour in either palette and at
 any dimmer setting, so they stand out more as the rest of the scene dims.
 
