@@ -42,6 +42,7 @@ from PyQt6.QtGui import QColor, QPainterPath, QPolygonF
 import pyavtools.fix as fix
 
 from pyefis.instruments.helpers import late_keys
+from pyefis.common import non_finite
 
 logger = logging.getLogger(__name__)
 
@@ -174,7 +175,8 @@ class BugBinding(QObject):
     def state(self):
         if self.item is None:
             return STATE_MISSING
-        if self.item.fail:
+        if self.item.fail or non_finite(self.item.value):
+            # NaN or inf is a failed value, not a number (NANDISP1).
             return STATE_INVALID
         if self.item.old or self.item.bad:
             return STATE_DEGRADED
@@ -189,7 +191,7 @@ class BugBinding(QObject):
         the gauges and ``value_text``, the alert outranks old/bad but not
         fail, which draws no bug at all."""
         return (self.item is not None and bool(self.item.annunciate)
-                and not self.item.fail)
+                and self.state != STATE_INVALID)
 
     def color(self, normal=None, alert=None):
         """The colour to draw the bug in for the current state."""
