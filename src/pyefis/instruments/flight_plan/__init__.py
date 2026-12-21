@@ -59,6 +59,7 @@ import math
 import time
 
 from pyefis import display_metrics
+from pyefis.common import non_finite
 import os
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal, pyqtSlot
@@ -1998,6 +1999,8 @@ class FlightPlan(QWidget):
         """A bearing for display: magnetic with ``MAGVAR``, the same as the
         HSI and the map (``map.pointer_banner_text``); suffixed ``°T`` and
         left true when the gateway publishes no variation (pyEfis #335)."""
+        if non_finite(brg_true):
+            return "---°"           # no usable position (NANDISP1)
         var = self._bridge.magvar_or_none() if self._bridge.available else None
         if var is None:
             return "%03d°T" % (int(round(brg_true)) % 360 or 360)
@@ -2637,8 +2640,14 @@ class FlightPlan(QWidget):
             if state == _STATE_OBS:
                 arg = "OFF"
             else:
+                crs = self._engine_value("FPLCRS", 0.0)
+                if non_finite(crs):
+                    # No desired track to hold: send nothing (NANDISP1).
+                    self._menu_open = False
+                    self.update()
+                    return
                 try:
-                    arg = "%d" % (int(round(float(self._engine_value("FPLCRS", 0.0) or 0.0))) % 360)
+                    arg = "%d" % (int(round(float(crs or 0.0))) % 360)
                 except (TypeError, ValueError):
                     arg = "0"
             self._bridge.command("OBS", arg, on_ack=self._on_obs_ack)

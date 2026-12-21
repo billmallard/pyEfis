@@ -70,6 +70,7 @@ from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
+from pyefis.common import non_finite
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.airspeed import iassel
 from pyefis.instruments.altimeter.altsel import AltSelEditor, round_to_step
@@ -632,7 +633,8 @@ class AutopilotPanel(QWidget):
     def _current_fn(self, box):
         def current():
             item = self._sync_items.get(box)
-            if item is None or item.fail or item.bad:
+            if (item is None or item.fail or item.bad
+                    or non_finite(item.value)):
                 return None, False
             return item.value, True
         return current

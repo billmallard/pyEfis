@@ -72,6 +72,7 @@ from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
+from pyefis.common import non_finite
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.gauges import radio_tuning
 from pyefis.instruments.helpers import bugs
@@ -438,7 +439,8 @@ class Transponder(QWidget):
         """``(text, colour)``: the reported pressure altitude, labelled PA;
         blank unless fresh or bad (bad is amber). Never PALT."""
         item = self._bindings[ALTITUDE].item
-        if not self.show_altitude or item is None or item.fail or item.old:
+        if (not self.show_altitude or item is None or item.fail or item.old
+                or non_finite(item.value)):
             return "", None
         try:
             text = "PA %d" % int(round(float(item.value)))

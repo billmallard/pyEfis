@@ -1,4 +1,5 @@
 import math
+from pyefis.common import non_finite
 
 from PyQt6.QtCore import Qt, QPointF, QRectF
 from PyQt6.QtWidgets import *
@@ -148,8 +149,9 @@ def tape_invalid(item):
     """True when a tape's key must not be read at all: failed, or expired
     (`old`: its time-to-live ran out with the gateway still running, so the
     value is frozen at the last one received). Both get the failed-tape look
-    (CERT1b; `old` used to blank only the readout digits)."""
-    return bool(item.fail or item.old)
+    (CERT1b; `old` used to blank only the readout digits). A key holding
+    NaN or inf is failed too (NANDISP1)."""
+    return bool(item.fail or item.old or non_finite(item.value))
 
 
 def draw_suspect_tape_frame(painter, rect):

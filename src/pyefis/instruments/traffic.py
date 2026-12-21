@@ -47,6 +47,8 @@ from dataclasses import dataclass
 
 from PyQt6.QtGui import QColor
 
+from pyefis.common import non_finite
+
 #: probe bound for ``TFCnTGT``, matching the gateway writer's own (traffic.py
 #: MAX_SLOTS). The block size is discovered, never hard-coded (spec 2.4).
 MAX_SLOTS = 1000
@@ -239,7 +241,8 @@ class TrafficBlock:
             return None if it.bad else it.value
 
         lat, lon = item("LAT"), item("LON")
-        if lat.bad or lon.bad:
+        if (lat.bad or lon.bad or non_finite(lat.value)
+                or non_finite(lon.value)):
             return None         # no valid position: nothing to place
         return Target(
             ident=ident, lat=float(lat.value), lon=float(lon.value),
@@ -274,10 +277,13 @@ class TrafficBlock:
 
 
 def _float_or_none(v):
+    """A float, or None when ``v`` is absent, not a number, or NaN or inf
+    (NANDISP1: unavailable, as a bad value is)."""
     try:
-        return None if v is None else float(v)
+        f = None if v is None else float(v)
     except (TypeError, ValueError):
         return None
+    return None if non_finite(f) else f
 
 
 def usable(item):

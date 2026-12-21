@@ -36,6 +36,7 @@ from . import model
 from . import proc_load
 from . import vocab
 from . import xp_import
+from pyefis.common import non_finite
 
 log = logging.getLogger(__name__)
 
@@ -493,11 +494,13 @@ class FixBridge:
     def magvar_or_none(self):
         """``MAGVAR`` as :meth:`_magvar`, but None when the gateway does not
         publish it, so a display can label the bearing true instead of
-        passing it off as magnetic."""
+        passing it off as magnetic. NaN or inf reads as not published
+        (NANDISP1)."""
         try:
-            return float(self._get("MAGVAR").value or 0.0)
+            var = float(self._get("MAGVAR").value or 0.0)
         except (KeyError, TypeError, ValueError):
             return None
+        return None if non_finite(var) else var
 
     def publish(self, plan) -> None:
         """Write every slot field and the segment table, blanking whatever

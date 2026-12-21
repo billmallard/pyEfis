@@ -45,6 +45,7 @@ from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QPainterPath,
                          QPen, QPolygonF)
 
 import pyavtools.fix as fix
+from pyefis.common import non_finite
 
 #: ``nd_mode`` values, in ``nd_mode_key`` index order. Append only: the index
 #: is what a button writes.
@@ -410,7 +411,10 @@ def vdev(read):
         return None
     gsv = read("GSV")
     gsv_v = None
-    if gsv is not None:
+    # A NaN or inf GSV is a failed validity: the scale stays up, flagged,
+    # as on the HSI (NANDISP1).
+    gsv_nonfinite = gsv is not None and non_finite(gsv[0])
+    if gsv is not None and not gsv_nonfinite:
         try:
             gsv_v = float(gsv[0])
         except (TypeError, ValueError):
@@ -418,7 +422,7 @@ def vdev(read):
         if gsv_v < 0.5:
             return None
     value, old, bad, fail = gsi
-    flag = bool(old or bad or fail)
+    flag = bool(old or bad or fail or gsv_nonfinite)
     pointer = None
     if not flag:
         try:
@@ -439,7 +443,8 @@ def vdev_pointer_y(g, pointer):
 class Reader:
     """``read(key)`` over the live FIX database, looking each key up once.
     A key the gateway does not define reads as None for the life of the
-    widget (construct-never-raises)."""
+    widget (construct-never-raises). A key holding NaN or inf reads as
+    failed (NANDISP1)."""
 
     def __init__(self):
         self._items = {}
@@ -453,7 +458,8 @@ class Reader:
         item = self._items[key]
         if item is None:
             return None
-        return item.value, item.old, item.bad, item.fail
+        return (item.value, item.old, item.bad,
+                item.fail or non_finite(item.value))
 
 
 def enabled_layers(widget):

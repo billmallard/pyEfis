@@ -42,6 +42,7 @@ from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
 from pyefis import hmi
+from pyefis.common import non_finite
 from pyefis.flightplan import airac
 from pyefis.instruments.helpers.bugs import BugBinding
 
@@ -129,11 +130,12 @@ class NavStatus(QWidget):
     # -- model ------------------------------------------------------------
     def _read(self, key):
         """(value, old, bad, fail) for a key; an undefined key reads as
-        (None, False, False, False)."""
+        (None, False, False, False). NaN or inf reads failed (NANDISP1)."""
         item = self._items.get(key)
         if item is None:
             return None, False, False, False
-        return item.value, item.old, item.bad, item.fail
+        return (item.value, item.old, item.bad,
+                item.fail or non_finite(item.value))
 
     def fields(self):
         """The chip's content as a list of (text, QColor) runs plus the

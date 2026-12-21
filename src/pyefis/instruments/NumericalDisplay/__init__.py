@@ -18,6 +18,7 @@ from PyQt6.QtGui import *
 from PyQt6.QtCore import *
 from PyQt6.QtWidgets import *
 
+from pyefis.common import non_finite
 from pyefis.instruments import helpers
 
 #: Horizontal padding inside the rounded readout panel, as a fraction of the
@@ -61,6 +62,10 @@ class NumericalDisplay(QGraphicsView):
         self._bad = False
         self._old = False
         self._fail = False
+        # NaN or inf (NANDISP1): the fail look, the value never stored. Kept
+        # apart from _fail, which the key's fail flag owns; the next finite
+        # value clears it.
+        self._nonfinite = False
 
     def resizeEvent(self, event):
         self.w = self.width()
@@ -183,9 +188,19 @@ class NumericalDisplay(QGraphicsView):
         # set _bad/_old/_fail before this first resizeEvent ran -- the guards
         # in redraw()/flagDisplay()/setFail() no-op until the scene exists, so
         # apply the current state now that it does.
-        if self._fail:
+        self._apply_fail()
+
+    def _apply_fail(self):
+        """Show the fail scene while failed or non-finite, else the value."""
+        if not hasattr(self, "pre_scroll_text"):
+            # Same lazy-scene guard as redraw()/flagDisplay() -- self.scene
+            # and self.fail_scene are also built in the pending resizeEvent,
+            # which applies the state when it runs.
+            return
+        if self._fail or self._nonfinite:
             self.setScene(self.fail_scene)
         else:
+            self.setScene(self.scene)
             self.flagDisplay()
 
     def redraw(self):
@@ -220,7 +235,15 @@ class NumericalDisplay(QGraphicsView):
         return self._value
 
     def setValue(self, val):
+        if non_finite(val):
+            if not self._nonfinite:
+                self._nonfinite = True
+                self._apply_fail()
+            return
         self._value = val
+        if self._nonfinite:
+            self._nonfinite = False
+            self._apply_fail()
         if self.isVisible():
             self.redraw()
 
@@ -289,16 +312,7 @@ class NumericalDisplay(QGraphicsView):
     def setFail(self, b):
         if self._fail != b:
             self._fail = b
-            if not hasattr(self, "pre_scroll_text"):
-                # Same lazy-scene guard as redraw()/flagDisplay() -- self.scene
-                # and self.fail_scene are also built in the pending resizeEvent,
-                # which applies self._fail when it runs.
-                return
-            if b:
-                self.setScene(self.fail_scene)
-            else:
-                self.setScene(self.scene)
-                self.flagDisplay()
+            self._apply_fail()
 
     fail = property(getFail, setFail)
 

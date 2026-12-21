@@ -26,6 +26,7 @@ import pyavtools.fix as fix
 
 from pyefis.instruments.NumericalDisplay import NumericalDisplay
 import pyefis.hmi as hmi
+from pyefis.common import non_finite
 from pyefis.instruments import edit_focus
 from pyefis.instruments import helpers
 from pyefis.instruments.helpers import bugs
@@ -61,6 +62,9 @@ class Altimeter(QWidget):
         self.font_family = font_family
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._altimeter = 0
+        # NaN or inf (NANDISP1): never stored; tape_invalid() draws the fail
+        # look. The next finite value repaints even if unchanged.
+        self._nonfinite = False
         self.bg_color = bg_color
         self.bg_opacity = 100  # percent (100 = solid, the default)
         self.item = bugs.item_or_failed("ALT")
@@ -224,9 +228,12 @@ class Altimeter(QWidget):
         return self._altimeter
 
     def setAltimeter(self, altimeter):
-        cvalue = self.conversionFunction(altimeter)
-        if cvalue != self._altimeter:
-            self._altimeter = cvalue
+        nonfinite = non_finite(altimeter)
+        cvalue = None if nonfinite else self.conversionFunction(altimeter)
+        if nonfinite or self._nonfinite or cvalue != self._altimeter:
+            self._nonfinite = nonfinite
+            if not nonfinite:
+                self._altimeter = cvalue
             self.update()
 
     altimeter = property(getAltimeter, setAltimeter)
@@ -283,7 +290,10 @@ class Altimeter_Tape(QGraphicsView):
             self.pph = 0.3
 
         self.item = bugs.item_or_failed(dbkey)
-        self._altimeter = self.item.value
+        # NaN or inf (NANDISP1): never stored; the readout shows its fail
+        # look, and tape_invalid() the tape's. The seed takes the same guard.
+        self._nonfinite = non_finite(self.item.value)
+        self._altimeter = 0.0 if self._nonfinite else self.item.value
         self.backgroundOpacity = 0.3
         self.foregroundOpacity = 0.6
         self.majorDiv = majorDiv
@@ -460,7 +470,7 @@ class Altimeter_Tape(QGraphicsView):
             self.numerical_display.resize(box_w, qRound(nbh / 1.45))
             self.numerical_display.move(self.numeric_box_pos)
             self.numerical_display.show()
-            self.numerical_display.value = self._altimeter
+            self.numerical_display.value = self._readout_value()
         else:
             self.numerical_display = None
         self._layout_altsel_box()
@@ -498,7 +508,10 @@ class Altimeter_Tape(QGraphicsView):
             # along with the scale; repaint it in place.
             self.viewport().update()
         if self.numerical_display is not None:
-            if self.round_to:
+            if self._nonfinite:
+                # The readout's own fail look (NANDISP1).
+                self.numerical_display.value = float("nan")
+            elif self.round_to:
                 self.numerical_display.value = (
                     round(self._altimeter / self.round_to) * self.round_to
                 )
@@ -618,7 +631,7 @@ class Altimeter_Tape(QGraphicsView):
         p.setBrush(QBrush(QColor(Qt.GlobalColor.black)))
         p.drawRect(box)
 
-        if item.fail:
+        if item.fail or non_finite(item.value):
             value, unit, color = "XXX", "", QColor(Qt.GlobalColor.red)
         else:
             value, unit = self.baro_text()
@@ -704,6 +717,9 @@ class Altimeter_Tape(QGraphicsView):
         lands on a whole hPa however many steps are taken. Clamped to
         BARO_MIN_INHG..BARO_MAX_INHG and the FIX item's own range."""
         item = self._baro_item
+        if non_finite(item.value):
+            # A step from an unavailable setting writes nothing (NANDISP1).
+            return
         lo, hi = self._baro_limits()
         if self.baro_hpa:
             step = 10 if coarse else 1
@@ -731,6 +747,9 @@ class Altimeter_Tape(QGraphicsView):
         if self._baro_saved is not None:
             saved, self._baro_saved = self._baro_saved, None
             self._write_baro(saved)
+        elif non_finite(item.value):
+            # Standard, with nothing saved to go back to (NANDISP1).
+            self._write_baro(BARO_STD_INHG)
         elif round(item.value, 2) != BARO_STD_INHG:
             saved = item.value
             self._write_baro(BARO_STD_INHG)
@@ -894,11 +913,21 @@ class Altimeter_Tape(QGraphicsView):
         else:
             self._trend_px = 0.0
 
+    def _readout_value(self):
+        """What the readout is given: NaN while the key is non-finite, so it
+        shows its own fail look."""
+        return float("nan") if self._nonfinite else self._altimeter
+
     def setAltimeter(self, altimeter):
+        was_nonfinite = self._nonfinite
+        self._nonfinite = non_finite(altimeter)
+        if self._nonfinite:
+            self.redraw()
+            return
         cvalue = self.conversionFunction(altimeter)
         if self.show_trend:
             self._push_trend(time.monotonic(), cvalue)
-        if cvalue != self._altimeter:
+        if was_nonfinite or cvalue != self._altimeter:
             self._altimeter = cvalue
             self.redraw()
         elif self.show_trend:
@@ -938,7 +967,8 @@ class Altimeter_Tape(QGraphicsView):
         # Sync reads the ALT item itself (feet on the bus), not the displayed,
         # possibly unit-converted value.
         item = self.item
-        return item.value, not (item.fail or item.bad)
+        return item.value, not (item.fail or item.bad
+                                or non_finite(item.value))
 
     def _bug_on(self):
         if self.alt_bug_enabled is None:

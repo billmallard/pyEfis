@@ -71,7 +71,9 @@ def test_numerical_airspeed(fix, qtbot):
     qtbot.wait(200)
 
 
-def test_numerical_airspeed_tape(qtbot):
+def test_numerical_airspeed_tape(fix, qtbot):
+    # Its own IAS, not the one the test before it on this worker left.
+    fix.db.set_value("IAS", "20")
     widget = airspeed.Airspeed_Tape(font_percent=0.5)
     qtbot.addWidget(widget)
     widget.redraw()
