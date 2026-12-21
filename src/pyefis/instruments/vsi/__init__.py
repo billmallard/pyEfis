@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import *
 
 
 import pyavtools.fix as fix
+from pyefis.common import non_finite
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments import autopilot
 from pyefis.instruments.autopilot import state as apstate
@@ -41,6 +42,9 @@ class VSI_Dial(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.fontSize = fontsize
         self._roc = 0
+        # NaN or inf (NANDISP1): the XXX, the value never stored; the next
+        # finite value clears it.
+        self._nonfinite = False
         self.maxRange = 2000
         self.maxAngle = 170.0
         self.item = bugs.item_or_failed("VS")
@@ -157,7 +161,7 @@ class VSI_Dial(QWidget):
         dial.setFont(f)
         dial.setBrush(dialBrush)
 
-        if self.item.fail:
+        if self.item.fail or self._nonfinite:
             warn_font = QFont(self.font_family, 30, QFont.Weight.Bold)
             dial.resetTransform()
             dial.setPen (QPen(QColor(Qt.GlobalColor.red)))
@@ -196,8 +200,11 @@ class VSI_Dial(QWidget):
         return self._roc
 
     def setROC(self, roc):
-        if roc != self._roc:
-            self._roc = roc
+        nonfinite = non_finite(roc)
+        if nonfinite or self._nonfinite or roc != self._roc:
+            self._nonfinite = nonfinite
+            if not nonfinite:
+                self._roc = roc
             self.update()
 
     roc = property(getROC, setROC)
@@ -587,7 +594,9 @@ class VSI_PFD(VsSelBox, QWidget):
         return self._value
 
     def setValue(self, value):
-        self._value = value
+        # NaN or inf: never stored; tape_invalid() draws the X (NANDISP1).
+        if not non_finite(value):
+            self._value = value
         self.update()
 
     value = property(getValue, setValue)
@@ -632,7 +641,10 @@ class AS_Trend_Tape(QGraphicsView):
         self.scene = None
 
         self.item = bugs.item_or_failed("IAS")
-        self._airspeed = self.item.value
+        # NaN or inf (NANDISP1): no bar, as under a failed IAS, and the
+        # history is dropped so no rate is held across it.
+        self._nonfinite = non_finite(self.item.value)
+        self._airspeed = 0.0 if self._nonfinite else self.item.value
         self._bad = self.item.bad
         self._old = self.item.old
         self._fail = self.item.fail
@@ -667,7 +679,8 @@ class AS_Trend_Tape(QGraphicsView):
 
         # Options arrive by setattr and may be quoted YAML scalars.
         max_rate = float(self.max_rate)
-        if self._bad or self._fail or self._old or max_rate <= 0:
+        if (self._bad or self._fail or self._old or self._nonfinite
+                or max_rate <= 0):
             return
         frac = max(-1.0, min(1.0, self._rate / max_rate))
         bar = frac * h / 2
@@ -693,12 +706,19 @@ class AS_Trend_Tape(QGraphicsView):
 
     def _sample(self):
         # IAS holding steady emits no valueChanged; sample it anyway.
-        self._record(self._airspeed)
+        if not self._nonfinite:
+            self._record(self._airspeed)
 
     def getAS_Trend(self):
         return self._rate
 
     def setAS_Trend(self, airspeed):
+        self._nonfinite = non_finite(airspeed)
+        if self._nonfinite:
+            self._history = []
+            self._rate = 0.0
+            self.redraw()
+            return
         self._airspeed = airspeed
         self._record(airspeed)
 
@@ -731,7 +751,10 @@ class Alt_Trend_Tape(VsSelBox, QGraphicsView):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
         self.item = bugs.item_or_failed("VS")
-        self._vs = self.item.value
+        # NaN or inf (NANDISP1): the fail look, the value never stored; the
+        # next finite value clears it. The seed takes the same guard.
+        self._nonfinite = non_finite(self.item.value)
+        self._vs = 0.0 if self._nonfinite else self.item.value
         # Display options (screen YAML / configurator). AC 23.1311-1C 8.11 /
         # AC 25-11B A.6: the VS scale should suit the airplane's climb and
         # descent performance -- so the range and graduations are config,
@@ -889,7 +912,15 @@ class Alt_Trend_Tape(VsSelBox, QGraphicsView):
         self.setVsText()
 
     def setVs(self, vs):
-        if vs != self._vs:
+        nonfinite = non_finite(vs)
+        if nonfinite != self._nonfinite:
+            self._nonfinite = nonfinite
+            if not nonfinite:
+                self._vs = vs
+            self._apply_fail_look()
+            self._redraw_now()
+            self.viewport().update()
+        elif not nonfinite and vs != self._vs:
             self._vs = vs
             self.redraw()
 
@@ -945,8 +976,9 @@ class Alt_Trend_Tape(VsSelBox, QGraphicsView):
         self.redraw()
 
     def _invalid(self):
-        """Failed, or expired (old): the VS must not be read (CERT1b)."""
-        return bool(self._fail or self._old)
+        """Failed, or expired (old): the VS must not be read (CERT1b). NaN
+        or inf too (NANDISP1)."""
+        return bool(self._fail or self._old or self._nonfinite)
 
     def _apply_fail_look(self):
         """CERT1a: blank the graduations and the VS bar under a failed VS.
