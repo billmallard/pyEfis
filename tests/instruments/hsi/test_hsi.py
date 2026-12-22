@@ -2198,6 +2198,11 @@ def _supp_hsi(qtbot, **kw):
     return w
 
 
+def _changed_pixels(a, b):
+    return [(x, y) for y in range(a.height()) for x in range(a.width())
+            if a.pixel(x, y) != b.pixel(x, y)]
+
+
 def _amber_pixels(img):
     amber = helpers.SUSPECT_TAPE_COLOR
     n = 0
@@ -2242,16 +2247,20 @@ def test_hsi_supplemental_mark_pixels(fix, qtbot, layout):
     marked = w.grab().toImage()
     assert marked != absent
     assert _amber_pixels(absent) == 0
-    assert _amber_pixels(marked) > 20
-    # The mark sits under the annunciation: the left half, upper third (the
-    # lower half in inside, where the source label is in the rose's lower
-    # left).
     if layout == "inside":
-        left = marked.copy(0, marked.height() // 2, marked.width() // 2,
-                           marked.height() - marked.height() // 2)
+        # In inside the mark sits on the rose's black disc, not the widget's
+        # grey background, so its antialiased edges fall outside the exact
+        # amber match (CI's fonts gave 19). Every pixel the mark changes is
+        # under the source label, in the rose's lower-left quadrant.
+        changed = _changed_pixels(absent, marked)
+        assert len(changed) > 20
+        assert _amber_pixels(marked) > 0
+        assert all(x < w.cx and y > w.cy for x, y in changed)
     else:
+        assert _amber_pixels(marked) > 20
+        # The mark sits under the annunciation: the left half, upper third.
         left = marked.copy(0, 0, marked.width() // 2, marked.height() // 3)
-    assert _amber_pixels(left) == _amber_pixels(marked)
+        assert _amber_pixels(left) == _amber_pixels(marked)
     w.setNavsrc(2)
     w.setNavsupp(1)
     gps_marked = w.grab().toImage()
