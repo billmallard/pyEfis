@@ -758,7 +758,8 @@ code not yet sent.
 The knob does the same: touch the code (or run the `focus` action on
 `XPDRCODE`) and the outer ring picks a digit, the inner knob changes it 0 to
 7, and the push sends the code. With no outer ring the push moves to the next
-digit and sends on the last.
+digit and sends on the last. The knob lets go when the code is sent, or after
+10 s with no turn, also when it was pushed and never turned.
 
 **VFR** asks the transponder for its configured VFR code (1200 unless the
 installation set another); the instrument never sends 1200 itself.

@@ -14,7 +14,6 @@ import threading
 import time
 
 import pytest
-from PyQt6.QtCore import Qt
 
 import pyavtools.fix
 from pyavtools.fix import Database
@@ -65,7 +64,17 @@ class FakeGateway:
         self.lines = {}          # connection number -> lines received
         self.subscribed = {}     # connection number -> keys
         self.conn = None
+        # Held by whoever reads a value and sends it -- a reply or a push --
+        # until the bytes are on the socket.  Without it a reply formatted
+        # with the old value could go out after a push of the new one, and
+        # the client would end on the old value (AER-8703).
         self.lock = threading.Lock()
+        # Set once the client's Database has finished constructing; nothing
+        # is answered before then.  pyavtools' Database starts its client
+        # thread before it can take a definition, and a @q answered in that
+        # window is dropped for good, so the client never initialises
+        # (CIFLAKE1; pinned in test_fix_watchdog).
+        self.released = threading.Event()
         self._drop = None
         self.closed = False
         threading.Thread(target=self._accept, daemon=True).start()
@@ -98,6 +107,7 @@ class FakeGateway:
         return ""
 
     def _serve(self, conn, n):
+        self.released.wait()
         conn.settimeout(0.05)
         buff = ""
         while not self.closed:
@@ -117,13 +127,17 @@ class FakeGateway:
             while "\n" in buff:
                 line, buff = buff.split("\n", 1)
                 self.lines[n].append(line)
-                out = self._reply(n, line)
-                if out:
-                    try:
-                        conn.sendall(out.encode())
-                    except OSError:
-                        return
+                with self.lock:
+                    out = self._reply(n, line)
+                    if out:
+                        try:
+                            conn.sendall(out.encode())
+                        except OSError:
+                            return
         conn.close()
+
+    def release(self):
+        self.released.set()
 
     def _do_drop(self, how):
         done = threading.Event()
@@ -153,17 +167,42 @@ class FakeGateway:
 
     def push(self, key, value):
         """Send a value update to the current connection if it subscribed."""
-        self.values[key] = value
         with self.lock:
+            self.values[key] = value
             n, conn = self.connections, self.conn
             if key not in self.subscribed[n]:
                 return False
-        conn.sendall("{0};{1};00000\n".format(key, value).encode())
+            conn.sendall("{0};{1};00000\n".format(key, value).encode())
         return True
 
     def close(self):
         self.closed = True
+        self.released.set()
         self.listener.close()
+
+
+UPSTREAM_START = REAL_CLIENT.SendThread.start
+# Each client's senders in start order, by its send queue.
+SENDERS = {}
+
+
+def held_start(self):
+    """Start a connection's sender only once the previous connection's
+    sender has stopped.
+
+    After a reset the upstream client leaves the old sender blocked on the
+    shared queue and queues @l before it starts the new one.  Which of the
+    two takes @l, and which later message the old one takes if the new one
+    won, is thread wake order: it differed run to run on CI (AER-8703).
+    Holding the start fixes the order to the one where the old sender, the
+    queue's only consumer, takes @l and dies sending it.  The pyEfis sender
+    has already retired the old one in its constructor, so for it the hold
+    returns at once."""
+    started = SENDERS.setdefault(id(self.queue), [])
+    if started:
+        started[-1].join(WAIT_S)
+    UPSTREAM_START(self)
+    started.append(self)
 
 
 @pytest.fixture
@@ -171,6 +210,7 @@ def make_db(qtbot, monkeypatch):
     """Database factory: ``make_db(patched)`` runs the real client with the
     pyEfis sender (``patched=True``) or the upstream one."""
     monkeypatch.setattr(pyavtools.fix, "client", REAL_CLIENT)
+    monkeypatch.setattr(REAL_CLIENT.SendThread, "start", held_start)
     made = []
 
     def make(patched):
@@ -179,8 +219,10 @@ def make_db(qtbot, monkeypatch):
         monkeypatch.setattr(REAL_CLIENT.SendThread, "__init__", init)
         gw = FakeGateway(KEYS)
         db = Database("127.0.0.1", gw.port)
+        db.senders = SENDERS.setdefault(id(db.clientthread.sendqueue), [])
         made.append((gw, db))
-        assert db.wait_for_initialization(5), "client never initialised"
+        gw.release()
+        assert db.wait_for_initialization(WAIT_S), "client never initialised"
         assert wait_for(lambda: gw.push("PITCH", 2.0)), "never subscribed"
         item = db.get_item("PITCH", wait=False)
         assert wait_for(lambda: item.value == 2.0)
@@ -190,27 +232,38 @@ def make_db(qtbot, monkeypatch):
     for gw, db in made:
         db.clientthread.getout = True
         gw.close()
-        db.clientthread.join(5)
         # Release any sender still blocked on the queue (the upstream client
         # leaves one there after a reset) so the non-daemon threads end.
-        for _ in range(4):
+        for _ in db.senders:
             db.clientthread.sendqueue.put("exit")
+        db.clientthread.join(WAIT_S)
+        for sender in db.senders:
+            sender.join(WAIT_S)
+        SENDERS.pop(id(db.clientthread.sendqueue), None)
         assert not db.clientthread.is_alive()
+        assert not any(s.is_alive() for s in db.senders)
 
 
 def stall_client(db):
     """Make the client stop reading, as it did while SVS loaded on the
-    bench: the next value frame blocks inside the client's own thread until
-    the returned event is set."""
-    gate, blocked = threading.Event(), threading.Event()
-    item = db.get_item("ALT", wait=False)
+    bench: the next ALT read answer blocks inside the client's own thread
+    until the returned event is set.
 
-    def stall(_value):
-        if threading.current_thread() is db.clientthread:
-            item.valueChanged[float].disconnect(stall)
+    The stall wraps the client's frame handler rather than connecting to
+    the item's Qt signal: the item lives on the client thread, and
+    connecting to it from the test thread failed now and then in PyQt
+    ("connect() failed ... unislot()", AER-8703)."""
+    gate, blocked = threading.Event(), threading.Event()
+    client = db.clientthread
+    handle = client.handle_request
+
+    def stall(frame):
+        if frame.startswith("@rALT;"):
+            client.handle_request = handle
             blocked.set()
-            gate.wait(10)
-    item.valueChanged[float].connect(stall, Qt.ConnectionType.DirectConnection)
+            gate.wait(WAIT_S)
+        handle(frame)
+    client.handle_request = stall
     return gate, blocked
 
 
@@ -220,35 +273,41 @@ def values_resume(gw, db, value, timeout=WAIT_S):
     if not wait_for(lambda: gw.connections >= 2 and gw.push("PITCH", value),
                     timeout=timeout):
         return False
-    return wait_for(lambda: item.value == value, timeout=2.0)
+    return wait_for(lambda: item.value == value)
 
 
 def drop_stalled_client(gw, db):
     gate, blocked = stall_client(db)
-    gw.values["ALT"] = 7.0
     db.queue_out(b"@rALT\n")
     assert blocked.wait(5), "client never stalled"
     gw.drop_stalled_client()
     # The display keeps writing (link pings, outputs) while its reader is
     # stuck: these hit the closed socket and kill the old sender.
+    # Write until one does: the first write to the closed socket can still
+    # succeed (it draws the RST), a later one fails.
     old_sender = db.clientthread.sendthread
-    for _ in range(5):
+
+    def write():
         db.queue_out(b"@rROLL\n")
-        time.sleep(0.05)
-    assert wait_for(lambda: not old_sender.is_alive(), timeout=5)
+        return not old_sender.is_alive()
+    assert wait_for(write), "the old sender never died"
     gate.set()
 
 
 def test_upstream_client_loses_reconnect_after_reset(make_db):
-    # The library's defect, pinned: the old sender takes the first message
-    # meant for the new connection and dies sending it.  Which one depends
-    # on thread wake order: @l (nothing is re-subscribed) or the first @q
-    # (PITCH is never re-defined, so never re-subscribed).  Either way the
+    # The library's defect, pinned: the old sender outlives the reset and
+    # takes a message meant for the new connection, dying as it sends it.
+    # With the new sender held until the old one is gone (held_start) that
+    # message is @l, so nothing is re-defined or re-subscribed and the
     # attitude stops.
     gw, db = make_db(patched=False)
     gw.reset()
-    assert wait_for(lambda: gw.connections >= 2)
-    time.sleep(1.0)
+    assert wait_for(lambda: gw.connections >= 2 and len(db.senders) >= 2)
+    # The new sender started on an empty queue: nothing more will reach
+    # the new connection unless the client is answered, so what it has
+    # now is final.
+    assert db.clientthread.sendqueue.empty()
+    assert "@l" not in gw.lines[2]
     assert "PITCH" not in gw.subscribed[2]
     assert not values_resume(gw, db, 3.0, timeout=2.0)
 
@@ -258,7 +317,8 @@ def test_values_resume_after_reset(make_db):
     gw.reset()
     assert values_resume(gw, db, 3.0)
     assert gw.lines[2][0] == "@l"
-    assert gw.subscribed[2] == set(KEYS)
+    # PITCH's push only proves PITCH subscribed; the others follow it.
+    assert wait_for(lambda: gw.subscribed[2] == set(KEYS)), gw.subscribed[2]
 
 
 def test_values_resume_after_gateway_drops_a_stalled_client(make_db):
@@ -268,7 +328,7 @@ def test_values_resume_after_gateway_drops_a_stalled_client(make_db):
     drop_stalled_client(gw, db)
     assert values_resume(gw, db, 4.0)
     assert "@l" in gw.lines[2]
-    assert gw.subscribed[2] == set(KEYS)
+    assert wait_for(lambda: gw.subscribed[2] == set(KEYS)), gw.subscribed[2]
 
 
 def test_upstream_client_loses_reconnect_after_stalled_drop(make_db):
@@ -276,8 +336,11 @@ def test_upstream_client_loses_reconnect_after_stalled_drop(make_db):
     # dead sender stops the new one before @l.
     gw, db = make_db(patched=False)
     drop_stalled_client(gw, db)
-    assert wait_for(lambda: gw.connections >= 2)
-    time.sleep(1.0)
+    assert wait_for(lambda: gw.connections >= 2 and len(db.senders) >= 2
+                    and not db.senders[-1].is_alive())
+    # The new sender has quit with @l still queued behind the stop
+    # request, so @l can never reach the new connection.
+    assert b"@l\n" in list(db.clientthread.sendqueue.queue)
     assert "@l" not in gw.lines[2]
     assert not values_resume(gw, db, 4.0, timeout=2.0)
 
