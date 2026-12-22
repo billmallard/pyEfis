@@ -48,9 +48,9 @@ FIX keys it reads by default: `IAS`.
 | `show_tas` | Show TAS box | on | on / off | show the true-airspeed readout box (from TAS) |
 | `show_trend` | Show trend arrow | on | on / off | show the acceleration trend vector along the tape |
 | `trend_lookahead` | Trend look-ahead (s) | `6` |  | seconds ahead the trend vector projects current accel |
-| `ias_bug` | IASSEL bug and box | on | on / off | the IASSEL bug and a target box at the top of the tape, shown while the autopilot reports IAS active or armed |
+| `ias_bug` | IASSEL bug and box | on | on / off | a target box at the top of the tape, shown whenever the IASSEL key exists, and the IASSEL bug, shown while the autopilot reports IAS active or armed |
 | `ias_bug_color` | IASSEL bug color | `#00ffff` | colour | colour of the IASSEL bug and the target box value |
-| `touch_edit` | Touch to set IASSEL | on | on / off | touch the IASSEL box, then turn the knob to set the autopilot's target airspeed: inner ring 1 kt, outer ring 10 kt, push syncs to the current airspeed. Only while the box is shown (IAS active or armed) |
+| `touch_edit` | Touch to set IASSEL | on | on / off | touch the IASSEL box, then turn the knob to set the autopilot's target airspeed: inner ring 1 kt, outer ring 10 kt, push syncs to the current airspeed. Works in any autopilot mode while the box is shown |
 | `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 Values it reads from the FIX item, set in fix-gateway (the aircraft parameters), not on the panel:
