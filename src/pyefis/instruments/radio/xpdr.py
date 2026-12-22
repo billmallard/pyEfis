@@ -196,6 +196,7 @@ class CodeEntry:
         none (a knob edit is dropped whole)."""
         if self.cursor is not None:
             self.drop()
+            self.last = now
             return True
         if not self.digits:
             return False

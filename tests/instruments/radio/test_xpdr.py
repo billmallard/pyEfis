@@ -486,6 +486,20 @@ def test_a_focus_action_with_no_turn_lets_go_after_ten_seconds(box, qtbot):
     assert ctl.focused_instrument() is None
 
 
+def test_backspace_over_a_knob_edit_keeps_the_keypad_timer(box, qtbot):
+    """BKSP drops a knob edit whole; the open keypad still times out."""
+    host, w, clock = _xpdr(qtbot)
+    _click(qtbot, w, w.code_rect())
+    host.encoder_controller.changed(1)       # a knob edit in the keypad
+    clock.t += 5.0
+    _click(qtbot, w, _key(w, xpdr.BACKSPACE))
+    assert w.keypad_open is True
+    clock.t += xpdr.ENTRY_TIMEOUT_S + 0.1
+    w._tick()
+    assert w.keypad_open is False
+    assert host.encoder_controller.focused_instrument() is None
+
+
 def test_focus_answers_for_the_code_and_the_command_key(box, qtbot):
     host, w, _ = _xpdr(qtbot)
     ctl = host.encoder_controller
