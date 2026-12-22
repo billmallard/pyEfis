@@ -527,9 +527,14 @@ the run is evaluated and painted each frame.
   visible.
 - **What is drawn is the same.** The four parts concatenated are the display list evaluated in
   one piece (each element's ops read the inputs, never another element's ops). Composited from
-  a transparent image, an antialiased edge pixel can differ by at most 2 of 255 per channel
-  from the list painted straight through, as with the art image; every valid corpus file is
-  held to that in every quality state.
+  a transparent image, a pixel where translucent paint or an antialiased edge meets
+  transparency rounds by 1 of 255 per channel from the list painted straight through; opaque
+  content is exact. Where a file stacks many identical antialiased shapes on the same pixels,
+  the straight-through path blends each edge once per shape in 8 bits and the difference grows
+  with the stack: the two corpus files that stack by construction differ by up to 5 of 255
+  (`valid/max_elements.yaml`, 255 circles on one spot) and 20 of 255 on under 2% of the span
+  (`valid/drawing_cost_limits.yaml`, 63 texts on one line). Every valid corpus file is held to
+  these bounds in every quality state.
 - **Memory.** Two more images of the span at most: 2.6 MB each at 800 px.
 
 The configurator twin may draw the art and the static parts as SVG nodes each time: a browser
