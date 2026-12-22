@@ -146,7 +146,7 @@ Every refusal names one rule id. A file is valid when it has no refusal.
 | B2 | **No command.** No action, event, write or knob vocabulary | the closure, named by `CLOSURE_VOCABULARY["B2"]`; `_check_b2` (knob options) | `b2_*` |
 | B3 | **No input but declared keys.** Every input reads a `fixkey` option; every `input` names a declared input | `_check_b3` | `b3_*` |
 | B4 | **No external resources.** No URL, include, image or font file | the closure, named by `CLOSURE_VOCABULARY["B4"]`; the font list (`x-rule: B4`) | `b4_*` |
-| B5 | **Bounded cost.** At most 64 KiB, 256 elements in all, 64 points per shape, 32 scale points, 32 characters per text, 4 levels of grouping; no YAML aliases. A drawing cost of at most 144 canvas sides each frame for `draw` and `on_fail` (`docs/instrument_art_spec.md` section 7.1). A file with `art` has the art limits of that section 7, its art at most 256 | every `max*` keyword; `_check_b5` and `drawing_cost`; the parser's size and alias checks | `b5_*` |
+| B5 | **Bounded cost.** At most 64 KiB, 256 elements in all, 64 points per shape, 32 scale points, 32 characters per text, 4 levels of grouping; no YAML aliases. A drawing cost of `draw` and `on_fail` of at most 16 canvas sides each frame for the value-bound run (from the first `pointer`, `readout` or `fill_bar` to the last) and 144 for the rest, which is drawn once per cache key (`docs/instrument_art_spec.md` sections 7.1 and 8). A file with `art` has the art limits of that section 7, its art at most 256 | every `max*` keyword; `_check_b5` and `drawing_cost`; the parser's size and alias checks | `b5_*` |
 | B6 | **Red and amber come only from the key** (section 3) | `_check_b6` | `b6_*` |
 | B7 | **Quality is not authorable.** No field addresses quality; `on_fail` holds static elements only, so it cannot draw a failed value | the closure, named by `CLOSURE_VOCABULARY["B7"]`; `x-rule: B7` on `on_fail` elements | `b7_*` |
 | B8 | **Text is text.** Literal strings, never markup | `x-rule: B8` patterns. Painters must also create text as text: `textContent` in the DOM, never parsed markup | `b8_*` |
@@ -410,7 +410,9 @@ Open:
   declaring the same type, registers the placeholder under its `user.*` type, or under
   `user.<file name>` when it names no `user.` type. Every refusal is logged with its rule.
 - **On the glass.** `DescribedInstrument` subscribes to each input's key (a missing key is drawn
-  failed and logged), evaluates on every paint and paints the list. It writes no key. An option
+  failed and logged), evaluates on every paint and paints the list: the art and the static
+  elements from cached images, the value-bound run evaluated and painted each frame
+  (`docs/instrument_art_spec.md` section 8). It writes no key. An option
   the screen sets is kept with the instance's options, so a file option named like a widget
   method cannot replace it.
 - **Preview and check by hand:** `tools/render_description.py FILE --value 55 --flags fail -o

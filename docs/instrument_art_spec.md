@@ -1,8 +1,9 @@
 # Instrument art -- SVG faces for described instruments
 
 Status: **the format (INS13, pyEfis#916), the pyEfis painter and art cache (INS14,
-pyEfis#918) and the drawing-cost limit (INS19, pyEfis#932, section 7.1) are built; the
-converter and configurator twin are not.** INS12 spike (AER-8331,
+pyEfis#918), the drawing-cost limit (INS19, pyEfis#932, section 7.1) and the static `draw`
+cache with its split cost (INS20, pyEfis#942, sections 7.1 and 8) are built; the converter and
+configurator twin are not.** INS12 spike (AER-8331,
 pyEfis#908). This document is the contract for the build items in section 12. The version 1 contract for what is built today stays
 `docs/instrument_description_spec.md`; nothing here changes how a file without `art` is read.
 
@@ -308,7 +309,8 @@ From the measured faces in section 1, with headroom of 1.3 to 2.4 times the larg
 | Points in all paths in the file | 10354 | **16384** |
 | Gradients | 4 used | **32**, each 2 to 16 stops |
 | SVG source, before conversion | 502.5 KB | **2 MiB** (the converter's input only) |
-| Drawing cost of `draw` and `on_fail` (section 7.1) | 99.4 (the worked oil dial at its worst-case key range) | **144 canvas sides** each frame |
+| Drawing cost of the value-bound run of `draw` and `on_fail` (section 7.1) | 3.2 (`valid/horizontal_bar.yaml`); the worked oil dial 1.6 | **16 canvas sides** each frame |
+| Drawing cost of the rest of `draw` and `on_fail` (section 7.1) | 97.8 (the worked oil dial at its worst-case key range) | **144 canvas sides** once per cache key |
 | Drawing cost of `art` (section 7.1) | 108.6 (Marek altimeter) | **256 canvas sides**, once per span |
 
 What the limits buy on the Pi 5:
@@ -351,9 +353,22 @@ points, a `d` of 90112 characters, 262144 bytes), and it measured the parse:
 ### 7.1 Drawing cost (INS19)
 
 B5 also bounds what a file costs to draw, measured from its geometry in canvas units, without
-drawing it. `draw` and `on_fail` together are drawn every frame and may cost at most **144
-canvas sides**; `art` is drawn once per span and may cost at most **256**. Every file valid
-before INS19 that is not refused by this check reads exactly as before.
+drawing it. Every file valid before INS19 that is not refused by this check reads exactly as
+before. Three parts are bounded apart (INS20; INS19 bounded `draw` and `on_fail` as one part
+of 144 drawn every frame):
+
+- **The value-bound run**, drawn every frame, at most **16 canvas sides**. Take the elements of
+  `draw` then `on_fail` in paint order, groups walked through (a group is not an element here,
+  its children are). The run is every element from the first `pointer`, `readout` or
+  `fill_bar` to the last, the static ones between them included. A file with none of those
+  has an empty run.
+- **The rest of `draw` and `on_fail`**, the static elements below and above the run, drawn
+  once per cache key (section 8), at most **144**.
+- **`art`**, drawn once per span, at most **256**.
+
+The worked oil dial's run is its pointer, its pivot cap and its readout (1.6). Its face, limit
+bands, ticks, labels, caption and `OFF` flag (97.8) are static: the pivot cap sits between two
+value-bound elements, so it is drawn every frame to keep its place above the pointer.
 
 **What sets the cost.** Measured offscreen with pyEfis's painter in the sandbox
 (`docs/images/ins19/`); the Pi 5 was as fast or faster on the shapes timed on both:
@@ -421,41 +436,63 @@ the same numbers.
 - `art`: the five faces cost 24.4 (Mysid ASI), 50.7 (Badseed altimeter as
   `docs/images/ins14/alt_badseed.yaml`), 63.0 (Marek Cel ASI), 75.8 (three-pointer altimeter)
   and 108.6 (Marek Cel altimeter). 256 is 2.4 times the largest.
-- `draw` and `on_fail`: the worked oil dial costs 99.4 at its worst-case key range (128 marks
-  for each of its two ticks and its labels); the other valid corpus files cost 1 to 36. 144 is
-  1.45 times the oil dial.
+- The static part: the worked oil dial costs 97.8 at its worst-case key range (128 marks for
+  each of its two ticks and its labels); the other valid corpus files cost 0 to 35. 144 is 1.47
+  times the oil dial. INS19 set 144 for the whole of `draw` and `on_fail`, so no file valid
+  under INS19 is refused for its static part.
+- The run: the valid corpus files cost 1.0 to 3.2 (`valid/horizontal_bar.yaml`, two fill bars
+  and a readout). The cap is set by time, not by the files: 16 is the largest round figure whose
+  costliest shape per unit draws in one frame (33 ms) at 800 px on the Pi 5, with room for the
+  image blits (INS20 timing below). It is 5 times the largest real run.
 
-**Timing at the caps, Pi 5** (pyEfis's venv, Qt 6.8.2, offscreen, median of 5, pyEfis running
-on the same box; `docs/images/ins19/README.md`). `valid/drawing_cost_limits.yaml` sits just
-under both caps in size-10 text, the costliest shape per unit measured on the Pi at 800 px:
+**Timing at the caps, Pi 5, INS19 (one part for all of `draw` and `on_fail`)** (pyEfis's
+venv, Qt 6.8.2, offscreen, median of 5, pyEfis running on the same box;
+`docs/images/ins19/README.md`). Size-10 text is the costliest shape per unit measured on the Pi
+at 800 px:
 
 | File | Span | Art, once per span | Draw and on_fail, each frame |
 |---|---|---|---|
-| `valid/drawing_cost_limits.yaml` (143.7 / 255.7) | 480 / 800 | 11 / 520 ms | 6 / 290 ms |
+| INS19's `valid/drawing_cost_limits.yaml` (143.7 / 255.7) | 480 / 800 | 11 / 520 ms | 6 / 290 ms |
 | The other at-cap shapes tried (size-20 text, rotated dense paths, filled stars, gradient circles, 16384-point rings) | 480 / 800 | 12-61 / 24-139 ms | 7-94 / 13-201 ms |
 | `valid/oil_pressure_dial.yaml` (99.4), worst-case key range | 480 / 800 | - | 11 / 14 ms |
 
 - **Art at its cap draws once in at most about 0.5 s at 800 px**, well under the 3 s freeze
-  monitor. Through the widget, the first frame after a span change takes 811 ms and later frames
-  291 ms, the draw layer's own cost.
-- **`draw` at its cap is not one frame in the worst case.** A file of size-10 text at the cap
-  takes 290 ms a frame at 800 px: a stutter, not a freeze. Real files stay near a frame: the
-  oil dial at its worst case draws in 14 ms. A cap that held the worst case to one frame (33 ms)
-  would be about a ninth of 144, and would refuse the worked oil dial itself. **The project
-  owner accepted 144 with this worst case (2026-12-20, pyEfis#932).** The follow-up is to cache
-  the static part of `draw` the way art is cached, so that only the pointer, readout and fill bar
-  are drawn each frame. That changes what the frame cost counts, so it is its own format change,
-  with its own review.
-- Cost per unit still varies: the costliest file tried is 24 times the cheapest real file at
-  800 px, and the costliest per unit sets the timing above. A shape costlier per unit than any tried would draw slower at the
-  cap; the corpus holds the files that set the caps.
+  monitor.
+- **Under INS19, `draw` at its cap was not one frame in the worst case**: 290 ms a frame at
+  800 px. The project owner accepted that on 2026-12-20 (pyEfis#932), with INS20 to follow.
 
-Corpus: `valid/drawing_cost_limits.yaml`; `invalid/b5_frame_cost.yaml` and
-`invalid/b5_art_cost.yaml`, 0.3 past each cap; and the four INS14 stress files as
+**Timing at the caps, Pi 5, INS20 (the split)** (same box and venv, through the widget, median of
+7, a new value every frame, the key's range 0 to 100000 so ticks and labels draw 128 marks;
+`docs/images/ins20/README.md`):
+
+| File | Span | Before INS20, each frame | Cached frame | Static rebuild (frame after a key change) |
+|---|---|---|---|---|
+| `valid/drawing_cost_limits.yaml` (run 15.7, static 143.7, art 255.7) | 480 / 800 | 8.1 / 314.6 ms | 1.8 / 25.2 ms | 9.2 / 316.2 ms |
+| `valid/oil_pressure_dial.yaml` (run 1.6, static 97.8), live / failed | 800 | 14.4 / 14.7 ms | 2.6 / 2.4 ms | 18.6 / 19.6 ms |
+| Size-10 text in the run, at a run cap of 8 / 16 / 32 | 800 | - | 10.3 / 24.3 / 56.6 ms | - |
+| Size-20 text in the run, at a run cap of 8 / 16 / 32 | 800 | - | 5.3 / 17.7 / 42.3 ms | - |
+| Static parts at 144: size-20 text, rotated stars and dense polylines | 800 | 38-202 ms | 1.2-1.3 ms | 39-204 ms |
+
+- **A file at the run's cap draws in one frame at 800 px: 25.2 ms**, the three-cap file with
+  its art and static images blitted. A run cap of 32 would not (56.6 ms); 16 is the cap.
+- **A static rebuild at its cap stays well under the 3 s freeze monitor: 316 ms at 800 px.** It
+  happens once per cache key: a span, option, theme or limit change, or an input turning
+  failed, old or annunciating. With a span change the art is drawn too (520 ms at its cap), so
+  the worst first frame is under 0.9 s.
+- **Small files pay the blits.** A file that was already cheap costs 0.1-0.5 ms more a frame
+  (`valid/minimal.yaml`: 0.5 ms before, 0.6 ms cached, at 800 px). Every valid corpus file draws
+  in under 2.6 ms a frame cached, at 800 px (`docs/images/ins20/pi5_corpus.jsonl`).
+- Cost per unit still varies: the costliest file tried is 24 times the cheapest real file at
+  800 px, and the costliest per unit sets the timing above. A shape costlier per unit than any
+  tried would draw slower at the cap; the corpus holds the files that set the caps.
+
+Corpus: `valid/drawing_cost_limits.yaml`, 0.3 under each of the three caps;
+`invalid/b5_frame_cost.yaml`, `invalid/b5_static_cost.yaml` and `invalid/b5_art_cost.yaml`, 0.3
+past each; and the four INS14 stress files as
 `invalid/b5_cost_*.yaml`, each valid under every count limit. All are written by
 `tools/described_art_corpus.py`.
 
-## 8. Painting: the art is cached
+## 8. Painting: the art and the static parts are cached
 
 **The pyEfis painter renders the art ops once into an image per span and blits it each frame**
 (INS14).
@@ -470,8 +507,33 @@ Corpus: `valid/drawing_cost_limits.yaml`; `invalid/b5_frame_cost.yaml` and
 - **Glyph timing.** Text in the cached image is drawn by the same `drawText` call at cache time
   (B8), so caching changes when the glyphs are drawn, not what is drawn.
 
-The configurator twin may draw the art as SVG nodes each time: a browser composites a static
-subtree cheaply.
+**The static parts of `draw` and `on_fail` are cached too (INS20).** Each frame draws, back to
+front: the art image, the image of the static elements below the value-bound run, the run's
+ops, then the image of the static elements above the run (section 7.1 defines the run). Only
+the run is evaluated and painted each frame.
+- **Why.** Most of a described face is static: the face, the bands, ticks and labels, the
+  captions. Cached, the worked oil dial's frame costs 2.6 ms on the Pi 5 at 800 px instead of
+  14 ms, and a static part at its cap of 144 draws once instead of every frame.
+- **The key is everything the static elements read but the value:** the span in device pixels,
+  every instance option, the theme, the instrument's `font_family`, the description, and for
+  each input its limits (`aux`), its annunciate flag and whether it is lost (failed or old).
+  The bands dim, `on_fail` draws and a `role: label` text turns red from these. A change to any
+  of them evaluates and draws the two images again on the next frame; a value change, and the
+  bad flag, which colours only the run, do not.
+- **Why two images, not one per static stretch.** A static element between two value-bound
+  ones (the oil dial's pivot cap, over its pointer) must stay between them, so it is in the run
+  and drawn every frame. Keeping the run contiguous bounds the cache at two images whatever
+  the file holds, and lets the validator count the run without knowing which elements are
+  visible.
+- **What is drawn is the same.** The four parts concatenated are the display list evaluated in
+  one piece (each element's ops read the inputs, never another element's ops). Composited from
+  a transparent image, an antialiased edge pixel can differ by at most 2 of 255 per channel
+  from the list painted straight through, as with the art image; every valid corpus file is
+  held to that in every quality state.
+- **Memory.** Two more images of the span at most: 2.6 MB each at 800 px.
+
+The configurator twin may draw the art and the static parts as SVG nodes each time: a browser
+composites a static subtree cheaply. Its validator computes the three cost parts.
 
 ## 9. Where conversion runs, and its test
 
@@ -584,6 +646,7 @@ each with its own Architecture line.
 | INS17 | [pyEfis#917](https://github.com/billmallard/pyEfis/issues/917) | A piecewise-linear scale, so the mapping can follow a printed non-linear face (section 6): schema, validator, evaluator and corpus | M |
 | INS18 | [makerplane-data#421](https://github.com/billmallard/makerplane-data/issues/421) | The configurator evaluator twin of INS17 | S |
 | INS19 | [pyEfis#932](https://github.com/billmallard/pyEfis/issues/932) | The drawing-cost limit (section 7.1): validator, corpus and the configurator validator twin together | M |
+| INS20 | [pyEfis#942](https://github.com/billmallard/pyEfis/issues/942) | The static `draw` cache (section 8) and the split cost (section 7.1): painter, validator, corpus and the configurator validator twin together | M |
 
 Order: INS13 first (corpus first), then INS14 and INS16, then INS15. INS15's upload reaches
 the configurator's `main` only after INS13 and INS14 are on pyEfis `master` (section 10).
@@ -599,5 +662,6 @@ INS17 and INS18 are separate from art and come last.
 - **INSA-B6-001:** Red or amber in any art colour or gradient stop is refused under B6, by the converter and by the validator.
 - **INSA-B7-001:** In every quality state the art is drawn unchanged, beneath the value-bound elements, and the family's fail look applies on top.
 - **INSA-B5-001:** The validator refuses art past each limit of section 7, under B5.
-- **INSA-B5-002:** The validator refuses, under B5, a file whose `draw` and `on_fail` cost more than 144 canvas sides or whose `art` costs more than 256, by the measure of section 7.1; the configurator's twin computes the same measure.
+- **INSA-B5-002:** The validator refuses, under B5, a file whose value-bound run costs more than 16 canvas sides, whose other `draw` and `on_fail` elements cost more than 144, or whose `art` costs more than 256, by the measure of section 7.1; the configurator's twin computes the same measure.
 - **INSA-PAINT-001:** The pyEfis painter draws art from a cache that only span, `art.visible_if`, the instrument's `font_family` and the description invalidate.
+- **INSA-PAINT-002:** The pyEfis painter draws the static elements of `draw` and `on_fail` outside the value-bound run from a cache that a value change does not invalidate, and each frame matches the whole display list painted straight through, in every quality state.
