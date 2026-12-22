@@ -1477,7 +1477,9 @@ _register(InstrumentSpec(
                   "blocks and a vertical deviation scale from GSI/GSV at "
                   "the right edge; ctr = CTR MAP: the same with a full "
                   "compass rose and ownship at the centre. Overrides "
-                  "orientation and ownship position while on",
+                  "orientation and ownship position while on: the ND is "
+                  "track up, unless a bound orientation_key says north "
+                  "up, when either mode is drawn north up as the CTR rose",
              bindable=Binding("enum", key_option="nd_mode_key")),
         Prop("nd_mode_key", "fixkey", default="",
              label="ND mode control key",
