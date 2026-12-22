@@ -429,6 +429,63 @@ def test_a_push_with_nothing_turned_sends_nothing(box, qtbot):
     assert _all_sent_keys(box) == set()
 
 
+def _walk_push(host):
+    """A knob walk onto the code and a push, as on a screen."""
+    host.encoder_list_sorted = [0]
+    host.encoder_current_selection = 0
+    ctl = host.encoder_controller
+    ctl.changed(1)                           # the walk highlights the code
+    ctl.button_changed(True)                 # the push takes the knob
+    return ctl
+
+
+def test_a_walk_push_with_no_turn_lets_go_after_ten_seconds(box, qtbot):
+    """pyEfis #948: the push takes the knob with no entry; with no digit
+    for ENTRY_TIMEOUT_S it gives the knob back on its own."""
+    host, w, clock = _xpdr(qtbot)
+    ctl = _walk_push(host)
+    assert w.focused is True
+    assert ctl.focused_instrument() is w
+    assert w.entry.editing() is False
+    clock.t += xpdr.ENTRY_TIMEOUT_S - 0.1
+    w._tick()
+    assert ctl.focused_instrument() is w
+    clock.t += 0.2
+    w._tick()
+    assert w.focused is False
+    assert ctl.focused_instrument() is None
+    assert _all_sent_keys(box) == set()
+
+
+def test_a_walk_push_arms_the_timer(box, qtbot):
+    """The release needs no other event: the push starts the wake."""
+    host, w, _ = _xpdr(qtbot)
+    _walk_push(host)
+    assert w._timer.isActive()
+    assert w.entry.next_wake(w._clock(), idle=w.focused) == \
+        pytest.approx(xpdr.ENTRY_TIMEOUT_S)
+
+
+def test_a_turn_after_the_walk_push_restarts_the_ten_seconds(box, qtbot):
+    host, w, clock = _xpdr(qtbot)
+    ctl = _walk_push(host)
+    clock.t += xpdr.ENTRY_TIMEOUT_S - 1.0
+    ctl.changed(1)
+    clock.t += 2.0
+    w._tick()
+    assert ctl.focused_instrument() is w
+    assert w.code_look()[0] == "2200"
+
+
+def test_a_focus_action_with_no_turn_lets_go_after_ten_seconds(box, qtbot):
+    host, w, clock = _xpdr(qtbot)
+    ctl = host.encoder_controller
+    assert ctl.focus_key("XPDRCODE") is True
+    clock.t += xpdr.ENTRY_TIMEOUT_S + 0.1
+    w._tick()
+    assert ctl.focused_instrument() is None
+
+
 def test_focus_answers_for_the_code_and_the_command_key(box, qtbot):
     host, w, _ = _xpdr(qtbot)
     ctl = host.encoder_controller
