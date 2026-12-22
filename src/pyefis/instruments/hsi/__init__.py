@@ -40,6 +40,13 @@ from pyefis import display_metrics
 #: the drop-shadow clearance below has to know how much room already exists
 #: before reserving any more (pyEfis#158) -- the two must not drift apart.
 ROSE_EDGE_MARGIN = 5.0
+# readout_layout: inside (RND1a) -- the readouts' places inside the rose, in
+# rose radii from the centre. The boxes sit on the diagonals at about 0.6 r,
+# inside the numeral ring, clear of the course pointer's on-course line.
+INSIDE_BOX_X = 0.42
+INSIDE_BOX_Y = 0.42
+INSIDE_MAG_Y = 0.97     # top of the actual-heading window, just under the rim
+INSIDE_MAG_FILL_ALPHA = 0.9
 #: Width of the rose's rim glow, as a fraction of the rose's own radius --
 #: about 10 px at the panel sizes this instrument is flown at. Deliberately NOT
 #: helpers.SHADOW_BLUR_RATIO: that one is a fraction of the label font, which
@@ -177,7 +184,7 @@ class HSI(QGraphicsView):
         # P5a redesign option defaults (must match the InstrumentSpec Prop
         # defaults; the screenbuilder overrides these from the config).
         self.center_symbol = "aircraft"   # ownship glyph; 'none' hides
-        self.readout_layout = "top_panel"  # top_panel | corners | split | none
+        self.readout_layout = "top_panel"  # top_panel | corners | split | inside | none
         self.numeral_scale = 1.5           # rose numeral size multiplier
         self.depth_rings = False           # faint inner rings (off by default)
         # Soft drop shadow on the static elements -- rose disc, readout panel,
@@ -1342,7 +1349,7 @@ class HSI(QGraphicsView):
                 lf.setPixelSize(int(self.fontSize))
                 c.setFont(lf)
                 fm = c.fontMetrics()
-                lx = qRound(self.width() * 0.03)
+                lx = self._source_label_x(fm.horizontalAdvance(label))
                 ly = self._source_label_baseline(fm)
                 c.drawText(lx, ly, label)
                 pad = int(self.fontSize * 0.5)
@@ -1373,7 +1380,13 @@ class HSI(QGraphicsView):
         # the top centre the readout panels, drawn later, painted over it.
         self._showHdgFlag = self._hdg_flag_shown()
         if self._showHdgFlag:
-            self._draw_flag(c, "HDG", self.cx + self.r * 0.42, self.cy - self.r * 0.5)
+            if getattr(self, "readout_layout", "top_panel") == "inside":
+                # The CRS box owns the upper right; the flag sits under it.
+                self._draw_flag(c, "HDG", self.cx + self.r * INSIDE_BOX_X,
+                                self.cy - self.r * 0.12)
+            else:
+                self._draw_flag(c, "HDG", self.cx + self.r * 0.42,
+                                self.cy - self.r * 0.5)
         # NAV (lateral) flag: every reason the CDI bar is removed (see
         # _nav_flag_shown); the flag positively annunciates the loss.
         self._showNavFlag = self._nav_flag_shown()
@@ -1438,7 +1451,7 @@ class HSI(QGraphicsView):
         c.drawImage(QPointF(-pad, -pad), img)
 
     def _draw_readout_box(self, c, ax, ay, anchor, label, value, color,
-                          value_color=None):
+                          value_color=None, fill_alpha=0.55):
         """One boxed readout (small label + degree value) anchored at (ax, ay).
         anchor = 2-char h/v code: h in l/c/r, v in t/m/b. Screen-fixed; a
         translucent black fill keeps it legible over the map/terrain.
@@ -1458,7 +1471,7 @@ class HSI(QGraphicsView):
         helpers.draw_readout_panel(
             c, box, self.fontSize * 0.3, col,
             pen_width=self.fontSize * helpers.READOUT_PEN_RATIO,
-            fill_alpha=0.55, border_alpha=1.0,
+            fill_alpha=fill_alpha, border_alpha=1.0,
         )
         f = QFont(self.font_family)
         if label:
@@ -1486,6 +1499,7 @@ class HSI(QGraphicsView):
         vendor-style presets (Bill 2026-08-02)."""
         layout = getattr(self, "readout_layout", "garmin")
         self._edit_rects = {}
+        self._heading_window_rect = None
         self._brg_tab_rect = None
         if layout == "none":
             return
@@ -1558,6 +1572,24 @@ class HSI(QGraphicsView):
                                    magval)
             cbox = self._draw_readout_box(c, m, H - m, "lb", "CRS", crs, crscol)
             hbox = self._draw_readout_box(c, W - m, H - m, "rb", "HDG", sel, cyan)
+            self._set_box_edit_rects(hbox, cbox)
+        elif layout == "inside":
+            # Every readout inside the rose, for a round face whose corners
+            # are behind the bezel (RND1a, Bill 2026-12-22). The actual-heading
+            # window sits on the lubber line over the top of the card; the
+            # selected heading and the course take the upper quadrants, clear
+            # of the course pointer when on course (it runs straight up).
+            # Near-opaque: it sits over the numeral ring, which must not show
+            # through the digits.
+            self._heading_window_rect = self._draw_readout_box(
+                c, self.cx, self.cy - self.r * INSIDE_MAG_Y, "ct", "", hdg,
+                magcol, magval, fill_alpha=INSIDE_MAG_FILL_ALPHA)
+            hbox = self._draw_readout_box(
+                c, self.cx - self.r * INSIDE_BOX_X,
+                self.cy - self.r * INSIDE_BOX_Y, "cm", "HDG", sel, cyan)
+            cbox = self._draw_readout_box(
+                c, self.cx + self.r * INSIDE_BOX_X,
+                self.cy - self.r * INSIDE_BOX_Y, "cm", "CRS", crs, crscol)
             self._set_box_edit_rects(hbox, cbox)
         self._draw_edit_marks(c)
 
@@ -1801,6 +1833,13 @@ class HSI(QGraphicsView):
         in from the top or bottom edge: its margin plus its height."""
         return self.fontSize * 0.5 + self.fontSize * 2.4
 
+    def _source_label_x(self, text_width):
+        """Left edge of the plain nav-source label: the top-left corner, or
+        in ``inside`` centred in the rose's lower-left quadrant."""
+        if getattr(self, "readout_layout", "top_panel") == "inside":
+            return qRound(self.cx - self.r * INSIDE_BOX_X - text_width / 2.0)
+        return qRound(self.width() * 0.03)
+
     def _source_label_baseline(self, fm):
         """Baseline of the plain nav-source label (top-left). In ``corners``
         the HDG box owns the top-left corner, and the label used to sit under
@@ -1810,6 +1849,8 @@ class HSI(QGraphicsView):
             pad = int(self.fontSize * 0.5)
             return qRound(self._readout_box_reach() + self.fontSize * 0.15
                           + pad + fm.ascent())
+        if getattr(self, "readout_layout", "top_panel") == "inside":
+            return qRound(self.cy + self.r * INSIDE_BOX_Y + fm.ascent() / 2.0)
         return qRound(self.fontSize * 1.2)
 
     def _bearing_label_baseline(self, fm):
@@ -1820,6 +1861,8 @@ class HSI(QGraphicsView):
             pad = int(self.fontSize * 0.5)
             return qRound(self.height() - self._readout_box_reach()
                           - self.fontSize * 0.15 - pad - fm.descent())
+        if getattr(self, "readout_layout", "top_panel") == "inside":
+            return qRound(self.cy + self.r * INSIDE_BOX_Y + fm.ascent() / 2.0)
         return qRound(self.height() - self.fontSize * 0.5)
 
     def _draw_flag(self, c, text, x, y):
@@ -2433,7 +2476,13 @@ class HSI(QGraphicsView):
         th = fm.height()
         _bc = QColor(255, 150, 0) if invalid else self._bearing_color(n)
         ly = self._bearing_label_baseline(fm)
-        if n == 1:
+        if getattr(self, "readout_layout", "top_panel") == "inside":
+            # Lower-right quadrant: pointer 1 then pointer 2 under it (the
+            # source label owns the lower left).
+            lx = qRound(self.cx + self.r * INSIDE_BOX_X - tw / 2.0)
+            # Stacked by the padded tap target, so the two never overlap.
+            ly += (n - 1) * (th + 2 * int(self.fontSize * 0.5))
+        elif n == 1:
             lx = qRound(self.width() * 0.03)
         else:
             lx = qRound(self.width() * 0.97 - tw)

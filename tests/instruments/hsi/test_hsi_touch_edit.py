@@ -16,7 +16,7 @@ from pyefis import display_metrics
 from pyefis.instruments import edit_focus, hsi
 from pyefis.screens.screenbuilder_encoder import EncoderController
 
-LAYOUTS = ("top_panel", "corners", "split")
+LAYOUTS = ("top_panel", "corners", "split", "inside")
 
 
 @pytest.fixture(autouse=True)
