@@ -56,6 +56,9 @@ groups:
       - src/pyefis/common/
       - src/pyefis/display_metrics.py
       - src/pyefis/fix_watchdog.py
+      # Each FIX client connection gets a sender of its own, so a dropped link
+      # comes back subscribed (AER-8672). Standard library only.
+      - src/pyefis/fix_reconnect.py
       # The freeze monitor (CERT12d): main.py starts it, and its supervisor process
       # runs from the file beside it, standard library only.
       - src/pyefis/frame_monitor.py
