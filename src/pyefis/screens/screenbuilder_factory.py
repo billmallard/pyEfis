@@ -1485,8 +1485,8 @@ _register(InstrumentSpec(
                   "(0=off, 1=expanded, 2=ctr). Empty = fixed"),
         Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3, 4],
              label="Declutter level",
-             help="0 = the map as configured; 1 hides roads and rivers; "
-                  "2 also airways; 3 also fixes; 4 also navaids, airspace "
+             help="0 = the map as configured; 1 hides roads, rivers and "
+                  "the VFR charts; 2 also airways; 3 also fixes; 4 also navaids, airspace "
                   "and airports, with their flight-category dots. "
                   "The route, traffic, terrain, radar and range rings "
                   "stay. A layer that is off stays off at every level",
