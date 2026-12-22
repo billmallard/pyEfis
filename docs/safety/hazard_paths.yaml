@@ -28,6 +28,10 @@ modules:
     rows: [GW-2, PFD-2, PFD-4, PFD-6, PFD-8, PFD-10, PFD-12]
     why: Marks every key failed after 2 s of gateway silence (fix H1), the one detection of a hung gateway. Vertical speed and turn-and-slip freeze with the rest (PFD-10, PFD-12 name a frozen value).
 
+  - path: src/pyefis/fix_reconnect.py
+    rows: [GW-1, GW-2]
+    why: Gives each FIX client connection its own sender, so after the gateway drops pyEfis the new link re-subscribes and the PFD values come back. Without it a drop left every key failed until restart (AER-8672).
+
   - path: src/pyefis/instruments/ai/ai_widget.py
     rows: [PFD-1, PFD-2, PFD-6, PFD-12, PFD-13, PFD-14]
     why: Draws attitude, the fail and greyed states, bank and pitch-limit cues, the slip ball and the flight-path marker.

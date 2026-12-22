@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "1dbc1228",
+ "run": "AER-8619: composed from the four pye-*.png frames beside it",
+ "device": "Beelink bench, Qt offscreen platform",
+ "sha256": "bf267c4f23857e89651b5d6fe2579bce3f1a49c73326e12512b906e1cd394de7",
+ "created_utc": "2026-12-21T16:53:17Z"
+}

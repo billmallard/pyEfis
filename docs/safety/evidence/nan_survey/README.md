@@ -33,6 +33,59 @@ It prints one line per case (exit status, the last stage reached, the exception)
 `BUILT` means the widget painted its finite value; `WROTE` that the NaN write returned. An abort
 after `BUILT` is in the value slot; after `WROTE`, in the paint.
 
+### After NANDISP1 (pyEfis#943), at 1dbc1228
+
+The same command on the NANDISP1 branch, 2026-12-21. Every case survives and paints; the
+gauges in alarm now take the fail colours (`#800000`, the dimmed alarm, with XXX) instead of
+going white:
+
+    arc_gauge        exit=0    last=PAINTED  
+    horizontal_bar   exit=0    last=PAINTED  
+    vertical_bar     exit=0    last=PAINTED  
+    numeric_gauge    exit=0    last=PAINTED  
+    numeric_hmm      exit=0    last=PAINTED  
+    airspeed_tape    exit=0    last=PAINTED  
+    airspeed_dial    exit=0    last=PAINTED  
+    airspeed_box     exit=0    last=PAINTED  
+    altimeter_tape   exit=0    last=PAINTED  
+    altimeter_dial   exit=0    last=PAINTED  
+    vsi_pfd          exit=0    last=PAINTED  
+    vsi_dial         exit=0    last=PAINTED  
+    ai_pitch         exit=0    last=PAINTED  
+    ai_roll          exit=0    last=PAINTED  
+    ai_alat          exit=0    last=PAINTED  
+    tc_alat          exit=0    last=PAINTED  
+    tc_rot           exit=0    last=PAINTED  
+    hsi_head         exit=0    last=PAINTED  
+    hsi_cdi          exit=0    last=PAINTED  
+    hsi_gsi          exit=0    last=PAINTED  
+    heading_display  exit=0    last=PAINTED  
+    dg_tape          exit=0    last=PAINTED  
+    wind_hwind       exit=0    last=PAINTED  
+    value_display    exit=0    last=PAINTED  
+    restart_airspeed_tape exit=0    last=-        ALARM_COLOR n/a; built and painted on a held NaN
+    restart_altimeter_tape exit=0    last=-        ALARM_COLOR n/a; built and painted on a held NaN
+    restart_hsi_head exit=0    last=-        ALARM_COLOR n/a; built and painted on a held NaN
+    ai_pitch_nan_then_roll exit=0    last=-        ALARM_COLOR n/a; AI sequence saved
+    arc_alarm_then_nan exit=0    last=-        ALARM_COLOR #800000 TEXT_COLOR #a0a0a4 BEFORE #ff0000 AFTER #800000 VALUE 0.0
+    hbar_alarm_then_nan exit=0    last=-        ALARM_COLOR #800000 TEXT_COLOR #a0a0a4 BEFORE #ff0000 AFTER #800000 VALUE 0.0
+    vbar_alarm_then_nan exit=0    last=-        ALARM_COLOR #800000 TEXT_COLOR #a0a0a4 BEFORE #ff0000 AFTER #800000 VALUE 0.0
+    numeric_alarm_then_nan exit=0    last=-        ALARM_COLOR #800000 TEXT_COLOR #a0a0a4 BEFORE #ff0000 AFTER #800000 VALUE 0.0
+
+`nandisp1_before_after.png` puts the frames of the two runs side by side, one row per case:
+the finite value, `dev` after the NaN (a dark red panel where the process aborted), and the
+branch after the NaN. Regenerate it from two probe output directories (the fonts must be
+available to Qt, or the text draws as boxes):
+
+    NAN_PROBE_OUT=/tmp/before ... nan_probe.py     # on dev
+    NAN_PROBE_OUT=/tmp/after  ... nan_probe.py     # on the branch
+    python3 docs/safety/evidence/nan_survey/compose_before_after.py \
+        /tmp/before /tmp/after docs/safety/evidence/nan_survey/nandisp1_before_after.png
+
+The `altimeter_tape` finite frame reads 00000 on both trees: the probe seeds ALT after the
+tape has drawn, and the tape's readout follows the next write. It is the probe's seeding, not
+the change.
+
 ## The images
 
 - `widgets_before_after.png`: each widget, left with its finite value, right after the NaN. A dark

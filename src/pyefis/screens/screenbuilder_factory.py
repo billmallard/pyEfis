@@ -835,8 +835,9 @@ _register(InstrumentSpec(
              help="seconds ahead the trend vector projects current accel"),
         # AFC4: the autopilot's selected airspeed.
         Prop("ias_bug", "boolean", default=True, label="IASSEL bug and box",
-             help="the IASSEL bug and a target box at the top of the tape, "
-                  "shown while the autopilot reports IAS active or armed"),
+             help="a target box at the top of the tape, shown whenever the "
+                  "IASSEL key exists, and the IASSEL bug, shown while the "
+                  "autopilot reports IAS active or armed"),
         Prop("ias_bug_color", "color", default="#00ffff",
              label="IASSEL bug color",
              help="colour of the IASSEL bug and the target box value"),
@@ -844,8 +845,8 @@ _register(InstrumentSpec(
              label="Touch to set IASSEL",
              help="touch the IASSEL box, then turn the knob to set the "
                   "autopilot's target airspeed: inner ring 1 kt, outer ring "
-                  "10 kt, push syncs to the current airspeed. Only while the "
-                  "box is shown (IAS active or armed)"),
+                  "10 kt, push syncs to the current airspeed. Works in any "
+                  "autopilot mode while the box is shown"),
         _encoder_order_prop(),
     ],
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
@@ -1477,7 +1478,9 @@ _register(InstrumentSpec(
                   "blocks and a vertical deviation scale from GSI/GSV at "
                   "the right edge; ctr = CTR MAP: the same with a full "
                   "compass rose and ownship at the centre. Overrides "
-                  "orientation and ownship position while on",
+                  "orientation and ownship position while on: the ND is "
+                  "track up, unless a bound orientation_key says north "
+                  "up, when either mode is drawn north up as the CTR rose",
              bindable=Binding("enum", key_option="nd_mode_key")),
         Prop("nd_mode_key", "fixkey", default="",
              label="ND mode control key",
@@ -1485,8 +1488,8 @@ _register(InstrumentSpec(
                   "(0=off, 1=expanded, 2=ctr). Empty = fixed"),
         Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3, 4],
              label="Declutter level",
-             help="0 = the map as configured; 1 hides roads and rivers; "
-                  "2 also airways; 3 also fixes; 4 also navaids, airspace "
+             help="0 = the map as configured; 1 hides roads, rivers and "
+                  "the VFR charts; 2 also airways; 3 also fixes; 4 also navaids, airspace "
                   "and airports, with their flight-category dots. "
                   "The route, traffic, terrain, radar and range rings "
                   "stay. A layer that is off stays off at every level",

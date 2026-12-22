@@ -71,6 +71,7 @@ from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
+from pyefis.common import non_finite
 from pyefis.instruments import helpers
 from pyefis.instruments.gauges import radio_tuning
 from pyefis.instruments.helpers import bugs
@@ -349,7 +350,7 @@ class AudioPanel(QWidget):
         audio plugin running."""
         item = self._level_item(level)
         return (self.healthy() and item is not None and not item.fail
-                and not item.old)
+                and not item.old and not non_finite(item.value))
 
     def level_look(self, level):
         """``(text, colour)`` for a level readout: ``--`` greyed when not

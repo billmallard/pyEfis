@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "1dbc1228",
+ "run": "local: nan_probe.py on dev 7bab7ab2 and on 1dbc1228, then compose_before_after.py",
+ "device": "sandbox Linux, Qt offscreen platform",
+ "sha256": "8698050c244023800039dded2d51d03f0508345eb4881c874567fd192d9dce10",
+ "created_utc": "2026-12-21T16:53:17Z"
+}

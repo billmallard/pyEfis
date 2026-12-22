@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import *
 
 import pyavtools.fix as fix
 import pyefis.hmi as hmi
+from pyefis.common import non_finite
 from pyefis.instruments.NumericalDisplay import NumericalDisplay
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.airspeed import iassel
@@ -58,8 +59,9 @@ class Airspeed(QWidget):
         self.bg_color = bg_color
         self.bg_opacity = 100  # percent (100 = solid, the default)
         self._airspeed = 0
+        self._nonfinite = False
         self.item = bugs.item_or_failed("IAS")
-        self._airspeed = self.item.value
+        self.setAirspeed(self.item.value)
         self.item.valueChanged[float].connect(self.setAirspeed)
         self._quality = bugs.BugBinding("IAS", self)
         self._quality.qualityChanged.connect(self.repaint)
@@ -218,8 +220,13 @@ class Airspeed(QWidget):
         return self._airspeed
 
     def setAirspeed(self, airspeed):
-        if airspeed != self._airspeed:
-            self._airspeed = airspeed
+        # NaN or inf: never stored; tape_invalid() draws the fail look
+        # (NANDISP1). The next finite value repaints even if unchanged.
+        nonfinite = non_finite(airspeed)
+        if nonfinite or self._nonfinite or airspeed != self._airspeed:
+            self._nonfinite = nonfinite
+            if not nonfinite:
+                self._airspeed = airspeed
             self.update()
 
     airspeed = property(getAirspeed, setAirspeed)
@@ -265,7 +272,10 @@ class Airspeed_Tape(QGraphicsView):
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.item = bugs.item_or_failed("IAS")
-        self._airspeed = self.item.value
+        # NaN or inf (NANDISP1): never stored; the readout shows its fail
+        # look, and tape_invalid() the tape's. The seed takes the same guard.
+        self._nonfinite = non_finite(self.item.value)
+        self._airspeed = 0.0 if self._nonfinite else self.item.value
 
         if self.show_tas:
             self.tas_item = bugs.item_or_failed("TAS")
@@ -473,7 +483,7 @@ class Airspeed_Tape(QGraphicsView):
         self.numerical_display.move(self.numeric_box_pos)
         self.numeric_box_pos.setY(qRound(self.numeric_box_pos.y() + nbh / 2))
         self.numerical_display.show()
-        self.numerical_display.value = self._airspeed
+        self.numerical_display.value = self._readout_value()
         self.setAsOld(self.item.old)
         self.setAsBad(self.item.bad)
         self.setAsFail(self.item.fail)
@@ -500,7 +510,12 @@ class Airspeed_Tape(QGraphicsView):
             # fixed failed-tape X, suspect frame or IASSEL box along with the
             # scale.
             self.viewport().update()
-        self.numerical_display.value = self._airspeed
+        self.numerical_display.value = self._readout_value()
+
+    def _readout_value(self):
+        """What the readout is given: NaN while the key is non-finite, so it
+        shows its own fail look."""
+        return float("nan") if self._nonfinite else self._airspeed
 
     #  Index Line that doesn't move to make it easy to read the airspeed.
     def paintEvent(self, event):
@@ -713,7 +728,8 @@ class Airspeed_Tape(QGraphicsView):
 
     def _current_ias(self):
         item = self.item
-        return item.value, not (item.fail or item.bad or item.old)
+        return item.value, not (item.fail or item.bad or item.old
+                                or non_finite(item.value))
 
     def ias_box_editable(self):
         return (self._touch_edit and self._iassel_editor is not None
@@ -811,6 +827,10 @@ class Airspeed_Tape(QGraphicsView):
         return self._airspeed
 
     def setAirspeed(self, airspeed):
+        self._nonfinite = non_finite(airspeed)
+        if self._nonfinite:
+            self.redraw()
+            return
         self._airspeed = airspeed
         if self.show_trend:
             now = time.monotonic()
@@ -958,7 +978,7 @@ class Airspeed_Box(QWidget):
         self.setASData(self.fix_item.value)
 
     def setASData(self, d):
-        if self.fix_item.fail:
+        if self.fix_item.fail or non_finite(d):
             self.valueText = "XXX"
         elif (self.fix_item.key == "TAS"
                 and helpers.tape_invalid(self.fix_items[self.modes.index("IAS")])):

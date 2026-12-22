@@ -518,11 +518,13 @@ class _HsiGs:
 
     def __init__(self, gsv, old, bad, fail):
         self.gsi_enabled = True
-        self._gsv = gsv
+        # A NaN GSV is kept out of _gsv and marked, as HSI.setGsv does.
+        self._nonfinite = {"GSV"} if gsv is not None and gsv != gsv else set()
+        self._gsv = None if self._nonfinite else gsv
         self._GsiOld, self._GsiBad, self._GsiFail = old, bad, fail
 
 
-@pytest.mark.parametrize("gsv", [None, 0.0, 1.0])
+@pytest.mark.parametrize("gsv", [None, 0.0, 1.0, float("nan")])
 @pytest.mark.parametrize("old,bad,fail", [
     (o, b, f) for o in (False, True) for b in (False, True)
     for f in (False, True)])

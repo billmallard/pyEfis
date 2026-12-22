@@ -72,6 +72,7 @@ from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
+from pyefis.common import non_finite
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.gauges import radio_tuning
 from pyefis.instruments.helpers import bugs
@@ -195,6 +196,7 @@ class CodeEntry:
         none (a knob edit is dropped whole)."""
         if self.cursor is not None:
             self.drop()
+            self.last = now
             return True
         if not self.digits:
             return False
@@ -233,8 +235,8 @@ class CodeEntry:
 
     def expire(self, now, idle=False):
         """Drop an entry with no digit for ENTRY_TIMEOUT_S. ``idle`` counts
-        an open keypad with no digit yet as an entry. True when it timed
-        out."""
+        an open keypad or a held knob with no digit yet as an entry. True
+        when it timed out."""
         if (self.editing() or idle) and self.last is not None \
                 and now - self.last >= ENTRY_TIMEOUT_S:
             self.drop()
@@ -438,7 +440,8 @@ class Transponder(QWidget):
         """``(text, colour)``: the reported pressure altitude, labelled PA;
         blank unless fresh or bad (bad is amber). Never PALT."""
         item = self._bindings[ALTITUDE].item
-        if not self.show_altitude or item is None or item.fail or item.old:
+        if (not self.show_altitude or item is None or item.fail or item.old
+                or non_finite(item.value)):
             return "", None
         try:
             text = "PA %d" % int(round(float(item.value)))
@@ -559,14 +562,15 @@ class Transponder(QWidget):
             self.set_mode(label)
 
     def _tick(self):
-        """Drop an idle entry (an open keypad with no digit counts),
-        repaint, and wake for the next change."""
+        """Drop an idle entry (an open keypad or a held knob with no digit
+        counts), repaint, and wake for the next change."""
         now = self._clock()
-        if self.entry.expire(now, idle=self.keypad_open):
+        idle = self.keypad_open or self.focused
+        if self.entry.expire(now, idle=idle):
             self._finish()
             return
         self.update()
-        wait = self.entry.next_wake(now, idle=self.keypad_open)
+        wait = self.entry.next_wake(now, idle=idle)
         if wait is not None:
             self._timer.start(int(wait * 1000) + 1)
 
@@ -829,7 +833,8 @@ class Transponder(QWidget):
     # --- the EncoderController protocol (#308) --------------------------
     #
     # One edit target, the code, which keeps the knob until the code is
-    # sent, the entry times out, or focus moves away.
+    # sent, ENTRY_TIMEOUT_S pass with no digit (also after a push with no
+    # turn), or focus moves away.
 
     @property
     def enc_holds_focus(self):
@@ -848,8 +853,11 @@ class Transponder(QWidget):
     def enc_select(self):
         if not self.code_editable():
             return False
+        # The knob is held with no entry yet: it lets go after
+        # ENTRY_TIMEOUT_S with no turn, as an entry does (pyEfis #948).
         self.focused = True
-        self.update()
+        self.entry.last = self._clock()
+        self._tick()
         return True
 
     def _knob(self, inner=0, outer=0):

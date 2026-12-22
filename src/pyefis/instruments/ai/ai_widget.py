@@ -24,6 +24,7 @@ import logging
 
 import pyavtools.fix as fix
 from pyefis import common
+from pyefis.common import non_finite
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.helpers import bugs
 # The SVS reaches this widget only through the background-renderer seam
@@ -195,6 +196,10 @@ class AI(QGraphicsView):
         # Pitch-limit inputs: AOA and its Warn aux (the flap-dependent
         # stall-warning AOA, fix-gateway onspeed plugin). Assume invalid
         # until the FIX item says otherwise.
+        # The keys holding NaN or inf (NANDISP1). Each is a failed value:
+        # ORed into that key's fail test below, never stored as drawn
+        # state, cleared by the key's next finite value. See _finite().
+        self._nonfinite = set()
         self._aoa = 0.0
         self._aoa_warn = None
         self._aoa_flags = {"old": True, "bad": True, "fail": True}
@@ -312,13 +317,13 @@ class AI(QGraphicsView):
         self._AIOld['PITCH'] = pitch.old
         self._AIBad['PITCH'] = pitch.bad
         self._AIFail['PITCH'] = pitch.fail
-        self._pitchAngle = pitch.value
+        self._pitchAngle = self._finite("PITCH", pitch.value, 0.0)
         roll = bugs.item_or_failed("ROLL")
         roll.valueChanged[float].connect(self.setRollAngle)
         roll.oldChanged[bool].connect(self.setAIOldRoll)
         roll.badChanged[bool].connect(self.setAIBadRoll)
         roll.failChanged[bool].connect(self.setAIFailRoll)
-        self._rollAngle = roll.value
+        self._rollAngle = self._finite("ROLL", roll.value, 0.0)
         self._AIOld['ROLL'] = roll.old
         self._AIBad['ROLL'] = roll.bad
         self._AIFail['ROLL'] = roll.fail
@@ -330,7 +335,7 @@ class AI(QGraphicsView):
         self._AIOld['ALAT'] = alat.old
         self._AIBad['ALAT'] = alat.bad
         self._AIFail['ALAT'] = alat.fail
-        self._latAccel = alat.value
+        self._latAccel = self._finite("ALAT", alat.value, 0.0)
         tas = bugs.item_or_failed("TAS")
         tas.valueChanged[float].connect(self.setTrueAirspeed)
         tas.oldChanged[bool].connect(self.setAIOldTAS)
@@ -340,7 +345,7 @@ class AI(QGraphicsView):
         self._AIBad['TAS'] = tas.bad
         self._AIFail['TAS'] = tas.fail
 
-        self._tas = tas.value
+        self._tas = self._finite("TAS", tas.value, 0.0)
 
         # Flight Path Marker (GPS method): VS, GS, TRACK, HEAD.
         # Keys default to fail=True so that if any are missing from the FIX
@@ -386,7 +391,8 @@ class AI(QGraphicsView):
                 self._fpm_old[key] = _item.old
             self._fpm_fail[key] = _item.fail
             self._fpm_bad[key]  = _item.bad
-            setattr(self, f'_fpm_{key.lower()}', _item.value)
+            setattr(self, f'_fpm_{key.lower()}',
+                    self._finite(key, _item.value, 0.0))
 
         # SVS position inputs: LAT, LONG, TALT (disabled by default; renderer
         # set via set_svs_config). Missing keys leave the SVS position at 0
@@ -415,7 +421,7 @@ class AI(QGraphicsView):
                 continue
             _item.valueChanged[float].connect(
                 lambda v, k=key: self._positionValueChanged(k, v))
-            setattr(self, attr, _item.value)
+            setattr(self, attr, self._finite(key, _item.value, 0.0))
             if key in self._svs_pos_flags:
                 for flag in ("old", "bad", "fail"):
                     getattr(_item, f"{flag}Changed")[bool].connect(
@@ -444,10 +450,8 @@ class AI(QGraphicsView):
         self._magvar_flags = {"bad": False, "fail": False}
         try:
             _item = fix.db.get_item("MAGVAR")
-            _item.valueChanged[float].connect(
-                lambda v: (setattr(self, "_magvar", v),
-                           setattr(self, "_frame_dirty", True)))
-            self._magvar = _item.value
+            _item.valueChanged[float].connect(self._magvarValueChanged)
+            self._magvar = self._finite("MAGVAR", _item.value, 0.0)
             for flag in ("bad", "fail"):
                 getattr(_item, f"{flag}Changed")[bool].connect(
                     lambda s, f=flag: self._magvarFlagChanged(f, s))
@@ -467,7 +471,7 @@ class AI(QGraphicsView):
                 getattr(_item, f"{flag}Changed")[bool].connect(
                     lambda s, f=flag: self._aoaFlagChanged(f, s))
                 self._aoa_flags[flag] = getattr(_item, flag)
-            self._aoa = _item.value
+            self._aoa = self._finite("AOA", _item.value, 0.0)
             self._aoaAuxChanged(_item.aux)
             if "Warn" not in _item.aux:
                 log.warning(
@@ -506,7 +510,7 @@ class AI(QGraphicsView):
                 getattr(_item, f"{flag}Changed")[bool].connect(
                     lambda s, k=key, f=flag: self._fdFlagChanged(k, f, s))
                 self._fd_flags[key][flag] = getattr(_item, flag)
-            self._fd_value[key] = _item.value
+            self._fd_value[key] = self._finite(key, _item.value, 0.0)
 
         # We store all the pitch tick marks and text in a list so that
         # we can adjust the opacity of the items.
@@ -945,7 +949,7 @@ class AI(QGraphicsView):
         if self._pose is None:
             return
         for key in ("GS", "TRACK", "VS"):
-            self._pose.set_fail(key, self._fpm_fail[key])
+            self._pose.set_fail(key, self._fpm_failed(key))
         self._pose.set_dynamics(gs_kt=self._fpm_gs,
                                 track_deg=self._fpm_track,
                                 vs_fpm=self._fpm_vs)
@@ -1013,6 +1017,17 @@ class AI(QGraphicsView):
         scene.addItem(self._svs_item)
 
     def _fpmValueChanged(self, key, value):
+        was = key in self._nonfinite
+        if self._finite(key, value) is None:
+            if not was:
+                if self._pose is not None and key in ("GS", "TRACK", "VS"):
+                    self._pose.set_fail(key, True)
+                self.update()
+            return
+        if was:
+            if self._pose is not None and key in ("GS", "TRACK", "VS"):
+                self._pose.set_fail(key, self._fpm_fail[key])
+            self.update()
         setattr(self, f'_fpm_{key.lower()}', value)
         # Feed the dead-reckoning inputs; the frame clock repaints.
         dynamics = {"GS": "gs_kt", "TRACK": "track_deg", "VS": "vs_fpm"}
@@ -1023,7 +1038,7 @@ class AI(QGraphicsView):
     def _fpmFailChanged(self, key, fail):
         self._fpm_fail[key] = fail
         if self._pose is not None:
-            self._pose.set_fail(key, fail)
+            self._pose.set_fail(key, fail or key in self._nonfinite)
         if self.isVisible():
             self.update()
 
@@ -1046,9 +1061,21 @@ class AI(QGraphicsView):
         if self.isVisible():
             self.update()
 
+    def _magvarValueChanged(self, value):
+        was = "MAGVAR" in self._nonfinite
+        value = self._finite("MAGVAR", value)
+        if value is not None:
+            self._magvar = value
+        if was != ("MAGVAR" in self._nonfinite):
+            self._update_land_brush()
+            self.update()
+        self._frame_dirty = True
+
     def _magvar_valid(self):
-        """False while MAGVAR is bad or failed (old is still usable)."""
-        return not any(self._magvar_flags.values())
+        """False while MAGVAR is bad or failed (old is still usable), or
+        NaN or inf (NANDISP1)."""
+        return not (any(self._magvar_flags.values())
+                    or "MAGVAR" in self._nonfinite)
 
     def _svs_geometry_valid(self):
         """What the SVS needs to place terrain: a valid position and a
@@ -1072,6 +1099,15 @@ class AI(QGraphicsView):
         """GPS position inputs (LAT, LONG, TALT): store raw and timestamp
         into the pose source, if a renderer brought one. The frame clock
         samples the interpolated pose."""
+        was = key in self._nonfinite
+        if self._finite(key, value) is None or was:
+            # A non-finite position removes the terrain as a failed one
+            # does (NANDISP1); repaint at once on the change either way.
+            self._update_land_brush()
+            self.update()
+            if key in self._nonfinite:
+                self._frame_dirty = True
+                return
         pose = self._pose
         if key == "LAT":
             self._svs_lat = value
@@ -1097,11 +1133,17 @@ class AI(QGraphicsView):
             self.update()
 
     def _svs_position_valid(self):
-        """True when LAT, LONG and TALT are all current, not bad and not
-        failed."""
-        return not any(any(f.values()) for f in self._svs_pos_flags.values())
+        """True when LAT, LONG and TALT are all current, not bad, not failed
+        and finite."""
+        return not (any(any(f.values()) for f in self._svs_pos_flags.values())
+                    or self._nonfinite & {"LAT", "LONG", "TALT"})
 
     def _aoaValueChanged(self, value):
+        was = "AOA" in self._nonfinite
+        if self._finite("AOA", value) is None or was:
+            self._frame_dirty = True
+            if "AOA" in self._nonfinite:
+                return
         if value != self._aoa:
             self._aoa = value
             self._frame_dirty = True
@@ -1125,12 +1167,14 @@ class AI(QGraphicsView):
         or None when there is no honest margin: AOA old, bad or failed (the
         onspeed plugin publishes AOA bad below its mute airspeed), or no
         warning setpoint (AOA.Warn None)."""
-        if any(self._aoa_flags.values()) or self._aoa_warn is None:
+        if (any(self._aoa_flags.values()) or self._aoa_warn is None
+                or "AOA" in self._nonfinite or non_finite(self._aoa_warn)):
             return None
         return self._aoa_warn - self._aoa
 
     def _fdValueChanged(self, key, value):
-        self._fd_value[key] = value
+        if self._finite(key, value) is not None:
+            self._fd_value[key] = value
         self._frame_dirty = True
 
     def _fdFlagChanged(self, key, flag, state):
@@ -1153,10 +1197,12 @@ class AI(QGraphicsView):
             return None
         if any(any(f.values()) for f in self._fd_flags.values()):
             return None
+        if any(k in self._nonfinite for k in FD_KEYS):
+            return None
         if not self._fd_value["FDENG"]:
             return None
         for k in ("PITCH", "ROLL"):
-            if self._AIOld[k] or self._AIBad[k] or self._AIFail[k]:
+            if self._AIOld[k] or self._AIBad[k] or self._att_failed(k):
                 return None
         return self._fd_value["FDPITCH"], self._fd_value["FDROLL"]
 
@@ -1263,7 +1309,7 @@ class AI(QGraphicsView):
         marker would dart around the screen (issue #70); the user's report was
         rapid horizontal movement while stationary at idle."""
         required = ('VS', 'GS', 'TRACK', 'HEAD')
-        if any(self._fpm_fail[k] for k in required):
+        if any(self._fpm_failed(k) for k in required):
             return False
         if self._fpm_gs < self._FPM_MIN_GS_KT:
             return False
@@ -1285,7 +1331,7 @@ class AI(QGraphicsView):
         # steady state but lags VPATH on transient descents. VPATH is
         # used only while it is fresh: a source that does not publish it
         # leaves it old at 0.0, not failed (AER-5799).
-        if not (self._fpm_fail['VPATH'] or self._fpm_vpath_old
+        if not (self._fpm_failed('VPATH') or self._fpm_vpath_old
                 or self._fpm_bad['VPATH']):
             fpa_deg = self._fpm_vpath
         else:
@@ -1550,7 +1596,7 @@ class AI(QGraphicsView):
         # up with the SVS terrain (the magnetic variation cancels out).
         if not getattr(self, "horizon_heading_marks", False):
             return
-        if self._fpm_bad.get("HEAD") or self._fpm_fail.get("HEAD") \
+        if self._fpm_bad.get("HEAD") or self._fpm_failed("HEAD") \
                 or self._fpm_old.get("HEAD"):
             return
         ppd = getattr(self, "pixelsPerDeg",
@@ -1883,7 +1929,7 @@ class AI(QGraphicsView):
         self._excessive_slip = (
             abs(self._latAccel) >= self.excessiveSlip
             and not (self._AIOld['ALAT'] or self._AIBad['ALAT']
-                     or self._AIFail['ALAT']))
+                     or self._att_failed('ALAT')))
         self._excessive_bank = abs(self._rollAngle) > self.excessiveBankDeg
 
         # bankOpacity (0..1): the whole bank-angle cluster -- slip/skid
@@ -2181,6 +2227,8 @@ class AI(QGraphicsView):
         self.redraw()
 
     def setRollAngle(self, angle):
+        if self._att_nonfinite("ROLL", angle):
+            return
         if angle != self._rollAngle and not self.getAIFail():
             self._rollAngle = common.bounds(-180, 180, angle)
             self._frame_dirty = True
@@ -2191,11 +2239,15 @@ class AI(QGraphicsView):
     rollAngle = property(getRollAngle, setRollAngle)
 
     def setLateralAcceleration(self, value):
+        if self._att_nonfinite("ALAT", value):
+            return
         if value != self._latAccel:
             self._latAccel = common.bounds(-0.3, 0.3, value)
             self._frame_dirty = True
 
     def setTrueAirspeed(self, value):
+        if self._att_nonfinite("TAS", value):
+            return
         if value != self._tas:
             self._tas = value
             self._frame_dirty = True
@@ -2209,6 +2261,8 @@ class AI(QGraphicsView):
         # like the sibling slots. Calling setPitchItems here walked the
         # whole ladder again on every FIX attitude burst on top of the
         # frame clock's own pass.
+        if self._att_nonfinite("PITCH", angle):
+            return
         if angle != self._pitchAngle and not self.getAIFail():
             self._pitchAngle = common.bounds(-90, 90, angle)
             self._frame_dirty = True
@@ -2219,7 +2273,36 @@ class AI(QGraphicsView):
         return self._pitchAngle
 
     def getAIFail(self):
-        return True in self._AIFail.values()
+        return (True in self._AIFail.values()
+                or bool(self._nonfinite & self._ATTITUDE_KEYS))
+
+    #: The inputs whose failure fails the whole attitude picture.
+    _ATTITUDE_KEYS = frozenset(("PITCH", "ROLL", "ALAT", "TAS"))
+
+    def _finite(self, key, value, default=None):
+        """``value``, or ``default`` with ``key`` marked as holding NaN or
+        inf (NANDISP1). A finite value clears the mark."""
+        if non_finite(value):
+            self._nonfinite.add(key)
+            return default
+        self._nonfinite.discard(key)
+        return value
+
+    def _att_failed(self, key):
+        return self._AIFail[key] or key in self._nonfinite
+
+    def _fpm_failed(self, key):
+        return self._fpm_fail[key] or key in self._nonfinite
+
+    def _att_nonfinite(self, key, value):
+        """For an attitude value slot: mark ``key``, and show or clear the
+        fail scene when the whole picture's fail state changes. True when
+        the value is non-finite, so the slot stores nothing."""
+        before = self.getAIFail()
+        self._finite(key, value)
+        if self.getAIFail() != before:
+            self._apply_ai_fail()
+        return key in self._nonfinite
 
     def setAIFailRoll(self, fail):
         self.setFail(fail,'ROLL')
@@ -2236,21 +2319,25 @@ class AI(QGraphicsView):
     def setFail(self, fail,item=None):
         if fail != self._AIFail[item]:
             self._AIFail[item] = fail
-            if hasattr(self, 'fail_scene'):
-                if self.getAIFail():
-                    self.resetTransform()
-                    self.setScene (self.fail_scene)
-                else:
-                    self.setScene (self.scene)
-                    # Initially set to grey
-                    # we may have old data while recovering
-                    if hasattr(self, 'sky_rect'):
-                        if self.getAIOld() or self.getAIBad():
-                            self.sky_rect.setBrush (self.gray_sky)
-                        else:
-                            self.sky_rect.setBrush (self.gblue_brush)
-                        self._update_land_brush()   # land: grey/sky/brown
-                    self.redraw()
+            self._apply_ai_fail()
+
+    def _apply_ai_fail(self):
+        """Show the fail scene while getAIFail(), else the live scene."""
+        if hasattr(self, 'fail_scene'):
+            if self.getAIFail():
+                self.resetTransform()
+                self.setScene (self.fail_scene)
+            else:
+                self.setScene (self.scene)
+                # Initially set to grey
+                # we may have old data while recovering
+                if hasattr(self, 'sky_rect'):
+                    if self.getAIOld() or self.getAIBad():
+                        self.sky_rect.setBrush (self.gray_sky)
+                    else:
+                        self.sky_rect.setBrush (self.gblue_brush)
+                    self._update_land_brush()   # land: grey/sky/brown
+                self.redraw()
 
     def getAIOld(self):
         return True in self._AIOld.values()

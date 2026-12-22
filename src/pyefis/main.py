@@ -55,6 +55,7 @@ import pyefis.build_identity as build_identity
 import pyefis.hooks as hooks
 from pyefis import logfilter
 import pyefis.fix_watchdog as fix_watchdog
+import pyefis.fix_reconnect as fix_reconnect
 import pyefis.frame_monitor as frame_monitor
 import pyefis.hmi as hmi
 import pyefis.gui as gui
@@ -431,6 +432,8 @@ def main():
 
     # NFX1: send each write's quality flags in the Net-FIX order.
     fix_watchdog.use_spec_flag_order()
+    # AER-8672: a dropped gateway link must come back with its subscriptions.
+    fix_reconnect.install()
     # STARTGUARD1: fix.initialize()/hmi.initialize() start non-daemon
     # background threads that block forever waiting on the FIX bus. If any
     # startup step after that lets an exception unwind normally, the main
