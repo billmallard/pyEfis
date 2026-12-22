@@ -86,3 +86,18 @@ were never dropped.
 Frames: `bench_full_hsi_eng.png` (three gauges, the ATT failed), `bench_full_att.png`
 (the ATT rerun), `bench_{att,hsi,eng}_masked.png` and `bench_sheet.png`. Each
 face is cropped at 1:1 from those frames and masked to the 480 px circle.
+
+## HSI readout_layout: inside (Bill, 2026-12-22)
+
+Bill rejected the first HSI face, because its readouts sat outside the circle.
+The round HSI now uses `readout_layout: inside`.
+
+- `bench_hsi_inside_masked.png` and `bench_hsi_inside_unmasked.png`: the round
+  HSI at head `a352db19`, live beside the main pyEfis in xplane-bench session
+  `c670e0adff44` (2026-12-22 23:34Z), cropped 1:1 from an x11grab frame.
+  Commands: `hsi_inside_live.sh`; raw output: `raw/hsi_inside_*`. In this
+  session X-Plane's navigator had no course, so CRS reads `---` and the NAV
+  flag shows. Over 60 s the HSI drew 45-46 paints/s at 29.5% CPU, beside the
+  main display at 98.0% CPU and 33.7% GPU.
+- `hsi_inside_ab.py`: renders the four existing layouts at two sizes, using
+  this branch's HSI module and `dev`'s. All eight image hashes are identical.
