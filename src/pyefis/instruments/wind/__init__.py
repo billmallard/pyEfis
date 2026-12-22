@@ -10,6 +10,7 @@ from PyQt6.QtCore import Qt, QRect, qRound
 from PyQt6.QtWidgets import QWidget
 
 import pyavtools.fix as fix
+from pyefis.common import non_finite
 
 
 class WindDisplay(QWidget):
@@ -36,6 +37,10 @@ class WindDisplay(QWidget):
         self._xwind_fail = True
         self._xwind_bad = False
         self._xwind_old = False
+        # NaN or inf on a row (NANDISP1): that row's fail look, the value
+        # never stored; the next finite value clears it.
+        self._hwind_nonfinite = False
+        self._xwind_nonfinite = False
 
         # Default font sizes (overridden in resizeEvent)
         self._row_h = 10
@@ -49,8 +54,8 @@ class WindDisplay(QWidget):
             # HWIND/XWIND not available — display dashes, no signals
             return
 
-        self._hwind = self._hwind_item.value
-        self._xwind = self._xwind_item.value
+        self._on_hwind_changed(self._hwind_item.value)
+        self._on_xwind_changed(self._xwind_item.value)
         self._hwind_fail = self._hwind_item.fail
         self._xwind_fail = self._xwind_item.fail
         self._hwind_bad = self._hwind_item.bad
@@ -72,11 +77,15 @@ class WindDisplay(QWidget):
         self._xwind_item.oldChanged.connect(self._on_xwind_old)
 
     def _on_hwind_changed(self, value):
-        self._hwind = value
+        self._hwind_nonfinite = non_finite(value)
+        if not self._hwind_nonfinite:
+            self._hwind = value
         self.update()
 
     def _on_xwind_changed(self, value):
-        self._xwind = value
+        self._xwind_nonfinite = non_finite(value)
+        if not self._xwind_nonfinite:
+            self._xwind = value
         self.update()
 
     def _on_hwind_fail(self, fail):
@@ -175,16 +184,18 @@ class WindDisplay(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
 
+        hw_fail = self._hwind_fail or self._hwind_nonfinite
+        xw_fail = self._xwind_fail or self._xwind_nonfinite
         self._draw_row(
             p, 0,
-            self._hw_label(self._hwind, self._hwind_fail),
-            self._hwind, self._hwind_fail, self._hwind_bad, self._hwind_old,
+            self._hw_label(self._hwind, hw_fail),
+            self._hwind, hw_fail, self._hwind_bad, self._hwind_old,
         )
         # Tighten vertical spacing — second row stacks at ~0.65 row_h instead
         # of 1.0, pulling it ~10-15 px closer for typical PFD sizing.
         self._draw_row(
             p, qRound(self._row_h * 0.65),
-            self._xw_label(self._xwind, self._xwind_fail),
-            self._xwind, self._xwind_fail, self._xwind_bad, self._xwind_old,
+            self._xw_label(self._xwind, xw_fail),
+            self._xwind, xw_fail, self._xwind_bad, self._xwind_old,
         )
 

@@ -191,7 +191,7 @@ class VerticalBar(AbstractGauge):
             p.setFont(self.smallFont)
             p.drawText(self.nameTextRect, self.name, opt)
         if self.show_value:
-            if self.peakMode:
+            if self.peakMode and not self.failed:
                 dv = self.value - self.peakValue
                 if dv <= -10:
                     pen.setColor(self.peakColor)

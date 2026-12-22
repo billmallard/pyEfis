@@ -53,7 +53,7 @@ class NumericDisplay(AbstractGauge):
 
     def getValueText(self):
         if self.value_format == "h:mm" and not self.encoder_selected:
-            if self.fail:
+            if self.failed:
                 # The failed look keeps the colon, as it keeps a decimal point.
                 mask = self.font_mask or "0:00"
                 return "".join(c if c in ".:" else "X" for c in mask)

@@ -49,6 +49,8 @@ second copy of the count.
 import copy
 import logging
 
+from pyefis.common import non_finite
+
 logger = logging.getLogger(__name__)
 
 # The configurator offers 1 to 28 cylinders per engine.
@@ -185,8 +187,11 @@ class HottestCylinders:
         item = self._item(self.gauges[index])
         if item is None or getattr(self.gauges[index], "unbound", False):
             return (1, 0.0)
-        flagged = bool(item.fail or item.bad or item.old)
-        return (1 if flagged else 0, float(item.value or 0.0))
+        # NaN or inf is a failed value (NANDISP1): shown, scored as 0.
+        nonfinite = non_finite(item.value)
+        flagged = bool(item.fail or item.bad or item.old or nonfinite)
+        return (1 if flagged else 0,
+                0.0 if nonfinite else float(item.value or 0.0))
 
     def _initial(self):
         order = sorted(range(len(self.gauges)),

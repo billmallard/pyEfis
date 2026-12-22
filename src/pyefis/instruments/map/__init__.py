@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import QPinchGesture, QWidget
 import pyavtools.fix as fix
 
 from pyefis import display_metrics
+from pyefis.common import non_finite
 from pyefis import hmi
 from pyefis import kiosk
 from pyefis.flightplan import fixbridge as fp_fixbridge
@@ -478,6 +479,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._old = {}
         self._bad = {}
         self._fail = {}
+        # Keys holding NaN or inf (NANDISP1): stale by _stale(), the value
+        # never stored, cleared by the key's next finite value.
+        self._nonfinite = set()
 
         # --- map pointer + banner (FP10, billmallard/pyEfis#186) -------------
         # _pointer is None, or {"lat", "lon", "objects": [Waypoint],
@@ -549,17 +553,17 @@ class MovingMap(LiveBindingMixin, QWidget):
                 item = fix.db.get_item(key)
                 if key in ("TRACK", "TRACKM"):
                     item.valueChanged[float].connect(
-                        lambda v, a=attr: self._set_track(a, v))
+                        lambda v, k=key, a=attr: self._set_track(a, v, k))
                 else:
                     item.valueChanged[float].connect(
-                        lambda v, a=attr: setattr(self, a, v))
+                        lambda v, k=key, a=attr: self._set_value(k, a, v))
                 for flag, table in (("old", self._old), ("bad", self._bad),
                                     ("fail", self._fail)):
                     getattr(item, flag + "Changed")[bool].connect(
                         lambda s, k=key, t=table: (t.__setitem__(k, s),
                                                    self.update()))
                     table[key] = getattr(item, flag)
-                setattr(self, attr, item.value)
+                self._set_value(key, attr, item.value)
             except KeyError:
                 # Graceful missing-key pattern: run with what exists. A
                 # gateway without TRACK turns the map by TRACKM instead, and
@@ -574,8 +578,28 @@ class MovingMap(LiveBindingMixin, QWidget):
         return (self._gs is not None and not self._stale("GS")
                 and self._gs < _TRACK_LATCH_GS_KT)
 
-    def _set_track(self, attr, value):
-        """A TRACK or TRACKM update: stored unless the track is latched."""
+    def _mark_nonfinite(self, key, value):
+        """Mark *key* stale while it holds NaN or inf, and repaint when that
+        changes (NANDISP1). True when the value is non-finite."""
+        was = key in self._nonfinite
+        if non_finite(value):
+            self._nonfinite.add(key)
+        else:
+            self._nonfinite.discard(key)
+        if was != (key in self._nonfinite):
+            self.update()
+        return key in self._nonfinite
+
+    def _set_value(self, key, attr, value):
+        """A key's update: stored unless it is NaN or inf."""
+        if not self._mark_nonfinite(key, value):
+            setattr(self, attr, value)
+
+    def _set_track(self, attr, value, key=None):
+        """A TRACK or TRACKM update: stored unless the track is latched,
+        or the value is NaN or inf."""
+        if key is not None and self._mark_nonfinite(key, value):
+            return
         if not self.track_latched():
             setattr(self, attr, value)
 
@@ -583,7 +607,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         """True when *key* is old, bad or failed, or the gateway lacks it:
         the map's fail/old/bad rule, one predicate (INS5, AER-6588)."""
         return (self._old.get(key, True) or self._bad.get(key, False)
-                or self._fail.get(key, False))
+                or self._fail.get(key, False) or key in self._nonfinite)
 
     def _track_stale(self):
         """The ground track is not current: TRACKM, or TRACK when the
@@ -2404,11 +2428,12 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     def _magvar(self):
         """``MAGVAR`` (positive west, MAG = TRUE + VAR), or None if the
-        gateway does not publish it."""
+        gateway does not publish it, or it holds NaN or inf (NANDISP1)."""
         try:
-            return float(fix.db.get_item("MAGVAR").value or 0.0)
+            var = float(fix.db.get_item("MAGVAR").value or 0.0)
         except (KeyError, TypeError, ValueError):
             return None
+        return None if non_finite(var) else var
 
     @staticmethod
     def _fmt_dm(lat, lon):
