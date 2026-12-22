@@ -1,4 +1,4 @@
-# Refused under B5: draw costs 144.3 canvas sides a frame, at most 144.
+# Refused under B5: the value-bound run costs 16.3 canvas sides a frame, at most 16.
 # valid/minimal.yaml with one change. Written by tools/described_art_corpus.py.
 
 format: makerplane.instrument/1
@@ -20,68 +20,11 @@ scale:
   angle: {start: -135, sweep: 270}
 
 draw:
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"circle": {"cx": 50, "cy": 50, "r": 14.61, "stroke": "ink.primary", "width": 1}}
   - pointer: {pivot: {x: 50, y: 50}, shape: [[-2, 5], [0, -40], [2, 5]], fill: ink.primary}
+  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
+  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
+  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
+  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
+  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
+  - {"circle": {"cx": 50, "cy": 50, "r": 20.76, "stroke": "ink.primary", "width": 1}}
+  - {"pointer": {"pivot": {"x": 50, "y": 50}, "shape": [[-2, 5], [0, -40], [2, 5]], "fill": "ink.primary"}}

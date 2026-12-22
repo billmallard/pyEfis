@@ -1,5 +1,5 @@
 # Refused under B5, version 1 only: 16 polylines of 64 points at width 100,
-# 2.5 s a frame at 480 px on the Pi 5 (INS14).
+# 2.5 s to draw at 480 px on the Pi 5 (INS14).
 # valid/minimal.yaml with one change. Written by tools/described_art_corpus.py.
 
 format: makerplane.instrument/1

@@ -1,5 +1,6 @@
-# Just under both drawing-cost limits (docs/instrument_art_spec.md section 7):
-# draw costs within 0.05 of 144 canvas sides a frame, art within 0.05 of 256.
+# Just under the three drawing-cost limits (docs/instrument_art_spec.md section 7.1):
+# the value-bound run costs within 0.05 of 16 canvas sides a frame, the rest of draw within
+# 0.05 of 144 once per cache key, art within 0.05 of 256.
 # Size-10 text, the costliest shape per unit measured. Written by tools/described_art_corpus.py.
 
 format: makerplane.instrument/1
@@ -84,8 +85,15 @@ draw:
   - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
   - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
   - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
-  - {"circle": {"cx": 50, "cy": 50, "r": 10.6, "stroke": "ink.primary", "width": 1}}
+  - {"circle": {"cx": 50, "cy": 50, "r": 17.31, "stroke": "ink.primary", "width": 1}}
   - pointer: {pivot: {x: 50, y: 50}, shape: [[-2, 5], [0, -40], [2, 5]], fill: ink.primary}
+  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
+  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
+  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
+  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
+  - {"text": {"x": 0, "y": 50, "text": "W8@#W8@#W8@#W8@#W8@#W8@#W8@#W8@#", "size": 10}}
+  - {"circle": {"cx": 50, "cy": 50, "r": 16.74, "stroke": "ink.primary", "width": 1}}
+  - {"pointer": {"pivot": {"x": 50, "y": 50}, "shape": [[-2, 5], [0, -40], [2, 5]], "fill": "ink.primary"}}
 
 art:
   draw:
