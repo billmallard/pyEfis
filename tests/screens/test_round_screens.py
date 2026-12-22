@@ -3,7 +3,7 @@
 Each round gauge is its own pyEfis process: a top-level config
 (round_att.yaml, round_hsi.yaml, round_eng.yaml) that loads main/round.yaml
 and one screen from screens/round/. These tests load each config the way
-pyefis.main does, then build its screen at 480x480 on a shown parent and check
+pyefis.main does, then build its screen at 480x480 and check
 that it holds only its own instruments, and that every instrument that does
 not draw its own round face sits inside the inscribed circle (the corners are
 behind the bezel).
@@ -118,8 +118,11 @@ def test_round_screen_builds_at_480_with_only_its_instruments(fname, qtbot):
     qtbot.addWidget(parent)
     parent.resize(SIZE, SIZE)
     screen = Screen(parent)
+    # Laid out from the screen's own size, never shown: a shown tree gets
+    # paint and hide events during pytest-qt's teardown, and on CI a worker
+    # segfaulted in ArcGauge.paintEvent there, after Screen.hideEvent ran
+    # on a half-destroyed Screen (pyEfis #953).
     screen.resize(SIZE, SIZE)
-    parent.show()
     screen.init_screen()
 
     built = {screen.instrument_config[i]["type"] for i in screen.instruments}
