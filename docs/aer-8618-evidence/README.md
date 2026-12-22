@@ -43,3 +43,46 @@ or touches the live pyEfis. In order:
 The round windows sit on top of part of the main display, because the bench
 has one monitor. The main pyEfis process itself is not restarted or
 reconfigured.
+
+## Results: xplane-bench session 18e966088ac0, 2026-12-22 10:47-11:32Z
+
+Session `fp8-ksmx-rnav30-missed`, flown by the driver. (The first submission,
+`0652ec22886b` with the demo9 profile, was refused at load by the driver, so
+it never flew.) The bench ran dev `e88d18ae`, the main display its own
+configurator panel. The round gauges ran from this branch at `f11cdbee`. Raw
+files are in `raw/`. CPU is a percentage of one core (the box has 4). GPU is
+render-engine busy time.
+
+| Interval | main pyEfis CPU / GPU | Xorg CPU / GPU | ATT | HSI | ENG |
+|---|---|---|---|---|---|
+| main alone, 60 s (10:49Z) | 88.1 / 32.7 | 1.8 / 4.5 | | | |
+| three gauges, 120 s (10:51Z) | 98.2 / 33.4 | 3.8 / 3.0 | 0.7 / 0.0 (failed, see below) | 31.7 / 0.0 | 14.8 / 0.0 |
+| main alone again, 60 s (10:54Z) | 88.6 / 33.6 | 1.9 / 4.8 | | | |
+| ATT alone (rerun), 60 s (10:57Z) | 104.4 / 30.7 | 2.2 / 3.8 | 33.5 / 5.0 | | |
+
+Paint rate, from `paint_probe.py`, as the mean of the 10 s intervals:
+- **ATT**: 30.3 GL frames/s, which is the AI's frame clock.
+- **HSI**: 42 paints/s of the HSI widget.
+- **ENG**: 37 `ArcGauge` paints/s across both gauges, and 24 screen paints/s.
+
+HSI and ENG are raster widgets, drawn on the CPU and copied by Xorg, so their
+own GPU time is zero.
+
+The main display's CPU moved between 88 and 104% across the four intervals, but
+this bench is noisy. Two identical runs differed by 16 points in AER-5669's
+measurement. Its GPU share held between 30.7 and 33.6%.
+
+**The first ATT launch never showed live data.** The gateway dropped it 2 s after start:
+`fixgw.netfix - Dropping client 127.0.0.1 port 40884: it stopped reading and
+its send queue is full (10000 messages)`. The SVS start-up (the 3M-polyline
+highway database load) held the process's reader while X-Plane streamed at
+30 Hz. pyavtools reconnected, but its reconnect sends only `@l` and never
+re-sends the `@s` subscriptions (`pyavtools/fix/client.py`, `ClientThread.run`).
+So nothing arrived again, and the link watchdog marked every value failed for
+the rest of the run: `bench_att_first_launch_failed.png`. The rerun
+(`att_rerun.sh`, same session) was not dropped and drew live. HSI and ENG
+were never dropped.
+
+Frames: `bench_full_hsi_eng.png` (three gauges, the ATT failed), `bench_full_att.png`
+(the ATT rerun), `bench_{att,hsi,eng}_masked.png` and `bench_sheet.png`. Each
+face is cropped at 1:1 from those frames and masked to the 480 px circle.
