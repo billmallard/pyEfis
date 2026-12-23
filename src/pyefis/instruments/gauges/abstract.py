@@ -27,6 +27,7 @@ import pyefis.hmi as hmi
 from pyefis import common
 from pyefis.instruments import edit_focus
 from pyefis.instruments.gauges import radio_tuning
+from pyefis.instruments import helpers
 from pyefis.instruments.helpers import late_keys
 
 log = logging.getLogger(__name__)
@@ -202,12 +203,14 @@ class AbstractGauge(QWidget):
 
     @property
     def failed(self):
-        """Draw the fail look: the key failed, or holds NaN or inf."""
-        return self.fail or self._nonfinite
+        """Draw the fail look: the key failed, went old (a value never
+        written goes old once its tol runs out), or holds NaN or inf. Old is
+        removed like fail (IFLAG2, Bill 2026-12-23; FHA A8)."""
+        return self.fail or self.old or self._nonfinite
 
     def setValue(self, value):
         self._rawValue = value
-        if self.fail:
+        if self.fail or self.old:
             self._value = 0.0
         elif common.non_finite(value):
             # A non-finite value takes the fail path (NANDISP1).
@@ -491,6 +494,10 @@ class AbstractGauge(QWidget):
             self.valueColor = self.alarmColor
         if self.highAlarm != None and self.value > self.highAlarm:
             self.valueColor = self.alarmColor
+        # A bad value is suspect, not removed: its number stays, in the
+        # tapes' amber, never a limit colour (IFLAG2, FHA A8).
+        if self.bad and not self.failed:
+            self.valueColor = QColor(helpers.SUSPECT_TAPE_COLOR)
 
         self.update()
 
@@ -511,7 +518,12 @@ class AbstractGauge(QWidget):
         self.setColors()
 
     def oldFlag(self, flag):
+        # Old removes the value, as fail does (IFLAG2).
         self.old = flag
+        if flag:
+            self.setValue(0.0)
+        else:
+            self.setValue(fix.db.get_item(self.dbkey).value)
         self.setColors()
 
     def resetPeak(self):

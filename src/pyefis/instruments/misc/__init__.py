@@ -117,8 +117,9 @@ class ValueDisplay(QWidget):
         self.prefix_font_family = "Open Sans"
         self.prefix_font_percent = 50     # percent of widget height
         self.prefix_color = "#ffffff"
-        # Colour of the data value in the good/normal state (bad/old still go
-        # grey, annunciate still goes red). Default white matches textGoodColor.
+        # Colour of the data value in the good/normal state (old/fail still
+        # remove it, bad still goes amber, annunciate still goes red). Default
+        # white matches textGoodColor.
         self.value_color = "#ffffff"
         # Optional visual box at the widget bounds: a background fill and a
         # border, each with its own colour + opacity. border_width 0 and
@@ -277,7 +278,7 @@ class ValueDisplay(QWidget):
         return self._value
 
     def setValue(self, value):
-        if self.fail:
+        if self.fail or self.old:
             self._value = 0.0
         elif non_finite(value):
             if not self._nonfinite:
@@ -295,8 +296,13 @@ class ValueDisplay(QWidget):
 
     value = property(getValue, setValue)
 
+    def removed(self):
+        """Fail, old or a non-finite value: the value is removed (IFLAG2,
+        FHA A8). A key never written goes old once its tol runs out."""
+        return self.fail or self.old or self._nonfinite
+
     def getValueText(self):
-        if self.fail or self._nonfinite:
+        if self.removed():
             return "xxx"
         return self._format_value(self.value)
 
@@ -362,12 +368,13 @@ class ValueDisplay(QWidget):
         self.item.valueChanged[self.item.dtype].connect(self.setValue)
 
     def setColors(self):
-        # Configurable value colour overrides the good-state default; bad/old
-        # (grey) and annunciate (red) still apply below.
+        # Configurable value colour overrides the good-state default; a
+        # removed value (grey xxx), a bad one (amber) and annunciate (red)
+        # still apply below.
         good = self.textGoodColor
         if getattr(self, "value_color", None):
             good = QColor(self.value_color)
-        if self.bad or self.fail or self._nonfinite or self.old:
+        if self.bad or self.removed():
             self.bgColor = self.bgBadColor
             self.textColor = self.textBadColor
             self.highlightColor = self.highlightBadColor
@@ -375,8 +382,12 @@ class ValueDisplay(QWidget):
             self.bgColor = self.bgGoodColor
             self.textColor = good
             self.highlightColor = self.highlightGoodColor
-        if self.annunciate and not (self.fail or self._nonfinite):
+        if self.annunciate and not self.removed():
             self.textColor = self.textAnnunciateColor
+        # A bad value is suspect, not removed: its number stays, in the
+        # tapes' amber (IFLAG2, FHA A8).
+        if self.bad and not self.removed():
+            self.textColor = QColor(helpers.SUSPECT_TAPE_COLOR)
 
         self.update()
 
@@ -397,5 +408,10 @@ class ValueDisplay(QWidget):
         self.setColors()
 
     def oldFlag(self, flag):
+        # Old removes the value, as fail does (IFLAG2).
         self.old = flag
+        if flag:
+            self.setValue(0.0)
+        else:
+            self.setValue(self.item.value)
         self.setColors()

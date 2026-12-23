@@ -14,6 +14,7 @@ from unittest import mock
 import pytest
 from PyQt6.QtGui import QColor
 
+from pyefis.instruments import helpers
 from pyefis.instruments.gauges import abstract
 
 LIMITS = {"Min": 0, "Max": 120, "lowAlarm": 25, "lowWarn": 30,
@@ -64,7 +65,8 @@ def test_now_the_last_value_is_kept_and_bad_shows(gauge, reading):
     gauge.value = reading
     gauge.badFlag(True)          # the gateway's answer to the NaN
     assert gauge.value == reading
-    assert gauge.valueColor == QColor(gauge.alarm_bad_color)
+    # The number stays, in amber (IFLAG2, FHA A8).
+    assert gauge.valueColor == helpers.SUSPECT_TAPE_COLOR
     assert gauge.bgColor == QColor(gauge.bg_bad_color)
     assert gauge.textColor == QColor(gauge.text_bad_color)
 
@@ -80,5 +82,6 @@ def test_now_the_limit_is_kept_and_bad_shows(gauge):
     gauge.value = 10.0
     gauge.badFlag(True)
     assert gauge.lowAlarm == 25
-    assert gauge.valueColor == QColor(gauge.alarm_bad_color)
+    # A bad number is amber, not a limit colour (IFLAG2, FHA A8).
+    assert gauge.valueColor == helpers.SUSPECT_TAPE_COLOR
     assert gauge.bgColor == QColor(gauge.bg_bad_color)
