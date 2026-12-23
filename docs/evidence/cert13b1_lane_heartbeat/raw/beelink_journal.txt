@@ -1,0 +1,1213 @@
+2026-12-07T00:17:56+00:00 beelinkpyefis xinit[3429096]: INFO:20261207-00:17:56:root - Starting pyEFIS
+2026-12-07T02:56:53+00:00 beelinkpyefis xinit[3441127]: INFO:20261207-02:56:53:root - Starting pyEFIS
+2026-12-07T03:02:27+00:00 beelinkpyefis xinit[3441611]: INFO:20261207-03:02:27:root - Starting pyEFIS
+2026-12-07T04:17:39+00:00 beelinkpyefis xinit[3451289]: INFO:20261207-04:17:39:root - Starting pyEFIS
+2026-12-07T14:27:07+00:00 beelinkpyefis xinit[3506740]: INFO:20261207-14:27:07:root - Starting pyEFIS
+2026-12-07T14:27:37+00:00 beelinkpyefis xinit[3506740]: INFO:20261207-14:27:37:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.27 s (longest so far)
+2026-12-07T14:27:43+00:00 beelinkpyefis xinit[3506776]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T14:27:43+00:00 beelinkpyefis xinit[3506740]: WARNING:20261207-14:27:43:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T14:33:57+00:00 beelinkpyefis xinit[3508517]: INFO:20261207-14:33:57:root - Starting pyEFIS
+2026-12-07T14:34:29+00:00 beelinkpyefis xinit[3508517]: INFO:20261207-14:34:29:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-07T14:34:33+00:00 beelinkpyefis xinit[3508553]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T14:34:33+00:00 beelinkpyefis xinit[3508517]: WARNING:20261207-14:34:33:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T14:34:39+00:00 beelinkpyefis xinit[3508517]: INFO:20261207-14:34:39:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.50 s (longest so far)
+2026-12-07T16:17:41+00:00 beelinkpyefis xinit[3526986]: INFO:20261207-16:17:41:root - Starting pyEFIS
+2026-12-07T16:18:11+00:00 beelinkpyefis xinit[3526986]: INFO:20261207-16:18:11:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.22 s (longest so far)
+2026-12-07T16:18:16+00:00 beelinkpyefis xinit[3526986]: WARNING:20261207-16:18:16:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T16:18:16+00:00 beelinkpyefis xinit[3527022]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T20:17:43+00:00 beelinkpyefis xinit[3549894]: INFO:20261207-20:17:43:root - Starting pyEFIS
+2026-12-07T20:18:14+00:00 beelinkpyefis xinit[3549894]: INFO:20261207-20:18:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-07T20:18:18+00:00 beelinkpyefis xinit[3549930]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T20:18:18+00:00 beelinkpyefis xinit[3549894]: WARNING:20261207-20:18:18:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T22:24:24+00:00 beelinkpyefis xinit[3561171]: INFO:20261207-22:24:24:root - Starting pyEFIS
+2026-12-07T22:24:54+00:00 beelinkpyefis xinit[3561171]: INFO:20261207-22:24:54:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-07T22:25:00+00:00 beelinkpyefis xinit[3561207]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T22:25:00+00:00 beelinkpyefis xinit[3561171]: WARNING:20261207-22:25:00:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T22:31:16+00:00 beelinkpyefis xinit[3564683]: INFO:20261207-22:31:16:root - Starting pyEFIS
+2026-12-07T22:31:48+00:00 beelinkpyefis xinit[3564683]: INFO:20261207-22:31:48:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.07 s (longest so far)
+2026-12-07T22:31:52+00:00 beelinkpyefis xinit[3564719]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T22:31:52+00:00 beelinkpyefis xinit[3564683]: WARNING:20261207-22:31:52:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T22:33:06+00:00 beelinkpyefis xinit[3565229]: INFO:20261207-22:33:06:root - Starting pyEFIS
+2026-12-07T22:33:41+00:00 beelinkpyefis xinit[3565270]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T22:33:41+00:00 beelinkpyefis xinit[3565229]: WARNING:20261207-22:33:41:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T22:35:01+00:00 beelinkpyefis xinit[3569877]: INFO:20261207-22:35:01:root - Starting pyEFIS
+2026-12-07T22:35:41+00:00 beelinkpyefis xinit[3569934]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T22:35:41+00:00 beelinkpyefis xinit[3569877]: WARNING:20261207-22:35:41:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T22:37:10+00:00 beelinkpyefis xinit[3569877]: INFO:20261207-22:37:10:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.68 s (longest so far)
+2026-12-07T22:37:13+00:00 beelinkpyefis xinit[3571174]: INFO:20261207-22:37:13:root - Starting pyEFIS
+2026-12-07T22:37:43+00:00 beelinkpyefis xinit[3571174]: INFO:20261207-22:37:43:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-07T22:37:48+00:00 beelinkpyefis xinit[3571214]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T22:37:48+00:00 beelinkpyefis xinit[3571174]: WARNING:20261207-22:37:48:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T22:37:57+00:00 beelinkpyefis xinit[3571174]: INFO:20261207-22:37:57:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.28 s (longest so far)
+2026-12-07T22:38:01+00:00 beelinkpyefis xinit[3572265]: INFO:20261207-22:38:01:root - Starting pyEFIS
+2026-12-07T22:38:31+00:00 beelinkpyefis xinit[3572265]: INFO:20261207-22:38:31:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-07T22:38:36+00:00 beelinkpyefis xinit[3572294]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T22:38:36+00:00 beelinkpyefis xinit[3572265]: WARNING:20261207-22:38:36:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T22:38:43+00:00 beelinkpyefis xinit[3572265]: INFO:20261207-22:38:43:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-07T22:38:49+00:00 beelinkpyefis xinit[3572545]: INFO:20261207-22:38:49:root - Starting pyEFIS
+2026-12-07T22:39:25+00:00 beelinkpyefis xinit[3572574]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T22:39:25+00:00 beelinkpyefis xinit[3572545]: WARNING:20261207-22:39:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T22:39:57+00:00 beelinkpyefis xinit[3573557]: INFO:20261207-22:39:57:root - Starting pyEFIS
+2026-12-07T22:40:28+00:00 beelinkpyefis xinit[3573557]: INFO:20261207-22:40:28:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.26 s (longest so far)
+2026-12-07T22:40:36+00:00 beelinkpyefis xinit[3573815]: INFO:20261207-22:40:36:root - Starting pyEFIS
+2026-12-07T22:41:11+00:00 beelinkpyefis xinit[3573844]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T22:41:11+00:00 beelinkpyefis xinit[3573815]: WARNING:20261207-22:41:11:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T00:17:40+00:00 beelinkpyefis xinit[3584508]: INFO:20261208-00:17:40:root - Starting pyEFIS
+2026-12-08T00:18:10+00:00 beelinkpyefis xinit[3584508]: INFO:20261208-00:18:10:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-08T00:18:16+00:00 beelinkpyefis xinit[3584544]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T00:18:16+00:00 beelinkpyefis xinit[3584508]: WARNING:20261208-00:18:16:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T04:17:41+00:00 beelinkpyefis xinit[3606129]: INFO:20261208-04:17:41:root - Starting pyEFIS
+2026-12-08T04:18:11+00:00 beelinkpyefis xinit[3606129]: INFO:20261208-04:18:11:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.26 s (longest so far)
+2026-12-08T04:18:17+00:00 beelinkpyefis xinit[3606129]: WARNING:20261208-04:18:17:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T04:18:17+00:00 beelinkpyefis xinit[3606169]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T05:17:06+00:00 beelinkpyefis xinit[3612294]: INFO:20261208-05:17:06:root - Starting pyEFIS
+2026-12-08T05:17:36+00:00 beelinkpyefis xinit[3612294]: INFO:20261208-05:17:36:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-08T05:17:41+00:00 beelinkpyefis xinit[3612334]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T05:17:41+00:00 beelinkpyefis xinit[3612294]: WARNING:20261208-05:17:41:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T05:17:49+00:00 beelinkpyefis xinit[3612294]: INFO:20261208-05:17:49:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.67 s (longest so far)
+2026-12-08T05:17:55+00:00 beelinkpyefis xinit[3612590]: INFO:20261208-05:17:55:root - Starting pyEFIS
+2026-12-08T05:18:28+00:00 beelinkpyefis xinit[3612621]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T05:18:28+00:00 beelinkpyefis xinit[3612590]: WARNING:20261208-05:18:28:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T05:18:40+00:00 beelinkpyefis xinit[3612590]: INFO:20261208-05:18:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.69 s (longest so far)
+2026-12-08T05:33:21+00:00 beelinkpyefis xinit[3614340]: INFO:20261208-05:33:21:root - Starting pyEFIS
+2026-12-08T05:33:51+00:00 beelinkpyefis xinit[3614340]: INFO:20261208-05:33:51:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.26 s (longest so far)
+2026-12-08T05:33:59+00:00 beelinkpyefis xinit[3614585]: INFO:20261208-05:33:59:root - Starting pyEFIS
+2026-12-08T05:34:34+00:00 beelinkpyefis xinit[3614614]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T05:34:34+00:00 beelinkpyefis xinit[3614585]: WARNING:20261208-05:34:34:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T14:20:24+00:00 beelinkpyefis xinit[3658211]: INFO:20261208-14:20:24:root - Starting pyEFIS
+2026-12-08T14:20:53+00:00 beelinkpyefis xinit[3658211]: INFO:20261208-14:20:53:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.57 s (longest so far)
+2026-12-08T14:20:59+00:00 beelinkpyefis xinit[3658268]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T14:20:59+00:00 beelinkpyefis xinit[3658211]: WARNING:20261208-14:20:59:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T14:21:03+00:00 beelinkpyefis xinit[3658336]: INFO:20261208-14:21:03:root - Starting pyEFIS
+2026-12-08T14:21:38+00:00 beelinkpyefis xinit[3658365]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T14:21:38+00:00 beelinkpyefis xinit[3658336]: WARNING:20261208-14:21:38:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T14:28:41+00:00 beelinkpyefis xinit[3660013]: INFO:20261208-14:28:41:root - Starting pyEFIS
+2026-12-08T14:29:11+00:00 beelinkpyefis xinit[3660013]: INFO:20261208-14:29:11:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.07 s (longest so far)
+2026-12-08T14:29:16+00:00 beelinkpyefis xinit[3660050]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T14:29:16+00:00 beelinkpyefis xinit[3660013]: WARNING:20261208-14:29:16:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T14:29:27+00:00 beelinkpyefis xinit[3660496]: INFO:20261208-14:29:27:root - Starting pyEFIS
+2026-12-08T14:30:02+00:00 beelinkpyefis xinit[3660537]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T14:30:02+00:00 beelinkpyefis xinit[3660496]: WARNING:20261208-14:30:02:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T14:31:46+00:00 beelinkpyefis xinit[3662508]: INFO:20261208-14:31:46:root - Starting pyEFIS
+2026-12-08T14:32:20+00:00 beelinkpyefis xinit[3662561]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T14:32:20+00:00 beelinkpyefis xinit[3662508]: WARNING:20261208-14:32:20:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T14:32:29+00:00 beelinkpyefis xinit[3662508]: INFO:20261208-14:32:29:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.61 s (longest so far)
+2026-12-08T14:32:33+00:00 beelinkpyefis xinit[3663424]: INFO:20261208-14:32:33:root - Starting pyEFIS
+2026-12-08T14:33:03+00:00 beelinkpyefis xinit[3663424]: INFO:20261208-14:33:03:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.20 s (longest so far)
+2026-12-08T14:33:08+00:00 beelinkpyefis xinit[3663453]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T14:33:08+00:00 beelinkpyefis xinit[3663424]: WARNING:20261208-14:33:08:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T15:59:42+00:00 beelinkpyefis xinit[3671052]: INFO:20261208-15:59:42:root - Starting pyEFIS
+2026-12-08T16:00:12+00:00 beelinkpyefis xinit[3671052]: INFO:20261208-16:00:12:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-08T16:00:17+00:00 beelinkpyefis xinit[3671088]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:00:17+00:00 beelinkpyefis xinit[3671052]: WARNING:20261208-16:00:17:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:00:27+00:00 beelinkpyefis xinit[3671332]: INFO:20261208-16:00:27:root - Starting pyEFIS
+2026-12-08T16:01:02+00:00 beelinkpyefis xinit[3671361]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:01:02+00:00 beelinkpyefis xinit[3671332]: WARNING:20261208-16:01:02:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:01:13+00:00 beelinkpyefis xinit[3671332]: INFO:20261208-16:01:13:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.69 s (longest so far)
+2026-12-08T16:01:18+00:00 beelinkpyefis xinit[3672357]: INFO:20261208-16:01:18:root - Starting pyEFIS
+2026-12-08T16:01:48+00:00 beelinkpyefis xinit[3672357]: INFO:20261208-16:01:48:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-08T16:01:54+00:00 beelinkpyefis xinit[3672386]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:01:54+00:00 beelinkpyefis xinit[3672357]: WARNING:20261208-16:01:54:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:09:02+00:00 beelinkpyefis xinit[3676231]: INFO:20261208-16:09:02:root - Starting pyEFIS
+2026-12-08T16:09:33+00:00 beelinkpyefis xinit[3676231]: INFO:20261208-16:09:33:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.26 s (longest so far)
+2026-12-08T16:09:37+00:00 beelinkpyefis xinit[3676267]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:09:37+00:00 beelinkpyefis xinit[3676231]: WARNING:20261208-16:09:37:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:09:49+00:00 beelinkpyefis xinit[3677195]: INFO:20261208-16:09:49:root - Starting pyEFIS
+2026-12-08T16:10:20+00:00 beelinkpyefis xinit[3677195]: INFO:20261208-16:10:20:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-08T16:10:25+00:00 beelinkpyefis xinit[3677224]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:10:25+00:00 beelinkpyefis xinit[3677195]: WARNING:20261208-16:10:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:10:36+00:00 beelinkpyefis xinit[3677603]: INFO:20261208-16:10:36:root - Starting pyEFIS
+2026-12-08T16:11:11+00:00 beelinkpyefis xinit[3677636]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:11:11+00:00 beelinkpyefis xinit[3677603]: WARNING:20261208-16:11:11:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:16:11+00:00 beelinkpyefis xinit[3678845]: INFO:20261208-16:16:11:root - Starting pyEFIS
+2026-12-08T16:16:41+00:00 beelinkpyefis xinit[3678845]: INFO:20261208-16:16:41:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.03 s (longest so far)
+2026-12-08T16:16:46+00:00 beelinkpyefis xinit[3678885]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:16:46+00:00 beelinkpyefis xinit[3678845]: WARNING:20261208-16:16:46:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:20:09+00:00 beelinkpyefis xinit[3682647]: INFO:20261208-16:20:09:root - Starting pyEFIS
+2026-12-08T16:20:40+00:00 beelinkpyefis xinit[3682647]: INFO:20261208-16:20:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-08T16:20:44+00:00 beelinkpyefis xinit[3682683]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:20:44+00:00 beelinkpyefis xinit[3682647]: WARNING:20261208-16:20:44:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:21:04+00:00 beelinkpyefis xinit[3683635]: INFO:20261208-16:21:04:root - Starting pyEFIS
+2026-12-08T16:21:34+00:00 beelinkpyefis xinit[3683635]: INFO:20261208-16:21:34:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-08T16:21:39+00:00 beelinkpyefis xinit[3683664]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:21:39+00:00 beelinkpyefis xinit[3683635]: WARNING:20261208-16:21:39:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:25:51+00:00 beelinkpyefis xinit[3683635]: INFO:20261208-16:25:51:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.37 s (longest so far)
+2026-12-08T16:25:54+00:00 beelinkpyefis xinit[3684895]: INFO:20261208-16:25:54:root - Starting pyEFIS
+2026-12-08T16:26:25+00:00 beelinkpyefis xinit[3684895]: INFO:20261208-16:26:25:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.26 s (longest so far)
+2026-12-08T16:26:29+00:00 beelinkpyefis xinit[3684931]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:26:29+00:00 beelinkpyefis xinit[3684895]: WARNING:20261208-16:26:29:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:26:38+00:00 beelinkpyefis xinit[3685863]: INFO:20261208-16:26:38:root - Starting pyEFIS
+2026-12-08T16:27:08+00:00 beelinkpyefis xinit[3685863]: INFO:20261208-16:27:08:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-08T16:27:13+00:00 beelinkpyefis xinit[3685892]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:27:13+00:00 beelinkpyefis xinit[3685863]: WARNING:20261208-16:27:13:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:27:20+00:00 beelinkpyefis xinit[3686158]: INFO:20261208-16:27:20:root - Starting pyEFIS
+2026-12-08T16:27:40+00:00 beelinkpyefis xinit[3686158]: INFO:20261208-16:27:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.62 s (longest so far)
+2026-12-08T16:27:56+00:00 beelinkpyefis xinit[3686188]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:27:56+00:00 beelinkpyefis xinit[3686158]: WARNING:20261208-16:27:56:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:29:37+00:00 beelinkpyefis xinit[3687470]: INFO:20261208-16:29:37:root - Starting pyEFIS
+2026-12-08T16:30:07+00:00 beelinkpyefis xinit[3687470]: INFO:20261208-16:30:07:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-08T16:30:12+00:00 beelinkpyefis xinit[3687470]: WARNING:20261208-16:30:12:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T16:30:12+00:00 beelinkpyefis xinit[3687510]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:30:26+00:00 beelinkpyefis xinit[3688468]: INFO:20261208-16:30:26:root - Starting pyEFIS
+2026-12-08T16:30:57+00:00 beelinkpyefis xinit[3688468]: INFO:20261208-16:30:57:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.06 s (longest so far)
+2026-12-08T16:31:02+00:00 beelinkpyefis xinit[3688497]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T16:31:02+00:00 beelinkpyefis xinit[3688468]: WARNING:20261208-16:31:02:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T19:48:55+00:00 beelinkpyefis xinit[3704988]: INFO:20261208-19:48:55:root - Starting pyEFIS
+2026-12-08T19:49:31+00:00 beelinkpyefis xinit[3705084]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T19:49:31+00:00 beelinkpyefis xinit[3704988]: WARNING:20261208-19:49:31:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T19:49:32+00:00 beelinkpyefis xinit[3704988]: INFO:20261208-19:49:32:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.06 s (longest so far)
+2026-12-08T20:00:53+00:00 beelinkpyefis xinit[3709911]: INFO:20261208-20:00:53:root - Starting pyEFIS
+2026-12-08T20:01:23+00:00 beelinkpyefis xinit[3709911]: INFO:20261208-20:01:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.49 s (longest so far)
+2026-12-08T20:01:28+00:00 beelinkpyefis xinit[3709951]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T20:01:28+00:00 beelinkpyefis xinit[3709911]: WARNING:20261208-20:01:28:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T20:01:56+00:00 beelinkpyefis xinit[3710512]: INFO:20261208-20:01:56:root - Starting pyEFIS
+2026-12-08T20:02:32+00:00 beelinkpyefis xinit[3710541]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T20:02:32+00:00 beelinkpyefis xinit[3710512]: WARNING:20261208-20:02:32:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T20:03:52+00:00 beelinkpyefis xinit[3713520]: INFO:20261208-20:03:52:root - Starting pyEFIS
+2026-12-08T20:04:23+00:00 beelinkpyefis xinit[3713520]: INFO:20261208-20:04:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.25 s (longest so far)
+2026-12-08T20:04:27+00:00 beelinkpyefis xinit[3713556]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T20:04:27+00:00 beelinkpyefis xinit[3713520]: WARNING:20261208-20:04:27:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T20:04:36+00:00 beelinkpyefis xinit[3713877]: INFO:20261208-20:04:36:root - Starting pyEFIS
+2026-12-08T20:05:11+00:00 beelinkpyefis xinit[3713906]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T20:05:11+00:00 beelinkpyefis xinit[3713877]: WARNING:20261208-20:05:11:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T20:05:16+00:00 beelinkpyefis xinit[3714781]: INFO:20261208-20:05:16:root - Starting pyEFIS
+2026-12-08T20:05:46+00:00 beelinkpyefis xinit[3714781]: INFO:20261208-20:05:46:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.20 s (longest so far)
+2026-12-08T20:05:51+00:00 beelinkpyefis xinit[3714810]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T20:05:51+00:00 beelinkpyefis xinit[3714781]: WARNING:20261208-20:05:51:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T21:51:07+00:00 beelinkpyefis xinit[3725247]: INFO:20261208-21:51:07:root - Starting pyEFIS
+2026-12-08T21:51:37+00:00 beelinkpyefis xinit[3725247]: INFO:20261208-21:51:37:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.20 s (longest so far)
+2026-12-08T21:51:43+00:00 beelinkpyefis xinit[3725283]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T21:51:43+00:00 beelinkpyefis xinit[3725247]: WARNING:20261208-21:51:43:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T21:53:20+00:00 beelinkpyefis xinit[3725940]: INFO:20261208-21:53:20:root - Starting pyEFIS
+2026-12-08T21:53:55+00:00 beelinkpyefis xinit[3725988]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T21:53:55+00:00 beelinkpyefis xinit[3725940]: WARNING:20261208-21:53:55:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T21:53:56+00:00 beelinkpyefis xinit[3725940]: INFO:20261208-21:53:56:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.57 s (longest so far)
+2026-12-08T21:55:25+00:00 beelinkpyefis xinit[3726823]: INFO:20261208-21:55:25:root - Starting pyEFIS
+2026-12-08T21:55:48+00:00 beelinkpyefis xinit[3726823]: INFO:20261208-21:55:48:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.84 s (longest so far)
+2026-12-08T21:55:51+00:00 beelinkpyefis xinit[3727682]: INFO:20261208-21:55:51:root - Starting pyEFIS
+2026-12-08T21:56:22+00:00 beelinkpyefis xinit[3727682]: INFO:20261208-21:56:22:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.45 s (longest so far)
+2026-12-08T21:56:27+00:00 beelinkpyefis xinit[3727711]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T21:56:27+00:00 beelinkpyefis xinit[3727682]: WARNING:20261208-21:56:27:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T22:00:00+00:00 beelinkpyefis xinit[3732869]: INFO:20261208-22:00:00:root - Starting pyEFIS
+2026-12-08T22:00:35+00:00 beelinkpyefis xinit[3734964]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T22:00:35+00:00 beelinkpyefis xinit[3732869]: WARNING:20261208-22:00:35:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T22:00:41+00:00 beelinkpyefis xinit[3732869]: INFO:20261208-22:00:41:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.06 s (longest so far)
+2026-12-08T22:01:00+00:00 beelinkpyefis xinit[3735813]: INFO:20261208-22:01:00:root - Starting pyEFIS
+2026-12-08T22:01:30+00:00 beelinkpyefis xinit[3735813]: INFO:20261208-22:01:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.00 s (longest so far)
+2026-12-08T22:01:35+00:00 beelinkpyefis xinit[3735846]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T22:01:35+00:00 beelinkpyefis xinit[3735813]: WARNING:20261208-22:01:35:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T22:02:12+00:00 beelinkpyefis xinit[3735813]: INFO:20261208-22:02:12:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.19 s (longest so far)
+2026-12-08T22:02:16+00:00 beelinkpyefis xinit[3736439]: INFO:20261208-22:02:16:root - Starting pyEFIS
+2026-12-08T22:02:51+00:00 beelinkpyefis xinit[3736475]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T22:02:51+00:00 beelinkpyefis xinit[3736439]: WARNING:20261208-22:02:51:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T22:02:54+00:00 beelinkpyefis xinit[3737256]: INFO:20261208-22:02:54:root - Starting pyEFIS
+2026-12-08T22:03:24+00:00 beelinkpyefis xinit[3737256]: INFO:20261208-22:03:24:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-08T22:03:29+00:00 beelinkpyefis xinit[3737285]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T22:03:29+00:00 beelinkpyefis xinit[3737256]: WARNING:20261208-22:03:29:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-08T22:30:13+00:00 beelinkpyefis xinit[3738939]: INFO:20261208-22:30:13:root - Starting pyEFIS
+2026-12-08T22:30:45+00:00 beelinkpyefis xinit[3738939]: INFO:20261208-22:30:45:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-08T22:30:49+00:00 beelinkpyefis xinit[3738975]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T22:30:49+00:00 beelinkpyefis xinit[3738939]: WARNING:20261208-22:30:49:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T00:17:52+00:00 beelinkpyefis xinit[3750147]: INFO:20261209-00:17:52:root - Starting pyEFIS
+2026-12-09T00:18:22+00:00 beelinkpyefis xinit[3750147]: INFO:20261209-00:18:22:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-09T00:18:28+00:00 beelinkpyefis xinit[3750183]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T00:18:28+00:00 beelinkpyefis xinit[3750147]: WARNING:20261209-00:18:28:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T01:07:02+00:00 beelinkpyefis xinit[3750147]: INFO:20261209-01:07:02:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.43 s (longest so far)
+2026-12-09T01:07:07+00:00 beelinkpyefis xinit[3755117]: INFO:20261209-01:07:07:root - Starting pyEFIS
+2026-12-09T01:07:42+00:00 beelinkpyefis xinit[3755159]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T01:07:42+00:00 beelinkpyefis xinit[3755117]: WARNING:20261209-01:07:42:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T01:07:45+00:00 beelinkpyefis xinit[3755117]: INFO:20261209-01:07:45:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-09T01:10:09+00:00 beelinkpyefis xinit[3756126]: INFO:20261209-01:10:09:root - Starting pyEFIS
+2026-12-09T01:10:40+00:00 beelinkpyefis xinit[3756126]: INFO:20261209-01:10:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-09T01:10:44+00:00 beelinkpyefis xinit[3756166]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T01:10:44+00:00 beelinkpyefis xinit[3756126]: WARNING:20261209-01:10:44:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T01:10:56+00:00 beelinkpyefis xinit[3756446]: INFO:20261209-01:10:56:root - Starting pyEFIS
+2026-12-09T01:11:32+00:00 beelinkpyefis xinit[3756478]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T01:11:32+00:00 beelinkpyefis xinit[3756446]: WARNING:20261209-01:11:32:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T01:11:34+00:00 beelinkpyefis xinit[3756446]: INFO:20261209-01:11:34:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-09T01:11:42+00:00 beelinkpyefis xinit[3756614]: INFO:20261209-01:11:42:root - Starting pyEFIS
+2026-12-09T01:12:18+00:00 beelinkpyefis xinit[3756646]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T01:12:18+00:00 beelinkpyefis xinit[3756614]: WARNING:20261209-01:12:18:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T01:12:27+00:00 beelinkpyefis xinit[3756797]: INFO:20261209-01:12:27:root - Starting pyEFIS
+2026-12-09T01:13:03+00:00 beelinkpyefis xinit[3756836]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T01:13:03+00:00 beelinkpyefis xinit[3756797]: WARNING:20261209-01:13:03:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T01:13:05+00:00 beelinkpyefis xinit[3756797]: INFO:20261209-01:13:05:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.06 s (longest so far)
+2026-12-09T01:13:23+00:00 beelinkpyefis xinit[3756797]: INFO:20261209-01:13:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.13 s (longest so far)
+2026-12-09T01:13:28+00:00 beelinkpyefis xinit[3757062]: INFO:20261209-01:13:28:root - Starting pyEFIS
+2026-12-09T01:14:07+00:00 beelinkpyefis xinit[3758038]: INFO:20261209-01:14:07:root - Starting pyEFIS
+2026-12-09T01:14:37+00:00 beelinkpyefis xinit[3758038]: INFO:20261209-01:14:37:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.06 s (longest so far)
+2026-12-09T01:14:42+00:00 beelinkpyefis xinit[3758067]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T01:14:42+00:00 beelinkpyefis xinit[3758038]: WARNING:20261209-01:14:42:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T01:15:04+00:00 beelinkpyefis xinit[3758410]: INFO:20261209-01:15:04:root - Starting pyEFIS
+2026-12-09T01:15:40+00:00 beelinkpyefis xinit[3758450]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T01:15:40+00:00 beelinkpyefis xinit[3758410]: WARNING:20261209-01:15:40:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T04:17:46+00:00 beelinkpyefis xinit[3775044]: INFO:20261209-04:17:46:root - Starting pyEFIS
+2026-12-09T04:18:16+00:00 beelinkpyefis xinit[3775044]: INFO:20261209-04:18:16:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-09T04:18:21+00:00 beelinkpyefis xinit[3775080]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T04:18:21+00:00 beelinkpyefis xinit[3775044]: WARNING:20261209-04:18:21:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T05:00:26+00:00 beelinkpyefis xinit[3778224]: INFO:20261209-05:00:26:root - Starting pyEFIS
+2026-12-09T05:00:56+00:00 beelinkpyefis xinit[3778224]: INFO:20261209-05:00:56:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.10 s (longest so far)
+2026-12-09T05:01:02+00:00 beelinkpyefis xinit[3778264]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T05:01:02+00:00 beelinkpyefis xinit[3778224]: WARNING:20261209-05:01:02:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T05:01:14+00:00 beelinkpyefis xinit[3778521]: INFO:20261209-05:01:14:root - Starting pyEFIS
+2026-12-09T05:01:50+00:00 beelinkpyefis xinit[3778550]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T05:01:50+00:00 beelinkpyefis xinit[3778521]: WARNING:20261209-05:01:50:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T05:01:59+00:00 beelinkpyefis xinit[3778521]: INFO:20261209-05:01:59:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.64 s (longest so far)
+2026-12-09T05:16:58+00:00 beelinkpyefis xinit[3778521]: INFO:20261209-05:16:58:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.79 s (longest so far)
+2026-12-09T05:17:01+00:00 beelinkpyefis xinit[3782295]: INFO:20261209-05:17:01:root - Starting pyEFIS
+2026-12-09T05:17:31+00:00 beelinkpyefis xinit[3782295]: INFO:20261209-05:17:31:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-09T05:17:39+00:00 beelinkpyefis xinit[3782769]: INFO:20261209-05:17:39:root - Starting pyEFIS
+2026-12-09T05:17:44+00:00 beelinkpyefis xinit[3783256]: INFO:20261209-05:17:44:root - Starting pyEFIS
+2026-12-09T05:18:12+00:00 beelinkpyefis xinit[3783256]: INFO:20261209-05:18:12:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.24 s (longest so far)
+2026-12-09T05:18:17+00:00 beelinkpyefis xinit[3783256]: WARNING:20261209-05:18:17:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T05:18:17+00:00 beelinkpyefis xinit[3783283]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T05:18:23+00:00 beelinkpyefis xinit[3783256]: INFO:20261209-05:18:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.33 s (longest so far)
+2026-12-09T05:18:27+00:00 beelinkpyefis xinit[3783535]: INFO:20261209-05:18:27:root - Starting pyEFIS
+2026-12-09T05:18:59+00:00 beelinkpyefis xinit[3783566]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T05:18:59+00:00 beelinkpyefis xinit[3783535]: WARNING:20261209-05:18:59:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T05:33:06+00:00 beelinkpyefis xinit[3783535]: INFO:20261209-05:33:06:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.77 s (longest so far)
+2026-12-09T05:33:11+00:00 beelinkpyefis xinit[3785241]: INFO:20261209-05:33:11:root - Starting pyEFIS
+2026-12-09T05:33:41+00:00 beelinkpyefis xinit[3785241]: INFO:20261209-05:33:41:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.10 s (longest so far)
+2026-12-09T05:33:47+00:00 beelinkpyefis xinit[3785277]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T05:33:47+00:00 beelinkpyefis xinit[3785241]: WARNING:20261209-05:33:47:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T12:17:46+00:00 beelinkpyefis xinit[3785241]: INFO:20261209-12:17:46:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.36 s (longest so far)
+2026-12-09T12:17:49+00:00 beelinkpyefis xinit[3823254]: INFO:20261209-12:17:49:root - Starting pyEFIS
+2026-12-09T12:18:19+00:00 beelinkpyefis xinit[3823254]: INFO:20261209-12:18:19:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-09T12:18:25+00:00 beelinkpyefis xinit[3823294]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T12:18:25+00:00 beelinkpyefis xinit[3823254]: WARNING:20261209-12:18:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T15:19:05+00:00 beelinkpyefis xinit[3840280]: INFO:20261209-15:19:05:root - Starting pyEFIS
+2026-12-09T15:19:40+00:00 beelinkpyefis xinit[3840316]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T15:19:40+00:00 beelinkpyefis xinit[3840280]: WARNING:20261209-15:19:40:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T20:17:49+00:00 beelinkpyefis xinit[3840280]: INFO:20261209-20:17:49:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.51 s (longest so far)
+2026-12-09T20:17:53+00:00 beelinkpyefis xinit[3870269]: INFO:20261209-20:17:53:root - Starting pyEFIS
+2026-12-09T20:18:24+00:00 beelinkpyefis xinit[3870269]: INFO:20261209-20:18:24:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-09T20:18:29+00:00 beelinkpyefis xinit[3870269]: WARNING:20261209-20:18:29:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T20:18:29+00:00 beelinkpyefis xinit[3870305]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T00:17:59+00:00 beelinkpyefis xinit[3891750]: INFO:20261210-00:17:59:root - Starting pyEFIS
+2026-12-10T00:18:29+00:00 beelinkpyefis xinit[3891750]: INFO:20261210-00:18:29:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-10T00:18:34+00:00 beelinkpyefis xinit[3891786]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T00:18:34+00:00 beelinkpyefis xinit[3891750]: WARNING:20261210-00:18:34:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T04:17:53+00:00 beelinkpyefis xinit[3913192]: INFO:20261210-04:17:53:root - Starting pyEFIS
+2026-12-10T04:18:23+00:00 beelinkpyefis xinit[3913192]: INFO:20261210-04:18:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-10T04:18:28+00:00 beelinkpyefis xinit[3913228]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T04:18:28+00:00 beelinkpyefis xinit[3913192]: WARNING:20261210-04:18:28:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T06:51:13+00:00 beelinkpyefis xinit[3913192]: INFO:20261210-06:51:13:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.56 s (longest so far)
+2026-12-10T14:54:52+00:00 beelinkpyefis xinit[3984963]: INFO:20261210-14:54:52:root - Starting pyEFIS
+2026-12-10T14:55:22+00:00 beelinkpyefis xinit[3984963]: INFO:20261210-14:55:22:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-10T14:55:28+00:00 beelinkpyefis xinit[3985003]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T14:55:28+00:00 beelinkpyefis xinit[3984963]: WARNING:20261210-14:55:28:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T14:55:48+00:00 beelinkpyefis xinit[3985496]: INFO:20261210-14:55:48:root - Starting pyEFIS
+2026-12-10T14:56:24+00:00 beelinkpyefis xinit[3985525]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T14:56:24+00:00 beelinkpyefis xinit[3985496]: WARNING:20261210-14:56:24:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T14:57:24+00:00 beelinkpyefis xinit[3985496]: INFO:20261210-14:57:24:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.66 s (longest so far)
+2026-12-10T15:00:12+00:00 beelinkpyefis xinit[3989084]: INFO:20261210-15:00:12:root - Starting pyEFIS
+2026-12-10T15:00:42+00:00 beelinkpyefis xinit[3989084]: INFO:20261210-15:00:42:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.06 s (longest so far)
+2026-12-10T15:00:47+00:00 beelinkpyefis xinit[3989124]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T15:00:47+00:00 beelinkpyefis xinit[3989084]: WARNING:20261210-15:00:47:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T16:18:01+00:00 beelinkpyefis xinit[3998707]: INFO:20261210-16:18:01:root - Starting pyEFIS
+2026-12-10T16:18:31+00:00 beelinkpyefis xinit[3998707]: INFO:20261210-16:18:31:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.05 s (longest so far)
+2026-12-10T16:18:36+00:00 beelinkpyefis xinit[3998743]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T16:18:36+00:00 beelinkpyefis xinit[3998707]: WARNING:20261210-16:18:36:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T20:17:58+00:00 beelinkpyefis xinit[3998707]: INFO:20261210-20:17:58:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.36 s (longest so far)
+2026-12-10T20:18:02+00:00 beelinkpyefis xinit[4022664]: INFO:20261210-20:18:02:root - Starting pyEFIS
+2026-12-10T20:18:32+00:00 beelinkpyefis xinit[4022664]: INFO:20261210-20:18:32:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-10T20:18:37+00:00 beelinkpyefis xinit[4022700]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T20:18:37+00:00 beelinkpyefis xinit[4022664]: WARNING:20261210-20:18:37:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T22:09:05+00:00 beelinkpyefis xinit[4033308]: INFO:20261210-22:09:05:root - Starting pyEFIS
+2026-12-10T22:09:36+00:00 beelinkpyefis xinit[4033308]: INFO:20261210-22:09:36:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-10T22:09:40+00:00 beelinkpyefis xinit[4033348]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T22:09:40+00:00 beelinkpyefis xinit[4033308]: WARNING:20261210-22:09:40:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T22:09:50+00:00 beelinkpyefis xinit[4033308]: INFO:20261210-22:09:50:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.34 s (longest so far)
+2026-12-10T22:09:53+00:00 beelinkpyefis xinit[4034262]: INFO:20261210-22:09:53:root - Starting pyEFIS
+2026-12-10T22:10:23+00:00 beelinkpyefis xinit[4034262]: INFO:20261210-22:10:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-10T22:10:29+00:00 beelinkpyefis xinit[4034291]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T22:10:29+00:00 beelinkpyefis xinit[4034262]: WARNING:20261210-22:10:29:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T22:10:52+00:00 beelinkpyefis xinit[4034580]: INFO:20261210-22:10:52:root - Starting pyEFIS
+2026-12-10T22:11:27+00:00 beelinkpyefis xinit[4034609]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T22:11:27+00:00 beelinkpyefis xinit[4034580]: WARNING:20261210-22:11:27:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T22:11:40+00:00 beelinkpyefis xinit[4034580]: INFO:20261210-22:11:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.56 s (longest so far)
+2026-12-10T22:11:44+00:00 beelinkpyefis xinit[4035538]: INFO:20261210-22:11:44:root - Starting pyEFIS
+2026-12-10T22:12:14+00:00 beelinkpyefis xinit[4035538]: INFO:20261210-22:12:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-10T22:12:19+00:00 beelinkpyefis xinit[4035574]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T22:12:19+00:00 beelinkpyefis xinit[4035538]: WARNING:20261210-22:12:19:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T22:12:28+00:00 beelinkpyefis xinit[4036443]: INFO:20261210-22:12:28:root - Starting pyEFIS
+2026-12-10T22:12:58+00:00 beelinkpyefis xinit[4036443]: INFO:20261210-22:12:58:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.07 s (longest so far)
+2026-12-10T22:13:04+00:00 beelinkpyefis xinit[4036472]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T22:13:04+00:00 beelinkpyefis xinit[4036443]: WARNING:20261210-22:13:04:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T22:14:27+00:00 beelinkpyefis xinit[4037663]: INFO:20261210-22:14:27:root - Starting pyEFIS
+2026-12-10T22:14:57+00:00 beelinkpyefis xinit[4037663]: INFO:20261210-22:14:57:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.22 s (longest so far)
+2026-12-10T22:15:03+00:00 beelinkpyefis xinit[4037699]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T22:15:03+00:00 beelinkpyefis xinit[4037663]: WARNING:20261210-22:15:03:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T22:15:16+00:00 beelinkpyefis xinit[4038623]: INFO:20261210-22:15:16:root - Starting pyEFIS
+2026-12-10T22:15:47+00:00 beelinkpyefis xinit[4038623]: INFO:20261210-22:15:47:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-10T22:15:51+00:00 beelinkpyefis xinit[4038652]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T22:15:51+00:00 beelinkpyefis xinit[4038623]: WARNING:20261210-22:15:51:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T22:15:59+00:00 beelinkpyefis xinit[4038623]: INFO:20261210-22:15:59:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.34 s (longest so far)
+2026-12-10T22:16:23+00:00 beelinkpyefis xinit[4038970]: INFO:20261210-22:16:23:root - Starting pyEFIS
+2026-12-10T22:16:58+00:00 beelinkpyefis xinit[4038999]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T22:16:58+00:00 beelinkpyefis xinit[4038970]: WARNING:20261210-22:16:58:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T22:17:15+00:00 beelinkpyefis xinit[4039929]: INFO:20261210-22:17:15:root - Starting pyEFIS
+2026-12-10T22:17:45+00:00 beelinkpyefis xinit[4039929]: INFO:20261210-22:17:45:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-10T22:17:51+00:00 beelinkpyefis xinit[4039969]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T22:17:51+00:00 beelinkpyefis xinit[4039929]: WARNING:20261210-22:17:51:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T22:17:58+00:00 beelinkpyefis xinit[4040828]: INFO:20261210-22:17:58:root - Starting pyEFIS
+2026-12-10T22:18:30+00:00 beelinkpyefis xinit[4040828]: INFO:20261210-22:18:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-10T22:18:34+00:00 beelinkpyefis xinit[4040857]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T22:18:34+00:00 beelinkpyefis xinit[4040828]: WARNING:20261210-22:18:34:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T00:18:03+00:00 beelinkpyefis xinit[4053450]: INFO:20261211-00:18:03:root - Starting pyEFIS
+2026-12-11T00:18:33+00:00 beelinkpyefis xinit[4053450]: INFO:20261211-00:18:33:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-11T00:18:39+00:00 beelinkpyefis xinit[4053487]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T00:18:39+00:00 beelinkpyefis xinit[4053450]: WARNING:20261211-00:18:39:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T01:29:14+00:00 beelinkpyefis xinit[4061005]: INFO:20261211-01:29:14:root - Starting pyEFIS
+2026-12-11T01:29:42+00:00 beelinkpyefis xinit[4061005]: INFO:20261211-01:29:42:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.40 s (longest so far)
+2026-12-11T01:29:47+00:00 beelinkpyefis xinit[4061043]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T01:29:47+00:00 beelinkpyefis xinit[4061005]: WARNING:20261211-01:29:47:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T01:36:11+00:00 beelinkpyefis xinit[4062724]: INFO:20261211-01:36:11:root - Starting pyEFIS
+2026-12-11T01:36:39+00:00 beelinkpyefis xinit[4062724]: INFO:20261211-01:36:39:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.86 s (longest so far)
+2026-12-11T01:36:44+00:00 beelinkpyefis xinit[4062762]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T01:36:44+00:00 beelinkpyefis xinit[4062724]: WARNING:20261211-01:36:44:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T01:43:58+00:00 beelinkpyefis xinit[4063955]: INFO:20261211-01:43:58:root - Starting pyEFIS
+2026-12-11T01:44:31+00:00 beelinkpyefis xinit[4063994]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T01:44:31+00:00 beelinkpyefis xinit[4063955]: WARNING:20261211-01:44:31:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T05:00:16+00:00 beelinkpyefis xinit[4082568]: INFO:20261211-05:00:16:root - Starting pyEFIS
+2026-12-11T05:00:47+00:00 beelinkpyefis xinit[4082568]: INFO:20261211-05:00:47:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-11T05:00:52+00:00 beelinkpyefis xinit[4082608]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T05:00:52+00:00 beelinkpyefis xinit[4082568]: WARNING:20261211-05:00:52:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T05:01:06+00:00 beelinkpyefis xinit[4083527]: INFO:20261211-05:01:06:root - Starting pyEFIS
+2026-12-11T05:01:21+00:00 beelinkpyefis xinit[4083527]: INFO:20261211-05:01:21:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.83 s (longest so far)
+2026-12-11T05:01:37+00:00 beelinkpyefis xinit[4083527]: INFO:20261211-05:01:37:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.43 s (longest so far)
+2026-12-11T05:01:42+00:00 beelinkpyefis xinit[4083556]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T05:01:42+00:00 beelinkpyefis xinit[4083527]: WARNING:20261211-05:01:42:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T05:02:11+00:00 beelinkpyefis xinit[4083895]: INFO:20261211-05:02:11:root - Starting pyEFIS
+2026-12-11T05:02:43+00:00 beelinkpyefis xinit[4083928]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T05:02:43+00:00 beelinkpyefis xinit[4083895]: WARNING:20261211-05:02:43:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T05:16:56+00:00 beelinkpyefis xinit[4083895]: INFO:20261211-05:16:56:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.51 s (longest so far)
+2026-12-11T05:16:57+00:00 beelinkpyefis xinit[4083895]: INFO:20261211-05:16:57:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.67 s (longest so far)
+2026-12-11T05:17:00+00:00 beelinkpyefis xinit[4087625]: INFO:20261211-05:17:00:root - Starting pyEFIS
+2026-12-11T05:17:30+00:00 beelinkpyefis xinit[4087625]: INFO:20261211-05:17:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-11T05:17:35+00:00 beelinkpyefis xinit[4087664]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T05:17:35+00:00 beelinkpyefis xinit[4087625]: WARNING:20261211-05:17:35:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T05:17:43+00:00 beelinkpyefis xinit[4088527]: INFO:20261211-05:17:43:root - Starting pyEFIS
+2026-12-11T05:18:14+00:00 beelinkpyefis xinit[4088527]: INFO:20261211-05:18:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.02 s (longest so far)
+2026-12-11T05:18:19+00:00 beelinkpyefis xinit[4088560]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T05:18:19+00:00 beelinkpyefis xinit[4088527]: WARNING:20261211-05:18:19:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T08:17:58+00:00 beelinkpyefis xinit[4106288]: INFO:20261211-08:17:58:root - Starting pyEFIS
+2026-12-11T08:18:28+00:00 beelinkpyefis xinit[4106288]: INFO:20261211-08:18:28:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.07 s (longest so far)
+2026-12-11T08:18:34+00:00 beelinkpyefis xinit[4106324]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T08:18:34+00:00 beelinkpyefis xinit[4106288]: WARNING:20261211-08:18:34:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T13:45:00+00:00 beelinkpyefis xinit[4134907]: INFO:20261211-13:45:00:root - Starting pyEFIS
+2026-12-11T13:45:30+00:00 beelinkpyefis xinit[4134907]: INFO:20261211-13:45:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-11T13:45:35+00:00 beelinkpyefis xinit[4134946]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T13:45:35+00:00 beelinkpyefis xinit[4134907]: WARNING:20261211-13:45:35:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T13:51:46+00:00 beelinkpyefis xinit[4136284]: INFO:20261211-13:51:46:root - Starting pyEFIS
+2026-12-11T13:52:17+00:00 beelinkpyefis xinit[4136284]: INFO:20261211-13:52:17:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-11T13:52:22+00:00 beelinkpyefis xinit[4136320]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T13:52:22+00:00 beelinkpyefis xinit[4136284]: WARNING:20261211-13:52:22:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T16:10:28+00:00 beelinkpyefis xinit[4159456]: INFO:20261211-16:10:28:root - Starting pyEFIS
+2026-12-11T16:10:58+00:00 beelinkpyefis xinit[4159456]: INFO:20261211-16:10:58:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.15 s (longest so far)
+2026-12-11T16:11:04+00:00 beelinkpyefis xinit[4159558]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T16:11:04+00:00 beelinkpyefis xinit[4159456]: WARNING:20261211-16:11:04:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T16:11:32+00:00 beelinkpyefis xinit[4160393]: INFO:20261211-16:11:32:root - Starting pyEFIS
+2026-12-11T16:12:08+00:00 beelinkpyefis xinit[4160486]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T16:12:08+00:00 beelinkpyefis xinit[4160393]: WARNING:20261211-16:12:08:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T16:12:24+00:00 beelinkpyefis xinit[4160393]: INFO:20261211-16:12:24:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.64 s (longest so far)
+2026-12-11T16:13:20+00:00 beelinkpyefis xinit[4161325]: INFO:20261211-16:13:20:root - Starting pyEFIS
+2026-12-11T16:13:48+00:00 beelinkpyefis xinit[4161325]: INFO:20261211-16:13:48:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.85 s (longest so far)
+2026-12-11T16:13:56+00:00 beelinkpyefis xinit[4161361]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T16:13:56+00:00 beelinkpyefis xinit[4161325]: WARNING:20261211-16:13:56:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T16:14:28+00:00 beelinkpyefis xinit[4162335]: INFO:20261211-16:14:28:root - Starting pyEFIS
+2026-12-11T16:14:58+00:00 beelinkpyefis xinit[4162335]: INFO:20261211-16:14:58:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-11T16:15:04+00:00 beelinkpyefis xinit[4162368]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T16:15:04+00:00 beelinkpyefis xinit[4162335]: WARNING:20261211-16:15:04:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T20:17:47+00:00 beelinkpyefis xinit[4189231]: INFO:20261211-20:17:47:root - Starting pyEFIS
+2026-12-11T20:18:17+00:00 beelinkpyefis xinit[4189231]: INFO:20261211-20:18:17:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-11T20:18:22+00:00 beelinkpyefis xinit[4189271]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T20:18:22+00:00 beelinkpyefis xinit[4189231]: WARNING:20261211-20:18:22:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T00:17:44+00:00 beelinkpyefis xinit[19807]: INFO:20261212-00:17:44:root - Starting pyEFIS
+2026-12-12T00:18:15+00:00 beelinkpyefis xinit[19807]: INFO:20261212-00:18:15:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-12T00:18:20+00:00 beelinkpyefis xinit[19845]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T00:18:20+00:00 beelinkpyefis xinit[19807]: WARNING:20261212-00:18:20:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T01:21:41+00:00 beelinkpyefis xinit[26785]: INFO:20261212-01:21:41:root - Starting pyEFIS
+2026-12-12T01:22:11+00:00 beelinkpyefis xinit[26785]: INFO:20261212-01:22:11:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-12T01:22:16+00:00 beelinkpyefis xinit[26821]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T01:22:16+00:00 beelinkpyefis xinit[26785]: WARNING:20261212-01:22:16:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T01:22:46+00:00 beelinkpyefis xinit[27373]: INFO:20261212-01:22:46:root - Starting pyEFIS
+2026-12-12T01:23:14+00:00 beelinkpyefis xinit[27373]: INFO:20261212-01:23:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.82 s (longest so far)
+2026-12-12T01:23:22+00:00 beelinkpyefis xinit[27408]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T01:23:22+00:00 beelinkpyefis xinit[27373]: WARNING:20261212-01:23:22:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T01:23:31+00:00 beelinkpyefis xinit[27501]: INFO:20261212-01:23:31:root - Starting pyEFIS
+2026-12-12T01:23:59+00:00 beelinkpyefis xinit[27501]: INFO:20261212-01:23:59:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.61 s (longest so far)
+2026-12-12T01:24:07+00:00 beelinkpyefis xinit[27530]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T01:24:07+00:00 beelinkpyefis xinit[27501]: WARNING:20261212-01:24:07:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T01:24:16+00:00 beelinkpyefis xinit[27622]: INFO:20261212-01:24:16:root - Starting pyEFIS
+2026-12-12T01:24:44+00:00 beelinkpyefis xinit[27622]: INFO:20261212-01:24:44:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.65 s (longest so far)
+2026-12-12T01:24:52+00:00 beelinkpyefis xinit[27658]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T01:24:52+00:00 beelinkpyefis xinit[27622]: WARNING:20261212-01:24:52:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T01:25:01+00:00 beelinkpyefis xinit[27758]: INFO:20261212-01:25:01:root - Starting pyEFIS
+2026-12-12T01:25:36+00:00 beelinkpyefis xinit[27790]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T01:25:36+00:00 beelinkpyefis xinit[27758]: WARNING:20261212-01:25:36:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T01:25:51+00:00 beelinkpyefis xinit[27758]: INFO:20261212-01:25:51:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.60 s (longest so far)
+2026-12-12T01:25:53+00:00 beelinkpyefis xinit[27758]: INFO:20261212-01:25:53:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.44 s (longest so far)
+2026-12-12T01:25:56+00:00 beelinkpyefis xinit[28837]: INFO:20261212-01:25:56:root - Starting pyEFIS
+2026-12-12T01:26:27+00:00 beelinkpyefis xinit[28837]: INFO:20261212-01:26:27:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-12T01:26:31+00:00 beelinkpyefis xinit[28866]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T01:26:31+00:00 beelinkpyefis xinit[28837]: WARNING:20261212-01:26:31:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T04:17:49+00:00 beelinkpyefis xinit[45649]: INFO:20261212-04:17:49:root - Starting pyEFIS
+2026-12-12T04:18:20+00:00 beelinkpyefis xinit[45649]: INFO:20261212-04:18:20:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-12T04:18:25+00:00 beelinkpyefis xinit[45701]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T04:18:25+00:00 beelinkpyefis xinit[45649]: WARNING:20261212-04:18:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T08:17:47+00:00 beelinkpyefis xinit[77572]: INFO:20261212-08:17:47:root - Starting pyEFIS
+2026-12-12T08:18:18+00:00 beelinkpyefis xinit[77572]: INFO:20261212-08:18:18:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-12T08:18:23+00:00 beelinkpyefis xinit[77618]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T08:18:23+00:00 beelinkpyefis xinit[77572]: WARNING:20261212-08:18:23:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T09:12:23+00:00 beelinkpyefis xinit[87287]: INFO:20261212-09:12:23:root - Starting pyEFIS
+2026-12-12T09:12:53+00:00 beelinkpyefis xinit[87287]: INFO:20261212-09:12:53:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-12T09:12:59+00:00 beelinkpyefis xinit[87333]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T09:12:59+00:00 beelinkpyefis xinit[87287]: WARNING:20261212-09:12:59:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T09:13:57+00:00 beelinkpyefis xinit[88364]: INFO:20261212-09:13:57:root - Starting pyEFIS
+2026-12-12T09:14:28+00:00 beelinkpyefis xinit[88364]: INFO:20261212-09:14:28:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-12T09:14:33+00:00 beelinkpyefis xinit[88403]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T09:14:33+00:00 beelinkpyefis xinit[88364]: WARNING:20261212-09:14:33:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T09:18:44+00:00 beelinkpyefis xinit[89520]: INFO:20261212-09:18:44:root - Starting pyEFIS
+2026-12-12T09:19:20+00:00 beelinkpyefis xinit[89566]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T09:19:20+00:00 beelinkpyefis xinit[89520]: WARNING:20261212-09:19:20:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T09:19:23+00:00 beelinkpyefis xinit[89520]: INFO:20261212-09:19:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.39 s (longest so far)
+2026-12-12T09:19:29+00:00 beelinkpyefis xinit[89840]: INFO:20261212-09:19:29:root - Starting pyEFIS
+2026-12-12T09:20:04+00:00 beelinkpyefis xinit[89840]: INFO:20261212-09:20:04:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.20 s (longest so far)
+2026-12-12T09:20:05+00:00 beelinkpyefis xinit[89879]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T09:20:05+00:00 beelinkpyefis xinit[89840]: WARNING:20261212-09:20:05:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T09:20:41+00:00 beelinkpyefis xinit[90112]: INFO:20261212-09:20:41:root - Starting pyEFIS
+2026-12-12T09:21:16+00:00 beelinkpyefis xinit[90155]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T09:21:16+00:00 beelinkpyefis xinit[90112]: WARNING:20261212-09:21:16:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T09:21:22+00:00 beelinkpyefis xinit[91045]: INFO:20261212-09:21:22:root - Starting pyEFIS
+2026-12-12T09:21:52+00:00 beelinkpyefis xinit[91045]: INFO:20261212-09:21:52:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.07 s (longest so far)
+2026-12-12T09:21:58+00:00 beelinkpyefis xinit[91092]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T09:21:58+00:00 beelinkpyefis xinit[91045]: WARNING:20261212-09:21:58:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T12:17:47+00:00 beelinkpyefis xinit[108069]: INFO:20261212-12:17:47:root - Starting pyEFIS
+2026-12-12T12:18:18+00:00 beelinkpyefis xinit[108069]: INFO:20261212-12:18:18:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.22 s (longest so far)
+2026-12-12T12:18:23+00:00 beelinkpyefis xinit[108069]: WARNING:20261212-12:18:23:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T12:18:23+00:00 beelinkpyefis xinit[108115]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T16:17:52+00:00 beelinkpyefis xinit[108069]: INFO:20261212-16:17:52:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.30 s (longest so far)
+2026-12-12T16:17:55+00:00 beelinkpyefis xinit[130455]: INFO:20261212-16:17:55:root - Starting pyEFIS
+2026-12-12T16:18:25+00:00 beelinkpyefis xinit[130455]: INFO:20261212-16:18:25:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-12T16:18:31+00:00 beelinkpyefis xinit[130501]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T16:18:31+00:00 beelinkpyefis xinit[130455]: WARNING:20261212-16:18:31:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T18:42:28+00:00 beelinkpyefis xinit[142582]: INFO:20261212-18:42:28:root - Starting pyEFIS
+2026-12-12T18:42:56+00:00 beelinkpyefis xinit[142582]: INFO:20261212-18:42:56:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.85 s (longest so far)
+2026-12-12T18:43:03+00:00 beelinkpyefis xinit[142628]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T18:43:03+00:00 beelinkpyefis xinit[142582]: WARNING:20261212-18:43:03:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T18:43:13+00:00 beelinkpyefis xinit[142727]: INFO:20261212-18:43:13:root - Starting pyEFIS
+2026-12-12T18:43:48+00:00 beelinkpyefis xinit[142766]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T18:43:48+00:00 beelinkpyefis xinit[142727]: WARNING:20261212-18:43:48:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T20:17:53+00:00 beelinkpyefis xinit[142727]: INFO:20261212-20:17:53:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.56 s (longest so far)
+2026-12-12T20:17:56+00:00 beelinkpyefis xinit[153292]: INFO:20261212-20:17:56:root - Starting pyEFIS
+2026-12-12T20:18:26+00:00 beelinkpyefis xinit[153292]: INFO:20261212-20:18:26:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-12T20:18:32+00:00 beelinkpyefis xinit[153342]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T20:18:32+00:00 beelinkpyefis xinit[153292]: WARNING:20261212-20:18:32:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-13T00:17:51+00:00 beelinkpyefis xinit[174962]: INFO:20261213-00:17:51:root - Starting pyEFIS
+2026-12-13T00:18:22+00:00 beelinkpyefis xinit[174962]: INFO:20261213-00:18:22:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-13T00:18:27+00:00 beelinkpyefis xinit[175009]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-13T00:18:27+00:00 beelinkpyefis xinit[174962]: WARNING:20261213-00:18:27:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-13T04:17:52+00:00 beelinkpyefis xinit[196518]: INFO:20261213-04:17:52:root - Starting pyEFIS
+2026-12-13T04:18:22+00:00 beelinkpyefis xinit[196518]: INFO:20261213-04:18:22:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.07 s (longest so far)
+2026-12-13T04:18:28+00:00 beelinkpyefis xinit[196568]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-13T04:18:28+00:00 beelinkpyefis xinit[196518]: WARNING:20261213-04:18:28:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-13T08:17:56+00:00 beelinkpyefis xinit[218380]: INFO:20261213-08:17:56:root - Starting pyEFIS
+2026-12-13T08:18:26+00:00 beelinkpyefis xinit[218380]: INFO:20261213-08:18:26:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.07 s (longest so far)
+2026-12-13T08:18:32+00:00 beelinkpyefis xinit[218430]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-13T08:18:32+00:00 beelinkpyefis xinit[218380]: WARNING:20261213-08:18:32:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-13T16:18:04+00:00 beelinkpyefis xinit[264772]: INFO:20261213-16:18:04:root - Starting pyEFIS
+2026-12-13T16:18:34+00:00 beelinkpyefis xinit[264772]: INFO:20261213-16:18:34:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.06 s (longest so far)
+2026-12-13T16:18:39+00:00 beelinkpyefis xinit[264772]: WARNING:20261213-16:18:39:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-13T16:18:39+00:00 beelinkpyefis xinit[264828]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-13T17:41:14+00:00 beelinkpyefis xinit[273081]: INFO:20261213-17:41:14:root - Starting pyEFIS
+2026-12-13T17:41:45+00:00 beelinkpyefis xinit[273081]: INFO:20261213-17:41:45:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.22 s (longest so far)
+2026-12-13T17:41:49+00:00 beelinkpyefis xinit[273127]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-13T17:41:49+00:00 beelinkpyefis xinit[273081]: WARNING:20261213-17:41:49:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-13T18:11:22+00:00 beelinkpyefis xinit[273081]: INFO:20261213-18:11:22:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.55 s (longest so far)
+2026-12-13T20:28:40+00:00 beelinkpyefis xinit[293834]: INFO:20261213-20:28:40:root - Starting pyEFIS
+2026-12-13T20:28:48+00:00 beelinkpyefis xinit[293834]: INFO:20261213-20:28:48:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.52 s (longest so far)
+2026-12-13T20:29:12+00:00 beelinkpyefis xinit[293834]: INFO:20261213-20:29:12:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.02 s (longest so far)
+2026-12-13T20:29:17+00:00 beelinkpyefis xinit[293884]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-13T20:29:17+00:00 beelinkpyefis xinit[293834]: WARNING:20261213-20:29:17:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T00:17:59+00:00 beelinkpyefis xinit[318209]: INFO:20261214-00:17:59:root - Starting pyEFIS
+2026-12-14T00:18:30+00:00 beelinkpyefis xinit[318209]: INFO:20261214-00:18:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.10 s (longest so far)
+2026-12-14T00:18:34+00:00 beelinkpyefis xinit[318260]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T00:18:34+00:00 beelinkpyefis xinit[318209]: WARNING:20261214-00:18:34:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T04:17:59+00:00 beelinkpyefis xinit[343629]: INFO:20261214-04:17:59:root - Starting pyEFIS
+2026-12-14T04:18:29+00:00 beelinkpyefis xinit[343629]: INFO:20261214-04:18:29:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-14T04:18:35+00:00 beelinkpyefis xinit[343675]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T04:18:35+00:00 beelinkpyefis xinit[343629]: WARNING:20261214-04:18:35:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T12:17:59+00:00 beelinkpyefis xinit[389747]: INFO:20261214-12:17:59:root - Starting pyEFIS
+2026-12-14T12:18:30+00:00 beelinkpyefis xinit[389747]: INFO:20261214-12:18:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.22 s (longest so far)
+2026-12-14T12:18:34+00:00 beelinkpyefis xinit[389797]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T12:18:34+00:00 beelinkpyefis xinit[389747]: WARNING:20261214-12:18:34:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T16:01:22+00:00 beelinkpyefis xinit[415213]: INFO:20261214-16:01:22:root - Starting pyEFIS
+2026-12-14T16:01:52+00:00 beelinkpyefis xinit[415213]: INFO:20261214-16:01:52:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-14T16:01:58+00:00 beelinkpyefis xinit[415260]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T16:01:58+00:00 beelinkpyefis xinit[415213]: WARNING:20261214-16:01:58:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T16:02:54+00:00 beelinkpyefis xinit[418759]: INFO:20261214-16:02:54:root - Starting pyEFIS
+2026-12-14T16:03:24+00:00 beelinkpyefis xinit[418759]: INFO:20261214-16:03:24:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.07 s (longest so far)
+2026-12-14T16:03:30+00:00 beelinkpyefis xinit[418798]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T16:03:30+00:00 beelinkpyefis xinit[418759]: WARNING:20261214-16:03:30:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T20:18:01+00:00 beelinkpyefis xinit[444216]: INFO:20261214-20:18:01:root - Starting pyEFIS
+2026-12-14T20:18:31+00:00 beelinkpyefis xinit[444216]: INFO:20261214-20:18:31:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.06 s (longest so far)
+2026-12-14T20:18:37+00:00 beelinkpyefis xinit[444216]: WARNING:20261214-20:18:37:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T20:18:37+00:00 beelinkpyefis xinit[444266]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T21:54:34+00:00 beelinkpyefis xinit[444216]: INFO:20261214-21:54:34:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.02 s (longest so far)
+2026-12-14T22:11:11+00:00 beelinkpyefis xinit[458206]: INFO:20261214-22:11:11:root - Starting pyEFIS
+2026-12-14T22:11:44+00:00 beelinkpyefis xinit[458254]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T22:11:44+00:00 beelinkpyefis xinit[458206]: WARNING:20261214-22:11:44:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T22:19:38+00:00 beelinkpyefis xinit[458206]: INFO:20261214-22:19:38:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.95 s (longest so far)
+2026-12-14T22:52:55+00:00 beelinkpyefis xinit[458206]: INFO:20261214-22:52:55:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.04 s (longest so far)
+2026-12-14T22:57:56+00:00 beelinkpyefis xinit[458254]: pyefis frame supervisor: no frame for 3.01 s: killing pyEfis (pid 458206) for a restart
+2026-12-14T22:58:04+00:00 beelinkpyefis xinit[462626]: INFO:20261214-22:58:04:root - Starting pyEFIS
+2026-12-14T22:58:07+00:00 beelinkpyefis xinit[462626]: WARNING:20261214-22:58:07:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-14T22:58:37+00:00 beelinkpyefis xinit[462626]: INFO:20261214-22:58:37:pyefis.frame_monitor - frame monitor: GUI thread stalled 23.32 s (longest so far)
+2026-12-14T23:05:52+00:00 beelinkpyefis xinit[466471]: INFO:20261214-23:05:52:root - Starting pyEFIS
+2026-12-14T23:05:55+00:00 beelinkpyefis xinit[466471]: WARNING:20261214-23:05:55:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-14T23:06:25+00:00 beelinkpyefis xinit[466525]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T23:06:25+00:00 beelinkpyefis xinit[466471]: WARNING:20261214-23:06:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T23:21:52+00:00 beelinkpyefis xinit[468402]: INFO:20261214-23:21:52:root - Starting pyEFIS
+2026-12-14T23:21:55+00:00 beelinkpyefis xinit[468402]: WARNING:20261214-23:21:55:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-14T23:22:25+00:00 beelinkpyefis xinit[468450]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T23:22:25+00:00 beelinkpyefis xinit[468402]: WARNING:20261214-23:22:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T23:22:33+00:00 beelinkpyefis xinit[468402]: INFO:20261214-23:22:33:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.91 s (longest so far)
+2026-12-14T23:34:51+00:00 beelinkpyefis xinit[470395]: INFO:20261214-23:34:51:root - Starting pyEFIS
+2026-12-14T23:34:54+00:00 beelinkpyefis xinit[470395]: WARNING:20261214-23:34:54:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-14T23:35:18+00:00 beelinkpyefis xinit[470395]: INFO:20261214-23:35:18:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.56 s (longest so far)
+2026-12-14T23:35:25+00:00 beelinkpyefis xinit[470443]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T23:35:25+00:00 beelinkpyefis xinit[470395]: WARNING:20261214-23:35:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T23:36:12+00:00 beelinkpyefis xinit[470782]: INFO:20261214-23:36:12:root - Starting pyEFIS
+2026-12-14T23:36:15+00:00 beelinkpyefis xinit[470782]: WARNING:20261214-23:36:15:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-14T23:36:46+00:00 beelinkpyefis xinit[470823]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T23:36:46+00:00 beelinkpyefis xinit[470782]: WARNING:20261214-23:36:46:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T23:56:26+00:00 beelinkpyefis xinit[470782]: INFO:20261214-23:56:26:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.86 s (longest so far)
+2026-12-14T23:56:32+00:00 beelinkpyefis xinit[470782]: INFO:20261214-23:56:32:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.02 s (longest so far)
+2026-12-15T00:37:30+00:00 beelinkpyefis xinit[479101]: INFO:20261215-00:37:30:root - Starting pyEFIS
+2026-12-15T00:37:36+00:00 beelinkpyefis xinit[479101]: WARNING:20261215-00:37:36:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T00:38:06+00:00 beelinkpyefis xinit[479147]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T00:38:06+00:00 beelinkpyefis xinit[479101]: WARNING:20261215-00:38:06:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T00:40:06+00:00 beelinkpyefis xinit[479101]: INFO:20261215-00:40:06:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.71 s (longest so far)
+2026-12-15T00:43:52+00:00 beelinkpyefis xinit[479101]: INFO:20261215-00:43:52:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.86 s (longest so far)
+2026-12-15T01:44:03+00:00 beelinkpyefis xinit[486914]: INFO:20261215-01:44:03:root - Starting pyEFIS
+2026-12-15T01:44:09+00:00 beelinkpyefis xinit[486914]: WARNING:20261215-01:44:09:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T01:44:39+00:00 beelinkpyefis xinit[486974]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T01:44:39+00:00 beelinkpyefis xinit[486914]: WARNING:20261215-01:44:39:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T01:44:50+00:00 beelinkpyefis xinit[487234]: INFO:20261215-01:44:50:root - Starting pyEFIS
+2026-12-15T01:44:55+00:00 beelinkpyefis xinit[487234]: WARNING:20261215-01:44:55:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T01:45:26+00:00 beelinkpyefis xinit[487273]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T01:45:26+00:00 beelinkpyefis xinit[487234]: WARNING:20261215-01:45:26:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T01:49:21+00:00 beelinkpyefis xinit[487651]: INFO:20261215-01:49:21:root - Starting pyEFIS
+2026-12-15T01:49:26+00:00 beelinkpyefis xinit[487651]: WARNING:20261215-01:49:26:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T01:49:56+00:00 beelinkpyefis xinit[487752]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T01:49:56+00:00 beelinkpyefis xinit[487651]: WARNING:20261215-01:49:56:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T04:18:03+00:00 beelinkpyefis xinit[504898]: INFO:20261215-04:18:03:root - Starting pyEFIS
+2026-12-15T04:18:08+00:00 beelinkpyefis xinit[504898]: WARNING:20261215-04:18:08:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T04:18:34+00:00 beelinkpyefis xinit[504898]: INFO:20261215-04:18:34:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.24 s (longest so far)
+2026-12-15T04:18:38+00:00 beelinkpyefis xinit[504948]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T04:18:38+00:00 beelinkpyefis xinit[504898]: WARNING:20261215-04:18:38:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T07:15:51+00:00 beelinkpyefis xinit[536388]: INFO:20261215-07:15:51:root - Starting pyEFIS
+2026-12-15T07:15:53+00:00 beelinkpyefis xinit[536388]: WARNING:20261215-07:15:53:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:16:19+00:00 beelinkpyefis xinit[536388]: INFO:20261215-07:16:19:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-15T07:16:24+00:00 beelinkpyefis xinit[536432]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T07:16:24+00:00 beelinkpyefis xinit[536388]: WARNING:20261215-07:16:24:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T07:18:48+00:00 beelinkpyefis xinit[537627]: INFO:20261215-07:18:48:root - Starting pyEFIS
+2026-12-15T07:18:51+00:00 beelinkpyefis xinit[537627]: WARNING:20261215-07:18:51:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:19:22+00:00 beelinkpyefis xinit[537627]: INFO:20261215-07:19:22:pyefis.frame_monitor - frame monitor: GUI thread stalled 24.30 s (longest so far)
+2026-12-15T07:22:29+00:00 beelinkpyefis xinit[547263]: INFO:20261215-07:22:29:root - Starting pyEFIS
+2026-12-15T07:22:32+00:00 beelinkpyefis xinit[547263]: WARNING:20261215-07:22:32:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:22:33+00:00 beelinkpyefis xinit[547263]: INFO:20261215-07:22:33:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.72 s (longest so far)
+2026-12-15T07:22:58+00:00 beelinkpyefis xinit[547263]: INFO:20261215-07:22:58:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.58 s (longest so far)
+2026-12-15T07:23:03+00:00 beelinkpyefis xinit[547311]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T07:23:03+00:00 beelinkpyefis xinit[547263]: WARNING:20261215-07:23:03:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T07:23:41+00:00 beelinkpyefis xinit[548885]: INFO:20261215-07:23:41:root - Starting pyEFIS
+2026-12-15T07:23:43+00:00 beelinkpyefis xinit[548885]: WARNING:20261215-07:23:43:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:23:45+00:00 beelinkpyefis xinit[548885]: INFO:20261215-07:23:45:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.74 s (longest so far)
+2026-12-15T07:24:09+00:00 beelinkpyefis xinit[548885]: INFO:20261215-07:24:09:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.48 s (longest so far)
+2026-12-15T07:24:15+00:00 beelinkpyefis xinit[548937]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T07:24:15+00:00 beelinkpyefis xinit[548885]: WARNING:20261215-07:24:15:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T07:29:24+00:00 beelinkpyefis xinit[558631]: INFO:20261215-07:29:24:root - Starting pyEFIS
+2026-12-15T07:29:27+00:00 beelinkpyefis xinit[558631]: WARNING:20261215-07:29:27:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:29:28+00:00 beelinkpyefis xinit[558631]: INFO:20261215-07:29:28:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.76 s (longest so far)
+2026-12-15T07:29:52+00:00 beelinkpyefis xinit[558631]: INFO:20261215-07:29:52:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.45 s (longest so far)
+2026-12-15T07:29:58+00:00 beelinkpyefis xinit[558686]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T07:29:58+00:00 beelinkpyefis xinit[558631]: WARNING:20261215-07:29:58:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T07:45:00+00:00 beelinkpyefis xinit[580116]: INFO:20261215-07:45:00:root - Starting pyEFIS
+2026-12-15T07:45:03+00:00 beelinkpyefis xinit[580116]: WARNING:20261215-07:45:03:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:45:04+00:00 beelinkpyefis xinit[580116]: INFO:20261215-07:45:04:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.66 s (longest so far)
+2026-12-15T07:45:28+00:00 beelinkpyefis xinit[580116]: INFO:20261215-07:45:28:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.67 s (longest so far)
+2026-12-15T07:45:34+00:00 beelinkpyefis xinit[580172]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T07:45:34+00:00 beelinkpyefis xinit[580116]: WARNING:20261215-07:45:34:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T07:47:18+00:00 beelinkpyefis xinit[583548]: INFO:20261215-07:47:18:root - Starting pyEFIS
+2026-12-15T07:47:21+00:00 beelinkpyefis xinit[583548]: WARNING:20261215-07:47:21:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:47:22+00:00 beelinkpyefis xinit[583548]: INFO:20261215-07:47:22:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.55 s (longest so far)
+2026-12-15T07:47:46+00:00 beelinkpyefis xinit[583548]: INFO:20261215-07:47:46:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.47 s (longest so far)
+2026-12-15T07:47:52+00:00 beelinkpyefis xinit[583655]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T07:47:52+00:00 beelinkpyefis xinit[583548]: WARNING:20261215-07:47:52:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T07:48:38+00:00 beelinkpyefis xinit[585948]: INFO:20261215-07:48:38:root - Starting pyEFIS
+2026-12-15T07:48:41+00:00 beelinkpyefis xinit[585948]: WARNING:20261215-07:48:41:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:49:07+00:00 beelinkpyefis xinit[585948]: INFO:20261215-07:49:07:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.54 s (longest so far)
+2026-12-15T07:49:12+00:00 beelinkpyefis xinit[586041]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T07:49:12+00:00 beelinkpyefis xinit[585948]: WARNING:20261215-07:49:12:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T07:49:20+00:00 beelinkpyefis xinit[587837]: INFO:20261215-07:49:20:root - Starting pyEFIS
+2026-12-15T07:49:23+00:00 beelinkpyefis xinit[587837]: WARNING:20261215-07:49:23:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:49:47+00:00 beelinkpyefis xinit[587837]: INFO:20261215-07:49:47:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.42 s (longest so far)
+2026-12-15T07:49:53+00:00 beelinkpyefis xinit[587935]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T07:49:53+00:00 beelinkpyefis xinit[587837]: WARNING:20261215-07:49:53:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T07:50:01+00:00 beelinkpyefis xinit[588527]: INFO:20261215-07:50:01:root - Starting pyEFIS
+2026-12-15T07:50:04+00:00 beelinkpyefis xinit[588527]: WARNING:20261215-07:50:04:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:50:35+00:00 beelinkpyefis xinit[588586]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T07:50:35+00:00 beelinkpyefis xinit[588527]: WARNING:20261215-07:50:35:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T07:51:05+00:00 beelinkpyefis xinit[588527]: INFO:20261215-07:51:05:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.92 s (longest so far)
+2026-12-15T07:52:52+00:00 beelinkpyefis xinit[592087]: INFO:20261215-07:52:52:root - Starting pyEFIS
+2026-12-15T07:52:54+00:00 beelinkpyefis xinit[592087]: WARNING:20261215-07:52:54:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T07:53:20+00:00 beelinkpyefis xinit[592087]: INFO:20261215-07:53:20:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.46 s (longest so far)
+2026-12-15T07:53:25+00:00 beelinkpyefis xinit[592142]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T07:53:25+00:00 beelinkpyefis xinit[592087]: WARNING:20261215-07:53:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T08:31:18+00:00 beelinkpyefis xinit[602523]: INFO:20261215-08:31:18:root - Starting pyEFIS
+2026-12-15T08:31:23+00:00 beelinkpyefis xinit[602523]: WARNING:20261215-08:31:23:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T08:31:48+00:00 beelinkpyefis xinit[602523]: INFO:20261215-08:31:48:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-15T08:31:53+00:00 beelinkpyefis xinit[602569]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T08:31:53+00:00 beelinkpyefis xinit[602523]: WARNING:20261215-08:31:53:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T09:13:55+00:00 beelinkpyefis xinit[608817]: INFO:20261215-09:13:55:root - Starting pyEFIS
+2026-12-15T09:14:00+00:00 beelinkpyefis xinit[608817]: WARNING:20261215-09:14:00:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T09:14:26+00:00 beelinkpyefis xinit[608817]: INFO:20261215-09:14:26:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-15T09:14:30+00:00 beelinkpyefis xinit[608863]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T09:14:30+00:00 beelinkpyefis xinit[608817]: WARNING:20261215-09:14:30:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T09:14:43+00:00 beelinkpyefis xinit[610042]: INFO:20261215-09:14:43:root - Starting pyEFIS
+2026-12-15T09:14:48+00:00 beelinkpyefis xinit[610042]: WARNING:20261215-09:14:48:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T09:15:13+00:00 beelinkpyefis xinit[610042]: INFO:20261215-09:15:13:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.08 s (longest so far)
+2026-12-15T09:15:18+00:00 beelinkpyefis xinit[610085]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T09:15:18+00:00 beelinkpyefis xinit[610042]: WARNING:20261215-09:15:18:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T09:17:11+00:00 beelinkpyefis xinit[611051]: INFO:20261215-09:17:11:root - Starting pyEFIS
+2026-12-15T09:17:17+00:00 beelinkpyefis xinit[611051]: WARNING:20261215-09:17:17:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T09:17:47+00:00 beelinkpyefis xinit[611097]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T09:17:47+00:00 beelinkpyefis xinit[611051]: WARNING:20261215-09:17:47:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T09:18:17+00:00 beelinkpyefis xinit[611568]: INFO:20261215-09:18:17:root - Starting pyEFIS
+2026-12-15T09:18:23+00:00 beelinkpyefis xinit[611568]: WARNING:20261215-09:18:23:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T09:18:53+00:00 beelinkpyefis xinit[611607]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T09:18:53+00:00 beelinkpyefis xinit[611568]: WARNING:20261215-09:18:53:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T09:19:33+00:00 beelinkpyefis xinit[612862]: INFO:20261215-09:19:33:root - Starting pyEFIS
+2026-12-15T09:19:39+00:00 beelinkpyefis xinit[612862]: WARNING:20261215-09:19:39:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T09:20:03+00:00 beelinkpyefis xinit[612862]: INFO:20261215-09:20:03:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-15T09:20:09+00:00 beelinkpyefis xinit[612912]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T09:20:09+00:00 beelinkpyefis xinit[612862]: WARNING:20261215-09:20:09:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T09:20:25+00:00 beelinkpyefis xinit[614027]: INFO:20261215-09:20:25:root - Starting pyEFIS
+2026-12-15T09:20:31+00:00 beelinkpyefis xinit[614027]: WARNING:20261215-09:20:31:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T09:20:56+00:00 beelinkpyefis xinit[614027]: INFO:20261215-09:20:56:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.08 s (longest so far)
+2026-12-15T09:21:01+00:00 beelinkpyefis xinit[614066]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T09:21:01+00:00 beelinkpyefis xinit[614027]: WARNING:20261215-09:21:01:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T09:23:44+00:00 beelinkpyefis xinit[617177]: INFO:20261215-09:23:44:root - Starting pyEFIS
+2026-12-15T09:23:49+00:00 beelinkpyefis xinit[617177]: WARNING:20261215-09:23:49:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T09:24:14+00:00 beelinkpyefis xinit[617177]: INFO:20261215-09:24:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.03 s (longest so far)
+2026-12-15T09:24:20+00:00 beelinkpyefis xinit[617229]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T09:24:20+00:00 beelinkpyefis xinit[617177]: WARNING:20261215-09:24:20:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T10:29:54+00:00 beelinkpyefis xinit[625273]: INFO:20261215-10:29:54:root - Starting pyEFIS
+2026-12-15T10:29:59+00:00 beelinkpyefis xinit[625273]: WARNING:20261215-10:29:59:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T10:30:30+00:00 beelinkpyefis xinit[625333]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T10:30:30+00:00 beelinkpyefis xinit[625273]: WARNING:20261215-10:30:30:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T10:30:45+00:00 beelinkpyefis xinit[625491]: INFO:20261215-10:30:45:root - Starting pyEFIS
+2026-12-15T10:30:50+00:00 beelinkpyefis xinit[625491]: WARNING:20261215-10:30:50:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T10:31:20+00:00 beelinkpyefis xinit[625544]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T10:31:20+00:00 beelinkpyefis xinit[625491]: WARNING:20261215-10:31:20:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T10:31:29+00:00 beelinkpyefis xinit[625491]: INFO:20261215-10:31:29:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.54 s (longest so far)
+2026-12-15T10:31:36+00:00 beelinkpyefis xinit[625692]: INFO:20261215-10:31:36:root - Starting pyEFIS
+2026-12-15T10:31:41+00:00 beelinkpyefis xinit[625692]: WARNING:20261215-10:31:41:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T10:32:11+00:00 beelinkpyefis xinit[625731]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T10:32:11+00:00 beelinkpyefis xinit[625692]: WARNING:20261215-10:32:11:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T10:34:03+00:00 beelinkpyefis xinit[626433]: INFO:20261215-10:34:03:root - Starting pyEFIS
+2026-12-15T10:34:08+00:00 beelinkpyefis xinit[626433]: WARNING:20261215-10:34:08:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T10:34:38+00:00 beelinkpyefis xinit[626489]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T10:34:38+00:00 beelinkpyefis xinit[626433]: WARNING:20261215-10:34:38:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T10:35:10+00:00 beelinkpyefis xinit[626433]: INFO:20261215-10:35:10:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.77 s (longest so far)
+2026-12-15T10:35:19+00:00 beelinkpyefis xinit[626672]: INFO:20261215-10:35:19:root - Starting pyEFIS
+2026-12-15T10:35:25+00:00 beelinkpyefis xinit[626672]: WARNING:20261215-10:35:25:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T10:35:55+00:00 beelinkpyefis xinit[626725]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T10:35:55+00:00 beelinkpyefis xinit[626672]: WARNING:20261215-10:35:55:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T10:37:19+00:00 beelinkpyefis xinit[626672]: INFO:20261215-10:37:19:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.71 s (longest so far)
+2026-12-15T10:37:20+00:00 beelinkpyefis xinit[626672]: INFO:20261215-10:37:20:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.72 s (longest so far)
+2026-12-15T10:37:30+00:00 beelinkpyefis xinit[627029]: INFO:20261215-10:37:30:root - Starting pyEFIS
+2026-12-15T10:37:35+00:00 beelinkpyefis xinit[627029]: WARNING:20261215-10:37:35:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T10:38:06+00:00 beelinkpyefis xinit[627079]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T10:38:06+00:00 beelinkpyefis xinit[627029]: WARNING:20261215-10:38:06:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T14:29:32+00:00 beelinkpyefis xinit[652119]: INFO:20261215-14:29:32:root - Starting pyEFIS
+2026-12-15T14:29:37+00:00 beelinkpyefis xinit[652119]: WARNING:20261215-14:29:37:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T14:30:03+00:00 beelinkpyefis xinit[652119]: INFO:20261215-14:30:03:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.22 s (longest so far)
+2026-12-15T14:30:08+00:00 beelinkpyefis xinit[652220]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T14:30:08+00:00 beelinkpyefis xinit[652119]: WARNING:20261215-14:30:08:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T14:30:16+00:00 beelinkpyefis xinit[653360]: INFO:20261215-14:30:16:root - Starting pyEFIS
+2026-12-15T14:30:22+00:00 beelinkpyefis xinit[653360]: WARNING:20261215-14:30:22:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T14:30:47+00:00 beelinkpyefis xinit[653360]: INFO:20261215-14:30:47:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-15T14:30:52+00:00 beelinkpyefis xinit[653399]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T14:30:52+00:00 beelinkpyefis xinit[653360]: WARNING:20261215-14:30:52:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T14:31:01+00:00 beelinkpyefis xinit[655639]: INFO:20261215-14:31:01:root - Starting pyEFIS
+2026-12-15T14:31:06+00:00 beelinkpyefis xinit[655639]: WARNING:20261215-14:31:06:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T14:31:36+00:00 beelinkpyefis xinit[656960]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T14:31:36+00:00 beelinkpyefis xinit[655639]: WARNING:20261215-14:31:36:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T15:32:20+00:00 beelinkpyefis xinit[655639]: INFO:20261215-15:32:20:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.56 s (longest so far)
+2026-12-15T15:32:24+00:00 beelinkpyefis xinit[663514]: INFO:20261215-15:32:24:root - Starting pyEFIS
+2026-12-15T15:32:30+00:00 beelinkpyefis xinit[663514]: WARNING:20261215-15:32:30:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T15:32:54+00:00 beelinkpyefis xinit[663514]: INFO:20261215-15:32:54:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.02 s (longest so far)
+2026-12-15T15:33:00+00:00 beelinkpyefis xinit[663564]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T15:33:00+00:00 beelinkpyefis xinit[663514]: WARNING:20261215-15:33:00:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T15:33:11+00:00 beelinkpyefis xinit[663845]: INFO:20261215-15:33:11:root - Starting pyEFIS
+2026-12-15T15:33:16+00:00 beelinkpyefis xinit[663845]: WARNING:20261215-15:33:16:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T15:33:47+00:00 beelinkpyefis xinit[663884]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T15:33:47+00:00 beelinkpyefis xinit[663845]: WARNING:20261215-15:33:47:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T15:57:28+00:00 beelinkpyefis xinit[672132]: INFO:20261215-15:57:28:root - Starting pyEFIS
+2026-12-15T15:57:34+00:00 beelinkpyefis xinit[672132]: WARNING:20261215-15:57:34:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T15:57:59+00:00 beelinkpyefis xinit[672132]: INFO:20261215-15:57:59:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-15T15:58:04+00:00 beelinkpyefis xinit[672178]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T15:58:04+00:00 beelinkpyefis xinit[672132]: WARNING:20261215-15:58:04:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T15:58:34+00:00 beelinkpyefis xinit[672566]: INFO:20261215-15:58:34:root - Starting pyEFIS
+2026-12-15T15:58:39+00:00 beelinkpyefis xinit[672566]: WARNING:20261215-15:58:39:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T15:59:10+00:00 beelinkpyefis xinit[672605]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T15:59:10+00:00 beelinkpyefis xinit[672566]: WARNING:20261215-15:59:10:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T15:59:23+00:00 beelinkpyefis xinit[672566]: INFO:20261215-15:59:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.60 s (longest so far)
+2026-12-15T15:59:27+00:00 beelinkpyefis xinit[673590]: INFO:20261215-15:59:27:root - Starting pyEFIS
+2026-12-15T15:59:33+00:00 beelinkpyefis xinit[673590]: WARNING:20261215-15:59:33:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T15:59:57+00:00 beelinkpyefis xinit[673590]: INFO:20261215-15:59:57:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-15T16:00:03+00:00 beelinkpyefis xinit[673633]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:00:03+00:00 beelinkpyefis xinit[673590]: WARNING:20261215-16:00:03:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:00:22+00:00 beelinkpyefis xinit[674762]: INFO:20261215-16:00:22:root - Starting pyEFIS
+2026-12-15T16:00:27+00:00 beelinkpyefis xinit[674762]: WARNING:20261215-16:00:27:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:00:52+00:00 beelinkpyefis xinit[674762]: INFO:20261215-16:00:52:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-15T16:00:58+00:00 beelinkpyefis xinit[674919]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:00:58+00:00 beelinkpyefis xinit[674762]: WARNING:20261215-16:00:58:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:01:15+00:00 beelinkpyefis xinit[676237]: INFO:20261215-16:01:15:root - Starting pyEFIS
+2026-12-15T16:01:21+00:00 beelinkpyefis xinit[676237]: WARNING:20261215-16:01:21:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:01:46+00:00 beelinkpyefis xinit[676237]: INFO:20261215-16:01:46:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-15T16:01:51+00:00 beelinkpyefis xinit[676276]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:01:51+00:00 beelinkpyefis xinit[676237]: WARNING:20261215-16:01:51:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:01:59+00:00 beelinkpyefis xinit[677251]: INFO:20261215-16:01:59:root - Starting pyEFIS
+2026-12-15T16:02:04+00:00 beelinkpyefis xinit[677251]: WARNING:20261215-16:02:04:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:02:35+00:00 beelinkpyefis xinit[677351]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:02:35+00:00 beelinkpyefis xinit[677251]: WARNING:20261215-16:02:35:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:13:23+00:00 beelinkpyefis xinit[681485]: INFO:20261215-16:13:23:root - Starting pyEFIS
+2026-12-15T16:13:29+00:00 beelinkpyefis xinit[681485]: WARNING:20261215-16:13:29:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:13:54+00:00 beelinkpyefis xinit[681485]: INFO:20261215-16:13:54:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-15T16:13:59+00:00 beelinkpyefis xinit[681535]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:13:59+00:00 beelinkpyefis xinit[681485]: WARNING:20261215-16:13:59:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:19:40+00:00 beelinkpyefis xinit[687214]: INFO:20261215-16:19:40:root - Starting pyEFIS
+2026-12-15T16:19:45+00:00 beelinkpyefis xinit[687214]: WARNING:20261215-16:19:45:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:20:11+00:00 beelinkpyefis xinit[687214]: INFO:20261215-16:20:11:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-15T16:20:15+00:00 beelinkpyefis xinit[687260]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:20:15+00:00 beelinkpyefis xinit[687214]: WARNING:20261215-16:20:15:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:26:33+00:00 beelinkpyefis xinit[689893]: INFO:20261215-16:26:33:root - Starting pyEFIS
+2026-12-15T16:26:39+00:00 beelinkpyefis xinit[689893]: WARNING:20261215-16:26:39:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:27:04+00:00 beelinkpyefis xinit[689893]: INFO:20261215-16:27:04:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-15T16:27:09+00:00 beelinkpyefis xinit[689939]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:27:09+00:00 beelinkpyefis xinit[689893]: WARNING:20261215-16:27:09:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:27:22+00:00 beelinkpyefis xinit[690943]: INFO:20261215-16:27:22:root - Starting pyEFIS
+2026-12-15T16:27:28+00:00 beelinkpyefis xinit[690943]: WARNING:20261215-16:27:28:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:27:53+00:00 beelinkpyefis xinit[690943]: INFO:20261215-16:27:53:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.13 s (longest so far)
+2026-12-15T16:27:58+00:00 beelinkpyefis xinit[691091]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:27:58+00:00 beelinkpyefis xinit[690943]: WARNING:20261215-16:27:58:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:28:54+00:00 beelinkpyefis xinit[691927]: INFO:20261215-16:28:54:root - Starting pyEFIS
+2026-12-15T16:29:00+00:00 beelinkpyefis xinit[691927]: WARNING:20261215-16:29:00:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:29:30+00:00 beelinkpyefis xinit[691973]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:29:30+00:00 beelinkpyefis xinit[691927]: WARNING:20261215-16:29:30:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:48:48+00:00 beelinkpyefis xinit[695166]: INFO:20261215-16:48:48:root - Starting pyEFIS
+2026-12-15T16:48:53+00:00 beelinkpyefis xinit[695166]: WARNING:20261215-16:48:53:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:49:18+00:00 beelinkpyefis xinit[695166]: INFO:20261215-16:49:18:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-15T16:49:23+00:00 beelinkpyefis xinit[695212]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:49:23+00:00 beelinkpyefis xinit[695166]: WARNING:20261215-16:49:23:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:50:44+00:00 beelinkpyefis xinit[696659]: INFO:20261215-16:50:44:root - Starting pyEFIS
+2026-12-15T16:50:49+00:00 beelinkpyefis xinit[696659]: WARNING:20261215-16:50:49:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:51:14+00:00 beelinkpyefis xinit[696659]: INFO:20261215-16:51:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-15T16:51:19+00:00 beelinkpyefis xinit[696698]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:51:19+00:00 beelinkpyefis xinit[696659]: WARNING:20261215-16:51:19:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T16:51:40+00:00 beelinkpyefis xinit[697694]: INFO:20261215-16:51:40:root - Starting pyEFIS
+2026-12-15T16:51:45+00:00 beelinkpyefis xinit[697694]: WARNING:20261215-16:51:45:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T16:52:11+00:00 beelinkpyefis xinit[697694]: INFO:20261215-16:52:11:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.13 s (longest so far)
+2026-12-15T16:52:15+00:00 beelinkpyefis xinit[697740]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T16:52:15+00:00 beelinkpyefis xinit[697694]: WARNING:20261215-16:52:15:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T18:06:43+00:00 beelinkpyefis xinit[706937]: INFO:20261215-18:06:43:root - Starting pyEFIS
+2026-12-15T18:06:48+00:00 beelinkpyefis xinit[706937]: WARNING:20261215-18:06:48:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T18:07:13+00:00 beelinkpyefis xinit[706937]: INFO:20261215-18:07:13:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.08 s (longest so far)
+2026-12-15T18:07:19+00:00 beelinkpyefis xinit[706983]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T18:07:19+00:00 beelinkpyefis xinit[706937]: WARNING:20261215-18:07:19:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T20:17:43+00:00 beelinkpyefis xinit[721608]: INFO:20261215-20:17:43:root - Starting pyEFIS
+2026-12-15T20:17:49+00:00 beelinkpyefis xinit[721608]: WARNING:20261215-20:17:49:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-15T20:18:14+00:00 beelinkpyefis xinit[721608]: INFO:20261215-20:18:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.18 s (longest so far)
+2026-12-15T20:18:19+00:00 beelinkpyefis xinit[721608]: WARNING:20261215-20:18:19:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T20:18:19+00:00 beelinkpyefis xinit[721655]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T00:17:36+00:00 beelinkpyefis xinit[753602]: INFO:20261216-00:17:36:root - Starting pyEFIS
+2026-12-16T00:17:41+00:00 beelinkpyefis xinit[753602]: WARNING:20261216-00:17:41:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T00:18:06+00:00 beelinkpyefis xinit[753602]: INFO:20261216-00:18:06:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.13 s (longest so far)
+2026-12-16T00:18:12+00:00 beelinkpyefis xinit[753649]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T00:18:12+00:00 beelinkpyefis xinit[753602]: WARNING:20261216-00:18:12:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T02:12:46+00:00 beelinkpyefis xinit[764939]: INFO:20261216-02:12:46:root - Starting pyEFIS
+2026-12-16T02:12:49+00:00 beelinkpyefis xinit[764939]: WARNING:20261216-02:12:49:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T02:13:00+00:00 beelinkpyefis xinit[764939]: INFO:20261216-02:13:00:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.43 s (longest so far)
+2026-12-16T02:13:19+00:00 beelinkpyefis xinit[764984]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T02:13:19+00:00 beelinkpyefis xinit[764939]: WARNING:20261216-02:13:19:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T02:13:23+00:00 beelinkpyefis xinit[765298]: INFO:20261216-02:13:23:root - Starting pyEFIS
+2026-12-16T02:13:26+00:00 beelinkpyefis xinit[765298]: WARNING:20261216-02:13:26:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T02:13:56+00:00 beelinkpyefis xinit[765340]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T02:13:56+00:00 beelinkpyefis xinit[765298]: WARNING:20261216-02:13:56:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T02:14:08+00:00 beelinkpyefis xinit[765298]: INFO:20261216-02:14:08:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.66 s (longest so far)
+2026-12-16T02:18:18+00:00 beelinkpyefis xinit[765298]: INFO:20261216-02:18:18:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.74 s (longest so far)
+2026-12-16T02:23:02+00:00 beelinkpyefis xinit[766128]: INFO:20261216-02:23:02:root - Starting pyEFIS
+2026-12-16T02:23:05+00:00 beelinkpyefis xinit[766128]: WARNING:20261216-02:23:05:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T02:23:36+00:00 beelinkpyefis xinit[766177]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T02:23:36+00:00 beelinkpyefis xinit[766128]: WARNING:20261216-02:23:36:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T02:30:18+00:00 beelinkpyefis xinit[766128]: INFO:20261216-02:30:18:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.80 s (longest so far)
+2026-12-16T03:06:30+00:00 beelinkpyefis xinit[772284]: INFO:20261216-03:06:30:root - Starting pyEFIS
+2026-12-16T03:06:33+00:00 beelinkpyefis xinit[772284]: WARNING:20261216-03:06:33:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T03:07:04+00:00 beelinkpyefis xinit[772333]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T03:07:04+00:00 beelinkpyefis xinit[772284]: WARNING:20261216-03:07:04:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T03:08:41+00:00 beelinkpyefis xinit[772284]: INFO:20261216-03:08:41:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.58 s (longest so far)
+2026-12-16T03:08:42+00:00 beelinkpyefis xinit[772284]: INFO:20261216-03:08:42:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.82 s (longest so far)
+2026-12-16T03:08:52+00:00 beelinkpyefis xinit[772782]: INFO:20261216-03:08:52:root - Starting pyEFIS
+2026-12-16T03:08:54+00:00 beelinkpyefis xinit[772782]: WARNING:20261216-03:08:54:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T03:09:25+00:00 beelinkpyefis xinit[772831]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T03:09:25+00:00 beelinkpyefis xinit[772782]: WARNING:20261216-03:09:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T05:35:59+00:00 beelinkpyefis xinit[772782]: INFO:20261216-05:35:59:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.56 s (longest so far)
+2026-12-16T05:55:54+00:00 beelinkpyefis xinit[772782]: INFO:20261216-05:55:54:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.74 s (longest so far)
+2026-12-16T14:12:32+00:00 beelinkpyefis xinit[842384]: INFO:20261216-14:12:32:root - Starting pyEFIS
+2026-12-16T14:12:38+00:00 beelinkpyefis xinit[842384]: WARNING:20261216-14:12:38:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T14:13:08+00:00 beelinkpyefis xinit[842431]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T14:13:08+00:00 beelinkpyefis xinit[842384]: WARNING:20261216-14:13:08:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T15:57:29+00:00 beelinkpyefis xinit[861855]: INFO:20261216-15:57:29:root - Starting pyEFIS
+2026-12-16T15:57:34+00:00 beelinkpyefis xinit[861855]: WARNING:20261216-15:57:34:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T15:58:00+00:00 beelinkpyefis xinit[861855]: INFO:20261216-15:58:00:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-16T15:58:05+00:00 beelinkpyefis xinit[861952]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T15:58:05+00:00 beelinkpyefis xinit[861855]: WARNING:20261216-15:58:05:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T15:58:16+00:00 beelinkpyefis xinit[863286]: INFO:20261216-15:58:16:root - Starting pyEFIS
+2026-12-16T15:58:22+00:00 beelinkpyefis xinit[863286]: WARNING:20261216-15:58:22:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T15:58:48+00:00 beelinkpyefis xinit[863286]: INFO:20261216-15:58:48:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.15 s (longest so far)
+2026-12-16T15:58:52+00:00 beelinkpyefis xinit[863485]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T15:58:52+00:00 beelinkpyefis xinit[863286]: WARNING:20261216-15:58:52:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T15:59:38+00:00 beelinkpyefis xinit[864550]: INFO:20261216-15:59:38:root - Starting pyEFIS
+2026-12-16T15:59:44+00:00 beelinkpyefis xinit[864550]: WARNING:20261216-15:59:44:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T16:00:14+00:00 beelinkpyefis xinit[864623]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T16:00:14+00:00 beelinkpyefis xinit[864550]: WARNING:20261216-16:00:14:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T16:03:06+00:00 beelinkpyefis xinit[867029]: INFO:20261216-16:03:06:root - Starting pyEFIS
+2026-12-16T16:03:12+00:00 beelinkpyefis xinit[867029]: WARNING:20261216-16:03:12:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T16:03:36+00:00 beelinkpyefis xinit[867029]: INFO:20261216-16:03:36:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-16T16:03:42+00:00 beelinkpyefis xinit[867077]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T16:03:42+00:00 beelinkpyefis xinit[867029]: WARNING:20261216-16:03:42:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T16:03:57+00:00 beelinkpyefis xinit[870573]: INFO:20261216-16:03:57:root - Starting pyEFIS
+2026-12-16T16:04:03+00:00 beelinkpyefis xinit[870573]: WARNING:20261216-16:04:03:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T16:04:28+00:00 beelinkpyefis xinit[870573]: INFO:20261216-16:04:28:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-16T16:04:33+00:00 beelinkpyefis xinit[870614]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T16:04:33+00:00 beelinkpyefis xinit[870573]: WARNING:20261216-16:04:33:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T20:17:45+00:00 beelinkpyefis xinit[899633]: INFO:20261216-20:17:45:root - Starting pyEFIS
+2026-12-16T20:17:50+00:00 beelinkpyefis xinit[899633]: WARNING:20261216-20:17:50:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-16T20:18:16+00:00 beelinkpyefis xinit[899633]: INFO:20261216-20:18:16:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.22 s (longest so far)
+2026-12-16T20:18:21+00:00 beelinkpyefis xinit[899685]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T20:18:21+00:00 beelinkpyefis xinit[899633]: WARNING:20261216-20:18:21:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T00:17:39+00:00 beelinkpyefis xinit[925546]: INFO:20261217-00:17:39:root - Starting pyEFIS
+2026-12-17T00:17:44+00:00 beelinkpyefis xinit[925546]: WARNING:20261217-00:17:44:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T00:18:10+00:00 beelinkpyefis xinit[925546]: INFO:20261217-00:18:10:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.33 s (longest so far)
+2026-12-17T00:18:14+00:00 beelinkpyefis xinit[925595]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T00:18:14+00:00 beelinkpyefis xinit[925546]: WARNING:20261217-00:18:14:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T01:20:24+00:00 beelinkpyefis xinit[932421]: INFO:20261217-01:20:24:root - Starting pyEFIS
+2026-12-17T01:20:27+00:00 beelinkpyefis xinit[932421]: WARNING:20261217-01:20:27:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T01:20:58+00:00 beelinkpyefis xinit[932467]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T01:20:58+00:00 beelinkpyefis xinit[932421]: WARNING:20261217-01:20:58:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T01:40:04+00:00 beelinkpyefis xinit[935168]: INFO:20261217-01:40:04:root - Starting pyEFIS
+2026-12-17T01:40:07+00:00 beelinkpyefis xinit[935168]: WARNING:20261217-01:40:07:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T01:40:08+00:00 beelinkpyefis xinit[935168]: INFO:20261217-01:40:08:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.67 s (longest so far)
+2026-12-17T01:40:38+00:00 beelinkpyefis xinit[935168]: WARNING:20261217-01:40:38:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T01:40:38+00:00 beelinkpyefis xinit[935218]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T05:01:09+00:00 beelinkpyefis xinit[935168]: INFO:20261217-05:01:09:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.79 s (longest so far)
+2026-12-17T06:09:19+00:00 beelinkpyefis xinit[935168]: INFO:20261217-06:09:19:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.83 s (longest so far)
+2026-12-17T06:32:01+00:00 beelinkpyefis xinit[935168]: INFO:20261217-06:32:01:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.85 s (longest so far)
+2026-12-17T12:17:47+00:00 beelinkpyefis xinit[1012066]: INFO:20261217-12:17:47:root - Starting pyEFIS
+2026-12-17T12:17:52+00:00 beelinkpyefis xinit[1012066]: WARNING:20261217-12:17:52:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T12:18:18+00:00 beelinkpyefis xinit[1012066]: INFO:20261217-12:18:18:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.05 s (longest so far)
+2026-12-17T12:18:22+00:00 beelinkpyefis xinit[1012118]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T12:18:22+00:00 beelinkpyefis xinit[1012066]: WARNING:20261217-12:18:22:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T14:25:25+00:00 beelinkpyefis xinit[1024718]: INFO:20261217-14:25:25:root - Starting pyEFIS
+2026-12-17T14:25:30+00:00 beelinkpyefis xinit[1024718]: WARNING:20261217-14:25:30:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T14:26:01+00:00 beelinkpyefis xinit[1024766]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T14:26:01+00:00 beelinkpyefis xinit[1024718]: WARNING:20261217-14:26:01:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T14:39:29+00:00 beelinkpyefis xinit[1024718]: INFO:20261217-14:39:29:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.20 s (longest so far)
+2026-12-17T16:17:51+00:00 beelinkpyefis xinit[1046963]: INFO:20261217-16:17:51:root - Starting pyEFIS
+2026-12-17T16:17:54+00:00 beelinkpyefis xinit[1046963]: WARNING:20261217-16:17:54:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T16:18:20+00:00 beelinkpyefis xinit[1046963]: INFO:20261217-16:18:20:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.29 s (longest so far)
+2026-12-17T16:18:25+00:00 beelinkpyefis xinit[1047137]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T16:18:25+00:00 beelinkpyefis xinit[1046963]: WARNING:20261217-16:18:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T20:17:47+00:00 beelinkpyefis xinit[1075256]: INFO:20261217-20:17:47:root - Starting pyEFIS
+2026-12-17T20:17:52+00:00 beelinkpyefis xinit[1075256]: WARNING:20261217-20:17:52:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T20:18:17+00:00 beelinkpyefis xinit[1075256]: INFO:20261217-20:18:17:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.08 s (longest so far)
+2026-12-17T20:18:23+00:00 beelinkpyefis xinit[1075314]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T20:18:23+00:00 beelinkpyefis xinit[1075256]: WARNING:20261217-20:18:23:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T21:49:09+00:00 beelinkpyefis xinit[1091178]: INFO:20261217-21:49:09:root - Starting pyEFIS
+2026-12-17T21:49:15+00:00 beelinkpyefis xinit[1091178]: WARNING:20261217-21:49:15:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T21:49:40+00:00 beelinkpyefis xinit[1091178]: INFO:20261217-21:49:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-17T21:49:45+00:00 beelinkpyefis xinit[1091281]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T21:49:45+00:00 beelinkpyefis xinit[1091178]: WARNING:20261217-21:49:45:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T21:49:53+00:00 beelinkpyefis xinit[1092417]: INFO:20261217-21:49:53:root - Starting pyEFIS
+2026-12-17T21:49:59+00:00 beelinkpyefis xinit[1092417]: WARNING:20261217-21:49:59:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T21:50:23+00:00 beelinkpyefis xinit[1092417]: INFO:20261217-21:50:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.18 s (longest so far)
+2026-12-17T21:50:29+00:00 beelinkpyefis xinit[1092566]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T21:50:29+00:00 beelinkpyefis xinit[1092417]: WARNING:20261217-21:50:29:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T21:51:37+00:00 beelinkpyefis xinit[1094174]: INFO:20261217-21:51:37:root - Starting pyEFIS
+2026-12-17T21:51:43+00:00 beelinkpyefis xinit[1094174]: WARNING:20261217-21:51:43:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T21:52:08+00:00 beelinkpyefis xinit[1094174]: INFO:20261217-21:52:08:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.08 s (longest so far)
+2026-12-17T21:52:13+00:00 beelinkpyefis xinit[1094280]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T21:52:13+00:00 beelinkpyefis xinit[1094174]: WARNING:20261217-21:52:13:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T21:52:21+00:00 beelinkpyefis xinit[1095331]: INFO:20261217-21:52:21:root - Starting pyEFIS
+2026-12-17T21:52:26+00:00 beelinkpyefis xinit[1095331]: WARNING:20261217-21:52:26:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T21:52:51+00:00 beelinkpyefis xinit[1095331]: INFO:20261217-21:52:51:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.24 s (longest so far)
+2026-12-17T21:52:57+00:00 beelinkpyefis xinit[1095372]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T21:52:57+00:00 beelinkpyefis xinit[1095331]: WARNING:20261217-21:52:57:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T21:54:34+00:00 beelinkpyefis xinit[1097435]: INFO:20261217-21:54:34:root - Starting pyEFIS
+2026-12-17T21:54:39+00:00 beelinkpyefis xinit[1097435]: WARNING:20261217-21:54:39:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-17T21:55:04+00:00 beelinkpyefis xinit[1097435]: INFO:20261217-21:55:04:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-17T21:55:10+00:00 beelinkpyefis xinit[1097483]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T21:55:10+00:00 beelinkpyefis xinit[1097435]: WARNING:20261217-21:55:10:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T00:17:42+00:00 beelinkpyefis xinit[1117208]: INFO:20261218-00:17:42:root - Starting pyEFIS
+2026-12-18T00:17:47+00:00 beelinkpyefis xinit[1117208]: WARNING:20261218-00:17:47:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T00:18:12+00:00 beelinkpyefis xinit[1117208]: INFO:20261218-00:18:12:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.15 s (longest so far)
+2026-12-18T00:18:17+00:00 beelinkpyefis xinit[1117260]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T00:18:17+00:00 beelinkpyefis xinit[1117208]: WARNING:20261218-00:18:17:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T02:34:01+00:00 beelinkpyefis xinit[1134637]: INFO:20261218-02:34:01:root - Starting pyEFIS
+2026-12-18T02:34:07+00:00 beelinkpyefis xinit[1134637]: WARNING:20261218-02:34:07:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T02:34:31+00:00 beelinkpyefis xinit[1134637]: INFO:20261218-02:34:31:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-18T02:34:37+00:00 beelinkpyefis xinit[1134685]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T02:34:37+00:00 beelinkpyefis xinit[1134637]: WARNING:20261218-02:34:37:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T05:01:51+00:00 beelinkpyefis xinit[1154578]: INFO:20261218-05:01:51:root - Starting pyEFIS
+2026-12-18T05:01:54+00:00 beelinkpyefis xinit[1154578]: WARNING:20261218-05:01:54:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T05:01:55+00:00 beelinkpyefis xinit[1154578]: INFO:20261218-05:01:55:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.77 s (longest so far)
+2026-12-18T05:02:25+00:00 beelinkpyefis xinit[1154628]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T05:02:25+00:00 beelinkpyefis xinit[1154578]: WARNING:20261218-05:02:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T05:08:33+00:00 beelinkpyefis xinit[1154578]: INFO:20261218-05:08:33:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.81 s (longest so far)
+2026-12-18T05:08:37+00:00 beelinkpyefis xinit[1158465]: INFO:20261218-05:08:37:root - Starting pyEFIS
+2026-12-18T05:08:40+00:00 beelinkpyefis xinit[1158465]: WARNING:20261218-05:08:40:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T05:09:05+00:00 beelinkpyefis xinit[1158465]: INFO:20261218-05:09:05:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.46 s (longest so far)
+2026-12-18T05:09:10+00:00 beelinkpyefis xinit[1158514]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T05:09:10+00:00 beelinkpyefis xinit[1158465]: WARNING:20261218-05:09:10:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T05:09:20+00:00 beelinkpyefis xinit[1158768]: INFO:20261218-05:09:20:root - Starting pyEFIS
+2026-12-18T05:09:23+00:00 beelinkpyefis xinit[1158768]: WARNING:20261218-05:09:23:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T05:09:24+00:00 beelinkpyefis xinit[1158768]: INFO:20261218-05:09:24:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.54 s (longest so far)
+2026-12-18T05:09:54+00:00 beelinkpyefis xinit[1158810]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T05:09:54+00:00 beelinkpyefis xinit[1158768]: WARNING:20261218-05:09:54:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T05:22:08+00:00 beelinkpyefis xinit[1160684]: INFO:20261218-05:22:08:root - Starting pyEFIS
+2026-12-18T05:22:14+00:00 beelinkpyefis xinit[1160684]: WARNING:20261218-05:22:14:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T05:22:40+00:00 beelinkpyefis xinit[1160684]: INFO:20261218-05:22:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.03 s (longest so far)
+2026-12-18T05:22:44+00:00 beelinkpyefis xinit[1160746]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T05:22:44+00:00 beelinkpyefis xinit[1160684]: WARNING:20261218-05:22:44:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T06:32:29+00:00 beelinkpyefis xinit[1170699]: INFO:20261218-06:32:29:root - Starting pyEFIS
+2026-12-18T06:32:35+00:00 beelinkpyefis xinit[1170699]: WARNING:20261218-06:32:35:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T06:33:00+00:00 beelinkpyefis xinit[1170699]: INFO:20261218-06:33:00:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.22 s (longest so far)
+2026-12-18T06:33:05+00:00 beelinkpyefis xinit[1170699]: WARNING:20261218-06:33:05:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T06:33:05+00:00 beelinkpyefis xinit[1170750]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T10:27:25+00:00 beelinkpyefis xinit[1196737]: INFO:20261218-10:27:25:root - Starting pyEFIS
+2026-12-18T10:27:30+00:00 beelinkpyefis xinit[1196737]: WARNING:20261218-10:27:30:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T10:27:56+00:00 beelinkpyefis xinit[1196737]: INFO:20261218-10:27:56:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-18T10:28:00+00:00 beelinkpyefis xinit[1196784]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T10:28:00+00:00 beelinkpyefis xinit[1196737]: WARNING:20261218-10:28:00:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T10:43:55+00:00 beelinkpyefis xinit[1202628]: INFO:20261218-10:43:55:root - Starting pyEFIS
+2026-12-18T10:44:01+00:00 beelinkpyefis xinit[1202628]: WARNING:20261218-10:44:01:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T10:44:26+00:00 beelinkpyefis xinit[1202628]: INFO:20261218-10:44:26:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.22 s (longest so far)
+2026-12-18T10:44:31+00:00 beelinkpyefis xinit[1202675]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T10:44:31+00:00 beelinkpyefis xinit[1202628]: WARNING:20261218-10:44:31:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T12:17:50+00:00 beelinkpyefis xinit[1214320]: INFO:20261218-12:17:50:root - Starting pyEFIS
+2026-12-18T12:17:55+00:00 beelinkpyefis xinit[1214320]: WARNING:20261218-12:17:55:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T12:18:20+00:00 beelinkpyefis xinit[1214320]: INFO:20261218-12:18:20:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.07 s (longest so far)
+2026-12-18T12:18:26+00:00 beelinkpyefis xinit[1214367]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T12:18:26+00:00 beelinkpyefis xinit[1214320]: WARNING:20261218-12:18:26:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T15:24:33+00:00 beelinkpyefis xinit[1214320]: INFO:20261218-15:24:33:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.31 s (longest so far)
+2026-12-18T16:01:42+00:00 beelinkpyefis xinit[1237617]: INFO:20261218-16:01:42:root - Starting pyEFIS
+2026-12-18T16:01:48+00:00 beelinkpyefis xinit[1237617]: WARNING:20261218-16:01:48:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T16:02:01+00:00 beelinkpyefis xinit[1237617]: INFO:20261218-16:02:01:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-18T16:02:18+00:00 beelinkpyefis xinit[1237664]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T16:02:18+00:00 beelinkpyefis xinit[1237617]: WARNING:20261218-16:02:18:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T16:04:47+00:00 beelinkpyefis xinit[1240422]: INFO:20261218-16:04:47:root - Starting pyEFIS
+2026-12-18T16:04:53+00:00 beelinkpyefis xinit[1240422]: WARNING:20261218-16:04:53:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T16:05:06+00:00 beelinkpyefis xinit[1240422]: INFO:20261218-16:05:06:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-18T16:05:23+00:00 beelinkpyefis xinit[1240469]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T16:05:23+00:00 beelinkpyefis xinit[1240422]: WARNING:20261218-16:05:23:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T16:08:51+00:00 beelinkpyefis xinit[1241556]: INFO:20261218-16:08:51:root - Starting pyEFIS
+2026-12-18T16:08:56+00:00 beelinkpyefis xinit[1241556]: WARNING:20261218-16:08:56:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T16:09:14+00:00 beelinkpyefis xinit[1241556]: INFO:20261218-16:09:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-18T16:09:27+00:00 beelinkpyefis xinit[1241603]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T16:09:27+00:00 beelinkpyefis xinit[1241556]: WARNING:20261218-16:09:27:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T16:18:32+00:00 beelinkpyefis xinit[1245235]: INFO:20261218-16:18:32:root - Starting pyEFIS
+2026-12-18T16:18:38+00:00 beelinkpyefis xinit[1245235]: WARNING:20261218-16:18:38:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T16:19:02+00:00 beelinkpyefis xinit[1245235]: INFO:20261218-16:19:02:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.02 s (longest so far)
+2026-12-18T16:19:08+00:00 beelinkpyefis xinit[1245283]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T16:19:08+00:00 beelinkpyefis xinit[1245235]: WARNING:20261218-16:19:08:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T20:17:57+00:00 beelinkpyefis xinit[1268359]: INFO:20261218-20:17:57:root - Starting pyEFIS
+2026-12-18T20:18:02+00:00 beelinkpyefis xinit[1268359]: WARNING:20261218-20:18:02:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T20:18:27+00:00 beelinkpyefis xinit[1268359]: INFO:20261218-20:18:27:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-18T20:18:33+00:00 beelinkpyefis xinit[1268406]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T20:18:33+00:00 beelinkpyefis xinit[1268359]: WARNING:20261218-20:18:33:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T23:12:08+00:00 beelinkpyefis xinit[1285482]: INFO:20261218-23:12:08:root - Starting pyEFIS
+2026-12-18T23:12:13+00:00 beelinkpyefis xinit[1285482]: WARNING:20261218-23:12:13:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-18T23:12:38+00:00 beelinkpyefis xinit[1285482]: INFO:20261218-23:12:38:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.06 s (longest so far)
+2026-12-18T23:12:44+00:00 beelinkpyefis xinit[1285529]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T23:12:44+00:00 beelinkpyefis xinit[1285482]: WARNING:20261218-23:12:44:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T00:17:48+00:00 beelinkpyefis xinit[1297920]: INFO:20261219-00:17:48:root - Starting pyEFIS
+2026-12-19T00:17:54+00:00 beelinkpyefis xinit[1297920]: WARNING:20261219-00:17:54:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T00:18:19+00:00 beelinkpyefis xinit[1297920]: INFO:20261219-00:18:19:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.25 s (longest so far)
+2026-12-19T00:18:24+00:00 beelinkpyefis xinit[1297967]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T00:18:24+00:00 beelinkpyefis xinit[1297920]: WARNING:20261219-00:18:24:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T12:17:57+00:00 beelinkpyefis xinit[1370812]: INFO:20261219-12:17:57:root - Starting pyEFIS
+2026-12-19T12:18:02+00:00 beelinkpyefis xinit[1370812]: WARNING:20261219-12:18:02:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T12:18:27+00:00 beelinkpyefis xinit[1370812]: INFO:20261219-12:18:27:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.16 s (longest so far)
+2026-12-19T12:18:33+00:00 beelinkpyefis xinit[1370860]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T12:18:33+00:00 beelinkpyefis xinit[1370812]: WARNING:20261219-12:18:33:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T15:49:03+00:00 beelinkpyefis xinit[1389528]: INFO:20261219-15:49:03:root - Starting pyEFIS
+2026-12-19T15:49:08+00:00 beelinkpyefis xinit[1389528]: WARNING:20261219-15:49:08:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T15:49:33+00:00 beelinkpyefis xinit[1389528]: INFO:20261219-15:49:33:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.05 s (longest so far)
+2026-12-19T15:49:38+00:00 beelinkpyefis xinit[1389575]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T15:49:38+00:00 beelinkpyefis xinit[1389528]: WARNING:20261219-15:49:38:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T15:49:52+00:00 beelinkpyefis xinit[1390763]: INFO:20261219-15:49:52:root - Starting pyEFIS
+2026-12-19T15:49:57+00:00 beelinkpyefis xinit[1390763]: WARNING:20261219-15:49:57:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T15:50:23+00:00 beelinkpyefis xinit[1390763]: INFO:20261219-15:50:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.08 s (longest so far)
+2026-12-19T15:50:27+00:00 beelinkpyefis xinit[1390803]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T15:50:27+00:00 beelinkpyefis xinit[1390763]: WARNING:20261219-15:50:27:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T15:51:49+00:00 beelinkpyefis xinit[1391629]: INFO:20261219-15:51:49:root - Starting pyEFIS
+2026-12-19T15:51:54+00:00 beelinkpyefis xinit[1391629]: WARNING:20261219-15:51:54:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T15:52:25+00:00 beelinkpyefis xinit[1391680]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T15:52:25+00:00 beelinkpyefis xinit[1391629]: WARNING:20261219-15:52:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T15:52:41+00:00 beelinkpyefis xinit[1391830]: INFO:20261219-15:52:41:root - Starting pyEFIS
+2026-12-19T15:52:47+00:00 beelinkpyefis xinit[1391830]: WARNING:20261219-15:52:47:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T15:53:17+00:00 beelinkpyefis xinit[1391870]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T15:53:17+00:00 beelinkpyefis xinit[1391830]: WARNING:20261219-15:53:17:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T15:53:22+00:00 beelinkpyefis xinit[1392910]: INFO:20261219-15:53:22:root - Starting pyEFIS
+2026-12-19T15:53:27+00:00 beelinkpyefis xinit[1392910]: WARNING:20261219-15:53:27:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T15:53:52+00:00 beelinkpyefis xinit[1392910]: INFO:20261219-15:53:52:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-19T15:53:58+00:00 beelinkpyefis xinit[1392950]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T15:53:58+00:00 beelinkpyefis xinit[1392910]: WARNING:20261219-15:53:58:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T15:54:12+00:00 beelinkpyefis xinit[1394112]: INFO:20261219-15:54:12:root - Starting pyEFIS
+2026-12-19T15:54:17+00:00 beelinkpyefis xinit[1394112]: WARNING:20261219-15:54:17:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T15:54:42+00:00 beelinkpyefis xinit[1394112]: INFO:20261219-15:54:42:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-19T15:54:48+00:00 beelinkpyefis xinit[1394159]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T15:54:48+00:00 beelinkpyefis xinit[1394112]: WARNING:20261219-15:54:48:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T16:28:53+00:00 beelinkpyefis xinit[1403270]: INFO:20261219-16:28:53:root - Starting pyEFIS
+2026-12-19T16:28:59+00:00 beelinkpyefis xinit[1403270]: WARNING:20261219-16:28:59:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T16:29:24+00:00 beelinkpyefis xinit[1403270]: INFO:20261219-16:29:24:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.18 s (longest so far)
+2026-12-19T16:29:29+00:00 beelinkpyefis xinit[1403321]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T16:29:29+00:00 beelinkpyefis xinit[1403270]: WARNING:20261219-16:29:29:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T16:29:41+00:00 beelinkpyefis xinit[1403634]: INFO:20261219-16:29:41:root - Starting pyEFIS
+2026-12-19T16:29:46+00:00 beelinkpyefis xinit[1403634]: WARNING:20261219-16:29:46:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T16:30:16+00:00 beelinkpyefis xinit[1403674]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T16:30:16+00:00 beelinkpyefis xinit[1403634]: WARNING:20261219-16:30:16:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T16:31:17+00:00 beelinkpyefis xinit[1405425]: INFO:20261219-16:31:17:root - Starting pyEFIS
+2026-12-19T16:31:23+00:00 beelinkpyefis xinit[1405425]: WARNING:20261219-16:31:23:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T16:31:49+00:00 beelinkpyefis xinit[1405425]: INFO:20261219-16:31:49:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.03 s (longest so far)
+2026-12-19T16:31:53+00:00 beelinkpyefis xinit[1405532]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T16:31:53+00:00 beelinkpyefis xinit[1405425]: WARNING:20261219-16:31:53:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T20:18:04+00:00 beelinkpyefis xinit[1431396]: INFO:20261219-20:18:04:root - Starting pyEFIS
+2026-12-19T20:18:09+00:00 beelinkpyefis xinit[1431396]: WARNING:20261219-20:18:09:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-19T20:18:35+00:00 beelinkpyefis xinit[1431396]: INFO:20261219-20:18:35:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.03 s (longest so far)
+2026-12-19T20:18:39+00:00 beelinkpyefis xinit[1431443]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T20:18:39+00:00 beelinkpyefis xinit[1431396]: WARNING:20261219-20:18:39:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T00:18:03+00:00 beelinkpyefis xinit[1454818]: INFO:20261220-00:18:03:root - Starting pyEFIS
+2026-12-20T00:18:08+00:00 beelinkpyefis xinit[1454818]: WARNING:20261220-00:18:08:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T00:18:34+00:00 beelinkpyefis xinit[1454818]: INFO:20261220-00:18:34:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.24 s (longest so far)
+2026-12-20T00:18:38+00:00 beelinkpyefis xinit[1454865]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T00:18:38+00:00 beelinkpyefis xinit[1454818]: WARNING:20261220-00:18:38:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T01:05:21+00:00 beelinkpyefis xinit[1461146]: INFO:20261220-01:05:21:root - Starting pyEFIS
+2026-12-20T01:05:26+00:00 beelinkpyefis xinit[1461146]: WARNING:20261220-01:05:26:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T01:05:52+00:00 beelinkpyefis xinit[1461146]: INFO:20261220-01:05:52:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.11 s (longest so far)
+2026-12-20T01:05:57+00:00 beelinkpyefis xinit[1461203]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T01:05:57+00:00 beelinkpyefis xinit[1461146]: WARNING:20261220-01:05:57:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T01:07:06+00:00 beelinkpyefis xinit[1463982]: INFO:20261220-01:07:06:root - Starting pyEFIS
+2026-12-20T01:07:11+00:00 beelinkpyefis xinit[1463982]: WARNING:20261220-01:07:11:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T01:07:42+00:00 beelinkpyefis xinit[1464022]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T01:07:42+00:00 beelinkpyefis xinit[1463982]: WARNING:20261220-01:07:42:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T01:10:37+00:00 beelinkpyefis xinit[1463982]: INFO:20261220-01:10:37:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.60 s (longest so far)
+2026-12-20T01:16:08+00:00 beelinkpyefis xinit[1467742]: INFO:20261220-01:16:08:root - Starting pyEFIS
+2026-12-20T01:16:13+00:00 beelinkpyefis xinit[1467742]: WARNING:20261220-01:16:13:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T01:16:38+00:00 beelinkpyefis xinit[1467742]: INFO:20261220-01:16:38:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-20T01:16:44+00:00 beelinkpyefis xinit[1467789]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T01:16:44+00:00 beelinkpyefis xinit[1467742]: WARNING:20261220-01:16:44:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T01:16:53+00:00 beelinkpyefis xinit[1468057]: INFO:20261220-01:16:53:root - Starting pyEFIS
+2026-12-20T01:16:55+00:00 beelinkpyefis xinit[1468057]: WARNING:20261220-01:16:55:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T01:17:26+00:00 beelinkpyefis xinit[1468099]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T01:17:26+00:00 beelinkpyefis xinit[1468057]: WARNING:20261220-01:17:26:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T01:32:14+00:00 beelinkpyefis xinit[1468057]: INFO:20261220-01:32:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.50 s (longest so far)
+2026-12-20T01:32:20+00:00 beelinkpyefis xinit[1470041]: INFO:20261220-01:32:20:root - Starting pyEFIS
+2026-12-20T01:32:26+00:00 beelinkpyefis xinit[1470041]: WARNING:20261220-01:32:26:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T01:32:51+00:00 beelinkpyefis xinit[1470041]: INFO:20261220-01:32:51:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.08 s (longest so far)
+2026-12-20T01:32:56+00:00 beelinkpyefis xinit[1470092]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T01:32:56+00:00 beelinkpyefis xinit[1470041]: WARNING:20261220-01:32:56:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T01:51:57+00:00 beelinkpyefis xinit[1472939]: INFO:20261220-01:51:57:root - Starting pyEFIS
+2026-12-20T01:52:03+00:00 beelinkpyefis xinit[1472939]: WARNING:20261220-01:52:03:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T01:52:28+00:00 beelinkpyefis xinit[1472939]: INFO:20261220-01:52:28:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.08 s (longest so far)
+2026-12-20T01:52:33+00:00 beelinkpyefis xinit[1472986]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T01:52:33+00:00 beelinkpyefis xinit[1472939]: WARNING:20261220-01:52:33:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T01:52:45+00:00 beelinkpyefis xinit[1473249]: INFO:20261220-01:52:45:root - Starting pyEFIS
+2026-12-20T01:52:47+00:00 beelinkpyefis xinit[1473249]: WARNING:20261220-01:52:47:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T01:53:17+00:00 beelinkpyefis xinit[1473291]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T01:53:17+00:00 beelinkpyefis xinit[1473249]: WARNING:20261220-01:53:17:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T02:08:11+00:00 beelinkpyefis xinit[1477468]: INFO:20261220-02:08:11:root - Starting pyEFIS
+2026-12-20T02:08:17+00:00 beelinkpyefis xinit[1477468]: WARNING:20261220-02:08:17:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T02:08:42+00:00 beelinkpyefis xinit[1477468]: INFO:20261220-02:08:42:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.17 s (longest so far)
+2026-12-20T02:08:47+00:00 beelinkpyefis xinit[1477515]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T02:08:47+00:00 beelinkpyefis xinit[1477468]: WARNING:20261220-02:08:47:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T04:17:54+00:00 beelinkpyefis xinit[1492035]: INFO:20261220-04:17:54:root - Starting pyEFIS
+2026-12-20T04:18:00+00:00 beelinkpyefis xinit[1492035]: WARNING:20261220-04:18:00:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T04:18:24+00:00 beelinkpyefis xinit[1492035]: INFO:20261220-04:18:24:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.05 s (longest so far)
+2026-12-20T04:18:30+00:00 beelinkpyefis xinit[1492082]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T04:18:30+00:00 beelinkpyefis xinit[1492035]: WARNING:20261220-04:18:30:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T12:18:01+00:00 beelinkpyefis xinit[1546293]: INFO:20261220-12:18:01:root - Starting pyEFIS
+2026-12-20T12:18:06+00:00 beelinkpyefis xinit[1546293]: WARNING:20261220-12:18:06:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T12:18:32+00:00 beelinkpyefis xinit[1546293]: INFO:20261220-12:18:32:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.14 s (longest so far)
+2026-12-20T12:18:36+00:00 beelinkpyefis xinit[1546340]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T12:18:36+00:00 beelinkpyefis xinit[1546293]: WARNING:20261220-12:18:36:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T16:18:09+00:00 beelinkpyefis xinit[1569349]: INFO:20261220-16:18:09:root - Starting pyEFIS
+2026-12-20T16:18:14+00:00 beelinkpyefis xinit[1569349]: WARNING:20261220-16:18:14:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T16:18:39+00:00 beelinkpyefis xinit[1569349]: INFO:20261220-16:18:39:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.06 s (longest so far)
+2026-12-20T16:18:45+00:00 beelinkpyefis xinit[1569396]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T16:18:45+00:00 beelinkpyefis xinit[1569349]: WARNING:20261220-16:18:45:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T20:18:00+00:00 beelinkpyefis xinit[1592179]: INFO:20261220-20:18:00:root - Starting pyEFIS
+2026-12-20T20:18:06+00:00 beelinkpyefis xinit[1592179]: WARNING:20261220-20:18:06:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-20T20:18:30+00:00 beelinkpyefis xinit[1592179]: INFO:20261220-20:18:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-20T20:18:36+00:00 beelinkpyefis xinit[1592226]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T20:18:36+00:00 beelinkpyefis xinit[1592179]: WARNING:20261220-20:18:36:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-21T00:18:02+00:00 beelinkpyefis xinit[1625071]: INFO:20261221-00:18:02:root - Starting pyEFIS
+2026-12-21T00:18:07+00:00 beelinkpyefis xinit[1625071]: WARNING:20261221-00:18:07:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-21T00:18:32+00:00 beelinkpyefis xinit[1625071]: INFO:20261221-00:18:32:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.03 s (longest so far)
+2026-12-21T00:18:38+00:00 beelinkpyefis xinit[1625122]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-21T00:18:38+00:00 beelinkpyefis xinit[1625071]: WARNING:20261221-00:18:38:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-21T13:38:43+00:00 beelinkpyefis xinit[1703056]: INFO:20261221-13:38:43:root - Starting pyEFIS
+2026-12-21T13:38:48+00:00 beelinkpyefis xinit[1703056]: WARNING:20261221-13:38:48:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-21T13:39:14+00:00 beelinkpyefis xinit[1703056]: INFO:20261221-13:39:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.41 s (longest so far)
+2026-12-21T13:39:18+00:00 beelinkpyefis xinit[1703104]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-21T13:39:18+00:00 beelinkpyefis xinit[1703056]: WARNING:20261221-13:39:18:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-21T13:41:41+00:00 beelinkpyefis xinit[1706044]: INFO:20261221-13:41:41:root - Starting pyEFIS
+2026-12-21T13:41:46+00:00 beelinkpyefis xinit[1706044]: WARNING:20261221-13:41:46:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-21T13:42:17+00:00 beelinkpyefis xinit[1706091]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-21T13:42:17+00:00 beelinkpyefis xinit[1706044]: WARNING:20261221-13:42:17:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-21T16:35:25+00:00 beelinkpyefis xinit[1706044]: INFO:20261221-16:35:25:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.83 s (longest so far)
+2026-12-21T18:22:14+00:00 beelinkpyefis xinit[1746953]: INFO:20261221-18:22:14:root - Starting pyEFIS
+2026-12-21T18:22:20+00:00 beelinkpyefis xinit[1746953]: WARNING:20261221-18:22:20:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-21T18:22:45+00:00 beelinkpyefis xinit[1746953]: INFO:20261221-18:22:45:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.21 s (longest so far)
+2026-12-21T18:22:50+00:00 beelinkpyefis xinit[1747000]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-21T18:22:50+00:00 beelinkpyefis xinit[1746953]: WARNING:20261221-18:22:50:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-22T00:17:37+00:00 beelinkpyefis xinit[1784250]: INFO:20261222-00:17:37:root - Starting pyEFIS
+2026-12-22T00:17:43+00:00 beelinkpyefis xinit[1784250]: WARNING:20261222-00:17:43:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-22T00:18:07+00:00 beelinkpyefis xinit[1784250]: INFO:20261222-00:18:07:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.12 s (longest so far)
+2026-12-22T00:18:13+00:00 beelinkpyefis xinit[1784301]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-22T00:18:13+00:00 beelinkpyefis xinit[1784250]: WARNING:20261222-00:18:13:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-22T03:24:46+00:00 beelinkpyefis xinit[1784250]: INFO:20261222-03:24:46:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.31 s (longest so far)
+2026-12-22T08:17:34+00:00 beelinkpyefis xinit[1856772]: INFO:20261222-08:17:34:root - Starting pyEFIS
+2026-12-22T08:17:39+00:00 beelinkpyefis xinit[1856772]: WARNING:20261222-08:17:39:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-22T08:18:04+00:00 beelinkpyefis xinit[1856772]: INFO:20261222-08:18:04:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.14 s (longest so far)
+2026-12-22T08:18:09+00:00 beelinkpyefis xinit[1856823]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-22T08:18:09+00:00 beelinkpyefis xinit[1856772]: WARNING:20261222-08:18:09:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-22T12:17:42+00:00 beelinkpyefis xinit[1897684]: INFO:20261222-12:17:42:root - Starting pyEFIS
+2026-12-22T12:17:47+00:00 beelinkpyefis xinit[1897684]: WARNING:20261222-12:17:47:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-22T12:18:12+00:00 beelinkpyefis xinit[1897684]: INFO:20261222-12:18:12:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.07 s (longest so far)
+2026-12-22T12:18:17+00:00 beelinkpyefis xinit[1897731]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-22T12:18:17+00:00 beelinkpyefis xinit[1897684]: WARNING:20261222-12:18:17:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-22T20:17:46+00:00 beelinkpyefis xinit[1944278]: INFO:20261222-20:17:46:root - Starting pyEFIS
+2026-12-22T20:17:52+00:00 beelinkpyefis xinit[1944278]: WARNING:20261222-20:17:52:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-22T20:18:17+00:00 beelinkpyefis xinit[1944278]: INFO:20261222-20:18:17:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.13 s (longest so far)
+2026-12-22T20:18:22+00:00 beelinkpyefis xinit[1944329]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-22T20:18:22+00:00 beelinkpyefis xinit[1944278]: WARNING:20261222-20:18:22:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-23T01:22:57+00:00 beelinkpyefis xinit[2002990]: INFO:20261223-01:22:57:root - Starting pyEFIS
+2026-12-23T01:23:00+00:00 beelinkpyefis xinit[2002990]: WARNING:20261223-01:23:00:pyefis.frame_monitor - frame monitor: 1 freeze restart(s) this boot; showing FREEZE MONITOR OFF until armed
+2026-12-23T01:23:01+00:00 beelinkpyefis xinit[2002990]: INFO:20261223-01:23:01:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.59 s (longest so far)
+2026-12-23T01:23:26+00:00 beelinkpyefis xinit[2002990]: INFO:20261223-01:23:26:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.57 s (longest so far)
+2026-12-23T01:23:31+00:00 beelinkpyefis xinit[2003039]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-23T01:23:31+00:00 beelinkpyefis xinit[2002990]: WARNING:20261223-01:23:31:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
