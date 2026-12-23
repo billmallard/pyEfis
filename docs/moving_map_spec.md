@@ -411,7 +411,8 @@ fills from GDL90 (`layers/traffic.py`). The contract is
   above the symbol, `-12` below), `--` when `TFCkALT` is `bad` or `PALT` is
   absent / `old` / `bad` / `fail`. A trend arrow at +-500 fpm; none when
   `TFCkVS` is `bad`.
-- `TFC FAIL` chip, bottom left, when `TFCCOUNT` is `fail` (receiver failed)
+- `TFC FAIL` chip, bottom left (beside the LAYERS key when the map draws
+  one, drawn over every layer), when `TFCCOUNT` is `fail` (receiver failed)
   or `old` (writer stopped) after it has been seen live. Never live since
   pyEfis started = no receiver fitted, no chip (the gateway's default
   database carries the block either way); a receiver that never comes up

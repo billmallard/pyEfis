@@ -72,7 +72,7 @@ traffic, each target is drawn at its position:
 | Open outline | A target with degraded position accuracy (NIC or NACp of 4 or less). |
 | Grey, dashed | A stale target, with no recent report. It goes when fix-gateway drops it, or 12 seconds after its last report at the latest. |
 
-An amber **TFC FAIL** at the bottom left means the traffic source has failed or
+An amber **TFC FAIL** at the bottom left (beside the **LAYERS** key, when the map has one) means the traffic source has failed or
 stopped reporting after it was working, so an empty map does not mean an empty
 sky. An installation that has never had traffic shows nothing.
 

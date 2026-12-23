@@ -41,9 +41,10 @@ outline instead of a filled symbol; stale = grey, dashed.
 The pilot may turn the layer off (MAPCTL3, MAP-DCL-001 as rewritten): it is
 a pilot-toggle layer, bound to ``MAPTRAFFIC`` through ``layer_keys``, and
 still never hidden by declutter. While it is off the map's chip says
-``TFC OFF`` (MAP-DCL-006), and :meth:`TrafficLayer.paint_off` still draws
-every alerted target, flashing, and ``TFC FAIL`` (MAP-DCL-007): turning
-traffic off removes the picture, never an alert.
+``TFC OFF`` (MAP-DCL-006), :meth:`TrafficLayer.paint_off` still draws
+every alerted target, flashing, and :meth:`TrafficLayer.paint_overlay`
+still draws ``TFC FAIL`` (MAP-DCL-007): turning traffic off removes the
+picture, never an alert.
 
 Internet traffic (TFCNET3): with ``TFCSRC`` 2 the chip says ``TFC (NET)``
 and a failed source reads ``NO NET TFC`` in place of ``TFC FAIL``
@@ -157,6 +158,10 @@ class TrafficLayer(MapLayer):
     def source_failed(self):
         return self._block is not None and self._block.source_failed()
 
+    def _layer_key_rect(self):
+        fn = getattr(self._owner, "layer_key_rect", None)
+        return fn() if callable(fn) else None
+
     def source_label(self):
         """"TFC (NET)" while internet traffic is on the bus (TFCNET3), for
         the map's status chip; None for a receiver or no block."""
@@ -170,8 +175,9 @@ class TrafficLayer(MapLayer):
 
     def paint_off(self, p, x):
         """The layer is off (the pilot's TRAFFIC toggle): draw only the
-        alerted targets, as they would draw with it on, and ``TFC FAIL``,
-        since a failed source can raise no alert (MAP-DCL-007)."""
+        alerted targets, as they would draw with it on. ``TFC FAIL`` is
+        :meth:`paint_overlay`'s, drawn on or off, since a failed source can
+        raise no alert (MAP-DCL-007)."""
         self._timed_paint(p, x, alerts_only=True)
 
     def _timed_paint(self, p, x, alerts_only):
@@ -206,8 +212,19 @@ class TrafficLayer(MapLayer):
                 continue
             self._paint_target(p, c, t, s, true_track(t, magvar), rot_deg,
                                relative_alt_ft(t, palt))
-        if self.source_failed():
-            self._paint_fail(p, x, f)
+
+    def paint_overlay(self, p, x, targets):
+        """``TFC FAIL`` / ``NO NET TFC``, over every layer on every frame,
+        with traffic on or off (MAP-DCL-007). Drawn in the layer image it
+        sat under the LAYERS key, which shares its corner (TFCNET3 bench)."""
+        if self._block is None or not self.source_failed():
+            return
+        f = QFont(x.font_family)
+        f.setPixelSize(max(9, int(x.w * 0.026)))
+        f.setBold(True)
+        p.save()
+        self._paint_fail(p, x, f)
+        p.restore()
 
     def _paint_target(self, p, c, t, s, trk, rot_deg, rel_ft):
         if t.stale:
@@ -281,7 +298,8 @@ class TrafficLayer(MapLayer):
         """``TFC FAIL``, bottom left: the traffic source is not delivering,
         so an empty map does not mean an empty sky (GDL90 G§3.1.1 asks the
         display to annunciate receiver status). ``NO NET TFC`` when the
-        source is the internet (TFCNET3)."""
+        source is the internet (TFCNET3). Beside the LAYERS key when the
+        map draws one."""
         p.setFont(font)
         label = self._block.fail_label()
         fm = p.fontMetrics()
@@ -289,6 +307,10 @@ class TrafficLayer(MapLayer):
         bw = fm.horizontalAdvance(label) + 2 * pad
         bh = fm.height() + 2 * pad
         box = QRectF(6.0, x.h - bh - 6.0, bw, bh)
+        key = self._layer_key_rect()
+        if key is not None:
+            # beside the LAYERS key, on its row, never under it
+            box.moveTo(key.right() + 6.0, key.center().y() - bh / 2.0)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(30, 30, 30, 190)))
         p.drawRoundedRect(box, 3.0, 3.0)

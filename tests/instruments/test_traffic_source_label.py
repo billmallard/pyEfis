@@ -15,6 +15,7 @@ test_map_traffic defines and ``TFCSRC`` defined the way fix-gateway's
 from unittest import mock
 
 import pytest
+from PyQt6.QtCore import QRectF
 from PyQt6.QtGui import QColor, QImage, QPainter
 
 from pyefis import weather_client
@@ -23,7 +24,7 @@ from pyefis.instruments.ai import svs_traffic
 from pyefis.instruments.ai.ai_widget import AI
 from tests.instruments.test_map_traffic import (
     OWN_LAT, OWN_LON, _define_block, _layer, _render, _tags, _write)
-from tests.instruments.test_map_traffic_toggle import _map, _traffic
+from tests.instruments.test_map_traffic_toggle import _frame, _map, _traffic
 
 
 def _define_source(fix, value, hi=2):
@@ -277,3 +278,52 @@ def test_renderer_traffic_label_follows_its_reader(fix):
     _define_source(fix, tfc.SOURCE_INTERNET)
     r.traffic = svs_traffic.SVSTraffic(fix.db)
     assert r.traffic_label() == ("TFC (NET)", False)
+
+
+def _diff_box(a, b):
+    """The bounding rect of the pixels that differ between two frames."""
+    xs, ys = [], []
+    for y in range(a.height()):
+        for x in range(a.width()):
+            if a.pixel(x, y) != b.pixel(x, y):
+                xs.append(x)
+                ys.append(y)
+    if not xs:
+        return None
+    return QRectF(min(xs), min(ys), max(xs) - min(xs) + 1,
+                  max(ys) - min(ys) + 1)
+
+
+@pytest.mark.parametrize("traffic_on", [True, False])
+def test_map_failure_box_is_beside_the_layers_key_never_under(
+        fix, qtbot, traffic_on):
+    """Bench finding (AER-8790): drawn in the layer image, the failure box
+    sat under the LAYERS key, which shares its corner, and the pilot saw
+    neither NO NET TFC nor TFC FAIL. It is an overlay now, on the key's
+    row, with traffic on or off (MAP-DCL-007)."""
+    _define_block(fix)
+    _define_source(fix, tfc.SOURCE_INTERNET)
+    m = _map(qtbot, layer_traffic=traffic_on)
+    m._lat, m._lon = OWN_LAT, OWN_LON
+    fix.db.set_value("TFCCOUNT", 1)                 # seen live
+    before = _frame(m)
+    fix.db.get_item("TFCCOUNT").fail = True
+    after = _frame(m)
+    box = _diff_box(before, after)
+    key = m.layer_key_rect()
+    assert box is not None and key is not None
+    assert not box.intersects(key)
+    assert box.left() >= key.right()
+    assert box.top() < key.bottom() and box.bottom() > key.top()
+
+
+def test_map_failure_box_without_a_layers_key_stays_bottom_left(fix, qtbot):
+    _define_block(fix)
+    m = _map(qtbot, layer_panel=False)
+    fix.db.set_value("TFCCOUNT", 1)
+    before = _frame(m)
+    fix.db.get_item("TFCCOUNT").fail = True
+    box = _diff_box(before, _frame(m))
+    assert m.layer_key_rect() is None
+    assert box is not None
+    assert box.left() < 12 and box.bottom() > m.height() - 12
