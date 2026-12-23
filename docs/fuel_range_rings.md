@@ -530,7 +530,29 @@ it by `tools/render_fuelring_frames.py` from the formulas in sections 1 and 5.
 is Bill's, and building the layer is out of scope. Commands to regenerate are in
 `docs/images/fuelring1/README.md`.
 
-(Frames are added before the PR leaves draft: see the PR.)
+**Frame 1, climb.** One minute after takeoff, 40 gal aboard, 20 kt headwind.
+Left, today's projection from this instant's flow and groundspeed: a 126 nm
+total ring and 2.8 gal over KBFL. Right, the proposal: the planned cruise
+numbers, tagged `PLAN`, and rings shifted downwind.
+
+![Frame 1: climb, today against proposed](images/fuelring1/fuelring_climb.png)
+
+**Frame 2, wind.** Cruise with a 20 kt tailwind and 1.75 h to reserve. The
+dashed circle at the present groundspeed reaches 70 nm too far back upwind
+(`2*W*E`); the solid wind-shaped ring is right in every direction.
+
+![Frame 2: present-GS circle against the wind-shaped ring](images/fuelring1/fuelring_wind.png)
+
+**Frame 3, IFR with an alternate.** The reserve ring stays from the airplane.
+Fuel over KBFL and fuel at KSBP via KBFL are figures in the box, and the
+alternate is marked with its figure.
+
+![Frame 3: IFR with an alternate](images/fuelring1/fuelring_alternate.png)
+
+**Frame 4, the box in every state of section 6.** The figures are
+illustrative.
+
+![Frame 4: fuel over destination in each state](images/fuelring1/fuelring_states.png)
 
 ## 10. The build, as rows
 
