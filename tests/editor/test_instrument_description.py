@@ -610,24 +610,28 @@ def test_each_art_case_is_refused_for_its_own_reason(name):
 
 
 # --------------------------------------------------------------------------
-# B5's drawing cost (INS19, docs/instrument_art_spec.md section 7)
+# B5's drawing cost (INS19 and INS20, docs/instrument_art_spec.md section 7)
 # --------------------------------------------------------------------------
 
+_ONCE = "once per cache key (draw and on_fail outside the value-bound run), " \
+    "at most 144"
 _COST_REFUSALS = {
-    "b5_frame_cost": ("draw", "144.3 canvas sides each frame"),
+    "b5_frame_cost": ("draw", f"{idesc.MAX_FRAME_COST + 0.3:g} canvas sides "
+                              f"each frame (from the first value-bound "
+                              f"element to the last), at most "
+                              f"{idesc.MAX_FRAME_COST}"),
+    "b5_static_cost": ("draw", "144.3 canvas sides " + _ONCE),
     "b5_art_cost": ("art", "256.3 canvas sides, at most 256"),
     "b5_cost_wide_curve": ("art", "canvas sides, at most 256"),
     "b5_cost_gradient_circles": ("art", "canvas sides, at most 256"),
-    "b5_cost_wide_polylines": ("draw", "each frame (draw and on_fail), at "
-                                       "most 144"),
-    "b5_cost_curve_in_draw": ("draw", "each frame (draw and on_fail), at "
-                                      "most 144"),
+    "b5_cost_wide_polylines": ("draw", _ONCE),
+    "b5_cost_curve_in_draw": ("draw", _ONCE),
 }
 
 
 @pytest.mark.parametrize("name", sorted(_COST_REFUSALS))
 def test_each_cost_case_is_refused_for_its_own_reason(name):
-    """INSA-B5-002: past either drawing-cost cap, and each INS14 stress file,
+    """INSA-B5-002: past each drawing-cost cap, and each INS14 stress file,
     is refused under B5 for its cost and nothing else."""
     path, words = _COST_REFUSALS[name]
     refusals = idesc.validate_file(CORPUS / "invalid" / f"{name}.yaml",
@@ -656,7 +660,7 @@ def test_each_description_costs_what_the_manifest_says(case):
     if cost is None:
         assert "cost" not in case
         return
-    assert set(case["cost"]) == {"frame", "art"}
+    assert set(case["cost"]) == {"frame", "static", "art"}
     for key, value in cost.items():
         assert case["cost"][key] == pytest.approx(value, rel=0, abs=1e-9), key
 
@@ -673,12 +677,14 @@ def test_the_shared_run_time_bounds_are_the_ones_drawn():
     assert "max(d / width, MIN_DASH)" in paint_src
 
 
-def test_the_cost_file_sits_just_under_both_caps():
+def test_the_cost_file_sits_just_under_the_three_caps():
     doc, _ = idesc.parse(
         (CORPUS / "valid" / "drawing_cost_limits.yaml").read_bytes())
     cost = idesc.drawing_cost(doc)
     assert idesc.MAX_FRAME_COST - 0.35 <= cost["frame"] \
         <= idesc.MAX_FRAME_COST - 0.3
+    assert idesc.MAX_STATIC_COST - 0.35 <= cost["static"] \
+        <= idesc.MAX_STATIC_COST - 0.3
     assert idesc.MAX_ART_COST - 0.35 <= cost["art"] <= idesc.MAX_ART_COST - 0.3
     assert idesc.validate(doc, shipped_types=()) == []
 
@@ -689,8 +695,12 @@ def _draw_cost(lines, scale=None):
     assert not refusals
     if scale:
         doc["scale"].update(scale)
-    return idesc.drawing_cost(doc)["frame"] - idesc.drawing_cost(
-        idesc.parse(MINIMAL)[0])["frame"]
+    return _layers_cost(idesc.drawing_cost(doc)) - _layers_cost(
+        idesc.drawing_cost(idesc.parse(MINIMAL)[0]))
+
+
+def _layers_cost(cost):
+    return cost["frame"] + cost["static"]
 
 
 _ZIGZAG = [[(i % 2) * 100, (i * 7) % 100] for i in range(64)]
@@ -728,6 +738,42 @@ def test_each_dash_is_a_piece_of_the_outline():
     clamped = _draw_cost([arc + ", dash: [0.04, 0.04]}"])
     assert solid < coarse < fine < finest
     assert finest == pytest.approx(clamped)
+
+
+@pytest.mark.parametrize("kinds, run", [
+    (["circle", "pointer", "circle", "readout", "text"], (1, 4)),
+    (["pointer"], (0, 1)),
+    (["ticks", "fill_bar"], (1, 2)),
+    (["circle", "text", "bands"], (3, 3)),
+    ([], (0, 0)),
+])
+def test_the_frame_run_is_first_to_last_value_bound_element(kinds, run):
+    """INS20: only the elements from the first value-bound one to the last
+    are drawn every frame. The rest keep their place in the paint order by
+    being drawn below or above the run, once per cache key; a face with no
+    value-bound element has an empty run at its end."""
+    assert idesc.frame_run(kinds) == run
+
+
+def test_the_frame_cost_counts_the_run_and_the_rest_once_per_key():
+    """The worked oil dial: its pointer, pivot cap and readout are the run;
+    face, bands, ticks, labels, caption and the OFF flag are static. Moving
+    a circle from below the run into it moves its cost between the parts,
+    and the two parts always add up to the whole."""
+    doc, _ = idesc.parse((CORPUS / "valid" / "oil_pressure_dial.yaml")
+                         .read_bytes())
+    cost = idesc.drawing_cost(doc)
+    cap = MINIMAL.split("draw:\n")[0] + "draw:\n"
+    ring = "circle: {cx: 50, cy: 50, r: 40, stroke: ink.primary}"
+    pointer = MINIMAL.split("draw:\n")[1].strip()[2:]
+    below = idesc.drawing_cost(idesc.parse(
+        cap + f"  - {ring}\n  - {pointer}\n  - {pointer}\n")[0])
+    inside = idesc.drawing_cost(idesc.parse(
+        cap + f"  - {pointer}\n  - {ring}\n  - {pointer}\n")[0])
+    assert inside["frame"] - below["frame"] == pytest.approx(
+        below["static"] - inside["static"]) and below["static"] > 0
+    assert inside["static"] == 0
+    assert cost["frame"] < 2 and cost["static"] > 97
 
 
 def test_hidden_elements_still_count():

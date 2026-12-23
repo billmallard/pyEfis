@@ -7,9 +7,9 @@ by hand: a file at every cap (``valid/art_limits.yaml``) and, for each cap, a
 file one past it that is otherwise valid (``invalid/b5_*.yaml``). Each is
 ``valid/minimal.yaml`` with an ``art`` block added.
 
-The drawing-cost limits (INS19) are written here too: a file just under both
-cost caps (``valid/drawing_cost_limits.yaml``), one just past each, and the
-four INS14 stress cases, which every count limit accepts.
+The drawing-cost limits (INS19, INS20) are written here too: a file just
+under the three cost caps (``valid/drawing_cost_limits.yaml``), one just past
+each, and the four INS14 stress cases, which every count limit accepts.
 
     PYTHONPATH=src python tools/described_art_corpus.py --check   # exit 1 on a drift
     PYTHONPATH=src python tools/described_art_corpus.py --write   # regenerate
@@ -168,8 +168,23 @@ def _dump(el):
     return json.dumps(el, separators=(", ", ": "))
 
 
-def _with(body, draw=(), art=(), gradients=None):
+# minimal.yaml's pointer, drawn again to close a value-bound run: what lies
+# between the two is drawn every frame (INS20).
+POINTER = {"pointer": {"pivot": {"x": 50, "y": 50},
+                       "shape": [[-2, 5], [0, -40], [2, 5]],
+                       "fill": "ink.primary"}}
+
+
+def _with(body, draw=(), art=(), gradients=None, run=()):
+    """``body`` with ``draw`` before its pointer (static, below the run),
+    ``run`` after it and closed by a second pointer (drawn every frame), and
+    an ``art`` block."""
     text = body
+    if run:
+        head, sep, tail = text.partition("\ndraw:\n")
+        first, nl, rest = tail.partition("\n")
+        text = head + sep + first + nl + "".join(
+            f"  - {_dump(e)}\n" for e in list(run) + [POINTER]) + rest
     if draw:
         text = text.replace("\ndraw:\n", "\ndraw:\n" + "".join(
             f"  - {_dump(e)}\n" for e in draw), 1)
@@ -188,11 +203,10 @@ def _cost(text):
     return idesc.drawing_cost(doc)
 
 
-def _to_cost(layer, target, unit, ring, make):
-    """``make(elements)`` with as many ``unit`` as stay under ``target``, then
-    a circle outline (``ring`` with its radius set) sized to land within
-    0.01 below it."""
-    key = "frame" if layer == "draw" else "art"
+def _to_cost(key, target, unit, ring, make):
+    """``make(elements)`` with as many ``unit`` as stay under ``target`` in
+    the cost's ``key`` part, then a circle outline (``ring`` with its radius
+    set) sized to land within 0.01 below it."""
     n = 0
     while _cost(make([unit] * (n + 1)))[key] < target - 1:
         n += 1
@@ -208,7 +222,7 @@ def _to_cost(layer, target, unit, ring, make):
             break
     text = make([unit] * n + [{"circle": dict(ring["circle"], r=lo)}])
     got = _cost(text)[key]
-    assert target - 0.05 <= got <= target, (layer, target, got)
+    assert target - 0.05 <= got <= target, (key, target, got)
     return text
 
 
@@ -225,23 +239,39 @@ def build_cost(body, header):
     ring = {"circle": {"cx": 50, "cy": 50, "r": 1, "stroke": "ink.primary",
                        "width": 1}}
     art_ring = {"circle": dict(ring["circle"], stroke="#c0c0c0")}
-    frame_cap, art_cap = idesc.MAX_FRAME_COST, idesc.MAX_ART_COST
+    frame_cap, static_cap, art_cap = (idesc.MAX_FRAME_COST,
+                                      idesc.MAX_STATIC_COST,
+                                      idesc.MAX_ART_COST)
 
-    def both(frame_target, art_target):
-        draw = _to_cost("draw", frame_target, text, ring,
-                        lambda els: _with(body, draw=els))
-        draw_els = idesc.parse(draw.encode())[0]["draw"][:-1]
+    def els(text_, layer):
+        doc = idesc.parse(text_.encode())[0]
+        return doc["draw"] if layer == "draw" else doc["art"]["draw"]
+
+    def all_three(frame_target, static_target, art_target):
+        run = _to_cost("frame", frame_target, text, ring,
+                       lambda e: _with(body, run=e))
+        run_els = els(run, "draw")[1:-1]
+        # With one art text already, so the file is read under the art
+        # size limit while the static part grows.
+        draw = _to_cost("static", static_target, text, ring,
+                        lambda e: _with(body, draw=e, run=run_els,
+                                        art=[art_text]))
+        draw_els = els(draw, "draw")[:-(len(run_els) + 2)]
         return _to_cost("art", art_target, art_text, art_ring,
-                        lambda els: _with(body, draw=draw_els, art=els))
+                        lambda e: _with(body, draw=draw_els, run=run_els,
+                                        art=e))
 
     files["valid/drawing_cost_limits.yaml"] = header([
-        "Just under both drawing-cost limits (docs/instrument_art_spec.md "
-        "section 7):",
-        f"draw costs within 0.05 of {frame_cap} canvas sides a frame, art "
-        f"within 0.05 of {art_cap}.",
+        "Just under the three drawing-cost limits (docs/instrument_art_spec.md "
+        "section 7.1):",
+        f"the value-bound run costs within 0.05 of {frame_cap} canvas sides a "
+        f"frame, the rest of draw within",
+        f"0.05 of {static_cap} once per cache key, art within 0.05 of "
+        f"{art_cap}.",
         "Size-10 text, the costliest shape per unit measured. Written by "
         "tools/described_art_corpus.py.",
-    ]) + both(frame_cap - COST_MARGIN, art_cap - COST_MARGIN)
+    ]) + all_three(frame_cap - COST_MARGIN, static_cap - COST_MARGIN,
+                   art_cap - COST_MARGIN)
 
     def invalid(name, lines, text_):
         files[f"invalid/{name}.yaml"] = header(
@@ -249,15 +279,22 @@ def build_cost(body, header):
                      "tools/described_art_corpus.py."]) + text_
 
     invalid("b5_frame_cost", [
-        f"Refused under B5: draw costs {frame_cap + COST_MARGIN:g} canvas "
-        f"sides a frame, at most {frame_cap}."],
-        _to_cost("draw", frame_cap + COST_MARGIN, text, ring,
-                 lambda els: _with(body, draw=els)))
+        f"Refused under B5: the value-bound run costs "
+        f"{frame_cap + COST_MARGIN:g} canvas sides a frame, at most "
+        f"{frame_cap}."],
+        _to_cost("frame", frame_cap + COST_MARGIN, text, ring,
+                 lambda e: _with(body, run=e)))
+    invalid("b5_static_cost", [
+        f"Refused under B5: draw outside the value-bound run costs "
+        f"{static_cap + COST_MARGIN:g} canvas sides once per cache key, at "
+        f"most {static_cap}."],
+        _to_cost("static", static_cap + COST_MARGIN, text, ring,
+                 lambda e: _with(body, draw=e)))
     invalid("b5_art_cost", [
         f"Refused under B5: art costs {art_cap + COST_MARGIN:g} canvas "
         f"sides, at most {art_cap}."],
         _to_cost("art", art_cap + COST_MARGIN, art_text, art_ring,
-                 lambda els: _with(body, art=els)))
+                 lambda e: _with(body, art=e)))
     # The INS14 stress cases (docs/images/ins14/stress.py), each valid under
     # every count limit and each seconds to draw on the Pi 5.
     stops = [[round(i / 15, 4), "#%02x%02x%02x80" % ((16 * i,) * 3)]
@@ -280,7 +317,7 @@ def build_cost(body, header):
     invalid("b5_cost_wide_polylines", [
         "Refused under B5, version 1 only: 16 polylines of 64 points at "
         "width 100,",
-        "2.5 s a frame at 480 px on the Pi 5 (INS14)."],
+        "2.5 s to draw at 480 px on the Pi 5 (INS14)."],
         _with(body, draw=[polyline] * 16))
     invalid("b5_cost_curve_in_draw", [
         "Refused under B5: one 1024-point curve of width 1 crossing the "

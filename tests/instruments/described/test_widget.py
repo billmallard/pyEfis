@@ -13,6 +13,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
+from pyefis.editor import instrument_description as idesc
 from pyefis.instruments.described import evaluate as ev
 from pyefis.instruments.described import loader, paint
 from pyefis.instruments.described.widget import (
@@ -615,3 +616,202 @@ def test_an_art_evaluation_past_its_bounds_shows_the_placeholder(
         _frame(w)
     assert len(drawn) == 2 and drawn[0][-1] == "B5"
     assert len(calls) == 1 and w.art_renders == 0
+
+
+# --------------------------------------------------------------------------
+# The static cache (INS20, art spec section 8)
+# --------------------------------------------------------------------------
+
+VALID = [c["file"] for c in MANIFEST["descriptions"] if c["expect"] == "valid"]
+
+
+def _corpus_widget(qtbot, name, span=(240, 200)):
+    """A corpus file's widget with every key option on NUMOK, which carries
+    all four limits."""
+    doc, refusals = idesc.parse((CORPUS / name).read_bytes())
+    assert not refusals
+    keys = {o["name"]: "NUMOK" for o in doc.get("options") or []
+            if o["kind"] == "fixkey"}
+    w = DescribedInstrument(None, doc, options=keys)
+    qtbot.addWidget(w)
+    w.resize(*span)
+    return w
+
+
+def _cached_frame(w):
+    img = QImage(w.width(), w.height(), QImage.Format.Format_ARGB32)
+    img.fill(QColor("#000000"))
+    p = QPainter(img)
+    w.paint_frame(p)
+    p.end()
+    return img
+
+
+def _direct_frame(w, dl):
+    """The frame as drawn before INS20: the art from its image (INS14), then
+    every other op of the list straight through."""
+    img = QImage(w.width(), w.height(), QImage.Format.Format_ARGB32)
+    img.fill(QColor("#000000"))
+    p = QPainter(img)
+    art = w._art_image()
+    if art is not None:
+        p.drawImage(0, 0, art)
+    paint.paint_ops(p, dl["ops"][len(w._art.ops):])
+    p.end()
+    return img
+
+
+_QUALITY = (None, "old", "bad", "fail", "annunciate")
+
+
+@pytest.mark.parametrize("name", VALID)
+def test_the_split_list_is_the_whole_list_in_every_quality_state(
+        name, fix, qtbot):
+    """The art, the static parts below and above the value-bound run and the
+    run itself, concatenated, are exactly the list evaluated in one piece:
+    every valid corpus file, every quality state, two values."""
+    w = _corpus_widget(qtbot, name)
+    item = fix.db.get_item("NUMOK")
+    for flag in _QUALITY:
+        if flag:
+            setattr(item, flag, True)
+        for value in (50.91, 97.0):
+            fix.db.set_value("NUMOK", value)
+            whole = ev.evaluate(w.doc, w.options, w.state,
+                                (w.width(), w.height()),
+                                font_family=w.font_family, theme=w.theme)
+            assert w.display_list() == whole, (flag, value)
+        if flag:
+            setattr(item, flag, False)
+
+
+# Compositing an image rounds where translucent paint stacks: a dimmed band
+# (lost), or antialiased glyph edges over a transparent part of the image,
+# round by 1 of 255. Where many identical antialiased shapes stack on the same
+# pixels, drawn straight through each edge pixel is blended once per shape in
+# 8 bits, from the image once, and the difference grows with the stack. Two
+# corpus files stack by construction, at 240 x 200: max_elements 255 circles
+# on one spot (up to 5 of 255 on 8 pixels), and drawing_cost_limits 63 texts
+# on one line (up to 20 of 255 on under 800 pixels, of 48000).
+ROUNDING = 1
+_STACKED = {"valid/max_elements.yaml": (5, 16),
+            "valid/drawing_cost_limits.yaml": (20, 800)}
+
+
+@pytest.mark.parametrize("name", VALID)
+def test_cached_and_uncached_frames_match_in_every_quality_state(
+        name, fix, qtbot):
+    """INSA-PAINT-002: drawing the static parts from their images changes
+    when they are drawn, not what is drawn. Every valid corpus file, in
+    every quality state, matches the frame drawn before INS20 to within
+    the rounding of a composited image: 1 of 255 where translucent paint
+    meets transparency, more only where a file stacks many identical
+    antialiased shapes on the same pixels."""
+    w = _corpus_widget(qtbot, name)
+    item = fix.db.get_item("NUMOK")
+    worst, pixels = {}, {}
+    for flag in _QUALITY:
+        if flag:
+            setattr(item, flag, True)
+        cached = _bytes(_cached_frame(w))
+        direct = _bytes(_direct_frame(w, w.display_list()))
+        worst[flag] = max((abs(a - b) for a, b in zip(cached, direct)),
+                          default=0)
+        pixels[flag] = sum(cached[i:i + 4] != direct[i:i + 4]
+                           for i in range(0, len(cached), 4))
+        if flag:
+            setattr(item, flag, False)
+    most, count = _STACKED.get(name, (ROUNDING, 2000))
+    assert max(worst.values()) <= most and max(pixels.values()) <= count, \
+        (worst, pixels)
+
+
+def test_the_static_images_are_drawn_once_per_key(fix, qtbot):
+    """INSA-PAINT-002: a value change evaluates and paints only the run: the
+    static images are not redrawn, and the frame still follows the value."""
+    w = _corpus_widget(qtbot, "valid/oil_pressure_dial.yaml")
+    first = _cached_frame(w)
+    assert w.static_renders == 1
+    under = w._static.under_image
+    assert under is not None and w._static.over_image is None
+    for value in (12.0, 88.0, 97.5):
+        fix.db.set_value("NUMOK", value)
+        assert _cached_frame(w) != first
+    item = fix.db.get_item("NUMOK")
+    item.bad = True                     # bad colours only the run
+    _cached_frame(w)
+    assert w.static_renders == 1 and w._static.under_image is under
+
+
+def _set_limit(fix):
+    fix.db.get_item("NUMOK").set_aux_value("lowWarn", 30)
+
+
+_REDRAWS = {
+    "span": lambda w, fix: w.resize(260, 200),
+    "option": lambda w, fix: setattr(w, "show_bands", False),
+    "theme": lambda w, fix: setattr(w, "theme", {"ink.primary": "#123456"}),
+    "font_family": lambda w, fix: setattr(w, "font_family",
+                                          "DejaVu Sans Mono"),
+    "description": lambda w, fix: setattr(w, "doc", dict(w.doc)),
+    "fail": lambda w, fix: setattr(fix.db.get_item("NUMOK"), "fail", True),
+    "old": lambda w, fix: setattr(fix.db.get_item("NUMOK"), "old", True),
+    "annunciate": lambda w, fix: setattr(fix.db.get_item("NUMOK"),
+                                         "annunciate", True),
+    "limit": lambda w, fix: _set_limit(fix),
+}
+
+
+@pytest.mark.parametrize("change", sorted(_REDRAWS))
+def test_what_the_static_parts_read_redraws_them(change, fix, qtbot):
+    """Everything the static elements read but the value is in the key:
+    each change below draws the images again, and the frame matches the
+    whole list painted straight through after it."""
+    w = _corpus_widget(qtbot, "valid/oil_pressure_dial.yaml")
+    _cached_frame(w)
+    _REDRAWS[change](w, fix)
+    cached = _bytes(_cached_frame(w))
+    assert w.static_renders == 2
+    direct = _bytes(_direct_frame(w, w.display_list()))
+    assert cached == direct
+
+
+def test_on_fail_is_drawn_above_the_run_only_while_lost(fix, qtbot):
+    """The OFF flag is the oil dial's only static element above its run: it
+    has an image only while the key is failed, and the run (the red XXX)
+    is drawn beneath it."""
+    w = _corpus_widget(qtbot, "valid/oil_pressure_dial.yaml")
+    _cached_frame(w)
+    assert w._static.over == []
+    fix.db.get_item("NUMOK").fail = True
+    _cached_frame(w)
+    assert [o["text"]["text"] for o in w._static.over if "text" in o] == [
+        "OFF"]
+    assert w._static.over_image is not None
+
+
+def test_a_static_evaluation_past_its_bounds_shows_the_placeholder(
+        fix, qtbot, monkeypatch):
+    """The whole list keeps the evaluator's op bound when it is split, and
+    a failed static evaluation is kept rather than retried every frame."""
+    w = _corpus_widget(qtbot, "valid/oil_pressure_dial.yaml")
+    import pyefis.instruments.described.widget as wmod
+    drawn = []
+    monkeypatch.setattr(wmod, "paint_invalid", lambda p, *a: drawn.append(a))
+    monkeypatch.setattr(ev, "MAX_OPS", 20)
+    _cached_frame(w)
+    assert drawn and drawn[-1][-1] == "B5"
+    calls = []
+    real = ev.evaluate
+
+    def counting(*a, **k):
+        calls.append(k.get("elements"))
+        return real(*a, **k)
+    monkeypatch.setattr(ev, "MAX_OPS", 4096)
+    w._static = None
+    monkeypatch.setattr(ev, "evaluate", counting)
+    _cached_frame(w)
+    _cached_frame(w)
+    start, stop, count = ev.runs(w.doc)
+    assert calls == [range(0, start), range(stop, count),
+                     range(start, stop), range(start, stop)]

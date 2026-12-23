@@ -95,11 +95,14 @@ BOX_PAD = 0.2         # its padding each side, in em
 BOX_HEIGHT = 1.2      # its height, in em
 MIN_DASH = 0.01       # the smallest dash entry, a fraction of the width
 
-# The drawing-cost limits (docs/instrument_art_spec.md section 7, INS19), in
-# canvas sides: `draw` and `on_fail` together are drawn every frame, `art` once
-# per span. The constants are the measure's weights; section 7 gives the
-# timings they were fitted to. The configurator's twin uses the same numbers.
-MAX_FRAME_COST = 144
+# The drawing-cost limits (docs/instrument_art_spec.md section 7, INS19 and
+# INS20), in canvas sides. Of `draw` and `on_fail`, the elements from the first
+# value-bound one to the last are drawn every frame (MAX_FRAME_COST); the rest
+# once per cache key (MAX_STATIC_COST); `art` once per span. The constants are
+# the measure's weights; section 7 gives the timings they were fitted to. The
+# configurator's twin uses the same numbers.
+MAX_FRAME_COST = 16
+MAX_STATIC_COST = 144
 MAX_ART_COST = 256
 COST_WIDTH = 0.3          # outline per stroke segment, per unit width
 COST_DENSITY = 0.03       # extra weight per crossing of one path's outline
@@ -770,8 +773,12 @@ def _check_b5(doc, ctx):
         return
     if cost["frame"] > MAX_FRAME_COST:
         yield Refusal("B5", "draw", f"drawing cost {cost['frame']:.1f} canvas "
-                      f"sides each frame (draw and on_fail), at most "
-                      f"{MAX_FRAME_COST}")
+                      f"sides each frame (from the first value-bound element "
+                      f"to the last), at most {MAX_FRAME_COST}")
+    if cost["static"] > MAX_STATIC_COST:
+        yield Refusal("B5", "draw", f"drawing cost {cost['static']:.1f} canvas "
+                      f"sides once per cache key (draw and on_fail outside the "
+                      f"value-bound run), at most {MAX_STATIC_COST}")
     if cost["art"] > MAX_ART_COST:
         yield Refusal("B5", "art", f"drawing cost {cost['art']:.1f} canvas "
                       f"sides, at most {MAX_ART_COST}")
@@ -1021,10 +1028,24 @@ def _element_cost(side, scale, kind, body):
                       max(length, w))
 
 
+def frame_run(kinds):
+    """``(start, stop)``: the elements drawn every frame, as positions in
+    ``kinds``, the kinds of ``draw`` then ``on_fail`` in paint order, groups
+    walked through (INS20). The run goes from the first value-bound element to
+    the last, so every static element below it or above it can be drawn once
+    per cache key and keep its place in the paint order. With no value-bound
+    element the run is empty and at the end."""
+    live = [i for i, kind in enumerate(kinds) if kind in VALUE_BOUND_KINDS]
+    if not live:
+        return len(kinds), len(kinds)
+    return live[0], live[-1] + 1
+
+
 def drawing_cost(doc):
-    """B5's drawing cost in canvas sides: ``{"frame": draw and on_fail,
-    "art": art}``, or None when the canvas or scale is not readable (the
-    schema pass refuses those). Every element counts, whatever its
+    """B5's drawing cost in canvas sides: ``{"frame": draw and on_fail from
+    the first value-bound element to the last, "static": the rest of draw and
+    on_fail, "art": art}``, or None when the canvas or scale is not readable
+    (the schema pass refuses those). Every element counts, whatever its
     ``visible_if``; ticks and labels count the evaluator's 128 marks when the
     range comes from the key's limits. An element the cost cannot read is
     left out: the schema pass refuses it."""
@@ -1044,7 +1065,10 @@ def drawing_cost(doc):
             except _Malformed:
                 continue
         return cost
-    return {"frame": total((k, b) for _p, k, b, _l, _d in _elements(doc)),
+    leaves = [(k, b) for _p, k, b, _l, _d in _elements(doc) if k != "group"]
+    start, stop = frame_run([k for k, _b in leaves])
+    return {"frame": total(leaves[start:stop]),
+            "static": total(leaves[:start] + leaves[stop:]),
             "art": total((k, b) for _p, k, b in _art_elements(doc))}
 
 

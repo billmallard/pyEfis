@@ -6,7 +6,8 @@
       "expect": "valid",
       "why": "the worked example of the study",
       "cost": {
-        "frame": 99.4068281098667,
+        "frame": 1.5822313793659595,
+        "static": 97.82459673050074,
         "art": 0.0
       }
     },
@@ -16,6 +17,7 @@
       "why": "the required fields and one pointer",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -24,7 +26,8 @@
       "expect": "valid",
       "why": "an axis scale: fill_bar, offset placement, literal range",
       "cost": {
-        "frame": 8.291992318538325,
+        "frame": 3.1744923185383263,
+        "static": 5.1175,
         "art": 0.0
       }
     },
@@ -33,7 +36,8 @@
       "expect": "valid",
       "why": "every bound at its limit, yellow just outside B6's window, red and amber in on_fail, band on a pointer",
       "cost": {
-        "frame": 20.242885252277226,
+        "frame": 1.0029065220996936,
+        "static": 19.23997873017753,
         "art": 0.0
       }
     },
@@ -42,7 +46,8 @@
       "expect": "valid",
       "why": "exactly 256 elements",
       "cost": {
-        "frame": 36.322250535448916,
+        "frame": 1.0029065220996936,
+        "static": 35.31934401334925,
         "art": 0.0
       }
     },
@@ -51,7 +56,8 @@
       "expect": "valid",
       "why": "every static primitive, groups with rotate, a reversed range, a second input (evaluation cases)",
       "cost": {
-        "frame": 26.24331660807117,
+        "frame": 2.8099611675813434,
+        "static": 23.433355440489827,
         "art": 0.0
       }
     },
@@ -60,7 +66,8 @@
       "expect": "valid",
       "why": "scale.points: a round scale following the measured breakpoints of a printed non-linear airspeed face (INS17)",
       "cost": {
-        "frame": 23.239561638115052,
+        "frame": 1.3399709666313022,
+        "static": 21.89959067148375,
         "art": 0.0
       }
     },
@@ -69,7 +76,8 @@
       "expect": "valid",
       "why": "scale.points on an axis scale: bands, ticks, labels, fill bar and pointer follow the breakpoints",
       "cost": {
-        "frame": 4.83382565187166,
+        "frame": 2.874492318538326,
+        "static": 1.9593333333333331,
         "art": 0.0
       }
     },
@@ -83,7 +91,8 @@
       "expect": "S1",
       "why": "ticks on an angle scale are placed by r, not offset",
       "cost": {
-        "frame": 2.205256022099694,
+        "frame": 1.0029065220996936,
+        "static": 1.2023495000000004,
         "art": 0.0
       }
     },
@@ -93,6 +102,7 @@
       "why": "version 1 options are boolean, color or fixkey",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -107,6 +117,7 @@
       "why": "scale.points values not strictly ascending",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -116,6 +127,7 @@
       "why": "scale.points positions not strictly ascending",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -125,6 +137,7 @@
       "why": "a scale.points position outside 0 to 1",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -134,6 +147,7 @@
       "why": "visible_if names a static option, never a condition on the value",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -143,6 +157,7 @@
       "why": "a range end is a number or aux.Min/aux.Max, never arithmetic",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -152,6 +167,7 @@
       "why": "a coordinate given as a string is an expression",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -161,6 +177,7 @@
       "why": "a colour name that is neither a token nor a declared colour option",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -170,6 +187,7 @@
       "why": "an unknown element; the vocabulary is closed",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -179,6 +197,7 @@
       "why": "a scale.points value given as a string",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -188,6 +207,7 @@
       "why": "a touch target that writes a key",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -197,6 +217,7 @@
       "why": "an action field on a drawn element",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -206,6 +227,7 @@
       "why": "a knob option enrols the instrument as an input target",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -215,6 +237,7 @@
       "why": "an input read through a boolean option",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -224,6 +247,7 @@
       "why": "a pointer reading an input not declared",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -233,6 +257,7 @@
       "why": "a raster image by URL",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -241,7 +266,8 @@
       "expect": "B4",
       "why": "a font by file; fonts come from the shipped list",
       "cost": {
-        "frame": 1.2129065220996935,
+        "frame": 1.0029065220996936,
+        "static": 0.21000000000000002,
         "art": 0.0
       }
     },
@@ -251,6 +277,7 @@
       "why": "an include of another file",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -260,6 +287,7 @@
       "why": "a pointer shape of 65 points (at most 64)",
       "cost": {
         "frame": 2.2114025441248994,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -268,7 +296,8 @@
       "expect": "B5",
       "why": "a text of 33 characters (at most 32)",
       "cost": {
-        "frame": 3.3129065220996936,
+        "frame": 1.0029065220996936,
+        "static": 2.31,
         "art": 0.0
       }
     },
@@ -277,7 +306,8 @@
       "expect": "B5",
       "why": "groups nested five deep (at most four)",
       "cost": {
-        "frame": 1.1414137535245925,
+        "frame": 1.0029065220996936,
+        "static": 0.13850723142489896,
         "art": 0.0
       }
     },
@@ -291,7 +321,8 @@
       "expect": "B5",
       "why": "257 elements (at most 256)",
       "cost": {
-        "frame": 36.46075776687381,
+        "frame": 1.0029065220996936,
+        "static": 35.45785124477415,
         "art": 0.0
       }
     },
@@ -301,6 +332,7 @@
       "why": "33 scale.points, at most 32",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -309,7 +341,8 @@
       "expect": "B6",
       "why": "a literal red caption",
       "cost": {
-        "frame": 1.2129065220996935,
+        "frame": 1.0029065220996936,
+        "static": 0.21000000000000002,
         "art": 0.0
       }
     },
@@ -318,7 +351,8 @@
       "expect": "B6",
       "why": "a dark orange literal, inside the red-to-amber hue window",
       "cost": {
-        "frame": 7.717096039007089,
+        "frame": 1.0029065220996936,
+        "static": 6.714189516907395,
         "art": 0.0
       }
     },
@@ -327,7 +361,8 @@
       "expect": "B6",
       "why": "graduations drawn in state.caution",
       "cost": {
-        "frame": 2.205256022099694,
+        "frame": 1.0029065220996936,
+        "static": 1.2023495000000004,
         "art": 0.0
       }
     },
@@ -337,6 +372,7 @@
       "why": "a colour option whose default is amber, used by the pointer",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -346,6 +382,7 @@
       "why": "a colour option reading the state.warning token",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -354,7 +391,8 @@
       "expect": "B6",
       "why": "the band colour on a static element that has no value",
       "cost": {
-        "frame": 4.09781922915992,
+        "frame": 1.0029065220996936,
+        "static": 3.0949127070602263,
         "art": 0.0
       }
     },
@@ -364,6 +402,7 @@
       "why": "a layer drawn on old data; the family owns it",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -373,6 +412,7 @@
       "why": "a value-bound pointer in the on_fail layer would draw a failed value",
       "cost": {
         "frame": 2.005813044199387,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -382,6 +422,7 @@
       "why": "a readout in the on_fail layer would draw a failed value",
       "cost": {
         "frame": 1.2989065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -391,6 +432,7 @@
       "why": "an element that asks to hide the fail look",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -399,7 +441,8 @@
       "expect": "B8",
       "why": "markup in a drawn text",
       "cost": {
-        "frame": 1.7029065220996937,
+        "frame": 1.0029065220996936,
+        "static": 0.7000000000000001,
         "art": 0.0
       }
     },
@@ -409,6 +452,7 @@
       "why": "an entity in the palette label",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -418,6 +462,7 @@
       "why": "an unknown major format version",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -427,6 +472,7 @@
       "why": "a type outside the user. namespace",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -436,6 +482,7 @@
       "why": "user.arc_gauge shadows the shipped arc_gauge",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -445,6 +492,7 @@
       "why": "a family version 1 does not define",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -453,7 +501,8 @@
       "expect": "valid",
       "why": "art: a radial gradient under a matrix, a linear one, curves with every command, bold text, visible_if and source (INS13)",
       "cost": {
-        "frame": 1.426036033754621,
+        "frame": 1.234036033754621,
+        "static": 0.192,
         "art": 21.46700704212791
       }
     },
@@ -462,7 +511,8 @@
       "expect": "valid",
       "why": "minimal.yaml with curves in draw and on_fail and a bold text: curve is a static primitive outside art too (INS13)",
       "cost": {
-        "frame": 9.933875206320012,
+        "frame": 1.0029065220996936,
+        "static": 8.930968684220318,
         "art": 0.0
       }
     },
@@ -472,15 +522,17 @@
       "why": "every art limit at once: 1024 art elements, 32 gradients of 16 stops, 16384 curve points, a d of 90112 characters, 262144 bytes, drawing cost under its cap (INS13, INS19)",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 92.44637202669647
       }
     },
     {
       "file": "valid/drawing_cost_limits.yaml",
       "expect": "valid",
-      "why": "just under both drawing-cost limits: draw 143.7 canvas sides a frame, art 255.7 (INS19)",
+      "why": "just under the three drawing-cost caps: the run 15.7, the rest 143.7, art 255.7 (INS19, INS20)",
       "cost": {
-        "frame": 143.69979575485968,
+        "frame": 15.699543631458873,
+        "static": 143.69885055008132,
         "art": 255.69885055008177
       }
     },
@@ -490,6 +542,7 @@
       "why": "an art colour names a token; art colours are literals",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -499,6 +552,7 @@
       "why": "an art colour names a colour option; art colours are literals",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -508,6 +562,7 @@
       "why": "an art element names an option; only the layer has visible_if",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -517,6 +572,7 @@
       "why": "an art element names an input; art binds to nothing",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -526,6 +582,7 @@
       "why": "art.visible_if names an option that is not boolean",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -535,6 +592,7 @@
       "why": "ticks in art: not an art primitive",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 1.2023495000000004
       }
     },
@@ -544,6 +602,7 @@
       "why": "a group in art: art is a flat list",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -553,6 +612,7 @@
       "why": "an art fill names a gradient that is not declared",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -562,6 +622,7 @@
       "why": "a gradient on a line: gradients paint curve, circle, rect and polygon",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 1.6991707037037036
       }
     },
@@ -570,7 +631,8 @@
       "expect": "B1",
       "why": "a gradient outside art",
       "cost": {
-        "frame": 4.09781922915992,
+        "frame": 1.0029065220996936,
+        "static": 3.0949127070602263,
         "art": 0.0
       }
     },
@@ -580,6 +642,7 @@
       "why": "an arc command in d: the grammar is M, L, C, Q and Z",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -589,6 +652,7 @@
       "why": "a relative command in d: commands are absolute",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -598,6 +662,7 @@
       "why": "an element named path: path is a file-path word; the primitive is curve",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -607,6 +672,7 @@
       "why": "1025 art elements, at most 1024",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 71.4974561052607
       }
     },
@@ -616,6 +682,7 @@
       "why": "one curve of 4097 points, at most 4096",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 5.734400000000017
       }
     },
@@ -625,6 +692,7 @@
       "why": "16385 curve points in the file, at most 16384",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 22.932000000000414
       }
     },
@@ -634,6 +702,7 @@
       "why": "a d of 90113 characters, at most 90112",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 4.096
       }
     },
@@ -643,6 +712,7 @@
       "why": "33 gradients, at most 32",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.06975361571244948
       }
     },
@@ -652,6 +722,7 @@
       "why": "a gradient of 17 stops, at most 16",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.06975361571244948
       }
     },
@@ -668,9 +739,20 @@
     {
       "file": "invalid/b5_frame_cost.yaml",
       "expect": "B5",
-      "why": "draw and on_fail cost 144.3 canvas sides a frame, at most 144 (INS19)",
+      "why": "the value-bound run costs 16.3 canvas sides a frame, at most 16 (INS20)",
       "cost": {
-        "frame": 144.29856390460318,
+        "frame": 16.29987477797413,
+        "static": 0.0,
+        "art": 0.0
+      }
+    },
+    {
+      "file": "invalid/b5_static_cost.yaml",
+      "expect": "B5",
+      "why": "draw outside the value-bound run costs 144.3 canvas sides once per cache key, at most 144 (INS20)",
+      "cost": {
+        "frame": 1.0029065220996936,
+        "static": 144.29918507010896,
         "art": 0.0
       }
     },
@@ -680,6 +762,7 @@
       "why": "art costs 256.3 canvas sides, at most 256 (INS19)",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 256.29918507010944
       }
     },
@@ -689,6 +772,7 @@
       "why": "INS14 stress: one 4096-point art curve of width 100 crossing the canvas (INS19)",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 38589.1836634583
       }
     },
@@ -698,6 +782,7 @@
       "why": "INS14 stress: 1024 canvas-sized circles with a translucent radial gradient (INS19)",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3521.20912447747
       }
     },
@@ -706,7 +791,8 @@
       "expect": "B5",
       "why": "INS14 stress, version 1 only: 16 polylines of 64 points at width 100 (INS19)",
       "cost": {
-        "frame": 7636.866454281856,
+        "frame": 1.0029065220996936,
+        "static": 7635.863547759756,
         "art": 0.0
       }
     },
@@ -715,7 +801,8 @@
       "expect": "B5",
       "why": "INS14 stress: one 1024-point curve of width 1 crossing the canvas, in draw (INS19)",
       "cost": {
-        "frame": 8424.606724712663,
+        "frame": 1.0029065220996936,
+        "static": 8423.603818190562,
         "art": 0.0
       }
     },
@@ -725,6 +812,7 @@
       "why": "a red radial in art (a Vne mark): limit marks come from the key's bands",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.17999350697704009
       }
     },
@@ -734,6 +822,7 @@
       "why": "a red art fill below full opacity is still red",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -743,6 +832,7 @@
       "why": "an amber gradient stop",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -752,6 +842,7 @@
       "why": "orange art text",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.21000000000000002
       }
     },
@@ -760,7 +851,8 @@
       "expect": "B6",
       "why": "a red curve in draw, outside on_fail",
       "cost": {
-        "frame": 2.7020772258033974,
+        "frame": 1.0029065220996936,
+        "static": 1.6991707037037036,
         "art": 0.0
       }
     },
@@ -770,6 +862,7 @@
       "why": "a pointer in art: art binds to no value",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 1.0029065220996936
       }
     },
@@ -779,6 +872,7 @@
       "why": "a readout in art: art binds to no value",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.29600000000000004
       }
     },
@@ -788,6 +882,7 @@
       "why": "markup in the art's source name",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -796,7 +891,8 @@
       "expect": "S1",
       "why": "a text weight outside normal and bold",
       "cost": {
-        "frame": 1.2129065220996935,
+        "frame": 1.0029065220996936,
+        "static": 0.21000000000000002,
         "art": 0.0
       }
     },
@@ -805,7 +901,8 @@
       "expect": "S1",
       "why": "a curve cap outside butt, round and square",
       "cost": {
-        "frame": 2.7020772258033974,
+        "frame": 1.0029065220996936,
+        "static": 1.6991707037037036,
         "art": 0.0
       }
     },
@@ -815,6 +912,7 @@
       "why": "an art block that draws nothing",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.0
       }
     },
@@ -824,6 +922,7 @@
       "why": "art text with no fill: art reads no theme",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 0.21000000000000002
       }
     },
@@ -833,6 +932,7 @@
       "why": "stop offsets that do not ascend",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -842,6 +942,7 @@
       "why": "a gradient of one stop",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     },
@@ -851,6 +952,7 @@
       "why": "a gradient both linear and radial",
       "cost": {
         "frame": 1.0029065220996936,
+        "static": 0.0,
         "art": 3.0949127070602263
       }
     }

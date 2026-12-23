@@ -39,7 +39,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from pyefis.editor.instrument_description import (
     BAND, BOX_HEIGHT, BOX_PAD, CHAR_ADVANCE, CURVE_COMMAND_POINTS,
-    GRADIENT_PREFIX, MAX_MARKS, RED_AMBER_TOKENS, STATIC_KINDS,
+    GRADIENT_PREFIX, MAX_MARKS, RED_AMBER_TOKENS, STATIC_KINDS, frame_run,
     is_red_or_amber)
 from pyefis.screens import color_tokens
 
@@ -435,6 +435,17 @@ def _walk(doc):
     yield from visit(doc.get("on_fail"), "on_fail", "on_fail", [])
 
 
+def runs(doc):
+    """``(start, stop, count)``: the positions of ``draw`` and ``on_fail``'s
+    elements in paint order (groups walked through, as ``_walk`` yields them)
+    that are drawn every frame, from the first value-bound element to the last,
+    and how many there are. The rest are drawn once per cache key (INS20,
+    docs/instrument_art_spec.md section 8); B5 costs the two parts apart."""
+    kinds = [kind for _where, kind, _b, _l, _g in _walk(doc)]
+    start, stop = frame_run(kinds)
+    return start, stop, len(kinds)
+
+
 def _switches(decl, opts):
     """Each boolean option's value: the instance's when it is a boolean, else
     the file's default."""
@@ -533,7 +544,7 @@ def _instance_options(doc, options):
 
 
 def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
-             theme=None, art=None):
+             theme=None, art=None, elements=None):
     """The display list for one description.
 
     ``doc`` must already be valid (``instrument_description.validate``).
@@ -543,7 +554,11 @@ def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
     element names no font); ``theme`` maps colour tokens to the active theme's
     values. ``art``, when given, is ``evaluate_art`` for the same description,
     options, span and font family, taken as the list's first ops instead of
-    evaluating the art again; the list is the same either way."""
+    evaluating the art again; the list is the same either way. ``elements``,
+    when given, holds the positions (as ``runs`` counts them) of the only
+    ``draw`` and ``on_fail`` elements to evaluate, and the art is left out:
+    each element's ops read the inputs, never another element's ops, so the
+    parts concatenated in paint order are the whole list."""
     width, height = float(span[0]), float(span[1])
     base = _base_frame(doc, span)
     decl, opts = _instance_options(doc, options)
@@ -559,11 +574,13 @@ def evaluate(doc, options, state, span, *, font_family=DEFAULT_FONT,
                       for st in states.values())
 
     ops = _Ops()
-    if art is None:
+    if elements is None and art is None:
         _art(ops, doc, base, colours, switches, font_family)
-    else:
+    elif elements is None:
         ops.extend(art)
-    for where, kind, body, layer, groups in _walk(doc):
+    for index, (where, kind, body, layer, groups) in enumerate(_walk(doc)):
+        if elements is not None and index not in elements:
+            continue
         if layer == "on_fail" and not any_lost:
             continue
         if not _visible(body, groups, switches):
