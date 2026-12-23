@@ -182,6 +182,8 @@ def grab_map(args, app, range_nm, gs, wind_from_true, wind_kt):
             setattr(w, k, v)
     w.range_nm = range_nm
     w.orientation = "north_up"
+    # The map's own range rings would read as fuel rings in a mockup.
+    w.layer_range_rings = False
     w.resize(args.width, args.height)
     w.show()
     deadline = time.monotonic() + args.timeout
@@ -235,7 +237,7 @@ def scene_climb(args, app):
             r_tot = ring(PLAN_TAS, PLAN_FF, FOB, wind_from, wind_kt)
             r_rsv = ring(PLAN_TAS, PLAN_FF, FOB - RSV_MIN / 60 * PLAN_FF, wind_from, wind_kt)
             draw_ring(p, x, r_tot, GREY, False, "TOTAL")
-            draw_ring(p, x, r_rsv, WHITE, True, "RSV 45 NIGHT", brg=60)
+            draw_ring(p, x, r_rsv, WHITE, True, "RSV 45", brg=60)
             box(p, 10, args.height - 104, [("FUEL OVER KBFL", 14, GREY), ("%.1f GAL   PLAN" % (FOB - PLAN_FF / (PLAN_TAS - wind_kt) * to_dest()), 28, WHITE),
                                            ("planned 16 gph, 165 KTAS", 12, DIM)])
             caption(p, args.width, "PROPOSED: planned cruise numbers until the flight settles, wind-shaped%s" % ("" if ok else " (NOT SETTLED)"))
