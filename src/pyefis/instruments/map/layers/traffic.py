@@ -44,6 +44,11 @@ still never hidden by declutter. While it is off the map's chip says
 ``TFC OFF`` (MAP-DCL-006), and :meth:`TrafficLayer.paint_off` still draws
 every alerted target, flashing, and ``TFC FAIL`` (MAP-DCL-007): turning
 traffic off removes the picture, never an alert.
+
+Internet traffic (TFCNET3): with ``TFCSRC`` 2 the chip says ``TFC (NET)``
+and a failed source reads ``NO NET TFC`` in place of ``TFC FAIL``
+(``pyefis.instruments.traffic``). Every target is drawn exactly as a
+receiver's would be.
 """
 
 import logging
@@ -151,6 +156,11 @@ class TrafficLayer(MapLayer):
 
     def source_failed(self):
         return self._block is not None and self._block.source_failed()
+
+    def source_label(self):
+        """"TFC (NET)" while internet traffic is on the bus (TFCNET3), for
+        the map's status chip; None for a receiver or no block."""
+        return None if self._block is None else self._block.source_label()
 
     def targets(self):
         return [] if self._block is None else self._block.targets()
@@ -270,9 +280,10 @@ class TrafficLayer(MapLayer):
     def _paint_fail(self, p, x, font):
         """``TFC FAIL``, bottom left: the traffic source is not delivering,
         so an empty map does not mean an empty sky (GDL90 G§3.1.1 asks the
-        display to annunciate receiver status)."""
+        display to annunciate receiver status). ``NO NET TFC`` when the
+        source is the internet (TFCNET3)."""
         p.setFont(font)
-        label = "TFC FAIL"
+        label = self._block.fail_label()
         fm = p.fontMetrics()
         pad = 4.0
         bw = fm.horizontalAdvance(label) + 2 * pad

@@ -1741,6 +1741,12 @@ class SVSRenderer:
             return
         self.traffic = t if t.available else None
 
+    def traffic_label(self):
+        """The traffic-source legend for the AI (TFCNET3): ``(text,
+        failed)`` while the scene draws internet traffic, else None."""
+        t = self.traffic
+        return None if t is None else t.label()
+
     def attach_dimmer(self, db):
         """Read the panel dimmer, FIX key DIM, from database *db*
         (SVSNIGHT1). A write marks the frame dirty so a static scene

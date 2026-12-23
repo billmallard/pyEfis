@@ -1251,6 +1251,37 @@ class AI(QGraphicsView):
         self.redraw()
         self.update()
 
+    def _draw_traffic_label(self, p, w, h, svs):
+        """The SVS traffic-source legend, bottom left (TFCNET3): ``TFC
+        (NET)`` while the scene draws internet traffic, ``NO NET TFC`` in
+        amber once that source has failed. The renderer supplies the
+        ``(text, failed)`` pair; anything else (no renderer, no traffic,
+        a receiver, a stand-in) draws nothing."""
+        if svs is None or not getattr(svs, "enabled", False):
+            return
+        fn = getattr(svs, "traffic_label", None)
+        label = fn() if callable(fn) else None
+        if not (isinstance(label, tuple) and len(label) == 2
+                and isinstance(label[0], str) and label[0]):
+            return
+        text, failed = label
+        p.save()
+        f = QFont(self.font_family, -1, QFont.Weight.Bold)
+        f.setPixelSize(max(10, qRound(self.fontSize * 0.6)))
+        p.setFont(f)
+        fm = p.fontMetrics()
+        pad = 4.0
+        bw = fm.horizontalAdvance(text) + 2 * pad
+        bh = fm.height() + 2 * pad
+        box = QRectF(6.0, h - bh - 6.0, bw, bh)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(30, 30, 30, 190))
+        p.drawRoundedRect(box, 3.0, 3.0)
+        p.setPen(QPen(QColor(255, 190, 60) if failed is True
+                      else QColor(Qt.GlobalColor.white)))
+        p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
+        p.restore()
+
     def _live_svs(self):
         """The live ``SVSRenderer``, resolved clobber-safe — or None.
 
@@ -1907,6 +1938,8 @@ class AI(QGraphicsView):
             p.drawText(QRectF(0, h * 0.18, w, h * 0.12),
                        Qt.AlignmentFlag.AlignCenter, _svs_tag)
             p.restore()
+        if _svs_tag != "SVS UNAVAIL":   # no scene, so no traffic in it
+            self._draw_traffic_label(p, w, h, _svs)
 
         pen = QPen(Qt.GlobalColor.white)
         pen.setWidth(qRound(self.fontSize * 0.025))
