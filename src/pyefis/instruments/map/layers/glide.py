@@ -22,7 +22,8 @@ the airports layer's marks and the tests:
   ``GLDSTAT`` bits ``0x01`` to ``0x20`` set: no ring, and the reason is the
   bit's name (section 5's table). Any ``GLD*`` key ``old`` (the plugin
   stopped: every key goes old within its 3 s ``tol``), ``GLDSTAT`` bad or
-  failed, a radial flagged while ``GLDSTAT`` says the ring is valid, or the
+  failed, a radial flagged while ``GLDSTAT`` says the ring is valid, a
+  radial that is not a finite number in its 0 to 999.9 nm range, or the
   keys missing from the bus (a gateway older than GLIDE2): no ring, and the
   reason is ``NO DATA``. Never a partial ring, never the last good one held
   over.
@@ -48,6 +49,7 @@ alert, annunciation level or threshold belongs here (GLIDE-ALRT, section 7).
 
 import collections
 import logging
+import math
 
 import pyavtools.fix as pyavtools_fix
 from PyQt6.QtCore import QPointF, QRectF, Qt
@@ -83,6 +85,13 @@ REASONS = ((NO_PERF, "NO PERF"), (NO_POSITION, "NO POSITION"),
            (NO_AIR_DATA, "NO AIR DATA"), (NO_TERRAIN, "NO TERRAIN"))
 #: The plugin stopped (keys old), a flagged status, or no keys on the bus.
 NO_DATA = "NO DATA"
+
+#: GLDRNG<i>'s range in the key contract (fix-gateway database/glide.yaml).
+#: A value outside it, or not finite, is not a reach: drawn, a NaN or an
+#: infinite radial hangs Qt's rasteriser (NANDISP1's sweep caught it).
+MAX_RANGE_NM = 999.9
+#: GLDAPTCNT's max in the key contract: no more rows than that are read.
+MAX_AIRPORTS = 99
 
 #: Placeholder wording (Bill's call): the label names the ring an estimate.
 LABEL = "GLIDE"
@@ -126,8 +135,10 @@ def read_state(status_item, ring_items, count_item, airport_items):
         return NO_KEYS
     try:
         status = int(status_item.value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return NO_KEYS
+    if not 0 <= status <= 0xFF:
+        return NO_KEYS                   # outside GLDSTAT's 0 to 255
     reason = reason_text(status & RING_BITS)
     if reason is not None:
         return GlideState(None, reason, False, False, ())
@@ -138,13 +149,16 @@ def read_state(status_item, ring_items, count_item, airport_items):
                      for brg, it in zip(BEARINGS, ring_items))
     except (TypeError, ValueError):
         return NO_KEYS
+    if not all(math.isfinite(nm) and 0.0 <= nm <= MAX_RANGE_NM
+               for _brg, nm in ring):
+        return NO_KEYS                   # not a reach: never drawn
     held = bool(status & WIND_HELD)
     no_airports = bool(status & NO_AIRPORTS)
     airports = ()
     if not no_airports and _fresh(count_item):
         try:
             count = max(0, int(count_item.value))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             count = 0
         airports = tuple(
             str(it.value).strip().upper()
@@ -214,9 +228,12 @@ class GlideLayer(MapLayer):
             self._status, self._ring = None, ()
             return
         self._count = get("GLDAPTCNT")
+        # GLDAPT1..GLDAPTj, j the gateway's variable; at most GLDAPTCNT's max.
+        # Bounded: a database that defines any key asked for (the instrument
+        # renderer behind the NaN sweep) would otherwise never end the loop.
         airports = []
-        while True:
-            it = get("GLDAPT%d" % (len(airports) + 1))
+        for j in range(1, MAX_AIRPORTS + 1):
+            it = get("GLDAPT%d" % j)
             if it is None:
                 break
             airports.append(it)
@@ -245,8 +262,18 @@ class GlideLayer(MapLayer):
             return x.lat0, x.lon0
         return lat, lon
 
-    def paint(self, p, x):
+    def _shown_state(self, x):
+        """:meth:`state`, or no ring (``NO DATA``) when ownship is not a
+        finite position: a ring drawn from a NaN centre hangs the
+        rasteriser, and a ring at no position is not a reach."""
         st = self.state()
+        if st.ring is not None and not all(
+                math.isfinite(v) for v in self._ownship(x)):
+            return NO_KEYS
+        return st
+
+    def paint(self, p, x):
+        st = self._shown_state(x)
         x.glide_airports = frozenset(st.airports)
         pal = getattr(x, "palette", STANDARD_PALETTE)
         if st.ring is not None:
@@ -274,7 +301,7 @@ class GlideLayer(MapLayer):
         or the lack of one, with no word on the map."""
         if not self._drawn():
             return
-        self._paint_label(p, x, label_text(self.state()),
+        self._paint_label(p, x, label_text(self._shown_state(x)),
                           getattr(x, "palette", STANDARD_PALETTE))
 
     @staticmethod

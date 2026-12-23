@@ -287,6 +287,67 @@ def test_map_gld_002_a_flagged_radial_under_a_valid_status(fix, qtbot, flag):
     assert _rings(p) == [] and p.texts == ["GLIDE " + glide_mod.NO_DATA]
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf"),
+                                   -1.0, 1000.0, 1e300])
+def test_map_gld_002_a_radial_that_is_not_a_reach_is_never_drawn(fix, qtbot,
+                                                                  value):
+    """NANDISP1: a radial that is not a finite number in GLDRNG's 0 to 999.9
+    nm range, with good flags, leaves no ring (NO DATA). Drawn, a NaN or an
+    infinite radial hung Qt's rasteriser and the CI runner with it."""
+    _define_block(fix)
+    lay = _layer(fix)
+    fix.db.get_item("GLDRNG7")._value = value
+    p, _x, _img = _paint(lay)
+    assert _rings(p) == [] and p.texts == ["GLIDE " + glide_mod.NO_DATA]
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), 1e300])
+def test_map_gld_002_a_status_or_count_that_is_not_a_number(fix, qtbot,
+                                                            value):
+    _define_block(fix, airports=("KJZP",))
+    lay = _layer(fix)
+    fix.db.get_item("GLDAPTCNT")._value = value
+    st = lay.state()
+    assert st.airports == () or st.airports == ("KJZP",)
+    fix.db.get_item("GLDSTAT")._value = value
+    p, _x, _img = _paint(lay)
+    assert _rings(p) == [] and p.texts == ["GLIDE " + glide_mod.NO_DATA]
+
+
+@pytest.mark.parametrize("own", [(float("nan"), CENTRE[1]),
+                                 (CENTRE[0], float("inf"))])
+def test_map_gld_002_no_ring_at_a_position_that_is_not_a_number(fix, qtbot,
+                                                                own):
+    _define_block(fix, airports=("KJZP",))
+    owner = _Owner()
+    owner._lat, owner._lon = own
+    lay = _layer(fix, owner)
+    p, x, _img = _paint(lay)
+    assert _rings(p) == [] and p.texts == ["GLIDE " + glide_mod.NO_DATA]
+    assert x.glide_airports == frozenset()
+
+
+def test_configure_reads_a_bounded_airport_list_from_any_database(fix):
+    """A database that defines every key asked for (tools/render_instrument,
+    behind the NaN sweep) must not make configure read GLDAPT<j> forever:
+    the unbounded read grew without end and took the CI runner down. At most
+    GLDAPTCNT's max (99) rows are read."""
+    asked = []
+
+    class _AnyKey:
+        def get_item(self, key):
+            asked.append(key)
+            if len(asked) > 10000:
+                raise AssertionError("configure never stops asking")
+            return fix.db.get_item(key, create=True)
+
+    _define_block(fix)
+    lay = glide_mod.GlideLayer()
+    lay.configure(_Owner(), db=_AnyKey())
+    assert len(lay._airports) == glide_mod.MAX_AIRPORTS == 99
+    assert len(asked) == 2 + 36 + 99
+
+
 def test_map_gld_002_no_glide_keys_on_the_bus(fix, qtbot):
     """A gateway older than GLIDE2: the layer says NO DATA, never draws a
     ring, and never raises."""
