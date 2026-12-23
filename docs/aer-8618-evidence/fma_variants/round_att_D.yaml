@@ -1,0 +1,12 @@
+# Prototype D of the round ATT autopilot block (RND1a). Not shipped.
+auto start: AUTO_START
+
+main:
+  include: main/round.yaml
+  defaultScreen: ROUND_ATT_D
+
+screens:
+  include: screens/round/att_D.yaml
+
+logging:
+  include: LOGGING_CONFIG
