@@ -74,6 +74,8 @@ _CAPTURE = "ALTCAP"
 ALT_REF_KEY = "APALTREF"
 
 DEFAULT_FLASH_S = 10.0
+#: arrangement: wings -- each box's share of the widget's width.
+WINGS_BOX_FRAC = 0.24
 #: Half-period of the flash: text on 0.5 s, off 0.5 s.
 BLINK_HALF_S = 0.5
 
@@ -228,6 +230,10 @@ class ModeAnnunciator(QWidget):
         self.font_percent = font_percent
         # Panel options (InstrumentSpec Props in screenbuilder_factory).
         self.ap_position = "left"
+        # row: one strip (the PFD). column: AP/YD, lateral and vertical on
+        # three lines. wings: lateral in a box at the left edge, vertical at
+        # the right, AP/YD on the lateral box's first line (round faces).
+        self.arrangement = "row"
         self.mode_flash_s = DEFAULT_FLASH_S
         self.touch_ack = True
         self.active_color = "#00ff00"
@@ -285,6 +291,23 @@ class ModeAnnunciator(QWidget):
     def slot_rects(self):
         """``{slot: QRectF}``: three groups, each split active | armed."""
         w, h = float(self.width()), float(self.height())
+        if self.arrangement == "column":
+            lh = h / 3.0
+            return {"ap": QRectF(0.0, 0.0, w / 2.0, lh),
+                    "yd": QRectF(w / 2.0, 0.0, w / 2.0, lh),
+                    "lat": QRectF(0.0, lh, w * 0.5, lh),
+                    "lat_arm": QRectF(w * 0.5, lh, w * 0.5, lh),
+                    "vert": QRectF(0.0, 2 * lh, w * 0.6, lh),
+                    "vert_arm": QRectF(w * 0.6, 2 * lh, w * 0.4, lh)}
+        if self.arrangement == "wings":
+            bw, lh = w * WINGS_BOX_FRAC, h / 3.0
+            rx = w - bw
+            return {"ap": QRectF(0.0, 0.0, bw / 2.0, lh),
+                    "yd": QRectF(bw / 2.0, 0.0, bw / 2.0, lh),
+                    "lat": QRectF(0.0, lh, bw, lh),
+                    "lat_arm": QRectF(0.0, 2 * lh, bw, lh),
+                    "vert": QRectF(rx, lh, bw, lh),
+                    "vert_arm": QRectF(rx, 2 * lh, bw, lh)}
         groups = [("lat", 0.34), ("ap", 0.20), ("vert", 0.46)]
         if self.ap_position != "center":
             groups = [groups[1], groups[0], groups[2]]
@@ -302,7 +325,19 @@ class ModeAnnunciator(QWidget):
             x += gw
         return rects
 
+    def backdrops(self):
+        """The rects the background fills: the whole strip, or in wings the
+        two boxes only, so the attitude shows between them."""
+        if self.arrangement == "wings":
+            w, h = float(self.width()), float(self.height())
+            bw = w * WINGS_BOX_FRAC
+            return [QRectF(0.0, 0.0, bw, h), QRectF(w - bw, h / 3.0, bw,
+                                                     h * 2.0 / 3.0)]
+        return [QRectF(self.rect())]
+
     def group_dividers(self):
+        if self.arrangement != "row":
+            return []
         w = float(self.width())
         first = 0.34 if self.ap_position == "center" else 0.20
         return [w * first, w * 0.54]
@@ -338,7 +373,8 @@ class ModeAnnunciator(QWidget):
             return
         bg = QColor(self.background_color)
         bg.setAlphaF(max(0.0, min(1.0, float(self.background_opacity))))
-        p.fillRect(self.rect(), bg)
+        for r in self.backdrops():
+            p.fillRect(r, bg)
         h = float(self.height())
         scale = self.font_percent if self.font_percent else 1.0
         rects = self.slot_rects()
@@ -357,7 +393,9 @@ class ModeAnnunciator(QWidget):
         p.setPen(QPen(divider, max(1.0, h * 0.04)))
         for x in self.group_dividers():
             p.drawLine(int(x), int(h * 0.15), int(x), int(h * 0.85))
-        px = h * 0.6 * scale
+        lh = min(r.height() for r in rects.values())
+        pad = lh * 0.12
+        px = lh * 0.6 * scale
         for slot in SLOTS:
             px = self._fit_px(p.device(), TEMPLATES[slot],
                               rects[slot].width() - 2 * pad, px)
@@ -371,9 +409,10 @@ class ModeAnnunciator(QWidget):
             if cell.boxed:
                 fm = QFontMetricsF(font, p.device())
                 bw = min(r.width() - pad, fm.horizontalAdvance(cell.text) + 2 * pad)
-                bh = min(h - 2.0, fm.height() + pad)
-                box = QRectF(r.center().x() - bw / 2.0, (h - bh) / 2.0, bw, bh)
-                p.setPen(QPen(color, max(1.0, h * 0.06)))
+                bh = min(r.height() - 2.0, fm.height() + pad)
+                box = QRectF(r.center().x() - bw / 2.0,
+                             r.center().y() - bh / 2.0, bw, bh)
+                p.setPen(QPen(color, max(1.0, lh * 0.06)))
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.drawRect(box)
             if cell.blink and not on:
