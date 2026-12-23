@@ -113,12 +113,16 @@ def _xform(rot_deg=0.0, range_nm=20.0, lat=CENTRE[0], lon=CENTRE[1]):
 
 
 def _paint(lay, x=None):
+    """The layer on, painted as the map paints it: its layer image, then
+    its screen-space overlay (the label)."""
     x = x or _xform()
+    lay.enabled = True
     img = QImage(W, H, QImage.Format.Format_RGB32)
     img.fill(QColor(16, 24, 32))
     p = _Rec(img)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     lay.paint(p, x)
+    lay.paint_overlay(p, x, [])
     p.end()
     return p, x, img
 
@@ -312,6 +316,23 @@ def test_map_gld_003_a_valid_ring_is_labelled_an_estimate(fix, qtbot):
     _define_block(fix)
     p, _x, _img = _paint(_layer(fix))
     assert p.texts == ["GLIDE EST"]
+
+
+def test_map_gld_003_the_label_is_drawn_over_every_layer(fix, qtbot):
+    """The label is screen-space overlay, drawn after every layer, so no
+    airport ident or route text covers it: the layer image itself carries
+    no text, and the overlay draws nothing while the layer is off."""
+    _define_block(fix)
+    lay = _layer(fix)
+    lay.enabled = True
+    img = QImage(W, H, QImage.Format.Format_RGB32)
+    p = _Rec(img)
+    lay.paint(p, _xform())
+    assert p.texts == [] and len(p.polygons) == 2
+    lay.enabled = False
+    lay.paint_overlay(p, _xform(), [])
+    p.end()
+    assert p.texts == []
 
 
 # --- MAP-GLD-004: WIND HELD --------------------------------------------------
@@ -550,6 +571,18 @@ def test_map_gld_007_declutter_level_4_hides_the_ring(fix, qtbot,
     m.declutter = 4
     assert _painted_rings(m, monkeypatch) == []
     assert _glide(m).enabled
+    # and the label goes with it
+    labels = []
+    lay = _glide(m)
+    monkeypatch.setattr(lay, "_paint_label",
+                        lambda p, x, text, pal: labels.append(text))
+    m.update()
+    m.grab()
+    assert labels == []
+    m.declutter = 3
+    m.update()
+    m.grab()
+    assert labels == ["GLIDE EST"]
 
 
 def test_map_gld_006_the_ring_and_label_reach_the_glass(fix, qtbot):

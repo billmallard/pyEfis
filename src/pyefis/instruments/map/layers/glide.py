@@ -28,7 +28,8 @@ the airports layer's marks and the tests:
   over.
 - **Never a blank map with no explanation.** While the layer is on, a short
   label is always drawn: the reason when there is no ring, and while there
-  is one, a label that calls it an estimate.
+  is one, a label that calls it an estimate. It is drawn in the overlay,
+  over every layer, so no ident or route text covers it.
 - ``0x80`` WIND HELD (GLIDE-WIND, fix-gateway#656) does not invalidate the
   ring. It is on the label whenever the ring or the marked airports are
   drawn on the held wind.
@@ -260,7 +261,21 @@ class GlideLayer(MapLayer):
             ink.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             p.setPen(ink)
             p.drawPolygon(pts)
-        self._paint_label(p, x, label_text(st), pal)
+
+    def _drawn(self):
+        """The layer is on and not decluttered: the map's own rule
+        (``layer_visible``), or ``enabled`` for an owner without one."""
+        visible = getattr(self._owner, "layer_visible", None)
+        return visible(self) if visible is not None else bool(self.enabled)
+
+    def paint_overlay(self, p, x, targets):
+        """The label, in screen space over every layer, so no airport ident
+        or route text covers it. Drawn whenever the layer is: never a ring,
+        or the lack of one, with no word on the map."""
+        if not self._drawn():
+            return
+        self._paint_label(p, x, label_text(self.state()),
+                          getattr(x, "palette", STANDARD_PALETTE))
 
     @staticmethod
     def label_rect(x, fm, text):
