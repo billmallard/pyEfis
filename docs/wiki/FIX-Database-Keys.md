@@ -66,6 +66,7 @@ airspeed bands; see
 | `ADF1FREQ` | kHz | ADF frequency, 190.0 to 1799.5 in 0.5 kHz steps; the receiver echoes what it is tuned to | HSI (ADF label and NDB ident lookup), the RADIO screen's ADF head | the RADIO screen's ADF head, the map's **TUNE ADF** |
 | `ADF1MODE` | | ADF mode: `0` OFF, `1` ANT, `2` ADF, `3` BFO | HSI, the ADF mode key | the ADF mode key (`buttons/adf1-mode.yaml`) |
 | `TFCCOUNT`, `TFCnTGT` and the `TFCn` slot fields | | ADS-B traffic targets, from fix-gateway's traffic writer | the moving map's traffic layer, synthetic vision traffic | |
+| `TFCSRC` | | What writes the traffic block: `0` nothing, `1` an ADS-B receiver, `2` the internet | the map's `TFC (NET)` chip and `NO NET TFC`, the synthetic vision's traffic legend | |
 | `HWIND`, `XWIND` | kt | Headwind (negative is tailwind), crosswind (positive is from the right) | `wind_display` | |
 
 **Nav-source selection.** `COURSE`, `CDI`, `TOFROM` and `GSI` always carry the

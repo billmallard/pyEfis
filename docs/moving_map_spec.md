@@ -416,6 +416,15 @@ fills from GDL90 (`layers/traffic.py`). The contract is
   pyEfis started = no receiver fitted, no chip (the gateway's default
   database carries the block either way); a receiver that never comes up
   at all is therefore silent.
+- Internet traffic (TFCNET3, billmallard/pyEfis#966): while `TFCSRC` is 2
+  (fix-gateway's `tfcnet` plugin writes the block) the status chip adds
+  `TFC (NET)`, after `TFC OFF`'s place and before `DCLTR -n`, and the
+  failure chip reads `NO NET TFC` in place of `TFC FAIL`. The tag comes
+  from `pyefis.weather_client.SOURCE_TAGS`, as `METAR (NET)` and
+  `RADAR (NET)` do. `TFCSRC` absent (an older gateway), 0 or 1 = no label.
+  With traffic off the chip says only `TFC OFF`. Internet targets are drawn
+  exactly as a receiver's: nothing is hidden or limited
+  (`tests/instruments/test_traffic_source_label.py`).
 - No geometric ownship filter (Bill's F6 ruling): a target on top of ownship
   is drawn.
 - Not yet: absolute-altitude mode, air/ground and emitter-category symbols,
@@ -546,7 +555,7 @@ toggle.
 | **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). The pilot may turn traffic off with its own toggle (MAPCTL3); the route and terrain have none. | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden`, `tests/instruments/test_map_traffic_toggle.py::test_declutter_still_never_hides_traffic`, `::test_a_maptraffic_write_turns_traffic_off_and_on`, `::test_a_tap_on_the_traffic_toggle_publishes_maptraffic`, `tests/instruments/test_map_layer_toggles.py::test_panel_offers_the_eight_layers_and_no_route_or_terrain` |
 | **MAP-DCL-002** | Declutter never enables a layer: a layer that is off stays off at every level, and declutter never writes `layer.enabled`. | `tests/instruments/test_map_declutter.py::test_map_dcl_002_declutter_never_enables_a_layer` |
 | **MAP-DCL-003** | While the declutter level is not 0, the status chip shows `DCLTR -n` (n the level), whether the level came from the screen, the glass button or another head on the key; at level 0 it shows nothing. | `tests/instruments/test_map_declutter.py::test_map_dcl_003_a_nonzero_level_is_on_the_chip`, `::test_map_dcl_003_chip_follows_the_key` |
-| **MAP-DCL-006** | While traffic is off, the status chip shows `TFC OFF`, whether it was turned off by the layer panel, the TRAFFIC button, another head or a restore on `MAPTRAFFIC`, or the screen's `layer_traffic`; with traffic on it shows nothing. `TFC OFF` goes before `DCLTR -n`. | `tests/instruments/test_map_traffic_toggle.py::test_map_dcl_006_tfc_off_on_the_chip_while_traffic_is_off`, `::test_map_dcl_006_a_screen_with_traffic_off_says_so`, `::test_map_dcl_006_tfc_off_goes_before_dcltr`, `::test_map_dcl_006_the_chip_is_painted` |
+| **MAP-DCL-006** | While traffic is off, the status chip shows `TFC OFF`, whether it was turned off by the layer panel, the TRAFFIC button, another head or a restore on `MAPTRAFFIC`, or the screen's `layer_traffic`; with traffic on it shows nothing, or `TFC (NET)` for internet traffic (TFCNET3). `TFC OFF` goes before `DCLTR -n`. | `tests/instruments/test_map_traffic_toggle.py::test_map_dcl_006_tfc_off_on_the_chip_while_traffic_is_off`, `::test_map_dcl_006_a_screen_with_traffic_off_says_so`, `::test_map_dcl_006_tfc_off_goes_before_dcltr`, `::test_map_dcl_006_the_chip_is_painted` |
 | **MAP-DCL-007** | With traffic off, a target in alert (`TFCkALRT = 1`) is still drawn, as it would be with traffic on and flashing, including an alert raised after traffic was turned off; other targets are not drawn; `TFC FAIL` is still shown. A declutter level never draws a hidden layer this way. | `tests/instruments/test_map_traffic_toggle.py::test_map_dcl_007_an_alerted_target_draws_with_traffic_off`, `::test_map_dcl_007_a_new_alert_draws_with_traffic_off`, `::test_map_dcl_007_the_alert_flashes_with_traffic_off`, `::test_map_dcl_007_off_only_an_alert_keeps_the_flash_running`, `::test_map_dcl_007_tfc_fail_shows_with_traffic_off`, `::test_map_dcl_007_declutter_never_reaches_paint_off` |
 
 ### 5.11 Range gates (DCLTR5, CAP-217, billmallard/pyEfis#691)
