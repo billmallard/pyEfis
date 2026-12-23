@@ -93,6 +93,9 @@ STANDARD_PALETTE = {
     "airspace_sua_magenta": (225, 90, 200, 255),
     "airspace_casing": (0, 0, 0, 150),
     "airspace_label_box": (0, 0, 0, 150),
+    # Glide ring (GLIDE5): a placeholder until Bill's look on the glass.
+    "glide_ring": (90, 220, 255, 255),
+    "glide_casing": (0, 0, 0, 150),
 }
 
 #: Tuned against a black background (the panel's own darkest state, so
@@ -130,6 +133,9 @@ NAV_ONLY_PALETTE = {
     "airspace_sua_magenta": (235, 110, 220, 255),
     "airspace_casing": (0, 0, 0, 255),
     "airspace_label_box": (0, 0, 0, 170),
+    # Glide ring (GLIDE5): a placeholder until Bill's look on the glass.
+    "glide_ring": (90, 220, 255, 255),
+    "glide_casing": (0, 0, 0, 255),
 }
 
 _PALETTES = {"standard": STANDARD_PALETTE, "nav_only": NAV_ONLY_PALETTE}

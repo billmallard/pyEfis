@@ -34,6 +34,7 @@ from pyefis.instruments.map.layers import (STANDARD_PALETTE,
                                            JobWorkerLayer, hit_distance, mark_airport,
                                            mark_drawn, qcolor, range_bucket,
                                            range_gate, register_layer)
+from pyefis.instruments.map.layers.glide import paint_airport_mark
 
 MAGENTA = qcolor(STANDARD_PALETTE["airport"])
 
@@ -178,6 +179,10 @@ class AirportsLayer(JobWorkerLayer):
                                + (f.pixelSize() + 4 if labelled else 0),
                                labelled)
                     mark_airport(x, a["icao"], box.topRight(), r)
+                    if self._reachable(x, a):
+                        paint_airport_mark(
+                            p, x, box.center(),
+                            0.5 * max(box.width(), box.height()))
                 continue
             if not (-r < c.x() < x.w + r and -r < c.y() < x.h + r):
                 continue
@@ -209,6 +214,15 @@ class AirportsLayer(JobWorkerLayer):
             # the symbol's edge at 45 degrees, upper right (WXD6)
             edge = self._symbol_diameter(a, r) * 0.5 * math.sqrt(0.5)
             mark_airport(x, a["icao"], QPointF(c.x() + edge, c.y() - edge), r)
+            if self._reachable(x, a):
+                paint_airport_mark(p, x, c, self._symbol_diameter(a, r) * 0.5)
+
+    @staticmethod
+    def _reachable(x, a):
+        """GLIDE5: *a* is in the glide layer's ``GLDAPT<j>`` list this frame,
+        matched by ident (the gateway's idents are this pack's canonical
+        ones, fix-gateway ``plugins/glide/packs.py``)."""
+        return bool(a["icao"]) and a["icao"].upper() in x.glide_airports
 
     def hit(self, x, px, py, tol_px):
         """FP10: airports whose symbol centre is within *tol_px* -- the
