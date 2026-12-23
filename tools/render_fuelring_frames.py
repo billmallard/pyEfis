@@ -238,7 +238,7 @@ def scene_climb(args, app):
             r_rsv = ring(PLAN_TAS, PLAN_FF, FOB - RSV_MIN / 60 * PLAN_FF, wind_from, wind_kt)
             draw_ring(p, x, r_tot, GREY, False, "TOTAL")
             draw_ring(p, x, r_rsv, WHITE, True, "RSV 45", brg=60)
-            box(p, 10, args.height - 104, [("FUEL OVER KBFL", 14, GREY), ("%.1f GAL   PLAN" % (FOB - PLAN_FF / (PLAN_TAS - wind_kt) * to_dest()), 28, WHITE),
+            box(p, 10, args.height - 126, [("FUEL OVER KBFL", 14, GREY), ("%.1f GAL" % (FOB - PLAN_FF / (PLAN_TAS - wind_kt) * to_dest()), 28, WHITE), ("PLAN", 14, WHITE),
                                            ("planned 16 gph, 165 KTAS", 12, DIM)])
             caption(p, args.width, "PROPOSED: planned cruise numbers until the flight settles, wind-shaped%s" % ("" if ok else " (NOT SETTLED)"))
         mark(p, x, KBFL, "KBFL")
@@ -302,17 +302,22 @@ def scene_alternate(args, app):
 
 
 def scene_states(args, app):
+    v = lambda t: (t, 28, WHITE)              # noqa: E731
+    tag = lambda t: (t, 14, WHITE)            # noqa: E731
+    head = ("FUEL OVER KBFL", 14, GREY)
+    # The figures are illustrative; the bad and stale looks are the numeric
+    # gauge's existing ones, stood in for here by a tag and a dimmer value.
     states = [
-        ("SETTLED", [("FUEL OVER KBFL", 14, GREY), ("18.4 GAL", 28, WHITE)]),
-        ("PLANNED", [("FUEL OVER KBFL", 14, GREY), ("18.4 GAL   PLAN", 28, WHITE)]),
-        ("NO BASIS", [("FUEL OVER KBFL", 14, GREY), ("----   CLIMB", 28, WHITE)]),
-        ("HELD", [("FUEL OVER KBFL", 14, GREY), ("18.4 GAL   HELD", 28, WHITE)]),
-        ("NO PLAN", [("FUEL OVER DEST", 14, GREY), ("----   NO PLAN", 28, WHITE)]),
-        ("NO LOAD", [("FUEL OVER KBFL", 14, GREY), ("----   NO FUEL LOAD", 28, WHITE)]),
-        ("BAD", [("FUEL OVER KBFL", 14, GREY), ("18.4 GAL", 28, QColor(255, 255, 0)), ("UNCONFIRMED", 14, WHITE)]),
+        ("SETTLED", [head, v("18.4 GAL")]),
+        ("PLANNED", [head, v("18.4 GAL"), tag("PLAN")]),
+        ("NO BASIS", [head, v("----"), tag("CLIMB")]),
+        ("HELD", [head, v("18.4 GAL"), tag("HELD")]),
+        ("NO PLAN", [("FUEL OVER DEST", 14, GREY), v("----"), tag("NO PLAN")]),
+        ("NO LOAD", [head, v("----"), tag("NO FUEL LOAD")]),
+        ("BAD (RESTORED, GAP)", [head, v("18.4 GAL"), tag("UNCONFIRMED")]),
         ("OLD", [("FUEL OVER KBFL", 14, DIM), ("18.4 GAL", 28, DIM)]),
-        ("NEGATIVE", [("FUEL OVER KBFL", 14, GREY), ("-3.2 GAL", 28, WHITE)]),
-        ("ALTERNATE", [("FUEL OVER KBFL", 14, GREY), ("21.2 GAL", 28, WHITE), ("FUEL AT KSBP", 14, GREY), ("9.6 GAL", 20, WHITE)]),
+        ("NEGATIVE", [head, v("-3.2 GAL")]),
+        ("ALTERNATE", [head, v("21.2 GAL"), ("FUEL AT KSBP", 14, GREY), ("9.6 GAL", 20, WHITE)]),
     ]
     cols, bw, bh = 5, 290, 170
     out = QImage(cols * bw, 2 * bh, QImage.Format.Format_RGB32)
