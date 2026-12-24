@@ -44,7 +44,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from verification_report import CSS, STANDING_TEXT, find_leaks, sanitize  # noqa: E402
+from verification_report import CSS, STANDING_TEXT, find_leaks, sanitize, strip_board_ids  # noqa: E402
 import core_imports  # noqa: E402
 
 SCHEMA = "hazard-coverage/1"
@@ -328,7 +328,8 @@ def render_page(rec, today=None):
 def page(args):
     rec = json.loads(pathlib.Path(args.record).read_text(encoding="utf-8"))
     for m in rec["modules"]:
-        m["why"] = sanitize(m.get("why", ""))
+        # The list may cite a board id; the public page may not (check-text fails the deploy).
+        m["why"] = strip_board_ids(sanitize(m.get("why", "")))
     text = render_page(rec)
     leaks = find_leaks(text)
     if leaks:
