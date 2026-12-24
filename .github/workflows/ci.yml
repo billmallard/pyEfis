@@ -30,6 +30,8 @@ jobs:
       # Needed to save data for comment
       pull-requests: write
       contents: write
+      # CERT9a: the hazard-path report reads the previous run's test-results artifact.
+      actions: read
     steps:
     - uses: actions/checkout@v6
     # G61a: tests/flightplan/test_refusal.py reads the engine's source and fails when
@@ -204,11 +206,26 @@ jobs:
       # lists, from the tests that cite a requirement ID, read from this run's per-test
       # coverage contexts. continue-on-error: it gates nothing (CERT9a, the project
       # owner's decision of 2026-12-24). CIFAST: not on a PR, which collects no coverage.
+      # It names what changed since the last report from the same branch, read from the
+      # newest earlier non-PR run that kept one; with none found it says nothing about it.
       if: always() && steps.pytest.outcome != 'skipped' && github.event_name != 'pull_request'
       continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REF: ${{ github.ref_name }}
       run: |
+        prev=""
+        for id in $(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b "$REF" --status completed -L 15 \
+            --json databaseId,event -q ".[] | select(.event != \"pull_request\" and .databaseId != $GITHUB_RUN_ID) | .databaseId"); do
+          rm -rf reports/previous
+          if gh run download "$id" -R "$GITHUB_REPOSITORY" -n test-results -D reports/previous 2>/dev/null \
+              && [ -f reports/previous/hazard_coverage.json ]; then
+            prev="--previous reports/previous/hazard_coverage.json"; break
+          fi
+        done
+        [ -n "$prev" ] || echo "::notice::no earlier hazard-path report on $REF to compare with"
         python tools/hazard_coverage.py report --paths docs/safety/hazard_paths.yaml \
-          --coverage .coverage --record reports/verification.json --out reports/hazard_coverage.json
+          --coverage .coverage --record reports/verification.json --out reports/hazard_coverage.json $prev
         python tools/hazard_coverage.py summary reports/hazard_coverage.json >> "$GITHUB_STEP_SUMMARY"
 
     - name: Keep the test results

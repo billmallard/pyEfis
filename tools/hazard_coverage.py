@@ -23,9 +23,18 @@ neither would make the gap look wider than it is.
 It is a report, not a gate (the project owner's decision, 2026-12-24): ``report`` exits 0
 whatever the numbers are, and nothing fails on them.
 
+Given ``--previous``, the last report from the same branch, ``report`` also names what
+changed since: each module that joined the list, and each listed module whose tagged
+coverage fell by at least ``DROP_STATEMENTS`` points of statements or ``DROP_BRANCHES``
+points of branches, each with the lines no tagged test runs. Informational only, like
+the rest. The thresholds sit above the day-to-day noise of the month of readings
+(2026-11-18 to 2026-12-24), in which one module swung 1.1 points of statements and 2.1
+of branches between runs with no change to it.
+
 Usage (CI, after pytest and ``verification_report.py collect``):
     python tools/hazard_coverage.py report --paths docs/safety/hazard_paths.yaml \
-        --coverage .coverage --record reports/verification.json --out reports/hazard_coverage.json
+        --coverage .coverage --record reports/verification.json --out reports/hazard_coverage.json \
+        [--previous reports/previous/hazard_coverage.json]
     python tools/hazard_coverage.py summary reports/hazard_coverage.json >> "$GITHUB_STEP_SUMMARY"
     python tools/hazard_coverage.py page reports/hazard_coverage.json --out site/hazard_coverage.html
 
@@ -47,6 +56,11 @@ from verification_report import CSS, STANDING_TEXT, find_leaks, sanitize, strip_
 import core_imports  # noqa: E402
 
 SCHEMA = "hazard-coverage/1"
+
+# A listed module's drop is named when tagged coverage falls by at least this many
+# percentage points since the previous report (see the module docstring).
+DROP_STATEMENTS = 3.0
+DROP_BRANCHES = 5.0
 
 
 # --------------------------------------------------------------------------- inputs
@@ -130,6 +144,11 @@ def measure(data_file, modules, tagged):
         path = m["path"]
         all_s = everything.get(path, {}).get("summary")
         tag_s = by_tagged.get(path, {}).get("summary")
+        if path in by_tagged:
+            untagged = by_tagged[path].get("missing_lines", [])
+        else:
+            untagged = sorted(everything.get(path, {}).get("executed_lines", [])
+                              + everything.get(path, {}).get("missing_lines", []))
         reached = set()
         name = next((f for p, f in measured.items() if p == path or p.endswith("/" + path)), None)
         if name:
@@ -146,11 +165,58 @@ def measure(data_file, modules, tagged):
             "all_tests": _numbers(all_s),
             "tagged_tests": _numbers(tag_s),
             "requirements_reaching": sorted(reached),
+            "untagged_lines": line_ranges(untagged) if all_s is not None else "",
         }
         if "core_group" in m:
             row["core_group"] = m["core_group"]
         rows.append(row)
     return rows
+
+
+def line_ranges(lines):
+    """``[3, 4, 5, 9]`` -> ``"3-5, 9"``."""
+    out, run = [], []
+    for n in sorted(lines):
+        if run and n == run[-1] + 1:
+            run.append(n)
+            continue
+        if run:
+            out.append(f"{run[0]}-{run[-1]}" if len(run) > 1 else str(run[0]))
+        run = [n]
+    if run:
+        out.append(f"{run[0]}-{run[-1]}" if len(run) > 1 else str(run[0]))
+    return ", ".join(out)
+
+
+def _points(n, kind):
+    if not n:
+        return None
+    total = n["num_statements"] if kind == "lines" else n["num_branches"]
+    covered = n["covered_lines"] if kind == "lines" else n["covered_branches"]
+    return 100.0 * covered / total if total else None
+
+
+def changes(previous, rows):
+    """What changed since ``previous`` (an earlier hazard_coverage.json): modules that
+    joined the list, and listed modules whose tagged coverage fell noticeably."""
+    before = {m["path"]: m for m in previous.get("modules", [])}
+    joined, dropped = [], []
+    for m in rows:
+        old = before.get(m["path"])
+        if old is None:
+            joined.append({"path": m["path"], "untagged_lines": m.get("untagged_lines", "")})
+            continue
+        fell = {}
+        for kind, limit in (("lines", DROP_STATEMENTS), ("branches", DROP_BRANCHES)):
+            a, b = _points(old.get("tagged_tests"), kind), _points(m.get("tagged_tests"), kind)
+            if a is not None and b is not None and a - b >= limit:
+                fell[kind] = [round(a, 1), round(b, 1)]
+        if fell:
+            dropped.append({"path": m["path"], "fell": fell,
+                            "untagged_lines": m.get("untagged_lines", "")})
+    return {"previous_sha": previous.get("sha", ""), "previous_run_url": previous.get("run_url", ""),
+            "previous_generated_utc": previous.get("generated_utc", ""),
+            "joined": joined, "dropped": dropped}
 
 
 def _total(rows, key):
@@ -188,7 +254,13 @@ def report(args):
         "requirements_cited_not_defined": [i for i in cited if i not in defined],
         "modules": rows,
         "total": {"all_tests": _total(rows, "all_tests"), "tagged_tests": _total(rows, "tagged_tests")},
+        "changes": None,
     }
+    if args.previous:
+        try:
+            out["changes"] = changes(json.loads(pathlib.Path(args.previous).read_text(encoding="utf-8")), rows)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            sys.stderr.write(f"no comparison with the previous report ({args.previous}): {exc}\n")
     dest = pathlib.Path(args.out)
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(out, indent=1, sort_keys=True), encoding="utf-8")
@@ -211,6 +283,33 @@ def cell(n, kind):
 
 
 MODE_LINE = "A report, not a gate. Nothing fails on these numbers."
+
+
+def change_lines(rec):
+    """Plain sentences for what changed since the previous report: ``None`` when the
+    record holds no comparison, ``[]`` when nothing changed noticeably."""
+    ch = rec.get("changes")
+    if not ch:
+        return None
+    out = []
+    for m in ch["joined"]:
+        out.append(f"{m['path']} joined the list. Lines no tagged test runs: "
+                   f"{m['untagged_lines'] or 'none'}.")
+    for m in ch["dropped"]:
+        fell = "; ".join(f"{'statements' if k == 'lines' else 'branches'} {a}% to {b}%"
+                         for k, (a, b) in sorted(m["fell"].items(), key=lambda kv: kv[0] != "lines"))
+        out.append(f"{m['path']} fell ({fell}). Lines no tagged test runs: "
+                   f"{m['untagged_lines'] or 'none'}.")
+    return out
+
+
+def change_heading(rec):
+    ch = rec["changes"]
+    sha = ch.get("previous_sha", "")[:10]
+    return ("Since the previous report" + (f" (at {sha})" if sha else "")
+            + f": modules that joined the list, and listed modules whose tagged coverage fell "
+            f"by {DROP_STATEMENTS:g} points of statements or {DROP_BRANCHES:g} of branches or more. "
+            "Informational; nothing fails on it.")
 
 
 def core_label(m):
@@ -243,6 +342,10 @@ def summary(args):
     t = rec["total"]
     out.append(f"| **Total** | | | {cell(t['tagged_tests'], 'lines')} | {cell(t['tagged_tests'], 'branches')} | "
                f"{cell(t['all_tests'], 'lines')} | {cell(t['all_tests'], 'branches')} | |")
+    lines = change_lines(rec)
+    if lines is not None:
+        out += ["", "### Changes since the previous report", "", change_heading(rec), ""]
+        out += [f"- {line}" for line in lines] or ["Nothing joined the list and nothing fell noticeably."]
     if rec["requirements_cited_not_defined"]:
         out += ["", "Cited by a test but not found as a definition by the spec parser: "
                 + ", ".join(f"`{i}`" for i in rec["requirements_cited_not_defined"]) + "."]
@@ -301,6 +404,11 @@ def render_page(rec):
     h.append(f"<tr><th>Total</th><td></td><td></td><th>{_e(cell(t['tagged_tests'], 'lines'))}</th>"
              f"<th>{_e(cell(t['tagged_tests'], 'branches'))}</th><th>{_e(cell(t['all_tests'], 'lines'))}</th>"
              f"<th>{_e(cell(t['all_tests'], 'branches'))}</th><td></td></tr></table>")
+    lines = change_lines(rec)
+    if lines is not None:
+        h.append(f"<h2>Changes since the previous report</h2><p>{_e(change_heading(rec))}</p>")
+        h.append("<ul>" + "".join(f"<li>{_e(line)}</li>" for line in lines) + "</ul>" if lines
+                 else "<p>Nothing joined the list and nothing fell noticeably.</p>")
     if rec["requirements_cited_not_defined"]:
         h.append("<p>Cited by a test but not found as a definition by the spec parser: "
                  + _e(", ".join(rec["requirements_cited_not_defined"])) + ".</p>")
@@ -332,6 +440,8 @@ def main(argv=None):
     r.add_argument("--coverage", default=".coverage", help="coverage data file with test contexts")
     r.add_argument("--record", required=True, help="verification.json from verification_report.py collect")
     r.add_argument("--out", required=True)
+    r.add_argument("--previous", help="the previous hazard_coverage.json from the same branch, "
+                   "to name what changed since; a missing or unreadable file is skipped")
     s = sub.add_parser("summary", help="hazard_coverage.json -> Markdown job summary")
     s.add_argument("record")
     p = sub.add_parser("page", help="hazard_coverage.json -> a page of the test-evidence site")

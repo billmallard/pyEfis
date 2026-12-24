@@ -311,3 +311,96 @@ def test_page_refuses_to_publish_a_leak(tmp_path):
     out = tmp_path / "hazard_coverage.html"
     assert hc.main(["page", str(p), "--out", str(out)]) == 2
     assert not out.exists()
+
+
+# ---------------------------------------------------------------- changes since the previous report
+
+def test_line_ranges():
+    assert hc.line_ranges([9, 3, 4, 5, 11]) == "3-5, 9, 11"
+    assert hc.line_ranges([]) == ""
+
+
+def test_report_records_the_lines_no_tagged_test_runs(measured):
+    assert hc.main(["report", "--paths", "paths.yaml", "--coverage", ".coverage",
+                    "--record", "rec.json", "--out", "out.json"]) == 0
+    (m,) = json.loads((measured / "out.json").read_text())["modules"]
+    # `return "other"` (line 5) and untagged_path's body (lines 9-11).
+    assert m["untagged_lines"] == "5, 9-11"
+    assert json.loads((measured / "out.json").read_text())["changes"] is None
+
+
+def test_report_names_a_drop_since_the_previous_report(measured):
+    previous = {"sha": "b" * 40, "modules": [{"path": "pkg/mod.py", "tagged_tests": {
+        "num_statements": 8, "covered_lines": 8, "num_branches": 2, "covered_branches": 2}}]}
+    (measured / "prev.json").write_text(json.dumps(previous))
+    assert hc.main(["report", "--paths", "paths.yaml", "--coverage", ".coverage", "--record",
+                    "rec.json", "--out", "out.json", "--previous", "prev.json"]) == 0
+    ch = json.loads((measured / "out.json").read_text())["changes"]
+    assert ch["previous_sha"] == "b" * 40 and ch["joined"] == []
+    assert ch["dropped"] == [{"path": "pkg/mod.py", "untagged_lines": "5, 9-11",
+                              "fell": {"lines": [100.0, 50.0], "branches": [100.0, 50.0]}}]
+
+
+def test_an_unreadable_previous_report_is_skipped(measured):
+    assert hc.main(["report", "--paths", "paths.yaml", "--coverage", ".coverage", "--record",
+                    "rec.json", "--out", "out.json", "--previous", "absent.json"]) == 0
+    assert json.loads((measured / "out.json").read_text())["changes"] is None
+
+
+def _cov(stmts, lines, branches, covered):
+    return {"num_statements": stmts, "covered_lines": lines,
+            "num_branches": branches, "covered_branches": covered}
+
+
+def test_changes_names_joined_modules_and_drops_at_the_thresholds_only():
+    prev = {"modules": [
+        {"path": "a.py", "tagged_tests": _cov(100, 60, 100, 40)},
+        {"path": "b.py", "tagged_tests": _cov(100, 60, 100, 40)},
+        {"path": "c.py", "tagged_tests": _cov(100, 60, 100, 40)},
+    ]}
+    rows = [
+        # a.py: just under both thresholds (2.9 and 4.9 points) is not a drop.
+        {"path": "a.py", "tagged_tests": _cov(1000, 571, 1000, 351), "untagged_lines": "1"},
+        # b.py: exactly the statement threshold.
+        {"path": "b.py", "tagged_tests": _cov(100, 57, 100, 40), "untagged_lines": "2"},
+        # c.py: exactly the branch threshold, statements unchanged.
+        {"path": "c.py", "tagged_tests": _cov(100, 60, 100, 35), "untagged_lines": "3"},
+        {"path": "new.py", "tagged_tests": _cov(10, 2, 0, 0), "untagged_lines": "4-11"},
+    ]
+    ch = hc.changes(prev, rows)
+    assert ch["joined"] == [{"path": "new.py", "untagged_lines": "4-11"}]
+    assert [(d["path"], sorted(d["fell"])) for d in ch["dropped"]] == [
+        ("b.py", ["lines"]), ("c.py", ["branches"])]
+
+
+def test_summary_and_page_show_the_changes(tmp_path, capsys):
+    rec = _sample()
+    rec["changes"] = {"previous_sha": "c" * 40, "previous_run_url": "", "previous_generated_utc": "",
+                      "joined": [{"path": "src/pyefis/fix_reconnect.py", "untagged_lines": "12-20"}],
+                      "dropped": [{"path": "src/pyefis/fix_watchdog.py", "untagged_lines": "40-44",
+                                   "fell": {"branches": [30.0, 25.0], "lines": [45.0, 40.0]}}]}
+    p = tmp_path / "h.json"
+    p.write_text(json.dumps(rec))
+    assert hc.main(["summary", str(p)]) == 0
+    out = capsys.readouterr().out
+    assert "### Changes since the previous report" in out and "(at cccccccccc)" in out
+    assert "- src/pyefis/fix_reconnect.py joined the list. Lines no tagged test runs: 12-20." in out
+    assert ("- src/pyefis/fix_watchdog.py fell (statements 45.0% to 40.0%; branches 30.0% to 25.0%). "
+            "Lines no tagged test runs: 40-44.") in out
+    page = tmp_path / "h.html"
+    assert hc.main(["page", str(p), "--out", str(page)]) == 0
+    text = page.read_text()
+    assert "<h2>Changes since the previous report</h2>" in text and "40-44" in text
+    assert not vr.find_public_text_faults(vr.visible_text(text))
+
+
+def test_no_change_says_so_and_no_comparison_shows_no_section(tmp_path, capsys):
+    rec = _sample()
+    p = tmp_path / "h.json"
+    p.write_text(json.dumps(rec))
+    assert hc.main(["summary", str(p)]) == 0
+    assert "Changes since" not in capsys.readouterr().out
+    rec["changes"] = {"previous_sha": "", "joined": [], "dropped": []}
+    p.write_text(json.dumps(rec))
+    assert hc.main(["summary", str(p)]) == 0
+    assert "Nothing joined the list and nothing fell noticeably." in capsys.readouterr().out
