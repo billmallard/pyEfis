@@ -1,12 +1,14 @@
 # Fuel range rings and fuel over destination (design spike)
 
-Status: **PROPOSAL**, written 2026-12-23. Backlog item FUELRING1 (pyEfis#977,
-board AER-8789), capability CAP-304, under the fuel epic (pyEfis#900). Owner
-AVIONICS; Product, and Safety and Compliance, review. Nothing here is decided.
-This document builds no layer, adds no key to fix-gateway's `database/*.yaml`,
-and chooses no alert, threshold or colour. Every look in the sample frames is
-a placeholder. The key block in section 7 waits on Architecture and Bill, and
-the decisions in section 11 are Bill's.
+Status: **RATIFIED 2026-12-24**: Bill approved D1-D10 (section 11) on the
+AER-8789 card. Written 2026-12-23 as a proposal. Backlog item FUELRING1
+(pyEfis#977, board AER-8789), capability CAP-304, under the fuel epic
+(pyEfis#900). Owner AVIONICS; reviewed by Product and by Safety and
+Compliance. This document builds no layer, adds no key to fix-gateway's
+`database/*.yaml`, and chooses no alert threshold or colour. Every look in the
+sample frames is a placeholder. The key block in section 7 goes to roadmap
+section 9.1 through Architecture's review; no key is minted until its build
+row.
 
 Revised 2026-12-24 for Safety and Compliance's review of PR #979 (S1-S10):
 sections 1.1, 1.4, 2.1-2.3, 3.3, 4, 5, 7, 8 and 11, each change naming the
@@ -660,7 +662,7 @@ none.
 ---
 
 **Fuel range and fuel over destination (amends "Fuel computer (flow
-totalizer)")**: *proposed* 2026-12-23 (FUELRING1, AER-8789, pyEfis
+totalizer)")**: *proposed* 2026-12-23, design ratified by Bill 2026-12-24 (FUELRING1, AER-8789, pyEfis
 `docs/fuel_range_rings.md`; CAP-304). Fuel over destination, range and the
 range rings are projected from the last settled stretch of flight, not this
 instant's flow, and the reserve in use is chosen from the flight's rules and
@@ -798,6 +800,12 @@ row builds on its basis.
 
 ## 11. Decisions for Bill
 
+**Ruled 2026-12-24 by Bill: all ten approved** (card `1b32c61e` on AER-8789).
+D3 was approved without choosing between the two looks; it is recorded as the
+Garmin/BRF1 default (the total ring drawn) under the safety constraint that it
+is never drawn alone. Whether to make it reserve-only stays open to Bill on
+BRF1. D8, offered as an option, was approved: the alternate allowance is in.
+
 - **D1. The basis (section 1):** settled, holding through climbs and descents,
   planned before the first settle. *Recommended.*
 - **D2. With no plan numbers:** show nothing until the first settle (`SETTLING`).
@@ -817,7 +825,8 @@ row builds on its basis.
 - **D7. The alternate:** a figure, not a ring. *Recommended.*
 - **D8. An allowance for the missed approach and the climb at the alternate:**
   an optional profile figure in gallons, no default, subtracted from fuel at
-  the alternate. *An option, not a recommendation* (section 4).
+  the alternate. *Offered as an option; approved*, so it joins FUELRING3 (the
+  profile field) and FUELRING8 (the subtraction) (section 4).
 - **D9. Does FUELMM2's caution act on a PLANNED basis?** A plan flow 15 % low
   reads +4.6 gal high, which would suppress the caution exactly when the plan
   is optimistic. An alert question, Bill's; it sits in fix-gateway#584.
