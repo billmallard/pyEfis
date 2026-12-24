@@ -411,11 +411,25 @@ fills from GDL90 (`layers/traffic.py`). The contract is
   above the symbol, `-12` below), `--` when `TFCkALT` is `bad` or `PALT` is
   absent / `old` / `bad` / `fail`. A trend arrow at +-500 fpm; none when
   `TFCkVS` is `bad`.
-- `TFC FAIL` chip, bottom left, when `TFCCOUNT` is `fail` (receiver failed)
+- `TFC FAIL` chip, bottom left (beside the LAYERS key when the map draws
+  one, drawn over every layer), when `TFCCOUNT` is `fail` (receiver failed)
   or `old` (writer stopped) after it has been seen live. Never live since
   pyEfis started = no receiver fitted, no chip (the gateway's default
   database carries the block either way); a receiver that never comes up
   at all is therefore silent.
+- Internet traffic (TFCNET3, billmallard/pyEfis#966): while `TFCSRC` is 2
+  (fix-gateway's `tfcnet` plugin writes the block) a legend box at the
+  bottom right, stacked above the METAR and RADAR legends (`legend_floor`)
+  and in their style, says `TFC (NET)`; once the source has failed it adds
+  `NO NET TFC` above that line, in the radar's alert colour, in place of
+  the `TFC FAIL` chip (Bill, 2026-12-23: "more like the RADAR and METAR
+  label boxes in the bottom right corner of the map"). The tag comes from
+  `pyefis.weather_client.SOURCE_TAGS`, as `METAR (NET)` and `RADAR (NET)`
+  do. `TFCSRC` absent (an older gateway), 0 or 1 = no legend. With traffic
+  off the box shows only a failure (MAP-DCL-007). The status chip never
+  names the source. Internet targets are drawn exactly as a receiver's:
+  nothing is hidden or limited
+  (`tests/instruments/test_traffic_source_label.py`).
 - No geometric ownship filter (Bill's F6 ruling): a target on top of ownship
   is drawn.
 - Not yet: absolute-altitude mode, air/ground and emitter-category symbols,

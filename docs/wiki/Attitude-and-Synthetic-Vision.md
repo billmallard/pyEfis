@@ -196,9 +196,11 @@ shows.
   terrain. With no relative altitude the tag reads `--` and the target is
   drawn at your level. Targets behind you are not drawn, and a target whose
   reports have stopped is gone no later than 12 s after its last report. Display only: no
-  advisories. The synthetic vision has no traffic-failure indication: no
+  advisories. The synthetic vision has no receiver-failure indication: no
   traffic drawn does not mean no traffic. Only the moving map shows
-  `TFC FAIL`.
+  `TFC FAIL`. Traffic from the internet (fix-gateway's `tfcnet` plugin)
+  is labelled `TFC (NET)` at the bottom left of the attitude indicator,
+  and `NO NET TFC` in amber once that source has failed.
 
 Distance haze fades far terrain into the horizon. The haze distance grows with
 altitude, from the **Haze distance** (40 nm by default) upwards. Close in, a

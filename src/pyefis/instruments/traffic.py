@@ -39,6 +39,15 @@ Reading rules, each from the spec:
 Symbology classes follow GDL90's display recommendations (G§3.5.1.1,
 G§3.5.1.6): alert = yellow, flashing; degraded (NIC or NACp 4 or lower) =
 an open outline instead of a filled symbol; stale = grey, dashed.
+
+Source label (TFCNET3). ``TFCSRC`` (fix-gateway TFCNET2) says what writes
+the block: 0 nothing, 1 an ADS-B receiver, 2 the internet. Internet traffic
+is labelled ``TFC (NET)``, and a failed internet source reads ``NO NET
+TFC`` where a receiver's reads ``TFC FAIL``. The tag comes from the same
+table as ``METAR (NET)`` and ``RADAR (NET)``
+(``pyefis.weather_client.SOURCE_TAGS``). An absent ``TFCSRC`` (a gateway
+before TFCNET2) means ADS-B: no label. The label only annunciates: nothing
+is hidden or limited for internet traffic.
 """
 
 import threading
@@ -47,7 +56,9 @@ from dataclasses import dataclass
 
 from PyQt6.QtGui import QColor
 
+from pyefis import weather_client
 from pyefis.common import non_finite
+from pyefis.instruments import conditions
 
 #: probe bound for ``TFCnTGT``, matching the gateway writer's own (traffic.py
 #: MAX_SLOTS). The block size is discovered, never hard-coded (spec 2.4).
@@ -71,6 +82,16 @@ STALE_HIDE_S = 12.0
 
 #: flash period of an alerted target, seconds per phase.
 FLASH_S = 0.5
+
+#: ``TFCSRC`` values (fix-gateway ``database/traffic.yaml``).
+SOURCE_NONE = 0
+SOURCE_RECEIVER = 1
+SOURCE_INTERNET = 2
+
+#: The weather source each ``TFCSRC`` value names, so a traffic tag comes
+#: from ``weather_client.SOURCE_TAGS`` like the weather layers' tags. The
+#: receiver and "nothing" are not labelled.
+_SOURCE_NAMES = {SOURCE_INTERNET: weather_client.INTERNET}
 
 NORMAL_COLOR = QColor(255, 255, 255)
 ALERT_COLOR = QColor(255, 210, 0)
@@ -146,6 +167,30 @@ def trend(t):
     return 0
 
 
+def source_tag(source):
+    """The tag for ``TFCSRC`` value *source*: "NET" for the internet, None
+    for a receiver, for nothing and for an unknown value (None), and an
+    unlisted value verbatim, never hidden (as ``weather_client.source_tag``
+    shows a weather source it does not know)."""
+    if source is None or source in (SOURCE_NONE, SOURCE_RECEIVER):
+        return None
+    name = _SOURCE_NAMES.get(source)
+    if name is None:
+        return str(source)
+    return weather_client.SOURCE_TAGS.get(name, name)
+
+
+def source_label(tag):
+    """The source label: "TFC (NET)" for tag "NET", None for no tag."""
+    return None if tag is None else "TFC (%s)" % tag
+
+
+def fail_label(tag):
+    """What a failed source reads: "TFC FAIL" for a receiver (no tag),
+    "NO NET TFC" for the internet, as the weather says "NO NET WX"."""
+    return "TFC FAIL" if tag is None else "NO %s TFC" % tag
+
+
 def visible(t, now):
     """A stored target is drawn unless it has been stale past the cap."""
     return not (t.stale and now - t.t_write > STALE_HIDE_S)
@@ -187,6 +232,11 @@ class TrafficBlock:
             self.count_item.failChanged.connect(lambda _f: self._count())
             self.count_item.oldChanged.connect(lambda _o: self._count())
             self._count()
+        # TFCSRC (TFCNET2) is absent on an older gateway: ADS-B, no label.
+        self.source_item = self._get("TFCSRC")
+        if self.source_item is not None:
+            conditions.connect_item(self.source_item,
+                                    lambda _k, _s: self._changed())
         for n in self.slots:
             self.read_slot(n)
 
@@ -274,6 +324,29 @@ class TrafficBlock:
             self._seen_live = True
             return False
         return self._seen_live
+
+    def source(self):
+        """The ``TFCSRC`` value as an int, or None when the key is absent
+        (a gateway before TFCNET2), ``bad`` or ``fail``, or not a number.
+        An ``old`` value is still the last source that wrote the block:
+        a stopped writer is :meth:`source_failed`, not a change of source."""
+        it = self.source_item
+        if it is None or it.bad or it.fail:
+            return None
+        v = _float_or_none(it.value)
+        return None if v is None else int(v)
+
+    def source_tag(self):
+        """"NET" while the internet writes the block, else None."""
+        return source_tag(self.source())
+
+    def source_label(self):
+        """"TFC (NET)" while the internet writes the block, else None."""
+        return source_label(self.source_tag())
+
+    def fail_label(self):
+        """"NO NET TFC" for a failed internet source, else "TFC FAIL"."""
+        return fail_label(self.source_tag())
 
 
 def _float_or_none(v):

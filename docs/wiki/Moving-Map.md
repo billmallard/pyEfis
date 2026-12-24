@@ -10,7 +10,7 @@ right-hand tab column. The instrument type is `moving_map`.
 
 | Element | What it shows |
 |---|---|
-| **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale, `TERR UNAVAIL` when `terrain_mode` is `caution` and there is no usable GPS altitude (`TALT`), `TFC OFF` while the traffic layer is off, and `DCLTR -1` to `DCLTR -4` last while a declutter level hides layers. |
+| **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale, `TERR UNAVAIL` when `terrain_mode` is `caution` and there is no usable GPS altitude (`TALT`), `TFC OFF` while the traffic layer is off and `DCLTR -1` to `DCLTR -4` last while a declutter level hides layers. |
 | **Ownship** | An arrow pointing along your ground track, yellow by default. It turns grey when the position or the ground track is old, bad or failed. While the radar is on, a dark ring outlines it so it stands out on every radar colour. |
 | **Range rings** | Rings at half and full range by default, labelled with their distance in nm. |
 | **Terrain** | Shaded relief coloured by elevation, from green at sea level to white at 14,000 ft, lit from the north-west. Water is blue. |
@@ -72,9 +72,15 @@ traffic, each target is drawn at its position:
 | Open outline | A target with degraded position accuracy (NIC or NACp of 4 or less). |
 | Grey, dashed | A stale target, with no recent report. It goes when fix-gateway drops it, or 12 seconds after its last report at the latest. |
 
-An amber **TFC FAIL** at the bottom left means the traffic source has failed or
+An amber **TFC FAIL** at the bottom left (beside the **LAYERS** key, when the map has one) means the traffic source has failed or
 stopped reporting after it was working, so an empty map does not mean an empty
 sky. An installation that has never had traffic shows nothing.
+
+Traffic from the internet (fix-gateway's `tfcnet` plugin) is drawn exactly as
+receiver traffic is, and labelled: a legend box at the bottom right, above the
+METAR and RADAR legends, says **TFC (NET)**. A failed internet source adds
+**NO NET TFC** in amber above it, in place of **TFC FAIL**. Internet traffic is late and stops with the data link; it is
+never an alert.
 
 You can turn traffic off: the **TRAFFIC** button (`buttons/map-traffic.yaml`),
 the Traffic key in the layer panel, or a control head's TRAFFIC key. While it
@@ -362,7 +368,7 @@ The map reads `LAT`, `LONG`, `TRACK`, `TRACKM`, `GS` (to hold the track when
 slow), `TALT` (caution mode's height) and `MAGVAR`, and the flight-plan
 keys fix-gateway's flight-plan engine publishes. ND mode also reads `TAS`,
 `WINDDIR`, `WINDSPD`, `WPDIS`, `WPETE`, `GSI` and `GSV`. The traffic layer
-reads fix-gateway's traffic block (`TFCCOUNT` and the `TFCn...` slot keys) and
+reads fix-gateway's traffic block (`TFCCOUNT`, `TFCSRC` and the `TFCn...` slot keys) and
 `PALT`; the fly-by arcs come from `FPLfTA`. The map writes `DTOID`, `DTOLAT`,
 `DTOLON`, `DTOTYPE` and `FPLCMD` for a Direct-To, the route block for an
 insert, its range in NM to `range_key` when one is set, and its declutter

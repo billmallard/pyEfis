@@ -373,6 +373,7 @@ def _tags(layer, rot=0.0):
     p.fontMetrics.return_value.height.return_value = 12
     x = moving_map.MapTransform(OWN_LAT, OWN_LON, 10.0, rot, 400, 400, 0.5)
     layer.paint(p, x)
+    layer.paint_overlay(p, x, [])      # TFC FAIL
     return p, [c.args[-1] for c in p.drawText.call_args_list]
 
 

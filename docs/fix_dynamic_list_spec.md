@@ -332,9 +332,10 @@ Block-level keys (one writer, the traffic writer):
 |---|---|---|---|
 | `TFCCOUNT` | int, 0 .. 32 | 3000 | occupied slots after the latest update. Informational -- a reader still checks each slot's `TGT`. `fail` = source failure (§4.7) |
 | `TFCDROP` | int, 0 .. 1000 | 3000 | targets reported in the last second that got no slot because the block was full (§4.6). 0 normally |
+| `TFCSRC` | int, 0 .. 2 | 3000 | what writes the block: 0 nothing, 1 an ADS-B receiver, 2 the internet (fix-gateway TFCNET2). Absent on an older gateway, read as ADS-B. The display labels internet traffic (TFCNET3) |
 
-No other fields. Nothing here is invented beyond the two block-level counters
-and the empty-slot value; every slot field is a GDL90 field or a sub-field of
+No other fields. Nothing here is invented beyond the two block-level counters,
+`TFCSRC` and the empty-slot value; every slot field is a GDL90 field or a sub-field of
 one.
 
 ### 4.6 Slot allocation, update and eviction

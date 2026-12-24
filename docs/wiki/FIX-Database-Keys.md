@@ -66,6 +66,7 @@ airspeed bands; see
 | `ADF1FREQ` | kHz | ADF frequency, 190.0 to 1799.5 in 0.5 kHz steps; the receiver echoes what it is tuned to | HSI (ADF label and NDB ident lookup), the RADIO screen's ADF head | the RADIO screen's ADF head, the map's **TUNE ADF** |
 | `ADF1MODE` | | ADF mode: `0` OFF, `1` ANT, `2` ADF, `3` BFO | HSI, the ADF mode key | the ADF mode key (`buttons/adf1-mode.yaml`) |
 | `TFCCOUNT`, `TFCnTGT` and the `TFCn` slot fields | | ADS-B traffic targets, from fix-gateway's traffic writer | the moving map's traffic layer, synthetic vision traffic | |
+| `TFCSRC` | | What writes the traffic block: `0` nothing, `1` an ADS-B receiver, `2` the internet | the map's `TFC (NET)` legend and `NO NET TFC`, the synthetic vision's traffic legend | |
 | `GLDSTAT`, `GLDRNG1` to `GLDRNG36`, `GLDAPTCNT`, `GLDAPTn` | | Engine-out glide reach: status bits, the reach along each 10 degree true radial (nm) and the reachable airports, from fix-gateway's `glide` plugin | the moving map's glide layer | |
 | `HWIND`, `XWIND` | kt | Headwind (negative is tailwind), crosswind (positive is from the right) | `wind_display` | |
 
