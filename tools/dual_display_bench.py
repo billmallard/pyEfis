@@ -32,6 +32,10 @@ DDB_SECOND_CAP_FPS    cap the second window's repaints (experiment)
 DDB_MAIN_CAP_FPS      cap the main window's repaints (experiment: every
                       widget change waits for, and shares, one flush)
 DDB_SWAP_INTERVAL     QSurfaceFormat swap interval (0 = no vsync)
+DDB_MAIN_TITLE        the main window's title (default DDB-MAIN; the second
+                      window is DDB-SECOND). A Wayland client cannot place
+                      its own windows, so a compositor window rule matching
+                      the title puts each on its output.
 DDB_TIMING            0 disables the per-event timing (overhead control)
 DDB_PATCH             a Python file exec'd before pyEfis starts (throwaway
                       experiments live there, never in pyEfis)
@@ -710,6 +714,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     MAIN_CAP = float(env("DDB_MAIN_CAP_FPS", "0") or 0)
     TIMING = env("DDB_TIMING", "1") != "0"
     FEED_FLAG = env("DDB_FEED_FLAG", "")
+    MAIN_TITLE = env("DDB_MAIN_TITLE", "DDB-MAIN")
 
     if env("DDB_SWAP_INTERVAL", "") != "":
         fmt = QSurfaceFormat.defaultFormat()
@@ -756,6 +761,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     _orig_show = gui.Main.show
 
     def _sfs(self):
+        self.setWindowTitle(MAIN_TITLE)
         placed = place(self, MAIN_OUT) if MAIN_OUT else None
         g = self.geometry()
         emit({"ev": "main_placed", "output": placed or "primary", "fullscreen": True,
@@ -763,6 +769,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
         _orig_sfs(self)
 
     def _show(self):
+        self.setWindowTitle(MAIN_TITLE)
         if MAIN_OUT:
             s = find_screen(MAIN_OUT)
             if s is not None:
@@ -944,6 +951,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             s = next(x for x in gui.screens if x.name == SECOND)
             w2 = QWidget()
             w2.setObjectName("SECOND")
+            w2.setWindowTitle("DDB-SECOND")
             pal = w2.palette()
             pal.setColor(QPalette.ColorRole.Window, QColor("black"))
             w2.setPalette(pal)
