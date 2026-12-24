@@ -158,17 +158,20 @@ def test_value_display_flags(fix, qtbot):
 
     widget.oldFlag(True)
     assert widget.old == True
+    assert widget.getValueText() == "xxx"      # old is removed (IFLAG2)
+    widget.oldFlag(False)
     assert widget.getValueText() == "100.0"
 
     widget.badFlag(True)
     assert widget.bad == True
-    assert widget.getValueText() == "100.0"
+    assert widget.getValueText() == "100.0"    # bad keeps the number
 
     widget.failFlag(True)
     assert widget.fail == True
     assert widget.getValueText() == "xxx"
 
     widget.failFlag(False)
+    widget.badFlag(False)
     widget.annunciateFlag(True)
     assert widget.annunciate == True
     assert widget.textColor == widget.textAnnunciateColor

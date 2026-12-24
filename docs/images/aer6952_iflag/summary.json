@@ -531,11 +531,11 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 14457,
+    "diff_vs_normal": 14463,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 14457,
+    "diff_vs_normal": 14463,
     "kind": "render"
    },
    "fail": {
@@ -547,11 +547,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 16897,
+    "diff_vs_normal": 17390,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 13875,
+    "diff_vs_zero": 15787,
     "kind": "render"
    },
    "normal": {
@@ -562,11 +562,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 14457,
+    "diff_vs_normal": 17370,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 14457,
+    "diff_vs_normal": 17370,
     "kind": "render"
    },
    "zero": {
@@ -1377,11 +1377,11 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 5523,
+    "diff_vs_normal": 5527,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 5523,
+    "diff_vs_normal": 5527,
     "kind": "render"
    },
    "fail": {
@@ -1393,11 +1393,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 5807,
+    "diff_vs_normal": 5818,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 5483,
+    "diff_vs_zero": 5725,
     "kind": "render"
    },
    "normal": {
@@ -1408,11 +1408,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 5523,
+    "diff_vs_normal": 5818,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 5523,
+    "diff_vs_normal": 5818,
     "kind": "render"
    },
    "zero": {
@@ -1705,11 +1705,11 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 4011,
+    "diff_vs_normal": 4035,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 4011,
+    "diff_vs_normal": 4035,
     "kind": "render"
    },
    "fail": {
@@ -1721,11 +1721,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 7158,
+    "diff_vs_normal": 7280,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 4190,
+    "diff_vs_zero": 7408,
     "kind": "render"
    },
    "normal": {
@@ -1736,11 +1736,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 4011,
+    "diff_vs_normal": 7280,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 4011,
+    "diff_vs_normal": 7280,
     "kind": "render"
    },
    "zero": {
@@ -1906,11 +1906,11 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 2508,
+    "diff_vs_normal": 2534,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 2508,
+    "diff_vs_normal": 2534,
     "kind": "render"
    },
    "fail": {
@@ -1922,11 +1922,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 3685,
+    "diff_vs_normal": 4076,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 2049,
+    "diff_vs_zero": 3574,
     "kind": "render"
    },
    "normal": {
@@ -1937,11 +1937,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 2508,
+    "diff_vs_normal": 4076,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 2508,
+    "diff_vs_normal": 4076,
     "kind": "render"
    },
    "zero": {
@@ -1957,11 +1957,11 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 4788,
+    "diff_vs_normal": 4790,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 4788,
+    "diff_vs_normal": 4790,
     "kind": "render"
    },
    "fail": {
@@ -1973,11 +1973,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 5087,
+    "diff_vs_normal": 5119,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 4758,
+    "diff_vs_zero": 4951,
     "kind": "render"
    },
    "normal": {
@@ -1988,11 +1988,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 4788,
+    "diff_vs_normal": 5119,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 4788,
+    "diff_vs_normal": 5119,
     "kind": "render"
    },
    "zero": {

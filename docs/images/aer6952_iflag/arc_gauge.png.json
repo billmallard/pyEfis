@@ -1,8 +1,8 @@
 {
  "schema": "evidence-sidecar/1",
- "commit": "0c00a690",
- "run": "local: tools/render_flag_states.py --out <scratch> --types <the 21 IFLAG5 types>, then --sheets (AER-7226)",
+ "commit": "abf13925",
+ "run": "local: tools/render_flag_states.py --out /tmp/paperclip-run-aer-8756-760047d6-ef3-XNtc25/iflag --types arc_gauge horizontal_bar_gauge vertical_bar_gauge numeric_display value_text --sheets docs/images/aer6952_iflag",
  "device": "Qt offscreen platform, render_instrument mock FIX db",
- "sha256": "0b0afc150aa888914a4c1a3842380f4634fa12978451fd808b5c7c0eab24d48d",
- "created_utc": "2026-12-03T16:30:21Z"
+ "sha256": "549b322b4c7141ab8802870658862e0c3764bb630ebf79070a81731651cddef7",
+ "created_utc": "2026-12-23T15:54:59Z"
 }
