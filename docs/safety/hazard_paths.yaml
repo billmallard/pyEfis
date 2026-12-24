@@ -5,9 +5,10 @@
 #
 # What the list is for: tools/hazard_coverage.py reports the statement and branch
 # coverage that tests citing a requirement ID achieve on these modules, and on these
-# modules only, beside the coverage from the whole suite. It is a report, not a gate,
-# until the date in report_only_until; whether it gates after that is the project
-# owner's decision.
+# modules only, beside the coverage from the whole suite. It is a report, not a gate:
+# the project owner decided on 2026-12-24, after a month of readings, that it gates
+# nothing, because a floor on these numbers is cheapest to clear by tagging an existing
+# test, which adds no testing.
 #
 # The core list: core_list names core_modules.yaml, the primary-flight core that the
 # import, boot and write checks read. The report shows each module's group in it. Every
@@ -20,7 +21,6 @@
 # exists or a cited row is not in the hazard assessment.
 
 version: 1
-report_only_until: 2026-12-19
 core_list: core_modules.yaml
 
 modules:
