@@ -295,6 +295,30 @@ def judge(run, feed_hz=20.0, second_content=None):
     return v
 
 
+def touch_latency(injects, probe):
+    """Median touch latency, from each injected tap (wall clock, written by
+    the touch subcommand) to the GUI thread receiving it, and on to the end
+    of the first flush that repainted the touched widget (the probe's
+    touch_frame record). Taps the probe never saw are counted, not guessed."""
+    inj = [r for r in injects if r.get("ev") == "inject"]
+    presses = [r for r in probe if r.get("ev") == "press" and r.get("kind") == "TouchBegin"]
+    frames = [r for r in probe if r.get("ev") == "touch_frame"]
+    to_press, to_frame, missed = [], [], 0
+    for r in inj:
+        p = next((x for x in presses if x["t"] >= r["t"] - 0.005), None)
+        if p is None or p["t"] - r["t"] > 1.0:
+            missed += 1
+            continue
+        to_press.append((p["t"] - r["t"]) * 1000.0)
+        f = next((x for x in frames if abs(x["press_t"] - p["t"]) < 0.005), None)
+        if f is not None:
+            to_frame.append((f["frame_end_t"] - r["t"]) * 1000.0)
+    med = lambda v: _round(statistics.median(v), 1) if v else None
+    return {"touch_inject_to_press_ms": med(to_press), "touch_inject_to_frame_ms": med(to_frame),
+            "touch_inject_to_frame_max_ms": _round(max(to_frame), 1) if to_frame else None,
+            "touch_taps": len(inj), "touch_missed": missed}
+
+
 def spread(values):
     vals = [x for x in values if x is not None]
     if not vals:
@@ -330,6 +354,9 @@ def summarize_dirs(dirs):
             run["gap_p95_ms"] = max(x for x in (p["gap_p95_ms"] for p in probes) if x is not None) \
                 if any(p["gap_p95_ms"] is not None for p in probes) else None
             run["second_process"] = probes[1]
+        tp = os.path.join(d, "touch.jsonl")
+        if os.path.exists(tp) and paths:
+            run.update(touch_latency(load_jsonl(tp), load_jsonl(paths[0])))
         groups.setdefault(meta["config"], {"meta": meta, "runs": []})["runs"].append(
             {"dir": d, "run": run, "sys": _sys_summary(d)})
     out = []
@@ -341,7 +368,8 @@ def summarize_dirs(dirs):
         row = {"config": cfg, "meta": meta, "repeats": len(runs), "second_content": content}
         for k in ("main_attitude", "main_air", "second_metric", "gap_p95_ms", "gui_busy", "gui_cpu",
                   "proc_cpu", "gpu_render", "gpu_all", "metacall_ms_per_s", "timer_ms_per_s",
-                  "svs_fps", "touch_press_to_frame_ms", "gap_max_ms"):
+                  "svs_fps", "touch_press_to_frame_ms", "gap_max_ms", "touch_inject_to_press_ms",
+                  "touch_inject_to_frame_ms", "touch_inject_to_frame_max_ms", "touch_missed"):
             row[k] = spread([r.get(k) for r in runs])
         row["main_air_slowest"] = runs[0].get("main_air_slowest")
         row["second_slowest"] = runs[0].get("second_slowest")

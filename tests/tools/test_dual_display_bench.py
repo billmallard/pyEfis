@@ -225,3 +225,17 @@ def test_drm_engine_ns_dedupes_clients(tmp_path, monkeypatch):
     monkeypatch.setattr(ddb.glob, "glob", lambda pat: list(fd))
     monkeypatch.setattr(ddb, "_read", lambda p, default=None: fd.get(p, default))
     assert ddb.drm_engine_ns(1) == {"render": 1250, "all": 1750}
+
+
+def test_touch_latency_pairs_each_tap_with_its_press_and_frame():
+    inj = [{"ev": "inject", "t": 100.0}, {"ev": "inject", "t": 102.0}, {"ev": "inject", "t": 104.0}]
+    probe = [{"ev": "press", "kind": "TouchBegin", "t": 100.05},
+             {"ev": "press", "kind": "MouseButtonPress", "t": 100.051},
+             {"ev": "touch_frame", "press_t": 100.0501, "frame_end_t": 100.08},
+             {"ev": "press", "kind": "TouchBegin", "t": 102.01},
+             {"ev": "touch_frame", "press_t": 102.0102, "frame_end_t": 102.05}]
+    got = ddb.touch_latency(inj, probe)
+    assert got["touch_taps"] == 3 and got["touch_missed"] == 1   # the third tap never arrived
+    assert got["touch_inject_to_press_ms"] == pytest.approx(30.0)   # median of 50 and 10
+    assert got["touch_inject_to_frame_ms"] == pytest.approx(65.0)   # median of 80 and 50
+    assert got["touch_inject_to_frame_max_ms"] == pytest.approx(80.0)
