@@ -78,7 +78,9 @@ def experiments_table(data):
               ("x-cap2nd15", "second window capped at 15/s"),
               ("x-capboth", "main capped 30 + second capped 15"),
               ("y-syncsvs-cap2nd15", "one flush per SVS frame + second capped 15"),
-              ("x-2proc-six-1920x1080", "second display as its own process"),
+              ("y-2proc-six-1920x1080", "second display as its own process"),
+              ("y-feedatt-six-1920x1080", "DSP3h's 13-key feed (no engine keys)"),
+              ("y-feedatt-2proc-six-1920x1080", "13-key feed + second display as its own process"),
               ("x-novsync", "swap interval 0 (no vsync), diagnostic"),
               ("x-membw2", "2 threads of memory-copy load, diagnostic"),
               ("x-timingoff", "probe timing off, overhead control"),
@@ -110,6 +112,11 @@ def main():
     sweep_table(data)
     experiments_table(data)
     for b, rows in data.items():
+        # x-2proc on the Pi is invalid: both processes' windows carried the
+        # same title, so the labwc rule stacked them on one output and the
+        # hidden one was throttled. y-2proc is the corrected run.
+        if b == "pi5":
+            rows = {k: v for k, v in rows.items() if k != "x-2proc-six-1920x1080"}
         full_table(b, rows)
 
 
