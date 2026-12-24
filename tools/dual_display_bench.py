@@ -465,6 +465,11 @@ def feed_values(t):
     return v
 
 
+# DSP3h's feed (AER-8754): attitude, position and air data only.
+ATTITUDE_KEYS = ("LAT", "LONG", "ALT", "TALT", "PITCH", "ROLL", "HEAD", "TRACK", "IAS", "GS",
+                 "VS", "ALAT", "GPS_FIX_TYPE")
+
+
 def feed_lines(vals):
     return "".join(("@w%s;%d\n" % (k, v)) if k == "GPS_FIX_TYPE" else ("@w%s;%.6f\n" % (k, v))
                    for k, v in vals.items())
@@ -482,7 +487,10 @@ def cmd_feed(a):
         t = time.time() - t0
         if t > secs:
             break
-        s.sendall(feed_lines(feed_values(t)).encode())
+        vals = feed_values(t)
+        if a.keys == "attitude":
+            vals = {k: vals[k] for k in ATTITUDE_KEYS}
+        s.sendall(feed_lines(vals).encode())
         try:
             while s.recv(65536):
                 pass
@@ -1222,6 +1230,8 @@ def main(argv=None):
     f.add_argument("--hz", type=float, default=20.0)
     f.add_argument("--host", default="127.0.0.1")
     f.add_argument("--port", type=int, default=3490)
+    f.add_argument("--keys", choices=("all", "attitude"), default="all",
+                   help="all: attitude, air data and engine; attitude: DSP3h's 13 keys")
     s = sub.add_parser("sample")
     s.add_argument("out")
     s.add_argument("seconds", type=float)
