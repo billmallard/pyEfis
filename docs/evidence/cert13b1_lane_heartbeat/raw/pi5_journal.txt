@@ -1,0 +1,224 @@
+2026-12-07T08:54:27-06:00 pyefis python[195015]: INFO:20261207-08:54:27:root - Starting pyEFIS
+2026-12-07T08:55:01-06:00 pyefis python[195064]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-07T08:55:01-06:00 pyefis python[195015]: WARNING:20261207-08:55:01:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-07T08:55:07-06:00 pyefis python[195015]: INFO:20261207-08:55:07:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.27 s (longest so far)
+2026-12-07T08:55:40-06:00 pyefis python[195015]: INFO:20261207-08:55:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.29 s (longest so far)
+2026-12-07T09:23:12-06:00 pyefis python[195015]: INFO:20261207-09:23:12:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.42 s (longest so far)
+2026-12-08T10:18:38-06:00 pyefis python[195015]: INFO:20261208-10:18:38:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.25 s (longest so far)
+2026-12-08T10:18:38-06:00 pyefis python[195015]: CRITICAL:20261208-10:18:38:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-08T10:18:38-06:00 pyefis python[195015]: WARNING:20261208-10:18:38:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-08T10:18:39-06:00 pyefis python[248475]: INFO:20261208-10:18:39:root - Starting pyEFIS
+2026-12-08T10:19:16-06:00 pyefis python[248502]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-08T10:19:16-06:00 pyefis python[248475]: WARNING:20261208-10:19:16:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T10:17:59-06:00 pyefis python[248475]: INFO:20261209-10:17:59:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.94 s (longest so far)
+2026-12-09T10:18:01-06:00 pyefis python[248475]: INFO:20261209-10:18:01:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.31 s (longest so far)
+2026-12-09T10:18:01-06:00 pyefis python[248475]: CRITICAL:20261209-10:18:01:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-09T10:18:01-06:00 pyefis python[248475]: WARNING:20261209-10:18:01:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-09T10:18:02-06:00 pyefis python[293107]: INFO:20261209-10:18:02:root - Starting pyEFIS
+2026-12-09T10:18:39-06:00 pyefis python[293134]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T10:18:39-06:00 pyefis python[293107]: WARNING:20261209-10:18:39:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-09T10:20:36-06:00 pyefis python[293107]: INFO:20261209-10:20:36:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.55 s (longest so far)
+2026-12-09T10:20:40-06:00 pyefis python[293107]: INFO:20261209-10:20:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.85 s (longest so far)
+2026-12-09T10:20:43-06:00 pyefis python[293107]: INFO:20261209-10:20:43:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.65 s (longest so far)
+2026-12-09T10:20:47-06:00 pyefis python[293344]: INFO:20261209-10:20:47:root - Starting pyEFIS
+2026-12-09T10:21:23-06:00 pyefis python[293371]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-09T10:21:23-06:00 pyefis python[293344]: WARNING:20261209-10:21:23:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T10:18:50-06:00 pyefis python[293344]: INFO:20261210-10:18:50:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.98 s (longest so far)
+2026-12-10T10:18:52-06:00 pyefis python[293344]: INFO:20261210-10:18:52:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.88 s (longest so far)
+2026-12-10T10:18:52-06:00 pyefis python[293344]: CRITICAL:20261210-10:18:52:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-10T10:18:52-06:00 pyefis python[293344]: WARNING:20261210-10:18:52:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-10T10:18:53-06:00 pyefis python[340105]: INFO:20261210-10:18:53:root - Starting pyEFIS
+2026-12-10T10:19:30-06:00 pyefis python[340132]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T10:19:30-06:00 pyefis python[340105]: WARNING:20261210-10:19:30:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T19:49:37-06:00 pyefis python[356529]: INFO:20261210-19:49:37:root - Starting pyEFIS
+2026-12-10T19:50:14-06:00 pyefis python[356550]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T19:50:14-06:00 pyefis python[356529]: WARNING:20261210-19:50:14:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T20:10:41-06:00 pyefis python[360627]: INFO:20261210-20:10:41:root - Starting pyEFIS
+2026-12-10T20:11:18-06:00 pyefis python[360654]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T20:11:18-06:00 pyefis python[360627]: WARNING:20261210-20:11:18:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-10T20:12:14-06:00 pyefis python[360627]: INFO:20261210-20:12:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.64 s (longest so far)
+2026-12-10T20:13:58-06:00 pyefis python[361166]: INFO:20261210-20:13:58:root - Starting pyEFIS
+2026-12-10T20:14:35-06:00 pyefis python[361187]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-10T20:14:35-06:00 pyefis python[361166]: WARNING:20261210-20:14:35:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T08:34:26-06:00 pyefis python[382356]: INFO:20261211-08:34:26:root - Starting pyEFIS
+2026-12-11T08:35:03-06:00 pyefis python[382404]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T08:35:03-06:00 pyefis python[382356]: WARNING:20261211-08:35:03:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T10:10:47-06:00 pyefis python[386587]: INFO:20261211-10:10:47:root - Starting pyEFIS
+2026-12-11T10:11:24-06:00 pyefis python[386615]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T10:11:24-06:00 pyefis python[386587]: WARNING:20261211-10:11:24:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T10:20:15-06:00 pyefis python[386587]: INFO:20261211-10:20:15:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.51 s (longest so far)
+2026-12-11T10:20:20-06:00 pyefis python[386587]: INFO:20261211-10:20:20:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.98 s (longest so far)
+2026-12-11T10:20:21-06:00 pyefis python[386587]: INFO:20261211-10:20:21:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.09 s (longest so far)
+2026-12-11T10:20:22-06:00 pyefis python[386587]: INFO:20261211-10:20:22:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.25 s (longest so far)
+2026-12-11T10:20:22-06:00 pyefis python[386587]: CRITICAL:20261211-10:20:22:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-11T10:20:22-06:00 pyefis python[386587]: WARNING:20261211-10:20:22:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-11T10:20:23-06:00 pyefis python[389112]: INFO:20261211-10:20:23:root - Starting pyEFIS
+2026-12-11T10:21:00-06:00 pyefis python[389140]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T10:21:00-06:00 pyefis python[389112]: WARNING:20261211-10:21:00:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T18:58:40-06:00 pyefis python[389112]: INFO:20261211-18:58:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.95 s (longest so far)
+2026-12-11T18:58:42-06:00 pyefis python[389112]: INFO:20261211-18:58:42:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.88 s (longest so far)
+2026-12-11T18:58:42-06:00 pyefis python[389112]: CRITICAL:20261211-18:58:42:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-11T18:58:42-06:00 pyefis python[389112]: WARNING:20261211-18:58:42:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-11T18:58:43-06:00 pyefis python[406379]: INFO:20261211-18:58:43:root - Starting pyEFIS
+2026-12-11T18:59:20-06:00 pyefis python[406407]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T18:59:20-06:00 pyefis python[406379]: WARNING:20261211-18:59:20:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-11T19:28:25-06:00 pyefis python[408195]: INFO:20261211-19:28:25:root - Starting pyEFIS
+2026-12-11T19:29:01-06:00 pyefis python[408223]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-11T19:29:01-06:00 pyefis python[408195]: WARNING:20261211-19:29:01:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-12T10:18:46-06:00 pyefis python[408195]: INFO:20261212-10:18:46:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.81 s (longest so far)
+2026-12-12T10:18:48-06:00 pyefis python[408195]: INFO:20261212-10:18:48:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.92 s (longest so far)
+2026-12-12T10:18:48-06:00 pyefis python[408195]: CRITICAL:20261212-10:18:48:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-12T10:18:48-06:00 pyefis python[408195]: WARNING:20261212-10:18:48:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-12T10:18:49-06:00 pyefis python[436281]: INFO:20261212-10:18:49:root - Starting pyEFIS
+2026-12-12T10:19:26-06:00 pyefis python[436320]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-12T10:19:26-06:00 pyefis python[436281]: WARNING:20261212-10:19:26:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-13T10:18:58-06:00 pyefis python[436281]: INFO:20261213-10:18:58:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.76 s (longest so far)
+2026-12-13T10:18:58-06:00 pyefis python[436281]: CRITICAL:20261213-10:18:58:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-13T10:18:58-06:00 pyefis python[436281]: WARNING:20261213-10:18:58:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-13T10:19:00-06:00 pyefis python[480477]: INFO:20261213-10:19:00:root - Starting pyEFIS
+2026-12-13T10:19:37-06:00 pyefis python[480515]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-13T10:19:37-06:00 pyefis python[480477]: WARNING:20261213-10:19:37:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-13T19:32:40-06:00 pyefis python[496485]: INFO:20261213-19:32:40:root - Starting pyEFIS
+2026-12-13T19:32:47-06:00 pyefis python[496485]: INFO:20261213-19:32:47:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.54 s (longest so far)
+2026-12-13T19:33:17-06:00 pyefis python[496523]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-13T19:33:17-06:00 pyefis python[496485]: WARNING:20261213-19:33:17:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-14T10:18:10-06:00 pyefis python[525338]: INFO:20261214-10:18:10:root - Starting pyEFIS
+2026-12-14T10:18:47-06:00 pyefis python[525377]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-14T10:18:47-06:00 pyefis python[525338]: WARNING:20261214-10:18:47:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T01:21:30-06:00 pyefis python[525338]: INFO:20261215-01:21:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.71 s (longest so far)
+2026-12-15T01:21:33-06:00 pyefis python[525338]: INFO:20261215-01:21:33:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.28 s (longest so far)
+2026-12-15T01:25:42-06:00 pyefis python[525338]: INFO:20261215-01:25:42:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.31 s (longest so far)
+2026-12-15T01:25:42-06:00 pyefis python[525338]: CRITICAL:20261215-01:25:42:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-15T01:25:42-06:00 pyefis python[525338]: WARNING:20261215-01:25:42:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-15T01:25:42-06:00 pyefis python[554348]: INFO:20261215-01:25:42:root - Starting pyEFIS
+2026-12-15T01:25:58-06:00 pyefis python[554524]: INFO:20261215-01:25:58:root - Starting pyEFIS
+2026-12-15T01:26:36-06:00 pyefis python[554524]: WARNING:20261215-01:26:36:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T01:26:36-06:00 pyefis python[554555]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T01:26:40-06:00 pyefis python[554524]: INFO:20261215-01:26:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.77 s (longest so far)
+2026-12-15T01:26:47-06:00 pyefis python[554524]: INFO:20261215-01:26:47:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.28 s (longest so far)
+2026-12-15T01:26:47-06:00 pyefis python[554524]: CRITICAL:20261215-01:26:47:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-15T01:26:47-06:00 pyefis python[554524]: WARNING:20261215-01:26:47:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-15T01:26:48-06:00 pyefis python[554644]: INFO:20261215-01:26:48:root - Starting pyEFIS
+2026-12-15T01:27:25-06:00 pyefis python[554675]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T01:27:25-06:00 pyefis python[554644]: WARNING:20261215-01:27:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T01:27:26-06:00 pyefis python[554644]: INFO:20261215-01:27:26:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.51 s (longest so far)
+2026-12-15T01:27:29-06:00 pyefis python[554644]: INFO:20261215-01:27:29:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.84 s (longest so far)
+2026-12-15T01:27:30-06:00 pyefis python[554644]: INFO:20261215-01:27:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.45 s (longest so far)
+2026-12-15T01:27:38-06:00 pyefis python[554758]: INFO:20261215-01:27:38:root - Starting pyEFIS
+2026-12-15T01:28:15-06:00 pyefis python[554789]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T01:28:15-06:00 pyefis python[554758]: WARNING:20261215-01:28:15:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T01:28:21-06:00 pyefis python[554758]: INFO:20261215-01:28:21:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.54 s (longest so far)
+2026-12-15T01:29:12-06:00 pyefis python[554758]: INFO:20261215-01:29:12:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.94 s (longest so far)
+2026-12-15T01:29:15-06:00 pyefis python[554758]: INFO:20261215-01:29:15:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.29 s (longest so far)
+2026-12-15T01:30:53-06:00 pyefis python[555769]: INFO:20261215-01:30:53:root - Starting pyEFIS
+2026-12-15T01:31:30-06:00 pyefis python[555809]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T01:31:30-06:00 pyefis python[555769]: WARNING:20261215-01:31:30:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T01:31:40-06:00 pyefis python[555769]: INFO:20261215-01:31:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.57 s (longest so far)
+2026-12-15T08:31:28-06:00 pyefis python[555769]: INFO:20261215-08:31:28:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.80 s (longest so far)
+2026-12-15T08:31:30-06:00 pyefis python[555769]: INFO:20261215-08:31:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.21 s (longest so far)
+2026-12-15T08:31:36-06:00 pyefis python[568247]: INFO:20261215-08:31:36:root - Starting pyEFIS
+2026-12-15T08:32:13-06:00 pyefis python[568285]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T08:32:13-06:00 pyefis python[568247]: WARNING:20261215-08:32:13:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-15T10:18:41-06:00 pyefis python[568247]: INFO:20261215-10:18:41:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.80 s (longest so far)
+2026-12-15T10:18:42-06:00 pyefis python[568247]: INFO:20261215-10:18:42:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.48 s (longest so far)
+2026-12-15T10:18:42-06:00 pyefis python[568247]: CRITICAL:20261215-10:18:42:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-15T10:18:42-06:00 pyefis python[568247]: WARNING:20261215-10:18:42:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-15T10:18:44-06:00 pyefis python[574282]: INFO:20261215-10:18:44:root - Starting pyEFIS
+2026-12-15T10:19:21-06:00 pyefis python[574320]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-15T10:19:21-06:00 pyefis python[574282]: WARNING:20261215-10:19:21:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-16T10:18:01-06:00 pyefis python[574282]: INFO:20261216-10:18:01:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.77 s (longest so far)
+2026-12-16T10:18:03-06:00 pyefis python[620086]: INFO:20261216-10:18:03:root - Starting pyEFIS
+2026-12-16T10:18:40-06:00 pyefis python[620125]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-16T10:18:40-06:00 pyefis python[620086]: WARNING:20261216-10:18:40:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T06:18:37-06:00 pyefis python[620086]: CRITICAL:20261217-06:18:37:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-17T06:18:37-06:00 pyefis python[620086]: WARNING:20261217-06:18:37:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-17T06:18:38-06:00 pyefis python[657219]: INFO:20261217-06:18:38:root - Starting pyEFIS
+2026-12-17T06:19:15-06:00 pyefis python[657258]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T06:19:15-06:00 pyefis python[657219]: WARNING:20261217-06:19:15:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T10:09:14-06:00 pyefis python[657219]: INFO:20261217-10:09:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.68 s (longest so far)
+2026-12-17T10:09:14-06:00 pyefis python[657219]: CRITICAL:20261217-10:09:14:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-17T10:09:14-06:00 pyefis python[657219]: WARNING:20261217-10:09:14:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-17T10:09:15-06:00 pyefis python[667841]: INFO:20261217-10:09:15:root - Starting pyEFIS
+2026-12-17T10:09:52-06:00 pyefis python[667880]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T10:09:52-06:00 pyefis python[667841]: WARNING:20261217-10:09:52:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-17T10:11:46-06:00 pyefis python[669712]: INFO:20261217-10:11:46:root - Starting pyEFIS
+2026-12-17T10:12:23-06:00 pyefis python[669751]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-17T10:12:23-06:00 pyefis python[669712]: WARNING:20261217-10:12:23:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-18T06:18:40-06:00 pyefis python[669712]: INFO:20261218-06:18:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.62 s (longest so far)
+2026-12-18T06:18:40-06:00 pyefis python[669712]: CRITICAL:20261218-06:18:40:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-18T06:18:40-06:00 pyefis python[669712]: WARNING:20261218-06:18:40:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-18T06:18:41-06:00 pyefis python[706954]: INFO:20261218-06:18:41:root - Starting pyEFIS
+2026-12-18T06:19:18-06:00 pyefis python[706994]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-18T06:19:18-06:00 pyefis python[706954]: WARNING:20261218-06:19:18:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T06:18:48-06:00 pyefis python[751753]: INFO:20261219-06:18:48:root - Starting pyEFIS
+2026-12-19T06:19:25-06:00 pyefis python[751792]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T06:19:25-06:00 pyefis python[751753]: WARNING:20261219-06:19:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T08:45:58-06:00 pyefis python[757904]: INFO:20261219-08:45:58:root - Starting pyEFIS
+2026-12-19T08:46:35-06:00 pyefis python[757944]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T08:46:35-06:00 pyefis python[757904]: WARNING:20261219-08:46:35:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T09:52:49-06:00 pyefis python[762218]: INFO:20261219-09:52:49:root - Starting pyEFIS
+2026-12-19T09:53:26-06:00 pyefis python[762257]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T09:53:26-06:00 pyefis python[762218]: WARNING:20261219-09:53:26:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T10:12:22-06:00 pyefis python[762218]: INFO:20261219-10:12:22:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.55 s (longest so far)
+2026-12-19T10:12:23-06:00 pyefis python[762218]: INFO:20261219-10:12:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.03 s (longest so far)
+2026-12-19T10:12:23-06:00 pyefis python[762218]: CRITICAL:20261219-10:12:23:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-19T10:12:23-06:00 pyefis python[762218]: WARNING:20261219-10:12:23:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-19T10:12:24-06:00 pyefis python[765062]: INFO:20261219-10:12:24:root - Starting pyEFIS
+2026-12-19T10:13:01-06:00 pyefis python[765101]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T10:13:01-06:00 pyefis python[765062]: WARNING:20261219-10:13:01:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T10:13:48-06:00 pyefis python[765311]: INFO:20261219-10:13:48:root - Starting pyEFIS
+2026-12-19T10:14:26-06:00 pyefis python[765346]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T10:14:26-06:00 pyefis python[765311]: WARNING:20261219-10:14:26:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T10:20:10-06:00 pyefis python[765615]: INFO:20261219-10:20:10:root - Starting pyEFIS
+2026-12-19T10:20:44-06:00 pyefis python[765649]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T10:20:44-06:00 pyefis python[765615]: WARNING:20261219-10:20:44:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T10:21:51-06:00 pyefis python[765615]: INFO:20261219-10:21:51:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.25 s (longest so far)
+2026-12-19T10:24:27-06:00 pyefis python[765787]: INFO:20261219-10:24:27:root - Starting pyEFIS
+2026-12-19T10:25:01-06:00 pyefis python[765821]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T10:25:01-06:00 pyefis python[765787]: WARNING:20261219-10:25:01:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-19T10:26:08-06:00 pyefis python[765787]: INFO:20261219-10:26:08:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.01 s (longest so far)
+2026-12-19T10:32:41-06:00 pyefis python[765787]: CRITICAL:20261219-10:32:41:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-19T10:32:41-06:00 pyefis python[765787]: WARNING:20261219-10:32:41:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-19T10:32:42-06:00 pyefis python[767313]: INFO:20261219-10:32:42:root - Starting pyEFIS
+2026-12-19T10:33:19-06:00 pyefis python[767353]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-19T10:33:19-06:00 pyefis python[767313]: WARNING:20261219-10:33:19:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-20T06:18:51-06:00 pyefis python[767313]: INFO:20261220-06:18:51:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.81 s (longest so far)
+2026-12-20T06:18:52-06:00 pyefis python[804408]: INFO:20261220-06:18:52:root - Starting pyEFIS
+2026-12-20T06:19:29-06:00 pyefis python[804448]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-20T06:19:29-06:00 pyefis python[804408]: WARNING:20261220-06:19:29:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-21T06:18:09-06:00 pyefis python[804408]: INFO:20261221-06:18:09:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.64 s (longest so far)
+2026-12-21T06:18:09-06:00 pyefis python[804408]: CRITICAL:20261221-06:18:09:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-21T06:18:09-06:00 pyefis python[804408]: WARNING:20261221-06:18:09:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-21T06:18:10-06:00 pyefis python[848795]: INFO:20261221-06:18:10:root - Starting pyEFIS
+2026-12-21T06:18:47-06:00 pyefis python[848834]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-21T06:18:47-06:00 pyefis python[848795]: WARNING:20261221-06:18:47:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-21T07:39:30-06:00 pyefis python[848795]: INFO:20261221-07:39:30:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.83 s (longest so far)
+2026-12-21T07:39:30-06:00 pyefis python[848795]: CRITICAL:20261221-07:39:30:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-21T07:39:30-06:00 pyefis python[848795]: WARNING:20261221-07:39:30:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-21T07:39:31-06:00 pyefis python[854031]: INFO:20261221-07:39:31:root - Starting pyEFIS
+2026-12-21T07:40:08-06:00 pyefis python[854071]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-21T07:40:08-06:00 pyefis python[854031]: WARNING:20261221-07:40:08:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-21T07:41:04-06:00 pyefis python[854225]: INFO:20261221-07:41:04:root - Starting pyEFIS
+2026-12-21T07:41:41-06:00 pyefis python[854257]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-21T07:41:41-06:00 pyefis python[854225]: WARNING:20261221-07:41:41:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-22T06:18:34-06:00 pyefis python[854225]: INFO:20261222-06:18:34:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.50 s (longest so far)
+2026-12-22T06:18:35-06:00 pyefis python[854225]: INFO:20261222-06:18:35:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.73 s (longest so far)
+2026-12-22T06:18:35-06:00 pyefis python[854225]: CRITICAL:20261222-06:18:35:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-22T06:18:35-06:00 pyefis python[854225]: WARNING:20261222-06:18:35:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-22T06:18:36-06:00 pyefis python[898746]: INFO:20261222-06:18:36:root - Starting pyEFIS
+2026-12-22T06:19:13-06:00 pyefis python[898786]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-22T06:19:13-06:00 pyefis python[898746]: WARNING:20261222-06:19:13:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-23T06:17:55-06:00 pyefis python[898746]: INFO:20261223-06:17:55:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.71 s (longest so far)
+2026-12-23T06:17:55-06:00 pyefis python[898746]: CRITICAL:20261223-06:17:55:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-23T06:17:55-06:00 pyefis python[898746]: WARNING:20261223-06:17:55:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
+2026-12-23T06:17:56-06:00 pyefis python[943010]: INFO:20261223-06:17:56:root - Starting pyEFIS
+2026-12-23T06:18:33-06:00 pyefis python[943050]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-23T06:18:33-06:00 pyefis python[943010]: WARNING:20261223-06:18:33:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-23T09:48:51-06:00 pyefis python[948928]: INFO:20261223-09:48:51:root - Starting pyEFIS
+2026-12-23T09:49:27-06:00 pyefis python[948928]: WARNING:20261223-09:49:27:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-23T09:49:27-06:00 pyefis python[948976]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-23T09:50:49-06:00 pyefis python[949269]: INFO:20261223-09:50:49:root - Starting pyEFIS
+2026-12-23T09:51:25-06:00 pyefis python[949348]: pyefis frame supervisor: armed: 3.0 s without a frame kills pyEfis
+2026-12-23T09:51:25-06:00 pyefis python[949269]: WARNING:20261223-09:51:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+2026-12-23T09:52:26-06:00 pyefis python[949269]: CRITICAL:20261223-09:52:26:pyefis.frame_monitor - frame monitor: supervisor closed its pipe; the freeze monitor is OFF
+2026-12-23T09:52:26-06:00 pyefis python[949269]: WARNING:20261223-09:52:26:pyefis.frame_monitor - frame monitor off (monitor-dead): showing FREEZE MONITOR OFF
