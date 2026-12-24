@@ -101,6 +101,8 @@ while [ $i -lt $n ]; do
   st=$(systemctl --user is-active "$u")
   echo "probe $i: $st NRestarts=$(systemctl --user show -p NRestarts --value "$u")"
   journalctl --user-unit "$u" --no-pager -o cat > "$run/journal$i.txt" 2>/dev/null
+  # The records are already on disk; a SIGTERM can take the SVS up to 90 s.
+  systemctl --user kill --signal=SIGKILL "$u" 2>/dev/null; sleep 1
   systemctl --user stop "$u" 2>/dev/null; systemctl --user reset-failed "$u" 2>/dev/null
 done
 grep -h -o -E "frame (monitor|supervisor)[^\"]{0,70}" "$run"/journal*.txt | sort -u | head -4
