@@ -181,6 +181,9 @@ class MapTransform:
         # WXD6: [(ident, upper-right anchor, symbol radius)] for each airport
         # the airports layer drew this frame (layers.mark_airport).
         self.drawn_airports = []
+        # GLIDE5: the reachable idents the glide layer published this frame,
+        # which the airports layer (one z above it) marks.
+        self.glide_airports = frozenset()
         # WXD6: the top of the lowest bottom-right legend drawn so far this
         # frame (the radar's), so the next one stacks above it. paintEvent
         # resets it before the overlays.
@@ -345,6 +348,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.roads_max_nm = 80.0
         self.rivers_max_nm = 60.0
         self.layer_traffic = True              # ADS-B TFC block (P3b, #53)
+        # The engine-out glide ring (GLIDE5, CAP-505): off unless a screen,
+        # the layer panel or MAPGLIDE turns it on (MAPGLIDE's initial).
+        self.layer_glide = False
         # FIS-B NEXRAD radar (WXD4, #656): off unless a screen turns it on;
         # nexrad_control puts the pilot's RADAR toggle on the map.
         self.layer_nexrad = False
@@ -843,6 +849,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         from pyefis.instruments.map.layers import charts  # noqa: F401
         from pyefis.instruments.map.layers import flight_category  # noqa: F401
         from pyefis.instruments.map.layers import flight_plan  # noqa: F401
+        from pyefis.instruments.map.layers import glide  # noqa: F401
         from pyefis.instruments.map.layers import navaids  # noqa: F401
         from pyefis.instruments.map.layers import nexrad  # noqa: F401
         from pyefis.instruments.map.layers import rivers  # noqa: F401
@@ -903,7 +910,7 @@ class MovingMap(LiveBindingMixin, QWidget):
                     # write is declared for the writer scan (DCLTR8).
                     with self._live_writeback_echo("layer_" + layer_id):
                         item.value = bool(layer.enabled)
-                        item.output_value()  # writes: MAPAIRPORTS, MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS, MAPTRAFFIC, MAPRADAR, MAPMETAR
+                        item.output_value()  # writes: MAPAIRPORTS, MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS, MAPTRAFFIC, MAPGLIDE, MAPRADAR, MAPMETAR
                 self.update()
                 return True
         return False
@@ -911,9 +918,10 @@ class MovingMap(LiveBindingMixin, QWidget):
     # --- layer toggles (DCLTR4, CAP-217) -----------------------------------
     #: The panel's order, ForeFlight's quick-filter order on our layer ids;
     #: a pilot-toggle layer not listed (a later one) follows these.
-    #: Traffic (MAPCTL3) goes last, apart from the chart layers.
+    #: The glide ring (GLIDE5) goes before traffic; traffic (MAPCTL3) goes
+    #: last, apart from the chart layers.
     PILOT_TOGGLE_ORDER = ("airports", "airspace", "fixes", "navaids",
-                          "airways", "roads", "rivers", "traffic")
+                          "airways", "roads", "rivers", "glide", "traffic")
 
     def pilot_toggle_layers(self):
         """The layers the panel offers, in panel order: each layer that
@@ -1184,8 +1192,8 @@ class MovingMap(LiveBindingMixin, QWidget):
                          w._apply_worker_layer_key("flight_category", on)),
         ] + [
             # One option binds every pilot-toggle layer (DCLTR4): layer_keys
-            # MAP -> MAPAIRPORTS ... MAPRIVERS, and MAPTRAFFIC (MAPCTL3,
-            # initial on). The key's initial is the
+            # MAP -> MAPAIRPORTS ... MAPRIVERS, MAPGLIDE (GLIDE5, initial
+            # off) and MAPTRAFFIC (MAPCTL3, initial on). The key's initial is the
             # layer's default_on (fix-gateway DCLTR8), so a key holding
             # anything else was restored or set elsewhere and wins.
             LiveBind("layer_" + layer.id, "bool", "layer_keys",

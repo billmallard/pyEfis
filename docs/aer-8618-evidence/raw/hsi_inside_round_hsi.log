@@ -1,0 +1,25 @@
+INFO:20261222-23:34:40:root - Starting pyEFIS
+INFO:20261222-23:34:40:pyavtools.fix - Initializing FIX Client
+INFO:20261222-23:34:40:pyavtools.scheduler - Initializing Scheduler
+INFO:20261222-23:34:40:pyavtools.fix.client - Connected to 127.0.0.1:3490
+INFO:20261222-23:34:41:root - Build: pyEfis 2.2.1, build unknown
+INFO:20261222-23:34:41:root - Build: fix-gateway 2.3.0, commit 6d278b7ef7bd
+INFO:20261222-23:34:41:root - Build: pyefis-data 0.10.0, commit 7f25ef3b02c4
+INFO:20261222-23:34:41:pyefis.fix_watchdog - FIX link watchdog: ping PITCH, fail after 2.0 s
+INFO:20261222-23:34:41:pyefis.hmi - Initializing Actions
+INFO:20261222-23:34:41:pyefis.gui - Initializing Graphics
+INFO:20261222-23:34:41:pyefis.screens.instrument_table - loading instrument descriptions from /home/pyefis/bench-scratch/aer8618/cfg/instruments
+INFO:20261222-23:34:41:pyefis.instruments.described.loader - instrument description /home/pyefis/bench-scratch/aer8618/cfg/instruments/managed_user.oil_press_dial.yaml: registered user.oil_press_dial
+INFO:20261222-23:34:41:pyefis.gui - data-status: screen absent from config; injected the bundled definition
+INFO:20261222-23:34:41:pyefis.gui - data-status: flight screen is ROUND_HSI
+INFO:20261222-23:34:41:pyefis.gui - boot: aircraft moving; booting the flight screen
+INFO:20261222-23:34:41:pyefis.gui - data-status: booting ROUND_HSI (data status reachable from the annunciation)
+INFO:20261222-23:34:41:pyefis.gui - about screen: absent from config; injected the bundled definition
+WARNING:20261222-23:34:41:pyefis.screens.screenbuilder_options - instrument 'data_status': option 'continue_screen' is not declared in its InstrumentSpec; it is applied but may have no effect
+WARNING:20261222-23:34:41:pyefis.screens.screenbuilder_options - instrument 'data_status': option 'update_command' is not declared in its InstrumentSpec; it is applied but may have no effect
+INFO:20261222-23:34:41:pyefis.startup_notice - startup notice: this notice is accepted for pyEfis 2.2.1 in /home/pyefis/.local/state/makerplane/acknowledgments.jsonl
+INFO:20261222-23:34:41:pyefis.gui - aural: off (AuralEnabled is false)
+WARNING:20261222-23:34:41:pyefis.frame_monitor - frame monitor off (no-supervisor)
+INFO:20261222-23:34:41:pyefis.system_menu - system menu: corner swipe on (start x >= 379, y <= 32 px; 4.0 px/mm)
+INFO:20261222-23:34:41:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+ERROR:20261222-23:34:42:pyefis.instruments.cas - CAS NOT SHOWN: the CAS keys are live but no screen carries a cas_window or cas_marker; no alert can reach the pilot

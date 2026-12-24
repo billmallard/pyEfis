@@ -1,0 +1,26 @@
+# Round gauge, attitude (with synthetic vision where the GPU and data allow) (RND1a, CAP-124).
+#
+# One 480x480 round face, run as its own pyEfis process beside the main
+# display and fed by the same fix-gateway:
+#
+#   pyefis --config-file ~/makerplane/pyefis/config/round_att.yaml \
+#          -geometry 480x480+1440+0
+#
+# See docs/round_gauges.md. The face shows one screen, ROUND_ATT. There are no
+# data bindings, key bindings or outputs here: the gauge reads the bus and
+# writes nothing to it.
+auto start: AUTO_START
+
+main:
+  include: main/round.yaml
+  defaultScreen: ROUND_ATT
+
+screens:
+  include: screens/round/att.yaml
+
+log rate limit:
+  per interval: 10
+  interval: 1.0
+
+logging:
+  include: LOGGING_CONFIG

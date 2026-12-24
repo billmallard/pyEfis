@@ -507,7 +507,7 @@ table is cumulative. Airways and fixes are separate steps, airways first
 | 1 | land data | `roads`, `rivers`, `charts` (5.15) |
 | 2 | + airways | `airways` |
 | 3 | + fixes | `fixes` |
-| 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports), `airspace` (5.14) |
+| 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports), `airspace` (5.14), `glide` (5.16, with the airports it marks) |
 | never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
 
 Never hidden by a level is not never off. The pilot may turn traffic off
@@ -553,7 +553,7 @@ toggle.
 
 | ID | Requirement | Verified by |
 |---|---|---|
-| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). The pilot may turn traffic off with its own toggle (MAPCTL3); the route and terrain have none. | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden`, `tests/instruments/test_map_traffic_toggle.py::test_declutter_still_never_hides_traffic`, `::test_a_maptraffic_write_turns_traffic_off_and_on`, `::test_a_tap_on_the_traffic_toggle_publishes_maptraffic`, `tests/instruments/test_map_layer_toggles.py::test_panel_offers_the_eight_layers_and_no_route_or_terrain` |
+| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). The pilot may turn traffic off with its own toggle (MAPCTL3); the route and terrain have none. | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden`, `tests/instruments/test_map_traffic_toggle.py::test_declutter_still_never_hides_traffic`, `::test_a_maptraffic_write_turns_traffic_off_and_on`, `::test_a_tap_on_the_traffic_toggle_publishes_maptraffic`, `tests/instruments/test_map_layer_toggles.py::test_panel_offers_the_nine_layers_and_no_route_or_terrain` |
 | **MAP-DCL-002** | Declutter never enables a layer: a layer that is off stays off at every level, and declutter never writes `layer.enabled`. | `tests/instruments/test_map_declutter.py::test_map_dcl_002_declutter_never_enables_a_layer` |
 | **MAP-DCL-003** | While the declutter level is not 0, the status chip shows `DCLTR -n` (n the level), whether the level came from the screen, the glass button or another head on the key; at level 0 it shows nothing. | `tests/instruments/test_map_declutter.py::test_map_dcl_003_a_nonzero_level_is_on_the_chip`, `::test_map_dcl_003_chip_follows_the_key` |
 | **MAP-DCL-006** | While traffic is off, the status chip shows `TFC OFF`, whether it was turned off by the layer panel, the TRAFFIC button, another head or a restore on `MAPTRAFFIC`, or the screen's `layer_traffic`; with traffic on it shows nothing, or `TFC (NET)` for internet traffic (TFCNET3). `TFC OFF` goes before `DCLTR -n`. | `tests/instruments/test_map_traffic_toggle.py::test_map_dcl_006_tfc_off_on_the_chip_while_traffic_is_off`, `::test_map_dcl_006_a_screen_with_traffic_off_says_so`, `::test_map_dcl_006_tfc_off_goes_before_dcltr`, `::test_map_dcl_006_the_chip_is_painted` |
@@ -612,8 +612,8 @@ minimum 0 (0 = that part never draws), compared with the selected range
 One-tap toggles beside the declutter levels, ForeFlight's quick-filter
 pattern. A layer class that sets `pilot_toggle` gets one: `airports`,
 `airspace` (AIRSP4, second in the panel, 5.14), `fixes` (shown as
-WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`, and `traffic`
-(MAPCTL3, last in the panel).
+WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`, `glide` (GLIDE5,
+5.16), and `traffic` (MAPCTL3, last in the panel).
 The route and terrain never get a toggle (MAP-DCL-001), and the radar keeps
 its own RADAR key (5.9). Traffic is the one essential layer with a toggle:
 a level never hides it, its toggle can, and then `TFC OFF` and its alerts
@@ -631,7 +631,8 @@ still show (5.8, MAP-DCL-006, MAP-DCL-007).
 - `layer_keys` (default empty) names a FIX key prefix: `MAP` binds each
   toggle layer to `MAP` + its id in capitals (`MAPAIRPORTS` ... `MAPRIVERS`,
   fix-gateway DCLTR8; `MAPTRAFFIC`, MAPCTL1, initial on; `MAPAIRSPACE`,
-  AIRSP4, initial on), the bool keys the gateway persists. A toggle
+  AIRSP4, initial on; `MAPGLIDE`, GLIDE2, initial off), the bool keys the
+  gateway persists. A toggle
   publishes there, as `range_nm` does to `range_key`. A key write sets
   `layer.enabled` on the FIX thread, a plain attribute with no Qt call and
   no `on_toggle`; the enabled set is part of the frame clock's pose, so the
@@ -684,9 +685,10 @@ all six.
 | 63 | `map-airspace.yaml` (AIRSP5) | `MAPAIRSPACE` | toggle |
 | 66 | `map-orientation.yaml` (MAPORIENT1) | `MAPORIENT` | cycle TRK UP, N UP |
 | 67 | `map-nd.yaml` (TESSND1, NDNUP1) | `MAPNDMODE` | cycle off, arc (`expanded`), centred (`ctr`); off, centred while `MAPORIENT` is 1 (north up) |
+| 68 | `map-glide.yaml` (GLIDE5) | `MAPGLIDE` | toggle |
 
 The slots need a fix-gateway with 63 touchscreen buttons a node (66 for
-the orientation, 67 for the ND); on an older one each binding on a missing
+the orientation, 67 for the ND, 68 for GLIDE); on an older one each binding on a missing
 slot is skipped with a log line, and the rest load. A map that binds
 `MAPORIENT` or `MAPNDMODE` after a head set it adopts the key; one that
 binds while the key is still at its initial (0: track up, ND off) seeds it
@@ -817,6 +819,58 @@ worker's job is a nearest gather.
 
 Bench evidence (Pi 5, GuiProbe A/B beside the SVS, airport symbols against the
 chart at 2 to 40 NM): `docs/images/aer-8474/`.
+
+### 5.16 Glide ring (`glide`, z=28, default off, GLIDE5, CAP-505)
+
+The engine-out glide reach from fix-gateway's `glide` plugin (GLIDE3,
+GLIDE-WIND), drawn on the map. The design is `docs/glide_guidance.md`
+sections 4, 5 and 10; the keys are fix-gateway `database/glide.yaml`
+(`doc/glide_keys.md`). The hazard rows are GLD-1 and GLD-2
+(`docs/safety/fha_avionics_stack.md`).
+
+- **Keys only.** The layer never computes a reach (roadmap section 9,
+  governing rule). `GLDRNG<i>` is drawn at its published distance along true
+  bearing `(i - 1) * 10` deg from ownship, as the plugin's great circle
+  (`flightplan.geo.destination_point`) projected by the map, and the 36
+  points are one closed outline. It is around ownship, not the view centre,
+  so a pan moves the view and not the ring.
+- **No ring without a valid status and fresh keys.** A ring bit of `GLDSTAT`
+  (`0x01` NO PERF to `0x20` NO TERRAIN) set: no ring, and the label is
+  `GLIDE` and the bit's name, the first in that order with `+n` for the rest.
+  Any `GLD*` key the layer reads `old` (the plugin stopped: they all go old
+  within their 3 s `tol`), `GLDSTAT` bad or failed, a radial bad or failed
+  under a valid status, or no `GLD*` keys on the bus: no ring, and the label
+  is `GLIDE NO DATA`. Never a partial ring, never the last one held over.
+- **The label.** Drawn whenever the layer is on and not decluttered, bottom
+  left, one box above where the traffic layer's `TFC FAIL` goes, in the
+  screen-space overlay over every layer, so no ident or route text covers it. With a ring
+  it reads `GLIDE EST`: the ring is never labelled as anything but an
+  estimate. `WIND HELD` follows while `GLDSTAT` `0x80` is set, and
+  `NO AIRPORTS` while `0x40` is (the ring stands; no airport is marked, and
+  the label says why).
+- **Reachable airports.** `GLDAPT1` to `GLDAPT<GLDAPTCNT>` (fresh rows only)
+  are published on the frame's transform; the airports layer, one z above,
+  marks each airport it draws under that ident (the gateway's idents are the
+  pack's canonical ones). An airport the airports layer does not draw (range
+  gate, declutter, off) gets no mark; the list is GLIDE6.
+- **Toggle and declutter.** `pilot_toggle`, before traffic in the layer
+  panel, bound through `layer_keys` to `MAPGLIDE` (fix-gateway GLIDE2: bool,
+  initial off), and the GLIDE button on slot 68 (5.13). Declutter level 4
+  hides it, with the airports it marks.
+- **The look is a placeholder.** The colour (`glide_ring`, `glide_casing` in
+  both palettes), the solid outline, the label wording and the airport mark (a
+  ring around the symbol) wait on Bill's look on the glass. No alert,
+  annunciation level or threshold belongs to this layer (GLIDE-ALRT).
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-GLD-001** | With a valid status and fresh keys, the layer draws one closed outline through the 36 `GLDRNG<i>` points, each at its published distance on true bearing `(i - 1) * 10` deg from ownship, north up and track up; it draws under the airports, the route and traffic, and repaints through the frame clock on a key change. | `tests/instruments/test_map_glide.py::test_map_gld_001_drawn_points_are_the_planted_ring`, `::test_map_gld_001_ring_is_centred_on_ownship_not_the_view`, `::test_map_gld_001_a_new_ring_is_drawn_as_written`, `::test_map_gld_001_a_key_change_asks_for_a_frame`, `::test_map_gld_001_glide_draws_under_airports_route_and_traffic`, `::test_ring_points_follow_the_plugins_great_circle` |
+| **MAP-GLD-002** | Each ring bit of `GLDSTAT` (`0x01` to `0x20`) leaves no ring and names the bit; any `GLD*` key old, a flagged status, a flagged radial under a valid status, a radial or status that is not a finite number in its contract range, an ownship position that is not finite, or no keys on the bus leaves no ring and reads `NO DATA`; the ring returns when the status clears; the layer reads at most 99 `GLDAPT<j>` rows from any database. | `tests/instruments/test_map_glide.py::test_map_gld_002_each_ring_bit_removes_the_ring_and_says_why`, `::test_map_gld_002_the_status_alone_removes_the_ring`, `::test_map_gld_002_several_bits_name_the_first_and_count_the_rest`, `::test_map_gld_002_the_plugin_stopped`, `::test_map_gld_002_any_one_key_old_removes_the_ring`, `::test_map_gld_002_a_flagged_status_removes_the_ring`, `::test_map_gld_002_a_flagged_radial_under_a_valid_status`, `::test_map_gld_002_no_glide_keys_on_the_bus`, `::test_map_gld_002_a_radial_that_is_not_a_reach_is_never_drawn`, `::test_map_gld_002_a_status_or_count_that_is_not_a_number`, `::test_map_gld_002_no_ring_at_a_position_that_is_not_a_number`, `::test_configure_reads_a_bounded_airport_list_from_any_database`, `tests/safety/test_nan_sweep.py` (`moving_map`), `::test_map_gld_002_the_ring_comes_back_when_the_status_clears` |
+| **MAP-GLD-003** | Whenever the ring is drawn, the label calls it an estimate; the label is drawn over every layer, and only while the layer is. | `tests/instruments/test_map_glide.py::test_map_gld_003_a_valid_ring_is_labelled_an_estimate`, `::test_map_gld_003_the_label_is_drawn_over_every_layer`, `::test_map_gld_007_declutter_level_4_hides_the_ring` |
+| **MAP-GLD-004** | `GLDSTAT` `0x80` keeps the ring and the marked airports and puts `WIND HELD` on the label, with the ring on or off screen; clearing the bit clears it; on an invalid ring the reason is shown instead. | `tests/instruments/test_map_glide.py::test_map_gld_004_wind_held_is_marked_and_clears`, `::test_map_gld_004_wind_held_with_the_ring_off_screen`, `::test_map_gld_004_wind_held_is_ignored_on_an_invalid_ring` |
+| **MAP-GLD-005** | Each `GLDAPT<j>` up to `GLDAPTCNT` is marked on the airport the airports layer drew under that ident, and no other; an ident not in the pack, an invalid ring, `0x40` NO AIRPORTS (which keeps the ring and says so) or the glide layer not painted marks none. | `tests/instruments/test_map_glide.py::test_map_gld_005_listed_airports_are_marked_by_ident`, `::test_map_gld_005_rows_past_the_count_are_not_marked`, `::test_map_gld_005_an_ident_not_in_the_pack_marks_nothing`, `::test_map_gld_005_no_airports_keeps_the_ring_and_marks_none`, `::test_map_gld_005_an_invalid_ring_marks_no_airport`, `::test_map_gld_005_glide_off_marks_no_airport` |
+| **MAP-GLD-006** | The layer starts off (`MAPGLIDE`'s initial) unless the screen turns it on; `layer_keys` binds it to `MAPGLIDE`, a write turns it on and off, a tap on its toggle publishes the new state, and the ring reaches the glass. | `tests/instruments/test_map_glide.py::test_map_gld_006_off_by_default_and_on_by_the_screen`, `::test_map_gld_006_layer_keys_binds_mapglide`, `::test_map_gld_006_the_ring_and_label_reach_the_glass`, `tests/hmi/test_panel_bindings.py::test_each_map_pulse_toggles_only_its_key`, `::test_each_map_button_file_writes_only_its_key` |
+| **MAP-GLD-007** | Declutter level 4 hides the layer, lower levels do not, and declutter never changes `enabled`. | `tests/instruments/test_map_glide.py::test_map_gld_007_declutter_level_4_hides_the_ring`, `tests/instruments/test_map_declutter.py::test_each_level_hides_exactly_its_table_rows` |
 
 ## 6. Future layers (design targets for the provider seam)
 

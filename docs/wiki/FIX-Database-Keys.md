@@ -66,7 +66,8 @@ airspeed bands; see
 | `ADF1FREQ` | kHz | ADF frequency, 190.0 to 1799.5 in 0.5 kHz steps; the receiver echoes what it is tuned to | HSI (ADF label and NDB ident lookup), the RADIO screen's ADF head | the RADIO screen's ADF head, the map's **TUNE ADF** |
 | `ADF1MODE` | | ADF mode: `0` OFF, `1` ANT, `2` ADF, `3` BFO | HSI, the ADF mode key | the ADF mode key (`buttons/adf1-mode.yaml`) |
 | `TFCCOUNT`, `TFCnTGT` and the `TFCn` slot fields | | ADS-B traffic targets, from fix-gateway's traffic writer | the moving map's traffic layer, synthetic vision traffic | |
-| `TFCSRC` | | What writes the traffic block: `0` nothing, `1` an ADS-B receiver, `2` the internet | the map's `TFC (NET)` chip and `NO NET TFC`, the synthetic vision's traffic legend | |
+| `TFCSRC` | | What writes the traffic block: `0` nothing, `1` an ADS-B receiver, `2` the internet | the map's `TFC (NET)` legend and `NO NET TFC`, the synthetic vision's traffic legend | |
+| `GLDSTAT`, `GLDRNG1` to `GLDRNG36`, `GLDAPTCNT`, `GLDAPTn` | | Engine-out glide reach: status bits, the reach along each 10 degree true radial (nm) and the reachable airports, from fix-gateway's `glide` plugin | the moving map's glide layer | |
 | `HWIND`, `XWIND` | kt | Headwind (negative is tailwind), crosswind (positive is from the right) | `wind_display` | |
 
 **Nav-source selection.** `COURSE`, `CDI`, `TOFROM` and `GSI` always carry the
@@ -217,7 +218,7 @@ its unusable-fuel band); see
 | `MAPRANGE` | Map range in NM, when a map's `range_key` names it. The map publishes its range, a free one after a pinch, wheel or knob zoom included, and lands a write from elsewhere on its nearest rung. RANGE - and + step the showing map's ladder (`step value`) | the bound map, the RANGE buttons through it, the kiosk reset |
 | `MAPORIENT`, `MAPTERRAIN`, `MAPNDMODE` | Map orientation (0 track up, 1 north up), terrain layer and ND mode (0 off, 1 arc, 2 centred), when a panel binds them | map buttons; the orientation and ND buttons and their stock bindings (`TSBTN{id}66`, `TSBTN{id}67`) |
 | `MAPDCLTR` | Map declutter level, 0 to 4, when a map's `declutter_key` names it. A restored level other than 0 wins over the screen's `declutter`; a restored 0 is replaced by the screen's `declutter` when that is not 0 | the bound map, the DCLTR button and its stock binding |
-| `MAPAIRPORTS`, `MAPAIRSPACE`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS`, `MAPTRAFFIC` | Each map layer's on/off, when a map's `layer_keys` is `MAP` | the bound map's layer panel, the map toggle buttons and their stock bindings |
+| `MAPAIRPORTS`, `MAPAIRSPACE`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS`, `MAPTRAFFIC`, `MAPGLIDE` | Each map layer's on/off, when a map's `layer_keys` is `MAP` | the bound map's layer panel, the map toggle buttons and their stock bindings |
 | `MAPSTYLE` | Map style, 0 standard, 1 nav only, when a map's `map_style_key` names it | the STYLE button and its stock binding |
 | `MAPRADAR`, `MAPMETAR` | The map's radar and METAR dots on/off, when a map's `nexrad_key` and `flight_category_key` name them | the bound map's RADAR key (`MAPRADAR`), the RADAR and METAR buttons and their stock bindings |
 | `MAVSTATE`, `MAVMODE`, `MAVMSG`, `MAVADJ`, `MAVWPVALID` | Autopilot state, mode, message, adjustment, waypoint valid | |

@@ -38,7 +38,7 @@ SPIKE_PAGE = {
 
 #: The map's stock buttons (MAPCTL2): slot -> (button file, the key it
 #: writes); 62 is TRAFFIC (MAPCTL3), 63 AIRSPACE (AIRSP5), 66 the
-#: orientation (MAPORIENT1), 67 the ND mode (TESSND1).
+#: orientation (MAPORIENT1), 67 the ND mode (TESSND1), 68 GLIDE (GLIDE5).
 MAP_BUTTONS = {
     53: ("map-airports.yaml", "MAPAIRPORTS"),
     54: ("map-waypoints.yaml", "MAPFIXES"),
@@ -53,17 +53,18 @@ MAP_BUTTONS = {
     63: ("map-airspace.yaml", "MAPAIRSPACE"),
     66: ("map-orientation.yaml", "MAPORIENT"),
     67: ("map-nd.yaml", "MAPNDMODE"),
+    68: ("map-glide.yaml", "MAPGLIDE"),
 }
 #: Presses that bring a map key back to where it started: two for a toggle,
 #: three for the ND's off, arc, centred.
 MAP_CYCLE = {67: 3}
 #: fix-gateway's initial for each map key (DCLTR8, MAPCTL1, AIRSP4,
-#: map.yaml's MAPORIENT and MAPNDMODE).
+#: map.yaml's MAPORIENT and MAPNDMODE, GLIDE2's MAPGLIDE).
 MAP_KEY_INITIAL = {
     "MAPAIRPORTS": True, "MAPFIXES": False, "MAPNAVAIDS": True,
     "MAPAIRWAYS": False, "MAPROADS": True, "MAPRIVERS": True,
     "MAPSTYLE": 0, "MAPRADAR": False, "MAPMETAR": False, "MAPTRAFFIC": True,
-    "MAPAIRSPACE": True, "MAPORIENT": 0, "MAPNDMODE": 0,
+    "MAPAIRSPACE": True, "MAPORIENT": 0, "MAPNDMODE": 0, "MAPGLIDE": False,
 }
 
 
@@ -219,11 +220,12 @@ def test_each_binding_is_its_button_files_command():
             commands[cmd[0]] = cmd
     bindings = _stock_bindings()
     # 29 one-action buttons (the COM standby focus pair is TESS6's), the
-    # thirteen map toggles (MAPCTL2, TRAFFIC from MAPCTL3, AIRSPACE from
-    # AIRSP5, the orientation from MAPORIENT1 and the ND from TESSND1), the
-    # six two-action flight plan launchers (TESS7) and the NAV standby focus
-    # pair (NAVR2): one binding per action, in the file's order.
-    assert len(bindings) == 29 + 13 + 6 * 2 + 2
+    # fourteen map toggles (MAPCTL2, TRAFFIC from MAPCTL3, AIRSPACE from
+    # AIRSP5, the orientation from MAPORIENT1, the ND from TESSND1 and GLIDE
+    # from GLIDE5), the six two-action flight plan launchers (TESS7) and the
+    # NAV standby focus pair (NAVR2): one binding per action, in the file's
+    # order.
+    assert len(bindings) == 29 + 14 + 6 * 2 + 2
     by_key = {}
     for b in bindings:
         by_key.setdefault(b["key"], []).append(b)
