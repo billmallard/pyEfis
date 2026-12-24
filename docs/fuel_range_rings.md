@@ -31,8 +31,8 @@ and 81 kt over the ground, burning 26 gph. It will land with 61 gal.
 | Total range ring, 1 min after takeoff | a 250 nm circle (79.6 gal at 25.8 gph and 81 kt) | an 820 nm circle (4.97 h at 165 KTAS), its centre 100 nm downwind |
 | Same, in a 20 kt tailwind, back toward the departure airport | overstated by 40 nm per hour of endurance | right in every direction |
 
-(Model arithmetic: section 1.2. The X-Plane replay of a real climb is section
-1.3.)
+(Model arithmetic: section 1.2. On a real climb in X-Plane, section 1.3, run 2:
+on a 72 nm leg that burned 7.5 gal, today's figure read 9.8 gal low.)
 
 The fuel-over-destination figure today would read half the fuel the pilot will
 land with, on every departure, for the length of the climb. A caution built on
@@ -142,18 +142,109 @@ What the model shows:
 
 ### 1.3 X-Plane: a real climb, replayed
 
-Session `7bfdd15e413d` on the xplane-bench (X-Plane 12, SR22), queued
-2026-12-23 for the 23:00-06:00 Central window. The driver air-starts the
-airplane 1,500 ft MSL over the Central Valley 25 nm before MOD and couples the
-autopilot to GPS on LIN MOD HYP COR. A bench hook (`docs/images/fuelring1/kit/
-fuelclimb.py`) then flies the power and the vertical a pilot would: full
-throttle and full rich at 100 KIAS to 8,500 ft, a leaned 140 KIAS cruise, a
-500 fpm descent to 2,500 ft arriving 18 nm past HYP, and logs X-Plane's fuel
-flow and fuel on board at 5 Hz from its own RREF socket.
+Run 1 is xplane-bench session `7bfdd15e413d` (X-Plane 12, SR22), flown
+2026-12-24 05:00Z. The driver air-starts the airplane 1,500 ft MSL over the
+Central Valley 25 nm before MOD and couples the autopilot to GPS on LIN MOD
+HYP COR. A bench hook (`docs/images/fuelring1/kit/fuelclimb.py`) then flies
+the power and the vertical: full throttle to 8,500 ft, a 140 KIAS cruise on
+the plugin's throttle hold, a 500 fpm descent to 2,500 ft arriving 18 nm past
+HYP. It logs X-Plane's fuel flow and fuel on board at 5 Hz from its own RREF
+socket. Every phase ran; arrival was logged with 105.67 kg (38.8 gal) aboard.
+Raw recording, hook log and session timeline: `docs/images/fuelring1/run1/`.
 
-**Results: pending the flight.** This section is filled in from the replay of
-that session before the PR leaves draft. The model trip above is the only
-evidence in this revision.
+What the flight was, measured from the recording (it was not the climb the
+hook was written for):
+
+- **The climb was a cruise climb.** The hook caps the commanded rate at 1,000
+  fpm, and at full power the X-Plane SR22 reached that cap with speed to spare,
+  so it climbed at about 150 KIAS (163 KTAS, no wind) instead of the 100 KIAS
+  target. Climb flow 20.6 gph against 16.7 gph in cruise: the climb's fuel per
+  mile was only 1.2 times the cruise's, not the 2.9 of the model.
+- **The mixture was not the hook's.** The SR22's mixture read back 0.62 in the
+  climb and 1.0 in cruise whatever the hook wrote, so the planned leaning did
+  not happen; the cruise flow is X-Plane's own.
+
+Plan numbers for `planned` are the flight's own measured cruise (16.7 gph, 159
+KTAS), so it shows the method with a perfect plan; section 1.2 gives the
+sensitivity to a wrong one. Fuel at the destination: 38.8 gal.
+
+| Moment | Alt (ft) | FF (gph) | GS (kt) | To go (nm) | live | avg5 | avg10 | planned | blank | settled |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 min after the start | 3,730 | 21.6 | 167 | 69.2 | -2.4 | -2.4 | -2.4 | -0.7 | - | -0.7 |
+| mid-climb | 5,673 | 21.3 | 165 | 64.6 | -2.4 | -2.4 | -2.4 | -0.9 | - | -0.9 |
+| top of climb | 8,487 | 17.1 | 153 | 58.1 | -1.6 | -2.4 | -2.5 | -1.2 | - | -1.2 |
+| TOC + 5 min | 8,501 | 16.8 | 159 | 46.2 | -1.4 | -1.4 | -1.9 | -1.3 | - | -1.3 |
+| top of descent | 8,488 | 16.3 | 160 | 33.5 | -1.2 | -1.3 | -1.3 | -1.2 | -1.2 | -1.3 |
+| mid-descent | 5,156 | 9.5 | 151 | 16.4 | +0.1 | +0.1 | -0.2 | +0.1 | +0.1 | -0.6 |
+
+| Estimator | Worst low in climb | Worst high anywhere | Mean abs error, cruise | Shown from |
+|---|---|---|---|---|
+| live | -3.6 | **+1.0** | 1.36 | takeoff |
+| avg5 | -2.6 | +0.1 | 1.63 | takeoff |
+| avg10 | -2.6 | +0.1 | 1.89 | takeoff |
+| planned | -1.2 | +0.7 | 1.31 | takeoff |
+| blank | - | +0.7 | 1.33 | 11 min (TOC + 5 min) |
+| settled | -1.2 | **+0.0** | 1.31 | takeoff (with plan numbers) |
+
+![Run 1: each estimator's error against time](images/fuelring1/xplane_run1_errors.png)
+
+What run 1 shows, and does not:
+
+- **It confirms the direction of every error the model predicts, on a real
+  engine model.** `live` reads low through the climb in proportion to the
+  climb's extra fuel per mile, and reads **high** (+1.0 gal) at the top of
+  descent, where the power comes off with 33 nm to go. `settled` never reads
+  high; its steady -1.3 gal in cruise is the descent costing less than the
+  cruise rate it charges, and it closes to zero at arrival.
+- **It does not test the hard climb case.** With the climb only 1.2 times the
+  cruise fuel per mile, the climb error is 2-4 gal, not 29. The size of that
+  error scales with the climb-to-cruise ratio and the distance to go, which is
+  why the model trip in 1.2 is the one that shows it.
+- **"Settled" took 5 minutes to arrive after levelling off, not 2**, because
+  the throttle hold was still settling the speed. The build row should tune the
+  flow band on recordings, not on the model.
+
+**Run 2**, session `e5d1276a0355`, flown 2026-12-24 10:37Z, is the same
+flight with the rate cap raised from 1,000 to 2,500 fpm, so that the speed
+trim can hold the climb nearer 100 KIAS, and with no leaning. Raw files:
+`docs/images/fuelring1/run2/`. The climb averaged 115 KIAS at 1,580 fpm, 21.1
+gph and 124 kt over the ground; the cruise 16.7 gph at 159 kt. The climb's fuel
+per mile was **1.6 times** the cruise's. The trip burned 7.5 gal from the start
+of the climb to arrival, which was logged with 38.6 gal aboard.
+
+| Moment | Alt (ft) | FF (gph) | GS (kt) | To go (nm) | live | avg5 | avg10 | planned | blank | settled |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 min after the start | 3,274 | 20.8 | 112 | 72.4 | **-6.3** | -5.4 | -5.4 | -0.4 | - | -0.4 |
+| mid-climb | 5,155 | 21.4 | 149 | 70.0 | -3.4 | -5.6 | -5.6 | -0.7 | - | -0.7 |
+| top of climb | 8,488 | 16.2 | 136 | 65.7 | -2.0 | -5.0 | -5.0 | -1.0 | - | -1.0 |
+| TOC + 2 min | 8,502 | 17.2 | 159 | 61.5 | -1.3 | -3.1 | -3.7 | -1.3 | -1.3 | -1.6 |
+| TOC + 5 min | 8,501 | 16.6 | 159 | 55.3 | -1.3 | -1.5 | -2.8 | -1.3 | -1.3 | -1.3 |
+| top of descent | 8,489 | 16.3 | 160 | 33.5 | -1.2 | -1.3 | -1.3 | -1.2 | -1.2 | -1.3 |
+| mid-descent | 5,157 | 9.5 | 151 | 16.4 | +0.1 | +0.0 | -0.2 | +0.1 | +0.1 | -0.6 |
+
+| Estimator | Worst low in climb | Worst high anywhere | Mean abs error, cruise | Shown from |
+|---|---|---|---|---|
+| live | **-9.8** | +0.7 | 1.34 | takeoff |
+| avg5 | -6.5 | +0.1 | 1.95 | takeoff |
+| avg10 | -6.5 | +0.1 | 2.47 | takeoff |
+| planned | -1.0 | +0.7 | 1.27 | takeoff |
+| blank | - | +0.7 | 1.31 | 7 min (TOC + 2 min) |
+| settled | -1.0 | **+0.0** | 1.33 | takeoff (with plan numbers) |
+
+![Run 2: each estimator's error against time](images/fuelring1/xplane_run2_errors.png)
+
+- **`live` read 9.8 gal low on a trip that burned 7.5 gal.** At 81 s, with the
+  speed trim momentarily at 95 kt over the ground and 21.6 gph, it projected
+  16.7 gal to go over 72 nm: the figure on the glass would have been 29.5 gal
+  against the 38.6 the airplane landed with. That is the cry-wolf case, on a
+  real engine model, on a 72 nm leg.
+- **Averaging is worse than `live` by the top of climb** (-5.0 against -2.0)
+  and still 3 gal low two minutes later, as the model predicts.
+- **`settled` stays inside -1.6 to +0.0 gal for the whole flight**, and is the
+  only estimator that is never high.
+- With a plan flow 15 % low (14.2 gph; `--plan-ff 14.2`), `planned` and
+  `settled` read up to +0.9 gal high before the first settle: the plan's error,
+  as in the model.
 
 ### 1.4 Recommendation
 
@@ -168,7 +259,7 @@ with no figure before it without them, and `HELD` while holding.
 Reasons:
 
 - It is the only estimator that is both close and never high by more than the
-  plan error, in the model, and (pending) in the replay.
+  plan error, in the model and in both X-Plane runs.
 - It matches what the handbooks ask a pilot to do: the IPH says pilots "may
   record the time and fuel remaining at the top of climb (TOC)" for fuel state
   awareness (FAA-H-8083-16B, PDF p. 112), and the PHAK reminds that fuel

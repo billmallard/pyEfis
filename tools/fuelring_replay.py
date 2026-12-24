@@ -33,7 +33,7 @@ Estimators (section 1 of the design document says why each exists):
 "Settled": over the last 120 s every |VS| < 300 fpm and the flow stayed within
 10 % of its mean.
 
-    python3 tools/fuelring_replay.py --xplane fuel.jsonl --out DIR [--plan-ff G --plan-tas K]
+    python3 tools/fuelring_replay.py --xplane fuel.jsonl --out DIR [--skip-s S] [--plan-ff G --plan-tas K]
     python3 tools/fuelring_replay.py --model --out DIR
 
 Writes DIR/<name>_series.csv (every estimator at every sample),
@@ -42,6 +42,7 @@ DIR/<name>_errors.md (the error table) and DIR/<name>_errors.png.
 
 import argparse
 import csv
+import gzip
 import json
 import math
 import os
@@ -68,12 +69,13 @@ def nm_between(a, b):
 # ----------------------------------------------------------------------------
 # Inputs: rows of t (s), alt_ft, vs_fpm, gs_kt, tas_kt, ff_gph, fob_gal, dist_nm
 # ----------------------------------------------------------------------------
-def load_xplane(path):
+def load_xplane(path, skip_s=0.0):
     """The FUELRING1 hook's fuel.jsonl.  Distance to go is along the route,
     via HYP until past it, as the hook flew it.  The recording ends at the
     destination: rows after the closest approach to DEST are dropped."""
     rows = []
-    with open(path) as fh:
+    opener = gzip.open if path.endswith(".gz") else open
+    with opener(path, "rt") as fh:
         for line in fh:
             r = json.loads(line)
             if not all(k in r for k in ("lat", "lon", "elev_m", "gs_ms", "tas_ms", "ff_kgs",
@@ -88,7 +90,8 @@ def load_xplane(path):
                          "ff_gph": r["ff_kgs"] * 3600.0 / KG_PER_GAL,
                          "fob_gal": r["fuel_kg"] / KG_PER_GAL, "dist_nm": dist,
                          "past_hyp": p[0] <= HYP[0]})
-    t0 = rows[0]["t"]
+    t0 = rows[0]["t"] + skip_s
+    rows = [r for r in rows if r["t"] >= t0]
     for r in rows:
         r["t"] -= t0
     # Arrival: the closest approach to DEST once past HYP.
@@ -219,7 +222,7 @@ def moments(rows, toc, tod):
              ("mid-descent", (tod + end) / 2)]
     out = []
     for name, t in named:
-        if t > end:
+        if t > end or (name.startswith("TOC +") and t > tod):
             continue
         r = min(rows, key=lambda x: abs(x["t"] - t))
         out.append((name, r))
@@ -301,6 +304,8 @@ def main():
     ap.add_argument("--model", action="store_true", help="the model trip instead")
     ap.add_argument("--plan-ff", type=float, help="planned cruise fuel flow, gph")
     ap.add_argument("--plan-tas", type=float, help="planned cruise true airspeed, kt")
+    ap.add_argument("--skip-s", type=float, default=0.0,
+                    help="drop this many seconds from the start of the recording (the air start)")
     ap.add_argument("--name", default=None)
     ap.add_argument("--title", default=None)
     ap.add_argument("--out", required=True)
@@ -310,7 +315,7 @@ def main():
         name = a.name or "model"
         title = a.title or "Model SR22-class trip, 150 nm, 20 kt headwind (a model, not a measurement)"
     else:
-        rows = load_xplane(a.xplane)
+        rows = load_xplane(a.xplane, a.skip_s)
         name = a.name or "xplane"
         title = a.title or "X-Plane 12 SR22, xplane-bench session (replay)"
     truth = rows[-1]["fob_gal"]

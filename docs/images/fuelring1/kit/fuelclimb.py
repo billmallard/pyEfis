@@ -16,8 +16,8 @@ vertical profile and the power a pilot would:
   CLIMB    throttle hold off, full throttle, full rich, VS mode to 8,500 ft,
            the rate trimmed every 3 s to hold 100 KIAS (the driver's own
            pitch-for-speed rule, climb_rate(), SIM3).
-  CRUISE   at capture: the plugin's throttle hold back on at 140 KIAS; after
-           90 s, lean: mixture down 0.02 every 3 s until EGT falls 5 C below
+  CRUISE   at capture: the plugin's throttle hold back on at 140 KIAS; (run 1
+           only, LEAN) after 90 s, lean: mixture down 0.02 every 3 s until EGT falls 5 C below
            its peak, then 0.06 richer than the peak setting.
   DESCENT  at a top of descent computed from the along-route distance to
            DEST (18 nm past HYP toward COR, near Madera): 500 fpm to 2,500 ft
@@ -45,7 +45,12 @@ CRUISE_FT = 8500.0
 LEVEL_FT = 2500.0
 CLIMB_KIAS = 100.0
 CRUISE_KIAS = 140.0
-CLIMB_FPM0, CLIMB_MAX, CLIMB_MIN, CLIMB_STEP, CLIMB_BAND = 700.0, 1000.0, 200.0, 100.0, 3.0
+# Run 2 (2026-12-24): run 1's 1,000 fpm cap let the SR22 climb at 150 KIAS, a
+# cruise climb; 2,500 lets the trim slow it to the 100 KIAS target.
+CLIMB_FPM0, CLIMB_MAX, CLIMB_MIN, CLIMB_STEP, CLIMB_BAND = 1000.0, 2500.0, 200.0, 100.0, 3.0
+# Run 2: no leaning. On run 1 the SR22's mixture read back 0.62 or 1.0 whatever
+# was written, so the hook never had the mixture; the cruise flow is X-Plane's.
+LEAN = False
 DESCENT_FPM = 500.0
 HYP = (37.21943255, -120.40021836)
 DEST = (36.96344135, -120.20460410)   # 18 nm past HYP on HYP-COR
@@ -210,7 +215,8 @@ class Run:
                         if now - coupled_since >= 20:
                             self.to("CLIMB", alt_ft=round(alt), ias=round(v.get("ias", 0)))
                             self.write("xpbench/speed/target_kias", 0.0)
-                            self.write("sim/cockpit2/engine/actuators/mixture_ratio_all", 1.0)
+                            if LEAN:
+                                self.write("sim/cockpit2/engine/actuators/mixture_ratio_all", 1.0)
                             self.write("sim/cockpit2/engine/actuators/throttle_ratio_all", 1.0)
                             self.vertical(CRUISE_FT, cmd)
                             t_adj = now
@@ -234,7 +240,7 @@ class Run:
                         self.write("xpbench/speed/target_kias", CRUISE_KIAS)
                         t_cruise = now
                 elif self.phase == "CRUISE":
-                    if t_lean == 0.0 and now - t_cruise >= 90:
+                    if LEAN and t_lean == 0.0 and now - t_cruise >= 90:
                         self.to("LEAN", egt=round(v.get("egt", 0)), mix=round(v.get("mix", 0), 3))
                         t_lean = now
                     if self.tod(v, alt):
@@ -259,7 +265,7 @@ class Run:
                     if self.tod(v, alt):
                         self.start_descent(alt)
                 elif self.phase == "DESCENT":
-                    if lean_alt and now - t_adj >= 10:
+                    if LEAN and lean_alt and now - t_adj >= 10:
                         a0, m0 = lean_alt
                         m = min(1.0, m0 + (1.0 - m0) * max(0.0, a0 - alt) / max(1.0, a0 - LEVEL_FT))
                         if abs(m - v.get("mix", m)) > 0.01:
