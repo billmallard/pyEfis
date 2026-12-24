@@ -280,6 +280,22 @@ def test_page_wording_is_public_text(tmp_path):
     assert "certif" not in words
 
 
+def test_page_drops_board_ids_cited_by_the_list(tmp_path):
+    """The shipped list's reasons may cite a board id; the published page must not, or
+    check-text fails the evidence deploy (dev runs of 2026-12-23 and 2026-12-24)."""
+    whys = [m["why"] for m in yaml.safe_load(PATHS.read_text(encoding="utf-8"))["modules"]]
+    rec = _sample()
+    template = rec["modules"][0]
+    rec["modules"] = [dict(template, why=w) for w in whys + ["Failed until restart (AER-1)."]]
+    p = tmp_path / "h.json"
+    p.write_text(json.dumps(rec))
+    out = tmp_path / "hazard_coverage.html"
+    assert hc.main(["page", str(p), "--out", str(out)]) == 0
+    text = out.read_text(encoding="utf-8")
+    assert "Failed until restart." in text
+    assert not vr.find_public_text_faults(vr.visible_text(text))
+
+
 def test_page_refuses_to_publish_a_leak(tmp_path):
     rec = _sample()
     rec["modules"][0]["path"] = "src/pyefis/x.py on 192.0.2.20"
