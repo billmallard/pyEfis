@@ -40,11 +40,11 @@ HIDDEN = {
     2: {"roads", "rivers", "charts", "airways"},
     3: {"roads", "rivers", "charts", "airways", "fixes"},
     4: {"roads", "rivers", "charts", "fixes", "airways", "navaids", "airports",
-        "flight_category", "airspace"},
+        "flight_category", "airspace", "glide"},
 }
 ALL_IDS = {"terrain", "charts", "rivers", "roads", "nexrad", "range_rings", "airways",
            "airports", "flight_category", "fixes", "navaids", "flight_plan",
-           "traffic", "airspace"}
+           "traffic", "airspace", "glide"}
 NEVER = {"flight_plan", "traffic", "terrain", "nexrad", "range_rings"}
 
 
@@ -63,6 +63,7 @@ def _new_map(qtbot, **opts):
     m.layer_nexrad = True         # off by default too
     m.layer_flight_category = True
     m.layer_charts = True
+    m.layer_glide = True          # GLIDE5: off by default too
     for k, v in opts.items():
         setattr(m, k, v)
     m._build_layers()

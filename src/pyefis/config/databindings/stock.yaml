@@ -307,6 +307,14 @@ items:
     condition: True
     action: change value wrap
     args: "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1"
+  # The map's GLIDE toggle is 68 (GLIDE5): it writes only MAPGLIDE, which
+  # every map bound to it follows. It needs a fix-gateway with 68
+  # touchscreen buttons a node and the MAPGLIDE key (GLIDE2); an older one
+  # lacks them, and this binding is then skipped.
+  - key: TSBTN{id}68    # buttons/map-glide.yaml
+    condition: True
+    action: toggle bit
+    args: MAPGLIDE
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.

@@ -1512,7 +1512,7 @@ _register(InstrumentSpec(
              label="Layer panel",
              help="a LAYERS key at the bottom left of the map opens a "
                   "panel of one-tap toggles: airports, airspace, waypoints, "
-                  "navaids, airways, roads, rivers, traffic. Filled = on, "
+                  "navaids, airways, roads, rivers, glide, traffic. Filled = on, "
                   "outline = off, dimmed with DCLTR = on but hidden by the "
                   "declutter level. The route and terrain get no toggle; traffic off "
                   "shows TFC OFF and still draws alerted targets"),
@@ -1521,7 +1521,7 @@ _register(InstrumentSpec(
              help="optional FIX key prefix that carries each toggle "
                   "layer's on/off at runtime: MAP binds MAPAIRPORTS, "
                   "MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, "
-                  "MAPRIVERS and MAPTRAFFIC. The map publishes a toggle "
+                  "MAPRIVERS, MAPGLIDE and MAPTRAFFIC. The map publishes a toggle "
                   "there, follows a write, and adopts a value restored before it starts. "
                   "Empty = each layer_<id> option stays local to this map"),
         Prop("touch_gestures", "boolean", default=True,
@@ -1783,6 +1783,18 @@ _register(InstrumentSpec(
              maximum=320, step=5, label="Flight plan: ident range (NM)",
              help="waypoint idents shown at/below this range; symbols alone "
                   "above it"),
+        Prop("layer_glide", "boolean", default=False,
+             label="Layer: glide ring",
+             help="the engine-out glide reach estimate from fix-gateway's "
+                  "glide plugin (the GLD keys; needs its glide "
+                  "connection): an outline through the 36 published "
+                  "radials around ownship and a label calling it an "
+                  "estimate (WIND HELD while the wind is held from before "
+                  "a turn); with no valid ring, no ring and a short reason "
+                  "(NO WIND, NO TERRAIN, NO DATA, ...). Reachable airports "
+                  "are marked on the airports layer. The GLIDE button "
+                  "(buttons/map-glide.yaml) and the layer panel toggle it "
+                  "through layer_keys (MAPGLIDE); declutter level 4 hides it"),
         Prop("layer_traffic", "boolean", default=True,
              label="Layer: traffic",
              help="ADS-B traffic from the FIX TFC block: relative altitude "
