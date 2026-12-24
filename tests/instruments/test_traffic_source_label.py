@@ -19,6 +19,7 @@ from PyQt6.QtCore import QRectF
 from PyQt6.QtGui import QColor, QImage, QPainter
 
 from pyefis import weather_client
+from pyefis.instruments import map as moving_map
 from pyefis.instruments import traffic as tfc
 from pyefis.instruments.ai import svs_traffic
 from pyefis.instruments.ai.ai_widget import AI
@@ -124,42 +125,87 @@ def test_map_failure_box_names_the_source(fix, qtbot, source, failed):
     assert not ({"TFC FAIL", "NO NET TFC"} - {failed}) & set(tags)
 
 
-@pytest.mark.parametrize("source, on_chip", [
+@pytest.mark.parametrize("source, legend", [
     (None, False), (tfc.SOURCE_NONE, False), (tfc.SOURCE_RECEIVER, False),
     (tfc.SOURCE_INTERNET, True)])
-def test_map_chip_says_tfc_net(fix, qtbot, source, on_chip):
+def test_map_legend_says_tfc_net(fix, qtbot, source, legend):
+    """Bill, 2026-12-23: a legend box like RADAR's and METAR's, not the
+    status chip. The chip never carries the source."""
     _define_block(fix)
     if source is not None:
         _define_source(fix, source)
+    layer, _owner = _layer(qtbot)
+    _p, tags = _tags(layer)
+    assert ("TFC (NET)" in tags) is legend
     m = _map(qtbot)
-    assert ("TFC (NET)" in m._status_chip_text(False)) is on_chip
-    assert "TFC" not in m._status_chip_text(False).replace("TFC (NET)", "")
+    assert "TFC" not in m._status_chip_text(False)
 
 
-def test_map_chip_tfc_net_goes_before_dcltr(fix, qtbot):
+def test_map_legend_puts_the_failure_above_the_source(fix, qtbot):
+    """As the radar puts NO NET WX above RADAR (NET)."""
     _define_block(fix)
     _define_source(fix, tfc.SOURCE_INTERNET)
-    m = _map(qtbot)
-    m.declutter = 2
-    assert m._status_chip_text(True).endswith("NO POS  TFC (NET)  DCLTR -2")
+    layer, _owner = _layer(qtbot)
+    assert [t for t, _c in layer.legend_lines(False)] == ["TFC (NET)"]
+    _fail(fix)
+    lines = layer.legend_lines(True)
+    assert [t for t, _c in lines] == ["NO NET TFC", "TFC (NET)"]
+    assert lines[0][1] == QColor(255, 191, 0)       # the radar's alert
+    assert lines[1][1] == QColor(255, 255, 255)
+    _p, tags = _tags(layer)
+    assert tags[-2:] == ["NO NET TFC", "TFC (NET)"]
+    assert "TFC FAIL" not in tags
 
 
-def test_map_chip_with_traffic_off_says_tfc_off(fix, qtbot):
-    """Off wins: no traffic picture is drawn to label."""
+def test_map_legend_stacks_above_the_weather_legends(fix, qtbot):
     _define_block(fix)
     _define_source(fix, tfc.SOURCE_INTERNET)
-    m = _map(qtbot, layer_traffic=False)
-    chip = m._status_chip_text(False)
-    assert chip.endswith("TFC OFF") and "(NET)" not in chip
+    layer, _owner = _layer(qtbot)
+    x = moving_map.MapTransform(OWN_LAT, OWN_LON, 10.0, 0.0, 400, 400, 0.5)
+    img = QImage(400, 400, QImage.Format.Format_RGB32)
+    p = QPainter(img)
+    x.legend_floor = 300.0                      # the METAR legend's top
+    layer.paint_overlay(p, x, [])
+    p.end()
+    assert x.legend_floor < 300.0 - 4.0 + 1e-9
+    x.legend_floor = None
+    p = QPainter(img)
+    layer.paint_overlay(p, x, [])
+    p.end()
+    assert x.legend_floor > 300.0               # alone: at the bottom
 
 
-def test_map_chip_follows_a_source_change(fix, qtbot):
+@pytest.mark.parametrize("traffic_on", [True, False])
+def test_map_legend_with_traffic_off_shows_only_a_failure(
+        fix, qtbot, traffic_on):
+    """With traffic off the chip says TFC OFF and nothing is drawn to
+    label, but a failure still shows (MAP-DCL-007)."""
+    _define_block(fix)
+    _define_source(fix, tfc.SOURCE_INTERNET)
+    layer, _owner = _layer(qtbot)
+    layer.enabled = traffic_on
+    _p, tags = _tags(layer)
+    assert ("TFC (NET)" in tags) is traffic_on
+    _fail(fix)
+    _p, tags = _tags(layer)
+    assert "NO NET TFC" in tags
+
+
+def test_map_legend_sits_bottom_right_on_the_frame(fix, qtbot):
     _define_block(fix)
     _define_source(fix, tfc.SOURCE_RECEIVER)
     m = _map(qtbot)
-    assert "TFC (NET)" not in m._status_chip_text(False)
+    fix.db.set_value("TFCCOUNT", 1)
+    receiver = _frame(m)
     fix.db.set_value("TFCSRC", tfc.SOURCE_INTERNET)
-    assert "TFC (NET)" in m._status_chip_text(False)
+    internet = _frame(m)
+    box = _diff_box(receiver, internet)
+    assert box is not None
+    assert box.right() > m.width() - 12 and box.bottom() > m.height() - 12
+    assert box.left() > m.width() / 2
+    fix.db.get_item("TFCCOUNT").fail = True
+    failed = _diff_box(internet, _frame(m))
+    assert failed is not None and failed.left() > m.width() / 2
     assert _traffic(m).source_label() == "TFC (NET)"
 
 
@@ -297,12 +343,12 @@ def _diff_box(a, b):
 @pytest.mark.parametrize("traffic_on", [True, False])
 def test_map_failure_box_is_beside_the_layers_key_never_under(
         fix, qtbot, traffic_on):
-    """Bench finding (AER-8790): drawn in the layer image, the failure box
-    sat under the LAYERS key, which shares its corner, and the pilot saw
-    neither NO NET TFC nor TFC FAIL. It is an overlay now, on the key's
-    row, with traffic on or off (MAP-DCL-007)."""
+    """Bench finding (AER-8790): drawn in the layer image, TFC FAIL sat
+    under the LAYERS key, which shares its corner, and the pilot never saw
+    it. It is an overlay now, on the key's row, with traffic on or off
+    (MAP-DCL-007)."""
     _define_block(fix)
-    _define_source(fix, tfc.SOURCE_INTERNET)
+    _define_source(fix, tfc.SOURCE_RECEIVER)
     m = _map(qtbot, layer_traffic=traffic_on)
     m._lat, m._lon = OWN_LAT, OWN_LON
     fix.db.set_value("TFCCOUNT", 1)                 # seen live

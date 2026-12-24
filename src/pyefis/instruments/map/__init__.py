@@ -2011,8 +2011,7 @@ class MovingMap(LiveBindingMixin, QWidget):
     def _status_chip_text(self, stale):
         """The top-left status chip: range + orientation (+ NO POS, + TERR
         UNAVAIL while caution mode is configured and TALT is unusable, + TFC
-        OFF while the pilot has traffic off, MAP-DCL-006, else + TFC (NET)
-        while the traffic is internet traffic, TFCNET3, + DCLTR -n while a
+        OFF while the pilot has traffic off, MAP-DCL-006, + DCLTR -n while a
         declutter level hides layers, MAP-DCL-003). DCLTR goes last so a chip
         clipped by a narrow map loses it before the cautions and TFC OFF."""
         mode = "TRK UP" if self.view_orientation() == "track_up" else "NORTH UP"
@@ -2024,22 +2023,9 @@ class MovingMap(LiveBindingMixin, QWidget):
             chip += "  TERR UNAVAIL"
         if self.traffic_off():
             chip += "  TFC OFF"
-        else:
-            tfc_label = self.traffic_source_label()
-            if tfc_label:
-                chip += "  " + tfc_label
         if self._declutter:
             chip += "  DCLTR -%d" % self._declutter
         return chip
-
-    def traffic_source_label(self):
-        """"TFC (NET)" while the traffic layer draws internet traffic
-        (TFCNET3), else None: a receiver, or no traffic layer, is not
-        labelled."""
-        for layer in self._layers:
-            if layer.id == "traffic":
-                return layer.source_label()
-        return None
 
     def traffic_off(self):
         """True while the traffic layer is off: the pilot's toggle, the

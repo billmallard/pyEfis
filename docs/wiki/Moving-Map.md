@@ -10,7 +10,7 @@ right-hand tab column. The instrument type is `moving_map`.
 
 | Element | What it shows |
 |---|---|
-| **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale, `TERR UNAVAIL` when `terrain_mode` is `caution` and there is no usable GPS altitude (`TALT`), `TFC OFF` while the traffic layer is off, `TFC (NET)` while the traffic comes from the internet rather than an ADS-B receiver, and `DCLTR -1` to `DCLTR -4` last while a declutter level hides layers. |
+| **Status chip** (top left) | The range and orientation: `10 NM  NORTH UP` or `10 NM  TRK UP`. `NO POS` is added when the position is stale, `TERR UNAVAIL` when `terrain_mode` is `caution` and there is no usable GPS altitude (`TALT`), `TFC OFF` while the traffic layer is off and `DCLTR -1` to `DCLTR -4` last while a declutter level hides layers. |
 | **Ownship** | An arrow pointing along your ground track, yellow by default. It turns grey when the position or the ground track is old, bad or failed. While the radar is on, a dark ring outlines it so it stands out on every radar colour. |
 | **Range rings** | Rings at half and full range by default, labelled with their distance in nm. |
 | **Terrain** | Shaded relief coloured by elevation, from green at sea level to white at 14,000 ft, lit from the north-west. Water is blue. |
@@ -77,9 +77,9 @@ stopped reporting after it was working, so an empty map does not mean an empty
 sky. An installation that has never had traffic shows nothing.
 
 Traffic from the internet (fix-gateway's `tfcnet` plugin) is drawn exactly as
-receiver traffic is, and labelled: the chip at the top left says
-**TFC (NET)**, and a failed internet source reads **NO NET TFC** in place of
-**TFC FAIL**. Internet traffic is late and stops with the data link; it is
+receiver traffic is, and labelled: a legend box at the bottom right, above the
+METAR and RADAR legends, says **TFC (NET)**. A failed internet source adds
+**NO NET TFC** in amber above it, in place of **TFC FAIL**. Internet traffic is late and stops with the data link; it is
 never an alert.
 
 You can turn traffic off: the **TRAFFIC** button (`buttons/map-traffic.yaml`),
