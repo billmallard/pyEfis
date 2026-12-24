@@ -1,0 +1,1067 @@
+#!/usr/bin/env python3
+"""DSP3j (AER-8845, pyEfis#984): measure pyEfis on one or two displays against
+one pass line, the same way on every bench.
+
+Subcommands
+-----------
+probe      Run pyEfis in this process exactly as ``pyEfis.py`` does, and
+           optionally move an already-built screen into a SECOND top-level
+           window. Writes one JSON record every ``DDB_PERIOD_S`` seconds.
+           Nothing in pyEfis changes; configuration is by environment (below).
+feed       A moving attitude, position, air-data and engine feed onto the bench
+           bus over netfix (``--hz``, default 20), with a hard deadline.
+sample     A 1 Hz system sampler: CPU and GPU clocks, throttling, temperature,
+           system CPU, and the CPU and GPU time of named processes. Run it as
+           root to read another user's DRM fdinfo (the X server's).
+touch      Virtual direct-touch taps over /dev/uinput (root), each logged with
+           its wall-clock time so ``summarize`` can measure touch to frame.
+membw      A memory-bandwidth load: N threads copying large buffers, printing
+           GB/s. Used to see whether frame rate is sensitive to memory traffic.
+summarize  Turn run directories into a table and a pass-line verdict.
+
+Probe environment
+-----------------
+DDB_OUT               JSONL output path (required)
+DDB_CONFIG            pyEfis --config-file (default: pyEfis's own search)
+DDB_PERIOD_S          record period, default 10
+DDB_MAIN_OUTPUT       QScreen name for the main window (default Qt's primary)
+DDB_SECOND            built screen to show in the second window ('' = none)
+DDB_SECOND_OUTPUT     QScreen name for the second window
+DDB_SECOND_GEOM       WxH: a sized (not full-screen) second window
+DDB_SECOND_CAP_FPS    cap the second window's repaints (experiment)
+DDB_SWAP_INTERVAL     QSurfaceFormat swap interval (0 = no vsync)
+DDB_TIMING            0 disables the per-event timing (overhead control)
+DDB_PATCH             a Python file exec'd before pyEfis starts (throwaway
+                      experiments live there, never in pyEfis)
+
+What a probe record holds
+-------------------------
+Per top-level window: frames/s (UpdateRequest events, one per repaint+flush),
+the mean wall time of a frame split into widget painting, GL compose+swap
+(QOpenGLWidget aboutToCompose -> frameSwapped) and the rest of the flush.
+Per window, paints/s by widget class. The SVS's own frames/s
+(``SVSRenderer.paint_frame``) and the AI's paintEvent/s; the moving map's
+paintEvent/s. GUI-thread time inside queued FIX updates (MetaCall events) and
+timers. GUI-thread busy fraction (time inside top-level event dispatch). CPU
+per thread (/proc/self/task). The process's DRM engine time
+(/proc/self/fdinfo). A 10 ms GUI timer's gaps (the moving map's probe
+interval), every gap kept so the run-level p95 is exact.
+"""
+import argparse
+import collections
+import glob
+import json
+import math
+import os
+import socket
+import statistics
+import sys
+import threading
+import time
+
+# --------------------------------------------------------------------------
+# Pass line (pyEfis#984, approved by Bill in session, 2026-12-24).
+# --------------------------------------------------------------------------
+PASS_LINE = {
+    # Attitude, heading and air data, on either display (AC 23-1311-1C 19.0 b).
+    "attitude": {"floor": 15.0, "target": 25.0, "unit": "updates/s", "higher_is_better": True},
+    # Moving map on the second display (Claude's 5/10; AC 23-1311-1C allows 1 Hz).
+    "map": {"floor": 5.0, "target": 10.0, "unit": "updates/s", "higher_is_better": True},
+    # GUI timer gap p95 (AC 25-11B: 250 ms to the first response to a soft control).
+    "gap_p95": {"floor": 250.0, "target": 100.0, "unit": "ms", "higher_is_better": False},
+}
+
+# What each second-window content is judged as. The engine page is judged
+# under the attitude line: an engine page used to set power falls under the
+# 15 Hz class (AC 25-11B), so this is the conservative reading.
+CONTENT_CLASS = {"SIXPACK": "attitude", "ENGINE": "attitude", "EMS": "attitude",
+                 "MOVING_MAP": "map"}
+
+
+def verdict(value, metric):
+    """'target', 'floor' or 'fail' for *value* against PASS_LINE[metric], and
+    the margin over the floor as a ratio (>1 passes). None -> 'no data'."""
+    line = PASS_LINE[metric]
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return {"level": "no data", "margin": None}
+    if line["higher_is_better"]:
+        margin = value / line["floor"]
+        level = "target" if value >= line["target"] else "floor" if value >= line["floor"] else "fail"
+    else:
+        margin = line["floor"] / value if value > 0 else float("inf")
+        level = "target" if value <= line["target"] else "floor" if value <= line["floor"] else "fail"
+    return {"level": level, "margin": round(margin, 2)}
+
+
+def percentile(values, q):
+    """Linear-interpolated percentile, q in [0, 100]; None when empty."""
+    v = sorted(values)
+    if not v:
+        return None
+    if len(v) == 1:
+        return v[0]
+    k = (len(v) - 1) * q / 100.0
+    f = math.floor(k)
+    c = min(f + 1, len(v) - 1)
+    return v[f] + (v[c] - v[f]) * (k - f)
+
+
+# --------------------------------------------------------------------------
+# summarize: pure functions over the probe's JSONL (tested without Qt).
+# --------------------------------------------------------------------------
+def load_jsonl(path):
+    out = []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    pass
+    return out
+
+
+def steady_records(records, skip=1):
+    """The 'rate' records of the steady state: drop the first *skip* (they
+    carry start-up), keep those while the feed ran (feed_live true, when the
+    probe knows), and drop a short trailing record (the probe stopping)."""
+    rates = [r for r in records if r.get("ev") == "rate"]
+    rates = rates[skip:]
+    if any("feed_live" in r for r in rates):
+        rates = [r for r in rates if r.get("feed_live")]
+    if rates and rates[-1].get("s", 0) < 0.5 * statistics.median([r.get("s", 0) for r in rates]):
+        rates = rates[:-1]
+    return rates
+
+
+def _weighted(rates, getter):
+    """Time-weighted mean of getter(record) over *rates* (records missing the
+    value are skipped)."""
+    num = den = 0.0
+    for r in rates:
+        v = getter(r)
+        if v is None:
+            continue
+        num += v * r["s"]
+        den += r["s"]
+    return num / den if den else None
+
+
+def summarize_run(records, second_content=None):
+    """One run's numbers: means over the steady records and the exact gap
+    p95 over every gap the probe kept."""
+    rates = steady_records(records)
+    start = next((r for r in records if r.get("ev") == "start"), {})
+    s = {"records": len(rates), "seconds": round(sum(r["s"] for r in rates), 1),
+         "platform": start.get("platform"), "rev": start.get("rev")}
+    windows = sorted({w for r in rates for w in r.get("windows", {})})
+    s["windows"] = {}
+    for w in windows:
+        g = lambda key: (lambda r: r.get("windows", {}).get(w, {}).get(key))
+        s["windows"][w] = {k: _round(_weighted(rates, g(k))) for k in
+                           ("fps", "frame_ms", "paint_ms", "compose_swap_ms", "flush_other_ms",
+                            "rhi_frames")}
+    s["svs_fps"] = _round(_weighted(rates, lambda r: r.get("svs_fps")))
+    s["ai_paint_fps"] = _round(_weighted(rates, lambda r: r.get("ai_paint_fps")))
+    s["map_paint_fps"] = {}
+    for w in sorted({w for r in rates for w in r.get("map_paint_fps", {})}):
+        s["map_paint_fps"][w] = _round(_weighted(rates, lambda r: r.get("map_paint_fps", {}).get(w)))
+    for k in ("gui_busy", "metacall_ms_per_s", "timer_ms_per_s", "gui_cpu", "proc_cpu",
+              "gpu_render", "gpu_all"):
+        s[k] = _round(_weighted(rates, lambda r, k=k: r.get(k)))
+    gaps = [g for r in rates for g in r.get("gaps_ms", [])]
+    s["gap_p50_ms"] = _round(percentile(gaps, 50))
+    s["gap_p95_ms"] = _round(percentile(gaps, 95))
+    s["gap_max_ms"] = _round(max(gaps) if gaps else None)
+    threads = collections.defaultdict(float)
+    for r in rates:
+        for name, pct in r.get("threads", {}).items():
+            threads[name] += pct * r["s"]
+    tot = sum(r["s"] for r in rates) or 1
+    s["threads"] = {k: round(v / tot, 1) for k, v in sorted(threads.items(), key=lambda kv: -kv[1])[:8]}
+    # The pass-line metrics.
+    s["main_attitude"] = s["svs_fps"] if s["svs_fps"] is not None else s["ai_paint_fps"]
+    s["second_metric"] = None
+    if "SECOND" in s["windows"]:
+        cls = CONTENT_CLASS.get(second_content or "", "attitude")
+        if cls == "map":
+            s["second_metric"] = s["map_paint_fps"].get("SECOND")
+        else:
+            s["second_metric"] = s["windows"]["SECOND"]["fps"]
+        s["second_class"] = cls
+    touches = [r for r in records if r.get("ev") == "touch_frame"]
+    if touches:
+        s["touch_press_to_frame_ms"] = _round(statistics.median([t["press_to_frame_ms"] for t in touches]))
+    return s
+
+
+def _round(v, n=2):
+    return None if v is None else round(v, n)
+
+
+def judge(run):
+    """Pass-line verdicts for one summarized run (dict from summarize_run)."""
+    v = {"main_attitude": verdict(run.get("main_attitude"), "attitude"),
+         "gap_p95": verdict(run.get("gap_p95_ms"), "gap_p95")}
+    if run.get("second_metric") is not None or "SECOND" in run.get("windows", {}):
+        v["second"] = verdict(run.get("second_metric"), run.get("second_class", "attitude"))
+    levels = [x["level"] for x in v.values()]
+    v["overall"] = ("fail" if "fail" in levels or "no data" in levels
+                    else "floor" if "floor" in levels else "target")
+    return v
+
+
+def spread(values):
+    vals = [x for x in values if x is not None]
+    if not vals:
+        return None
+    return {"min": round(min(vals), 2), "max": round(max(vals), 2),
+            "mean": round(sum(vals) / len(vals), 2), "n": len(vals)}
+
+
+def summarize_dirs(dirs):
+    """Group run directories by configuration (the run's meta.json 'config'
+    key, repeats share it) and report each metric's spread across repeats."""
+    groups = collections.OrderedDict()
+    for d in dirs:
+        with open(os.path.join(d, "meta.json")) as fh:
+            meta = json.load(fh)
+        runs = []
+        for p in sorted(glob.glob(os.path.join(d, "probe*.jsonl"))):
+            runs.append(summarize_run(load_jsonl(p), meta.get("second_content")))
+        groups.setdefault(meta["config"], {"meta": meta, "runs": []})["runs"].append(
+            {"dir": d, "probes": runs, "sys": _sys_summary(d)})
+    out = []
+    for cfg, g in groups.items():
+        row = {"config": cfg, "meta": g["meta"], "repeats": len(g["runs"])}
+        # Single process: probe 0 holds both windows. Two processes: probe 0
+        # is the main display, probe 1 the second (its main window is the
+        # second display).
+        mains = [r["probes"][0] for r in g["runs"] if r["probes"]]
+        row["main_attitude"] = spread([m["main_attitude"] for m in mains])
+        if g["meta"].get("processes", 1) >= 2:
+            secs = [r["probes"][1] for r in g["runs"] if len(r["probes"]) > 1]
+            cls = CONTENT_CLASS.get(g["meta"].get("second_content", ""), "attitude")
+            if cls == "map":
+                vals = [next(iter(s["map_paint_fps"].values()), None) for s in secs]
+            else:
+                vals = [s["windows"].get("EFIS", {}).get("fps") for s in secs]
+            row["second"] = spread(vals)
+            row["second_class"] = cls
+            row["gap_p95_ms"] = spread([max(x for x in (m["gap_p95_ms"], s["gap_p95_ms"]) if x is not None)
+                                        for m, s in zip(mains, secs)])
+        else:
+            if any(m.get("second_metric") is not None for m in mains):
+                row["second"] = spread([m.get("second_metric") for m in mains])
+                row["second_class"] = mains[0].get("second_class", "attitude")
+            row["gap_p95_ms"] = spread([m["gap_p95_ms"] for m in mains])
+        for k in ("gui_busy", "gui_cpu", "proc_cpu", "gpu_render", "gpu_all", "metacall_ms_per_s",
+                  "timer_ms_per_s", "ai_paint_fps", "svs_fps", "touch_press_to_frame_ms"):
+            row[k] = spread([m.get(k) for m in mains])
+        row["windows"] = {}
+        for w in sorted({w for m in mains for w in m["windows"]}):
+            row["windows"][w] = {k: spread([m["windows"].get(w, {}).get(k) for m in mains])
+                                 for k in ("fps", "frame_ms", "paint_ms", "compose_swap_ms", "flush_other_ms")}
+        row["sys"] = {k: spread([r["sys"].get(k) for r in g["runs"]]) for k in
+                      ("cpu_mhz", "gpu_mhz", "temp_c", "system_cpu", "server_cpu", "server_gpu", "throttled_any")}
+        row["threads"] = mains[0]["threads"] if mains else {}
+        # Judge on the worst repeat (the floor must hold on every run).
+        worst = {"main_attitude": row["main_attitude"]["min"] if row["main_attitude"] else None,
+                 "gap_p95_ms": row["gap_p95_ms"]["max"] if row["gap_p95_ms"] else None}
+        if "second" in row:
+            worst["second_metric"] = row["second"]["min"] if row["second"] else None
+            worst["second_class"] = row["second_class"]
+            worst["windows"] = {"SECOND": {}}
+        row["verdict"] = judge(worst)
+        out.append(row)
+    return out
+
+
+def _sys_summary(d):
+    p = os.path.join(d, "sample.jsonl")
+    if not os.path.exists(p):
+        return {}
+    recs = [r for r in load_jsonl(p) if r.get("feed_live", True)]
+    if not recs:
+        return {}
+
+    def mean(key):
+        vals = [r[key] for r in recs if r.get(key) is not None]
+        return sum(vals) / len(vals) if vals else None
+    return {"cpu_mhz": _round(mean("cpu_mhz"), 0), "gpu_mhz": _round(mean("gpu_mhz"), 0),
+            "temp_c": _round(mean("temp_c"), 1), "system_cpu": _round(mean("system_cpu"), 1),
+            "server_cpu": _round(mean("server_cpu"), 1), "server_gpu": _round(mean("server_gpu"), 1),
+            "throttled_any": 1.0 if any(r.get("throttled", 0) for r in recs) else 0.0}
+
+
+def _fmt(sp, n=1):
+    if not sp:
+        return "-"
+    if sp["n"] == 1 or sp["min"] == sp["max"]:
+        return "%.*f" % (n, sp["mean"])
+    return "%.*f-%.*f" % (n, sp["min"], n, sp["max"])
+
+
+def markdown_table(rows):
+    head = ("| Config | Runs | Main SVS /s | 2nd /s | Gap p95 ms | GUI busy | GUI CPU % | GPU % "
+            "| Main frame ms (paint / swap / other) | Verdict |")
+    lines = [head, "|" + "---|" * 10]
+    for r in rows:
+        mw = r["windows"].get("EFIS", {})
+        split = "%s (%s / %s / %s)" % (_fmt(mw.get("frame_ms")), _fmt(mw.get("paint_ms")),
+                                       _fmt(mw.get("compose_swap_ms")), _fmt(mw.get("flush_other_ms")))
+        v = r["verdict"]
+        lines.append("| %s | %d | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+            r["config"], r["repeats"], _fmt(r["main_attitude"]), _fmt(r.get("second")),
+            _fmt(r["gap_p95_ms"], 0), _fmt(r["gui_busy"], 2), _fmt(r["gui_cpu"], 0),
+            _fmt(r["gpu_all"], 0), split, v["overall"]))
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
+# feed
+# --------------------------------------------------------------------------
+ENGINE_KEYS = ("TACH1", "MAP1", "OILP1", "OILT1", "H2OT1", "VOLT", "CURRNT", "OAT", "CAT",
+               "FUELP1", "FUELF1", "FUELQ1", "FUELQ2", "FUELQ3", "FUELQT")
+CYL = ("CHT11", "CHT12", "CHT13", "CHT14", "EGT11", "EGT12", "EGT13", "EGT14")
+
+
+def feed_values(t):
+    """The moving state at t seconds: every value changes every tick."""
+    v = {"LAT": 34.392858 + 0.0004 * t, "LONG": -119.841493 - 0.0004 * t,
+         "ALT": 4500 + 200 * math.sin(t / 7), "TALT": 4500,
+         "PITCH": 3 * math.sin(t / 3), "ROLL": 20 * math.sin(t / 4),
+         "HEAD": (270 + 10 * t) % 360, "TRACK": (270 + 10 * t) % 360,
+         "IAS": 110 + 5 * math.sin(t / 5), "TAS": 118 + 5 * math.sin(t / 5), "GS": 120,
+         "VS": 600 * math.cos(t / 7), "ALAT": 0.05 * math.sin(t / 2), "GPS_FIX_TYPE": 3}
+    w = math.sin(t / 3)
+    v.update({"TACH1": 2400 + 50 * w, "MAP1": 24 + w, "OILP1": 60 + 3 * w, "OILT1": 190 + 5 * w,
+              "H2OT1": 180 + 5 * w, "VOLT": 13.8 + 0.2 * w, "CURRNT": 12 + 2 * w, "OAT": 10 + w,
+              "CAT": 20 + w, "FUELP1": 30 + w, "FUELF1": 9 + 0.5 * w, "FUELQ1": 20 - t / 600,
+              "FUELQ2": 20 - t / 600, "FUELQ3": 5, "FUELQT": 45 - t / 300})
+    for i, k in enumerate(CYL):
+        base = 350 if k.startswith("CHT") else 1350
+        v[k] = base + 20 * math.sin(t / 3 + i)
+    return v
+
+
+def feed_lines(vals):
+    return "".join(("@w%s;%d\n" % (k, v)) if k == "GPS_FIX_TYPE" else ("@w%s;%.6f\n" % (k, v))
+                   for k, v in vals.items())
+
+
+def cmd_feed(a):
+    secs = min(a.seconds, 900)
+    s = socket.create_connection((a.host, a.port), timeout=5)
+    s.setblocking(False)
+    t0 = time.time()
+    last = -10
+    n = 0
+    period = 1.0 / a.hz
+    while True:
+        t = time.time() - t0
+        if t > secs:
+            break
+        s.sendall(feed_lines(feed_values(t)).encode())
+        try:
+            while s.recv(65536):
+                pass
+        except (BlockingIOError, InterruptedError):
+            pass
+        n += 1
+        if t - last >= 5:
+            print("feed heartbeat t=%.0f ticks=%d" % (t, n), flush=True)
+            last = t
+        nxt = t0 + n * period
+        time.sleep(max(0.0, nxt - time.time()))
+    print("feed done ticks=%d rate=%.2f" % (n, n / (time.time() - t0)), flush=True)
+
+
+# --------------------------------------------------------------------------
+# sample
+# --------------------------------------------------------------------------
+def _read(path, default=None):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def _proc_cpu_ticks(pid):
+    st = _read("/proc/%d/stat" % pid)
+    if not st:
+        return None
+    f = st.rsplit(")", 1)[1].split()
+    return int(f[11]) + int(f[12])
+
+
+def drm_engine_ns(pid):
+    """{'render': ns, 'all': ns} summed over the process's DRM clients
+    (deduplicated by drm-client-id; several fds can share a client)."""
+    clients = {}
+    for fd in glob.glob("/proc/%d/fdinfo/*" % pid):
+        txt = _read(fd)
+        if not txt or "drm-client-id" not in txt:
+            continue
+        cid = None
+        eng = {}
+        for line in txt.splitlines():
+            k, _, v = line.partition(":")
+            v = v.strip()
+            if k == "drm-client-id":
+                cid = v
+            elif k.startswith("drm-engine-") and v.endswith("ns"):
+                eng[k[len("drm-engine-"):]] = int(v.split()[0])
+        if cid is not None and cid not in clients:
+            clients[cid] = eng
+    render = sum(e.get("render", 0) for e in clients.values())
+    allns = sum(sum(e.values()) for e in clients.values())
+    return {"render": render, "all": allns}
+
+
+def _sys_cpu():
+    with open("/proc/stat") as f:
+        p = f.readline().split()[1:]
+    vals = [int(x) for x in p[:8]]
+    idle = vals[3] + vals[4]
+    return sum(vals) - idle, sum(vals)
+
+
+def _vcgencmd(*args):
+    import subprocess
+    try:
+        return subprocess.run(["vcgencmd"] + list(args), capture_output=True, text=True,
+                              timeout=2).stdout.strip()
+    except Exception:
+        return None
+
+
+def sample_once(state, procs, pids_fixed=None):
+    """One sampler record; *state* carries the previous counters."""
+    import subprocess
+    now = time.monotonic()
+    rec = {"t": round(time.time(), 3)}
+    freqs = [int(x) for x in (_read(p) for p in glob.glob(
+        "/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq")) if x]
+    rec["cpu_mhz"] = round(sum(freqs) / len(freqs) / 1000.0) if freqs else None
+    gpu = None
+    for p in glob.glob("/sys/class/drm/card*/gt_act_freq_mhz") + glob.glob(
+            "/sys/class/drm/card*/device/tile0/gt0/freq0/act_freq"):
+        v = _read(p)
+        if v:
+            gpu = int(v)
+            break
+    if gpu is None:
+        out = _vcgencmd("measure_clock", "v3d")
+        if out and "=" in out:
+            gpu = round(int(out.split("=")[1]) / 1e6)
+    rec["gpu_mhz"] = gpu
+    thr = _vcgencmd("get_throttled")
+    if thr and "=" in thr:
+        rec["throttled"] = int(thr.split("=")[1], 16) & 0xF  # current-state bits only
+    arm = _vcgencmd("measure_clock", "arm")
+    if arm and "=" in arm:
+        rec["cpu_mhz"] = round(int(arm.split("=")[1]) / 1e6)
+    temps = [int(x) / 1000.0 for x in (_read(p) for p in glob.glob(
+        "/sys/class/thermal/thermal_zone*/temp")) if x and x.lstrip("-").isdigit()]
+    rec["temp_c"] = round(max(temps), 1) if temps else None
+    busy, total = _sys_cpu()
+    hz = os.sysconf("SC_CLK_TCK")
+    if "sys" in state:
+        db, dt = busy - state["sys"][0], total - state["sys"][1]
+        rec["system_cpu"] = round(100.0 * db / dt, 1) if dt else None
+    state["sys"] = (busy, total)
+    for name in procs:
+        try:
+            pid = int(subprocess.run(["pgrep", "-o", "-x", name], capture_output=True,
+                                     text=True, timeout=2).stdout.split()[0])
+        except Exception:
+            continue
+        c = _proc_cpu_ticks(pid)
+        g = drm_engine_ns(pid)
+        prev = state.get(("p", name))
+        if prev and prev[0] == pid and c is not None:
+            dt = now - prev[3]
+            rec["%s_cpu" % name] = round(100.0 * (c - prev[1]) / hz / dt, 1)
+            rec["%s_gpu" % name] = round(100.0 * (g["all"] - prev[2]) / 1e9 / dt, 1)
+        state[("p", name)] = (pid, c, g["all"], now)
+    srv = state.get("server")
+    if srv:
+        rec["server_cpu"] = rec.get("%s_cpu" % srv)
+        rec["server_gpu"] = rec.get("%s_gpu" % srv)
+    rec["mem_avail_mb"] = None
+    mi = _read("/proc/meminfo") or ""
+    for line in mi.splitlines():
+        if line.startswith("MemAvailable:"):
+            rec["mem_avail_mb"] = int(line.split()[1]) // 1024
+    return rec
+
+
+def cmd_sample(a):
+    procs = [p for p in (a.procs or "").split(",") if p]
+    state = {"server": a.server}
+    t_end = time.time() + min(a.seconds, 900)
+    with open(a.out, "a") as f:
+        while time.time() < t_end:
+            rec = sample_once(state, procs)
+            if a.flag:
+                rec["feed_live"] = os.path.exists(a.flag)
+            f.write(json.dumps(rec) + "\n")
+            f.flush()
+            time.sleep(max(0.0, 1.0 - (time.time() % 1.0)))
+
+
+# --------------------------------------------------------------------------
+# touch (after DSP3h's vtouch.py)
+# --------------------------------------------------------------------------
+def cmd_touch(a):
+    import fcntl
+    import struct
+    EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
+    BTN_TOUCH, ABS_X, ABS_Y = 0x14a, 0, 1
+    ABS_MT_SLOT, ABS_MT_X, ABS_MT_Y, ABS_MT_TID = 0x2f, 0x35, 0x36, 0x39
+    UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_ABSBIT, UI_SET_PROPBIT = (
+        0x40045564, 0x40045565, 0x40045567, 0x4004556e)
+    UI_DEV_CREATE, UI_DEV_DESTROY = 0x5501, 0x5502
+    MAX = 4095
+    pts = [tuple(float(v) for v in p.split(",")) for p in a.points]
+    fd = os.open("/dev/uinput", os.O_WRONLY | os.O_NONBLOCK)
+    for ev in (EV_SYN, EV_KEY, EV_ABS):
+        fcntl.ioctl(fd, UI_SET_EVBIT, ev)
+    fcntl.ioctl(fd, UI_SET_KEYBIT, BTN_TOUCH)
+    for ax in (ABS_X, ABS_Y, ABS_MT_SLOT, ABS_MT_X, ABS_MT_Y, ABS_MT_TID):
+        fcntl.ioctl(fd, UI_SET_ABSBIT, ax)
+    fcntl.ioctl(fd, UI_SET_PROPBIT, 1)  # INPUT_PROP_DIRECT
+    absmax = [0] * 64
+    for ax in (ABS_X, ABS_Y, ABS_MT_X, ABS_MT_Y):
+        absmax[ax] = MAX
+    absmax[ABS_MT_TID] = 65535
+    name = a.name.encode().ljust(80, b"\0")[:80]
+    dev = (name + struct.pack("HHHHI", 3, 0x1234, 0x5679, 1, 0) + struct.pack("64i", *absmax)
+           + struct.pack("64i", *([0] * 64)) * 3)
+    os.write(fd, dev)
+    fcntl.ioctl(fd, UI_DEV_CREATE)
+
+    def emit(t, c, v):
+        os.write(fd, struct.pack("qqHHi", 0, 0, t, c, v))
+    try:
+        time.sleep(a.wait)
+        for i, (x, y) in enumerate(pts):
+            X, Y = round(x * MAX), round(y * MAX)
+            emit(EV_ABS, ABS_MT_SLOT, 0)
+            emit(EV_ABS, ABS_MT_TID, 100 + i)
+            emit(EV_ABS, ABS_MT_X, X)
+            emit(EV_ABS, ABS_MT_Y, Y)
+            emit(EV_KEY, BTN_TOUCH, 1)
+            emit(EV_ABS, ABS_X, X)
+            emit(EV_ABS, ABS_Y, Y)
+            emit(EV_SYN, 0, 0)
+            print(json.dumps({"ev": "inject", "i": i, "x": x, "y": y, "t": time.time()}), flush=True)
+            time.sleep(0.12)
+            emit(EV_ABS, ABS_MT_TID, -1)
+            emit(EV_KEY, BTN_TOUCH, 0)
+            emit(EV_SYN, 0, 0)
+            time.sleep(a.gap)
+    finally:
+        fcntl.ioctl(fd, UI_DEV_DESTROY)
+        os.close(fd)
+
+
+# --------------------------------------------------------------------------
+# membw
+# --------------------------------------------------------------------------
+def cmd_membw(a):
+    import numpy as np
+    n = int(a.mb * 1024 * 1024 // 8)
+    stop = time.time() + min(a.seconds, 900)
+    moved = [0] * a.threads
+
+    def work(i):
+        src = np.ones(n)
+        dst = np.empty(n)
+        while time.time() < stop:
+            np.copyto(dst, src)
+            moved[i] += 2 * src.nbytes
+    ths = [threading.Thread(target=work, args=(i,), daemon=True) for i in range(a.threads)]
+    t0 = time.time()
+    for t in ths:
+        t.start()
+    for t in ths:
+        t.join()
+    print(json.dumps({"ev": "membw", "threads": a.threads,
+                      "gb_per_s": round(sum(moved) / (time.time() - t0) / 1e9, 2)}), flush=True)
+
+
+# --------------------------------------------------------------------------
+# probe
+# --------------------------------------------------------------------------
+def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the benches
+    import subprocess
+    from PyQt6.QtCore import QEvent, QObject, QTimer, Qt
+    from PyQt6.QtGui import QColor, QPalette, QSurfaceFormat, QWindow
+    from PyQt6.QtWidgets import QApplication, QWidget
+
+    env = os.environ.get
+    OUT = os.environ["DDB_OUT"]
+    PERIOD = float(env("DDB_PERIOD_S", "10"))
+    MAIN_OUT = env("DDB_MAIN_OUTPUT", "")
+    SECOND = env("DDB_SECOND", "")
+    SECOND_OUT = env("DDB_SECOND_OUTPUT", "")
+    SECOND_GEOM = env("DDB_SECOND_GEOM", "")
+    CAP = float(env("DDB_SECOND_CAP_FPS", "0") or 0)
+    TIMING = env("DDB_TIMING", "1") != "0"
+    FEED_FLAG = env("DDB_FEED_FLAG", "")
+
+    if env("DDB_SWAP_INTERVAL", "") != "":
+        fmt = QSurfaceFormat.defaultFormat()
+        fmt.setSwapInterval(int(env("DDB_SWAP_INTERVAL")))
+        QSurfaceFormat.setDefaultFormat(fmt)
+
+    from pyefis import gui, main
+
+    def emit(rec):
+        rec["t"] = round(time.time(), 3)
+        with open(OUT, "a") as f:
+            f.write(json.dumps(rec) + "\n")
+
+    def find_screen(name):
+        for s in QApplication.screens():
+            if s.name() == name:
+                return s
+        return None
+
+    class _QA:
+        """gui.Main sizes itself from primaryScreen(); point it at the main
+        window's output without touching pyEfis."""
+        def __getattr__(self, n):
+            return getattr(QApplication, n)
+
+        @staticmethod
+        def primaryScreen():
+            return find_screen(MAIN_OUT) or QApplication.primaryScreen()
+    gui.QApplication = _QA()
+
+    def place(w, name, geom=""):
+        s = find_screen(name) if name else None
+        if s is not None:
+            w.setScreen(s)
+        g = (s or QApplication.primaryScreen()).geometry()
+        if geom:
+            gw, gh = (int(x) for x in geom.lower().split("x"))
+            w.setGeometry(g.x(), g.y(), gw, gh)
+        else:
+            w.setGeometry(g)
+        return s.name() if s is not None else None
+
+    _orig_sfs = gui.Main.showFullScreen
+    _orig_show = gui.Main.show
+
+    def _sfs(self):
+        placed = place(self, MAIN_OUT) if MAIN_OUT else None
+        emit({"ev": "main_placed", "output": placed or "primary", "fullscreen": True,
+              "geom": [self.x(), self.y(), self.width(), self.height()]})
+        _orig_sfs(self)
+
+    def _show(self):
+        if MAIN_OUT:
+            s = find_screen(MAIN_OUT)
+            if s is not None:
+                self.setScreen(s)
+                self.move(s.geometry().x(), s.geometry().y())
+        emit({"ev": "main_placed", "output": MAIN_OUT or "primary", "fullscreen": False,
+              "geom": [self.x(), self.y(), self.width(), self.height()]})
+        _orig_show(self)
+    gui.Main.showFullScreen = _sfs
+    gui.Main.show = _show
+
+    # ---- per-object counters -------------------------------------------
+    st = {"svs": 0, "ai_paint": 0, "map_paint": collections.Counter(),
+          "frames": collections.Counter(), "frame_ns": collections.Counter(),
+          "paint_ns": collections.Counter(), "swap_ns": collections.Counter(),
+          "rhi": collections.Counter(),
+          "paints": collections.defaultdict(collections.Counter),
+          "metacall_ns": 0, "timer_ns": 0, "busy_ns": 0, "gaps": [],
+          "first": {}, "touch": None}
+
+    def win_name(obj):
+        try:
+            return obj.window().objectName() or type(obj.window()).__name__
+        except Exception:
+            return "?"
+
+    from pyefis.instruments.ai import svs as _svs
+    _orig_pf = _svs.SVSRenderer.paint_frame
+
+    def _pf(self, painter, pose):
+        st["svs"] += 1
+        return _orig_pf(self, painter, pose)
+    _svs.SVSRenderer.paint_frame = _pf
+
+    from pyefis.instruments.ai import ai_widget as _aiw
+    _orig_aipe = _aiw.AI.paintEvent
+
+    def _aipe(self, ev):
+        st["ai_paint"] += 1
+        return _orig_aipe(self, ev)
+    _aiw.AI.paintEvent = _aipe
+
+    from pyefis.instruments import map as _map
+    _orig_mpe = _map.MovingMap.paintEvent
+
+    def _mpe(self, ev):
+        st["map_paint"][win_name(self)] += 1
+        return _orig_mpe(self, ev)
+    _map.MovingMap.paintEvent = _mpe
+
+    patch = env("DDB_PATCH", "")
+    if patch:
+        exec(compile(open(patch).read(), patch, "exec"), {"__name__": "ddb_patch", "st": st})
+
+    UR = QEvent.Type.UpdateRequest
+    PAINT = QEvent.Type.Paint
+    META = QEvent.Type.MetaCall
+    TIMER = QEvent.Type.Timer
+    depth = [0]
+    cur_frame = [None]      # window name of the UpdateRequest in progress
+    painted_in_frame = []   # widgets painted in the frame in progress
+    pn = time.perf_counter_ns
+
+    class TimedApp(QApplication):
+        def notify(self, obj, ev):
+            if not TIMING:
+                return super().notify(obj, ev)
+            t = ev.type()
+            depth[0] += 1
+            t0 = pn()
+            is_frame = t == UR and isinstance(obj, QWidget) and obj.isWindow()
+            if is_frame:
+                n = obj.objectName() or type(obj).__name__
+                prev = cur_frame[0]
+                cur_frame[0] = n
+                del painted_in_frame[:]
+            try:
+                return super().notify(obj, ev)
+            finally:
+                dt = pn() - t0
+                depth[0] -= 1
+                if depth[0] == 0:
+                    st["busy_ns"] += dt
+                if is_frame:
+                    st["frames"][n] += 1
+                    st["frame_ns"][n] += dt
+                    cur_frame[0] = prev
+                    tc = st["touch"]
+                    if tc and tc["window"] == n and tc.get("done") is None:
+                        if _touched(tc["widget"]):
+                            tc["done"] = True
+                            emit({"ev": "touch_frame", "window": n,
+                                  "press_t": tc["t"], "frame_end_t": time.time(),
+                                  "press_to_frame_ms": round((pn() - tc["ns"]) / 1e6, 1)})
+                        elif (pn() - tc["ns"]) > 3e9:
+                            tc["done"] = False
+                            emit({"ev": "touch_timeout", "window": n})
+                elif t == PAINT and isinstance(obj, QWidget):
+                    wn = cur_frame[0] or win_name(obj)
+                    # Paint events are delivered one widget after another
+                    # by the repaint manager, never nested, so each counts once.
+                    st["paint_ns"][wn] += dt
+                    st["paints"][wn][type(obj).__name__] += 1
+                    painted_in_frame.append(obj)
+                    if wn not in st["first"]:
+                        st["first"][wn] = time.time()
+                        emit({"ev": "first_paint", "window": wn})
+                elif t == META:
+                    st["metacall_ns"] += dt
+                elif t == TIMER:
+                    st["timer_ns"] += dt
+
+    def _touched(target):
+        """Did the frame just flushed paint the touched widget, a child of
+        it or a parent of it?"""
+        if target is None:
+            return bool(painted_in_frame)
+        try:
+            return any(w is target or target.isAncestorOf(w) or w.isAncestorOf(target)
+                       for w in painted_in_frame)
+        except RuntimeError:  # a widget deleted mid-frame
+            return False
+
+    main.QApplication = TimedApp
+
+    # ---- the GUI timer-gap probe (map/perf.py's 10 ms interval) --------
+    from pyefis.instruments.map.perf import PROBE_INTERVAL_MS
+
+    def tasks():
+        out = {}
+        for d in glob.glob("/proc/self/task/*"):
+            try:
+                tid = int(os.path.basename(d))
+                comm = _read(d + "/comm") or "?"
+                ticks = _proc_cpu_ticks_path(d + "/stat")
+            except Exception:
+                continue
+            out[tid] = (comm, ticks)
+        return out
+
+    def _proc_cpu_ticks_path(p):
+        f = _read(p).rsplit(")", 1)[1].split()
+        return int(f[11]) + int(f[12])
+
+    try:
+        rev = subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(main.__file__)),
+                              "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                             timeout=5).stdout.strip()
+    except Exception:
+        rev = None
+
+    _initialize = gui.initialize
+
+    def _probed_initialize(*args, **kwargs):
+        app = QApplication.instance()
+        emit({"ev": "start", "platform": app.platformName(), "rev": rev,
+              "pyefis_file": main.__file__, "qt": __import__("PyQt6.QtCore").QtCore.QT_VERSION_STR,
+              "screens": [[s.name(), s.geometry().x(), s.geometry().y(), s.geometry().width(),
+                           s.geometry().height(), round(s.refreshRate(), 2)] for s in app.screens()],
+              "primary": app.primaryScreen().name() if app.primaryScreen() else None,
+              "env": {k: v for k, v in os.environ.items() if k.startswith("DDB_")}})
+        _initialize(*args, **kwargs)
+        w2 = None
+        if SECOND:
+            s = next(x for x in gui.screens if x.name == SECOND)
+            w2 = QWidget()
+            w2.setObjectName("SECOND")
+            pal = w2.palette()
+            pal.setColor(QPalette.ColorRole.Window, QColor("black"))
+            w2.setPalette(pal)
+            w2.setAutoFillBackground(True)
+            placed = place(w2, SECOND_OUT, SECOND_GEOM)
+            s.object.setParent(w2)
+            s.object.move(0, 0)
+            s.object.resize(w2.width(), w2.height())
+            s.object.show()
+            if SECOND_GEOM:
+                w2.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+                w2.show()
+            else:
+                w2.showFullScreen()
+            gui._ddb_second = w2
+            emit({"ev": "second_placed", "screen": SECOND, "output": placed,
+                  "geom": [w2.x(), w2.y(), w2.width(), w2.height()]})
+            if CAP > 0:
+                _install_cap(w2, CAP)
+
+        # GL compose+swap timing per window, from every QOpenGLWidget.
+        from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+        hooked = []
+        compose_t = {}
+
+        def hook_gl():
+            for top in app.topLevelWidgets():
+                for glw in top.findChildren(QOpenGLWidget):
+                    if glw in hooked:
+                        continue
+                    hooked.append(glw)
+
+                    # Every QOpenGLWidget in a window signals the same
+                    # composition, so the first aboutToCompose opens it and
+                    # the first frameSwapped closes it, once per window.
+                    def about(glw=glw):
+                        wn = win_name(glw)
+                        if compose_t.get(wn) is None:
+                            compose_t[wn] = pn()
+
+                    def swapped(glw=glw):
+                        wn = win_name(glw)
+                        t0 = compose_t.get(wn)
+                        if t0 is not None:
+                            st["swap_ns"][wn] += pn() - t0
+                            st["rhi"][wn] += 1
+                            compose_t[wn] = None
+                    glw.aboutToCompose.connect(about)
+                    glw.frameSwapped.connect(swapped)
+            emit({"ev": "gl_hooked", "n": len(hooked),
+                  "windows": sorted({win_name(g) for g in hooked})})
+
+        QTimer.singleShot(8000, hook_gl)
+
+        gap_state = {"last": None}
+
+        def gap_tick():
+            now = pn()
+            if gap_state["last"] is not None:
+                st["gaps"].append(round((now - gap_state["last"]) / 1e6, 2))
+            gap_state["last"] = now
+        gt = QTimer(app)
+        gt.setTimerType(Qt.TimerType.PreciseTimer)
+        gt.timeout.connect(gap_tick)
+        gt.start(PROBE_INTERVAL_MS)
+
+        hz = os.sysconf("SC_CLK_TCK")
+        gui_tid = os.getpid()
+        snap = {"t": time.monotonic(), "tasks": tasks(), "gpu": drm_engine_ns(os.getpid()),
+                "svs": 0, "ai": 0}
+
+        def flush():
+            now = time.monotonic()
+            dt = now - snap["t"]
+            tk = tasks()
+            gpu = drm_engine_ns(os.getpid())
+            threads = collections.Counter()
+            gui_cpu = 0.0
+            proc = 0.0
+            for tid, (comm, ticks) in tk.items():
+                prev = snap["tasks"].get(tid)
+                d = ticks - (prev[1] if prev else 0)
+                pct = 100.0 * d / hz / dt
+                proc += pct
+                if tid == gui_tid:
+                    gui_cpu = pct
+                    threads["GUI"] += pct
+                else:
+                    threads[comm] += pct
+            wins = {}
+            for wn in set(st["frames"]) | set(st["paints"]):
+                fr = st["frames"][wn]
+                fms = st["frame_ns"][wn] / 1e6
+                pms = st["paint_ns"][wn] / 1e6
+                sms = st["swap_ns"][wn] / 1e6
+                wins[wn] = {"fps": round(fr / dt, 2),
+                            "frame_ms": round(fms / fr, 2) if fr else None,
+                            "paint_ms": round(pms / fr, 2) if fr else None,
+                            "compose_swap_ms": round(sms / fr, 2) if fr else None,
+                            "flush_other_ms": round((fms - pms - sms) / fr, 2) if fr else None,
+                            "rhi_frames": round(st["rhi"][wn] / dt, 2),
+                            "paints_per_s": {k: round(v / dt, 2) for k, v in
+                                             st["paints"][wn].most_common(10)}}
+            rec = {"ev": "rate", "s": round(dt, 2), "windows": wins,
+                   "svs_fps": round(st["svs"] / dt, 2), "ai_paint_fps": round(st["ai_paint"] / dt, 2),
+                   "map_paint_fps": {k: round(v / dt, 2) for k, v in st["map_paint"].items()},
+                   "gui_busy": round(st["busy_ns"] / 1e9 / dt, 3) if TIMING else None,
+                   "metacall_ms_per_s": round(st["metacall_ns"] / 1e6 / dt, 1),
+                   "timer_ms_per_s": round(st["timer_ns"] / 1e6 / dt, 1),
+                   "gui_cpu": round(gui_cpu, 1), "proc_cpu": round(proc, 1),
+                   "threads": {k: round(v, 1) for k, v in threads.most_common(8)},
+                   "gpu_render": round(100.0 * (gpu["render"] - snap["gpu"]["render"]) / 1e9 / dt, 1),
+                   "gpu_all": round(100.0 * (gpu["all"] - snap["gpu"]["all"]) / 1e9 / dt, 1),
+                   "gaps_ms": st["gaps"]}
+            if FEED_FLAG:
+                rec["feed_live"] = os.path.exists(FEED_FLAG)
+            emit(rec)
+            for k in ("frames", "frame_ns", "paint_ns", "swap_ns", "rhi", "map_paint"):
+                st[k] = collections.Counter()
+            st["paints"] = collections.defaultdict(collections.Counter)
+            st["svs"] = st["ai_paint"] = 0
+            st["metacall_ns"] = st["timer_ns"] = st["busy_ns"] = 0
+            st["gaps"] = []
+            snap.update(t=now, tasks=tk, gpu=gpu)
+
+        timer = QTimer(app)
+        timer.timeout.connect(flush)
+        timer.start(int(PERIOD * 1000))
+
+        class _Press(QObject):
+            def eventFilter(self, obj, ev):
+                t = ev.type()
+                if t in (QEvent.Type.TouchBegin, QEvent.Type.MouseButtonPress) and isinstance(obj, QWindow):
+                    p = ev.points()[0] if ev.points() else None
+                    pos = p.position() if p is not None else ev.position()
+                    wname = obj.objectName().replace("Window", "") if obj.objectName() else "?"
+                    top = next((w for w in app.topLevelWidgets() if w.windowHandle() is obj), None)
+                    target = None
+                    if top is not None:
+                        target = top.childAt(int(pos.x()), int(pos.y())) or top
+                        wname = top.objectName() or type(top).__name__
+                    st["touch"] = {"t": time.time(), "ns": pn(), "window": wname, "widget": target}
+                    emit({"ev": "press", "kind": t.name, "window": wname,
+                          "target": type(target).__name__ if target is not None else None,
+                          "local": [round(pos.x()), round(pos.y())]})
+                return False
+        pf = _Press(app)
+        app.installEventFilter(pf)
+        gui._ddb_probe = (timer, gt, pf)
+
+    def _install_cap(w, fps):
+        """Experiment: hold the window's repaints to *fps*. A swallowed
+        UpdateRequest is re-posted when the interval has passed."""
+        from PyQt6.QtCore import QCoreApplication
+        min_ns = int(1e9 / fps)
+        box = {"last": 0, "pending": False}
+
+        class _Cap(QObject):
+            def eventFilter(self, obj, ev):
+                if obj is w and ev.type() == QEvent.Type.UpdateRequest:
+                    now = pn()
+                    wait = box["last"] + min_ns - now
+                    if wait > 0:
+                        if not box["pending"]:
+                            box["pending"] = True
+
+                            def fire():
+                                box["pending"] = False
+                                QCoreApplication.postEvent(w, QEvent(QEvent.Type.UpdateRequest))
+                            QTimer.singleShot(max(1, wait // 1000000), fire)
+                        return True
+                    box["last"] = now
+                return False
+        c = _Cap(w)
+        w.installEventFilter(c)
+        w._ddb_cap = c
+
+    gui.initialize = _probed_initialize
+    argv = ["pyefis"]
+    if env("DDB_CONFIG"):
+        argv += ["--config-file", env("DDB_CONFIG")]
+    sys.argv = argv
+    main.main()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("probe")
+    f = sub.add_parser("feed")
+    f.add_argument("seconds", type=float)
+    f.add_argument("--hz", type=float, default=20.0)
+    f.add_argument("--host", default="127.0.0.1")
+    f.add_argument("--port", type=int, default=3490)
+    s = sub.add_parser("sample")
+    s.add_argument("out")
+    s.add_argument("seconds", type=float)
+    s.add_argument("--procs", default="")
+    s.add_argument("--server", default=None)
+    s.add_argument("--flag", default=None)
+    t = sub.add_parser("touch")
+    t.add_argument("points", nargs="+")
+    t.add_argument("--wait", type=float, default=4.0)
+    t.add_argument("--gap", type=float, default=1.5)
+    t.add_argument("--name", default="DDB virtual touch")
+    m = sub.add_parser("membw")
+    m.add_argument("seconds", type=float)
+    m.add_argument("--threads", type=int, default=2)
+    m.add_argument("--mb", type=float, default=64)
+    z = sub.add_parser("summarize")
+    z.add_argument("dirs", nargs="+")
+    z.add_argument("--json", default=None)
+    a = ap.parse_args(argv)
+    if a.cmd == "probe":
+        cmd_probe(a)
+    elif a.cmd == "feed":
+        cmd_feed(a)
+    elif a.cmd == "sample":
+        cmd_sample(a)
+    elif a.cmd == "touch":
+        cmd_touch(a)
+    elif a.cmd == "membw":
+        cmd_membw(a)
+    elif a.cmd == "summarize":
+        rows = summarize_dirs(a.dirs)
+        if a.json:
+            with open(a.json, "w") as fh:
+                json.dump(rows, fh, indent=1)
+        print(markdown_table(rows))
+
+
+if __name__ == "__main__":
+    main()
