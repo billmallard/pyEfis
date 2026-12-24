@@ -9,7 +9,8 @@ Design document: `docs/fuel_range_rings.md`.
 installed packs; the rings and the fuel-over-destination box are painted over
 the grab by the tool, from the document's formulas. Every line style, colour
 and size is a placeholder. The airplane is the model of section 1.2 with 40 gal
-aboard. Regenerate on the Beelink (pyEfis `9ae3b8d` produced these):
+aboard. Regenerate on the Beelink (pyEfis `9ae3b8d` produced the climb and wind
+frames, `7af53a5` the alternate and states frames):
 
     QT_QPA_PLATFORM=offscreen ~/pyefis-venv/bin/python \
         tools/render_fuelring_frames.py --data /data/makerplane-data \
