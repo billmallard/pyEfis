@@ -60,12 +60,20 @@ def test_percentile_matches_linear_interpolation():
     assert ddb.percentile([], 95) is None
 
 
-def _rate(s, live=True, svs=20.0, second_fps=None, map_second=None, gaps=(10.0,), **kw):
+MAIN_P = {"AI": 30.0, "QOpenGLWidget": 30.0, "Airspeed_Tape": 19.0, "Altimeter_Tape": 18.0,
+          "HSI": 17.5, "NumericalDisplay": 55.0}
+SIX_P = {"AI": 12.0, "Airspeed": 13.0, "Altimeter": 11.5, "HSI": 14.0, "VSI_Dial": 12.5,
+         "Screen": 40.0, "QWidget": 80.0}
+
+
+def _rate(s, live=True, svs=20.0, second_fps=None, map_second=None, gaps=(10.0,),
+          main_p=None, second_p=None, **kw):
     wins = {"EFIS": {"fps": 30.0, "frame_ms": 12.0, "paint_ms": 6.0, "compose_swap_ms": 4.0,
-                     "flush_other_ms": 2.0, "rhi_frames": 30.0}}
+                     "flush_other_ms": 2.0, "rhi_frames": 30.0, "paints_per_s": dict(main_p or MAIN_P)}}
     if second_fps is not None:
         wins["SECOND"] = {"fps": second_fps, "frame_ms": 8.0, "paint_ms": 7.0,
-                          "compose_swap_ms": 0.0, "flush_other_ms": 1.0, "rhi_frames": 0.0}
+                          "compose_swap_ms": 0.0, "flush_other_ms": 1.0, "rhi_frames": 0.0,
+                          "paints_per_s": dict(second_p or SIX_P)}
     r = {"ev": "rate", "s": s, "feed_live": live, "windows": wins, "svs_fps": svs,
          "ai_paint_fps": svs, "map_paint_fps": {}, "gaps_ms": list(gaps), "gui_busy": 0.5,
          "gui_cpu": 50.0, "proc_cpu": 80.0, "gpu_render": 30.0, "gpu_all": 31.0,
@@ -98,59 +106,96 @@ def test_summarize_run_time_weights_and_keeps_every_gap():
     assert s["platform"] == "wayland"
 
 
-def test_second_display_metric_follows_its_content():
-    recs = [{"ev": "start"}, _rate(10, second_fps=7.0, map_second=4.0),
-            _rate(10, second_fps=7.0, map_second=4.0)]
+def test_main_air_data_is_the_slowest_tape_or_hsi():
+    s = ddb.summarize_run([{"ev": "start"}, _rate(10), _rate(10), _rate(10)])
+    # Not the window's frames (30) and not a readout that repaints per key.
+    assert (s["main_air"], s["main_air_slowest"]) == (17.5, "HSI")
+
+
+def test_second_display_rate_is_its_slowest_instrument_not_its_frames():
+    recs = [{"ev": "start"}, _rate(10, second_fps=56.0, map_second=4.0),
+            _rate(10, second_fps=56.0, map_second=4.0)]
     six = ddb.summarize_run(recs, "SIXPACK")
-    assert six["second_metric"] == 7.0 and six["second_class"] == "attitude"
+    # 56 window flushes a second, each a partial repaint; the altimeter, the
+    # slowest attitude/air-data instrument, repaints 11.5 times.
+    assert (six["second_metric"], six["second_slowest"]) == (11.5, "Altimeter")
+    assert six["second_class"] == "attitude"
     mp = ddb.summarize_run(recs, "MOVING_MAP")
-    # The map's own repaints, not the window's frames, and not the main
-    # window's map.
+    # The map's own repaints in the second window, not the main window's map.
     assert mp["second_metric"] == 4.0 and mp["second_class"] == "map"
 
 
+def test_engine_page_rate_is_its_slowest_changing_gauge_instance():
+    eng = {"VerticalBar": 190.0, "ArcGauge": 103.0, "Screen": 15.5}
+    recs = [{"ev": "start"}] + [_rate(10, second_fps=15.5, second_p=eng) for _ in range(3)]
+    for r in recs[1:]:
+        r["windows"]["SECOND"]["inst_rates"] = {"VerticalBar": [12, 14.5, 16.0], "ArcGauge": [8, 15.2, 15.5]}
+    e = ddb.summarize_run(recs, "ENGINE")
+    # 190 bar paints a second is twelve bars at about 15, not one at 190.
+    assert (e["second_metric"], e["second_slowest"]) == (14.5, "VerticalBar")
+
+
+def test_inst_rates_ignore_gauges_that_did_not_change():
+    c = {("VerticalBar", 1): 150, ("VerticalBar", 2): 160, ("VerticalBar", 3): 5, ("ArcGauge", 4): 100}
+    assert ddb._inst_rates(c, 10.0) == {"VerticalBar": [2, 15.0, 16.0], "ArcGauge": [1, 10.0, 10.0]}
+
+
+def test_feed_driven_target_is_not_testable_below_the_target_rate():
+    v = ddb.verdict(19.8, "attitude", ceiling=20.0)
+    assert v["level"] == "floor (target not testable)"
+    assert ddb.verdict(14.0, "attitude", ceiling=20.0)["level"] == "fail"
+    assert ddb.verdict(26.0, "attitude", ceiling=50.0)["level"] == "target"
+
+
 def test_judge_takes_the_worst_metric():
-    run = {"main_attitude": 30.0, "gap_p95_ms": 90.0, "second_metric": 12.0,
-           "second_class": "attitude", "windows": {"SECOND": {}}}
-    v = ddb.judge(run)
+    run = {"main_attitude": 30.0, "main_air": 19.5, "gap_p95_ms": 90.0, "second_metric": 12.0}
+    v = ddb.judge(run, feed_hz=20.0, second_content="SIXPACK")
     assert v["main_attitude"]["level"] == "target"
+    assert v["main_air"]["level"] == "floor (target not testable)"
     assert v["second"]["level"] == "fail"
     assert v["overall"] == "fail"
     run["second_metric"] = 16.0
-    assert ddb.judge(run)["overall"] == "floor"
+    assert ddb.judge(run, feed_hz=20.0, second_content="SIXPACK")["overall"] == "floor"
+    # A map is not feed-driven: its target is testable at any feed rate.
+    run["second_metric"] = 12.0
+    assert ddb.judge(run, 20.0, "MOVING_MAP")["second"]["level"] == "target"
 
 
-def _write_run(tmp_path, name, config, probes, content=None, processes=1):
+def _write_run(tmp_path, name, config, probes, content=None, feed_hz=20.0):
     d = tmp_path / name
     d.mkdir()
     (d / "meta.json").write_text(json.dumps({"config": config, "second_content": content,
-                                             "processes": processes}))
+                                             "processes": len(probes), "feed_hz": feed_hz}))
     for i, recs in enumerate(probes, 1):
         (d / ("probe%d.jsonl" % i)).write_text("\n".join(json.dumps(r) for r in recs) + "\n")
     return str(d)
 
 
 def test_summarize_dirs_judges_on_the_worst_repeat(tmp_path):
-    a = _write_run(tmp_path, "a", "pi5-2win", [[{"ev": "start"}, _rate(10), _rate(10, svs=26.0, second_fps=26.0),
-                                                _rate(10, svs=26.0, second_fps=26.0)]], "SIXPACK")
-    b = _write_run(tmp_path, "b", "pi5-2win", [[{"ev": "start"}, _rate(10), _rate(10, svs=14.0, second_fps=26.0),
-                                                _rate(10, svs=14.0, second_fps=26.0)]], "SIXPACK")
+    good = dict(SIX_P, Altimeter=19.0, AI=19.0, VSI_Dial=19.0)
+    a = _write_run(tmp_path, "a", "pi5-2win", [[{"ev": "start"}, _rate(10),
+                                                _rate(10, svs=26.0, second_fps=40.0, second_p=good),
+                                                _rate(10, svs=26.0, second_fps=40.0, second_p=good)]], "SIXPACK")
+    b = _write_run(tmp_path, "b", "pi5-2win", [[{"ev": "start"}, _rate(10),
+                                                _rate(10, svs=14.0, second_fps=40.0, second_p=good),
+                                                _rate(10, svs=14.0, second_fps=40.0, second_p=good)]], "SIXPACK")
     rows = ddb.summarize_dirs([a, b])
     assert len(rows) == 1 and rows[0]["repeats"] == 2
     assert rows[0]["main_attitude"] == {"min": 14.0, "max": 26.0, "mean": 20.0, "n": 2}
+    assert rows[0]["verdict"]["main_attitude"]["level"] == "fail"
     assert rows[0]["verdict"]["overall"] == "fail"
     assert "pi5-2win" in ddb.markdown_table(rows)
 
 
 def test_summarize_dirs_two_processes_reads_the_second_process(tmp_path):
     main = [{"ev": "start"}, _rate(10), _rate(10, svs=24.0), _rate(10, svs=24.0)]
-    second = [{"ev": "start"}, _rate(10, svs=0.0), _rate(10, svs=0.0, gaps=[120.0]),
-              _rate(10, svs=0.0, gaps=[120.0])]
-    for r in second[1:]:
-        r["windows"]["EFIS"]["fps"] = 18.0
-    d = _write_run(tmp_path, "p2", "pi5-2proc", [main, second], "SIXPACK", processes=2)
+    six = dict(SIX_P, Altimeter=18.0, AI=18.5, VSI_Dial=19.0, Airspeed=19.0, HSI=19.0)
+    # The second process's own main window ("EFIS") is the second display.
+    second = [{"ev": "start"}, _rate(10, svs=0.0, main_p=six),
+              _rate(10, svs=0.0, gaps=[120.0], main_p=six), _rate(10, svs=0.0, gaps=[120.0], main_p=six)]
+    d = _write_run(tmp_path, "p2", "pi5-2proc", [main, second], "SIXPACK")
     row = ddb.summarize_dirs([d])[0]
-    assert row["second"]["mean"] == 18.0
+    assert row["second_metric"]["mean"] == 18.0 and row["second_slowest"] == "Altimeter"
     # The gap that counts is the worse of the two processes' GUI threads.
     assert row["gap_p95_ms"]["max"] == 120.0
     assert row["verdict"]["overall"] == "floor"

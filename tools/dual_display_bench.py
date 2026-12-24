@@ -76,19 +76,42 @@ PASS_LINE = {
 # What each second-window content is judged as. The engine page is judged
 # under the attitude line: an engine page used to set power falls under the
 # 15 Hz class (AC 25-11B), so this is the conservative reading.
-CONTENT_CLASS = {"SIXPACK": "attitude", "ENGINE": "attitude", "EMS": "attitude",
-                 "MOVING_MAP": "map"}
+CONTENT_CLASS = {"SIXPACK": "attitude", "ENGINE": "attitude", "MOVING_MAP": "map"}
+
+# The instruments whose repaint rate is "the update rate" of a display: the
+# slowest of them is what the pilot sees. A window's own frame count is not
+# it -- FIX keys arrive one at a time, so a window flushes several partial
+# repaints per feed tick. The main display's attitude is the SVS (it is
+# interpolated on its own 30 Hz clock); its air data and heading are the
+# tapes and the HSI, which repaint only when a FIX value changes, so they can
+# never exceed the feed rate.
+MAIN_AIR_CLASSES = ("Airspeed_Tape", "Altimeter_Tape", "HSI")
+SECOND_CLASSES = {
+    "SIXPACK": ("AI", "Airspeed", "Altimeter", "HSI", "HeadingDisplay", "VSI_Dial", "TurnCoordinator"),
+    "ENGINE": ("ArcGauge", "VerticalBar"),
+    "MOVING_MAP": ("MovingMap",),
+}
+# Which of those repaint only on a FIX change (ceiling = feed rate).
+FEED_DRIVEN = {"main_air": True, "SIXPACK": True, "ENGINE": True, "MOVING_MAP": False,
+               "main_attitude": False}
 
 
-def verdict(value, metric):
+def verdict(value, metric, ceiling=None):
     """'target', 'floor' or 'fail' for *value* against PASS_LINE[metric], and
-    the margin over the floor as a ratio (>1 passes). None -> 'no data'."""
+    the margin over the floor as a ratio (>1 passes). None -> 'no data'.
+
+    *ceiling* is the most the measurement can show (the feed rate, for a
+    gauge that repaints only when a FIX value changes). When it is below the
+    target, the target cannot be shown on this run, so a value over the floor
+    is 'floor (target not testable)', never 'target' and never a fail."""
     line = PASS_LINE[metric]
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return {"level": "no data", "margin": None}
     if line["higher_is_better"]:
         margin = value / line["floor"]
         level = "target" if value >= line["target"] else "floor" if value >= line["floor"] else "fail"
+        if level != "fail" and ceiling is not None and ceiling < line["target"]:
+            level = "floor (target not testable)"
     else:
         margin = line["floor"] / value if value > 0 else float("inf")
         level = "target" if value <= line["target"] else "floor" if value <= line["floor"] else "fail"
@@ -150,9 +173,43 @@ def _weighted(rates, getter):
     return num / den if den else None
 
 
-def summarize_run(records, second_content=None):
+def _paints(rates, window):
+    """Time-weighted paints/s by widget class in *window*."""
+    acc = collections.defaultdict(float)
+    tot = 0.0
+    for r in rates:
+        w = r.get("windows", {}).get(window)
+        tot += r["s"]
+        if w:
+            for k, v in w.get("paints_per_s", {}).items():
+                acc[k] += v * r["s"]
+    return {k: round(v / tot, 2) for k, v in acc.items()} if tot else {}
+
+
+def _inst_min(rates, window):
+    """Time-weighted slowest-instance paints/s by class in *window*."""
+    acc = collections.defaultdict(float)
+    tot = collections.defaultdict(float)
+    for r in rates:
+        w = r.get("windows", {}).get(window) or {}
+        for k, v in w.get("inst_rates", {}).items():
+            acc[k] += v[1] * r["s"]
+            tot[k] += r["s"]
+    return {k: round(acc[k] / tot[k], 2) for k in acc if tot[k]}
+
+
+def slowest(paints, classes):
+    """(rate, class) of the slowest of *classes* that painted in *paints*;
+    (None, None) when none of them did."""
+    got = [(paints[c], c) for c in classes if c in paints]
+    return min(got) if got else (None, None)
+
+
+def summarize_run(records, second_content=None, second_window="SECOND"):
     """One run's numbers: means over the steady records and the exact gap
-    p95 over every gap the probe kept."""
+    p95 over every gap the probe kept. *second_window* names the window that
+    is the second display ("SECOND" in one process; a second process's own
+    main window is "EFIS")."""
     rates = steady_records(records)
     start = next((r for r in records if r.get("ev") == "start"), {})
     s = {"records": len(rates), "seconds": round(sum(r["s"] for r in rates), 1),
@@ -164,6 +221,8 @@ def summarize_run(records, second_content=None):
         s["windows"][w] = {k: _round(_weighted(rates, g(k))) for k in
                            ("fps", "frame_ms", "paint_ms", "compose_swap_ms", "flush_other_ms",
                             "rhi_frames")}
+        s["windows"][w]["paints_per_s"] = _paints(rates, w)
+        s["windows"][w]["inst_min_per_s"] = _inst_min(rates, w)
     s["svs_fps"] = _round(_weighted(rates, lambda r: r.get("svs_fps")))
     s["ai_paint_fps"] = _round(_weighted(rates, lambda r: r.get("ai_paint_fps")))
     s["map_paint_fps"] = {}
@@ -187,18 +246,23 @@ def summarize_run(records, second_content=None):
     for r in rates:
         for name, pct in r.get("threads", {}).items():
             threads[name] += pct * r["s"]
-    tot = sum(r["s"] for r in rates) or 1
-    s["threads"] = {k: round(v / tot, 1) for k, v in sorted(threads.items(), key=lambda kv: -kv[1])[:8]}
+    s["threads"] = {k: round(v / tot_s, 1) for k, v in sorted(threads.items(), key=lambda kv: -kv[1])[:8]}
     # The pass-line metrics.
-    s["main_attitude"] = s["svs_fps"] if s["svs_fps"] is not None else s["ai_paint_fps"]
-    s["second_metric"] = None
-    if "SECOND" in s["windows"]:
-        cls = CONTENT_CLASS.get(second_content or "", "attitude")
-        if cls == "map":
-            s["second_metric"] = s["map_paint_fps"].get("SECOND")
+    s["main_attitude"] = s["svs_fps"]
+    main_p = s["windows"].get("EFIS", {}).get("paints_per_s", {})
+    s["main_air"], s["main_air_slowest"] = slowest(main_p, MAIN_AIR_CLASSES)
+    s["second_metric"] = s["second_slowest"] = None
+    if second_content and second_window in s["windows"]:
+        s["second_class"] = CONTENT_CLASS.get(second_content, "attitude")
+        if second_content == "MOVING_MAP":
+            s["second_metric"] = s["map_paint_fps"].get(second_window)
+            s["second_slowest"] = "MovingMap"
         else:
-            s["second_metric"] = s["windows"]["SECOND"]["fps"]
-        s["second_class"] = cls
+            # The slowest instance of each class (an engine page has a dozen
+            # bars); the class total where the probe kept no instance rates.
+            p = dict(s["windows"][second_window]["paints_per_s"])
+            p.update(s["windows"][second_window]["inst_min_per_s"])
+            s["second_metric"], s["second_slowest"] = slowest(p, SECOND_CLASSES.get(second_content, ()))
     touches = [r for r in records if r.get("ev") == "touch_frame"]
     if touches:
         s["touch_press_to_frame_ms"] = _round(statistics.median([t["press_to_frame_ms"] for t in touches]))
@@ -209,15 +273,18 @@ def _round(v, n=2):
     return None if v is None else round(v, n)
 
 
-def judge(run):
-    """Pass-line verdicts for one summarized run (dict from summarize_run)."""
+def judge(run, feed_hz=20.0, second_content=None):
+    """Pass-line verdicts for one summarized (or worst-case) run."""
     v = {"main_attitude": verdict(run.get("main_attitude"), "attitude"),
+         "main_air": verdict(run.get("main_air"), "attitude", ceiling=feed_hz),
          "gap_p95": verdict(run.get("gap_p95_ms"), "gap_p95")}
-    if run.get("second_metric") is not None or "SECOND" in run.get("windows", {}):
-        v["second"] = verdict(run.get("second_metric"), run.get("second_class", "attitude"))
+    if second_content:
+        ceiling = feed_hz if FEED_DRIVEN.get(second_content, True) else None
+        v["second"] = verdict(run.get("second_metric"), CONTENT_CLASS.get(second_content, "attitude"),
+                              ceiling=ceiling)
     levels = [x["level"] for x in v.values()]
     v["overall"] = ("fail" if "fail" in levels or "no data" in levels
-                    else "floor" if "floor" in levels else "target")
+                    else "target" if all(lv == "target" for lv in levels) else "floor")
     return v
 
 
@@ -231,58 +298,64 @@ def spread(values):
 
 def summarize_dirs(dirs):
     """Group run directories by configuration (the run's meta.json 'config'
-    key, repeats share it) and report each metric's spread across repeats."""
+    key, repeats share it) and report each metric's spread across repeats.
+    Single process: probe1 holds both windows. Two processes: probe1 is the
+    main display and probe2 the second (its own main window)."""
     groups = collections.OrderedDict()
     for d in dirs:
         with open(os.path.join(d, "meta.json")) as fh:
             meta = json.load(fh)
-        runs = []
-        for p in sorted(glob.glob(os.path.join(d, "probe*.jsonl"))):
-            runs.append(summarize_run(load_jsonl(p), meta.get("second_content")))
+        content = meta.get("second_content")
+        paths = sorted(glob.glob(os.path.join(d, "probe*.jsonl")))
+        probes = []
+        for i, p in enumerate(paths):
+            recs = load_jsonl(p)
+            if i == 0:
+                probes.append(summarize_run(recs, content if len(paths) == 1 else None))
+            else:
+                probes.append(summarize_run(recs, content, second_window="EFIS"))
+        if not probes:
+            continue
+        run = dict(probes[0])
+        if len(probes) > 1:
+            for k in ("second_metric", "second_slowest", "second_class"):
+                run[k] = probes[1].get(k)
+            run["gap_p95_ms"] = max(x for x in (p["gap_p95_ms"] for p in probes) if x is not None) \
+                if any(p["gap_p95_ms"] is not None for p in probes) else None
+            run["second_process"] = probes[1]
         groups.setdefault(meta["config"], {"meta": meta, "runs": []})["runs"].append(
-            {"dir": d, "probes": runs, "sys": _sys_summary(d)})
+            {"dir": d, "run": run, "sys": _sys_summary(d)})
     out = []
     for cfg, g in groups.items():
-        row = {"config": cfg, "meta": g["meta"], "repeats": len(g["runs"])}
-        # Single process: probe 0 holds both windows. Two processes: probe 0
-        # is the main display, probe 1 the second (its main window is the
-        # second display).
-        mains = [r["probes"][0] for r in g["runs"] if r["probes"]]
-        row["main_attitude"] = spread([m["main_attitude"] for m in mains])
-        if g["meta"].get("processes", 1) >= 2:
-            secs = [r["probes"][1] for r in g["runs"] if len(r["probes"]) > 1]
-            cls = CONTENT_CLASS.get(g["meta"].get("second_content", ""), "attitude")
-            if cls == "map":
-                vals = [next(iter(s["map_paint_fps"].values()), None) for s in secs]
-            else:
-                vals = [s["windows"].get("EFIS", {}).get("fps") for s in secs]
-            row["second"] = spread(vals)
-            row["second_class"] = cls
-            row["gap_p95_ms"] = spread([max(x for x in (m["gap_p95_ms"], s["gap_p95_ms"]) if x is not None)
-                                        for m, s in zip(mains, secs)])
-        else:
-            if any(m.get("second_metric") is not None for m in mains):
-                row["second"] = spread([m.get("second_metric") for m in mains])
-                row["second_class"] = mains[0].get("second_class", "attitude")
-            row["gap_p95_ms"] = spread([m["gap_p95_ms"] for m in mains])
-        for k in ("gui_busy", "gui_cpu", "proc_cpu", "gpu_render", "gpu_all", "metacall_ms_per_s",
-                  "timer_ms_per_s", "ai_paint_fps", "svs_fps", "touch_press_to_frame_ms"):
-            row[k] = spread([m.get(k) for m in mains])
+        meta = g["meta"]
+        content = meta.get("second_content")
+        feed_hz = float(meta.get("feed_hz", 20.0))
+        runs = [r["run"] for r in g["runs"]]
+        row = {"config": cfg, "meta": meta, "repeats": len(runs), "second_content": content}
+        for k in ("main_attitude", "main_air", "second_metric", "gap_p95_ms", "gui_busy", "gui_cpu",
+                  "proc_cpu", "gpu_render", "gpu_all", "metacall_ms_per_s", "timer_ms_per_s",
+                  "svs_fps", "touch_press_to_frame_ms", "gap_max_ms"):
+            row[k] = spread([r.get(k) for r in runs])
+        row["main_air_slowest"] = runs[0].get("main_air_slowest")
+        row["second_slowest"] = runs[0].get("second_slowest")
+        if len(runs[0].get("second_process", {}) or {}) and runs[0]["second_process"]:
+            sp = [r["second_process"] for r in runs]
+            row["second_process"] = {k: spread([p.get(k) for p in sp]) for k in
+                                     ("gui_busy", "gui_cpu", "proc_cpu", "gpu_all", "gap_p95_ms")}
         row["windows"] = {}
-        for w in sorted({w for m in mains for w in m["windows"]}):
-            row["windows"][w] = {k: spread([m["windows"].get(w, {}).get(k) for m in mains])
+        for w in sorted({w for r in runs for w in r["windows"]}):
+            row["windows"][w] = {k: spread([r["windows"].get(w, {}).get(k) for r in runs])
                                  for k in ("fps", "frame_ms", "paint_ms", "compose_swap_ms", "flush_other_ms")}
         row["sys"] = {k: spread([r["sys"].get(k) for r in g["runs"]]) for k in
                       ("cpu_mhz", "gpu_mhz", "temp_c", "system_cpu", "server_cpu", "server_gpu", "throttled_any")}
-        row["threads"] = mains[0]["threads"] if mains else {}
-        # Judge on the worst repeat (the floor must hold on every run).
-        worst = {"main_attitude": row["main_attitude"]["min"] if row["main_attitude"] else None,
-                 "gap_p95_ms": row["gap_p95_ms"]["max"] if row["gap_p95_ms"] else None}
-        if "second" in row:
-            worst["second_metric"] = row["second"]["min"] if row["second"] else None
-            worst["second_class"] = row["second_class"]
-            worst["windows"] = {"SECOND": {}}
-        row["verdict"] = judge(worst)
+        row["threads"] = runs[0]["threads"]
+        row["excl_ms_per_s"] = runs[0]["excl_ms_per_s"]
+        # Judge on the worst repeat: the floor must hold on every run.
+        worst = {"main_attitude": (row["main_attitude"] or {}).get("min"),
+                 "main_air": (row["main_air"] or {}).get("min"),
+                 "second_metric": (row["second_metric"] or {}).get("min"),
+                 "gap_p95_ms": (row["gap_p95_ms"] or {}).get("max")}
+        row["verdict"] = judge(worst, feed_hz=feed_hz, second_content=content)
         out.append(row)
     return out
 
@@ -313,18 +386,20 @@ def _fmt(sp, n=1):
 
 
 def markdown_table(rows):
-    head = ("| Config | Runs | Main SVS /s | 2nd /s | Gap p95 ms | GUI busy | GUI CPU % | GPU % "
-            "| Main frame ms (paint / swap / other) | Verdict |")
-    lines = [head, "|" + "---|" * 10]
+    head = ("| Config | Runs | Main SVS /s | Main air data /s | 2nd display /s | Gap p95 ms | GUI busy "
+            "| GUI CPU % | GPU % | Main frame ms (paint / swap / other) | Verdict |")
+    lines = [head, "|" + "---|" * 11]
     for r in rows:
         mw = r["windows"].get("EFIS", {})
         split = "%s (%s / %s / %s)" % (_fmt(mw.get("frame_ms")), _fmt(mw.get("paint_ms")),
                                        _fmt(mw.get("compose_swap_ms")), _fmt(mw.get("flush_other_ms")))
-        v = r["verdict"]
-        lines.append("| %s | %d | %s | %s | %s | %s | %s | %s | %s | %s |" % (
-            r["config"], r["repeats"], _fmt(r["main_attitude"]), _fmt(r.get("second")),
+        sec = _fmt(r.get("second_metric"))
+        if r.get("second_slowest") and sec != "-":
+            sec += " (%s)" % r["second_slowest"]
+        lines.append("| %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+            r["config"], r["repeats"], _fmt(r["main_attitude"]), _fmt(r["main_air"]), sec,
             _fmt(r["gap_p95_ms"], 0), _fmt(r["gui_busy"], 2), _fmt(r["gui_cpu"], 0),
-            _fmt(r["gpu_all"], 0), split, v["overall"]))
+            _fmt(r["gpu_all"], 0), split, r["verdict"]["overall"]))
     return "\n".join(lines)
 
 
@@ -603,6 +678,18 @@ def cmd_membw(a):
                       "gb_per_s": round(sum(moved) / (time.time() - t0) / 1e9, 2)}), flush=True)
 
 
+def _inst_rates(counter, dt):
+    """{class: [instances, slowest, fastest]} paints/s over widget instances
+    that painted at least once a second (a gauge whose value did not change
+    in the period is not a measure of the display's rate)."""
+    by = collections.defaultdict(list)
+    for (cls, _), n in counter.items():
+        r = n / dt
+        if r >= 1.0:
+            by[cls].append(r)
+    return {c: [len(v), round(min(v), 2), round(max(v), 2)] for c, v in by.items()}
+
+
 # --------------------------------------------------------------------------
 # probe
 # --------------------------------------------------------------------------
@@ -698,6 +785,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
           "paints": collections.defaultdict(collections.Counter),
           "metacall_ns": 0, "timer_ns": 0, "busy_ns": 0, "gaps": [],
           "excl": collections.Counter(),
+          "inst": collections.defaultdict(collections.Counter),
           "first": {}, "touch": None}
 
     def win_name(obj):
@@ -795,6 +883,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                     wn = cur_frame[0] or win_name(obj)
                     st["paint_ns"][wn] += dt
                     st["paints"][wn][type(obj).__name__] += 1
+                    st["inst"][wn][(type(obj).__name__, id(obj))] += 1
                     painted_in_frame.append(obj)
                     if wn not in st["first"]:
                         st["first"][wn] = time.time()
@@ -962,7 +1051,10 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                             "flush_other_ms": round((fms - pms - sms) / fr, 2) if fr else None,
                             "rhi_frames": round(st["rhi"][wn] / dt, 2),
                             "paints_per_s": {k: round(v / dt, 2) for k, v in
-                                             st["paints"][wn].most_common(30)}}
+                                             st["paints"][wn].most_common(30)},
+                            # per widget instance: [instances, slowest, fastest]
+                            # paints/s, for classes with several instances
+                            "inst_rates": _inst_rates(st["inst"][wn], dt)}
             rec = {"ev": "rate", "s": round(dt, 2), "windows": wins,
                    "svs_fps": round(st["svs"] / dt, 2), "ai_paint_fps": round(st["ai_paint"] / dt, 2),
                    "map_paint_fps": {k: round(v / dt, 2) for k, v in st["map_paint"].items()},
@@ -981,6 +1073,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             for k in ("frames", "frame_ns", "paint_ns", "swap_ns", "rhi", "map_paint", "excl"):
                 st[k] = collections.Counter()
             st["paints"] = collections.defaultdict(collections.Counter)
+            st["inst"] = collections.defaultdict(collections.Counter)
             st["svs"] = st["ai_paint"] = 0
             st["metacall_ns"] = st["timer_ns"] = st["busy_ns"] = 0
             st["gaps"] = []
