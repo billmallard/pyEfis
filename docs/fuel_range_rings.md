@@ -801,10 +801,18 @@ row builds on its basis.
 ## 11. Decisions for Bill
 
 **Ruled 2026-12-24 by Bill: all ten approved** (card `1b32c61e` on AER-8789).
-D3 was approved without choosing between the two looks; it is recorded as the
-Garmin/BRF1 default (the total ring drawn) under the safety constraint that it
-is never drawn alone. Whether to make it reserve-only stays open to Bill on
-BRF1. D8, offered as an option, was approved: the alternate allowance is in.
+D8, offered as an option, was approved: the alternate allowance is in.
+
+**The look items are approved to build, not settled** (Bill, 2026-12-24,
+relayed on AER-8789: he expects to judge the range ring by flying it on the
+bench and to change it then). D3, D6 and D10 are therefore built as below,
+with the alternative one setting away, and revisited after his bench flight:
+
+| Item | Built first | Kept cheap to change |
+|---|---|---|
+| D3, the total ring | **D3-A, total and reserve rings**: the Garmin/BRF1 default, and the total ring never drawn alone | **D3-B, reserve ring only** is one map-layer option (`fuel_ring_total: true/false` on the layer); the gateway publishes both rings either way, so switching needs no gateway change |
+| D6, placement | **The map box and the EMS2 strip** (BRF1, FUELMM8) | The FPL page destination row is not built; it reads the same keys, so adding it later is a screen-config change |
+| D10, words and precision | `SETTLING`, `CRZ RATE`, `VECTORS`; whole gallons | Every state word comes from one table in the layer, and the precision is a widget option, so a wording change touches one place |
 
 - **D1. The basis (section 1):** settled, holding through climbs and descents,
   planned before the first settle. *Recommended.*
