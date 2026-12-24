@@ -10,7 +10,9 @@ the decisions in section 11 are Bill's.
 
 Revised 2026-12-24 for Safety and Compliance's review of PR #979 (S1-S10):
 sections 1.1, 1.4, 2.1-2.3, 3.3, 4, 5, 7, 8 and 11, each change naming the
-item it answers.
+item it answers. Revised again the same day for Product's review (P1-P6:
+the state words in section 6, the alternate's position in section 7, and the
+build rows as Product published them in section 10).
 
 Sources read on 2026-12-23: pyEfis `dev` 775b7e84, fix-gateway `dev` 96165ed
 (`plugins/fuel/computer.py`, `database/fuel.yaml`, `doc/fuel_computer.md`),
@@ -30,7 +32,7 @@ and 81 kt over the ground, burning 26 gph. It will land with 61 gal.
 
 | Figure on the glass | Today (`FUELDEST` as shipped) | This proposal |
 |---|---|---|
-| Fuel over destination, 1 min after takeoff | **32 gal**: 149 nm at 81 kt and 26 gph is 48 gal to go | **63 gal, PLAN**: the pilot's planned 16 gph and 165 KTAS, at today's wind; or `---- CLIMB` if no plan numbers are set |
+| Fuel over destination, 1 min after takeoff | **32 gal**: 149 nm at 81 kt and 26 gph is 48 gal to go | **63 gal, PLAN**: the pilot's planned 16 gph and 165 KTAS, at today's wind; or `---- SETTLING` if no plan numbers are set |
 | Same, 2 min after levelling off | 60 gal | 60 gal |
 | Total range ring, 1 min after takeoff | a 250 nm circle (79.6 gal at 25.8 gph and 81 kt) | an 820 nm circle (4.97 h at 165 KTAS), its centre 100 nm downwind |
 | Same, in a 20 kt tailwind, back toward the departure airport | overstated by 40 nm per hour of endurance | right in every direction |
@@ -94,7 +96,10 @@ the new leg at the old leg's groundspeed, reading high just as a diversion is
 decided; a track change of more than 30 deg restarts the window). The replay
 tool tests VS and flow only, which on the bench's straight legs is the same
 test. Every threshold is a tuning value for the build row (FUELRING2), not a
-decision.
+decision. In a racetrack hold the track test restarts the window at every turn,
+so the basis is held at the cruise rate for the whole hold, which is the
+intended answer; FUELRING2 measures it on a hold trace and a wind-reversing
+turn (Product, P6).
 
 Replay tool: `tools/fuelring_replay.py`. The fuel on board in the replay is the
 recording's own (X-Plane's tank total, or the model's), not the integrator, so
@@ -263,8 +268,9 @@ range and the rings from the last settled stretch of flight, holds that rate
 through climbs, descents and manoeuvres, and before the first settle uses the
 pilot's planned cruise numbers if set, or shows no figure.** It publishes which
 of those it is doing (`FUELEST`, section 7), and the glass says so in words:
-no tag when settled, `PLAN` before the first settle with plan numbers, `CLIMB`
-with no figure before it without them, and `HELD` while holding.
+no tag when settled, `PLAN` before the first settle with plan numbers,
+`SETTLING` with no figure before it without them, and `CRZ RATE` while the
+rate is held (section 6; the words are Bill's).
 
 Reasons:
 
@@ -487,8 +493,9 @@ airplane.
   like every fuel command (`FUELCMDACK`, `FUELMSG`). It shows on the glass in
   the ring's label, for example `RSV 30 DAY PILOT` (the words are Bill's), so a
   pilot-set day reserve at dusk never looks like the automatic one (S5). It is
-  **not persisted**: it clears at the next fuel load, on a RESTORED load, and
-  on a gateway restart, so it cannot ride a power cycle into the next flight.
+  **not persisted**: it clears at the next fuel load, on a RESTORED load, on a
+  gateway restart, and when the destination changes (Product: a quick turn
+  with no fuel added would otherwise carry it into the next leg).
 - **IFR** uses the IFR reserve by day and night.
 
 The solar arithmetic is the Meeus algorithm pyEfis already carries for SVS
@@ -520,10 +527,10 @@ from the airplane. Two ways to force it into a ring both mislead:
 
 The figure: **`FUELALTN`, fuel at the alternate via the destination** =
 `FUELDEST - FPLALTNDIS * basis`, where the basis is section 1's fuel per mile.
-On the glass, under fuel over destination: `FUEL AT KSBP 9.6 GAL` (section 6).
+On the glass, under fuel over destination: `KSBP VIA KSMX 9.6 GAL` (section 6).
 The map can also mark the alternate with that figure. Shown only when the plan
 names an alternate, and it carries the same `FUELEST` tags as fuel over
-destination (`PLAN`, `HELD`, `CLIMB`).
+destination (`PLAN`, `CRZ RATE`, `SETTLING`).
 
 **It reads high, systematically** (S7 of the Safety and Compliance review).
 Every item it leaves out costs fuel and none refunds any: the missed approach
@@ -591,7 +598,7 @@ consistency with the glide ring is strong.
 
 1. **The moving map**, a fixed box in a corner beside the rings, so the figure
    and the picture are read together: `FUEL OVER KSMX` over the value, and when
-   an alternate is set, `FUEL AT KSBP` under it. This is the prominent place.
+   an alternate is set, `KSBP VIA KSMX` under it. This is the prominent place.
 2. **The EMS2 fuel strip**, beside REM and END: FUELMM8 (pyEfis#906) already
    drafts a DEST readout there. It should take this label and these states.
 
@@ -611,9 +618,10 @@ maps it to words.
 |---|---|---|
 | Settled, all inputs fresh | `FUELDEST` valid, `FUELEST` SETTLED | `FUEL OVER KSMX` `18.4 GAL` |
 | Before the first settle, plan numbers set | valid, PLANNED | `18.4 GAL` and `PLAN` |
-| Before the first settle, none set | `fail`, NO BASIS | `----` and `CLIMB` |
-| Climbing, descending or manoeuvring after a settle | valid, HELD | `18.4 GAL` and `HELD` |
-| No active plan, or VECTORS | `fail` (FUELC6) | `----` and `NO PLAN` |
+| Before the first settle, none set | `fail`, NO BASIS | `----` and `SETTLING` |
+| Climbing, descending or manoeuvring after a settle | valid, HELD | `18.4 GAL` and `CRZ RATE` |
+| No active plan | `fail` (FUELC6) | `----` and `NO PLAN` |
+| VECTORS | `fail` (FUELC6), `FPLPHASE` VECTORS | `----` and `VECTORS` |
 | No fuel load set | `fail` (`FUELSTAT` without SET) | `----` and `NO FUEL LOAD` |
 | Load restored and not confirmed, or a flow gap | `bad` (RESTORED or GAP) | the value, in the numeric gauge's existing bad look, and `UNCONFIRMED` |
 | The `fuel` plugin stopped, or any input old | `old` | the value in the existing stale look |
@@ -621,7 +629,26 @@ maps it to words.
 
 `----`, the tags and the stale and bad looks are the numeric gauge's existing
 conventions (pyEfis `docs/fuel_computer.md`, "The strip"). How each looks is
-Bill's (no colour is chosen here). Frame 3 shows every state.
+Bill's (no colour is chosen here). Frame 4 shows every state.
+
+Why these words (Product's review, P1-P3; the words themselves are Bill's):
+
+- **`SETTLING`, not `CLIMB`.** NO BASIS means "not settled yet, no plan
+  numbers"; it does not mean climbing. In run 1 the airplane was level for 5
+  minutes before it settled. A phase word would also be the display naming a
+  phase the plugin never decided.
+- **`CRZ RATE`, not `HELD`.** The figure is not frozen: `FUELREM` stays live and
+  the figure keeps falling; only the rate is held. "HELD" also collides with a
+  holding pattern, on exactly the IFR flights where the figure matters.
+- **`VECTORS`, not `NO PLAN`.** A pilot being vectored has an active plan.
+
+**The alternate's line** (P4) names the via: `KSBP VIA KSMX 9.6 GAL`, so it is
+not read as the fuel for a straight diversion to KSBP (which would be more).
+
+**Precision** (P5, a look, D10). One decimal claims a tenth of a gallon the
+projection does not have (settled -1.6 to +0.0 gal in run 2; +4.6 with a plan
+flow 15 % low in the model). Whole gallons for the projections, with `FUELREM`
+as it is, would read honestly. Recommended; Bill's call.
 
 ## 7. Proposed keys (a roadmap section 9.1 block)
 
@@ -648,13 +675,14 @@ rules and alternate (the flight plan engine) and the map toggle (the panel).
 | `FUELRSV` | Reserve in use, minutes, `int` | `fuel` plugin, from the profile's three reserves |
 | `FUELRSVSTAT` | Why, `int` bitfield: `0x01` DAY VFR, `0x02` NIGHT VFR, `0x04` IFR, `0x08` PILOT (an `RSV DAY`/`RSV NIGHT` override), `0x10` RULES? (no rules on the plan: the largest reserve set), `0x20` TIME? (no fresh `TIMEZ` or position: night), `0x40` UNSET (the reserve that applies is not set: no reserve ring) | `fuel` plugin |
 | `FUELRSVQ` | Reserve in gallons: `FUELRSV / 60 *` the cruise flow: the profile's before the first settle, the larger of the profile's and the settled basis's after it | `fuel` plugin |
-| `FUELALTN` | Fuel at the alternate via the destination, gal: `FUELDEST - basis * FPLALTNDIS`. `fail` with no alternate | `fuel` plugin |
+| `FUELALTN` | Fuel at the alternate via the destination, gal: `FUELDEST - basis * FPLALTNDIS`. `fail` with no alternate; carries `FUELEST`'s state | `fuel` plugin (FUELRING8) |
 | `FUELRNGR<r>` | Ring radius, nm: the still-air range, the basis TAS times the endurance (`FUELREM`, or for r = 2 `FUELREM - FUELRSVQ`, over the basis flow). `r` = 1 (total) or 2 (reserve), a literal | `fuel` plugin |
 | `FUELRNGB<r>` | Ring centre, bearing from the airplane, **true**, deg | `fuel` plugin |
 | `FUELRNGD<r>` | Ring centre, distance from the airplane, nm (the drift over the endurance of the wind held with the basis) | `fuel` plugin. All three `fail` with no wind, no `MAGVAR`, no basis, or (r = 2) a reserve UNSET or no fuel above it; r = 1 also fails whenever r = 2 does (the total ring is never drawn alone); `bad` while the wind is `bad` |
 | `FPLRULES` | Flight rules, `int`: 0 unset, 1 VFR, 2 IFR | flight plan engine, set by `FPLCMD RULES VFR\|IFR` |
-| `FPLALTN` | Alternate airport ident, `str`, empty for none | flight plan engine, set by `FPLCMD ALTN <ident>` |
-| `FPLALTNDIS` | Distance destination to alternate, nm, great circle | flight plan engine; `fail` with no alternate |
+| `FPLALTN` | Alternate airport ident, `str`, empty for none | flight plan engine, set by `FPLCMD ALTN <ident> <lat> <lon>`: the engine has no navdata, so the panel resolves the ident and sends the position, as a direct-to does (`DTOID`/`DTOLAT`/`DTOLON`) |
+| `FPLALTNLAT`, `FPLALTNLON` | The alternate's position, deg, as sent | flight plan engine; persisted with the plan |
+| `FPLALTNDIS` | Distance destination to alternate, nm, great circle, from the destination slot to `FPLALTNLAT/LON` | flight plan engine; `fail` with no alternate |
 | `FPLDESTIDX` | Slot index of the destination in the active plan (the slot `FPLDESTDIS` measures to), so its position and ident are `FPLfLAT/LON/ID` of that slot | flight plan engine, beside `FPLDESTDIS` (FUELC5); `fail` with no plan or in VECTORS |
 | `MAPFUEL` | Map layer toggle for the fuel rings | the panel, under the map-layer-toggle block |
 
@@ -667,7 +695,8 @@ every input is fresh and a wind is known: no still-air ring, no ring at this
 instant's groundspeed. (e) No alert, threshold, colour or default value belongs
 to this block; the profile's reserves and cruise numbers have no default.
 (f) `FUELCMD` gains `RSV AUTO|DAY|NIGHT`; the override is never persisted and
-clears at the next load, on a RESTORED load and on a restart. (g) The total ring
+clears at the next load, on a RESTORED load, on a restart and on a new
+destination. (g) The total ring
 is never published while the reserve ring is not.
 
 ---
@@ -745,17 +774,24 @@ Drafted `needs-Bill`. AVIONICS cannot push `makerplane/BACKLOG.md`, so Product
 lands and publishes them (the handoff is on the board issue). Each is one repo
 and one PR unless it says otherwise.
 
-| Id | Repo | What | Size | Depends on |
+As landed and published by Product (AER-8826, maos-workspace 0ad3ecb9), all
+`needs-Bill`, sub-issues of pyEfis#900:
+
+| Id | Issue | What | Size | Depends on |
 |---|---|---|---|---|
-| FUELRING2 | fix-gateway | The settled basis, with the track test: `FUELEST`, and `FUELDEST`/`FUELRNG` on it (section 1.4). Replay test from a committed recording of the FUELRING1 session: the error table in 1.3 reproduced | M | none |
-| FUELRING3 | makerplane-data | Profile: three reserves and the cruise flow and TAS in place of `reserve_min`; delivery through the `fixgw:` block (section 3.1) | S | none |
-| FUELRING4 | fix-gateway | Flight plan engine: `FPLRULES`, `FPLALTN`, `FPLALTNDIS`, `FPLDESTIDX`, and the `FPLCMD` verbs (sections 3.2, 3.3) | S | none |
-| FUELRING5 | pyEfis | FPL page: rules and alternate fields, sending FUELRING4's verbs | S | FUELRING4 |
-| FUELRING6 | fix-gateway | Reserve selection (rules; the sun now at the airplane and at the ETA moments at the destination; one-way hysteresis; an unpersisted override), `FUELRSV`, `FUELRSVSTAT`, `FUELRSVQ` at the larger of planned and settled flow, `FUELALTN`; solar position pinned against pyEfis's table | M | FUELRING2, 3, 4 |
-| FUELRING7 | fix-gateway | Wind-shaped ring keys `FUELRNGR/B/D<r>`: wind held with the basis, `MAGVAR` required, a `bad` wind carried, the total ring never alone (section 5) | S | FUELRING2, 6 |
-| BRF1 (pyEfis#782, amended) | pyEfis | The map layer: rings from FUELRING7's keys, `MAPFUEL`, and the fuel-over-destination box with section 6's states | M | FUELRING7 |
-| FUELMM8 (pyEfis#906, amended) | pyEfis | The EMS2 DEST readout takes section 6's label and states | S | FUELRING2 |
-| FUELMM2 (fix-gateway#584, amended) | fix-gateway | `FUELDESTRES` from the new `FUELDEST` and `FUELRSVQ`, so the caution never sees the climb flow and the reserve is at cruise flow | S | FUELRING2, 6 |
+| FUELRING2 | [fix-gateway#680](https://github.com/billmallard/fix-gateway/issues/680) | The settled basis with the track test: `FUELEST`, and `FUELDEST`/`FUELRNG` on it (section 1.4). A replay test that fails on `dev` (run 2's one-minute point, 6.3 gal low), a hold trace and a wind-reversing turn | M | none |
+| FUELRING3 | [makerplane-data#454](https://github.com/billmallard/makerplane-data/issues/454) | Profile: three reserves and the cruise flow and TAS in place of `reserve_min`; delivery through the `fixgw:` block (section 3.1). Owner AVIONICS-DATA | S | none |
+| FUELRING4 | [fix-gateway#681](https://github.com/billmallard/fix-gateway/issues/681) | Flight plan engine: `FPLRULES`, `FPLALTN` with its position, `FPLALTNDIS`, `FPLDESTIDX`, and the `FPLCMD` verbs; persisted across a restart with inputs live (sections 3.2, 3.3, 7) | S | none |
+| FUELRING5 | [pyEfis#982](https://github.com/billmallard/pyEfis/issues/982) | FPL page: rules and alternate fields; the panel resolves the alternate's ident and sends its position | S | FUELRING4 |
+| FUELRING6 | [fix-gateway#682](https://github.com/billmallard/fix-gateway/issues/682) | Reserve selection (rules; the sun now at the airplane and the ETA moments at the destination; one-way hysteresis; an unpersisted override), `FUELRSV`, `FUELRSVSTAT`, `FUELRSVQ` at the larger of planned and settled flow; solar position pinned against pyEfis's table | M | FUELRING2, 4; FUELRING3 soft (the config can be set by hand) |
+| FUELRING7 | [fix-gateway#683](https://github.com/billmallard/fix-gateway/issues/683) | Wind-shaped ring keys `FUELRNGR/B/D<r>`: wind held with the basis, `MAGVAR` required, a `bad` wind carried, the total ring never alone (section 5) | S | FUELRING2, 6 |
+| FUELRING8 | [fix-gateway#684](https://github.com/billmallard/fix-gateway/issues/684) | `FUELALTN`, split out of FUELRING6 so D7's figure needs only the basis and `FPLALTNDIS` | S | FUELRING2, 4 |
+| BRF1 | [pyEfis#782](https://github.com/billmallard/pyEfis/issues/782) (amended) | The map layer: rings from FUELRING7's keys, `MAPFUEL`, and the fuel-over-destination box with section 6's states | M | FUELRING7 |
+| FUELMM8 | [pyEfis#906](https://github.com/billmallard/pyEfis/issues/906) (amended) | The EMS2 DEST readout takes section 6's label and states | S | FUELRING2 |
+| FUELMM2 | [fix-gateway#584](https://github.com/billmallard/fix-gateway/issues/584) (amended) | `FUELDESTRES` from the new `FUELDEST` and `FUELRSVQ` | S | FUELRING2, 6 |
+
+The FHA rows of section 8 land in `docs/safety/fha_avionics_stack.md` once
+Safety and Compliance passes them, before FUELRING2 merges (Product).
 
 Sequencing: FUELRING2 first. It alone removes the climb defect, and every other
 row builds on its basis.
@@ -764,7 +800,7 @@ row builds on its basis.
 
 - **D1. The basis (section 1):** settled, holding through climbs and descents,
   planned before the first settle. *Recommended.*
-- **D2. With no plan numbers:** show nothing until the first settle (`CLIMB`).
+- **D2. With no plan numbers:** show nothing until the first settle (`SETTLING`).
   *Recommended.* The alternative is to require plan numbers for the feature.
 - **D3. The total ring:** draw it, as Garmin and BRF1 do, or the reserve ring
   only. *No recommendation on the look.* Safety and Compliance leans to the
@@ -782,6 +818,13 @@ row builds on its basis.
 - **D8. An allowance for the missed approach and the climb at the alternate:**
   an optional profile figure in gallons, no default, subtracted from fuel at
   the alternate. *An option, not a recommendation* (section 4).
+- **D9. Does FUELMM2's caution act on a PLANNED basis?** A plan flow 15 % low
+  reads +4.6 gal high, which would suppress the caution exactly when the plan
+  is optimistic. An alert question, Bill's; it sits in fix-gateway#584.
+  *Recommended: no caution on a PLANNED basis; it acts from the first settle.*
+- **D10. The looks Product raised:** the state words (`SETTLING`, `CRZ RATE`,
+  `VECTORS`) and whole gallons for the projections (section 6). *Recommended
+  as written; the words are yours.*
 
 ## 12. Sources, and what was searched
 

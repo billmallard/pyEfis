@@ -295,7 +295,7 @@ def scene_alternate(args, app):
     p.setPen(QPen(GREY, 1, Qt.PenStyle.DotLine))
     p.drawLine(x.to_screen(KBFL[1], KBFL[2]), x.to_screen(KSBP[1], KSBP[2]))
     box(p, 10, args.height - 130, [("FUEL OVER KBFL", 14, GREY), ("%.1f GAL" % fod, 28, WHITE),
-                                   ("FUEL AT KSBP (ALTN)", 14, GREY), ("%.1f GAL" % altn, 20, WHITE)])
+                                   ("KSBP VIA KBFL (ALTN)", 14, GREY), ("%.1f GAL" % altn, 20, WHITE)])
     caption(p, args.width, "IFR with an alternate: the ring stays from the airplane; the alternate is a figure%s" % ("" if ok else " (NOT SETTLED)"))
     p.end()
     save(img, args, "alternate")
@@ -310,17 +310,18 @@ def scene_states(args, app):
     states = [
         ("SETTLED", [head, v("18.4 GAL")]),
         ("PLANNED", [head, v("18.4 GAL"), tag("PLAN")]),
-        ("NO BASIS", [head, v("----"), tag("CLIMB")]),
-        ("HELD", [head, v("18.4 GAL"), tag("HELD")]),
+        ("NO BASIS", [head, v("----"), tag("SETTLING")]),
+        ("HELD (RATE)", [head, v("18.4 GAL"), tag("CRZ RATE")]),
         ("NO PLAN", [("FUEL OVER DEST", 14, GREY), v("----"), tag("NO PLAN")]),
+        ("VECTORS", [head, v("----"), tag("VECTORS")]),
         ("NO LOAD", [head, v("----"), tag("NO FUEL LOAD")]),
         ("BAD (RESTORED, GAP)", [head, v("18.4 GAL"), tag("UNCONFIRMED")]),
         ("OLD", [("FUEL OVER KBFL", 14, DIM), ("18.4 GAL", 28, DIM)]),
         ("NEGATIVE", [head, v("-3.2 GAL")]),
-        ("ALTERNATE", [head, v("21.2 GAL"), ("FUEL AT KSBP", 14, GREY), ("9.6 GAL", 20, WHITE)]),
+        ("ALTERNATE", [head, v("21.2 GAL"), ("KSBP VIA KBFL", 14, GREY), ("9.6 GAL", 20, WHITE)]),
     ]
-    cols, bw, bh = 5, 290, 170
-    out = QImage(cols * bw, 2 * bh, QImage.Format.Format_RGB32)
+    cols, bw, bh = 4, 290, 170
+    out = QImage(cols * bw, ((len(states) + cols - 1) // cols) * bh, QImage.Format.Format_RGB32)
     out.fill(QColor(28, 36, 30))
     p = QPainter(out)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
