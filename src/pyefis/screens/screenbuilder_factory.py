@@ -1114,13 +1114,17 @@ _register(InstrumentSpec(
                   "silhouette (deliberately not a triangle -- a triangle reads "
                   "as the TO/FROM / course indicator)"),
         Prop("readout_layout", "enum", default="top_panel",
-             enum=["top_panel", "corners", "split", "none"],
+             enum=["top_panel", "corners", "split", "inside", "none"],
              label="Readout layout",
              help="placement of the integral actual-heading (HEAD), selected-"
                   "heading (HEADBUG) and course (COURSE) readouts. top_panel = one "
                   "sectioned panel across the top (outside the rose); corners = "
                   "selected-heading + course boxes in the top corners; split = "
-                  "heading box above the rose, course/bug in the bottom corners"),
+                  "heading box above the rose, course/bug in the bottom corners; "
+                  "inside = every readout inside the rose (heading window at the "
+                  "top, selected heading and course in the upper quadrants, nav "
+                  "source and bearing labels in the lower ones), for a round "
+                  "face"),
         Prop("numeral_scale", "number", default=1.5, minimum=0.5, maximum=3.0,
              step=0.1, label="Numeral size",
              help="compass-rose numeral/letter size as a multiple of the base "
@@ -1508,7 +1512,7 @@ _register(InstrumentSpec(
              label="Layer panel",
              help="a LAYERS key at the bottom left of the map opens a "
                   "panel of one-tap toggles: airports, airspace, waypoints, "
-                  "navaids, airways, roads, rivers, traffic. Filled = on, "
+                  "navaids, airways, roads, rivers, glide, traffic. Filled = on, "
                   "outline = off, dimmed with DCLTR = on but hidden by the "
                   "declutter level. The route and terrain get no toggle; traffic off "
                   "shows TFC OFF and still draws alerted targets"),
@@ -1517,7 +1521,7 @@ _register(InstrumentSpec(
              help="optional FIX key prefix that carries each toggle "
                   "layer's on/off at runtime: MAP binds MAPAIRPORTS, "
                   "MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, "
-                  "MAPRIVERS and MAPTRAFFIC. The map publishes a toggle "
+                  "MAPRIVERS, MAPGLIDE and MAPTRAFFIC. The map publishes a toggle "
                   "there, follows a write, and adopts a value restored before it starts. "
                   "Empty = each layer_<id> option stays local to this map"),
         Prop("touch_gestures", "boolean", default=True,
@@ -1779,6 +1783,18 @@ _register(InstrumentSpec(
              maximum=320, step=5, label="Flight plan: ident range (NM)",
              help="waypoint idents shown at/below this range; symbols alone "
                   "above it"),
+        Prop("layer_glide", "boolean", default=False,
+             label="Layer: glide ring",
+             help="the engine-out glide reach estimate from fix-gateway's "
+                  "glide plugin (the GLD keys; needs its glide "
+                  "connection): an outline through the 36 published "
+                  "radials around ownship and a label calling it an "
+                  "estimate (WIND HELD while the wind is held from before "
+                  "a turn); with no valid ring, no ring and a short reason "
+                  "(NO WIND, NO TERRAIN, NO DATA, ...). Reachable airports "
+                  "are marked on the airports layer. The GLIDE button "
+                  "(buttons/map-glide.yaml) and the layer panel toggle it "
+                  "through layer_keys (MAPGLIDE); declutter level 4 hides it"),
         Prop("layer_traffic", "boolean", default=True,
              label="Layer: traffic",
              help="ADS-B traffic from the FIX TFC block: relative altitude "

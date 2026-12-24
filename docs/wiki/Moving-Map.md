@@ -82,6 +82,29 @@ is off the chip at the top left says **TFC OFF**, and a target in alert is still
 drawn, flashing yellow, as is **TFC FAIL**. Turning traffic off removes the
 picture, never an alert. Declutter never hides traffic.
 
+### Glide ring
+
+With the glide layer on, the map draws the engine-out glide reach that
+fix-gateway's `glide` plugin computes: an outline around your aircraft through
+its 36 published radials, one every 10 degrees. It is an estimate, and the
+label at the bottom left says so: `GLIDE EST`. The display computes no reach
+of its own; it draws what the gateway publishes.
+
+| Label | Meaning |
+|---|---|
+| `GLIDE EST` | The ring is up. |
+| `GLIDE EST  WIND HELD` | The ring and the marked airports use the wind from before a turn or slip, held while the wind cannot be measured. |
+| `GLIDE EST  NO AIRPORTS` | The ring is up, but the gateway has no airport data, so no airport is marked. |
+| `GLIDE NO PERF`, `NO POSITION`, `NO HEIGHT`, `NO WIND`, `NO AIR DATA`, `NO TERRAIN` | No ring: the input named is missing or stale (`+1`, `+2` when more than one is). |
+| `GLIDE NO DATA` | No ring: the gateway is not publishing the glide keys (the plugin is off, stopped, or the gateway is too old). |
+
+Each airport the gateway lists as reachable is marked with a ring around its
+symbol, on the airports layer. The layer is off at power-up. Turn it on with
+the **GLIDE** button (`buttons/map-glide.yaml`), the Glide key in the layer
+panel, or `layer_glide` on the screen; it follows `MAPGLIDE`. Declutter level
+4 hides it, with the airports. The look (colour, line, label wording, airport
+mark) is not final.
+
 ### Weather
 
 Two weather layers come from the fix-gateway the display is connected to, over
@@ -204,10 +227,10 @@ to your track. The ND mode is kept, so track up brings the arc back.
   radar or the METAR dots on and off: `buttons/map-airports.yaml`,
   `map-waypoints`, `map-navaids`, `map-airways`, `map-roads`, `map-rivers`,
   `map-style`, `map-radar`, `map-metar`, `map-traffic`, `map-airspace`,
-  `map-orientation` and `map-nd`.
+  `map-orientation`, `map-nd` and `map-glide`.
   Each writes one shared key (`MAPAIRPORTS` ... `MAPRIVERS`, `MAPSTYLE`,
   `MAPRADAR`, `MAPMETAR`, `MAPTRAFFIC`, `MAPAIRSPACE`, `MAPORIENT`,
-  `MAPNDMODE`). A
+  `MAPNDMODE`, `MAPGLIDE`). A
   toggle lights green while it is on; the style button reads STD or NAV, the
   orientation button TRK UP or N UP, the ND button ND OFF, ND ARC or ND CTR.
   In north up the ND button skips the arc, which the map draws as the
@@ -215,7 +238,7 @@ to your track. The ND mode is kept, so track up brings the arc back.
   control head reaches the same toggles by pulsing the button's slot
   (`TSBTN{id}53` to `TSBTN{id}63`, `TSBTN{id}66` for the orientation and
   `TSBTN{id}67` for the ND, which the Tessera map page's ORIENT and ND keys
-  pulse), so the head and the glass always
+  pulse, `TSBTN{id}68` for GLIDE), so the head and the glass always
   agree. The map follows a key only if it is bound (`layer_keys: MAP`,
   `map_style_key`, `nexrad_key`, `flight_category_key`, `orientation_key`,
   `nd_mode_key`); the stock map screens bind all six. The navigation display follows
@@ -223,7 +246,7 @@ to your track. The ND mode is kept, so track up brings the arc back.
   [CTR MAP](#ctr-map)).
 - **Layer panel:** with `layer_panel` on, a **LAYERS** key at the bottom left
   opens one-tap toggles for airports, airspace, waypoints, navaids, airways,
-  roads, rivers and traffic. A filled key is on, an outline is off, and a dimmed key
+  roads, rivers, glide and traffic. A filled key is on, an outline is off, and a dimmed key
   tagged `DCLTR` is on but hidden by the declutter level. With
   `layer_keys: MAP` the panel writes the same keys as the map buttons. The
   route and terrain have no toggle; traffic off shows `TFC OFF`.
@@ -286,11 +309,11 @@ used, with defaults and the bench panel's value where it differs:
 | Orientation control key (`orientation_key`) | | | A FIX key: 0 track up, 1 north up. |
 | ND mode (`nd_mode`) | `off` | | `expanded` draws the [ND EXPANDED MAP](#nd-mode-expanded-map); `ctr` draws [CTR MAP](#ctr-map). |
 | ND mode control key (`nd_mode_key`) | | | A FIX key: 0 off, 1 expanded, 2 ctr. |
-| Declutter level (`declutter`) | 0 | | 1 hides roads, rivers and the VFR charts, 2 also airways, 3 also fixes, 4 also navaids, airports, airspace and the METAR dots. The route, traffic, terrain and radar always stay; only traffic's own toggle turns it off. |
+| Declutter level (`declutter`) | 0 | | 1 hides roads, rivers and the VFR charts, 2 also airways, 3 also fixes, 4 also navaids, airports, airspace, the METAR dots and the glide ring. The route, traffic, terrain and radar always stay; only traffic's own toggle turns it off. |
 | Declutter control key (`declutter_key`) | | | A FIX key: the level, 0 to 4, normally `MAPDCLTR`. The DCLTR button (`buttons/map-declutter.yaml`) and the Tessera map page's DECLUTTER key step it 0, 1, 2, 3, 4, 0. At start a level other than 0 already in the key (restored from the last run, or set by another display) wins over `declutter`; a 0 in the key is replaced by `declutter` when that is not 0. |
 | Declutter table override (`declutter_levels`) | | | Moves a layer in that table, e.g. `airports:2`. |
 | Layer panel (`layer_panel`) | off | | The LAYERS key and its panel of toggles. |
-| Layer control key prefix (`layer_keys`) | | | `MAP` binds the toggle layers to `MAPAIRPORTS`, `MAPAIRSPACE`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS` and `MAPTRAFFIC`. |
+| Layer control key prefix (`layer_keys`) | | | `MAP` binds the toggle layers to `MAPAIRPORTS`, `MAPAIRSPACE`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS`, `MAPGLIDE` and `MAPTRAFFIC`. |
 | Layer: radar (`layer_nexrad`), Radar control key (`nexrad_key`) | off | | The radar, and the key that carries its on/off, normally `MAPRADAR`. |
 | Radar toggle on the map (`nexrad_control`) | off | | The legend and RADAR OFF key turn the radar off and on. |
 | Layer: flight category (`layer_flight_category`), Flight category control key (`flight_category_key`) | off | | The METAR dots, and the key that carries their on/off, normally `MAPMETAR`. |
@@ -303,6 +326,7 @@ used, with defaults and the bench panel's value where it differs:
 | Terrain hazard palette (`terrain_palette`) | `clearance` | `subdued`, `high_contrast` | The band colours in `caution` mode, the same schemes as the synthetic vision palette. |
 | Caution and warning clearance (`clearance_green_ft`, `clearance_yellow_ft`) | 1,000 ft, 500 ft | | The band thresholds in `caution` mode, the same defaults as the synthetic vision. |
 | Layer: terrain / roads / rivers / airports / navaids / airspace / flight plan / traffic / range rings | on | | |
+| Layer: glide ring (`layer_glide`) | off | | The engine-out glide reach from fix-gateway's `glide` plugin; see [Glide ring](#glide-ring). |
 | Layer: waypoints (`layer_fixes`) | off | on | |
 | Layer: airways (`layer_airways`) | off | on | |
 | Layer: VFR charts (`layer_charts`) | off | | The FAA Sectional and TAC charts. No button or layer-panel key switches them. |

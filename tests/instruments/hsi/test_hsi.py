@@ -786,7 +786,7 @@ def test_hsi_g66_fail_change_after_a_second_resize_does_not_crash(fix, qtbot):
     assert all(l.scene() is w.scene for l in w.labels)
 
 
-@pytest.mark.parametrize("layout", ["top_panel", "corners", "split"])
+@pytest.mark.parametrize("layout", ["top_panel", "corners", "split", "inside"])
 def test_hsi_g66_rose_hdg_flag_clear_of_the_readouts(fix, qtbot, layout):
     """G66 rework | HSI-ANN-001 | The rose HDG flag was drawn at the top centre,
     where the readout panels (painted after the flags) covered it. It now sits
@@ -1370,6 +1370,86 @@ def test_hsi_split_bearing_labels_are_not_hidden_under_the_bottom_boxes(fix, qtb
         assert widget._brg_label_rect[n] is not None
         label = QRectF(*widget._brg_label_rect[n])
         assert not label.intersects(_corner_box(widget, h_anchor, "b")), n
+
+
+def _inside_hsi(qtbot, size, font_percent):
+    """An HSI in readout_layout: inside, sized after the layout is set (the
+    rose geometry is laid out on resize), GPS source, both bearing pointers
+    on, every heading key valid."""
+    kw = {} if font_percent is None else {"font_percent": font_percent}
+    widget = _mk_hsi(qtbot, **kw)
+    widget.readout_layout = "inside"
+    widget.resize(size - 1, size - 1)                # lay the rose out again
+    widget.resize(size, size)
+    widget.navsrcdb = object()
+    widget._navsrc = 2                              # GPS
+    for n in (1, 2):
+        setattr(widget, "bearing%d_enabled" % n, True)
+        widget.brgdb[n] = object()
+        widget.brgsrcdb[n] = object()
+        widget._brgOn[n] = True
+        widget._brg[n] = 0.0
+        widget._brgOld[n] = widget._brgBad[n] = widget._brgFail[n] = False
+        widget._brgSrc[n] = n - 1
+    widget._HeadFail = widget._HeadBad = widget._HeadOld = False
+    widget.paintEvent(QPaintEvent(widget.rect()))
+    return widget
+
+
+def _inside_readout_rects(widget):
+    rects = {"MAG": widget._heading_window_rect,
+             "HDG": widget._edit_rects["hdg"][0],
+             "CRS": widget._edit_rects["crs"][0],
+             "source": QRectF(*widget._source_label_rect)}
+    for n in (1, 2):
+        rects["brg%d" % n] = QRectF(*widget._brg_label_rect[n])
+    return rects
+
+
+@pytest.mark.parametrize("size,font_percent", [(480, None), (300, None),
+                                               (480, 0.05)])
+def test_hsi_inside_layout_keeps_every_readout_inside_the_rose(
+        fix, qtbot, size, font_percent):
+    """RND1a (Bill 2026-12-22): on a round face the corners are behind the
+    bezel, so readout_layout: inside draws the heading window, the selected
+    heading, the course, the nav-source label and both bearing labels inside
+    the compass rose. The rose itself fills the face (no top gutter)."""
+    widget = _inside_hsi(qtbot, size, font_percent)
+    assert widget.r == pytest.approx(size / 2.0 - hsi.ROSE_EDGE_MARGIN)
+    assert (widget.cx, widget.cy) == (size / 2.0, size / 2.0)
+    for name, rect in _inside_readout_rects(widget).items():
+        assert rect is not None, name
+        for corner in (rect.topLeft(), rect.topRight(),
+                       rect.bottomLeft(), rect.bottomRight()):
+            d = math.hypot(corner.x() - widget.cx, corner.y() - widget.cy)
+            assert d <= widget.r, (name, d, widget.r)
+
+
+def test_hsi_inside_layout_readouts_do_not_overlap(fix, qtbot):
+    """No readout in the inside layout hides another (the plain source label
+    and the bearing labels have their own quadrants, clear of the boxes)."""
+    widget = _inside_hsi(qtbot, 480, None)
+    rects = list(_inside_readout_rects(widget).items())
+    for i, (a, ra) in enumerate(rects):
+        for b, rb in rects[i + 1:]:
+            assert not ra.intersects(rb), (a, b)
+
+
+def test_hsi_inside_heading_window_is_near_opaque(fix, qtbot, monkeypatch):
+    """The heading window sits over the numeral ring, so it is drawn at
+    INSIDE_MAG_FILL_ALPHA; the HDG and CRS boxes keep the house 0.55 fill."""
+    widget = _inside_hsi(qtbot, 480, None)
+    alphas = []
+    real = hsi.helpers.draw_readout_panel
+
+    def spy(c, rect, radius, color, **kw):
+        alphas.append(kw.get("fill_alpha"))
+        return real(c, rect, radius, color, **kw)
+
+    monkeypatch.setattr(hsi.helpers, "draw_readout_panel", spy)
+    widget.paintEvent(QPaintEvent(widget.rect()))
+    assert alphas[0] == hsi.INSIDE_MAG_FILL_ALPHA > 0.55
+    assert alphas[1:] == [0.55, 0.55]
 
 
 def test_hsi_source_tab_tap_target_is_whole_tab(fix, qtbot, monkeypatch):
@@ -2095,7 +2175,7 @@ def test_shadow_baked_silhouette_leaves_shape_interior_unchanged(qtbot):
             )
 
 
-@pytest.mark.parametrize("layout", ["top_panel", "corners", "split"])
+@pytest.mark.parametrize("layout", ["top_panel", "corners", "split", "inside"])
 def test_shadow_enabled_paint_never_raises_any_readout_layout(fix, qtbot, layout):
     widget = hsi.HSI(cdi_enabled=True, gsi_enabled=True)
     qtbot.addWidget(widget)
@@ -2116,6 +2196,11 @@ def _supp_hsi(qtbot, **kw):
     w.setNavsrc(1)                                    # NAV2, the SDR slot
     w.setNavtype(1)                                   # VOR
     return w
+
+
+def _changed_pixels(a, b):
+    return [(x, y) for y in range(a.height()) for x in range(a.width())
+            if a.pixel(x, y) != b.pixel(x, y)]
 
 
 def _amber_pixels(img):
@@ -2147,7 +2232,7 @@ def test_hsi_supplemental_only_when_navsupp_set_on_a_nav_source(fix, qtbot):
     assert w._supplemental() is False
 
 
-@pytest.mark.parametrize("layout", ["top_panel", "corners", "split", "none"])
+@pytest.mark.parametrize("layout", ["top_panel", "corners", "split", "inside", "none"])
 def test_hsi_supplemental_mark_pixels(fix, qtbot, layout):
     """HSI-SRC-002 | The HSI is pixel-identical with NAVSUPP absent or 0, and
     with NAVSUPP = 1 on GPS. NAVSUPP = 1 on a NAV source adds an amber mark
@@ -2162,10 +2247,20 @@ def test_hsi_supplemental_mark_pixels(fix, qtbot, layout):
     marked = w.grab().toImage()
     assert marked != absent
     assert _amber_pixels(absent) == 0
-    assert _amber_pixels(marked) > 20
-    # The mark sits under the annunciation: the left half, upper third.
-    left = marked.copy(0, 0, marked.width() // 2, marked.height() // 3)
-    assert _amber_pixels(left) == _amber_pixels(marked)
+    if layout == "inside":
+        # In inside the mark sits on the rose's black disc, not the widget's
+        # grey background, so its antialiased edges fall outside the exact
+        # amber match (CI's fonts gave 19). Every pixel the mark changes is
+        # under the source label, in the rose's lower-left quadrant.
+        changed = _changed_pixels(absent, marked)
+        assert len(changed) > 20
+        assert _amber_pixels(marked) > 0
+        assert all(x < w.cx and y > w.cy for x, y in changed)
+    else:
+        assert _amber_pixels(marked) > 20
+        # The mark sits under the annunciation: the left half, upper third.
+        left = marked.copy(0, 0, marked.width() // 2, marked.height() // 3)
+        assert _amber_pixels(left) == _amber_pixels(marked)
     w.setNavsrc(2)
     w.setNavsupp(1)
     gps_marked = w.grab().toImage()

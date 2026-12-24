@@ -451,7 +451,9 @@ colour in section 22, as the fuel brief routes them (fix-gateway
 ## 8. Hazard: draft FHA rows
 
 Drafted for pyEfis `docs/safety/fha_avionics_stack.md`, section 3.2, in its
-format. They land with the first glass row (GLIDE5). Severity is left **TBD** for
+format. They land with the first glass row (GLIDE5), and did: the FHA's rows cite
+the map layer's MAP-GLD-001 to MAP-GLD-007 (`docs/moving_map_spec.md` section 5.16)
+in place of "none yet". Severity is left **TBD** for
 Safety and Compliance, as the FHA does for every function it has not graded.
 The candidate given for GLD-2 is this brief's, not a grading.
 
