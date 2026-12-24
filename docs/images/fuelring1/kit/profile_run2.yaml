@@ -1,0 +1,25 @@
+name: fuelring1-climb-cruise-descent-run2
+description: >
+  AER-8789 (FUELRING1): a real climb, cruise and descent for replaying
+  fuel-over-destination estimators. SR22, air start 1,500 ft MSL 25 nm before
+  MOD over the Central Valley, GPS-coupled LIN MOD HYP COR. The driver only
+  steers and holds the start altitude; the hook (fuelclimb.py, on the
+  Beelink) flies a full-power climb at 100 KIAS to 8,500 ft (run 2: the
+  rate cap raised so the climb holds 100 KIAS), a 140
+  KIAS cruise, a 500 fpm descent to 2,500 ft arriving 18 nm past HYP, and logs
+  fuel flow and fuel on board at 5 Hz. The session ends on max_s.
+
+departure: KMOD
+destination: KFAT
+
+aircraft: {tas_kt: 140}
+
+start: {fix: MOD, before_nm: 25.0, alt_ft: 1500, heading: on_course}
+
+route:
+  - waypoint: LIN
+  - waypoint: MOD
+  - waypoint: HYP
+  - waypoint: COR
+
+end: {max_s: 2520}

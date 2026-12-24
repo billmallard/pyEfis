@@ -1,0 +1,12 @@
+{"t": 0.6, "msg": "route", "fixes": ["LIN", "MOD", "HYP", "COR"], "start_at": "MOD"}
+{"t": 39.2, "msg": "X-Plane flying after 38 s"}
+{"t": 88.6, "msg": "up to speed", "unpause_s": 45.7, "speed_s": 3.8}
+{"t": 89.2, "msg": "web api stalls", "n": 1}
+{"t": 93.3, "msg": "fms loaded (en route)", "primary": ["KMOD", "LIN", "MOD", "HYP", "COR", "KFAT"]}
+{"t": 96.3, "msg": "upset guard armed", "max_bank_deg": 60.0, "max_pitch_up_deg": 30.0, "max_pitch_down_deg": 25.0, "max_kias": 205.0}
+{"t": 96.3, "msg": "autopilot coupled to GPS", "ias": 114, "alt_ft": 1420}
+{"t": 97.3, "msg": "sequence", "plan": "primary", "dest": 2, "fix": "MOD"}
+{"t": 664.6, "msg": "sequence", "plan": "primary", "dest": 3, "fix": "HYP"}
+{"t": 1491.3, "msg": "sequence", "plan": "primary", "dest": 4, "fix": "COR"}
+{"t": 2617.5, "msg": "session end", "outcome": "timeout", "reason": "max_s 2520.0 reached"}
+{"t": 2622.2, "msg": "preferences restored from snapshot"}
