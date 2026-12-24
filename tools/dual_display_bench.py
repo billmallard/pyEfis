@@ -29,6 +29,8 @@ DDB_SECOND            built screen to show in the second window ('' = none)
 DDB_SECOND_OUTPUT     QScreen name for the second window
 DDB_SECOND_GEOM       WxH: a sized (not full-screen) second window
 DDB_SECOND_CAP_FPS    cap the second window's repaints (experiment)
+DDB_MAIN_CAP_FPS      cap the main window's repaints (experiment: every
+                      widget change waits for, and shares, one flush)
 DDB_SWAP_INTERVAL     QSurfaceFormat swap interval (0 = no vsync)
 DDB_TIMING            0 disables the per-event timing (overhead control)
 DDB_PATCH             a Python file exec'd before pyEfis starts (throwaway
@@ -618,6 +620,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     SECOND_OUT = env("DDB_SECOND_OUTPUT", "")
     SECOND_GEOM = env("DDB_SECOND_GEOM", "")
     CAP = float(env("DDB_SECOND_CAP_FPS", "0") or 0)
+    MAIN_CAP = float(env("DDB_MAIN_CAP_FPS", "0") or 0)
     TIMING = env("DDB_TIMING", "1") != "0"
     FEED_FLAG = env("DDB_FEED_FLAG", "")
 
@@ -871,6 +874,11 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                   "geom": [w2.x(), w2.y(), w2.width(), w2.height()]})
             if CAP > 0:
                 _install_cap(w2, CAP)
+
+        if MAIN_CAP > 0:
+            mw = next(w for w in app.topLevelWidgets() if isinstance(w, gui.Main))
+            _install_cap(mw, MAIN_CAP)
+            emit({"ev": "main_capped", "fps": MAIN_CAP})
 
         # GL compose+swap timing per window, from every QOpenGLWidget.
         from PyQt6.QtOpenGLWidgets import QOpenGLWidget
