@@ -29,7 +29,9 @@ TOUCH=${TOUCH:-} MEMBW=${MEMBW:-0} EXTRA_META=${EXTRA_META:-}
 T=$REPO/tools/dual_display_bench.py
 mkdir -p "$run"
 exec > "$run/run.log" 2>&1
-tag=$(basename "$run" | tr -c 'A-Za-z0-9\n' '-')
+# A fresh unit name per run: journalctl --user-unit reads every past
+# invocation of a name, so a reused one mixes in an older run's log.
+tag=$(basename "$run" | tr -c 'A-Za-z0-9\n' '-')-$(date +%s)
 flag=$run/feed.live
 rm -f "$flag"
 

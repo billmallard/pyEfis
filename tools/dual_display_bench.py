@@ -170,6 +170,13 @@ def summarize_run(records, second_content=None):
     for k in ("gui_busy", "metacall_ms_per_s", "timer_ms_per_s", "gui_cpu", "proc_cpu",
               "gpu_render", "gpu_all"):
         s[k] = _round(_weighted(rates, lambda r, k=k: r.get(k)))
+    excl = collections.defaultdict(float)
+    for r in rates:
+        for k, v in r.get("excl_ms_per_s", {}).items():
+            excl[k] += v * r["s"]
+    tot_s = sum(r["s"] for r in rates) or 1
+    s["excl_ms_per_s"] = {k: round(v / tot_s, 1) for k, v in
+                          sorted(excl.items(), key=lambda kv: -kv[1])[:12]}
     gaps = [g for r in rates for g in r.get("gaps_ms", [])]
     s["gap_p50_ms"] = _round(percentile(gaps, 50))
     s["gap_p95_ms"] = _round(percentile(gaps, 95))
@@ -687,6 +694,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
           "rhi": collections.Counter(),
           "paints": collections.defaultdict(collections.Counter),
           "metacall_ns": 0, "timer_ns": 0, "busy_ns": 0, "gaps": [],
+          "excl": collections.Counter(),
           "first": {}, "touch": None}
 
     def win_name(obj):
@@ -727,7 +735,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     PAINT = QEvent.Type.Paint
     META = QEvent.Type.MetaCall
     TIMER = QEvent.Type.Timer
-    depth = [0]
+    child = [0]             # stack: nested event time inside each open event
     cur_frame = [None]      # window name of the UpdateRequest in progress
     painted_in_frame = []   # widgets painted in the frame in progress
     pn = time.perf_counter_ns
@@ -737,7 +745,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             if not TIMING:
                 return super().notify(obj, ev)
             t = ev.type()
-            depth[0] += 1
+            child.append(0)
             t0 = pn()
             is_frame = t == UR and isinstance(obj, QWidget) and obj.isWindow()
             if is_frame:
@@ -749,9 +757,23 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                 return super().notify(obj, ev)
             finally:
                 dt = pn() - t0
-                depth[0] -= 1
-                if depth[0] == 0:
+                excl = dt - child.pop()
+                if len(child) > 1:
+                    child[-1] += dt
+                else:
                     st["busy_ns"] += dt
+                # Exclusive time (nested events subtracted) by event type,
+                # and by receiver class for queued calls and timers, so the
+                # categories add up to the busy time.
+                if t == META or t == TIMER:
+                    key = "%s:%s" % (t.name, type(obj).__name__)
+                    if t == META:
+                        st["metacall_ns"] += excl
+                    else:
+                        st["timer_ns"] += excl
+                else:
+                    key = t.name
+                st["excl"][key] += excl
                 if is_frame:
                     st["frames"][n] += 1
                     st["frame_ns"][n] += dt
@@ -768,18 +790,12 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                             emit({"ev": "touch_timeout", "window": n})
                 elif t == PAINT and isinstance(obj, QWidget):
                     wn = cur_frame[0] or win_name(obj)
-                    # Paint events are delivered one widget after another
-                    # by the repaint manager, never nested, so each counts once.
                     st["paint_ns"][wn] += dt
                     st["paints"][wn][type(obj).__name__] += 1
                     painted_in_frame.append(obj)
                     if wn not in st["first"]:
                         st["first"][wn] = time.time()
                         emit({"ev": "first_paint", "window": wn})
-                elif t == META:
-                    st["metacall_ns"] += dt
-                elif t == TIMER:
-                    st["timer_ns"] += dt
 
     def _touched(target):
         """Did the frame just flushed paint the touched widget, a child of
@@ -945,6 +961,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                    "gui_busy": round(st["busy_ns"] / 1e9 / dt, 3) if TIMING else None,
                    "metacall_ms_per_s": round(st["metacall_ns"] / 1e6 / dt, 1),
                    "timer_ms_per_s": round(st["timer_ns"] / 1e6 / dt, 1),
+                   "excl_ms_per_s": {k: round(v / 1e6 / dt, 1) for k, v in st["excl"].most_common(14)},
                    "gui_cpu": round(gui_cpu, 1), "proc_cpu": round(proc, 1),
                    "threads": {k: round(v, 1) for k, v in threads.most_common(8)},
                    "gpu_render": round(100.0 * (gpu["render"] - snap["gpu"]["render"]) / 1e9 / dt, 1),
@@ -953,7 +970,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             if FEED_FLAG:
                 rec["feed_live"] = os.path.exists(FEED_FLAG)
             emit(rec)
-            for k in ("frames", "frame_ns", "paint_ns", "swap_ns", "rhi", "map_paint"):
+            for k in ("frames", "frame_ns", "paint_ns", "swap_ns", "rhi", "map_paint", "excl"):
                 st[k] = collections.Counter()
             st["paints"] = collections.defaultdict(collections.Counter)
             st["svs"] = st["ai_paint"] = 0
