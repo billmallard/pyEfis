@@ -962,7 +962,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                             "flush_other_ms": round((fms - pms - sms) / fr, 2) if fr else None,
                             "rhi_frames": round(st["rhi"][wn] / dt, 2),
                             "paints_per_s": {k: round(v / dt, 2) for k, v in
-                                             st["paints"][wn].most_common(10)}}
+                                             st["paints"][wn].most_common(30)}}
             rec = {"ev": "rate", "s": round(dt, 2), "windows": wins,
                    "svs_fps": round(st["svs"] / dt, 2), "ai_paint_fps": round(st["ai_paint"] / dt, 2),
                    "map_paint_fps": {k: round(v / dt, 2) for k, v in st["map_paint"].items()},
