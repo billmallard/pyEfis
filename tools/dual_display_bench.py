@@ -660,8 +660,9 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
 
     def _sfs(self):
         placed = place(self, MAIN_OUT) if MAIN_OUT else None
+        g = self.geometry()
         emit({"ev": "main_placed", "output": placed or "primary", "fullscreen": True,
-              "geom": [self.x(), self.y(), self.width(), self.height()]})
+              "geom": [g.x(), g.y(), g.width(), g.height()]})
         _orig_sfs(self)
 
     def _show(self):
@@ -670,8 +671,11 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             if s is not None:
                 self.setScreen(s)
                 self.move(s.geometry().x(), s.geometry().y())
+        # gui.initialize has just overwritten self.width/self.height with
+        # ints on this path, so read the geometry instead.
+        g = self.geometry()
         emit({"ev": "main_placed", "output": MAIN_OUT or "primary", "fullscreen": False,
-              "geom": [self.x(), self.y(), self.width(), self.height()]})
+              "geom": [g.x(), g.y(), g.width(), g.height()]})
         _orig_show(self)
     gui.Main.showFullScreen = _sfs
     gui.Main.show = _show
