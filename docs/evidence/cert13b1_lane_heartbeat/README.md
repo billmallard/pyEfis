@@ -3,8 +3,9 @@
 Prepared 2026-12-23 for pyEfis#645 (CERT13b, brief L2), before any code. Three things go to
 Bill together: the proposed roadmap 9.1 block for `LANEHB<n>`, three candidate looks for the
 "PFD n LOST" advisory, and readings of how long the GUI thread normally stalls on both
-benches, with a suggested timeout. Nothing here changes pyEfis or fix-gateway behaviour. The
-block lands in MAOS-DESIGN only after Bill answers.
+benches, with a suggested timeout. Nothing here changes pyEfis or fix-gateway behaviour.
+Bill answered on 2026-12-23: a 3 s timeout, and the alert goes through CAS (section 2). The
+block in section 2 is the text to land in MAOS-DESIGN.
 
 Read against: pyEfis `dev` at `775b7e84`, fix-gateway `dev` at `dc4f52d`, canfix-spec
 (fork) at `ca9611c`, maos-workspace `makerplane/briefs/redundant_lanes.md` (edition 2).
@@ -35,52 +36,68 @@ four things change.
    A counter cannot do that, so the inbound side must name `LANEHB<n>` from the frame's
    *sending node id*, which is the filter the brief's Q3 finding asks for anyway.
 
-## 2. The proposed 9.1 block (final draft)
+## 2. The 9.1 block, as ruled
 
-> **Lane heartbeat (`LANEHB1`, `LANEHB2`)** -- proposed 2026-12-23 for Bill's approval
-> (CERT13b1; maos-workspace `makerplane/briefs/redundant_lanes.md` section 9, L2; checked
-> against the frame-liveness monitor as shipped in pyEfis #765). Each display lane tells the
-> other, over CAN-FIX, that its GUI thread is still running, so the other lane can tell the
-> pilot when it stops.
+Bill answered the card on 2026-12-23: **3 s** for the timeout, and on the look: "why isn't
+that CAS message instead of a custom error? If I have to choose one, look A works. But I
+would be happier with CAS being the notification channel." So the advisory is a CAS caution,
+raised by the gateway's `cas` plugin from its existing `invalid:` condition. That is look A
+drawn by the real CAS window, with no new pyEfis widget. It also puts the "is lane n
+running?" decision in the gateway, which owns the key, as roadmap section 9 asks.
+
+Two corrections to the draft that went on the card, found while writing this: the
+two-lane configs use CAN-FIX node ids 145 and 146 (`two_lane_1.yaml`, `two_lane_2.yaml`), so
+`n` is the lane number, mapped from the sending node in config, not the node id itself. And
+the draft's "a value that has not changed for `tol`" check is dropped: the CAS `invalid:`
+condition reads the key's flags, and the gateway only relays frames lane n actually sent.
+
+> **Lane heartbeat (`LANEHB1`, `LANEHB2`)** -- timeout and alert channel ruled by Bill
+> 2026-12-23 (card on AER-8752: "3 Seconds works"; the alert goes through CAS); design in
+> maos-workspace `makerplane/briefs/redundant_lanes.md` section 9, L2, checked against the
+> frame-liveness monitor as shipped in pyEfis #765; record and readings in pyEfis
+> `docs/evidence/cert13b1_lane_heartbeat/`. Each display lane tells the other, over CAN-FIX,
+> that its GUI thread is still running. When it stops, the other lane's CAS shows PFD n LOST.
 >
 > | Key | Meaning | Writer / derivation |
 > |---|---|---|
-> | `LANEHB<n>` | `int` 0-65535, wrapping; `tol` 3000 (Bill's to set); not persisted. n is the lane's CAN-FIX node id | On lane n's own gateway: lane n's pyEfis, over netfix -- **one writer**. On every other lane's gateway: the `canfix` plugin, from a Node Status frame whose sending node is n -- **one writer** |
+> | `LANEHB<n>` | `int` 0-65535, wrapping; `tol` 3000; not persisted. n is the lane number (1 is the PFD) | On lane n's own gateway: lane n's pyEfis, over netfix -- **one writer**. On every other lane's gateway: the `canfix` plugin, from a Node Status frame whose sending node its config maps to lane n -- **one writer** |
 >
-> **Frozen decisions:** (a) The counter advances on the GUI-thread timer tick that kicks
-> the freeze monitor's supervisor (`frame_monitor.FrameMonitor.tick`, 250 ms) and nowhere
-> else, and is published every second tick (2 Hz). Not from `paintEvent`: Qt paints only
-> on change, so a paint counter reads a healthy lane on a quiet bus as lost. A tick proves
-> the event loop runs, not that a frame reached the glass; a loop that runs while one
-> widget's paint path is dead is caught by neither check (brief section 4, residual).
-> (b) Never written from another thread. The FIX client's threads keep running when the GUI
-> thread hangs (shown by the gdb hang in pyEfis #765's evidence), so a heartbeat from one of
-> them would say "alive" over a frozen display. (c) Publishing starts at the first paint of
-> a widget in the main window, the latch the freeze monitor's grace already uses, and does
-> not depend on the freeze monitor being armed. A lane showing FREEZE MONITOR OFF still
-> publishes; the heartbeat is then the only cover for its freeze. (d) Transport: CAN-FIX
-> Node Status Information, parameter type 10, "Display heartbeat", UINT, added to
-> billmallard/canfix-spec `statusparameters.csv` (9 is Quorum; 10-255 reserved). The
-> receiver names the key from the frame's sending node id, never from its value, and drops
-> and logs a frame that claims the receiver's own node id, so one lane's value can never
-> land in the other lane's own key (the GW-3 mechanism, brief Q3). (e) A consumer treats
-> old, bad or failed as "lane n is not running", and so is a value that has not changed for
-> `tol` (a relay repeating its last frame). The gateway's expiry sweep runs once a second,
-> so the advisory shows between `tol` and `tol` + 1 s after the last heartbeat. (f) A
-> display watches only the peer lanes named in its own configuration, never one discovered
-> on the bus. A single-lane panel shows nothing; a peer that never boots is reported, not
-> hidden behind a seen-live latch. At power-up the advisory shows until the peer's first
-> paint. (g) The advisory reads "PFD n LOST" in the caution colour and clears when the
-> heartbeat resumes; its look is Bill's. (h) Not a primary key under CERT12 R5: the display
-> reads it and nothing is commanded from it. Reversion on it is CERT13e's, not this
+> **Frozen decisions:** (a) The counter advances on the GUI-thread timer tick that kicks the
+> freeze monitor's supervisor (`frame_monitor.FrameMonitor.tick`, 250 ms) and nowhere else,
+> and is published every second tick (2 Hz). Not from `paintEvent`: Qt paints only on
+> change, so a paint counter reads a healthy lane on a quiet bus as lost. A tick proves the
+> event loop runs, not that a frame reached the glass; a loop that runs while one widget's
+> paint path is dead is caught by neither check (brief section 4, residual). (b) Never
+> written from another thread. The FIX client's threads keep running when the GUI thread
+> hangs (the gdb hang in pyEfis #765's evidence), so a heartbeat from one of them would say
+> "alive" over a frozen display. (c) Publishing starts at the first paint of a widget in the
+> main window, the latch the freeze monitor's grace already uses, and does not depend on the
+> freeze monitor being armed. A lane showing FREEZE MONITOR OFF still publishes; the
+> heartbeat is then the only cover for its freeze. (d) Transport: CAN-FIX Node Status
+> Information, parameter type 10, "Display heartbeat", UINT, added to billmallard/canfix-spec
+> `statusparameters.csv` (9 is Quorum; 10-255 reserved). The receiver names the key from the
+> frame's **sending node**, through a node-to-lane map in its own `canfix` config, never from
+> the value, and drops and logs a frame from a node mapped to its own lane. One lane's value
+> can never land in the other lane's own key (the GW-3 mechanism, brief Q3). (e) `tol` 3000
+> (Bill). The gateway's expiry sweep runs once a second, so the key goes old 3 to 4 s after
+> the last heartbeat. The longest normal running stall on the benches was 2.31 s. (f) The
+> alert is a CAS caution, raised by the gateway's `cas` plugin: one catalogue entry per peer
+> lane, in that gateway's own connection config, `when: {invalid: LANEHB<n>, grace: <s>}`,
+> text `PFD <n> LOST` (Bill: CAS is the notification channel). Only a gateway configured with
+> a peer carries the entry, so a single-lane panel never shows it. `grace` holds it off while
+> the peer boots; once the peer's key has been valid, a loss alerts at once, and a peer that
+> never boots is reported when the grace runs out. No pyEfis widget is added; every display
+> draws it in its CAS window as it draws any caution. The grace value is the build slice's
+> (CERT13b) to propose from a power-up reading. (g) Not a primary key under CERT12 R5: the
+> display reads it and nothing is commanded from it. Reversion on it is CERT13e's, not this
 > record's. Its type and `tol` stay in fix-gateway `config/database/system.yaml`.
 
-**What a pilot sees with the suggested 3 s timeout** (timings from pyEfis #765's bench run):
-lane 1's GUI thread hangs at t = 0. At 3.0 s the freeze monitor kills lane 1 and its screen
-goes dark. Lane 2 shows PFD 1 LOST at 3 to 4 s. Lane 1's PFD is back about 9.5 s after the
-kill, its first paint restarts the heartbeat, and the advisory clears. With the freeze
-monitor off, lane 1 stays frozen with valid-looking values and lane 2 keeps PFD 1 LOST up
-for as long as it stays frozen. That is the case only the heartbeat covers.
+**What a pilot sees, as ruled** (timings from pyEfis #765's bench run): lane 1's GUI thread
+hangs at t = 0. At 3.0 s the freeze monitor kills lane 1 and its screen goes dark. At 3 to 4
+s, lane 2's CAS window shows a PFD 1 LOST caution. Lane 1's PFD is back about 9.5 s after the
+kill, its first paint restarts the heartbeat, and the line clears. With the freeze monitor
+off, lane 1 stays frozen with valid-looking values, and PFD 1 LOST stays up on lane 2 for as
+long as lane 1 stays frozen. That is the case only the heartbeat covers.
 
 ## 3. Readings: the longest normal gaps between GUI-thread ticks
 
@@ -129,7 +146,7 @@ above, by milliseconds on a healthy bus. Paint-to-paint gaps were not measured e
 argument against paint counting in section 1 is from the code and AER-6639, not from a
 reading.
 
-## 4. Sample frames: three looks for "PFD 1 LOST"
+## 4. Sample frames: three looks for "PFD 1 LOST" (Bill chose A, through the real CAS)
 
 The backdrop is a live scanout grab (`kmsgrab`) of the Pi 5's right-hand display,
 1920x1200, `raw/pi_right.png`. It was taken read-only while a parallel bench session held
