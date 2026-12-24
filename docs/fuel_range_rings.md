@@ -8,6 +8,10 @@ and chooses no alert, threshold or colour. Every look in the sample frames is
 a placeholder. The key block in section 7 waits on Architecture and Bill, and
 the decisions in section 11 are Bill's.
 
+Revised 2026-12-24 for Safety and Compliance's review of PR #979 (S1-S10):
+sections 1.1, 1.4, 2.1-2.3, 3.3, 4, 5, 7, 8 and 11, each change naming the
+item it answers.
+
 Sources read on 2026-12-23: pyEfis `dev` 775b7e84, fix-gateway `dev` 96165ed
 (`plugins/fuel/computer.py`, `database/fuel.yaml`, `doc/fuel_computer.md`),
 maos-workspace 55dd77d (`reference/faa_text/`), the eCFR as issued 2026-12-21,
@@ -82,9 +86,15 @@ differ only in where the fuel per mile comes from.
 | `blank` | nothing until the flight first settles; `live` after | from the first settle |
 | `settled` | the last settled stretch: `FUELFT` and `GS` averaged over 2 minutes while settled, **held** through a climb, a descent or a manoeuvre; before the first settle, `planned` if set | from takeoff with plan numbers, else from the first settle |
 
-"Settled" means: over the last 120 s every `|VS|` stayed under 300 fpm and the
-flow stayed within 10 % of its mean. Both thresholds are tuning values for the
-build row (FUELRING2), not decisions.
+"Settled" means: over the last 120 s every `|VS|` stayed under 300 fpm, the
+flow stayed within 10 % of its mean, and the track stayed within 30 deg of its
+mean (S9 of the Safety and Compliance review: without the track test a level
+turn back upwind out of a tailwind stays "settled", and for 2 minutes charges
+the new leg at the old leg's groundspeed, reading high just as a diversion is
+decided; a track change of more than 30 deg restarts the window). The replay
+tool tests VS and flow only, which on the bench's straight legs is the same
+test. Every threshold is a tuning value for the build row (FUELRING2), not a
+decision.
 
 Replay tool: `tools/fuelring_replay.py`. The fuel on board in the replay is the
 recording's own (X-Plane's tank total, or the model's), not the integrator, so
@@ -258,8 +268,11 @@ with no figure before it without them, and `HELD` while holding.
 
 Reasons:
 
-- It is the only estimator that is both close and never high by more than the
-  plan error, in the model and in both X-Plane runs.
+- It is the closest estimator across the model and both X-Plane runs, and once
+  the flight has settled it never read high in any of them. Before the first
+  settle it can read high even with a perfect plan: +1.8 gal one minute after
+  takeoff in the model (section 1.2), +0.0 in run 2. That mechanism is listed
+  below.
 - It matches what the handbooks ask a pilot to do: the IPH says pilots "may
   record the time and fuel remaining at the top of climb (TOC)" for fuel state
   awareness (FAA-H-8083-16B, PDF p. 112), and the PHAK reminds that fuel
@@ -280,8 +293,17 @@ What it gets wrong, stated for the FHA row:
   prefer `planned` to be required for the feature (section 11, D2).
 - **Step climbs** re-settle at the new level within two minutes; during the
   step the old level's rate is held.
-- **The planned figure is the pilot's**, wrong by the plan's error (+4.6 gal
-  high for a plan flow 15 % low, in the model).
+- **The planned figure reads high before the first settle, even with a
+  perfect plan.** The unflown rest of the climb is charged at cruise fuel per
+  mile, not at the climb's: +1.8 gal one minute after takeoff in the model,
+  with the plan equal to the model's own cruise. The size is the remaining
+  climb distance times the difference in fuel per mile, so it grows with a
+  heavier airplane, a hotter day or a higher cruise. (S1 of the Safety and
+  Compliance review.)
+- **The planned figure is the pilot's**, and adds the plan's own error on top:
+  +4.6 gal high for a plan flow 15 % low, in the model.
+- **The present leg's wind is applied to every remaining leg.** A dogleg whose
+  later legs are into wind reads high. `live` has the same limit.
 
 Considered and not recommended:
 
@@ -295,8 +317,9 @@ Considered and not recommended:
 
 ### 2.1 The rules, as currently written
 
-Read in the eCFR as issued 2026-12-21; the 1-1-25 print edition (local corpus,
-vol. 2, PDF pp. 723 and 726-727) has the same text. The eCFR's version history
+Read in the eCFR as issued 2026-12-21; the 1-1-25 print edition (local corpus:
+91.151, 91.167 and 91.169 in vol. 2, PDF pp. 723 and 726-727; 1.1 in vol. 1)
+has the same text. The eCFR's version history
 shows no substantive change to 91.151, 91.167 or 91.169 since 2016-12-30.
 
 - **14 CFR 91.151(a):** "No person may begin a flight in an airplane under VFR
@@ -323,8 +346,14 @@ Two things in the text shape the design:
 - **"Normal cruising speed."** Both rules state the reserve as time at normal
   cruise. Converting the reserve minutes to gallons at this instant's flow
   would make it 60 % larger in the climb (26 gph against 16). The reserve in
-  gallons is the minutes times the **cruise** flow: the pilot's planned cruise
-  flow if set, else the settled flow (section 1).
+  gallons is the minutes times the **cruise** flow. Before the first settle
+  that is the pilot's planned cruise flow. Once the flight has settled it is
+  **the larger of the planned flow and the settled flow** (S6 of the Safety and
+  Compliance review): a pilot who types a leaned book figure of 13 gph and flies
+  at 16.7 gph would otherwise get a 45-minute reserve of 9.8 gal against the
+  12.5 gal those 45 minutes really burn, and a reserve ring 2.8 gal too large.
+  Run 1 shows the case is real: the SR22 held full rich in cruise whatever was
+  written to its mixture.
 - **91.151 is a rule about beginning a flight; 91.167 is an operating rule in
   IFR conditions.** Neither is something a display can check: the glass does not
   know the forecast, whether the 1-2-3 exception applies, or whether the
@@ -350,6 +379,12 @@ Whether to draw the total ring at all is Bill's (D3). It is the Garmin
 convention and BRF1 asks for it. Against it: it is the ring that means "the
 engine stops here", and a pilot under pressure may read it as reachable.
 
+**A safety constraint either way (Safety and Compliance, D3 input): the total
+ring is never drawn alone.** When there is no reserve ring (the reserve that
+applies is UNSET, or only reserve fuel is left), there is no total ring either.
+Otherwise the "tanks dry" line is the only ring on the glass at exactly the
+moment it is most likely to be read as reachable.
+
 ### 2.3 Not implying legality
 
 - **Words.** The reserve ring is labelled with its minutes and the reason they
@@ -365,6 +400,13 @@ engine stops here", and a pilot under pressure may read it as reachable.
 - **Planning stays the pilot's.** 91.151 asks for the check before the flight
   begins, considering forecast wind and weather. The ring answers a different
   question, in flight, with today's wind at today's altitude.
+- **The same rule off the glass.** The configurator's help text names
+  91.151(a) and 91.167(a)(3) as the source of the suggested minutes, says the
+  device does not check them, and never calls them a "legal minimum".
+  FUELMM2's caution text, once amended, follows the same rule.
+- **The tank gauges stay primary**, said in the pilot-facing text as well as in
+  this document: the figures here derive from fuel flow and the pilot's load,
+  and are not a measurement of the fuel in the tanks.
 
 ## 3. Where each setting lives
 
@@ -411,28 +453,42 @@ neither (pyEfis `flightplan/`, fix-gateway `database/flightplan.yaml`).
 
 **Recommendation: automatic, from the sun, in the `fuel` plugin, with a pilot
 override.** 14 CFR 1.1 defines night by civil twilight, which is the sun 6 deg
-below the horizon. The plugin reads `TIMEZ` and position, and calls the reserve
-a night one if the sun is below -6 deg at the present position at **any of
-three moments: now, at the ETA (`FPLDESTETE`), and 30 minutes after the ETA**.
+below the horizon. The plugin reads `TIMEZ` and calls the reserve a night one
+if the sun is below -6 deg at **any of three moments: now, at the airplane;
+and at the ETA (`FPLDESTETE`) and 30 minutes after it, at the destination**
+(`FPLDESTIDX`, section 7). With no destination, all three are taken at the
+airplane.
 
-- **Why three moments.** 91.151(a)(2) says "at night, to fly after that". The
-  reserve is flown after arrival, so the question is whether arrival or the
-  half hour after it is in the dark. Checking now as well covers a departure at
-  night. The present position stands in for the destination: on a 300 nm leg
-  that moves twilight by up to about 20 minutes, which three moments and a
-  30-minute margin cover.
+- **Why three moments.** The rule's text does not say at which moment day or
+  night is decided. The plugin takes the cautious reading: a night reserve if
+  any of now, the ETA, or the half hour after the ETA is in the dark. (Wording
+  from S3 of the Safety and Compliance review: the document does not interpret
+  the rule.)
+- **Why the destination's position** (S2 of the review). At US latitudes a 300
+  nm east-west leg moves civil twilight by 24 to 30 minutes (24.4 min at 35
+  deg N, 29.9 at 48 deg N). Taken at the airplane, an eastbound evening flight
+  45 deg N with 300 nm to go, twilight at the destination 10 minutes after the
+  ETA, reads the sun at -4.8 deg at ETA + 30 (day) when at the destination it
+  is -9.2 deg (night): a day reserve ring 15 minutes of cruise flow too large,
+  worst early in the leg, where the continue-or-divert decision is made. The
+  plan already carries the destination's position, so the error costs nothing
+  to remove.
 - **When it changes in flight.** The reserve becomes a night one when the ETA
   plus 30 minutes crosses evening twilight, so on an evening flight the reserve
   ring shrinks about 30 minutes plus the time to go before dusk, once, and the
   label changes from `RSV 30 DAY` to `RSV 45 NIGHT`. A morning flight changes
   the other way. The change is a fact about the flight and is shown, not hidden.
-- **Hysteresis:** a change holds for at least 5 minutes, so a groundspeed
-  wobble at the threshold does not flip the label.
-- **No time on the bus** (`TIMEZ` old or failed): night, labelled `TIME?`. The
-  error reads short.
+- **Hysteresis, one way** (S4): the switch to NIGHT is immediate; the switch
+  back to DAY waits until the day condition has held for 5 minutes. A
+  groundspeed wobble at the threshold then errs short, never long.
+- **No time or no position on the bus** (`TIMEZ`, or `LAT`/`LONG`, old or
+  failed): night, labelled `TIME?`. The error reads short.
 - **Override:** `FUELCMD` gains `RSV AUTO`, `RSV DAY`, `RSV NIGHT`, answered
-  like every fuel command (`FUELCMDACK`, `FUELMSG`). The override lasts until
-  the next fuel load, so it never outlives the flight it was set for.
+  like every fuel command (`FUELCMDACK`, `FUELMSG`). It shows on the glass in
+  the ring's label, for example `RSV 30 DAY PILOT` (the words are Bill's), so a
+  pilot-set day reserve at dusk never looks like the automatic one (S5). It is
+  **not persisted**: it clears at the next fuel load, on a RESTORED load, and
+  on a gateway restart, so it cannot ride a power cycle into the next flight.
 - **IFR** uses the IFR reserve by day and night.
 
 The solar arithmetic is the Meeus algorithm pyEfis already carries for SVS
@@ -466,10 +522,18 @@ The figure: **`FUELALTN`, fuel at the alternate via the destination** =
 `FUELDEST - FPLALTNDIS * basis`, where the basis is section 1's fuel per mile.
 On the glass, under fuel over destination: `FUEL AT KSBP 9.6 GAL` (section 6).
 The map can also mark the alternate with that figure. Shown only when the plan
-names an alternate. What it leaves out, named for the FHA row: a missed
-approach at the destination (FUELC5's `FPLDESTETE` excludes it), the climb out
-of the destination, and the wind on the destination-to-alternate leg, which is
-taken as today's.
+names an alternate, and it carries the same `FUELEST` tags as fuel over
+destination (`PLAN`, `HELD`, `CLIMB`).
+
+**It reads high, systematically** (S7 of the Safety and Compliance review).
+Every item it leaves out costs fuel and none refunds any: the missed approach
+at the destination (FUELC5's `FPLDESTETE` excludes it), the climb out of the
+destination (section 1's climb defect again, cruise fuel per mile charged to a
+leg that begins at full power), routing longer than the great circle, and a
+lower cruise altitude on a short leg. The wind on the destination-to-alternate
+leg is taken as today's. An option for Bill, not a recommendation: an optional
+profile allowance in gallons for the missed approach and the climb, with no
+default, subtracted from `FUELALTN` (D8).
 
 ## 5. Wind
 
@@ -504,6 +568,16 @@ wind changes with time, place and altitude, so the ring's error grows with its
 size. The turn onto a new heading and the descent at the end are left out
 (minutes against hours). It is a planning aid in the Garmin sense, not a
 boundary.
+
+**The wind is held with the basis** (S8 of the review). A wind error of `e`
+moves the ring's centre by `e*E`: 10 kt over a 4 h endurance is 40 nm. So the
+ring takes the wind averaged over the same settled window as the basis, and
+holds it while the basis is held, so a turn or a gust does not swing a 4-hour
+ring. `WINDDIR` is magnetic and the ring's centre is true: the variation is
+`MAGVAR`, and with `MAGVAR` not fresh there is no ring. **A `bad` wind** (the
+compute stage holds the last good wind and flags it `bad` while its turn and
+slip gate is closed, WIND2): the ring is kept, and carries `bad` to the glass;
+it is never published clean.
 
 **No wind source** (no `TAS` or `HEAD`, so `WINDSPD` is never computed): no
 ring, as GLIDE1's ruling D4 decided for the glide ring. The range along the
@@ -572,15 +646,16 @@ rules and alternate (the flight plan engine) and the map toggle (the panel).
 | `FUELRNG` (changed) | Range along the present track, nm: `FUELREM / basis` | `fuel` plugin |
 | `FUELEST` | Basis status, `int` bitfield: `0x01` SETTLED (from the last 2 min of settled flight), `0x02` HELD (a settled basis, held while not settled), `0x04` PLANNED (the profile's cruise numbers, before the first settle), `0x08` NO BASIS. Exactly one of the four is set | `fuel` plugin, 1 s, `tol` 2000 |
 | `FUELRSV` | Reserve in use, minutes, `int` | `fuel` plugin, from the profile's three reserves |
-| `FUELRSVSTAT` | Why, `int` bitfield: `0x01` DAY VFR, `0x02` NIGHT VFR, `0x04` IFR, `0x08` PILOT (an `RSV DAY`/`RSV NIGHT` override), `0x10` RULES? (no rules on the plan: the largest reserve set), `0x20` TIME? (no fresh `TIMEZ`: night), `0x40` UNSET (the reserve that applies is not set: no reserve ring) | `fuel` plugin |
-| `FUELRSVQ` | Reserve in gallons: `FUELRSV / 60 *` the cruise flow (the profile's, else the settled basis's) | `fuel` plugin |
+| `FUELRSVSTAT` | Why, `int` bitfield: `0x01` DAY VFR, `0x02` NIGHT VFR, `0x04` IFR, `0x08` PILOT (an `RSV DAY`/`RSV NIGHT` override), `0x10` RULES? (no rules on the plan: the largest reserve set), `0x20` TIME? (no fresh `TIMEZ` or position: night), `0x40` UNSET (the reserve that applies is not set: no reserve ring) | `fuel` plugin |
+| `FUELRSVQ` | Reserve in gallons: `FUELRSV / 60 *` the cruise flow: the profile's before the first settle, the larger of the profile's and the settled basis's after it | `fuel` plugin |
 | `FUELALTN` | Fuel at the alternate via the destination, gal: `FUELDEST - basis * FPLALTNDIS`. `fail` with no alternate | `fuel` plugin |
 | `FUELRNGR<r>` | Ring radius, nm: the still-air range, the basis TAS times the endurance (`FUELREM`, or for r = 2 `FUELREM - FUELRSVQ`, over the basis flow). `r` = 1 (total) or 2 (reserve), a literal | `fuel` plugin |
 | `FUELRNGB<r>` | Ring centre, bearing from the airplane, **true**, deg | `fuel` plugin |
-| `FUELRNGD<r>` | Ring centre, distance from the airplane, nm (the wind drift over the endurance) | `fuel` plugin. All three `fail` with no wind, no basis, or (r = 2) a reserve UNSET or no fuel above it |
+| `FUELRNGD<r>` | Ring centre, distance from the airplane, nm (the drift over the endurance of the wind held with the basis) | `fuel` plugin. All three `fail` with no wind, no `MAGVAR`, no basis, or (r = 2) a reserve UNSET or no fuel above it; r = 1 also fails whenever r = 2 does (the total ring is never drawn alone); `bad` while the wind is `bad` |
 | `FPLRULES` | Flight rules, `int`: 0 unset, 1 VFR, 2 IFR | flight plan engine, set by `FPLCMD RULES VFR\|IFR` |
 | `FPLALTN` | Alternate airport ident, `str`, empty for none | flight plan engine, set by `FPLCMD ALTN <ident>` |
 | `FPLALTNDIS` | Distance destination to alternate, nm, great circle | flight plan engine; `fail` with no alternate |
+| `FPLDESTIDX` | Slot index of the destination in the active plan (the slot `FPLDESTDIS` measures to), so its position and ident are `FPLfLAT/LON/ID` of that slot | flight plan engine, beside `FPLDESTDIS` (FUELC5); `fail` with no plan or in VECTORS |
 | `MAPFUEL` | Map layer toggle for the fuel rings | the panel, under the map-layer-toggle block |
 
 **Proposed frozen decisions:** (a) One writer per key, as listed. The display
@@ -591,7 +666,9 @@ bearings, because the map draws in true. (d) A ring is published only when
 every input is fresh and a wind is known: no still-air ring, no ring at this
 instant's groundspeed. (e) No alert, threshold, colour or default value belongs
 to this block; the profile's reserves and cruise numbers have no default.
-(f) `FUELCMD` gains `RSV AUTO|DAY|NIGHT`; the override clears at the next load.
+(f) `FUELCMD` gains `RSV AUTO|DAY|NIGHT`; the override is never persisted and
+clears at the next load, on a RESTORED load and on a restart. (g) The total ring
+is never published while the reserve ring is not.
 
 ---
 
@@ -602,16 +679,33 @@ dishonest one for the next consumer to pick.
 
 ## 8. Hazard: draft FHA rows
 
-For Safety and Compliance, in the form of the glide brief's section 8.
+For Safety and Compliance, in the form of the glide brief's section 8; revised
+for its review (S10). Severities are **TBD, with candidates**, as GLD-1 and
+GLD-2 were. The anchors: AC 23.1309-1E Appendix 1 grades the display of fuel
+level Minor, on the ground that the "pilot is required to calculate fuel range
+and endurance during normal flight planning operations" (p. A1-9), and the
+misleading display of fuel flow Major (p. A1-10). These figures derive from
+fuel flow and are built for in-flight decisions, beyond that planning
+assumption, so a misleading-high figure is a candidate Major, rising toward
+Hazardous if the glass or a caution ever invites the pilot to use it in place
+of the tank gauges and their own plan.
 
-| Failure | Effect on the pilot | Mitigation in this design |
-|---|---|---|
-| Fuel over destination reads high | Continues to a destination the fuel will not reach with the reserve | The basis never takes a descent's low flow (settled, held); the planned figure is tagged `PLAN`; the totalizer's own RESTORED and GAP flags carry through as `bad` |
-| Reads low | Unneeded diversion; a caution that cries wolf trains the pilot to ignore it | The climb's flow is never projected; that is the defect FUELRING1 exists to fix |
-| Ring drawn too large in one direction | Turns toward an airport that cannot be reached with reserve | Wind-shaped ring; no ring without wind |
-| Night not recognised | A 30-minute reserve ring at night | Three moments checked; no time = night |
-| Rules not entered | A VFR reserve on an IFR flight | No rules = the largest reserve set, labelled `RULES?` |
-| Plan numbers wrong | Planned figure off by the plan error | Shown only before the first settle, tagged `PLAN`, replaced once the flight settles |
+| Failure | Effect on the pilot | Mechanism and mitigation | Candidate |
+|---|---|---|---|
+| Every figure and ring reads high by a fixed amount | Continues on fuel that is not there | **Inherited from the totalizer:** a wrong load entered, fuel lost upstream of the flow transducer (a leak, a cap) or never metered. The rings make a wrong load look authoritative: the stack's straightest path to exhaustion. Mitigated by the fuel computer's load confirmation and RESTORED flag (FUELC1), and the tank gauges as primary, not here | Maj |
+| Fuel over destination reads high | Continues to a destination the fuel will not reach with the reserve | The basis never takes a descent's low flow (settled, held); RESTORED and GAP carry through as `bad` | Maj |
+| PLAN figure reads high before the first settle | As above | The unflown climb charged at cruise fuel per mile (S1, section 1.4); tagged `PLAN`, replaced at the first settle | Maj |
+| Plan numbers wrong | Planned figure off by the plan error | Shown only before the first settle, tagged `PLAN` | Maj (high) / Min (low) |
+| Basis wrong after a course change | Figure high on a diversion upwind | Track test in the settle window (S9); later legs into wind are not charged (named, not mitigated) | Maj |
+| Reads low | Unneeded diversion; a caution that cries wolf trains the pilot to ignore it | The climb's flow is never projected; the defect FUELRING1 fixes | Min, re-graded with FUELMM2 |
+| Reserve in gallons understated | Reserve ring too large; FUELMM2's caution late | Planned flow below the flow flown; the larger of planned and settled after the first settle (S6) | Maj |
+| Night recognised late | Day reserve near dusk | Twilight at the destination for the ETA moments (S2); one-way hysteresis (S4); no time or position = night | Maj |
+| Reserve override stale or unseen | Day reserve at night | Override shown in the label, never persisted (S5) | Maj |
+| Rules not entered | A VFR reserve on an IFR flight | No rules = the largest reserve set, labelled `RULES?` | Maj |
+| Fuel at the alternate reads high | Continues toward an alternate that cannot be reached with reserve | Missed approach, climb out, routing and altitude not charged (S7); same `FUELEST` tags; optional allowance (D8) | Maj |
+| Ring offset | Turns toward an airport outside the true reach | Wind-shaped; wind held with the basis; `bad` wind carried as `bad`; no ring without wind or `MAGVAR` (S8) | Maj |
+| Only the total ring left on the glass | Reads the "tanks dry" line as reachable | The total ring is never drawn alone (frozen decision (g)) | Maj |
+| Loss: no figure, no ring | Falls back on the gauges and the plan | Every state says why (section 6) | Min |
 
 ## 9. Sample frames
 
@@ -653,12 +747,12 @@ and one PR unless it says otherwise.
 
 | Id | Repo | What | Size | Depends on |
 |---|---|---|---|---|
-| FUELRING2 | fix-gateway | The settled basis: `FUELEST`, and `FUELDEST`/`FUELRNG` on it (section 1.4). Replay test from a committed recording of the FUELRING1 session: the error table in 1.3 reproduced | M | none |
+| FUELRING2 | fix-gateway | The settled basis, with the track test: `FUELEST`, and `FUELDEST`/`FUELRNG` on it (section 1.4). Replay test from a committed recording of the FUELRING1 session: the error table in 1.3 reproduced | M | none |
 | FUELRING3 | makerplane-data | Profile: three reserves and the cruise flow and TAS in place of `reserve_min`; delivery through the `fixgw:` block (section 3.1) | S | none |
-| FUELRING4 | fix-gateway | Flight plan engine: `FPLRULES`, `FPLALTN`, `FPLALTNDIS`, and the `FPLCMD` verbs (section 3.2) | S | none |
+| FUELRING4 | fix-gateway | Flight plan engine: `FPLRULES`, `FPLALTN`, `FPLALTNDIS`, `FPLDESTIDX`, and the `FPLCMD` verbs (sections 3.2, 3.3) | S | none |
 | FUELRING5 | pyEfis | FPL page: rules and alternate fields, sending FUELRING4's verbs | S | FUELRING4 |
-| FUELRING6 | fix-gateway | Reserve selection (rules, sun, override), `FUELRSV`, `FUELRSVSTAT`, `FUELRSVQ`, `FUELALTN`; solar position pinned against pyEfis's table | M | FUELRING2, 3, 4 |
-| FUELRING7 | fix-gateway | Wind-shaped ring keys `FUELRNGR/B/D<r>` (section 5) | S | FUELRING2, 6 |
+| FUELRING6 | fix-gateway | Reserve selection (rules; the sun now at the airplane and at the ETA moments at the destination; one-way hysteresis; an unpersisted override), `FUELRSV`, `FUELRSVSTAT`, `FUELRSVQ` at the larger of planned and settled flow, `FUELALTN`; solar position pinned against pyEfis's table | M | FUELRING2, 3, 4 |
+| FUELRING7 | fix-gateway | Wind-shaped ring keys `FUELRNGR/B/D<r>`: wind held with the basis, `MAGVAR` required, a `bad` wind carried, the total ring never alone (section 5) | S | FUELRING2, 6 |
 | BRF1 (pyEfis#782, amended) | pyEfis | The map layer: rings from FUELRING7's keys, `MAPFUEL`, and the fuel-over-destination box with section 6's states | M | FUELRING7 |
 | FUELMM8 (pyEfis#906, amended) | pyEfis | The EMS2 DEST readout takes section 6's label and states | S | FUELRING2 |
 | FUELMM2 (fix-gateway#584, amended) | fix-gateway | `FUELDESTRES` from the new `FUELDEST` and `FUELRSVQ`, so the caution never sees the climb flow and the reserve is at cruise flow | S | FUELRING2, 6 |
@@ -673,20 +767,30 @@ row builds on its basis.
 - **D2. With no plan numbers:** show nothing until the first settle (`CLIMB`).
   *Recommended.* The alternative is to require plan numbers for the feature.
 - **D3. The total ring:** draw it, as Garmin and BRF1 do, or the reserve ring
-  only. *No recommendation; a look and a feel.*
-- **D4. Day or night:** automatic from the sun at three moments, night when the
-  time is unknown, with a pilot override. *Recommended.*
+  only. *No recommendation on the look.* Safety and Compliance leans to the
+  reserve ring only, and either way the total ring is never drawn alone
+  (section 2.2): that part is a safety cue, not a look.
+- **D4. Day or night:** automatic from the sun, now at the airplane and the
+  ETA and half an hour after it at the destination; night when the time or
+  position is unknown; a pilot override shown in the label and never
+  persisted. *Recommended.*
 - **D5. No wind source:** no ring, as GLIDE1 D4. *Recommended.*
 - **D6. Placement of fuel over destination:** the map box and the EMS2 strip;
   the FPL page as well or not. *Recommended: map and EMS2; the FPL page is
   yours.*
 - **D7. The alternate:** a figure, not a ring. *Recommended.*
+- **D8. An allowance for the missed approach and the climb at the alternate:**
+  an optional profile figure in gallons, no default, subtracted from fuel at
+  the alternate. *An option, not a recommendation* (section 4).
 
 ## 12. Sources, and what was searched
 
 - 14 CFR 1.1, 91.151, 91.167, 91.169: eCFR as issued 2026-12-21 (versioner
   API), and the 1-1-25 edition in maos-workspace
-  `reference/faa_text/CFR-2025-title14-vol2.txt` (PDF pp. 723, 726-727).
+  `reference/faa_text/CFR-2025-title14-vol2.txt` (91.151, 91.167, 91.169; PDF
+  pp. 723, 726-727) and `CFR-2025-title14-vol1.txt` (1.1).
+- AC 23.1309-1E, Appendix 1, pp. A1-9 and A1-10 (fuel level and fuel flow
+  display severities), as cited in the Safety and Compliance review.
 - FAA-H-8083-25C, Pilot's Handbook of Aeronautical Knowledge, ch. 16, PDF p.
   399 (climb burn and groundspeed in fuel planning); p. 61 of the PDF (operating
   without adequate fuel reserves).
