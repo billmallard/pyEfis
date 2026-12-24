@@ -25,10 +25,14 @@ grep -n "TFCNET\|8790" $C/default.yaml $C/preferences.yaml.custom $C/connections
 python3 $D/relay.py 8790 > $D/relay.log 2>&1 & echo $! > $D/relay.pid
 sudo -n systemctl restart fixgw.service; sleep 4
 HDG=$(python3 $D/aim.py 34.4262 -119.8415 2>>$D/aim.log || echo 70); echo "heading $HDG" > $D/aim.txt
-python3 $D/standin.py 34.4262 -119.8415 3000 $HDG 200 > $D/standin.log 2>&1 & echo $! > $D/standin.pid
+python3 $D/standin.py 34.4262 -119.8415 3000 $HDG 280 > $D/standin.log 2>&1 & echo $! > $D/standin.pid
 systemctl --user restart pyefis.service
 grab() { DISPLAY=:0 ffmpeg -loglevel error -y -f x11grab -video_size 1920x1080 -i :0.0+0,0 -frames:v 1 $D/$1.png; python3 $D/dump_block.py > $D/block_$1.txt 2>&1; }
-sleep 50; grab live1
+# live frames only once the bus shows the source working (an upstream 5xx
+# at start fails the source for a while, which is the wrong frame)
+sleep 20; i=0
+while [ $i -lt 30 ] && ! python3 $D/dump_block.py | grep -q "^TFCCOUNT [1-9][0-9]*;00000"; do sleep 3; i=$((i+1)); done
+sleep 15; grab live1
 sleep 10; grab live2
 touch $D/down; sleep 15; grab fail1
 sleep 10; grab fail2
