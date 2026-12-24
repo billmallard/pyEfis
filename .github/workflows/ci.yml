@@ -98,6 +98,7 @@ jobs:
           configurator/public/instrument_draw.js
           configurator/public/instrument_description.schema.json
           configurator/public/instrument_display_list.schema.json
+          configurator/public/panel_rules.js
           configurator/test/support/extract.mjs
         sparse-checkout-cone-mode: false
     - uses: actions/setup-node@v5
