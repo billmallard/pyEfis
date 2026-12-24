@@ -31,6 +31,9 @@ DDB_SECOND_GEOM       WxH: a sized (not full-screen) second window
 DDB_SECOND_CAP_FPS    cap the second window's repaints (experiment)
 DDB_MAIN_CAP_FPS      cap the main window's repaints (experiment: every
                       widget change waits for, and shares, one flush)
+DDB_MAIN_SYNC_SVS     1: the main window flushes only after the SVS frame
+                      clock has applied a new pose (experiment: one redraw
+                      per SVS frame; a parked aircraft would never repaint)
 DDB_SWAP_INTERVAL     QSurfaceFormat swap interval (0 = no vsync)
 DDB_MAIN_TITLE        the main window's title (default DDB-MAIN; the second
                       window is DDB-SECOND). A Wayland client cannot place
@@ -712,6 +715,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     SECOND_GEOM = env("DDB_SECOND_GEOM", "")
     CAP = float(env("DDB_SECOND_CAP_FPS", "0") or 0)
     MAIN_CAP = float(env("DDB_MAIN_CAP_FPS", "0") or 0)
+    SYNC_SVS = env("DDB_MAIN_SYNC_SVS", "") == "1"
     TIMING = env("DDB_TIMING", "1") != "0"
     FEED_FLAG = env("DDB_FEED_FLAG", "")
     MAIN_TITLE = env("DDB_MAIN_TITLE", "DDB-MAIN")
@@ -976,6 +980,10 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             mw = next(w for w in app.topLevelWidgets() if isinstance(w, gui.Main))
             _install_cap(mw, MAIN_CAP)
             emit({"ev": "main_capped", "fps": MAIN_CAP})
+        if SYNC_SVS:
+            mw = next(w for w in app.topLevelWidgets() if isinstance(w, gui.Main))
+            _install_svs_sync(mw)
+            emit({"ev": "main_synced_to_svs"})
 
         # GL compose+swap timing per window, from every QOpenGLWidget.
         from PyQt6.QtOpenGLWidgets import QOpenGLWidget
@@ -1111,6 +1119,36 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
         pf = _Press(app)
         app.installEventFilter(pf)
         gui._ddb_probe = (timer, gt, pf)
+
+    def _install_svs_sync(w):
+        """Experiment: hold every main-window flush until the AI frame clock
+        has redrawn the attitude (AI.redraw), then let one flush carry it
+        and every other widget change made since."""
+        from PyQt6.QtCore import QCoreApplication
+        box = {"ready": False, "held": False}
+        orig = _aiw.AI.redraw
+
+        def redraw(self):
+            r = orig(self)
+            if self.window() is w:
+                box["ready"] = True
+                if box["held"]:
+                    box["held"] = False
+                    QCoreApplication.postEvent(w, QEvent(QEvent.Type.UpdateRequest))
+            return r
+        _aiw.AI.redraw = redraw
+
+        class _Sync(QObject):
+            def eventFilter(self, obj, ev):
+                if obj is w and ev.type() == QEvent.Type.UpdateRequest:
+                    if not box["ready"]:
+                        box["held"] = True
+                        return True
+                    box["ready"] = False
+                return False
+        f = _Sync(w)
+        w.installEventFilter(f)
+        w._ddb_sync = f
 
     def _install_cap(w, fps):
         """Experiment: hold the window's repaints to *fps*. A swallowed
