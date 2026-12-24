@@ -4,7 +4,7 @@
 
 import pytest
 from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter
+from PyQt6.QtGui import QColor, QFontMetricsF, QImage, QPainter
 
 from pyefis.instruments import tile as tiles
 
@@ -83,3 +83,38 @@ def test_left_alignment_puts_the_caption_on_the_left():
     assert _count(left, white, 6, W // 2) > 0
     assert _count(left, white, W // 2, W - 6) == 0
     assert _count(centre, white, 6, W // 3) == 0
+
+
+# -- fit_px (CASW-WIN-006, CASCLIP1) -------------------------------------------
+
+def _fits(px, text, width, inset=0.0):
+    img = QImage(8, 8, QImage.Format.Format_RGB32)
+    fm = QFontMetricsF(tiles.font("DejaVu Sans Condensed", px), img)
+    return fm.horizontalAdvance(text) <= width - 2 * inset * px
+
+
+def test_fit_px_keeps_stepping_past_sixty_until_the_text_fits():
+    """A long line in a tall box: the first fitting size is more than 60
+    one-pixel steps below the start. The fit used to stop at the 60th step
+    and return a size that did not fit (the "...THE CONTRO" clip)."""
+    text = "AP MISCOMPARE  HANDS ON THE CONTROLS"
+    img = QImage(8, 8, QImage.Format.Format_RGB32)
+    px = tiles.fit_px(img, "DejaVu Sans Condensed", [text], 200, 1000, 120)
+    assert px < 120 - 60
+    assert _fits(px, text, 200)
+    assert px == 4.0 or not _fits(px + 1, text, 200)
+
+
+def test_fit_px_counts_the_caption_inset():
+    """With *inset*, the text fits the width less that fraction of the size
+    each side, as paint_tile draws a left-aligned caption."""
+    text = "AP LIMIT  HANDS ON THE CONTROLS"
+    img = QImage(8, 8, QImage.Format.Format_RGB32)
+    fm = QFontMetricsF(tiles.font("DejaVu Sans Condensed", 20), img)
+    width = fm.horizontalAdvance(text) + 1      # 20 px fits with no inset
+    plain = tiles.fit_px(img, "DejaVu Sans Condensed", [text], width, 1000, 20)
+    inset = tiles.fit_px(img, "DejaVu Sans Condensed", [text], width, 1000, 20,
+                         inset=tiles.CAPTION_INSET)
+    assert plain == 20
+    assert inset < plain
+    assert _fits(inset, text, width, tiles.CAPTION_INSET)
