@@ -8,6 +8,8 @@
 #     dual_display_bench_matrix.sh [pass-count] [filter-regex]
 #
 # CFG holds the variants made by docs/perf/dsp3j/build_config.py.
+# TOUCH_POINTS: ';'-separated normalised taps for the touch-2win row, on two
+# tabs of the main display's tab section (each tap changes what it shows).
 set -u
 passes=${1:-2} filter=${2:-.}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -36,6 +38,8 @@ x-novsync|CONTENT=SIXPACK|$(two 1920x1200 SIXPACK 1920x1080) DDB_SWAP_INTERVAL=0
 x-membw2|CONTENT=SIXPACK MEMBW=2|$(two 1920x1200 SIXPACK 1920x1080)
 x-timingoff|CONTENT=SIXPACK|$(two 1920x1200 SIXPACK 1920x1080) DDB_TIMING=0
 x-feed50|CONTENT=SIXPACK FEED_HZ=50|$(two 1920x1200 SIXPACK 1920x1080)
+touch-2win|CONTENT=SIXPACK TOUCH=${TOUCH_POINTS:-}|$(two 1920x1200 SIXPACK 1920x1080)
+1win-fs||DDB_CONFIG=$CFG/main-fs/default.yaml DDB_MAIN_OUTPUT=$M
 LIST
 }
 p=0

@@ -14,7 +14,7 @@
 #   SECS        measured seconds (default 90); WARM seconds before (default 30)
 #   FEED_HZ     feed rate (default 20)
 #   CONTENT     second-display content label (SIXPACK, MOVING_MAP, ENGINE)
-#   TOUCH       normalised x,y points to tap mid-run ('' = none)
+#   TOUCH       normalised x,y points to tap mid-run, ';'-separated ('' = none)
 #   MEMBW       threads of memory-bandwidth load during the run (0 = none)
 #   EXTRA_META  JSON object merged into meta.json
 set -u
@@ -90,7 +90,8 @@ if [ "$MEMBW" -gt 0 ]; then
 fi
 if [ -n "$TOUCH" ]; then
   # shellcheck disable=SC2086
-  ( sleep $((SECS / 3)); sudo -n timeout 60 "$PY" "$T" touch --wait 4 --gap 2 $TOUCH > "$run/touch.jsonl" 2>&1 ) &
+  ( sleep $((SECS / 3)); sudo -n timeout 60 "$PY" "$T" touch --wait 4 --gap 2 $(echo "$TOUCH" | tr ';' ' ') \
+      > "$run/touch.jsonl" 2>&1 ) &
 fi
 sleep "$SECS"
 rm -f "$flag"; echo "measured to $(date -Is)"
