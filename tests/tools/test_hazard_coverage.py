@@ -8,7 +8,6 @@ The report counts only requirement-tagged tests: a small coverage data file is b
 here with one tagged and one untagged test context, and the tagged column must hold
 exactly the lines the tagged test ran. No Qt."""
 
-import datetime
 import importlib.util
 import json
 import re
@@ -98,9 +97,10 @@ def test_the_core_list_is_the_one_the_core_checks_read():
     assert groups == {"primary-flight", "powerplant", None}
 
 
-def test_report_only_until_is_a_date():
-    spec = hc.load_paths(PATHS)
-    datetime.date.fromisoformat(spec["report_only_until"])
+def test_the_list_sets_no_end_to_the_report_only_mode():
+    """CERT9a: the report never gates, so the list carries no date after which it might."""
+    doc = yaml.safe_load(PATHS.read_text(encoding="utf-8"))
+    assert "report_only_until" not in doc
 
 
 # ---------------------------------------------------------------- which tests count
@@ -176,7 +176,6 @@ def measured(tmp_path, monkeypatch):
     (tmp_path / "rec.json").write_text(json.dumps(record))
     (tmp_path / "paths.yaml").write_text(textwrap.dedent('''
         version: 1
-        report_only_until: 2026-12-19
         modules:
           - path: pkg/mod.py
             rows: [PFD-1]
@@ -223,12 +222,12 @@ def test_a_module_no_tagged_test_reaches_reports_only_import_time_lines(measured
 
 # ---------------------------------------------------------------- rendering
 
-def _sample(until="2026-12-19"):
+def _sample():
     n = {"num_statements": 10, "covered_lines": 4, "num_branches": 4, "covered_branches": 1}
     return {
         "schema": hc.SCHEMA, "repo": "billmallard/pyEfis", "name": "pyEfis", "ref": "dev",
         "sha": "a" * 40, "run_url": "https://github.com/billmallard/pyEfis/actions/runs/1",
-        "paths_file": "docs/safety/hazard_paths.yaml", "report_only_until": until,
+        "paths_file": "docs/safety/hazard_paths.yaml",
         "tagged_test_functions": 3, "tagged_test_outcomes": {"passed": 3}, "suite_tests": 9,
         "requirements_cited": ["XX-ANN-001"], "requirements_cited_not_defined": [],
         "modules": [{"path": "src/pyefis/fix_watchdog.py", "rows": ["GW-2"], "why": "Watchdog.",
@@ -239,11 +238,19 @@ def _sample(until="2026-12-19"):
     }
 
 
-def test_mode_line_says_when_the_report_only_period_has_ended():
-    rec = _sample()
-    assert "not a gate, until 2026-12-19" in hc.mode_line(rec, datetime.date(2026, 12, 19))
-    ended = hc.mode_line(rec, datetime.date(2026, 12, 20))
-    assert "ended on 2026-12-19" in ended and "due" in ended
+def test_a_record_from_the_report_only_month_says_no_decision_is_due(tmp_path, capsys):
+    """A record made while the list still carried report_only_until renders the plain
+    mode line: no end date and no decision due."""
+    rec = dict(_sample(), report_only_until="2026-12-19")
+    p = tmp_path / "h.json"
+    p.write_text(json.dumps(rec))
+    assert hc.main(["summary", str(p)]) == 0
+    out = capsys.readouterr().out
+    assert hc.MODE_LINE in out
+    assert "2026-12-19" not in out and "due" not in out
+    assert hc.main(["page", str(p), "--out", str(tmp_path / "h.html")]) == 0
+    page = (tmp_path / "h.html").read_text()
+    assert hc.MODE_LINE in page and "2026-12-19" not in page
 
 
 def test_summary_shows_both_columns(tmp_path, capsys):

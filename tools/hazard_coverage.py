@@ -20,9 +20,8 @@ coverage data to the tagged tests' contexts. Lines that run outside any test -- 
 count as covered in both columns: they run whatever the tests are, and crediting them to
 neither would make the gap look wider than it is.
 
-It is a report, not a gate, until ``report_only_until`` in the YAML. ``report`` exits 0
-whatever the numbers are; after that date the summary says the report-only period has
-ended and that gating is the project owner's decision.
+It is a report, not a gate (the project owner's decision, 2026-12-24): ``report`` exits 0
+whatever the numbers are, and nothing fails on them.
 
 Usage (CI, after pytest and ``verification_report.py collect``):
     python tools/hazard_coverage.py report --paths docs/safety/hazard_paths.yaml \
@@ -61,16 +60,12 @@ def load_paths(path):
     import yaml
     path = pathlib.Path(path)
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-    until = doc.get("report_only_until")
-    if isinstance(until, datetime.date):
-        until = until.isoformat()
     modules = [dict(m) for m in doc.get("modules") or []]
     if doc.get("core_list"):
         core = core_imports.load_core_list(path.parent / doc["core_list"])
         for m in modules:
             m["core_group"] = core_imports.core_group(m["path"], core)
-    return {"modules": modules, "report_only_until": until or "",
-            "outside_core": doc.get("outside_core") or []}
+    return {"modules": modules, "outside_core": doc.get("outside_core") or []}
 
 
 def _function_id(nodeid):
@@ -186,7 +181,6 @@ def report(args):
         "run_url": record.get("run_url", ""),
         "generated_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "paths_file": pathlib.PurePosixPath(args.paths).as_posix(),
-        "report_only_until": spec["report_only_until"],
         "tagged_test_functions": len(tagged),
         "tagged_test_outcomes": outcomes,
         "suite_tests": record.get("total", len(record["tests"])),
@@ -216,18 +210,7 @@ def cell(n, kind):
     return f"{covered}/{total} ({pct(covered, total)})"
 
 
-def mode_line(rec, today=None):
-    today = today or datetime.date.today()
-    until = rec.get("report_only_until") or ""
-    try:
-        ended = bool(until) and today > datetime.date.fromisoformat(until)
-    except ValueError:
-        ended = False
-    if ended:
-        return (f"The report-only period ended on {until}. This report still does not gate "
-                "anything; whether it gates is the project owner's decision, and it is due.")
-    return (f"A report, not a gate, until {until}. Nothing fails on these numbers."
-            if until else "A report, not a gate. Nothing fails on these numbers.")
+MODE_LINE = "A report, not a gate. Nothing fails on these numbers."
 
 
 def core_label(m):
@@ -245,7 +228,7 @@ def _md(text):
 def summary(args):
     rec = json.loads(pathlib.Path(args.record).read_text(encoding="utf-8"))
     out = [f"## Hazard-path coverage from requirement-tagged tests: {rec['name']}", "",
-           mode_line(rec), "",
+           MODE_LINE, "",
            f"{rec['tagged_test_functions']} test functions cite a requirement ID "
            f"(of {rec['suite_tests']} tests in the suite). Modules from `{rec['paths_file']}`.", "",
            "| Module | Core group | FHA rows | Statements, tagged tests | Branches, tagged tests "
@@ -276,7 +259,7 @@ def _e(text):
     return html.escape(str(text if text is not None else ""), quote=True)
 
 
-def render_page(rec, today=None):
+def render_page(rec):
     gen = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     sha = rec.get("sha", "")
     repo = rec.get("repo", "")
@@ -297,7 +280,7 @@ def render_page(rec, today=None):
          + (f' (<a href="{_e(rec["run_url"])}">run</a>)' if rec.get("run_url") else "")
          + ". Nothing here is written by hand.</p>",
          f'<div class=notice id=standing-text><p>{_e(STANDING_TEXT)}</p></div>',
-         f"<p><b>{_e(mode_line(rec, today))}</b></p>",
+         f"<p><b>{_e(MODE_LINE)}</b></p>",
          "<p>The modules below are the primary flight display's data path, listed in "
          f"{src_link(rec['paths_file'])} with the hazard assessment rows each one carries. "
          "Each is measured twice: by the tests that cite a requirement ID, and by the whole "

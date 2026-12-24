@@ -202,9 +202,8 @@ jobs:
     - name: Hazard-path coverage from requirement-tagged tests (a report, not a gate)
       # CERT9: statement and branch coverage on the modules docs/safety/hazard_paths.yaml
       # lists, from the tests that cite a requirement ID, read from this run's per-test
-      # coverage contexts. continue-on-error: it gates nothing until the project owner
-      # decides that it should (report_only_until in the YAML). CIFAST: not on a PR,
-      # which collects no coverage.
+      # coverage contexts. continue-on-error: it gates nothing (CERT9a, the project
+      # owner's decision of 2026-12-24). CIFAST: not on a PR, which collects no coverage.
       if: always() && steps.pytest.outcome != 'skipped' && github.event_name != 'pull_request'
       continue-on-error: true
       run: |
