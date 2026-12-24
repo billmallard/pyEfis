@@ -833,6 +833,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
           "metacall_ns": 0, "timer_ns": 0, "busy_ns": 0, "gaps": [],
           "excl": collections.Counter(),
           "inst": collections.defaultdict(collections.Counter),
+          "paint_cls_ns": collections.defaultdict(collections.Counter), "svs_ns": 0,
           "first": {}, "touch": None}
 
     def win_name(obj):
@@ -846,7 +847,11 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
 
     def _pf(self, painter, pose):
         st["svs"] += 1
-        return _orig_pf(self, painter, pose)
+        t0 = time.perf_counter_ns()
+        try:
+            return _orig_pf(self, painter, pose)
+        finally:
+            st["svs_ns"] += time.perf_counter_ns() - t0
     _svs.SVSRenderer.paint_frame = _pf
 
     from pyefis.instruments.ai import ai_widget as _aiw
@@ -930,6 +935,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                     wn = cur_frame[0] or win_name(obj)
                     st["paint_ns"][wn] += dt
                     st["paints"][wn][type(obj).__name__] += 1
+                    st["paint_cls_ns"][wn][type(obj).__name__] += dt
                     st["inst"][wn][(type(obj).__name__, id(obj))] += 1
                     painted_in_frame.append(obj)
                     if wn not in st["first"]:
@@ -1106,9 +1112,13 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                                              st["paints"][wn].most_common(30)},
                             # per widget instance: [instances, slowest, fastest]
                             # paints/s, for classes with several instances
-                            "inst_rates": _inst_rates(st["inst"][wn], dt)}
+                            "inst_rates": _inst_rates(st["inst"][wn], dt),
+                            # wall ms per second inside each class's Paint
+                            "paint_ms_per_s": {k: round(v / 1e6 / dt, 1) for k, v in
+                                               st["paint_cls_ns"][wn].most_common(12)}}
             rec = {"ev": "rate", "s": round(dt, 2), "windows": wins,
-                   "svs_fps": round(st["svs"] / dt, 2), "ai_paint_fps": round(st["ai_paint"] / dt, 2),
+                   "svs_fps": round(st["svs"] / dt, 2),
+                   "svs_draw_ms_per_s": round(st["svs_ns"] / 1e6 / dt, 1), "ai_paint_fps": round(st["ai_paint"] / dt, 2),
                    "map_paint_fps": {k: round(v / dt, 2) for k, v in st["map_paint"].items()},
                    "gui_busy": round(st["busy_ns"] / 1e9 / dt, 3) if TIMING else None,
                    "metacall_ms_per_s": round(st["metacall_ns"] / 1e6 / dt, 1),
@@ -1126,6 +1136,8 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                 st[k] = collections.Counter()
             st["paints"] = collections.defaultdict(collections.Counter)
             st["inst"] = collections.defaultdict(collections.Counter)
+            st["paint_cls_ns"] = collections.defaultdict(collections.Counter)
+            st["svs_ns"] = 0
             st["svs"] = st["ai_paint"] = 0
             st["metacall_ns"] = st["timer_ns"] = st["busy_ns"] = 0
             st["gaps"] = []
