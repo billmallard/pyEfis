@@ -329,6 +329,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.layer_fixes = False
         self.layer_airways = False
         self.navaid_db_path = ""               # navaids.sqlite (Phase D)
+        self.procedures_db_path = ""           # CIFP airways (BRF26)
         self.layer_flight_plan = True          # route/active-leg/direct-to (FP6)
         # Range gates (DCLTR5, CAP-217): each layer reads its own in
         # configure(); the defaults are the constants they replaced.

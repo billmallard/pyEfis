@@ -228,6 +228,20 @@ def test_legs_are_published_order(graph):
     assert [leg.seq for leg in legs] == [r[0] for r in _V27_LEGS]
 
 
+def test_segments_are_every_airways_consecutive_leg_pairs(graph):
+    # BRF26 (AER-8967): the map's airways layer draws these.
+    want = []
+    for ident in ("V27", "A1", "A315", "A509"):
+        legs = graph.legs(ident)
+        want += [(ident, a.lat, a.lon, b.lat, b.lon)
+                 for a, b in zip(legs, legs[1:])]
+    assert [tuple(s) for s in graph.segments()] == want
+
+
+def test_segments_not_ready_is_empty(tmp_path):
+    assert AirwayGraph(tmp_path / "does_not_exist.pack").segments() == []
+
+
 def test_legs_unknown_ident_is_empty(graph):
     assert graph.legs("V9999") == []
 
