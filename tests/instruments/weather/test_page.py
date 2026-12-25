@@ -392,6 +392,23 @@ def test_nearest_with_no_valid_position_asks_nothing(page, monkeypatch, fix):
     assert "NO POSITION" in [t for t, _c in log]
 
 
+
+def test_nearest_with_a_bad_position_asks_nothing(page, monkeypatch, fix):
+    """IFLAG10: a bad position is not current either (INS5), so NRST looks
+    up no station from it."""
+    _position(fix, 39.05, -84.66)
+    fix.db.get_item("LAT").bad = True
+    page._source = weather.NEAREST
+    page._index = _Index("KCVG")
+    page.nasr_db_path = "x"
+    asked = []
+    monkeypatch.setattr(weather.weather_client, "request", lambda s: asked.append(s))
+    page.fetch_once()
+    page.snapshot()
+    log = paint(page, None, files=None)
+    assert asked == [] and page._index.asked == []
+    assert "NO POSITION" in [t for t, _c in log]
+
 def test_destination_comes_from_the_plan_on_the_bus(page, monkeypatch):
     """WX-PAGE-007: DEST asks for the active plan's destination airport."""
     from pyefis.flightplan import model as fp_model
