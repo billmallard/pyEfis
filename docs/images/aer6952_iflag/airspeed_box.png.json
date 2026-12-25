@@ -1,8 +1,8 @@
 {
  "schema": "evidence-sidecar/1",
- "commit": "0c00a690",
- "run": "local: tools/render_flag_states.py --out <scratch> --types <the 21 IFLAG5 types>, then --sheets (AER-7226)",
+ "commit": "ad3109a8-dirty",
+ "run": "local: tools/render_flag_states.py --out /tmp/paperclip-run-aer-8925-f1c0de5f-b48-S8P0ih/iflag --types airspeed_box atitude_indicator heading_display heading_tape turn_coordinator vsi_dial --sheets docs/images/aer6952_iflag",
  "device": "Qt offscreen platform, render_instrument mock FIX db",
- "sha256": "7d50b0986434b6c79e6c048ecbbaf95a10b8ac2a2a82317b5bcaaaa194089a25",
- "created_utc": "2026-12-03T16:30:18Z"
+ "sha256": "294f05e6d455fc67c49fb062fd48d265fc6e0c831ece3ceed74a0bb68394b88d",
+ "created_utc": "2026-12-25T16:29:37Z"
 }
