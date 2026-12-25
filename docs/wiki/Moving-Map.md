@@ -245,7 +245,10 @@ to your track. The ND mode is kept, so track up brings the arc back.
   (`TSBTN{id}53` to `TSBTN{id}63`, `TSBTN{id}66` for the orientation and
   `TSBTN{id}67` for the ND, which the Tessera map page's ORIENT and ND keys
   pulse, `TSBTN{id}68` for GLIDE), so the head and the glass always
-  agree. The map follows a key only if it is bound (`layer_keys: MAP`,
+  agree. On every screen, not only while the button shows, if the panel
+  binds the slot: a panel from the configurator does, for the keys its maps
+  follow; a hand-made panel copies the entries in
+  [The map page's keys](Widgets-Text-and-Interactive#the-map-pages-keys). The map follows a key only if it is bound (`layer_keys: MAP`,
   `map_style_key`, `nexrad_key`, `flight_category_key`, `orientation_key`,
   `nd_mode_key`); the stock map screens bind all six. The navigation display follows
   `MAPORIENT` too: north up, it is drawn as the centred rose (see
