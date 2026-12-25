@@ -209,19 +209,26 @@ slots, is skipped with an error in the log. A binding's `key` takes
 `{id}` as a button's `dbkey` does; `repeat_delay` and `repeat_interval` (ms) on
 a binding with a `condition` repeat its action while the condition stays true.
 
-#### Stock bindings and your own: two files
+#### Stock bindings, the panel's and your own: three files
 
-The data bindings load from two files, in this order:
+The data bindings load from three files, in this order:
 
 - `databindings/stock.yaml` holds the stock bindings. pyEFIS replaces it at
   every upgrade, even if you edited it (an edited copy is kept as
   `stock.yaml.bak`), so new stock bindings always arrive. Do not edit it.
+- The panel layer holds the bindings a panel needs that stock does not
+  carry. It is the file `DATABINDING_MANAGED` names in the preferences. It
+  ships as the empty `databindings/panel_none.yaml`. When `pyefis-data
+  config-pull` installs a panel from the configurator, it writes
+  `databindings/managed.yaml` and names that file in
+  `preferences.yaml.custom`. Its entries replace stock ones on the same key,
+  as yours do. Do not edit either file: the next pull rewrites the managed one.
 - `databindings/default.yaml` is yours. It ships nearly empty, and an upgrade
   never changes it once you have edited it, apart from the one-time clean-up
   described below.
 
-An entry in your file on a key that `stock.yaml` binds replaces every stock
-entry on that key, so your command runs alone. Keys are compared after `{id}`
+An entry in your file on a key that `stock.yaml` or the panel layer binds
+replaces every entry those files have on that key, so your command runs alone. Keys are compared after `{id}`
 is filled in, so on display 1 `TSBTN153` and `TSBTN{id}53` are the same key.
 To remove a stock binding, give its key an entry with `action: none`:
 
@@ -247,6 +254,9 @@ does not parse, or its list is not a plain `items:` list), nothing is
 written, the log says why, and pyEFIS tries again at the next start. If your top-level `default.yaml` was edited and has no
 `- include: DATABINDING_STOCK` line under `databindings:`, pyEFIS loads
 `stock.yaml` first anyway and logs a warning asking you to add the line.
+The same goes for a missing `- include: DATABINDING_MANAGED` line: pyEFIS
+loads the panel layer after `stock.yaml` anyway, if it has any entries, and
+logs a warning asking you to add the line between the other two.
 
 **Watch the log after an update.** A `simple` or `repeat` button of your own on
 a key that a new stock binding now uses leaves the key to that binding (see
