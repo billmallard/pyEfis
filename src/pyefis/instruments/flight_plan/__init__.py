@@ -63,7 +63,8 @@ from pyefis.common import non_finite
 import os
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QGuiApplication, QImage,
+from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QFontMetricsF,
+                         QGuiApplication, QImage,
                          QKeySequence, QPainter, QPen, QPolygonF)
 from PyQt6.QtWidgets import QWidget
 
@@ -4899,14 +4900,24 @@ class FlightPlan(QWidget):
         # the plan name, elided to the room before the badge.
         rem_left = w - 4
         runs = self._remaining_runs()
-        if runs:
-            # Right-aligned at 0.98 w, each run in its own key's look.
-            x = w * 0.98 - sum(fm.horizontalAdvance(t) for t, _ in runs)
+        if len({color for _, color in runs}) == 1:
+            # One look for the whole readout: one string, as before IFLAG8.
+            rem_text = "".join(t for t, _ in runs)
+            p.setPen(QPen(QColor(runs[0][1])))
+            p.drawText(QRectF(w * 0.60, 2, w * 0.38, line1_h),
+                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, rem_text)
+            rem_left = w * 0.98 - fm.horizontalAdvance(rem_text)
+        elif runs:
+            # Right-aligned at 0.98 w, each run in its own key's look. Placed
+            # by the float metrics the glyphs are drawn with: integer
+            # advances let one run's ink overlap the next by a fraction.
+            fmf = QFontMetricsF(p.font(), p.device())
+            x = w * 0.98 - sum(fmf.horizontalAdvance(t) for t, _ in runs)
             rem_left = x
             for text, color in runs:
-                tw = fm.horizontalAdvance(text)
+                tw = fmf.horizontalAdvance(text)
                 p.setPen(QPen(QColor(color)))
-                p.drawText(QRectF(x, 2, tw + 1, line1_h),
+                p.drawText(QRectF(x, 2, tw, line1_h),
                            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
                 x += tw
 
