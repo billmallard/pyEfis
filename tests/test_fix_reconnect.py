@@ -313,6 +313,7 @@ def test_upstream_client_loses_reconnect_after_reset(make_db):
 
 
 def test_values_resume_after_reset(make_db):
+    """LINK-RCN-001: after a reset the new connection re-subscribes every key."""
     gw, db = make_db(patched=True)
     gw.reset()
     assert values_resume(gw, db, 3.0)
@@ -322,6 +323,7 @@ def test_values_resume_after_reset(make_db):
 
 
 def test_values_resume_after_gateway_drops_a_stalled_client(make_db):
+    """LINK-RCN-002: after the gateway drops a stalled client, values resume."""
     # The bench case (AER-8618): the gateway drops a client that stopped
     # reading, with an orderly close, while the display kept writing.
     gw, db = make_db(patched=True)
