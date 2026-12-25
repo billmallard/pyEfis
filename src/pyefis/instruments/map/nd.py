@@ -649,8 +649,9 @@ def paint(widget, p, x, read, now=None, own=None):
         p.setBrush(Qt.BrushStyle.NoBrush)
 
     # TRK box at the top centre with the lubber triangle under it.
-    trk_stale = widget._track_stale()
-    col = GREY if trk_stale else WHITE
+    # The box also greys on a degraded GS (NDTRK1); the lubber does not.
+    col = GREY if widget._trk_box_stale() else WHITE
+    lubber = GREY if widget._track_stale() else WHITE
     apex_y = osp.y() - r
     box, runs, sp = trk_box(family, fs, g["box_h"], widget._track, osp.x(),
                             apex_y)
@@ -667,7 +668,8 @@ def paint(widget, p, x, read, now=None, own=None):
                    Qt.AlignmentFlag.AlignCenter, text)
         tx += tw + sp
     t = fs * 0.45
-    p.setBrush(QBrush(col))
+    p.setPen(QPen(lubber, lw))
+    p.setBrush(QBrush(lubber))
     # North up (MAPORIENT2) the top of the rose is north, not the track: the
     # triangle moves round the rose to the track the TRK box reads, outside
     # it, pointing in.

@@ -621,6 +621,15 @@ class MovingMap(LiveBindingMixin, QWidget):
         return self._stale("TRACKM") or (
             self._track_true is not None and self._stale("TRACK"))
 
+    def _trk_box_stale(self):
+        """The ND's TRK box greys: the track is stale, or a GS the gateway
+        has is old, bad or failed. The track comes from the same GPS fix,
+        so this follows the HSI, which drops its track diamond on such a
+        GS (NDTRK1, #715). A gateway without GS greys nothing. The
+        lubber and the ownship keep ``_track_stale``."""
+        return self._track_stale() or ("GS" in self._old
+                                       and self._stale("GS"))
+
     def terrain_caution_wanted(self):
         """Caution mode is configured and would be drawn: the terrain layer
         is on, in ``caution`` mode, and not the nav_only style (which
