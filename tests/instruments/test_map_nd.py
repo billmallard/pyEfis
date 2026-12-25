@@ -1131,3 +1131,151 @@ def test_north_up_rose_numerals_and_lubber(fix, qtbot, monkeypatch):
     img.fill(0)
     m.render(img)
     assert lit(0.0)
+
+
+# --- NDHB1: the selected-heading bug ----------------------------------------
+
+_DTYPES["HEADBUG"] = "float"
+
+
+def test_heading_bug_absent_without_the_key():
+    assert nd.heading_bug(_absent) is None
+
+
+@pytest.mark.parametrize("flags, colour", [
+    ({}, nd.HDG_BUG),
+    ({"old": True}, nd.GREY),
+    ({"bad": True}, nd.GREY),
+    ({"fail": True}, None),
+    ({"old": True, "fail": True}, None),
+])
+def test_heading_bug_quality_follows_the_hsi(fix, flags, colour):
+    """HSI-FAIL-001 (INS5): fail removes the bug, old or bad greys it."""
+    _define(fix, "HEADBUG", 372.0, **flags)
+    bug = nd.heading_bug(_reader(fix))
+    if colour is None:
+        assert bug is None
+    else:
+        assert bug == (pytest.approx(12.0), colour)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_heading_bug_removed_on_a_non_finite_value(fix, value):
+    _define(fix, "HEADBUG", 0.0)
+    fix.db.get_item("HEADBUG")._value = value
+    assert nd.heading_bug(_reader(fix)) is None
+
+
+class _HsiBug:
+    """The HSI's own colour rule, run on a bare object."""
+    _hdg_bug_color = hsi.HSI._hdg_bug_color
+
+    def __init__(self, old, bad, fail):
+        self._HdgBugOld, self._HdgBugBad, self._HdgBugFail = old, bad, fail
+        self.hdgbugdb = object()
+        self._nonfinite = set()
+        self.heading_bug_color = "#00ffff"
+
+
+@pytest.mark.parametrize("old", [False, True])
+@pytest.mark.parametrize("bad", [False, True])
+@pytest.mark.parametrize("fail", [False, True])
+def test_heading_bug_matches_the_hsi_rule(fix, old, bad, fail):
+    _define(fix, "HEADBUG", 90.0, old=old, bad=bad, fail=fail)
+    bug = nd.heading_bug(_reader(fix))
+    ref = _HsiBug(old, bad, fail)._hdg_bug_color()
+    assert (bug is None) == (ref is None)
+    if bug is not None:
+        assert bug[1].name() == ref.name()
+
+
+@pytest.mark.parametrize("bearing, up, half, rel", [
+    (52.0, 22.0, 60.0, 30.0),
+    (352.0, 22.0, 60.0, -30.0),
+    (82.0, 22.0, 60.0, 60.0),       # on the end of the arc: drawn
+    (83.0, 22.0, 60.0, None),       # past it: not drawn
+    (202.0, 22.0, 60.0, None),
+    (202.0, 22.0, 180.0, 180.0),    # the closed rose always has it
+    (112.0, 22.0, 180.0, 90.0),
+])
+def test_heading_bug_rel(bearing, up, half, rel):
+    got = nd.heading_bug_rel(bearing, up, half)
+    assert got == (None if rel is None else pytest.approx(rel))
+
+
+def _bug_probe(osp, r, fs, rel):
+    """Screen point inside the bug's left prong, closed form: 0.75 of the
+    bug's height out from the circle, mid-prong across, *rel* deg clockwise
+    of the top."""
+    w = fs * 0.9
+    px, out = -(w + w * 0.55) / 2.0, r + fs * 0.5 * 0.75
+    a = math.radians(rel)
+    return (int(round(osp.x() + px * math.cos(a) + out * math.sin(a))),
+            int(round(osp.y() + px * math.sin(a) - out * math.cos(a))))
+
+
+def _is(c, colour):
+    return (abs(c.red() - colour.red()) < 40
+            and abs(c.green() - colour.green()) < 40
+            and abs(c.blue() - colour.blue()) < 40)
+
+
+def _render_bug(fix, qtbot, nd_mode, headbug, **flags):
+    """TRACKM 022 at the top (the P3g case), HEADBUG *headbug*."""
+    _define(fix, "HEADBUG", headbug, **flags)
+    m = _var_map(fix, qtbot, nd_mode=nd_mode, **_quiet_layers())
+    m._build_layers()
+    x = m._transform()
+    img = QImage(W, H, QImage.Format.Format_ARGB32)
+    img.fill(0)
+    m.render(img)
+    g = nd.geometry(nd_mode, W, H, x.font_family)
+    return img, x.to_screen(m._lat, m._lon), g
+
+
+@pytest.mark.parametrize("nd_mode", ["expanded", "ctr"])
+@pytest.mark.parametrize("flags, colour", [
+    ({}, nd.HDG_BUG), ({"old": True}, nd.GREY), ({"bad": True}, nd.GREY)])
+def test_heading_bug_painted_at_headbug_minus_track(fix, qtbot, nd_mode,
+                                                    flags, colour):
+    """HEADBUG 052 under TRACKM 022 paints the bug 30 deg right of the top,
+    outside the arc or rose, in the colour its quality gives; nothing sits
+    30 deg left (the bug is not mirrored)."""
+    img, osp, g = _render_bug(fix, qtbot, nd_mode, 52.0, **flags)
+    c = img.pixelColor(*_bug_probe(osp, g["r"], g["fs"], 30.0))
+    assert _is(c, colour), c.name()
+    c = img.pixelColor(*_bug_probe(osp, g["r"], g["fs"], -30.0))
+    assert not _is(c, colour), c.name()
+
+
+@pytest.mark.parametrize("nd_mode", ["expanded", "ctr"])
+def test_heading_bug_not_painted_on_fail(fix, qtbot, nd_mode):
+    img, osp, g = _render_bug(fix, qtbot, nd_mode, 52.0, fail=True)
+    c = img.pixelColor(*_bug_probe(osp, g["r"], g["fs"], 30.0))
+    assert not _is(c, nd.HDG_BUG) and not _is(c, nd.GREY), c.name()
+
+
+@pytest.mark.parametrize("nd_mode, drawn", [("expanded", False),
+                                            ("ctr", True)])
+def test_heading_bug_off_the_arc(fix, qtbot, nd_mode, drawn):
+    """HEADBUG 112, 90 deg right of the track: past the EXPANDED arc's
+    sector, so not drawn there (the HSI arc view's rule); on the CTR rose."""
+    img, osp, g = _render_bug(fix, qtbot, nd_mode, 112.0)
+    c = img.pixelColor(*_bug_probe(osp, g["r"], g["fs"], 90.0))
+    assert _is(c, nd.HDG_BUG) == drawn, c.name()
+
+
+def test_frame_clock_repaints_on_a_heading_bug_change(fix, qtbot):
+    _define(fix, "HEADBUG", 52.0)
+    m = _map(qtbot, nd_mode="expanded")
+    m.isVisible = lambda: True
+    m.update = lambda: None
+    m._frame_tick()
+    seen = m._frame_last_overlay
+    fix.db.set_value("HEADBUG", 90.0)
+    m._frame_tick()
+    assert m._frame_last_overlay != seen
+    seen = m._frame_last_overlay
+    fix.db.get_item("HEADBUG").old = True
+    m._frame_tick()
+    assert m._frame_last_overlay != seen

@@ -80,7 +80,7 @@ BAD_TIME = "--:--"
 
 #: FIX keys the ND reads beyond what the map already subscribes to.
 ND_KEYS = ("GS", "TAS", "WINDDIR", "WINDSPD", "FPLSTATE", "FPLPHASE",
-           "WPNAME", "WPDIS", "WPETE", "GSI", "GSV")
+           "WPNAME", "WPDIS", "WPETE", "GSI", "GSV", "HEADBUG")
 
 
 def normalize_mode(mode):
@@ -432,6 +432,58 @@ def vdev(read):
     return {"pointer": pointer, "flag": flag}
 
 
+#: the selected-heading bug's colour: the HSI's ``heading_bug_color``
+#: default, so the bug reads the same on both instruments of a panel.
+HDG_BUG = QColor("#00ffff")
+
+
+def heading_bug(read):
+    """The selected-heading bug as ``(bearing, colour)``, or None when it is
+    not drawn. Follows the HSI's rule (HSI-FAIL-001, INS5): no ``HEADBUG``
+    key or a failed one (NaN and inf read as failed) removes the bug, an
+    old or bad one greys it. ``bearing`` is magnetic, as ``HEADBUG`` is."""
+    r = read("HEADBUG")
+    if r is None:
+        return None
+    value, old, bad, fail = r
+    if fail:
+        return None
+    try:
+        bearing = float(value) % 360.0
+    except (TypeError, ValueError):
+        return None
+    return (bearing, GREY if (old or bad) else HDG_BUG)
+
+
+def heading_bug_rel(bearing, up, half):
+    """The bug's angle from the top of the screen, clockwise, in
+    (-180, 180], or None when it is off an arc of ``half`` either side (the
+    HSI arc view's rule: drawn in sector only). A closed rose always has it."""
+    rel = (bearing - up) % 360.0
+    if rel > 180.0:
+        rel -= 360.0
+    if half < 180.0 and abs(rel) > half:
+        return None
+    return rel
+
+
+def heading_bug_polygon(c, r, rel, fs):
+    """The notched bug on the outside of the circle of radius *r* round *c*,
+    *rel* degrees clockwise from the top: its base on the circle, the notch
+    open outward, wide enough to frame the lubber when the bug is under the
+    TRK box."""
+    w, hgt = fs * 0.9, fs * 0.5
+    n = w * 0.55
+    pts = [(-w, 0.0), (-w, hgt), (-n, hgt), (-n, hgt * 0.5),
+           (n, hgt * 0.5), (n, hgt), (w, hgt), (w, 0.0)]
+    a = math.radians(rel)
+    sa, ca = math.sin(a), math.cos(a)
+    # Local y runs outward from the circle at the top; rotate about c.
+    return QPolygonF([QPointF(c.x() + px * ca + (r + py) * sa,
+                              c.y() + px * sa - (r + py) * ca)
+                      for px, py in pts])
+
+
 def vdev_pointer_y(g, pointer):
     """Screen y of the pointer: up for positive ``GSI``, the HSI's sign
     (``gy = gy0 - GSI * range``), so the two instruments agree."""
@@ -476,7 +528,9 @@ def signature(widget, read):
     moving GSI or a new waypoint from waiting for the aircraft to move."""
     tl, arrow = top_left(read)
     vd = vdev(read)
+    bug = heading_bug(read)
     return (repr(tl), None if arrow is None else round(arrow),
+            None if bug is None else (round(bug[0], 1), bug[1].name()),
             repr(top_right(read)), tuple(sorted(enabled_layers(widget))),
             None if vd is None else (
                 None if vd["pointer"] is None else round(vd["pointer"], 3),
@@ -582,6 +636,17 @@ def paint(widget, p, x, read, now=None, own=None):
     for nx, ny, label in numerals:
         p.drawText(QRectF(nx - fs * 1.5, ny - fs * 0.7, fs * 3, fs * 1.4),
                    Qt.AlignmentFlag.AlignCenter, label)
+
+    # Selected-heading bug (NDHB1) outside the arc or rose, at HEADBUG
+    # against the magnetic bearing at the top. Drawn before the TRK box,
+    # which sits over the apex and covers the bug's top there.
+    bug = heading_bug(read)
+    rel = None if bug is None else heading_bug_rel(bug[0], up, half)
+    if rel is not None:
+        p.setPen(QPen(bug[1], 1.0))
+        p.setBrush(QBrush(bug[1]))
+        p.drawPolygon(heading_bug_polygon(osp, r, rel, fs))
+        p.setBrush(Qt.BrushStyle.NoBrush)
 
     # TRK box at the top centre with the lubber triangle under it.
     trk_stale = widget._track_stale()
