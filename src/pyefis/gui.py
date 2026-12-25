@@ -18,6 +18,7 @@ from PyQt6.QtGui import QColor
 from PyQt6.QtCore import QObject, pyqtSignal, QEvent, QCoreApplication, QTimer
 from PyQt6.QtWidgets import QMainWindow, QApplication, QWidget
 
+import copy
 import os
 import time
 import logging
@@ -31,7 +32,14 @@ from pyefis.screens import instrument_table
 import pyavtools.fix as fix
 import pyavtools.scheduler as scheduler
 
+# Rebound by initialize(); bound here too so the display helpers log when
+# called on their own.
+log = logging.getLogger(__name__)
+
 screens = []
+# Every display's window, the first display's first (DSP3b). Empty until
+# initialize() builds them; ``mainWindow`` is windows[0].
+windows = []
 
 # The nav-data management screen is always loaded, independent of the screen
 # set in config (a panel/config push can drop it). It boots only when the
@@ -79,6 +87,9 @@ class Screen(QObject):
         # This would hold the instantiated Screen object from the module.
         self.object = None
         self.default = False
+        # True for an ``also:`` copy built on a display other than the
+        # screen's home (DSP3b); a named jump goes to the home copy.
+        self.copy = False
 
     def show(self):
         self.object.show()
@@ -97,12 +108,25 @@ class Main(QMainWindow):
     # change_asd_mode = pyqtSignal(QEvent)
 
     def __init__(self, config, config_path, preferences, parent=None,
-                 flight_screen=None):
+                 flight_screen=None, display=None, screen_list=None):
         super(Main, self).__init__(parent)
         self.preferences = preferences
         self.config_path = config_path
+        # The screens this window holds. The first display's window uses the
+        # module's ``screens`` list, so a config with no ``displays:`` runs
+        # exactly as before DSP3b; any other display passes its own.
+        self.screens = screens if screen_list is None else screen_list
+        # The display this window draws (``main.displays`` entry, resolved by
+        # _display_plan), or None for the one implicit display.
+        self.display = display
         self.screenWidth = int(config["main"].get("screenWidth", False))
         self.screenHeight = int(config["main"].get("screenHeight", False))
+        if display is not None:
+            # Size from this window's own output, not primaryScreen(); a
+            # display's width/height override it for a windowed run.
+            size = display["qscreen"].size()
+            self.screenWidth = int(display.get("width") or size.width())
+            self.screenHeight = int(display.get("height") or size.height())
         if not (self.screenWidth and self.screenHeight):
             # screenWidth and screenHeight are not defined in the config file
             # go full screen
@@ -131,6 +155,8 @@ class Main(QMainWindow):
         # value here must not become silently unreadable text.
         try:
             diag = config["main"].get("screenDiagonalInches", None)
+            if display is not None and display.get("inches") is not None:
+                diag = display["inches"]
             self.screenDiagonalInches = float(diag) if diag is not None else None
         except (TypeError, ValueError):
             self.screenDiagonalInches = None
@@ -143,6 +169,12 @@ class Main(QMainWindow):
         self.nodeID = config["main"].get('nodeID', 1)
 
         self.setObjectName("EFIS")
+        if display is not None:
+            # One title per window: a compositor rule matches windows by
+            # title, and two windows sharing one are stacked on one output.
+            self.setWindowTitle("pyEFIS %s" % display["name"])
+            if screen_list is not None:
+                self.setObjectName("EFIS_%s" % display["name"])
         self.resize(self.screenWidth, self.screenHeight)
         w = QWidget(self)
         w.setGeometry(0, 0, self.screenWidth, self.screenHeight)
@@ -158,13 +190,15 @@ class Main(QMainWindow):
         # turns a jump to one of them into a logged no-op.
         self.dropped_screens = []
         flight = flight_screen if flight_screen is not None else next(
-            (s.name for s in screens if s.default), None)
-        if isinstance(flight, int) and 0 <= flight < len(screens):
-            flight = screens[flight].name
-        for scr in list(screens):
-            if scr.name == flight:
+            (s.name for s in self.screens if s.default), None)
+        if isinstance(flight, int) and 0 <= flight < len(self.screens):
+            flight = self.screens[flight].name
+        for scr in list(self.screens):
+            if scr.name == flight and self.screens is screens:
                 # Nothing to fall back to: let the fault stop the process so
-                # the supervisor sees it.
+                # the supervisor sees it. A later display's boot screen is
+                # guarded like any other: it must not take the first
+                # display's flight screen down with it (DSP3b).
                 self._build_screen(scr)
                 continue
             # Any other screen -- data status, About, a map -- is built inside
@@ -182,16 +216,16 @@ class Main(QMainWindow):
                     if isinstance(child, QWidget):
                         child.hide()
                     child.deleteLater()
-                screens.remove(scr)
+                self.screens.remove(scr)
                 self.dropped_screens.append(scr.name)
-        if screens and not any(s.default for s in screens):
+        if self.screens and not any(s.default for s in self.screens):
             # The boot screen was dropped (data status on a ground boot):
             # boot the flight screen instead.
-            if not setDefaultScreen(flight):
-                screens[0].default = True
+            if not setDefaultScreen(flight, self.screens):
+                self.screens[0].default = True
             log.warning("boot screen dropped; booting %s instead",
-                        next(s.name for s in screens if s.default))
-        for idx, scr in enumerate(screens):
+                        next(s.name for s in self.screens if s.default))
+        for idx, scr in enumerate(self.screens):
             if scr.default:
                 scr.show()
                 self.running_screen = idx
@@ -202,7 +236,9 @@ class Main(QMainWindow):
         scr.object = scr.module.Screen(self)
         setattr(scr.object, 'screenName', scr.name)
         log.debug("Loading Screen {0}".format(scr.name))
-        # TODO Figure out how to have different size screens
+        # Every screen takes its window's size; a window is sized from its
+        # own output (DSP3b), so screens of different size live on
+        # different displays.
         scr.object.resize(self.width(), self.height())
         scr.object.move(0, 0)
         # Force screen builder to parse its configs and build its instruments
@@ -216,10 +252,10 @@ class Main(QMainWindow):
     def showScreen(self, scr):
         found = None
         if type(scr) == int:
-            if scr >= 0 and scr < len(screens):
+            if scr >= 0 and scr < len(self.screens):
                 found = scr
         else:
-            for i, s in enumerate(screens):
+            for i, s in enumerate(self.screens):
                 if s.name == scr:
                     found = i
                     break
@@ -231,8 +267,8 @@ class Main(QMainWindow):
             return
         if found is not None:
             if found != self.running_screen:  # Make sure it's different.
-                screens[found].show()
-                screens[self.running_screen].hide()
+                self.screens[found].show()
+                self.screens[self.running_screen].hide()
                 self.running_screen = found
         else:
             raise KeyError("Screen {0} Not Found".format(scr))
@@ -240,9 +276,18 @@ class Main(QMainWindow):
     def actShowScreen(self, scr):
         """The ``show screen`` action. A button, binding or panel key naming a
         screen this config lacks is logged and ignored: an exception escaping
-        a Qt slot aborts pyEfis (TESS7, whose head keys show FLIGHTPLAN)."""
+        a Qt slot aborts pyEfis (TESS7, whose head keys show FLIGHTPLAN).
+
+        With ``main.displays``, a named screen shows on its home display
+        (``display:``), wherever the action came from (DSP3b; DSP3c sets the
+        navigation rule across displays)."""
+        target = self
+        if not isinstance(scr, int):
+            target = next((w for w in _windows_from(self)
+                           if any(s.name == scr and not s.copy
+                                  for s in w.screens)), self)
         try:
-            self.showScreen(scr)
+            target.showScreen(scr)
         except KeyError:
             log.error("show screen %s: no such screen; ignored", scr)
 
@@ -255,34 +300,35 @@ class Main(QMainWindow):
         kind, _, fallback = str(arg or "").partition(",")
         kind, fallback = kind.strip(), fallback.strip()
         if self.running_screen is not None and kind:
-            current = getattr(screens[self.running_screen], "object", None)
+            current = getattr(self.screens[self.running_screen], "object", None)
             if current is not None and screen_holds(current, kind):
                 return
         self.actShowScreen(fallback)
 
     def showNextScreen(self, s=""):
-        if self.running_screen == len(screens)-1:
+        if self.running_screen == len(self.screens)-1:
             self.showScreen(0)
         else:
             self.showScreen(self.running_screen + 1)
 
     def showPrevScreen(self, s=""):
         if self.running_screen == 0:
-            self.showScreen(len(screens)-1)
+            self.showScreen(len(self.screens)-1)
         else:
             self.showScreen(self.running_screen-1)
 
     def getRunningScreen(self, s=""):
         if getattr(self.running_screen, 'name', None):
-            return screens[self.running_screen].name
+            return self.screens[self.running_screen].name
         else:
             return 'Unknown'
 
     def doExit(self, s=""):
         # Ensure external processes are terminated before exiting
-        # For example waydroid/weston if they are in use
-        for s in screens:
-            s.object.close()
+        # For example waydroid/weston if they are in use, on every display
+        for window in _windows_from(self):
+            for s in window.screens:
+                s.object.close()
         # Close down fix connections
         # This needs done before the main event loop is stopped below
         fix.stop()
@@ -309,17 +355,43 @@ class Main(QMainWindow):
     # def change_asd_mode_event (self, event):
     #     self.change_asd_mode.emit(event)
 
+    def add_screen(self, scr):
+        """Build *scr* into this window after it was made, hidden: an
+        ``also:`` copy of a screen whose home is another display (DSP3b).
+        Guarded like any non-flight screen; returns True when it built."""
+        before = set(self.children())
+        try:
+            self._build_screen(scr)
+        except Exception:
+            log.exception("screen %s failed to build on display %s; dropped "
+                          "there", scr.name, self.displayName())
+            for child in set(self.children()) - before:
+                if isinstance(child, QWidget):
+                    child.hide()
+                child.deleteLater()
+            return False
+        self.screens.append(scr)
+        scr.hide()
+        if self.running_screen is None:
+            scr.show()
+            self.running_screen = len(self.screens) - 1
+        return True
+
+    def displayName(self):
+        return self.display["name"] if self.display is not None else None
+
     def get_config_item(self, child, key):
-        for s in screens:
+        for s in self.screens:
             if s.object == child:
                 return s.config.get(key)
         else:
             return None
 
-def setDefaultScreen(s):
+def setDefaultScreen(s, screen_list=None):
+    screen_list = screens if screen_list is None else screen_list
     found = False
     if type(s) == int:
-        for i, scr in enumerate(screens):
+        for i, scr in enumerate(screen_list):
             if i == s:
                 found = True
                 scr.default = True
@@ -327,7 +399,7 @@ def setDefaultScreen(s):
             else:
                 scr.default = False
     else:
-        for scr in screens:
+        for scr in screen_list:
             if scr.name == s:
                 found = True
                 scr.default = True
@@ -335,6 +407,137 @@ def setDefaultScreen(s):
             else:
                 scr.default = False
     return found
+
+
+def _windows_from(window):
+    """The windows a window-level action reaches: every display's when
+    *window* is one initialize() built, otherwise *window* alone (a test or
+    tool that made its own Main)."""
+    return list(windows) if window in windows else [window]
+
+
+def connector_key(name):
+    """A DRM connector name in the form every platform plugin can be matched
+    against (DSP3b). The same connector is ``HDMI-A-1`` to DRM and Wayland,
+    ``HDMI-1`` under xcb and ``HDMI1`` under eglfs; all three give
+    ``HDMI1``. ``DP-2``, ``DP2`` give ``DP2``; ``eDP-1`` gives ``EDP1``."""
+    key = str(name or "").strip().upper().replace("HDMI-A", "HDMI")
+    return "".join(c for c in key if c.isalnum())
+
+
+def resolve_output(output, index, qscreens):
+    """The QScreen for one ``main.displays`` entry, or None. *output* is the
+    DRM connector name; when it is omitted the display takes the output at
+    its own place in the list (*index*)."""
+    qscreens = list(qscreens)
+    if output:
+        want = connector_key(output)
+        return next((q for q in qscreens if connector_key(q.name()) == want),
+                    None)
+    return qscreens[index] if 0 <= index < len(qscreens) else None
+
+
+def _platform_name():
+    return QApplication.platformName()
+
+
+def _display_plan(main_config):
+    """The ``main.displays`` list resolved to outputs: one dict per display
+    to build, with ``name``, ``qscreen`` and the entry's own keys. [] when
+    the config has no ``displays:``, which is the single implicit display
+    every config had before DSP3b.
+
+    eglfs gives a QWidget app one output (DSP3a), so there only the first
+    display is built. A display whose output is not connected is not built
+    either. The screens of a display not built go to the first display, so
+    none is lost from the glass. Never raises: a malformed list is logged
+    and read as no list."""
+    entries = main_config.get("displays") or []
+    if not isinstance(entries, list) or not all(
+            isinstance(e, dict) for e in entries):
+        log.error("main.displays must be a list of displays; ignored, one "
+                  "display")
+        return []
+    if not entries:
+        return []
+    names = [str(e.get("name") or "DISPLAY%d" % (i + 1))
+             for i, e in enumerate(entries)]
+    if len(set(names)) != len(names):
+        log.error("main.displays: display names repeat (%s); ignored, one "
+                  "display", ", ".join(names))
+        return []
+    if len(entries) > 1 and _platform_name() == "eglfs":
+        log.error("main.displays: %d displays, but eglfs gives a QWidget app "
+                  "one output (DSP3a); building %s only. Run under labwc or "
+                  "X11 for a second display", len(entries), names[0])
+        entries, names = entries[:1], names[:1]
+    qscreens = QApplication.screens()
+    plan = []
+    for i, (entry, name) in enumerate(zip(entries, names)):
+        qscreen = resolve_output(entry.get("output"), i, qscreens)
+        if qscreen is None and i == 0:
+            qscreen = QApplication.primaryScreen()
+            if qscreen is None:
+                raise RuntimeError(
+                    "No display available: QApplication.primaryScreen() "
+                    "returned None (platform plugin found no connected "
+                    "output)")
+            log.warning("display %s: output %s not found (outputs: %s); "
+                        "using %s", name, entry.get("output"),
+                        ", ".join(q.name() for q in qscreens), qscreen.name())
+        elif qscreen is None:
+            log.error("display %s: output %s not found (outputs: %s); not "
+                      "built, its screens go to %s", name, entry.get("output"),
+                      ", ".join(q.name() for q in qscreens), names[0])
+            continue
+        if any(d["qscreen"] is qscreen for d in plan):
+            log.error("display %s: output %s already holds display %s; not "
+                      "built, its screens go to %s", name, qscreen.name(),
+                      next(d["name"] for d in plan
+                           if d["qscreen"] is qscreen), names[0])
+            continue
+        plan.append(dict(entry, name=name, qscreen=qscreen))
+        log.info("display %s on output %s (%dx%d)", name, qscreen.name(),
+                 qscreen.size().width(), qscreen.size().height())
+    return plan
+
+
+def _carries_svs(screen):
+    """True if a built screen draws synthetic vision: an attitude widget
+    holding a background renderer. Read as an attribute, so no SVS code is
+    imported here (CERT12b)."""
+    obj = getattr(screen, "object", None)
+    if obj is None:
+        return False
+    return any(getattr(w, "_svs_renderer", None) is not None
+               for w in [obj] + obj.findChildren(QWidget))
+
+
+def _screen_displays(name, scr_config, plan):
+    """(home display name, [also display names]) for one screen. A screen
+    with no ``display:``, or one naming a display not built, goes to the
+    first display."""
+    built = [d["name"] for d in plan]
+    home = scr_config.get("display")
+    if home is None:
+        home = built[0]
+    elif home not in built:
+        log.warning("screen %s: display %s is not built; shown on %s", name,
+                    home, built[0])
+        home = built[0]
+    also = scr_config.get("also") or []
+    if isinstance(also, str):
+        also = [also]
+    out = []
+    for d in also:
+        if d == home or d in out:
+            continue
+        if d not in built:
+            log.warning("screen %s: also display %s is not built; skipped",
+                        name, d)
+            continue
+        out.append(d)
+    return home, out
 
 
 def _ensure_data_status_screen(config, configured_default):
@@ -699,6 +902,75 @@ def _ensure_about_screen(config):
         return False
 
 
+def _all_screens():
+    """Every built screen on every display, the first display's first."""
+    if not windows:
+        return list(screens)
+    return [scr for window in windows for scr in window.screens]
+
+
+def _display_window(config, config_path, preferences, disp, screen_list):
+    """The window for a display after the first: its own screens, booting
+    the display's ``defaultScreen`` (its first screen when that is absent or
+    not one of them). The ground boot and the built-in screens stay on the
+    first display."""
+    names = [s.name for s in screen_list]
+    boot = disp.get("defaultScreen")
+    if boot not in names:
+        if boot is not None:
+            log.warning("display %s: defaultScreen %s is not one of its "
+                        "screens; booting %s", disp["name"], boot,
+                        names[0] if names else "nothing")
+        boot = names[0] if names else None
+    if boot is not None:
+        setDefaultScreen(boot, screen_list)
+    else:
+        log.warning("display %s: no screen has it as its display", disp["name"])
+    return Main(config, config_path, preferences, flight_screen=boot,
+                display=disp, screen_list=screen_list)
+
+
+def _build_also_copies(also):
+    """Build each ``also:`` screen again on its other display: a Qt widget has
+    one parent, so a screen shown on two displays is built once per display.
+    A screen that draws synthetic vision is refused, because each copy holds
+    its own GL terrain (Bill's call to lift; brief section 5.1)."""
+    by_name = {w.displayName(): w for w in windows}
+    for name, module, scr_config, display in also:
+        home = next((s for w in windows for s in w.screens
+                     if s.name == name and not s.copy), None)
+        if home is None:
+            continue
+        if _carries_svs(home):
+            log.error("screen %s: also on %s refused; a screen with synthetic "
+                      "vision is built on one display only", name, display)
+            continue
+        try:
+            scr = Screen(name, module, copy.deepcopy(scr_config))
+        except Exception:
+            log.exception("screen %s: also on %s not loaded", name, display)
+            continue
+        scr.copy = True
+        by_name[display].add_screen(scr)
+
+
+def _show_on_output(window, full):
+    """Place a display's window on its own output, then show it. Qt does not
+    support moving a window to another screen after show, and a Wayland
+    client cannot place itself, so the screen and geometry are set first
+    (DSP3h: this worked under X11 and labwc)."""
+    qscreen = window.display["qscreen"]
+    window.setScreen(qscreen)
+    geometry = qscreen.geometry()
+    if full:
+        window.setGeometry(geometry)
+        window.showFullScreen()
+    else:
+        window.setGeometry(geometry.x(), geometry.y(), window.screenWidth,
+                           window.screenHeight)
+        window.show()
+
+
 def initialize(config, config_path, preferences):
     global mainWindow
     global log
@@ -710,21 +982,35 @@ def initialize(config, config_path, preferences):
         instrument_table.load_descriptions(config_path)
     except Exception as e:
         log.error("instrument descriptions: not loaded (%s)", e)
+    # The displays (DSP3b). With no ``main.displays`` the plan is empty and
+    # every screen goes to the one window, as before.
+    plan = _display_plan(config["main"])
+    windows.clear()
+    homes = {d["name"]: [] for d in plan}
+    also = []
     # Load the Screens
     for each in config['screens']:
         module = config['screens'][each]["module"]
         try:
             name = each
-            screens.append(Screen(name, module, config['screens'][each]))
+            scr = Screen(name, module, config['screens'][each])
             log.debug("Creating Screen {0}".format(name))
         except Exception as e:
             log.critical("Unable to load module - " + module + ": " + str(e))
             raise
+        if not plan:
+            screens.append(scr)
+            continue
+        home, extra = _screen_displays(name, config['screens'][each], plan)
+        (screens if home == plan[0]["name"] else homes[home]).append(scr)
+        also.extend((name, module, config['screens'][each], d) for d in extra)
 
     try:
         d = config["main"]["defaultScreen"]
     except KeyError:
         d = 0
+    if plan and plan[0].get("defaultScreen") is not None:
+        d = plan[0]["defaultScreen"]
 
     # Data status boots only on the ground (valid IAS below IAS.Vgnd, GPS not
     # moving); otherwise the flight screen boots directly, because pyEfis can
@@ -742,7 +1028,13 @@ def initialize(config, config_path, preferences):
     setDefaultScreen(boot)
     _ensure_about_screen(config)
 
-    mainWindow = Main(config, config_path, preferences, flight_screen=flight)
+    mainWindow = Main(config, config_path, preferences, flight_screen=flight,
+                      display=plan[0] if plan else None)
+    windows.append(mainWindow)
+    for disp in plan[1:]:
+        windows.append(_display_window(config, config_path, preferences, disp,
+                                       homes[disp["name"]]))
+    _build_also_copies(also)
     mainWindow.groundBootWatch = (_GroundBootWatch(mainWindow, flight)
                                   if on_ground else None)
     hmi.actions.showNextScreen.connect(mainWindow.showNextScreen)
@@ -767,7 +1059,10 @@ def initialize(config, config_path, preferences):
         menu.register_target("FMS", uiwidget)
 
     screen = bool(config["main"]["screenFullSize"])
-    if screen:
+    if plan:
+        for window in windows:
+            _show_on_output(window, screen)
+    elif screen:
         log.debug("Setting Screen to Full Size")
         mainWindow.showFullScreen()
     else:
@@ -786,13 +1081,13 @@ def initialize(config, config_path, preferences):
     # Never raises into boot: a fault here is logged, and costs the cue only.
     try:
         mainWindow.casCoverage = _CASCoverageWatch(mainWindow,
-                                                   cas_surfaces(screens))
+                                                   cas_surfaces(_all_screens()))
     except Exception:
         log.error("CAS coverage check failed to start", exc_info=True)
         mainWindow.casCoverage = None
     try:
         mainWindow.tonePlayer = _TonePlayerWatch(config["main"],
-                                                 cas_surfaces(screens))
+                                                 cas_surfaces(_all_screens()))
     except Exception:
         log.error("aural: tone watch failed to start", exc_info=True)
         mainWindow.tonePlayer = None
