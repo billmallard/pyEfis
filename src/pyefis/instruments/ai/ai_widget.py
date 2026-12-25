@@ -23,7 +23,7 @@ import time
 import logging
 
 import pyavtools.fix as fix
-from pyefis import common
+from pyefis import common, flush_pacer
 from pyefis.common import non_finite
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.helpers import bugs
@@ -857,8 +857,9 @@ class AI(QGraphicsView):
         # mark_all_fail) never reached it: the normal scene set above
         # showed a live-looking attitude frozen at the initial pose. Apply
         # the current state here, as the sky and land brushes already are
-        # (IFLAG6).
-        if self.getAIFail():
+        # (IFLAG6). Old counts: a key already expired at build is removed
+        # too (IFLAG7).
+        if self.getAIRemoved():
             self.resetTransform()
             self.setScene(self.fail_scene)
 
@@ -1219,8 +1220,20 @@ class AI(QGraphicsView):
     def _frame_tick(self):
         """Display-rate tick: sample the interpolated pose, apply it,
         and repaint — but only when something actually changed, so a
-        parked aircraft costs near-zero CPU."""
-        if not self.isVisible() or self.__dict__.get("scene") is None:
+        parked aircraft costs near-zero CPU. Every tick of a visible AI
+        also releases the main window's held flush (FLUSH1), so the window
+        flushes once per frame instead of once per FIX key."""
+        if not self.isVisible():
+            return
+        try:
+            self._frame_step()
+        finally:
+            pacer = flush_pacer.for_widget(self)
+            if pacer is not None:
+                pacer.tick(self)
+
+    def _frame_step(self):
+        if self.__dict__.get("scene") is None:
             return
         sampled = self._pose.sample() if self._pose is not None else None
         if sampled is not None:
@@ -2259,6 +2272,14 @@ class AI(QGraphicsView):
     def showEvent(self, event):
         self.redraw()
 
+    def hideEvent(self, event):
+        # A hidden AI's frame clock stops releasing the window's flushes:
+        # let a held one go now rather than after the pacer's timeout.
+        pacer = flush_pacer.for_widget(self)
+        if pacer is not None:
+            pacer.release()
+        super().hideEvent(event)
+
     def setRollAngle(self, angle):
         if self._att_nonfinite("ROLL", angle):
             return
@@ -2309,6 +2330,14 @@ class AI(QGraphicsView):
         return (True in self._AIFail.values()
                 or bool(self._nonfinite & self._ATTITUDE_KEYS))
 
+    def getAIRemoved(self):
+        """True while the attitude is removed: the fail scene, red XXX over
+        grey. A failed key, and an old one, as the tapes remove an old value:
+        a source that stopped leaves the attitude frozen at its last value
+        (IFLAG7, AI-FAIL-001). Bad keeps the attitude on a grey sky and
+        ground."""
+        return self.getAIFail() or self.getAIOld()
+
     #: The inputs whose failure fails the whole attitude picture.
     _ATTITUDE_KEYS = frozenset(("PITCH", "ROLL", "ALAT", "TAS"))
 
@@ -2331,9 +2360,9 @@ class AI(QGraphicsView):
         """For an attitude value slot: mark ``key``, and show or clear the
         fail scene when the whole picture's fail state changes. True when
         the value is non-finite, so the slot stores nothing."""
-        before = self.getAIFail()
+        before = self.getAIRemoved()
         self._finite(key, value)
-        if self.getAIFail() != before:
+        if self.getAIRemoved() != before:
             self._apply_ai_fail()
         return key in self._nonfinite
 
@@ -2355,9 +2384,9 @@ class AI(QGraphicsView):
             self._apply_ai_fail()
 
     def _apply_ai_fail(self):
-        """Show the fail scene while getAIFail(), else the live scene."""
+        """Show the fail scene while getAIRemoved(), else the live scene."""
         if hasattr(self, 'fail_scene'):
-            if self.getAIFail():
+            if self.getAIRemoved():
                 self.resetTransform()
                 self.setScene (self.fail_scene)
             else:
@@ -2390,8 +2419,12 @@ class AI(QGraphicsView):
     def setOld(self, old, item=None):
         log.debug("Set AI Old")
         if old != self._AIOld[item]:
+            before = self.getAIRemoved()
             self._AIOld[item] = old
-            if hasattr(self, 'sky_rect'):
+            if self.getAIRemoved() != before:
+                # Old removes the attitude as fail does (IFLAG7).
+                self._apply_ai_fail()
+            elif hasattr(self, 'sky_rect'):
                 # Old and bad grey the sky together, as the land brush
                 # does: clearing old while a key is still bad must not
                 # turn the sky blue again (IFLAG6).

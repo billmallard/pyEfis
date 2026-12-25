@@ -978,14 +978,16 @@ class Airspeed_Box(QWidget):
         self.setASData(self.fix_item.value)
 
     def setASData(self, d):
-        if self.fix_item.fail or non_finite(d):
+        # Old is removed as fail is: the source stopped, so the number is
+        # frozen (IFLAG7, AS-ANN-001).
+        if self.fix_item.fail or self.fix_item.old or non_finite(d):
             self.valueText = "XXX"
         elif (self.fix_item.key == "TAS"
                 and helpers.tape_invalid(self.fix_items[self.modes.index("IAS")])):
             # CERT1d: no TAS under a failed or expired IAS, as the tape's TAS
             # box (CERT1b). TAS comes off the same pitot.
             self.valueText = "---"
-        elif self.fix_item.bad or self.fix_item.old:
+        elif self.fix_item.bad:
             self.valueText = ""
         else:
             self.valueText = str(int(round(d)))

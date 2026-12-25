@@ -281,6 +281,9 @@ def test_ai_quality_flag_helpers_before_and_after_resize(fix, qtbot):
     widget.redraw = mock.Mock()
 
     widget.setAIFailRoll(False)
+    # PITCH is still old: the attitude stays removed (IFLAG7).
+    assert QGraphicsView.scene(widget) == widget.fail_scene
+    widget.setAIOldPitch(False)
     assert QGraphicsView.scene(widget) == widget.scene
 
     widget.setAIFailPitch(True)
@@ -316,13 +319,26 @@ def test_ai_quality_flag_helpers_before_and_after_resize(fix, qtbot):
 
 
 def test_ai_failure_recovery_keeps_gray_when_old_or_bad_remain(fix, qtbot):
-    _reset_ai_items(fix, old=True)
+    _reset_ai_items(fix, bad=True)
     widget = ai.AI()
     _show_ai(qtbot, widget)
 
     widget.setAIFailRoll(True)
     widget.setAIFailRoll(False)
     assert QGraphicsView.scene(widget) == widget.scene
+    assert widget.sky_rect.brush() == widget.gray_sky
+
+
+def test_ai_failure_recovery_while_old_remains_keeps_the_attitude_removed(
+        fix, qtbot):
+    """IFLAG7: clearing a fail with a key still old leaves the fail scene."""
+    _reset_ai_items(fix, old=True)
+    widget = ai.AI()
+    _show_ai(qtbot, widget)
+
+    widget.setAIFailRoll(True)
+    widget.setAIFailRoll(False)
+    assert QGraphicsView.scene(widget) == widget.fail_scene
 
 
 def test_ai_failure_recovery_restores_color_when_quality_is_good(fix, qtbot):
@@ -554,14 +570,26 @@ def test_ai_cat_attitude_fail_shows_fail_scene(fix, qtbot):
 
 
 def test_ai_cat_degraded_attitude_stays_greyed(fix, qtbot):
-    """AI-TC-002 | AI-FAIL-001 | Stale/invalid (old/bad) attitude greys the display but
-    keeps showing it -- degraded, not removed (that is the fail case)."""
-    _reset_ai_items(fix, old=True, bad=True)
+    """AI-TC-002 | AI-FAIL-001 | A bad (suspect) attitude greys the display but
+    keeps showing it -- degraded, not removed (that is the fail and old case)."""
+    _reset_ai_items(fix, bad=True)
     widget = ai.AI()
     _show_ai(qtbot, widget)
-    assert widget.getAIOld() is True and widget.getAIBad() is True
-    assert widget.getAIFail() is False
+    assert widget.getAIBad() is True
+    assert widget.getAIRemoved() is False
     assert QGraphicsView.scene(widget) == widget.scene        # greyed, still shown
+    assert widget.sky_rect.brush() == widget.gray_sky
+
+
+def test_ai_cat_old_attitude_is_removed(fix, qtbot):
+    """AI-TC-006 | AI-FAIL-001 | An old (stale) attitude is removed as a failed one is:
+    the source stopped, so the attitude is frozen (IFLAG7, FHA A8)."""
+    _reset_ai_items(fix, old=True)
+    widget = ai.AI()
+    _show_ai(qtbot, widget)
+    assert widget.getAIOld() is True and widget.getAIFail() is False
+    assert widget.getAIRemoved() is True
+    assert QGraphicsView.scene(widget) == widget.fail_scene   # XXX
 
 
 def test_ai_cat_slip_ball_tracks_lateral_accel(fix, qtbot):

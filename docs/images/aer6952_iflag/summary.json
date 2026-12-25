@@ -73,11 +73,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 1675,
+    "diff_vs_normal": 1772,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 559,
+    "diff_vs_zero": 1574,
     "kind": "render"
    },
    "normal": {
@@ -88,11 +88,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 1216,
+    "diff_vs_normal": 1772,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 1216,
+    "diff_vs_normal": 1772,
     "kind": "render"
    },
    "zero": {
@@ -605,7 +605,7 @@
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 100770,
+    "diff_vs_zero": 101168,
     "kind": "render"
    },
    "normal": {
@@ -616,11 +616,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 100770,
+    "diff_vs_normal": 101135,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 100770,
+    "diff_vs_normal": 101135,
     "kind": "render"
    },
    "zero": {
@@ -1296,11 +1296,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 3536,
+    "diff_vs_normal": 3610,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 2819,
+    "diff_vs_zero": 3800,
     "kind": "render"
    },
    "normal": {
@@ -1311,11 +1311,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 2379,
+    "diff_vs_normal": 3610,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 2379,
+    "diff_vs_normal": 3610,
     "kind": "render"
    },
    "zero": {
@@ -1351,7 +1351,7 @@
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 31998,
+    "diff_vs_zero": 2307,
     "kind": "render"
    },
    "normal": {
@@ -1362,11 +1362,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 32000,
+    "diff_vs_normal": 2433,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 32000,
+    "diff_vs_normal": 2433,
     "kind": "render"
    },
    "zero": {
@@ -1876,11 +1876,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 3248,
+    "diff_vs_normal": 3378,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 2332,
+    "diff_vs_zero": 3248,
     "kind": "render"
    },
    "normal": {
@@ -1891,11 +1891,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 2412,
+    "diff_vs_normal": 3378,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 2412,
+    "diff_vs_normal": 3378,
     "kind": "render"
    },
    "zero": {
@@ -2086,11 +2086,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 2127,
+    "diff_vs_normal": 2196,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 928,
+    "diff_vs_zero": 2127,
     "kind": "render"
    },
    "normal": {
@@ -2101,11 +2101,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 952,
+    "diff_vs_normal": 2196,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 952,
+    "diff_vs_normal": 2196,
     "kind": "render"
    },
    "zero": {

@@ -29,8 +29,9 @@ Already present:
 - **Integral slip-skid ball** — from `ALAT` (lateral acceleration), riding in a box between
   two **coordinated-flight reference lines** (the "cage"); deflects toward slip/skid, with
   a configurable `alat_multiplier` / filter.
-- **Failure annunciation** — `ALAT` fail → red `XXX` (ball removed), `old`/`bad` → grey
-  ball; `ROT` fail → red `XXX`, `old`/`bad` → grey airplane. Each wired to `repaint`.
+- **Failure annunciation** — `ALAT` fail or old → red `XXX` (ball removed), `bad` → grey
+  ball; `ROT` fail or old → red `XXX`, `bad` → grey airplane (old removed since IFLAG7).
+  Each wired to `repaint`.
 - **Modes** — `render_as_dial` (round face) and `ss_only` (slip-skid only).
 
 ## 3. Data contract
@@ -60,14 +61,14 @@ test catalog (§5).
 |----|-------------|---------|-------------------|------|--------|
 | **TC-DISP-001** | Rate-of-turn symbol + standard-rate index marks | always | Airplane banks with `ROT` against fixed standard-rate marks; rate clamped to scale | §8.9 p.26; §91.205(d) | **DONE** |
 | **TC-SLIP-001** | Integral slip-skid ball with coordinated reference | always | Ball deflects with `ALAT`, centered between the reference lines in coordinated flight | §8.10 p.26; §91.205(d)(4) | **DONE** |
-| **TC-ANN-001** | Invalid annunciation on both sources | `ROT`/`ALAT` fail / old / bad | fail → red `XXX` (element removed); old/bad → grey | §2 governing principle | **DONE** (`TurnCoordinator`); see §7 for the unwired tape variant |
+| **TC-ANN-001** | Invalid annunciation on both sources | `ROT`/`ALAT` fail / old / bad | fail or old (expired TOL, or never written) → red `XXX` (element removed); bad → grey | §2 governing principle; FHA A8; Bill's ruling on pyEfis #706 (IFLAG7, 2026-12-25) | **DONE** (`TurnCoordinator`); see §7 for the unwired tape variant |
 | **TC-SLIP-002** | **Excessive-slip indication** | `ALAT` beyond threshold | Salient (amber) slip alert on the ball, consistent with the AI's slip/skid | §A.2.6 p.70 | **DONE** — amber ball past `excessiveSlipFraction` |
 
 **Contract for the gap.** `TurnCoordinator.paintEvent` sets `self._excessive_slip` and
 draws the ball **amber** (`QColor(255,150,0)`) once the deflection reaches
 `excessiveSlipFraction` (0.85) of the ball's full-scale displacement — matching the AI's
-`AI-SLIP-002` treatment (same `ALAT` source, same amber salience). Degraded (`old`/`bad`)
-still greys and `fail` still shows `XXX` — the amber cue applies only to a valid, drawn
+`AI-SLIP-002` treatment (same `ALAT` source, same amber salience). Degraded (`bad`)
+still greys and `fail` or `old` still shows `XXX` — the amber cue applies only to a valid, drawn
 ball. The threshold scales with the configured `alat_multiplier`.
 
 ## 5. Test cases

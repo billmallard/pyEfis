@@ -105,7 +105,8 @@ def test_turn_coordinator_non_dial_slip_skid_only_and_alat_quality(
         fix.db.get_item("ALAT").bad = False
         fix.db.get_item("ALAT").old = True
         widget.paintEvent(event)
-    assert tracker.was_called_with("__init__", QColor(Qt.GlobalColor.gray))
+    # Old removes the ball as fail does (IFLAG7).
+    assert tracker.was_called_with("__init__", QColor(Qt.GlobalColor.red))
 
     with track_calls(QPen, "__init__") as tracker:
         fix.db.get_item("ALAT").old = False
@@ -132,11 +133,12 @@ def test_turn_coordinator_rate_quality_and_clipping(fix, qtbot, config_parent):
         widget.paintEvent(event)
     assert tracker.was_called_with("setColor", QColor(Qt.GlobalColor.gray))
 
-    with track_calls(QPen, "setColor") as tracker:
+    with track_calls(QPen, "__init__") as tracker:
         fix.db.get_item("ROT").bad = False
         fix.db.get_item("ROT").old = True
         widget.paintEvent(event)
-    assert tracker.was_called_with("setColor", QColor(Qt.GlobalColor.gray))
+    # Old removes the airplane as fail does (IFLAG7).
+    assert tracker.was_called_with("__init__", QColor(Qt.GlobalColor.red))
 
     with track_calls(QPen, "__init__") as tracker:
         fix.db.get_item("ROT").old = False

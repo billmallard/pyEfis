@@ -33,6 +33,9 @@ fixed pointer). Already present:
   safe defaults when unset (notably `Vne` defaults to 200; tape top `max = Vne * 1.25`).
 - **Failure annunciation** on the read-out: `fail`/`old` → `XXX`, `bad` → the value in
   amber (CERT1c) (`NumericalDisplay` colour/text), driven by the standard FIX signals.
+- **`Airspeed_Box`** (the TAS / GS / IAS box): its key fail or old → `XXX` (old since
+  IFLAG7, Bill's ruling on pyEfis #706); bad → the value blanked; TAS under an invalid
+  IAS → `---` (CERT1d).
 - **TAS box** and a **trend vector** (speed-trend look-ahead), both quality-aware.
 
 ## 3. Data contract
