@@ -352,6 +352,16 @@ screen.
   of the deviation scale. 5 deg ticks, numerals every 30 deg in tens. A
   TRK box (`TRACKM`, MAG) sits over the arc apex with the lubber
   triangle under it.
+- **Selected-heading bug** (NDHB1, billmallard/pyEfis#711). A notched
+  bug outside the arc or rose at `HEADBUG`, measured from the magnetic
+  bearing at the top of the rose (so `HEADBUG` minus the magnetic track,
+  track up). On the EXPANDED arc it is drawn only while it lies inside
+  the arc's sector, as the HSI's arc view drew it before HSIO1 removed
+  that view; the CTR rose always has it. Quality as the HSI's bug
+  (HSI-FAIL-001, INS5): cyan (the HSI's `heading_bug_color` default),
+  grey on `old` or `bad`, removed on `fail`, on a NaN or inf value, or
+  with no `HEADBUG` key. Pinned in `tests/instruments/test_map_nd.py`
+  (`test_heading_bug_*`).
 - **Data blocks**, only fields the 737 material lists and the bus
   carries. Top left: `GS`, `TAS`, wind `WINDDIR`/`WINDSPD` and a wind
   arrow, below the range chip. Top right: the active waypoint per the

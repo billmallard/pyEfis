@@ -183,6 +183,7 @@ arc instead of the top edge.
 |---|---|
 | **Compass arc** | At the selected range, ticks every 5°, a numeral every 30° in tens (`6` is 060). Labelled magnetic: the map turns by true track, and the arc is offset by `MAGVAR`, so the bearing under the pointer is the TRK box's. With no `MAGVAR` published the arc reads true. |
 | **TRK box** | `TRK`, the magnetic track and `MAG` over the top of the arc, with a pointer under it. Grey when `TRACKM`, or `TRACK` where the gateway publishes it, is old, bad or failed. |
+| **Heading bug** | The selected heading (`HEADBUG`), a cyan notched bug just outside the arc, as on the HSI. On the arc it shows only while the selected heading is within the arc's sector; on the CTR MAP rose it always shows. Grey when `HEADBUG` is old or bad; removed when it has failed. |
 | **Top left** | `GS` and `TAS`, then the wind as direction°/speed with an arrow pointing the way it blows. |
 | **Top right** | The active waypoint in magenta, its ETA in UTC (`HHMM.Mz`, now plus `WPETE`) and its distance in NM. Only while a plan is active (`FPLSTATE` not 0); ETA and distance are left out in the `VECTORS` phase. |
 | **Bottom left** | The map layers that are drawn, in cyan: `ARPT` (airports), `WPT` (waypoints), `STA` (navaids), `WXR` (radar). A layer the declutter level hides is not listed. With the layer panel on, the list sits above the LAYERS key. |
