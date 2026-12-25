@@ -140,7 +140,7 @@ key classes in `core_modules.yaml`.
 
 | ID | Function | Mode | Sev. | Mechanism (where in the stack) | Mitigating requirements | Open |
 |---|---|---|---|---|---|---|
-| PFD-1 | Attitude | L | Cat (App. 1: met by an independent standby, A2) | Host, process or gateway failure; AHRS plugin loss (A6) | AI-ANN-001 (fail display), AI-FAIL-001 (greyed when old or bad); A1, A2 | Only an independent standby lowers this cell (A1, A2) |
+| PFD-1 | Attitude | L | Cat (App. 1: met by an independent standby, A2) | Host, process or gateway failure; AHRS plugin loss (A6) | AI-ANN-001 (fail display), AI-FAIL-001 (removed when old, greyed when bad); A1, A2 | Only an independent standby lowers this cell (A1, A2) |
 | PFD-2 | Attitude | M | Cat | Frozen last value after a hung gateway or socket error (fixed on `dev`, H1); a primary key with no time-to-live never goes old (fixed on `dev`, H2); a bad AHRS solution flagged valid; two sources fighting on `PITCH`/`ROLL` (A5); a hung display (section 3.1.1); a pitch offset set wrong from the system menu or at installation, at most 10 deg (GW-5) | AI-ANN-001 and AI-FAIL-001 act only when the flags are set. Recovery aids once the pilot knows: AI-CHEV-001, AI-BANK-001, AI-DCL-001 | No comparator against the standby; detection of a bad solution flagged valid rests on the pilot's scan (O2); a hung GUI thread is mitigated by H5 except while the freeze monitor is off (FMON-2) or in its first 60 s of grace; a display that stops updating while the GUI event loop still turns is outside H5 and is flagged for analysis, not claimed (O8); a pitch offset of up to 10 deg is shown on no PFD (O10) |
 | PFD-3 | Altitude | L | Haz | As PFD-1 (A6) | AL-ANN-001 | Covered by the A1 standby scope for a host loss. A blocked static port is not a loss: it is ADS-1, and the standby goes with it |
 | PFD-4 | Altitude | M | Cat | Frozen value (H1, H2); a misset baro setting; a hung display (section 3.1.1); a blocked static port, shared with the standby (ADS-1) | AL-ANN-001; AL-BARO-001 (baro setting shown on the tape); AL-TREND-001 (a frozen trend is a cue only in climb or descent) | A hung display has no mitigation in pyEfis (O8). A blocked static port is not caught by the standby (ADS-1, O9) |
@@ -543,6 +543,26 @@ repository's `dev` branch with tests; this document does not say which release c
 
 Evidence added between editions, each note dated. A note changes no row, severity or open item
 unless it says so.
+
+### 2026-12-25: an old value is removed on every primary instrument (IFLAG7)
+
+**Record:** IFLAG7 (pyEfis #706) makes the attitude indicator, the turn coordinator, the VSI dial,
+the heading tape, the heading display and the airspeed box draw an old value, or one never
+written, as their own fail look, as the tapes already did. The project owner ruled on #706
+(2026-12-25) that none of these instruments is an exception to A8.
+
+- **Before this,** six primary instruments kept an old value on the glass in a degraded look:
+  the AI greyed its sky and ground with the attitude still drawn, the turn coordinator and VSI
+  dial greyed the airplane, ball and needle, the heading tape showed an amber `HDG` box, and the
+  heading display and airspeed box blanked the number. Section 4 item 3's "under `fail` or `old`
+  the value is removed" did not hold for them; it now does.
+- **PFD-1's mitigation cell is changed:** AI-FAIL-001 now reads "removed when old, greyed when
+  bad". No severity, other row or open item changes. AI-FAIL-001, TC-ANN-001 and HDG-ANN-001
+  are re-written in their specs to match; `bad` keeps each instrument's degraded look.
+- **Checked:** `tests/safety/test_old_removed_primary.py`, run locally: for each of the six, old
+  set in flight and old set before the build at 0 are pixel-identical to the same screen
+  failed, and 13 of its 19 tests fail on `dev`. **Not checked:** no bench frame; the renders
+  are the real widgets offscreen.
 
 ### 2026-12-24: speed protection while coupled (fix-gateway#674)
 
