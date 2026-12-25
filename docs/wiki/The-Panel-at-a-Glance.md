@@ -181,6 +181,7 @@ That means the knob now changes it.
 | **Altimeter setting** | 0.01 inHg / 1 hPa | 0.10 inHg / 10 hPa | Standard; push again to undo |
 | COM **standby frequency** | One channel (25 or 8.33 kHz) | 1 MHz | Asks the radio to swap active and standby |
 | NAV **standby frequency** | One 50 kHz channel | 1 MHz | Asks the radio to swap active and standby |
+| NAV **CRS** (on the NAV radio) | 1° | 10° | Course to the station, TO |
 
 The details are on [The HSI](The-HSI#setting-heading-and-course),
 [Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed),

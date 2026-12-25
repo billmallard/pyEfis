@@ -183,13 +183,16 @@ commands are therefore also data bindings, in `databindings/stock.yaml`: baro
 +/-, dimmer +/-, the nine trim buttons, heading bug -/sync/+, CDI source, the
 HDG BUG, BARO and MAP RNG focus keys, map range -/+, the autopilot target
 focus keys and KNOB FREE, the six flight plan launchers, map DCLTR, the
-COM1 and COM2 standby focus keys and the NAV1 and NAV2 standby focus keys
-(`buttons/nav1-standby-focus.yaml`, `nav2-standby-focus.yaml`). The map
+COM1 and COM2 standby focus keys, the NAV1 and NAV2 standby focus keys
+(`buttons/nav1-standby-focus.yaml`, `nav2-standby-focus.yaml`) and the NAV1
+and NAV2 course focus keys (`buttons/nav1-crs-focus.yaml`,
+`nav2-crs-focus.yaml`). The map
 page's keys are not among them; see
 [The map page's keys](#the-map-pages-keys). Each
 runs its button file's command on that button's key (`TSBTN{id}1` to
 `TSBTN{id}11`, `TSBTN{id}27` to `TSBTN{id}33`, `TSBTN{id}36` to
-`TSBTN{id}52`, `TSBTN{id}64` and `TSBTN{id}65`), on every
+`TSBTN{id}52`, `TSBTN{id}64`, `TSBTN{id}65`, `TSBTN{id}69` and
+`TSBTN{id}70`), on every
 screen; a launcher's two actions are two bindings on its key, run in file
 order. A binding whose key the gateway does not define is skipped, with an
 error in the log, and the display still starts: the keys from `TSBTN{id}41`
@@ -402,7 +405,7 @@ case-sensitive.
 | `change value wrap` | `KEY,delta[,period[,skip V while OTHER W]]` | Add to a FIX value, wrapping through its range. Without a period the span is max - min + 1, every value of an index key, whose max is its highest value: `MAPSTYLE,1` steps 0, 1, 0. A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Every shipped binding gives its period, so a value added to the key later does not join the cycle: `buttons/cdi-source.yaml` runs `NAVSRC,1,3`, NAV1, NAV2, GPS, and leaves out GPS2 (3). A stepped key gives its step count: `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `MAPDCLTR,1,5`, 0 to 4 and back to 0, and so does the stock binding on that key. A fourth part steps over value V while the key OTHER holds W: `buttons/map-nd.yaml` runs `MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1`, off, arc, centred in track up and off, centred in north up; a held V is left as it is until the next step. |
 | `sync value` | `DEST,SOURCE` | Copy one FIX value to another: `HEADBUG,HEAD`. |
 | `toggle bit` | `KEY` | Invert a boolean FIX value. |
-| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way, or the selected-VS box of a `vsi_pfd` or `altimeter_trend_tape` and the airspeed tape's selected-airspeed box. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). If no showing value edits it, the first one on a tab that is not showing brings its tab forward and takes the knob. Nothing happens, and any focus stays, if no value on the screen or its tabs edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run `focus: ALTSEL`, `VSSEL` and `IASSEL`. `COMSTDFREQ1` (or `COMSTDFREQSET1`) gives the knob to COM1's standby frequency, on a `com_radio` or on a gauge whose knob tunes it; `buttons/com1-standby-focus.yaml` and `com2-standby-focus.yaml` (`TSBTN{id}51`, `TSBTN{id}52`) run `focus: COMSTDFREQ1` and `COMSTDFREQ2`. `buttons/nav1-standby-focus.yaml` and `nav2-standby-focus.yaml` (`TSBTN{id}64`, `TSBTN{id}65`) run `focus: NAV1STDFREQ` and `NAV2STDFREQ`, which a `nav_radio` answers. The stock bindings on all these keys do the same. |
+| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way, or the selected-VS box of a `vsi_pfd` or `altimeter_trend_tape` and the airspeed tape's selected-airspeed box. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). If no showing value edits it, the first one on a tab that is not showing brings its tab forward and takes the knob. Nothing happens, and any focus stays, if no value on the screen or its tabs edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run `focus: ALTSEL`, `VSSEL` and `IASSEL`. `COMSTDFREQ1` (or `COMSTDFREQSET1`) gives the knob to COM1's standby frequency, on a `com_radio` or on a gauge whose knob tunes it; `buttons/com1-standby-focus.yaml` and `com2-standby-focus.yaml` (`TSBTN{id}51`, `TSBTN{id}52`) run `focus: COMSTDFREQ1` and `COMSTDFREQ2`. `buttons/nav1-standby-focus.yaml` and `nav2-standby-focus.yaml` (`TSBTN{id}64`, `TSBTN{id}65`) run `focus: NAV1STDFREQ` and `NAV2STDFREQ`, which a `nav_radio` answers. `NAV1CRS` and `NAV2CRS` also give the knob to that radio's CRS box on a `nav_radio`; `buttons/nav1-crs-focus.yaml` and `nav2-crs-focus.yaml` (`TSBTN{id}69`, `TSBTN{id}70`) run them. The stock bindings on all these keys do the same. |
 | `release focus` | none | The value holding the knob lets go of it, as a touch elsewhere on the glass makes it. Nothing happens when nothing holds focus. A panel page that takes the knob for itself can pulse it as it opens, so a turn there does not also turn a value here. `buttons/release-focus.yaml` (`TSBTN{id}40`) runs it, and so does the stock binding on that key. |
 | `step value` | `KEY,steps` | Step the value on the showing screen that edits `KEY` along its own scale, `steps` at a time (negative for down). `MAPRANGE` steps a moving map whose `range_key` is `MAPRANGE` (or which has none) one rung of its own ladder a step, and stops at the ends: on `2,10,50,200` a + from 10 goes to 50. A fixed `change value` cannot do this, since `MAPRANGE` is the range in NM. Nothing happens if no showing value edits the key. `buttons/map-range-down.yaml` (`TSBTN{id}37`) and `buttons/map-range-up.yaml` (`TSBTN{id}38`) run `step value: MAPRANGE, -1` and `MAPRANGE, 1`, and so do the stock bindings on those keys. |
 | `set instrument units` | `NAMES:command` | `NAMES` is a comma list of FIX keys, unit groups (`Temperature`, `Pressure`, `Altitude`) or `*`; `command` is `toggle` or a unit name (`Pressure:hPa`). |
@@ -739,20 +742,20 @@ The keys are fix-gateway's COM contract (`database/com_radio.yaml`); see
 
 **NAV Radio** · palette category `navigation`
 
-FIX keys it reads by default: `NAV1FREQ`, `NAV1STDFREQ`, `NAV1ID`, `NAV1TYPE`, `NAV1STDFREQSET`, `NAVCMD1`.
+FIX keys it reads by default: `NAV1FREQ`, `NAV1STDFREQ`, `NAV1ID`, `NAV1TYPE`, `NAV1CRS`, `VOR1BRG`, `NAV1STDFREQSET`, `NAVCMD1`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
-| `radio_id` | Radio | `1` | 1 to 2, step 1 | which NAV radio: 1 reads NAV1FREQ, NAV1STDFREQ, NAV1ID and NAV1TYPE, and tunes through NAV1STDFREQSET and NAVCMD1 |
-| `touch_edit` | Touch to tune | on | on / off | touch the standby frequency to give it the knob: outer ring 1 MHz, inner one 50 kHz channel, push to flip-flop |
+| `radio_id` | Radio | `1` | 1 to 2, step 1 | which NAV radio: 1 reads NAV1FREQ, NAV1STDFREQ, NAV1ID and NAV1TYPE, tunes through NAV1STDFREQSET and NAVCMD1, and sets the course NAV1CRS |
+| `touch_edit` | Touch to tune | on | on / off | touch the standby frequency to give it the knob: outer ring 1 MHz, inner one 50 kHz channel, push to flip-flop. Touch CRS to set the course: inner 1 deg, outer 10 deg, push to the bearing to the station |
 | `active_color` | Active colour | `#ffffff` | colour | the active frequency |
 | `standby_color` | Standby colour | `#00ffff` | colour | the standby frequency |
-| `tag_color` | Tag colour | `#00ff00` | colour | the VOR or LOC tag of the tuned station, as the HSI's VOR/LOC source colour |
-| `label_color` | Label colour | `#aaaaaa` | colour | the NAV and STBY labels, the station ident, and a tag with no fresh report |
+| `tag_color` | Tag colour | `#00ff00` | colour | the VOR or LOC tag of the tuned station and the course, as the HSI's VOR/LOC source colour |
+| `label_color` | Label colour | `#aaaaaa` | colour | the NAV, STBY and CRS labels, the station ident, a tag with no fresh report and a course with none |
 | `caution_color` | Caution colour | `#ffaa00` | colour | a frequency, ident or tag the radio reports as bad |
 | `warning_color` | Fail colour | `#ff0000` | colour | the XXX that replaces a frequency with no fresh report |
 | `key_color` | Key colour | `#101418` | colour | the flip-flop key face |
-| `line_color` | Line colour | `#ffffff` | colour | the flip-flop key and the standby box borders |
+| `line_color` | Line colour | `#ffffff` | colour | the flip-flop key and the standby and course box borders |
 | `bg_color` | Background | `#000000` | colour | ground behind the radio |
 | `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
@@ -760,15 +763,18 @@ FIX keys it reads by default: `NAV1FREQ`, `NAV1STDFREQ`, `NAV1ID`, `NAV1TYPE`, `
 
 One NAV radio, drawn like [`com_radio`](#com_radio): the active frequency on
 top (`NAV1`), the station ident under it, the standby frequency under that in
-a box (`STBY`), and a flip-flop key on the right. In place of the COM lamps,
+a box (`STBY`) with the course box (`CRS`) beside it, and a flip-flop key on
+the right. In place of the COM lamps,
 a tag beside the `NAV1` label shows `VOR` or `LOC` (from `NAV1TYPE`: 1 VOR,
 2 LOC, 3 LOC back course). There are no lamps, volume or squelch.
 `radio_id: 2` reads `NAV2FREQ` and the rest.
 
-It reads `NAVdFREQ`, `NAVdSTDFREQ`, `NAVdID` and `NAVdTYPE`, and writes only
-two requests: `NAVdSTDFREQSET` (whole kHz) from the knob, and `NAVCMDd`
-(`"<seq> SWAP"`) from the flip-flop key and the knob's push. As on the COM
-radio, the frequencies swap on the glass only when the radio reports it.
+It reads `NAVdFREQ`, `NAVdSTDFREQ`, `NAVdID`, `NAVdTYPE` and `NAVdCRS`, and
+writes two requests: `NAVdSTDFREQSET` (whole kHz) from the knob, and
+`NAVCMDd` (`"<seq> SWAP"`) from the flip-flop key and the knob's push. As on
+the COM radio, the frequencies swap on the glass only when the radio reports
+it. It also writes the radio's course, `NAVdCRS`, the setting the HSI's CRS
+edit writes for this radio.
 
 **Tuning.** Touch the standby frequency (or run the `focus` action on
 `NAVdSTDFREQ`; the stock `buttons/nav1-standby-focus.yaml` and
@@ -782,6 +788,23 @@ rules on the NAV band:
   the nearer band edge before the step. With no usable report the knob sends
   nothing.
 - The push is the flip-flop.
+
+**Course.** The CRS box shows this radio's course, `NAVdCRS`, whatever
+source the HSI is on, so you can set or preset it on a radio the HSI is not
+showing. When the HSI is on this radio, its CRS and this box always show the
+same number. Touch CRS (or run the `focus` action on `NAVdCRS`; the stock
+`buttons/nav1-crs-focus.yaml` and `nav2-crs-focus.yaml` do) and the knob sets
+it, as on [the HSI](The-HSI#setting-heading-and-course):
+
+- The inner knob steps 1 degree and the outer ring 10, wrapping through 360.
+  Every step takes effect as you turn.
+- The push sets the course to the bearing to the station (`VORdBRG`), which
+  centres the needle with a TO. On a localizer, or with no usable bearing, the
+  push just ends the edit. The course stays settable with a localizer tuned.
+- Unlike the standby frequency, the course lets go of the knob after the
+  knob's timeout, as the HSI's CRS does. Touch STBY to go back to tuning.
+- The box shows dashes while `NAVdCRS` is failed, bad or missing, as the
+  HSI's CRS does.
 
 **When data is missing.** A failed, old or missing frequency shows a red
 `XXX.XX`; a bad one stays, in amber. The ident is blank when failed, old or
@@ -1038,7 +1061,8 @@ configurations number them in blocks by include (for example `100011`).
 - A **checklist** keeps the knob until the knob's timeout.
 - A **`com_radio`** or **`nav_radio`** takes the knob on its standby
   frequency when pushed, and keeps it with no timeout (see
-  [`com_radio`](#com_radio)).
+  [`com_radio`](#com_radio)). A `nav_radio`'s CRS box is reached by touch or
+  the `focus` action, and times out (see [`nav_radio`](#nav_radio)).
 - An **`xpdr`** takes the knob on its code when pushed, and lets go when the
   code is sent or after 10 s with no digit (see [`xpdr`](#xpdr)).
 
