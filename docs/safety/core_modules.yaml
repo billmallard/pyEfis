@@ -52,6 +52,10 @@ groups:
       - src/pyefis/instruments/button/
       - src/pyefis/instruments/conditions.py
       - src/pyefis/instruments/autopilot/
+      # The NAV radio sets its radio's course, NAV1CRS or NAV2CRS, as the HSI's
+      # CRS does (NAVCRS1), so it is a pilot-set write path. The module holds
+      # com_radio too, which shares its drawing; xpdr.py beside it is not core.
+      - src/pyefis/instruments/radio/__init__.py
       - src/pyefis/instruments/tab_section/
       - src/pyefis/common/
       - src/pyefis/display_metrics.py
@@ -172,12 +176,15 @@ primary_keys:
       - src/pyefis/hmi/functions.py
       - src/pyefis/instruments/button/
     # The OBS courses: the gateway selects the active one into COURSE by NAVSRC.
+    # The HSI's CRS sets the selected one; each nav_radio sets its own (NAVCRS1).
     NAV1CRS:
       - src/pyefis/instruments/hsi/
+      - src/pyefis/instruments/radio/__init__.py
       - src/pyefis/hmi/functions.py
       - src/pyefis/instruments/button/
     NAV2CRS:
       - src/pyefis/instruments/hsi/
+      - src/pyefis/instruments/radio/__init__.py
       - src/pyefis/hmi/functions.py
       - src/pyefis/instruments/button/
     # Autopilot speed and vertical-speed targets, like ALTSEL and HEADBUG: the control
