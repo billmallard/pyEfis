@@ -171,6 +171,18 @@ def test_set_default_screen_by_index_name_and_missing(app):
     assert second.default is False
 
 
+def test_main_window_paces_its_flushes(app, qtbot):
+    """FLUSH1: the main window owns a flush pacer that its attitude
+    indicators find through their window."""
+    from pyefis import flush_pacer
+    _screen_module("tests.fake_gui_screen_main_first")
+    _add_screen("FIRST", "tests.fake_gui_screen_main_first", {}, True)
+    window = gui.Main(_config(default=0), ".", {})
+    qtbot.addWidget(window)
+    assert isinstance(window.flush_pacer, flush_pacer.FlushPacer)
+    assert flush_pacer.for_widget(QWidget(window)) is window.flush_pacer
+
+
 def test_main_loads_screens_switches_and_exposes_config(app, qtbot):
     first_mod = _screen_module("tests.fake_gui_screen_main_first")
     second_mod = _screen_module("tests.fake_gui_screen_main_second")
