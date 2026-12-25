@@ -980,6 +980,43 @@ def test_config_without_the_stock_include_still_loads_the_stock_layer(tmp_path):
     assert main_module.seed_notes == []
 
 
+def test_config_without_the_panel_include_still_loads_the_panel_layer(tmp_path):
+    # A top-level default.yaml edited before the panel layer has only the
+    # stock and builder includes: a panel layer config-pull wrote would never
+    # load.  It goes after stock and before the builder's file.
+    (tmp_path / "databindings").mkdir()
+    panel = {"key": "TSBTN{id}53", "action": "set value", "args": "MAPFIXES,true"}
+    (tmp_path / "databindings" / "managed.yaml").write_text(
+        yaml.safe_dump({"layer": "panel", "items": [panel]}))
+    stock = {"key": "TSBTN{id}53", "action": "toggle bool", "args": "MAPAIRPORTS",
+             "layer": "stock"}
+    own = {"key": "OILP1", "action": "Show Screen", "args": "EMS"}
+    config = {"databindings": [stock, own]}
+    prefs = {"includes": {"DATABINDING_MANAGED": "databindings/managed.yaml"}}
+    main_module.seed_notes.clear()
+
+    main_module.add_panel_bindings_layer(config, str(tmp_path), prefs)
+
+    assert config["databindings"] == [stock, dict(panel, layer="panel"), own]
+    assert "does not load the panel bindings layer" in main_module.seed_notes[0]
+    main_module.seed_notes.clear()
+
+    # A config that loads it, an empty layer, a missing file or no name is
+    # left alone.
+    loaded = list(config["databindings"])
+    main_module.add_panel_bindings_layer(config, str(tmp_path), prefs)
+    assert config["databindings"] == loaded
+    (tmp_path / "databindings" / "panel_none.yaml").write_text(
+        open(os.path.join(BINDINGS_DIR, "panel_none.yaml")).read())
+    for includes in ({"DATABINDING_MANAGED": "databindings/panel_none.yaml"},
+                     {"DATABINDING_MANAGED": "databindings/gone.yaml"}, {}):
+        other = {"databindings": [stock, own]}
+        main_module.add_panel_bindings_layer(other, str(tmp_path),
+                                             {"includes": includes})
+        assert other == {"databindings": [stock, own]}
+    assert main_module.seed_notes == []
+
+
 def import_main_with_path_state(monkeypatch, path, env=None, isdir=None):
     monkeypatch.delitem(main_module.sys.modules, "pyefis.main", raising=False)
     monkeypatch.setattr(main_module.sys, "path", path[:])
