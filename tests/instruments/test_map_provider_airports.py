@@ -66,7 +66,7 @@ def _packs(tmp_path):
 
 
 def _map_icaos(lay, range_nm=40.0):
-    return {a["icao"] for a in lay._collect((None, LAT0, LON0, range_nm))}
+    return {a["wp"].id for a in lay._collect((None, LAT0, LON0, range_nm))}
 
 
 def test_the_map_draws_a_provider_pack_airport(tmp_path):

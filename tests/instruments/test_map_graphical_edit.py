@@ -51,8 +51,9 @@ def _put_airports(m, airports):
     """Inject an airports snapshot: ``[(icao, lat, lon), ...]``."""
     lay = _layer(m, "airports")
     lay._db_all = _ReadyDB()
-    lay._snap = ("k", [{"icao": i, "lat": la, "lon": lo, "longest": 5000.0,
-                        "hard": True, "rwys": []} for i, la, lo in airports])
+    lay._snap = ("k", [{"wp": Waypoint(id=i, type="airport", lat=la, lon=lo),
+                        "longest": 5000.0, "hard": True, "rwys": []}
+                       for i, la, lo in airports])
 
 
 def _put_navaids(m, rows):
