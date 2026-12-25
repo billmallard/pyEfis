@@ -46,11 +46,20 @@ aircraft is, then the ``HM`` on it, inbound on the present track. Both go
 in front of the active leg's TO fix, so exiting the hold flies on to the
 fix the aircraft was going to (:func:`ppos_insert_index`).
 
+Expect further clearance (BRF22, pyEfis #803). The editor takes an
+optional EFC time, UTC, as ATC gives it ("expect further clearance at
+1530"). It is a timer for the pilot only: the engine does nothing with it
+and no FIX key carries it. :func:`parse_efc` reads the four digits,
+:func:`efc_datetime` puts them on the nearest day (an EFC typed a little
+late is past, not tomorrow), and :func:`efc_remaining_text` is the
+countdown the FPL page shows while the hold is flown.
+
 Qt-free: nothing here may import PyQt6.
 """
 
 from __future__ import annotations
 
+import datetime as _dt
 import logging
 import sqlite3
 from dataclasses import dataclass
@@ -85,6 +94,11 @@ HOLD_PTS = vocab.HOLD_PTS
 #: FPLfFLAGS "from a coded procedure".
 FLAG_FROM_PROCEDURE = vocab.FLAG_FROM_PROCEDURE
 
+
+#: An EFC time is put on the day that brings it within this many hours of
+#: now, so 0010 typed at 2350 is 20 minutes ahead and 2350 typed at 0010 is
+#: 20 minutes past.
+EFC_HALF_DAY_H = 12
 
 #: The ident of the user waypoint a hold at present position is built on.
 PPOS_IDENT = "PPOS"
@@ -341,3 +355,51 @@ def is_ppos_pair(plan: model.FlightPlan, i: int, fix: model.Waypoint) -> bool:
     return (a.id == fix.id and a.pt not in HOLD_PTS and h.pt in HOLD_PTS
             and abs(a.lat - fix.lat) < PPOS_MATCH_DEG and abs(a.lon - fix.lon) < PPOS_MATCH_DEG
             and model.same_fix(a, h))
+
+
+def parse_efc(text) -> int:
+    """An EFC as typed, ``HHMM`` UTC (a colon or a trailing ``Z`` is
+    allowed), as minutes after midnight. Three digits read as ``HMM``.
+    :class:`HoldError` ``BAD EFC`` for anything else."""
+    digits = str(text or "").strip().upper().rstrip("Z").replace(":", "")
+    if len(digits) not in (3, 4) or not digits.isdigit():
+        raise HoldError("BAD EFC")
+    hh, mm = int(digits[:-2]), int(digits[-2:])
+    if hh > 23 or mm > 59:
+        raise HoldError("BAD EFC")
+    return hh * 60 + mm
+
+
+def efc_text(minutes: int) -> str:
+    """``1530Z`` for an EFC *minutes* after midnight UTC."""
+    return f"{minutes // 60:02d}{minutes % 60:02d}Z"
+
+
+def efc_datetime(minutes: int, now: _dt.datetime) -> _dt.datetime:
+    """The EFC *minutes* after midnight UTC as a time, on whichever day
+    puts it within :data:`EFC_HALF_DAY_H` of *now* (aware, UTC)."""
+    now = now.astimezone(_dt.timezone.utc)
+    at = now.replace(hour=minutes // 60, minute=minutes % 60, second=0, microsecond=0)
+    half = _dt.timedelta(hours=EFC_HALF_DAY_H)
+    if at - now > half:
+        at -= _dt.timedelta(days=1)
+    elif now - at >= half:
+        at += _dt.timedelta(days=1)
+    return at
+
+
+def _clock_text(seconds: int) -> str:
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+def efc_remaining_text(at: _dt.datetime, now: _dt.datetime) -> str:
+    """The time to the EFC *at* from *now*: ``12:34 LEFT``, or once it has
+    gone by, ``PASSED 2:10``. Whole seconds, rounded toward the EFC, so
+    the count reads ``0:00 LEFT`` at the minute and never shows a time
+    left after it."""
+    left = (at - now).total_seconds()
+    if left >= 0:
+        return f"{_clock_text(int(left))} LEFT"
+    return f"PASSED {_clock_text(int(-left))}"
