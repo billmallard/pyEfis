@@ -150,6 +150,10 @@ includes:
   KEYBINDING_CONFIG: keybindings/default.yaml
   # The stock data bindings, replaced at every upgrade (do not edit)
   DATABINDING_STOCK: databindings/stock.yaml
+  # The panel's own bindings, loaded after the stock ones and before yours.
+  # Empty here; config-pull points it at the panel layer it writes
+  # (databindings/managed.yaml) in preferences.yaml.custom
+  DATABINDING_MANAGED: databindings/panel_none.yaml
   # The databinding section of the configuration: your bindings, loaded
   # after the stock ones
   DATABINDING_CONFIG: databindings/default.yaml

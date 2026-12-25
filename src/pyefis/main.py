@@ -32,7 +32,7 @@ import hashlib
 
 from pyefis import cfg
 from pyefis import __version__
-from pyefis.hmi.data import STOCK_LAYER
+from pyefis.hmi.data import PANEL_LAYER, STOCK_LAYER
 from pyefis.hmi.stock_bindings_history import STOCK_KEY_HISTORY
 
 if "pyAvTools" not in ''.join(sys.path):
@@ -289,6 +289,42 @@ def add_stock_bindings_layer(config, config_path, preferences):
                f"DATABINDING_CONFIG under databindings: in the config file")
 
 
+def add_panel_bindings_layer(config, config_path, preferences):
+    """Load the panel's bindings after stock when the config file does not.
+
+    A top-level default.yaml edited before the panel layer existed has no
+    DATABINDING_MANAGED include, so the bindings config-pull writes for a
+    panel would never load (BINDPANEL1).  The layer goes after the last stock
+    entry and before the builder's, where the include puts it.  A config that
+    already loads a panel entry, or a named file that does not exist, is left
+    as it is; an empty layer adds nothing either way."""
+    bindings = config.get("databindings")
+    if not isinstance(bindings, list):
+        return
+    if any(isinstance(b, dict) and b.get("layer") == PANEL_LAYER for b in bindings):
+        return
+    name = (preferences.get("includes") or {}).get("DATABINDING_MANAGED")
+    if not name:
+        return
+    panel = os.path.join(config_path, name)
+    if not os.path.exists(panel):
+        return
+    layer = cfg.from_yaml(panel, preferences=preferences)
+    items = [dict(i, layer=layer.get("layer", PANEL_LAYER))
+             for i in (layer.get("items") or []) if isinstance(i, dict)]
+    if not items:
+        return
+    at = 0
+    for n, b in enumerate(bindings):
+        if isinstance(b, dict) and b.get("layer") == STOCK_LAYER:
+            at = n + 1
+    config["databindings"] = bindings[:at] + items + bindings[at:]
+    _seed_note(f"The config does not load the panel bindings layer; loaded "
+               f"{panel} after the stock layer.  Add '- include: "
+               f"DATABINDING_MANAGED' between DATABINDING_STOCK and "
+               f"DATABINDING_CONFIG under databindings: in the config file")
+
+
 def merge_dict(dest,override):
     for k, v in override.items():
         if (k in dest and isinstance(dest[k], dict) and isinstance(override[k], dict)):
@@ -376,9 +412,13 @@ def main():
     # include name; the stock file is always databindings/stock.yaml.
     preferences.setdefault("includes", {}).setdefault(
         "DATABINDING_STOCK", "databindings/stock.yaml")
+    # BINDPANEL1: likewise the panel layer's; stock ships it empty.
+    preferences["includes"].setdefault(
+        "DATABINDING_MANAGED", "databindings/panel_none.yaml")
 
     config = cfg.from_yaml(config_file,preferences=preferences)
     add_stock_bindings_layer(config, config_path, preferences)
+    add_panel_bindings_layer(config, config_path, preferences)
 
     # If running under systemd
     if environ.get('INVOCATION_ID', False):

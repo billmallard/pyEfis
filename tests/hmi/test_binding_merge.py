@@ -38,9 +38,10 @@ def _pulse(key):
     data.fix.db.set_value(key, False)
 
 
-def _load(tmp_path, builder_items):
+def _load(tmp_path, builder_items, panel_items=None):
     """The databindings list the real config yields with the shipped
-    stock.yaml and a builder's default.yaml holding builder_items."""
+    stock.yaml, a builder's default.yaml holding builder_items and, given
+    panel_items, a panel layer holding them (else the shipped empty one)."""
     folder = tmp_path / "databindings"
     folder.mkdir(exist_ok=True)
     shutil.copy(STOCK, folder / "stock.yaml")
@@ -51,8 +52,16 @@ def _load(tmp_path, builder_items):
         yaml.safe_dump({"databindings": top["databindings"]}))
     with open(CONFIG + "/preferences.yaml") as f:
         includes = yaml.safe_load(f)["includes"]
-    prefs = {"includes": {k: includes[k]
-                          for k in ("DATABINDING_STOCK", "DATABINDING_CONFIG")}}
+    prefs = {"includes": {k: includes[k] for k in (
+        "DATABINDING_STOCK", "DATABINDING_MANAGED", "DATABINDING_CONFIG")}}
+    if panel_items is None:
+        shutil.copy(CONFIG + "/" + includes["DATABINDING_MANAGED"],
+                    tmp_path / includes["DATABINDING_MANAGED"])
+    else:
+        # What config-pull writes, and names in preferences.yaml.custom.
+        (folder / "managed.yaml").write_text(
+            yaml.safe_dump({"layer": "panel", "items": panel_items}))
+        prefs["includes"]["DATABINDING_MANAGED"] = "databindings/managed.yaml"
     return cfg.from_yaml(str(tmp_path / "default.yaml"), preferences=prefs)["databindings"]
 
 
@@ -82,9 +91,52 @@ def test_the_shipped_config_loads_stock_first_then_the_builders_file():
     with open(TOP) as f:
         top = yaml.safe_load(f)
     assert top["databindings"] == [{"include": "DATABINDING_STOCK"},
+                                   {"include": "DATABINDING_MANAGED"},
                                    {"include": "DATABINDING_CONFIG"}]
     with open(CONFIG + "/databindings/default.yaml") as f:
         assert yaml.safe_load(f)["items"] is None
+    # The panel slot ships empty, in a file of its own: config-pull owns
+    # databindings/managed.yaml, and a stock file of that name would be
+    # copied over it.
+    with open(CONFIG + "/preferences.yaml") as f:
+        managed = yaml.safe_load(f)["includes"]["DATABINDING_MANAGED"]
+    assert managed != "databindings/managed.yaml"
+    with open(CONFIG + "/" + managed) as f:
+        assert yaml.safe_load(f) == {"layer": "panel", "items": []}
+
+
+def test_the_panel_layer_loads_after_stock_and_before_the_builders(tmp_path, map_keys):
+    # BINDPANEL1: config-pull writes a panel's bindings as `layer: panel` and
+    # names the file as DATABINDING_MANAGED.  It replaces stock on a key, and
+    # the builder's file replaces it.
+    panel = [{"key": "TSBTN{id}53", "condition": True, "action": "set value",
+              "args": "MAPFIXES,true"},
+             {"key": "TSBTN{id}54", "condition": True, "action": "set value",
+              "args": "MAPAIRPORTS,false"},
+             {"key": "TSBTN{id}70", "condition": True, "action": "set value",
+              "args": "MAPFIXES,false"}]
+    own = {"key": "TSBTN{id}54", "condition": True, "action": "set value",
+           "args": "MAPFIXES,true"}
+    loaded = _load(tmp_path, [own], panel)
+    assert [b.get("layer") for b in loaded] == \
+        ["stock"] * len(_stock()) + ["panel"] * 3 + [None]
+
+    kept = data.resolve_layers(loaded)
+    on = {k: [b for b in kept if b["key"] == k]
+          for k in ("TSBTN{id}53", "TSBTN{id}54", "TSBTN{id}70")}
+    assert on["TSBTN{id}53"] == [dict(panel[0], layer="panel")]
+    assert on["TSBTN{id}54"] == [own]
+    assert on["TSBTN{id}70"] == [dict(panel[2], layer="panel")]
+
+    # And on the bus: the APT key runs the panel's command, not stock's toggle.
+    _start(loaded)
+    _pulse("TSBTN153")
+    assert map_keys.db.get_item("MAPFIXES").value is True
+    assert map_keys.db.get_item("MAPAIRPORTS").value is True
+    map_keys.db.set_value("MAPFIXES", False)
+    _pulse("TSBTN154")
+    assert map_keys.db.get_item("MAPFIXES").value is True
+    assert map_keys.db.get_item("MAPAIRPORTS").value is True
 
 
 def test_an_edited_file_missing_the_map_lines_gains_them(tmp_path, map_keys, caplog):

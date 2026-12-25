@@ -169,6 +169,11 @@ NO_ACTION = "none"
 #: The layer name of databindings/stock.yaml (its top-level ``layer:``).
 STOCK_LAYER = "stock"
 
+#: The layer name of the panel's own bindings (BINDPANEL1), which load after
+#: the stock layer and before the builder's: the file DATABINDING_MANAGED
+#: names, databindings/managed.yaml once config-pull has written it.
+PANEL_LAYER = "panel"
+
 
 def _binding_key(x, node_id):
     return str(x['key']).replace('{id}', str(node_id))
