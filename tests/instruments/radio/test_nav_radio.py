@@ -122,9 +122,10 @@ def test_a_tune_made_in_the_sim_redraws_from_the_report(radio, qtbot):
     assert w.type_look() == ("LOC", LAMP_ON)
 
 
-def test_it_reads_only_the_navr1_keys(radio, qtbot):
+def test_it_reads_only_the_navr1_keys_and_its_course(radio, qtbot):
     _, w, _ = _radio(qtbot, radio_id=2)
-    assert {b.key for b in w._bindings.values()} == {p.format(2) for p in READ}
+    assert {b.key for b in w._bindings.values()} == (
+        {p.format(2) for p in READ} | {"NAV2CRS"})   # NAVCRS1
     assert w._set_item.key == "NAV2STDFREQSET"
     assert w._cmd_item.key == "NAVCMD2"
 
