@@ -470,6 +470,19 @@ ATTITUDE_KEYS = ("LAT", "LONG", "ALT", "TALT", "PITCH", "ROLL", "HEAD", "TRACK",
                  "VS", "ALAT", "GPS_FIX_TYPE")
 
 
+# FLUSH1 (pyEfis#992): a parked aircraft. Everything the attitude indicator
+# draws from holds still, so its frame clock finds no new pose; air data and
+# the engine keep moving, so the readouts must still repaint.
+PARKED_KEYS = ("LAT", "LONG", "ALT", "TALT", "PITCH", "ROLL", "HEAD", "TRACK", "TAS",
+               "GS", "VS", "ALAT")
+
+
+def parked_values(t):
+    v = feed_values(t)
+    v.update({k: feed_values(0.0)[k] for k in PARKED_KEYS})
+    return v
+
+
 def feed_lines(vals):
     return "".join(("@w%s;%d\n" % (k, v)) if k == "GPS_FIX_TYPE" else ("@w%s;%.6f\n" % (k, v))
                    for k, v in vals.items())
@@ -487,7 +500,7 @@ def cmd_feed(a):
         t = time.time() - t0
         if t > secs:
             break
-        vals = feed_values(t)
+        vals = parked_values(t) if a.keys == "parked" else feed_values(t)
         if a.keys == "attitude":
             vals = {k: vals[k] for k in ATTITUDE_KEYS}
         s.sendall(feed_lines(vals).encode())
@@ -1242,8 +1255,9 @@ def main(argv=None):
     f.add_argument("--hz", type=float, default=20.0)
     f.add_argument("--host", default="127.0.0.1")
     f.add_argument("--port", type=int, default=3490)
-    f.add_argument("--keys", choices=("all", "attitude"), default="all",
-                   help="all: attitude, air data and engine; attitude: DSP3h's 13 keys")
+    f.add_argument("--keys", choices=("all", "attitude", "parked"), default="all",
+                   help="all: attitude, air data and engine; attitude: DSP3h's 13 keys; "
+                        "parked: all, with attitude and position held still")
     s = sub.add_parser("sample")
     s.add_argument("out")
     s.add_argument("seconds", type=float)
