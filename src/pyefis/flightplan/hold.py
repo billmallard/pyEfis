@@ -55,6 +55,8 @@ import logging
 import sqlite3
 from dataclasses import dataclass
 
+from pyefis.common.heading import heading_text
+
 from . import geo
 from . import model
 from . import vocab
@@ -173,7 +175,7 @@ def norm_course(deg: float) -> float:
 
 def course_text(deg: float) -> str:
     """``310°``; north reads ``360°``, as a course is spoken."""
-    return "%03d°" % (int(round(norm_course(deg))) % 360 or 360)
+    return heading_text(deg)
 
 
 def angle_between(a: float, b: float) -> float:

@@ -206,6 +206,19 @@ def test_tap_on_one_object_opens_its_banner(fix, qtbot):
     assert "NM" in info
 
 
+@pytest.mark.parametrize("brg", [359.6, 0.2])
+def test_banner_bearing_north_reads_360(fix, qtbot, monkeypatch, brg):
+    # The one heading formatter (BRF6, pyEfis #787): the same as the HSI and the ND.
+    m = _map(qtbot)
+    _put_airports(m, [("KSBA", LAT0, LON0)])
+    x = m._transform()
+    _tap(m, x.cx + 3, x.cy + 3)
+    monkeypatch.setattr(m, "_magvar", lambda: None)
+    monkeypatch.setattr(moving_map.fp_geo, "initial_bearing", lambda *a: brg)
+    _title, info = m.pointer_banner_text()
+    assert "360°T" in info, info
+
+
 def test_stacked_objects_list_all_in_the_chooser(fix, qtbot):
     m = _map(qtbot)
     lat, lon = _world(m, 4, 0)

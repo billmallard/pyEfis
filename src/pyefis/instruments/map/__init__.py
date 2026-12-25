@@ -18,6 +18,7 @@ import pyavtools.fix as fix
 
 from pyefis import display_metrics
 from pyefis.common import non_finite
+from pyefis.common.heading import heading_text
 from pyefis import hmi
 from pyefis import kiosk
 from pyefis.flightplan import fixbridge as fp_fixbridge
@@ -2466,9 +2467,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         brg = fp_geo.initial_bearing(self._lat, self._lon, wp.lat, wp.lon)
         var = self._magvar()
         if var is None:
-            brg_txt = "%03d°T" % (int(round(brg)) % 360 or 360)
+            brg_txt = heading_text(brg, "°T")
         else:
-            brg_txt = "%03d°" % (int(round(brg + var)) % 360 or 360)
+            brg_txt = heading_text(brg + var)
         dist = fp_geo.distance_nm(self._lat, self._lon, wp.lat, wp.lon)
         info = "%s  %s NM" % (brg_txt, ("%.1f" % dist) if dist < 100 else "%d" % round(dist))
         elev = self._pointer.get("elev_ft") if self._pointer else None
