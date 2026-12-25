@@ -63,7 +63,12 @@ FIX_PORT=3490
 # `bin/pyefis` is deliberately narrower than a bare `pyefis`: every path on the
 # Beelink contains "pyefis" somewhere, including the venv interpreter that an
 # injector would also be launched with.
-FIX_ALLOW='fixgw|pyEfis\.py|bin/pyefis'
+# `sitlbench/bin/sitlbench\.py run` is SITLBENCH1's standing ArduPlane SITL
+# service on the Beelink (fix-gateway tools/sitl_bench, AER-8757). It is a
+# deliberate, long-lived bus client, and with MAVLINK's ahrs and gps off it
+# writes no attitude or position. Matched by its full script path and verb, so
+# any other script run from that venv is still a finding (AER-8893).
+FIX_ALLOW='fixgw|pyEfis\.py|bin/pyefis|sitlbench/bin/sitlbench\.py run'
 FINDINGS=0
 
 usage() {
