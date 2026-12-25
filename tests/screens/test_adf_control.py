@@ -277,6 +277,10 @@ def mode_button(qtbot, fix, adf_bus, hmi_actions):
     """The shipped button, built as tests/instruments/button builds one."""
     fix.db.define_item("TSBTN118", "Touch Button", "bool", None, None, "", 50000, "")
     fix.db.set_value("TSBTN118", False)
+    # define_item leaves bad and fail set until the gateway's first read
+    # answers; a flagged button cannot act (IFLAG10).
+    item = fix.db.get_item("TSBTN118")
+    item.bad = item.fail = item.old = False
     parent = QWidget()
     parent.screenName = "TEST"
     parent.parent = mock.Mock()
