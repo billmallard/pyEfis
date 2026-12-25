@@ -38,7 +38,7 @@ from pyefis.instruments import helpers
 from pyefis.instruments import conditions
 from pyefis.instruments.helpers import bugs
 
-# A button whose key is old or failed draws in these, its state removed
+# A toggle whose key is old or failed draws in these, its state removed
 # (IFLAG10).
 FLAGGED_BG = "#505050"
 FLAGGED_FG = "#a0a0a0"
@@ -118,8 +118,7 @@ class Button(QWidget):
             self._button.setAutoRepeatDelay(self.config.get('repeat_delay', 300))
         else:
             raise SyntaxError(f"Unknown button type '{btype}'")
-        # A missing key's stand-in is failed, so it is flagged too.
-        self._button.setEnabled(not self._flagged())
+        self._button.setEnabled(not (self._missing or self._flagged()))
         #self._dbkey = fix.db.get_item(self.config['dbkey'])
         #self._dbkey.valueChanged[bool].connect(self.dbkeyChanged)
 
@@ -137,8 +136,8 @@ class Button(QWidget):
         # On startup set button back to proper state
         self._button.setChecked(bool(self._dbkey.value) and not self._flagged())
         self._dbkey.valueChanged[bool].connect(self.dbkeyChanged)
-        self._dbkey.oldChanged[bool].connect(self.dbkeyFlagChanged)
-        self._dbkey.failChanged[bool].connect(self.dbkeyFlagChanged)
+        # Through the shared subscription (ARCHG4): only old and fail act.
+        conditions.connect_item(self._dbkey, self._dbkeySignal)
         self.processConditions()
 
     def enterEvent(self, QEvent):
@@ -147,15 +146,22 @@ class Button(QWidget):
             fix.db.set_value('HIDEBUTTON', False)
 
     def _flagged(self):
-        # The key's writer stopped (old) or failed: the state the button
-        # last showed may not be the gateway's now (IFLAG10).
-        return bool(self._dbkey.old or self._dbkey.fail)
+        # A toggle shows its key's state; once the key's writer stopped (old)
+        # or failed, that may not be the gateway's state now (IFLAG10). A
+        # missing key's stand-in is failed, so it is flagged too. A simple or
+        # repeat button shows no state, and its press is often local (a
+        # screen change), so a lost gateway leaves it working.
+        return self._toggle and bool(self._dbkey.old or self._dbkey.fail)
 
-    def dbkeyFlagChanged(self, state):
+    def _dbkeySignal(self, key, signal):
+        if signal in ("old", "fail"):
+            self.dbkeyFlagChanged()
+
+    def dbkeyFlagChanged(self, state=None):
         # Flagged, the button cannot act and shows no state; cleared, it
         # takes up its key's value again.
         flagged = self._flagged()
-        self._button.setEnabled(not flagged)
+        self._button.setEnabled(not (self._missing or flagged))
         if self._toggle:
             with QSignalBlocker(self._button):
                 self._button.setChecked(bool(self._dbkey.value) and not flagged)
@@ -364,7 +370,7 @@ class Button(QWidget):
             if args.lower() == 'disable':
               self._button.setEnabled(False)
             elif args.lower() == 'enable':
-              self._button.setEnabled(not self._flagged())
+              self._button.setEnabled(not (self._missing or self._flagged()))
             elif args.lower() == 'checked' and not self._button.isChecked():
                 self._button.blockSignals(True)
                 self._button.setChecked(True)

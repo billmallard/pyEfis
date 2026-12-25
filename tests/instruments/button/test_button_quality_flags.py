@@ -1,9 +1,11 @@
-"""IFLAG10: a button honours its own key's old and fail flags.
+"""IFLAG10: a toggle button honours its own key's old and fail flags.
 
 The gateway flags the key when its writer stops (old) or fails; the state the
-button last showed may then not be the one the gateway holds. Flagged, the
-button shows no state, draws in the flagged colours and a press reaches
-nothing; cleared, it takes up its key's value again."""
+toggle last showed may then not be the one the gateway holds. Flagged, the
+toggle shows no state, draws in the flagged colours and a press reaches
+nothing; cleared, it takes up its key's value again. A simple button shows no
+state and its press is often local (a screen change), so it keeps working:
+every key goes failed when the gateway link drops."""
 from unittest import mock
 
 import pytest
@@ -106,3 +108,22 @@ def test_an_encoder_highlight_still_shows_on_a_flagged_button(fix, parent, qtbot
     fix.db.get_item("TSBTN14").fail = True
     widget.enc_highlight(True)
     assert "#ffa500" in widget._applied_sheet
+
+
+@pytest.mark.parametrize("flag", ["old", "fail"])
+def test_a_simple_button_still_acts_on_a_flagged_key(fix, parent, qtbot, flag):
+    hmi.initialize({})
+    widget = button.Button(parent, config_file="tests/data/buttons/simple.yaml")
+    qtbot.addWidget(parent)
+    qtbot.addWidget(widget)
+    parent.resize(200, 200)
+    parent.show()
+    widget.resize(100, 80)
+    widget.show()
+    qtbot.waitExposed(widget)
+    normal_sheet = widget._applied_sheet
+    setattr(fix.db.get_item("TSBTN10"), flag, True)
+    assert widget._button.isEnabled()
+    assert widget._applied_sheet == normal_sheet
+    with qtbot.waitSignal(hmi.actions.setInstUnits, timeout=2000):
+        qtbot.mouseClick(widget._button, Qt.MouseButton.LeftButton)

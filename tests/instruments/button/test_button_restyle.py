@@ -36,12 +36,6 @@ def engine_keys(fix):
         fix.db.set_value(key, 300)
         item = fix.db.get_item(key)
         item.bad = item.fail = item.old = item.annunciate = False
-    # The button's own key, defined and clean as the gateway has it: the
-    # failed stand-in for a missing one draws the flagged look (IFLAG10).
-    fix.db.define_item("TSBTN112", "Touch Button 12", "bool", None, None, "", 0, "")
-    item = fix.db.get_item("TSBTN112")
-    item.value = False
-    item.bad = item.fail = item.old = False
     return fix
 
 
