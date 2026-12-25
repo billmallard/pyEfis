@@ -344,7 +344,7 @@ def _show_box(qtbot, mode):
 
 
 @pytest.mark.parametrize("mode,key", [(0, "TAS"), (1, "GS"), (2, "IAS")])
-@pytest.mark.parametrize("flag,text", [("fail", "XXX"), ("old", ""), ("bad", "")])
+@pytest.mark.parametrize("flag,text", [("fail", "XXX"), ("old", "XXX"), ("bad", "")])
 def test_airspeed_box_flag_change_with_steady_value(fix, qtbot, mode, key, flag, text):
     """CERT1d: a flag that changes while the value holds steady repaints the
     box at once, and clearing it brings the number back."""

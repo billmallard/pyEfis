@@ -149,7 +149,7 @@ class VSI_Dial(QWidget):
         f = QFont(self.font_family)
         f.setPixelSize(self.fontSize)
 
-        if self.item.old or self.item.bad:
+        if self.item.bad:
             warn_font = QFont(self.font_family, 30, QFont.Weight.Bold)
             dialPen = QPen(QColor(Qt.GlobalColor.gray))
             dialBrush = QBrush(QColor(Qt.GlobalColor.gray))
@@ -161,7 +161,9 @@ class VSI_Dial(QWidget):
         dial.setFont(f)
         dial.setBrush(dialBrush)
 
-        if self.item.fail or self._nonfinite:
+        # Old removes the needle as fail does: the source stopped, so a
+        # needle would hold a frozen rate (IFLAG7, VSI-ANN-001).
+        if helpers.tape_invalid(self.item) or self._nonfinite:
             warn_font = QFont(self.font_family, 30, QFont.Weight.Bold)
             dial.resetTransform()
             dial.setPen (QPen(QColor(Qt.GlobalColor.red)))
