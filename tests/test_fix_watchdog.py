@@ -255,6 +255,8 @@ def test_without_watchdog_hung_gateway_leaves_data_good(gateway_and_db, qtbot):
 
 
 def test_hung_gateway_marks_primary_flight_data_failed(gateway_and_db, qtbot):
+    """LINK-TRIP-001, LINK-TRIP-002: a live gateway with steady values does not
+    trip; once it hangs with the socket open, every key is marked failed."""
     gw, db = gateway_and_db
     w = make_watchdog(db)
     qtbot.wait(int(3 * INTERVAL_S * 1000))
@@ -272,6 +274,7 @@ def test_hung_gateway_marks_primary_flight_data_failed(gateway_and_db, qtbot):
 
 
 def test_reset_connection_marks_primary_flight_data_failed(gateway_and_db, qtbot):
+    """LINK-TRIP-001: a link that dies with an error marks every key failed."""
     # A link that dies with an error: the client's recv() raises and it
     # drops into its reconnect loop without marking anything failed.
     gw, db = gateway_and_db
@@ -279,11 +282,13 @@ def test_reset_connection_marks_primary_flight_data_failed(gateway_and_db, qtbot
     gw.reset()
     qtbot.waitUntil(lambda: all(i.fail for i in primary_items(db)),
                     timeout=WAIT_MS)
+    assert all(i.fail for i in all_items(db))
     assert w.tripped
     w.stop()
 
 
 def test_next_good_frame_clears_the_failed_state(gateway_and_db, qtbot):
+    """LINK-CLR-001: the next frame clears the trip and re-reads every item."""
     gw, db = gateway_and_db
     w = make_watchdog(db)
     gw.hang()
@@ -301,6 +306,7 @@ def test_next_good_frame_clears_the_failed_state(gateway_and_db, qtbot):
 
 def test_a_key_pyefis_wrote_during_an_outage_recovers_clean(
         gateway_and_db, qtbot, monkeypatch):
+    """LINK-CLR-002: a key pyEfis wrote while the link was down recovers clean."""
     # FAILSTICK1 (AER-8142): the map publishes its range while the link is
     # down and every item is marked failed.  Nothing else writes MAPRANGE,
     # so the recovery re-read returns whatever flags that write left.
@@ -355,6 +361,8 @@ class FakeDB:
 
 
 def test_liveness_ignores_wall_clock_steps(qtbot):
+    """LINK-CLK-001, LINK-TRIP-001, LINK-TRIP-002: a timestamp change is a frame,
+    silence is timed on the monotonic clock, one trip per outage, a ping per check."""
     # The item timestamp is wall-clock (a GPS time set can step it back);
     # the watchdog only asks whether it changed, timed on its own clock.
     now = [100.0]
@@ -380,6 +388,7 @@ def test_liveness_ignores_wall_clock_steps(qtbot):
 
 
 def test_start_picks_first_present_key_and_honours_config(qtbot):
+    """LINK-CFG-001, LINK-CFG-002, LINK-CFG-003: FixLinkTimeout and FixLinkPingKey."""
     db = FakeDB(keys=("ALT",))
     w = fix_watchdog.start(db, {"FixLinkTimeout": 3})
     assert w.ping_key == "ALT" and w.timeout == 3.0
@@ -388,6 +397,19 @@ def test_start_picks_first_present_key_and_honours_config(qtbot):
     assert fix_watchdog.start(FakeDB(keys=("OAT",)), {}) is None
     w = fix_watchdog.start(FakeDB(keys=("OAT",)), {"FixLinkPingKey": "OAT"})
     assert w.ping_key == "OAT" and w.timeout == fix_watchdog.DEFAULT_TIMEOUT_S
+    w.stop()
+
+
+def test_default_timeout_and_check_interval(qtbot):
+    """LINK-CFG-001, LINK-CFG-003: 2.0 s by default, checked every 0.5 s or
+    every half timeout; the first default ping key present is used."""
+    w = fix_watchdog.start(FakeDB(keys=("IAS", "ROLL")), {})
+    assert w.ping_key == "ROLL"
+    assert w.timeout == 2.0 and w.interval == 0.5
+    assert w._timer.interval() == 500
+    w.stop()
+    w = fix_watchdog.start(FakeDB(), {"FixLinkTimeout": 0.6})
+    assert w.interval == pytest.approx(0.3)
     w.stop()
 
 
@@ -431,6 +453,8 @@ def amber_pixels(window, rect):
 
 @pytest.mark.parametrize("db,config,reason", OFF_PATHS)
 def test_watchdog_off_is_shown_on_the_glass(window, db, config, reason):
+    """LINK-CUE-001: each way the watchdog can be off records why and puts
+    the cue on the glass."""
     assert fix_watchdog.start(db, config) is None
     assert fix_watchdog.off_reason == reason
     cue = fix_watchdog.show_off_cue(window, fix_watchdog.off_reason)
@@ -442,6 +466,7 @@ def test_watchdog_off_is_shown_on_the_glass(window, db, config, reason):
 
 
 def test_running_watchdog_shows_no_cue(window):
+    """LINK-CUE-002: a running watchdog shows no cue."""
     w = fix_watchdog.start(FakeDB(), {})
     assert w is not None and fix_watchdog.off_reason is None
     assert fix_watchdog.show_off_cue(window, fix_watchdog.off_reason) is None
@@ -450,6 +475,7 @@ def test_running_watchdog_shows_no_cue(window):
 
 
 def test_off_cue_clears_the_demo_strip_and_follows_resize(window):
+    """LINK-CUE-001: the cue sits below the DEMO strip, refits and passes touch."""
     cue = fix_watchdog.show_off_cue(window, fix_watchdog.OFF_DISABLED)
     demo_h = max(18, int(window.height() * 0.035))
     assert cue.geometry().top() > demo_h
