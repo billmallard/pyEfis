@@ -801,14 +801,13 @@ class SVSGLRenderer:
         self._overlay_program: QOpenGLShaderProgram | None = None
         self._overlay_vao: QOpenGLVertexArrayObject | None = None
         self._overlay_vbo: QOpenGLBuffer | None = None
-        self._overlay_vbo_capacity = 0   # current GL-side buffer size in floats
         self._overlay_a_world_pos = -1
         self._overlay_u: dict[str, int] = {}
         # Widest line width the driver supports (queried lazily on the
         # first obstacle draw; 1.0 on desktop core profiles, ~10 on V3D).
         self._max_line_width: float | None = None
         # Persistent per-layer VBOs for the large static overlays
-        # (water, highways): slot -> {vao, vbo, cap, ref, n, frame}.
+        # (water, highways): slot -> {vao, vbo, ref, n, frame}.
         self._layer_buffers = {}
         # Same idea for the textured (atlas) overlays — obstacles,
         # airport flags, designators. Keeps the _to_enu + GPU upload off
@@ -823,7 +822,6 @@ class SVSGLRenderer:
         self._text_program: QOpenGLShaderProgram | None = None
         self._text_vao: QOpenGLVertexArrayObject | None = None
         self._text_vbo: QOpenGLBuffer | None = None
-        self._text_vbo_capacity = 0
         self._text_a_world_pos = -1
         self._text_a_uv = -1
         self._text_u: dict[str, int] = {}
@@ -1322,14 +1320,13 @@ class SVSGLRenderer:
         try:
             self._overlay_vbo.bind()
             try:
-                if n_bytes > self._overlay_vbo_capacity:
-                    # Allocate a fresh buffer at >= the requested size.
-                    self._overlay_vbo.allocate(
-                        vertices_np.tobytes(), n_bytes)
-                    self._overlay_vbo_capacity = n_bytes
-                else:
-                    self._overlay_vbo.write(0, vertices_np.tobytes(),
-                                            n_bytes)
+                # Orphan, never write in place: an earlier draw this
+                # frame still reads this buffer, and a partial
+                # glBufferSubData makes a tiled GPU (Mesa V3D, Pi 5)
+                # submit the frame so far and block until it finishes
+                # (SVSGL1, docs/perf/svsgl1/). glBufferData hands the
+                # driver a fresh store and never waits.
+                self._overlay_vbo.allocate(vertices_np.tobytes(), n_bytes)
             finally:
                 self._overlay_vbo.release()
             self._overlay_program.setUniformValue(
@@ -1375,7 +1372,7 @@ class SVSGLRenderer:
                     vbo.release()
             finally:
                 vao.release()
-            st = {"vao": vao, "vbo": vbo, "cap": 0,
+            st = {"vao": vao, "vbo": vbo,
                   "ref": None, "n": 0, "frame": None}
             self._layer_buffers[slot] = st
         frame_key = (self._patch_origin,
@@ -1388,11 +1385,8 @@ class SVSGLRenderer:
                 n_bytes = enu.size * 4
                 st["vbo"].bind()
                 try:
-                    if n_bytes > st["cap"]:
-                        st["vbo"].allocate(enu.tobytes(), n_bytes)
-                        st["cap"] = n_bytes
-                    else:
-                        st["vbo"].write(0, enu.tobytes(), n_bytes)
+                    # Orphan (see _draw_overlay_primitive).
+                    st["vbo"].allocate(enu.tobytes(), n_bytes)
                 finally:
                     st["vbo"].release()
                 st["ref"] = weakref.ref(vertices_np)
@@ -1510,11 +1504,8 @@ class SVSGLRenderer:
         try:
             self._text_vbo.bind()
             try:
-                if n_bytes > self._text_vbo_capacity:
-                    self._text_vbo.allocate(verts_np.tobytes(), n_bytes)
-                    self._text_vbo_capacity = n_bytes
-                else:
-                    self._text_vbo.write(0, verts_np.tobytes(), n_bytes)
+                # Orphan (see _draw_overlay_primitive).
+                self._text_vbo.allocate(verts_np.tobytes(), n_bytes)
             finally:
                 self._text_vbo.release()
             self._text_program.setUniformValue(
@@ -1558,7 +1549,7 @@ class SVSGLRenderer:
                     vbo.release()
             finally:
                 vao.release()
-            st = {"vao": vao, "vbo": vbo, "cap": 0,
+            st = {"vao": vao, "vbo": vbo,
                   "ref": None, "n": 0, "frame": None}
             self._text_layer_buffers[slot] = st
         frame_key = (self._patch_origin,
@@ -1571,11 +1562,8 @@ class SVSGLRenderer:
                 n_bytes = enu.size * 4
                 st["vbo"].bind()
                 try:
-                    if n_bytes > st["cap"]:
-                        st["vbo"].allocate(enu.tobytes(), n_bytes)
-                        st["cap"] = n_bytes
-                    else:
-                        st["vbo"].write(0, enu.tobytes(), n_bytes)
+                    # Orphan (see _draw_overlay_primitive).
+                    st["vbo"].allocate(enu.tobytes(), n_bytes)
                 finally:
                     st["vbo"].release()
                 st["ref"] = weakref.ref(verts_np)
