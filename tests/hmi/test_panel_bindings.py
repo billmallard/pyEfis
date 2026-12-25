@@ -234,6 +234,17 @@ def test_nav_standby_focus_buttons_and_bindings(n):
             if b["key"] == key] == [("focus", "NAV%dSTDFREQ" % n)]
 
 
+@pytest.mark.parametrize("n", [1, 2])
+def test_nav_course_focus_buttons_and_bindings(n):
+    # NAVCRS1: the Tessera NAV page's CRS key (TESSCRS1) pulses 69 or 70, and
+    # the button and its stock binding give the knob to NAVn's course.
+    path = os.path.join(CONFIG, "buttons", "nav%d-crs-focus.yaml" % n)
+    key = "TSBTN{id}%d" % (68 + n)
+    assert _button_command(path) == (key, [("focus", "NAV%dCRS" % n)], (None, None))
+    assert [(b["action"], b["args"]) for b in _stock_bindings()
+            if b["key"] == key] == [("focus", "NAV%dCRS" % n)]
+
+
 def test_each_binding_is_its_button_files_command():
     # A binding and the button file it stands for must not drift apart.
     commands = {}
@@ -243,12 +254,13 @@ def test_each_binding_is_its_button_files_command():
             commands[cmd[0]] = cmd
     stock = _stock_bindings()
     # 29 one-action buttons (the COM standby focus pair is TESS6's), the six
-    # two-action flight plan launchers (TESS7) and the NAV standby focus pair
-    # (NAVR2): one binding per action, in the file's order.  The map page's
+    # two-action flight plan launchers (TESS7), the NAV standby focus pair
+    # (NAVR2) and the NAV course focus pair (NAVCRS1): one binding per
+    # action, in the file's order.  The map page's
     # fourteen (MAPCTL2, TRAFFIC from MAPCTL3, AIRSPACE from AIRSP5, the
     # orientation from MAPORIENT1, the ND from TESSND1 and GLIDE from GLIDE5)
     # are the wiki's list for a panel, held to their button files the same way.
-    assert len(stock) == 29 + 6 * 2 + 2
+    assert len(stock) == 29 + 6 * 2 + 2 + 2
     map_page = _map_page_bindings()
     assert len(map_page) == 14
     bindings = stock + map_page
@@ -266,12 +278,13 @@ def test_each_binding_is_its_button_files_command():
                 assert (b["repeat_delay"], b["repeat_interval"]) == (delay, interval)
     # Every invisible command button and the heading-bug, CDI-source,
     # baro-focus, map-range, autopilot target-focus, release-focus, flight
-    # plan launcher and COM and NAV standby-focus buttons have a binding.
+    # plan launcher, COM and NAV standby-focus and NAV course-focus buttons
+    # have a binding.
     names = ("*-invisible.yaml", "heading-bug-*.yaml", "cdi-source.yaml",
              "baro-focus.yaml", "map-range-*.yaml", "altsel-focus.yaml",
              "*-target-focus.yaml", "release-focus.yaml", "fpl-launch-*.yaml",
              "map-declutter.yaml", "com*-standby-focus.yaml",
-             "nav*-standby-focus.yaml")
+             "nav*-standby-focus.yaml", "nav*-crs-focus.yaml")
     expected = {
         _button_command(p)[0]
         for name in names

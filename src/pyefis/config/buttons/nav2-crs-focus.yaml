@@ -1,0 +1,14 @@
+type: simple
+text: "NAV2\nCRS"
+dbkey: TSBTN{id}70
+bg_color: "#101418"
+fg_color: "#00ff00"
+# Momentary: give the knob to NAV2's course, as a touch on the CRS box of
+# its nav_radio does (NAVCRS1, the Tessera NAV page's CRS key, TESSCRS1).
+# The knob writes NAV2CRS, whatever the HSI's source is.  Nothing happens
+# if no value on the showing screen edits it.  TSBTN{id}70 needs a
+# fix-gateway with 70 touchscreen buttons a node (variables.yaml `s`).
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - focus: NAV2CRS
