@@ -56,8 +56,9 @@ class FakeResource:
 
 
 # BINDMERGE1: main supplies the stock bindings layer's include name when the
-# preferences lack it.
-STOCK_INCLUDE = {"DATABINDING_STOCK": "databindings/stock.yaml"}
+# preferences lack it, and BINDPANEL1 the empty panel layer's.
+STOCK_INCLUDE = {"DATABINDING_STOCK": "databindings/stock.yaml",
+                 "DATABINDING_MANAGED": "databindings/panel_none.yaml"}
 
 
 @pytest.fixture

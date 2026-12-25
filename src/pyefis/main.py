@@ -376,6 +376,9 @@ def main():
     # include name; the stock file is always databindings/stock.yaml.
     preferences.setdefault("includes", {}).setdefault(
         "DATABINDING_STOCK", "databindings/stock.yaml")
+    # BINDPANEL1: likewise the panel layer's; stock ships it empty.
+    preferences["includes"].setdefault(
+        "DATABINDING_MANAGED", "databindings/panel_none.yaml")
 
     config = cfg.from_yaml(config_file,preferences=preferences)
     add_stock_bindings_layer(config, config_path, preferences)
