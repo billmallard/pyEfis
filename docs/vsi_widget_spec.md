@@ -23,8 +23,8 @@ that bar and tracks the gaps.
 Three VSI variants share the `VS` FIX item:
 
 - **`VSI_Dial`** — round dial, moving needle, ±`maxRange` (2,000 fpm) over `maxAngle`
-  (170°), labeled 100-ft/min ticks. **Annunciates**: `fail` → red `XXX`; `old`/`bad` →
-  grey.
+  (170°), labeled 100-ft/min ticks. **Annunciates**: `fail` or `old` → red `XXX`, no
+  needle (old since IFLAG7); `bad` → grey needle.
 - **`VSI_PFD`** — a vertical scale with a **magenta moving dot**, mildly compressed
   (`scaleRoot` 0.8) so resolution is finer near zero; marks at 500/1000/1500/2000 fpm each
   side of a zero reference. **Annunciation: none** — the dot always draws magenta.
