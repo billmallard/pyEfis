@@ -1,0 +1,1546 @@
+[
+ {
+  "config": "pi5-base-r1",
+  "meta": {
+   "config": "pi5-base-r1",
+   "processes": 1,
+   "second_content": null,
+   "feed_hz": 20.0,
+   "secs": 90.0,
+   "host": "pyefis",
+   "rev": "4ffbdada56c22b5d42c475c020ed312a690f1edc",
+   "started": "2026-12-25T09:57:25-0600",
+   "platform": {
+    "board": "Raspberry Pi 5 Model B Rev 1.1",
+    "soc": "brcm,bcm2712",
+    "soc_variant": "bcm2712d0",
+    "cpu_part": "0x41:0xd0b",
+    "cpu_model": "Cortex-A76",
+    "revision": "d04171",
+    "cpus_online": "0-3",
+    "cpus_online_count": 4,
+    "cpufreq": [
+     {
+      "policy": "policy0",
+      "cpus": "0 1 2 3",
+      "driver": "cpufreq-dt",
+      "governor": "ondemand",
+      "min_khz": 1500000,
+      "max_khz": 2400000,
+      "hw_min_khz": 1500000,
+      "hw_max_khz": 2400000,
+      "cur_khz": 1800000
+     }
+    ],
+    "governor": "ondemand",
+    "affinity": "0-3",
+    "affinity_count": 4,
+    "throttle": {
+     "get_throttled": "0xe0000",
+     "now": [],
+     "since_boot": [
+      "arm_freq_capped",
+      "throttled",
+      "soft_temp_limit"
+     ],
+     "under_voltage_alarm": false
+    },
+    "temperature_c": {
+     "cpu-thermal": 68.85
+    },
+    "soc_temp_c": 68.85,
+    "kernel_cmdline": "reboot=w coherent_pool=1M 8250.nr_uarts=1 pci=pcie_bus_safe cgroup_disable=memory numa_policy=interleave nvme.max_host_mem_size_mb=32 numa=fake=8 system_heap.max_order=0 iommu_dma_numa_policy=interleave smsc95xx.macaddr=<redacted> vc_mem.mem_base=0x3fc00000 vc_mem.mem_size=0x40000000 console=ttyAMA10,115200 console=tty1 root=PARTUUID=<redacted> rootfstype=ext4 fsck.repair=yes rootwait quiet splash plymouth.ignore-serial-consoles cfg80211.ieee80211_regdom=US ds=<redacted>"
+   },
+   "bench": "pi5",
+   "issue": "AER-8918",
+   "feed_keys": "all"
+  },
+  "repeats": 1,
+  "second_content": null,
+  "main_attitude": {
+   "min": 10.33,
+   "max": 10.33,
+   "mean": 10.33,
+   "n": 1
+  },
+  "main_air": {
+   "min": 9.82,
+   "max": 9.82,
+   "mean": 9.82,
+   "n": 1
+  },
+  "second_metric": null,
+  "gap_p95_ms": {
+   "min": 296.22,
+   "max": 296.22,
+   "mean": 296.22,
+   "n": 1
+  },
+  "gui_busy": {
+   "min": 0.91,
+   "max": 0.91,
+   "mean": 0.91,
+   "n": 1
+  },
+  "gui_cpu": {
+   "min": 57.63,
+   "max": 57.63,
+   "mean": 57.63,
+   "n": 1
+  },
+  "proc_cpu": {
+   "min": 77.78,
+   "max": 77.78,
+   "mean": 77.78,
+   "n": 1
+  },
+  "gpu_render": {
+   "min": 52.49,
+   "max": 52.49,
+   "mean": 52.49,
+   "n": 1
+  },
+  "gpu_all": {
+   "min": 56.2,
+   "max": 56.2,
+   "mean": 56.2,
+   "n": 1
+  },
+  "metacall_ms_per_s": {
+   "min": 94.45,
+   "max": 94.45,
+   "mean": 94.45,
+   "n": 1
+  },
+  "timer_ms_per_s": {
+   "min": -5.35,
+   "max": -5.35,
+   "mean": -5.35,
+   "n": 1
+  },
+  "svs_fps": {
+   "min": 10.33,
+   "max": 10.33,
+   "mean": 10.33,
+   "n": 1
+  },
+  "touch_press_to_frame_ms": null,
+  "gap_max_ms": {
+   "min": 510.16,
+   "max": 510.16,
+   "mean": 510.16,
+   "n": 1
+  },
+  "touch_inject_to_press_ms": null,
+  "touch_inject_to_frame_ms": null,
+  "touch_inject_to_frame_max_ms": null,
+  "touch_missed": null,
+  "main_air_slowest": "HSI",
+  "second_slowest": null,
+  "windows": {
+   "EFIS": {
+    "fps": {
+     "min": 25.45,
+     "max": 25.45,
+     "mean": 25.45,
+     "n": 1
+    },
+    "frame_ms": {
+     "min": 32.53,
+     "max": 32.53,
+     "mean": 32.53,
+     "n": 1
+    },
+    "paint_ms": {
+     "min": 22.28,
+     "max": 22.28,
+     "mean": 22.28,
+     "n": 1
+    },
+    "compose_swap_ms": {
+     "min": 3.59,
+     "max": 3.59,
+     "mean": 3.59,
+     "n": 1
+    },
+    "flush_other_ms": {
+     "min": 6.67,
+     "max": 6.67,
+     "mean": 6.67,
+     "n": 1
+    }
+   }
+  },
+  "sys": {
+   "cpu_mhz": {
+    "min": 2377.0,
+    "max": 2377.0,
+    "mean": 2377.0,
+    "n": 1
+   },
+   "gpu_mhz": {
+    "min": 960.0,
+    "max": 960.0,
+    "mean": 960.0,
+    "n": 1
+   },
+   "temp_c": {
+    "min": 74.9,
+    "max": 74.9,
+    "mean": 74.9,
+    "n": 1
+   },
+   "system_cpu": {
+    "min": 25.0,
+    "max": 25.0,
+    "mean": 25.0,
+    "n": 1
+   },
+   "server_cpu": {
+    "min": 0.9,
+    "max": 0.9,
+    "mean": 0.9,
+    "n": 1
+   },
+   "server_gpu": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   },
+   "throttled_any": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   }
+  },
+  "threads": {
+   "GUI": 57.6,
+   "python": 10.2,
+   "Thread (pooled)": 9.6,
+   "WaylandEventThr": 0.2,
+   "ScheduleThread": 0.2,
+   "QDBusConnection": 0.0,
+   "python:disk$0": 0.0
+  },
+  "excl_ms_per_s": {
+   "Paint": 529.1,
+   "UpdateRequest": 295.2,
+   "MetaCall:QObject": 88.6,
+   "MetaCall:QGraphicsScene": 3.0,
+   "MetaCall:HSI": 2.2,
+   "MetaCall:AI": 0.6,
+   "Timer:QObject": 0.3,
+   "ChildRemoved": 0.1,
+   "ChildAdded": 0.1,
+   "Hide": 0.0,
+   "ShowToParent": 0.0,
+   "HideToParent": 0.0
+  },
+  "verdict": {
+   "main_attitude": {
+    "level": "fail",
+    "margin": 0.69
+   },
+   "main_air": {
+    "level": "fail",
+    "margin": 0.65
+   },
+   "gap_p95": {
+    "level": "fail",
+    "margin": 0.84
+   },
+   "overall": "fail"
+  }
+ },
+ {
+  "config": "pi5-fix-r1",
+  "meta": {
+   "config": "pi5-fix-r1",
+   "processes": 1,
+   "second_content": null,
+   "feed_hz": 20.0,
+   "secs": 90.0,
+   "host": "pyefis",
+   "rev": "4ffbdada56c22b5d42c475c020ed312a690f1edc",
+   "started": "2026-12-25T09:59:47-0600",
+   "platform": {
+    "board": "Raspberry Pi 5 Model B Rev 1.1",
+    "soc": "brcm,bcm2712",
+    "soc_variant": "bcm2712d0",
+    "cpu_part": "0x41:0xd0b",
+    "cpu_model": "Cortex-A76",
+    "revision": "d04171",
+    "cpus_online": "0-3",
+    "cpus_online_count": 4,
+    "cpufreq": [
+     {
+      "policy": "policy0",
+      "cpus": "0 1 2 3",
+      "driver": "cpufreq-dt",
+      "governor": "ondemand",
+      "min_khz": 1500000,
+      "max_khz": 2400000,
+      "hw_min_khz": 1500000,
+      "hw_max_khz": 2400000,
+      "cur_khz": 1700000
+     }
+    ],
+    "governor": "ondemand",
+    "affinity": "0-3",
+    "affinity_count": 4,
+    "throttle": {
+     "get_throttled": "0xe0000",
+     "now": [],
+     "since_boot": [
+      "arm_freq_capped",
+      "throttled",
+      "soft_temp_limit"
+     ],
+     "under_voltage_alarm": false
+    },
+    "temperature_c": {
+     "cpu-thermal": 69.95
+    },
+    "soc_temp_c": 69.95,
+    "kernel_cmdline": "reboot=w coherent_pool=1M 8250.nr_uarts=1 pci=pcie_bus_safe cgroup_disable=memory numa_policy=interleave nvme.max_host_mem_size_mb=32 numa=fake=8 system_heap.max_order=0 iommu_dma_numa_policy=interleave smsc95xx.macaddr=<redacted> vc_mem.mem_base=0x3fc00000 vc_mem.mem_size=0x40000000 console=ttyAMA10,115200 console=tty1 root=PARTUUID=<redacted> rootfstype=ext4 fsck.repair=yes rootwait quiet splash plymouth.ignore-serial-consoles cfg80211.ieee80211_regdom=US ds=<redacted>"
+   },
+   "bench": "pi5",
+   "issue": "AER-8918",
+   "feed_keys": "all"
+  },
+  "repeats": 1,
+  "second_content": null,
+  "main_attitude": {
+   "min": 12.75,
+   "max": 12.75,
+   "mean": 12.75,
+   "n": 1
+  },
+  "main_air": {
+   "min": 10.71,
+   "max": 10.71,
+   "mean": 10.71,
+   "n": 1
+  },
+  "second_metric": null,
+  "gap_p95_ms": {
+   "min": 247.97,
+   "max": 247.97,
+   "mean": 247.97,
+   "n": 1
+  },
+  "gui_busy": {
+   "min": 0.92,
+   "max": 0.92,
+   "mean": 0.92,
+   "n": 1
+  },
+  "gui_cpu": {
+   "min": 62.04,
+   "max": 62.04,
+   "mean": 62.04,
+   "n": 1
+  },
+  "proc_cpu": {
+   "min": 82.3,
+   "max": 82.3,
+   "mean": 82.3,
+   "n": 1
+  },
+  "gpu_render": {
+   "min": 54.5,
+   "max": 54.5,
+   "mean": 54.5,
+   "n": 1
+  },
+  "gpu_all": {
+   "min": 59.19,
+   "max": 59.19,
+   "mean": 59.19,
+   "n": 1
+  },
+  "metacall_ms_per_s": {
+   "min": 95.3,
+   "max": 95.3,
+   "mean": 95.3,
+   "n": 1
+  },
+  "timer_ms_per_s": {
+   "min": -7.13,
+   "max": -7.13,
+   "mean": -7.13,
+   "n": 1
+  },
+  "svs_fps": {
+   "min": 12.75,
+   "max": 12.75,
+   "mean": 12.75,
+   "n": 1
+  },
+  "touch_press_to_frame_ms": null,
+  "gap_max_ms": {
+   "min": 447.68,
+   "max": 447.68,
+   "mean": 447.68,
+   "n": 1
+  },
+  "touch_inject_to_press_ms": null,
+  "touch_inject_to_frame_ms": null,
+  "touch_inject_to_frame_max_ms": null,
+  "touch_missed": null,
+  "main_air_slowest": "HSI",
+  "second_slowest": null,
+  "windows": {
+   "EFIS": {
+    "fps": {
+     "min": 29.33,
+     "max": 29.33,
+     "mean": 29.33,
+     "n": 1
+    },
+    "frame_ms": {
+     "min": 27.71,
+     "max": 27.71,
+     "mean": 27.71,
+     "n": 1
+    },
+    "paint_ms": {
+     "min": 13.87,
+     "max": 13.87,
+     "mean": 13.87,
+     "n": 1
+    },
+    "compose_swap_ms": {
+     "min": 3.43,
+     "max": 3.43,
+     "mean": 3.43,
+     "n": 1
+    },
+    "flush_other_ms": {
+     "min": 10.41,
+     "max": 10.41,
+     "mean": 10.41,
+     "n": 1
+    }
+   }
+  },
+  "sys": {
+   "cpu_mhz": {
+    "min": 2380.0,
+    "max": 2380.0,
+    "mean": 2380.0,
+    "n": 1
+   },
+   "gpu_mhz": {
+    "min": 960.0,
+    "max": 960.0,
+    "mean": 960.0,
+    "n": 1
+   },
+   "temp_c": {
+    "min": 76.6,
+    "max": 76.6,
+    "mean": 76.6,
+    "n": 1
+   },
+   "system_cpu": {
+    "min": 25.2,
+    "max": 25.2,
+    "mean": 25.2,
+    "n": 1
+   },
+   "server_cpu": {
+    "min": 1.1,
+    "max": 1.1,
+    "mean": 1.1,
+    "n": 1
+   },
+   "server_gpu": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   },
+   "throttled_any": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   }
+  },
+  "threads": {
+   "GUI": 62.0,
+   "Thread (pooled)": 10.4,
+   "python": 9.4,
+   "WaylandEventThr": 0.2,
+   "ScheduleThread": 0.1,
+   "QDBusConnection": 0.0,
+   "python:disk$0": 0.0
+  },
+  "excl_ms_per_s": {
+   "UpdateRequest": 437.0,
+   "Paint": 389.9,
+   "MetaCall:QObject": 89.0,
+   "MetaCall:QGraphicsScene": 3.2,
+   "MetaCall:HSI": 2.3,
+   "MetaCall:AI": 0.7,
+   "Timer:QObject": 0.4,
+   "ChildRemoved": 0.1,
+   "ChildAdded": 0.1,
+   "Hide": 0.0,
+   "HideToParent": 0.0,
+   "ShowToParent": 0.0
+  },
+  "verdict": {
+   "main_attitude": {
+    "level": "fail",
+    "margin": 0.85
+   },
+   "main_air": {
+    "level": "fail",
+    "margin": 0.71
+   },
+   "gap_p95": {
+    "level": "floor",
+    "margin": 1.01
+   },
+   "overall": "fail"
+  }
+ },
+ {
+  "config": "pi5-base-r2",
+  "meta": {
+   "config": "pi5-base-r2",
+   "processes": 1,
+   "second_content": null,
+   "feed_hz": 20.0,
+   "secs": 90.0,
+   "host": "pyefis",
+   "rev": "4ffbdada56c22b5d42c475c020ed312a690f1edc",
+   "started": "2026-12-25T10:02:09-0600",
+   "platform": {
+    "board": "Raspberry Pi 5 Model B Rev 1.1",
+    "soc": "brcm,bcm2712",
+    "soc_variant": "bcm2712d0",
+    "cpu_part": "0x41:0xd0b",
+    "cpu_model": "Cortex-A76",
+    "revision": "d04171",
+    "cpus_online": "0-3",
+    "cpus_online_count": 4,
+    "cpufreq": [
+     {
+      "policy": "policy0",
+      "cpus": "0 1 2 3",
+      "driver": "cpufreq-dt",
+      "governor": "ondemand",
+      "min_khz": 1500000,
+      "max_khz": 2400000,
+      "hw_min_khz": 1500000,
+      "hw_max_khz": 2400000,
+      "cur_khz": 1700000
+     }
+    ],
+    "governor": "ondemand",
+    "affinity": "0-3",
+    "affinity_count": 4,
+    "throttle": {
+     "get_throttled": "0xe0000",
+     "now": [],
+     "since_boot": [
+      "arm_freq_capped",
+      "throttled",
+      "soft_temp_limit"
+     ],
+     "under_voltage_alarm": false
+    },
+    "temperature_c": {
+     "cpu-thermal": 70.5
+    },
+    "soc_temp_c": 70.5,
+    "kernel_cmdline": "reboot=w coherent_pool=1M 8250.nr_uarts=1 pci=pcie_bus_safe cgroup_disable=memory numa_policy=interleave nvme.max_host_mem_size_mb=32 numa=fake=8 system_heap.max_order=0 iommu_dma_numa_policy=interleave smsc95xx.macaddr=<redacted> vc_mem.mem_base=0x3fc00000 vc_mem.mem_size=0x40000000 console=ttyAMA10,115200 console=tty1 root=PARTUUID=<redacted> rootfstype=ext4 fsck.repair=yes rootwait quiet splash plymouth.ignore-serial-consoles cfg80211.ieee80211_regdom=US ds=<redacted>"
+   },
+   "bench": "pi5",
+   "issue": "AER-8918",
+   "feed_keys": "all"
+  },
+  "repeats": 1,
+  "second_content": null,
+  "main_attitude": {
+   "min": 10.87,
+   "max": 10.87,
+   "mean": 10.87,
+   "n": 1
+  },
+  "main_air": {
+   "min": 10.47,
+   "max": 10.47,
+   "mean": 10.47,
+   "n": 1
+  },
+  "second_metric": null,
+  "gap_p95_ms": {
+   "min": 281.49,
+   "max": 281.49,
+   "mean": 281.49,
+   "n": 1
+  },
+  "gui_busy": {
+   "min": 0.91,
+   "max": 0.91,
+   "mean": 0.91,
+   "n": 1
+  },
+  "gui_cpu": {
+   "min": 59.35,
+   "max": 59.35,
+   "mean": 59.35,
+   "n": 1
+  },
+  "proc_cpu": {
+   "min": 79.91,
+   "max": 79.91,
+   "mean": 79.91,
+   "n": 1
+  },
+  "gpu_render": {
+   "min": 52.68,
+   "max": 52.68,
+   "mean": 52.68,
+   "n": 1
+  },
+  "gpu_all": {
+   "min": 56.68,
+   "max": 56.68,
+   "mean": 56.68,
+   "n": 1
+  },
+  "metacall_ms_per_s": {
+   "min": 92.97,
+   "max": 92.97,
+   "mean": 92.97,
+   "n": 1
+  },
+  "timer_ms_per_s": {
+   "min": -1.14,
+   "max": -1.14,
+   "mean": -1.14,
+   "n": 1
+  },
+  "svs_fps": {
+   "min": 10.87,
+   "max": 10.87,
+   "mean": 10.87,
+   "n": 1
+  },
+  "touch_press_to_frame_ms": null,
+  "gap_max_ms": {
+   "min": 615.4,
+   "max": 615.4,
+   "mean": 615.4,
+   "n": 1
+  },
+  "touch_inject_to_press_ms": null,
+  "touch_inject_to_frame_ms": null,
+  "touch_inject_to_frame_max_ms": null,
+  "touch_missed": null,
+  "main_air_slowest": "HSI",
+  "second_slowest": null,
+  "windows": {
+   "EFIS": {
+    "fps": {
+     "min": 26.72,
+     "max": 26.72,
+     "mean": 26.72,
+     "n": 1
+    },
+    "frame_ms": {
+     "min": 31.05,
+     "max": 31.05,
+     "mean": 31.05,
+     "n": 1
+    },
+    "paint_ms": {
+     "min": 19.84,
+     "max": 19.84,
+     "mean": 19.84,
+     "n": 1
+    },
+    "compose_swap_ms": {
+     "min": 3.52,
+     "max": 3.52,
+     "mean": 3.52,
+     "n": 1
+    },
+    "flush_other_ms": {
+     "min": 7.69,
+     "max": 7.69,
+     "mean": 7.69,
+     "n": 1
+    }
+   }
+  },
+  "sys": {
+   "cpu_mhz": {
+    "min": 2373.0,
+    "max": 2373.0,
+    "mean": 2373.0,
+    "n": 1
+   },
+   "gpu_mhz": {
+    "min": 960.0,
+    "max": 960.0,
+    "mean": 960.0,
+    "n": 1
+   },
+   "temp_c": {
+    "min": 76.5,
+    "max": 76.5,
+    "mean": 76.5,
+    "n": 1
+   },
+   "system_cpu": {
+    "min": 24.9,
+    "max": 24.9,
+    "mean": 24.9,
+    "n": 1
+   },
+   "server_cpu": {
+    "min": 1.0,
+    "max": 1.0,
+    "mean": 1.0,
+    "n": 1
+   },
+   "server_gpu": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   },
+   "throttled_any": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   }
+  },
+  "threads": {
+   "GUI": 59.4,
+   "python": 10.2,
+   "Thread (pooled)": 10.0,
+   "WaylandEventThr": 0.2,
+   "ScheduleThread": 0.1,
+   "QDBusConnection": 0.0,
+   "python:disk$0": 0.0
+  },
+  "excl_ms_per_s": {
+   "Paint": 489.0,
+   "UpdateRequest": 332.6,
+   "MetaCall:QObject": 88.0,
+   "MetaCall:QGraphicsScene": 2.5,
+   "MetaCall:HSI": 1.8,
+   "MetaCall:AI": 0.6,
+   "Timer:QObject": 0.3,
+   "ChildRemoved": 0.1,
+   "ChildAdded": 0.1,
+   "ShowToParent": 0.0,
+   "Hide": 0.0,
+   "HideToParent": 0.0
+  },
+  "verdict": {
+   "main_attitude": {
+    "level": "fail",
+    "margin": 0.72
+   },
+   "main_air": {
+    "level": "fail",
+    "margin": 0.7
+   },
+   "gap_p95": {
+    "level": "fail",
+    "margin": 0.89
+   },
+   "overall": "fail"
+  }
+ },
+ {
+  "config": "pi5-fix-r2",
+  "meta": {
+   "config": "pi5-fix-r2",
+   "processes": 1,
+   "second_content": null,
+   "feed_hz": 20.0,
+   "secs": 90.0,
+   "host": "pyefis",
+   "rev": "4ffbdada56c22b5d42c475c020ed312a690f1edc",
+   "started": "2026-12-25T10:04:31-0600",
+   "platform": {
+    "board": "Raspberry Pi 5 Model B Rev 1.1",
+    "soc": "brcm,bcm2712",
+    "soc_variant": "bcm2712d0",
+    "cpu_part": "0x41:0xd0b",
+    "cpu_model": "Cortex-A76",
+    "revision": "d04171",
+    "cpus_online": "0-3",
+    "cpus_online_count": 4,
+    "cpufreq": [
+     {
+      "policy": "policy0",
+      "cpus": "0 1 2 3",
+      "driver": "cpufreq-dt",
+      "governor": "ondemand",
+      "min_khz": 1500000,
+      "max_khz": 2400000,
+      "hw_min_khz": 1500000,
+      "hw_max_khz": 2400000,
+      "cur_khz": 1800000
+     }
+    ],
+    "governor": "ondemand",
+    "affinity": "0-3",
+    "affinity_count": 4,
+    "throttle": {
+     "get_throttled": "0xe0000",
+     "now": [],
+     "since_boot": [
+      "arm_freq_capped",
+      "throttled",
+      "soft_temp_limit"
+     ],
+     "under_voltage_alarm": false
+    },
+    "temperature_c": {
+     "cpu-thermal": 71.05
+    },
+    "soc_temp_c": 71.05,
+    "kernel_cmdline": "reboot=w coherent_pool=1M 8250.nr_uarts=1 pci=pcie_bus_safe cgroup_disable=memory numa_policy=interleave nvme.max_host_mem_size_mb=32 numa=fake=8 system_heap.max_order=0 iommu_dma_numa_policy=interleave smsc95xx.macaddr=<redacted> vc_mem.mem_base=0x3fc00000 vc_mem.mem_size=0x40000000 console=ttyAMA10,115200 console=tty1 root=PARTUUID=<redacted> rootfstype=ext4 fsck.repair=yes rootwait quiet splash plymouth.ignore-serial-consoles cfg80211.ieee80211_regdom=US ds=<redacted>"
+   },
+   "bench": "pi5",
+   "issue": "AER-8918",
+   "feed_keys": "all"
+  },
+  "repeats": 1,
+  "second_content": null,
+  "main_attitude": {
+   "min": 11.98,
+   "max": 11.98,
+   "mean": 11.98,
+   "n": 1
+  },
+  "main_air": {
+   "min": 12.17,
+   "max": 12.17,
+   "mean": 12.17,
+   "n": 1
+  },
+  "second_metric": null,
+  "gap_p95_ms": {
+   "min": 269.42,
+   "max": 269.42,
+   "mean": 269.42,
+   "n": 1
+  },
+  "gui_busy": {
+   "min": 0.91,
+   "max": 0.91,
+   "mean": 0.91,
+   "n": 1
+  },
+  "gui_cpu": {
+   "min": 65.21,
+   "max": 65.21,
+   "mean": 65.21,
+   "n": 1
+  },
+  "proc_cpu": {
+   "min": 85.98,
+   "max": 85.98,
+   "mean": 85.98,
+   "n": 1
+  },
+  "gpu_render": {
+   "min": 51.79,
+   "max": 51.79,
+   "mean": 51.79,
+   "n": 1
+  },
+  "gpu_all": {
+   "min": 56.3,
+   "max": 56.3,
+   "mean": 56.3,
+   "n": 1
+  },
+  "metacall_ms_per_s": {
+   "min": 95.05,
+   "max": 95.05,
+   "mean": 95.05,
+   "n": 1
+  },
+  "timer_ms_per_s": {
+   "min": -2.08,
+   "max": -2.08,
+   "mean": -2.08,
+   "n": 1
+  },
+  "svs_fps": {
+   "min": 11.98,
+   "max": 11.98,
+   "mean": 11.98,
+   "n": 1
+  },
+  "touch_press_to_frame_ms": null,
+  "gap_max_ms": {
+   "min": 568.05,
+   "max": 568.05,
+   "mean": 568.05,
+   "n": 1
+  },
+  "touch_inject_to_press_ms": null,
+  "touch_inject_to_frame_ms": null,
+  "touch_inject_to_frame_max_ms": null,
+  "touch_missed": null,
+  "main_air_slowest": "HSI",
+  "second_slowest": null,
+  "windows": {
+   "EFIS": {
+    "fps": {
+     "min": 29.86,
+     "max": 29.86,
+     "mean": 29.86,
+     "n": 1
+    },
+    "frame_ms": {
+     "min": 27.05,
+     "max": 27.05,
+     "mean": 27.05,
+     "n": 1
+    },
+    "paint_ms": {
+     "min": 14.1,
+     "max": 14.1,
+     "mean": 14.1,
+     "n": 1
+    },
+    "compose_swap_ms": {
+     "min": 3.55,
+     "max": 3.55,
+     "mean": 3.55,
+     "n": 1
+    },
+    "flush_other_ms": {
+     "min": 9.4,
+     "max": 9.4,
+     "mean": 9.4,
+     "n": 1
+    }
+   }
+  },
+  "sys": {
+   "cpu_mhz": {
+    "min": 2381.0,
+    "max": 2381.0,
+    "mean": 2381.0,
+    "n": 1
+   },
+   "gpu_mhz": {
+    "min": 960.0,
+    "max": 960.0,
+    "mean": 960.0,
+    "n": 1
+   },
+   "temp_c": {
+    "min": 78.0,
+    "max": 78.0,
+    "mean": 78.0,
+    "n": 1
+   },
+   "system_cpu": {
+    "min": 26.6,
+    "max": 26.6,
+    "mean": 26.6,
+    "n": 1
+   },
+   "server_cpu": {
+    "min": 1.1,
+    "max": 1.1,
+    "mean": 1.1,
+    "n": 1
+   },
+   "server_gpu": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   },
+   "throttled_any": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   }
+  },
+  "threads": {
+   "GUI": 65.2,
+   "Thread (pooled)": 10.9,
+   "python": 9.5,
+   "WaylandEventThr": 0.2,
+   "ScheduleThread": 0.2,
+   "QDBusConnection": 0.0,
+   "python:disk$0": 0.0
+  },
+  "excl_ms_per_s": {
+   "UpdateRequest": 417.6,
+   "Paint": 399.9,
+   "MetaCall:QObject": 90.6,
+   "MetaCall:QGraphicsScene": 3.2,
+   "MetaCall:AI": 0.8,
+   "Timer:QObject": 0.4,
+   "MetaCall:HSI": 0.4,
+   "ChildRemoved": 0.1,
+   "ChildAdded": 0.1,
+   "Hide": 0.0,
+   "HideToParent": 0.0,
+   "ShowToParent": 0.0
+  },
+  "verdict": {
+   "main_attitude": {
+    "level": "fail",
+    "margin": 0.8
+   },
+   "main_air": {
+    "level": "fail",
+    "margin": 0.81
+   },
+   "gap_p95": {
+    "level": "fail",
+    "margin": 0.93
+   },
+   "overall": "fail"
+  }
+ },
+ {
+  "config": "pi5-diag-base-perf",
+  "meta": {
+   "config": "pi5-diag-base-perf",
+   "processes": 1,
+   "second_content": null,
+   "feed_hz": 20.0,
+   "secs": 90.0,
+   "host": "pyefis",
+   "rev": "4ffbdada56c22b5d42c475c020ed312a690f1edc",
+   "started": "2026-12-25T09:52:15-0600",
+   "platform": {
+    "board": "Raspberry Pi 5 Model B Rev 1.1",
+    "soc": "brcm,bcm2712",
+    "soc_variant": "bcm2712d0",
+    "cpu_part": "0x41:0xd0b",
+    "cpu_model": "Cortex-A76",
+    "revision": "d04171",
+    "cpus_online": "0-3",
+    "cpus_online_count": 4,
+    "cpufreq": [
+     {
+      "policy": "policy0",
+      "cpus": "0 1 2 3",
+      "driver": "cpufreq-dt",
+      "governor": "ondemand",
+      "min_khz": 1500000,
+      "max_khz": 2400000,
+      "hw_min_khz": 1500000,
+      "hw_max_khz": 2400000,
+      "cur_khz": 2400000
+     }
+    ],
+    "governor": "ondemand",
+    "affinity": "0-3",
+    "affinity_count": 4,
+    "throttle": {
+     "get_throttled": "0xe0000",
+     "now": [],
+     "since_boot": [
+      "arm_freq_capped",
+      "throttled",
+      "soft_temp_limit"
+     ],
+     "under_voltage_alarm": false
+    },
+    "temperature_c": {
+     "cpu-thermal": 61.7
+    },
+    "soc_temp_c": 61.7,
+    "kernel_cmdline": "reboot=w coherent_pool=1M 8250.nr_uarts=1 pci=pcie_bus_safe cgroup_disable=memory numa_policy=interleave nvme.max_host_mem_size_mb=32 numa=fake=8 system_heap.max_order=0 iommu_dma_numa_policy=interleave smsc95xx.macaddr=<redacted> vc_mem.mem_base=0x3fc00000 vc_mem.mem_size=0x40000000 console=ttyAMA10,115200 console=tty1 root=PARTUUID=<redacted> rootfstype=ext4 fsck.repair=yes rootwait quiet splash plymouth.ignore-serial-consoles cfg80211.ieee80211_regdom=US ds=<redacted>"
+   },
+   "bench": "pi5",
+   "issue": "AER-8918",
+   "feed_keys": "all"
+  },
+  "repeats": 1,
+  "second_content": null,
+  "main_attitude": {
+   "min": 10.2,
+   "max": 10.2,
+   "mean": 10.2,
+   "n": 1
+  },
+  "main_air": {
+   "min": 9.89,
+   "max": 9.89,
+   "mean": 9.89,
+   "n": 1
+  },
+  "second_metric": null,
+  "gap_p95_ms": {
+   "min": 300.79,
+   "max": 300.79,
+   "mean": 300.79,
+   "n": 1
+  },
+  "gui_busy": {
+   "min": 0.91,
+   "max": 0.91,
+   "mean": 0.91,
+   "n": 1
+  },
+  "gui_cpu": {
+   "min": 58.13,
+   "max": 58.13,
+   "mean": 58.13,
+   "n": 1
+  },
+  "proc_cpu": {
+   "min": 78.19,
+   "max": 78.19,
+   "mean": 78.19,
+   "n": 1
+  },
+  "gpu_render": {
+   "min": 52.04,
+   "max": 52.04,
+   "mean": 52.04,
+   "n": 1
+  },
+  "gpu_all": {
+   "min": 55.64,
+   "max": 55.64,
+   "mean": 55.64,
+   "n": 1
+  },
+  "metacall_ms_per_s": {
+   "min": 94.03,
+   "max": 94.03,
+   "mean": 94.03,
+   "n": 1
+  },
+  "timer_ms_per_s": {
+   "min": -0.6,
+   "max": -0.6,
+   "mean": -0.6,
+   "n": 1
+  },
+  "svs_fps": {
+   "min": 10.2,
+   "max": 10.2,
+   "mean": 10.2,
+   "n": 1
+  },
+  "touch_press_to_frame_ms": null,
+  "gap_max_ms": {
+   "min": 613.37,
+   "max": 613.37,
+   "mean": 613.37,
+   "n": 1
+  },
+  "touch_inject_to_press_ms": null,
+  "touch_inject_to_frame_ms": null,
+  "touch_inject_to_frame_max_ms": null,
+  "touch_missed": null,
+  "main_air_slowest": "HSI",
+  "second_slowest": null,
+  "second_process": {
+   "gui_busy": null,
+   "gui_cpu": null,
+   "proc_cpu": null,
+   "gpu_all": null,
+   "gap_p95_ms": null
+  },
+  "windows": {
+   "EFIS": {
+    "fps": {
+     "min": 25.38,
+     "max": 25.38,
+     "mean": 25.38,
+     "n": 1
+    },
+    "frame_ms": {
+     "min": 32.64,
+     "max": 32.64,
+     "mean": 32.64,
+     "n": 1
+    },
+    "paint_ms": {
+     "min": 22.27,
+     "max": 22.27,
+     "mean": 22.27,
+     "n": 1
+    },
+    "compose_swap_ms": {
+     "min": 3.75,
+     "max": 3.75,
+     "mean": 3.75,
+     "n": 1
+    },
+    "flush_other_ms": {
+     "min": 6.62,
+     "max": 6.62,
+     "mean": 6.62,
+     "n": 1
+    }
+   }
+  },
+  "sys": {
+   "cpu_mhz": {
+    "min": 2379.0,
+    "max": 2379.0,
+    "mean": 2379.0,
+    "n": 1
+   },
+   "gpu_mhz": {
+    "min": 960.0,
+    "max": 960.0,
+    "mean": 960.0,
+    "n": 1
+   },
+   "temp_c": {
+    "min": 70.7,
+    "max": 70.7,
+    "mean": 70.7,
+    "n": 1
+   },
+   "system_cpu": {
+    "min": 24.3,
+    "max": 24.3,
+    "mean": 24.3,
+    "n": 1
+   },
+   "server_cpu": {
+    "min": 0.9,
+    "max": 0.9,
+    "mean": 0.9,
+    "n": 1
+   },
+   "server_gpu": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   },
+   "throttled_any": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   }
+  },
+  "threads": {
+   "GUI": 58.1,
+   "python": 10.4,
+   "Thread (pooled)": 9.3,
+   "WaylandEventThr": 0.2,
+   "ScheduleThread": 0.1,
+   "QDBusConnection": 0.0,
+   "python:disk$0": 0.0
+  },
+  "excl_ms_per_s": {
+   "Paint": 523.9,
+   "UpdateRequest": 293.7,
+   "MetaCall:QObject": 88.2,
+   "MetaCall:QGraphicsScene": 2.9,
+   "MetaCall:HSI": 2.3,
+   "MetaCall:AI": 0.6,
+   "Timer:QObject": 0.3,
+   "ChildRemoved": 0.1,
+   "ChildAdded": 0.1,
+   "LayoutRequest": 0.0,
+   "Hide": 0.0,
+   "HideToParent": 0.0
+  },
+  "verdict": {
+   "main_attitude": {
+    "level": "fail",
+    "margin": 0.68
+   },
+   "main_air": {
+    "level": "fail",
+    "margin": 0.66
+   },
+   "gap_p95": {
+    "level": "fail",
+    "margin": 0.83
+   },
+   "overall": "fail"
+  }
+ },
+ {
+  "config": "pi5-diag-fix-perf",
+  "meta": {
+   "config": "pi5-diag-fix-perf",
+   "processes": 1,
+   "second_content": null,
+   "feed_hz": 20.0,
+   "secs": 90.0,
+   "host": "pyefis",
+   "rev": "4ffbdada56c22b5d42c475c020ed312a690f1edc",
+   "started": "2026-12-25T09:54:59-0600",
+   "platform": {
+    "board": "Raspberry Pi 5 Model B Rev 1.1",
+    "soc": "brcm,bcm2712",
+    "soc_variant": "bcm2712d0",
+    "cpu_part": "0x41:0xd0b",
+    "cpu_model": "Cortex-A76",
+    "revision": "d04171",
+    "cpus_online": "0-3",
+    "cpus_online_count": 4,
+    "cpufreq": [
+     {
+      "policy": "policy0",
+      "cpus": "0 1 2 3",
+      "driver": "cpufreq-dt",
+      "governor": "ondemand",
+      "min_khz": 1500000,
+      "max_khz": 2400000,
+      "hw_min_khz": 1500000,
+      "hw_max_khz": 2400000,
+      "cur_khz": 1900000
+     }
+    ],
+    "governor": "ondemand",
+    "affinity": "0-3",
+    "affinity_count": 4,
+    "throttle": {
+     "get_throttled": "0xe0000",
+     "now": [],
+     "since_boot": [
+      "arm_freq_capped",
+      "throttled",
+      "soft_temp_limit"
+     ],
+     "under_voltage_alarm": false
+    },
+    "temperature_c": {
+     "cpu-thermal": 63.35
+    },
+    "soc_temp_c": 63.35,
+    "kernel_cmdline": "reboot=w coherent_pool=1M 8250.nr_uarts=1 pci=pcie_bus_safe cgroup_disable=memory numa_policy=interleave nvme.max_host_mem_size_mb=32 numa=fake=8 system_heap.max_order=0 iommu_dma_numa_policy=interleave smsc95xx.macaddr=<redacted> vc_mem.mem_base=0x3fc00000 vc_mem.mem_size=0x40000000 console=ttyAMA10,115200 console=tty1 root=PARTUUID=<redacted> rootfstype=ext4 fsck.repair=yes rootwait quiet splash plymouth.ignore-serial-consoles cfg80211.ieee80211_regdom=US ds=<redacted>"
+   },
+   "bench": "pi5",
+   "issue": "AER-8918",
+   "feed_keys": "all"
+  },
+  "repeats": 1,
+  "second_content": null,
+  "main_attitude": {
+   "min": 12.7,
+   "max": 12.7,
+   "mean": 12.7,
+   "n": 1
+  },
+  "main_air": {
+   "min": 10.46,
+   "max": 10.46,
+   "mean": 10.46,
+   "n": 1
+  },
+  "second_metric": null,
+  "gap_p95_ms": {
+   "min": 241.5,
+   "max": 241.5,
+   "mean": 241.5,
+   "n": 1
+  },
+  "gui_busy": {
+   "min": 0.91,
+   "max": 0.91,
+   "mean": 0.91,
+   "n": 1
+  },
+  "gui_cpu": {
+   "min": 63.5,
+   "max": 63.5,
+   "mean": 63.5,
+   "n": 1
+  },
+  "proc_cpu": {
+   "min": 83.74,
+   "max": 83.74,
+   "mean": 83.74,
+   "n": 1
+  },
+  "gpu_render": {
+   "min": 54.04,
+   "max": 54.04,
+   "mean": 54.04,
+   "n": 1
+  },
+  "gpu_all": {
+   "min": 58.58,
+   "max": 58.58,
+   "mean": 58.58,
+   "n": 1
+  },
+  "metacall_ms_per_s": {
+   "min": 94.64,
+   "max": 94.64,
+   "mean": 94.64,
+   "n": 1
+  },
+  "timer_ms_per_s": {
+   "min": -12.3,
+   "max": -12.3,
+   "mean": -12.3,
+   "n": 1
+  },
+  "svs_fps": {
+   "min": 12.7,
+   "max": 12.7,
+   "mean": 12.7,
+   "n": 1
+  },
+  "touch_press_to_frame_ms": null,
+  "gap_max_ms": {
+   "min": 540.62,
+   "max": 540.62,
+   "mean": 540.62,
+   "n": 1
+  },
+  "touch_inject_to_press_ms": null,
+  "touch_inject_to_frame_ms": null,
+  "touch_inject_to_frame_max_ms": null,
+  "touch_missed": null,
+  "main_air_slowest": "HSI",
+  "second_slowest": null,
+  "second_process": {
+   "gui_busy": null,
+   "gui_cpu": null,
+   "proc_cpu": null,
+   "gpu_all": null,
+   "gap_p95_ms": null
+  },
+  "windows": {
+   "EFIS": {
+    "fps": {
+     "min": 29.02,
+     "max": 29.02,
+     "mean": 29.02,
+     "n": 1
+    },
+    "frame_ms": {
+     "min": 27.99,
+     "max": 27.99,
+     "mean": 27.99,
+     "n": 1
+    },
+    "paint_ms": {
+     "min": 14.24,
+     "max": 14.24,
+     "mean": 14.24,
+     "n": 1
+    },
+    "compose_swap_ms": {
+     "min": 3.71,
+     "max": 3.71,
+     "mean": 3.71,
+     "n": 1
+    },
+    "flush_other_ms": {
+     "min": 10.05,
+     "max": 10.05,
+     "mean": 10.05,
+     "n": 1
+    }
+   }
+  },
+  "sys": {
+   "cpu_mhz": {
+    "min": 2379.0,
+    "max": 2379.0,
+    "mean": 2379.0,
+    "n": 1
+   },
+   "gpu_mhz": {
+    "min": 960.0,
+    "max": 960.0,
+    "mean": 960.0,
+    "n": 1
+   },
+   "temp_c": {
+    "min": 73.6,
+    "max": 73.6,
+    "mean": 73.6,
+    "n": 1
+   },
+   "system_cpu": {
+    "min": 26.1,
+    "max": 26.1,
+    "mean": 26.1,
+    "n": 1
+   },
+   "server_cpu": {
+    "min": 1.1,
+    "max": 1.1,
+    "mean": 1.1,
+    "n": 1
+   },
+   "server_gpu": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   },
+   "throttled_any": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 1
+   }
+  },
+  "threads": {
+   "GUI": 63.5,
+   "Thread (pooled)": 10.3,
+   "python": 9.6,
+   "WaylandEventThr": 0.2,
+   "ScheduleThread": 0.1,
+   "QDBusConnection": 0.0,
+   "python:disk$0": 0.0
+  },
+  "excl_ms_per_s": {
+   "UpdateRequest": 434.0,
+   "Paint": 396.4,
+   "MetaCall:QObject": 88.1,
+   "MetaCall:QGraphicsScene": 3.8,
+   "MetaCall:HSI": 2.1,
+   "MetaCall:AI": 0.7,
+   "Timer:QObject": 0.4,
+   "ChildRemoved": 0.1,
+   "ChildAdded": 0.1,
+   "LayoutRequest": 0.0,
+   "Hide": 0.0,
+   "HideToParent": 0.0
+  },
+  "verdict": {
+   "main_attitude": {
+    "level": "fail",
+    "margin": 0.85
+   },
+   "main_air": {
+    "level": "fail",
+    "margin": 0.7
+   },
+   "gap_p95": {
+    "level": "floor",
+    "margin": 1.04
+   },
+   "overall": "fail"
+  }
+ }
+]
