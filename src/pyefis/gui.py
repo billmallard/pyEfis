@@ -26,6 +26,7 @@ import sys
 import yaml
 from pyefis import hmi
 from pyefis import fix_watchdog
+from pyefis import flush_pacer
 from pyefis import startup_notice
 from pyefis.instruments import edit_focus
 from pyefis.screens import instrument_table
@@ -175,6 +176,8 @@ class Main(QMainWindow):
             self.setWindowTitle("pyEFIS %s" % display["name"])
             if screen_list is not None:
                 self.setObjectName("EFIS_%s" % display["name"])
+        # One flush per attitude frame, not one per FIX key (FLUSH1).
+        self.flush_pacer = flush_pacer.FlushPacer(self)
         self.resize(self.screenWidth, self.screenHeight)
         w = QWidget(self)
         w.setGeometry(0, 0, self.screenWidth, self.screenHeight)

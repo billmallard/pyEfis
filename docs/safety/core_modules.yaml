@@ -63,6 +63,9 @@ groups:
       # runs from the file beside it, standard library only.
       - src/pyefis/frame_monitor.py
       - src/pyefis/frame_supervisor.py
+      # The main window's flush pacer (FLUSH1): gui.Main holds it and the attitude
+      # widget's frame clock releases it, so every PFD flush passes through it. Qt only.
+      - src/pyefis/flush_pacer.py
       - src/pyefis/main.py
       # The log rate limit (BRF54): main.py puts it on every log handler, so it
       # runs inside every log call the core makes. Standard library only.

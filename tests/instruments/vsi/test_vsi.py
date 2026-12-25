@@ -66,7 +66,8 @@ def test_vsi_dial_defaults_setters_and_quality(fix, qtbot):
     with track_calls(QPen, "__init__") as tracker:
         item.old = True
         widget.paintEvent(event)
-    assert tracker.was_called_with("__init__", QColor(Qt.GlobalColor.gray))
+    # Old removes the needle as fail does (IFLAG7).
+    assert tracker.was_called_with("__init__", QColor(Qt.GlobalColor.red))
 
     with track_calls(QPen, "__init__") as tracker:
         item.old = False

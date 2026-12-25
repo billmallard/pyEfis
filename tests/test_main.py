@@ -1038,6 +1038,8 @@ def test_import_path_setup_uses_map_env_and_skips_missing_tools_env(monkeypatch)
 def test_main_keeps_running_and_records_a_watchdog_that_failed_to_start(
     monkeypatch, config_files, patched_runtime
 ):
+    """LINK-STR-001: main starts the watchdog from the main section, and a start
+    that raises does not stop the display."""
     # AER-5983 path 1: a malformed FixLinkTimeout raises inside start(); the
     # display still boots, and the reason reaches gui for the cue.
     config_file, _preferences_file = config_files
