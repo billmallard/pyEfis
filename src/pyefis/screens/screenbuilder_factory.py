@@ -1766,6 +1766,13 @@ _register(InstrumentSpec(
              maximum=320, step=5, label="Airways: ident range (NM)",
              help="airway idents shown at/below this range; lines alone above "
                   "it"),
+        Prop("procedures_db_path", "string", default="",
+             label="Procedures db path",
+             help="procedures.sqlite (on the Pi /data/makerplane-data/"
+                  "procedures/current/procedures.sqlite; the same path as the "
+                  "flight plan's). With it the airways layer draws the CIFP "
+                  "airways the flight plan routes on; empty or unusable: the "
+                  "NASR airways in the navaid db"),
         Prop("navaid_db_path", "string", default="",
              label="Navaid db path",
              help="navaids.sqlite (tools/build_navaid_db.py; on the Pi "

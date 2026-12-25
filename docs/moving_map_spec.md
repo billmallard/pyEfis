@@ -189,6 +189,17 @@ airways off)
   airways as light blue lines with ident boxes at midpoints.
 - CIFP remains GPL-deferred; NASR covers all three feature classes
   for US. (Procedure geometry = future layer, not v1.)
+- Airways source (BRF26, pyEfis #807): with `procedures_db_path` set
+  to a usable procedures pack, the airways layer draws the CIFP
+  `airway_legs` consecutive-leg pairs (`AirwayGraph.segments()`), the
+  same rows routing expands, read once into arrays on the first
+  collect (the pack has no spatial index) and cut to segments whose
+  bounding box meets the query box. Otherwise it draws NASR
+  `awy_segments` as before. NASR's segments skip some airway points
+  (no point at the Wichita VORTAC, ICT, so V77 draws TEROY to FLOSS
+  straight past it; LAX is missing from the start of V210), which
+  CIFP restores. The published `procedures-conus` pack has no Alaska,
+  Hawaii or oceanic airways.
 
 ### 5.4 Flight plan (z=45, default on, FP6, billmallard/pyEfis#184)
 

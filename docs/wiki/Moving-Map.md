@@ -20,7 +20,7 @@ right-hand tab column. The instrument type is `moving_map`.
 | **Airports** | Magenta. A hard-surface airport is a circle with its runways drawn inside at their real orientation. A field with a runway over 8,069 ft shows the runways alone, and a soft field is a plain circle. Zoomed in far enough, runways draw to true size. |
 | **Navaids** | A VOR is a hexagon with a centre dot, an NDB a stippled disc. The label is the ident, with the frequency at 40 nm and below. |
 | **Waypoints** | Open triangles with idents, at 20 nm and below, when the layer is on. |
-| **Airways** | Blue lines, with each airway's ident at 80 nm and below, when the layer is on. |
+| **Airways** | Blue lines, with each airway's ident at 80 nm and below, when the layer is on. With a procedures pack set, they are the airways the flight plan routes on. |
 | **Airspace** | As on the sectional: Class B solid blue, Class C solid magenta, Class D dashed blue, special-use areas with a hatched border inside the line (blue for prohibited, restricted and warning areas, magenta for MOAs and the rest). At 40 nm and below each sector is labelled: Class B and C the ceiling over the floor in hundreds of feet, Class D the ceiling in a dashed box, special use its name over ceiling/floor. Class D shows at 80 nm and below, the rest at 160 nm and below. Needs the airspace pack (`airspace_db_path`). |
 
 Towered and untowered airports look the same today; there is no obstacle
@@ -339,6 +339,7 @@ used, with defaults and the bench panel's value where it differs:
 | Layer: glide ring (`layer_glide`) | off | | The engine-out glide reach from fix-gateway's `glide` plugin; see [Glide ring](#glide-ring). |
 | Layer: waypoints (`layer_fixes`) | off | on | |
 | Layer: airways (`layer_airways`) | off | on | |
+| Procedures db path (`procedures_db_path`) | | the installed pack | The airways layer draws the CIFP airways from this pack, the same legs the flight plan inserts and flies. Empty, or a pack that will not open: the NASR airways from the navaid db, as before. The published pack covers the lower 48 only, so with it set the Alaska, Hawaii and oceanic airways are not drawn. |
 | Layer: VFR charts (`layer_charts`) | off | | The FAA Sectional and TAC charts. No button or layer-panel key switches them. |
 | VFR charts path (`charts_path`), max range (`charts_max_nm`) | , 40 nm | | Where the charts pack is installed (on the Pi `/data/makerplane-data/charts/current/`), and the range above which the charts are hidden. |
 | Range ring fractions (`range_ring_fractions`) | `0.5,1` | | |
