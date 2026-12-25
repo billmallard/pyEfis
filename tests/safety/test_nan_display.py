@@ -232,8 +232,7 @@ def _build(qtbot, fix, case):
 SCENE_FAIL = {"ai_pitch", "ai_roll"}
 
 
-@pytest.mark.parametrize("case", sorted(CASES))
-def test_a_non_finite_value_shows_the_fail_look(case, fix, qtbot):
+def _a_non_finite_value_shows_the_fail_look(case, fix, qtbot):
     _builder, key, value, _size = CASES[case]
     _healthy(fix)
     item = fix.db.get_item(key)
@@ -267,6 +266,23 @@ def test_a_non_finite_value_shows_the_fail_look(case, fix, qtbot):
         assert n == 0, f"{case}: {bad} is not the fail look ({n} px)"
         assert _differing(back, failed) > 0, (
             f"{case}: still failed once {key} is {value} again")
+
+
+
+# numeric_gauge is the PFD's numeric VS readout (a number, not numeric_hmm's
+# h:mm), so its case cites VSI-ANN-002 and runs apart from the others.
+VS_READOUT = "numeric_gauge"
+
+
+@pytest.mark.parametrize("case", sorted(set(CASES) - {VS_READOUT}))
+def test_a_non_finite_value_shows_the_fail_look(case, fix, qtbot):
+    _a_non_finite_value_shows_the_fail_look(case, fix, qtbot)
+
+
+def test_vs_readout_non_finite_value_shows_the_fail_look(fix, qtbot):
+    """VSI-TC-011 | VSI-ANN-002 | The numeric VS readout shows NaN, inf and
+    -inf as failed, and the value returns once it is finite again."""
+    _a_non_finite_value_shows_the_fail_look(VS_READOUT, fix, qtbot)
 
 
 # The survey's restart rows (a display restarted while the gateway still
