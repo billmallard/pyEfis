@@ -106,7 +106,8 @@ def test_message_rect_meets_no_header_text(fix, qtbot, monkeypatch, size):
     texts = [t for t, _r in header]
     # The badge, the readout, LNAV and LOI were all drawn.
     assert "LEG" in texts and "LNAV" in texts and "LOI" in texts
-    assert any(" NM " in t for t in texts)
+    # The readout is drawn per key since IFLAG8: distance, then its ETE.
+    assert any(t.endswith(" NM") for t in texts)
     msg = [r for t, r in _InkRecorder.log if t == LONG]
     assert len(msg) == 1
     for text, rect in header:
