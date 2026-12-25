@@ -46,6 +46,7 @@ from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QPainterPath,
 
 import pyavtools.fix as fix
 from pyefis.common import non_finite
+from pyefis.common.heading import heading_digits
 
 #: ``nd_mode`` values, in ``nd_mode_key`` index order. Append only: the index
 #: is what a button writes.
@@ -268,7 +269,7 @@ def _fmt_int(v):
 
 
 def _fmt_deg(v):
-    return "%03d" % (int(round(v)) % 360 or 360)
+    return heading_digits(v)
 
 
 def _field(read, key, fmt):
