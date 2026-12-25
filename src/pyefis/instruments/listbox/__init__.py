@@ -247,7 +247,10 @@ class ListBox(QGraphicsView):
             index += 1
         # Not using the table to sort because we want 
         # some rows to always be at the top
-        if self.nearest:
+        # A flagged position cannot order the list: the nearest sort waits
+        # for a good one, and the list keeps its other order meanwhile
+        # (IFLAG10).
+        if self.nearest and not self.badLocation():
             the_list = sorted(self.tlists[self.active_list]['list'], key=lambda x: geopy.distance.geodesic((self.lat,self.lng), (x['lat'], x['long'])).km if x.get('lat', False) and x.get('long',False) else 9999999999)
 
         elif self.sort:

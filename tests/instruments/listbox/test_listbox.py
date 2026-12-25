@@ -326,3 +326,33 @@ def test_clicked_returns_true_for_unknown_action(listbox_widget):
     widget.actions = [{}]
 
     assert widget.clicked(widget.table.item(0, 0)) is True
+
+
+@pytest.mark.parametrize("flag", ["old", "bad", "fail"])
+def test_a_nearest_sort_stops_on_a_flagged_position(listbox_widget, fix, flag):
+    """IFLAG10: a nearest sort already chosen does not re-order the list by a
+    flagged position; it waits, and the list keeps its file order."""
+    widget = listbox_widget
+    # Chosen at Akron-Canton, the first row of the file.
+    fix.db.set_value("LAT", 40.92)
+    fix.db.set_value("LONG", -81.44)
+    widget.clicked(widget.table.item(1, 0))
+    file_order = [r["Name"] for r in widget.tlists[widget.active_list]["list"]]
+    # A flagged fix at Columbus: a sort by it would put John Glenn first.
+    fix.db.set_value("LAT", 39.99)
+    fix.db.set_value("LONG", -82.89)
+    setattr(fix.db.get_item("LAT"), flag, True)
+    rows = [o["option"]["Name"] for o in widget.actions if o.get("select")]
+    assert rows == file_order
+    assert {"select_nearest": True} not in widget.actions
+
+
+def test_a_nearest_sort_resumes_when_the_position_is_good(listbox_widget, fix):
+    widget = listbox_widget
+    fix.db.set_value("LAT", 39.99)
+    fix.db.set_value("LONG", -82.89)
+    widget.clicked(widget.table.item(1, 0))
+    fix.db.get_item("LAT").old = True
+    fix.db.get_item("LAT").old = False
+    assert widget.nearest is True
+    assert _cell_text(widget, 4) == "John Glenn Int. Tower"
