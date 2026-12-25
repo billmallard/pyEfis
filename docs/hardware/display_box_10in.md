@@ -63,20 +63,30 @@ power limits or other cooling is a different machine until it is measured.
 
 ## Power supply
 
-**Requirement.** Works on 12 V and 28 V airplanes. On a 12 V system: full operation from
-9 to 16 V, survives at least 20 V and reverse polarity. Rides through engine start, when
-the bus can fall well below 9 V (AC 23.1311-1C, para 24.2). Tells the computer when power
-is going away, waits for an orderly shutdown, then cuts power, using a signal Linux can
-read with open software. About 40 W out with margin.
+**Requirement.** On a 12 V system: full operation from 9 to 16 V. Survives, with no part
+replaced, 20 V for an hour, 24 V for a minute and reverse polarity (-14 V). Rides through
+an engine start without a reset: the ISO 16750-2 cold-crank profile, 4.5 V for 15 ms and
+then 6.5 V for 10 s. On a box that shows attitude, also rides through a 50 ms drop to 0 V
+(AC 23.1311-1C, para 24.2). A power cut at any instant never stops the next boot: an
+emergency master-off is always an unclean cut, so the software uses a read-only root and a
+journaled data partition, and an orderly shutdown is a pilot action before master-off. No
+supply timer may cut a running attitude display on one wire. The display is fed from the
+box's supply, never straight from the bus. About 44 W out at the worst sustained load,
+after derating.
 
-| Candidate | Input | Engine start | Tells the computer | Mark |
+**28 V airplanes: not yet recommended.** Neither candidate below clamps a 28 V surge (both
+stop near 36 V), and no overvoltage front end has been chosen.
+
+| Candidate | Input | Engine start | Notes | Mark |
 |---|---|---|---|---|
-| [Mini-Box DCDC-USB-200](https://www.mini-box.com/DCDC-USB-200) | 6-34 V | runs to 6 V | yes: ignition input, power-button pulse, USB status, open Linux tool | listed |
-| [Mean Well RSD-60G-12](https://www.meanwell.com/Upload/PDF/RSD-60/RSD-60-SPEC.PDF) | 9-36 V, railway rated | keeps running to about 6.3 V | no | listed |
-| [Mini-Box OpenUPS2](https://www.mini-box.com/OpenUPS2) | 11-24 V plus its own battery | carried by the battery | yes, battery state over USB | listed |
+| [Mini-Box DCDC-USB-200](https://www.mini-box.com/DCDC-USB-200) | 6-34 V | runs to 6 V; needs a hold-up capacitor for the 4.5 V notch | USB status, open Linux tool; run in DUMB mode, not its ignition-timer mode; reverse polarity not stated, so an ideal diode goes ahead of it; operating environment ends at 65 C | listed |
+| [Mean Well RSD-60G-12](https://www.meanwell.com/Upload/PDF/RSD-60/RSD-60-SPEC.PDF) | 9-36 V, railway rated | keeps running to about 6.3 V | reverse-polarity protected; no status signal; derates to 60% at 70 C | listed |
+| [Mini-Box OpenUPS2](https://www.mini-box.com/OpenUPS2) | 11-24 V plus its own battery | carried by the battery | battery state over USB; not for 28 V | listed |
 
-None states every line. The two-stage answer (a railway supply ahead of the one that
-signals) is under review.
+Ahead of the supply in the first set: an ideal-diode controller (LM74700-Q1 or LTC4359
+class) for reverse polarity, and a 66 mF hold-up (two 33,000 uF 35 V capacitors, charged
+through 10 Ohm with a Schottky for discharge). The feed is a 7.5 A breaker and 18 AWG wire
+on a 12 V airplane.
 
 ## Fan
 
@@ -128,9 +138,10 @@ RJField), screw-locking USB-C.
 
 ## A first set
 
-For a first example in a 12 V day-VFR airplane: the bench's N150 computer (the Mini S13
-12 GB LPDDR5 build), the
-Riverdi display, the Mini-Box DCDC-USB-200, a 60 mm Sunon MagLev fan, a KB2040 front
+For a first example in a 12 V day-VFR airplane: the Mini S13 12 GB computer, the
+Riverdi display, the Mini-Box DCDC-USB-200 behind an ideal diode and a hold-up capacitor, a 60 mm Sunon MagLev fan, a KB2040 front
 controller with a Bourns PEC11D knob, six lit buttons and a VEML7700 sensor. On published
-figures it draws about 28 W typical and 47 W worst case, all of it heat inside the box.
-That is a calculation, not a measurement.
+figures it draws about 28 W typical and 49 W worst case, all of it heat inside the box,
+and in flight it will run nearer the worst case. That is a calculation, not a measurement.
+The hard case is a stopped fan in a hot-soaked panel: the box must keep showing attitude
+for 30 to 60 minutes, which probably means throttling itself to about 15-20 W.
