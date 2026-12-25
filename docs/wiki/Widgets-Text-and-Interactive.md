@@ -183,16 +183,13 @@ commands are therefore also data bindings, in `databindings/stock.yaml`: baro
 +/-, dimmer +/-, the nine trim buttons, heading bug -/sync/+, CDI source, the
 HDG BUG, BARO and MAP RNG focus keys, map range -/+, the autopilot target
 focus keys and KNOB FREE, the six flight plan launchers, map DCLTR, the
-COM1 and COM2 standby focus keys, the
-eleven map toggles (`buttons/map-airports.yaml` to `map-metar.yaml`, then
-`map-traffic.yaml` and `map-airspace.yaml`, see
-[Moving Map](Moving-Map#using-it)), the NAV1 and NAV2 standby focus keys
-(`buttons/nav1-standby-focus.yaml`, `nav2-standby-focus.yaml`), the map
-orientation (`buttons/map-orientation.yaml`) and the map ND
-(`buttons/map-nd.yaml`) and the map GLIDE toggle (`buttons/map-glide.yaml`). Each
+COM1 and COM2 standby focus keys and the NAV1 and NAV2 standby focus keys
+(`buttons/nav1-standby-focus.yaml`, `nav2-standby-focus.yaml`). The map
+page's keys are not among them; see
+[The map page's keys](#the-map-pages-keys). Each
 runs its button file's command on that button's key (`TSBTN{id}1` to
-`TSBTN{id}11`, `TSBTN{id}27` to `TSBTN{id}33` and `TSBTN{id}36` to
-`TSBTN{id}68`), on every
+`TSBTN{id}11`, `TSBTN{id}27` to `TSBTN{id}33`, `TSBTN{id}36` to
+`TSBTN{id}52`, `TSBTN{id}64` and `TSBTN{id}65`), on every
 screen; a launcher's two actions are two bindings on its key, run in file
 order. A binding whose key the gateway does not define is skipped, with an
 error in the log, and the display still starts: the keys from `TSBTN{id}41`
@@ -209,6 +206,89 @@ slots, is skipped with an error in the log. A binding's `key` takes
 `{id}` as a button's `dbkey` does; `repeat_delay` and `repeat_interval` (ms) on
 a binding with a `condition` repeat its action while the condition stays true.
 
+#### The map page's keys
+
+The map's toggles, style, orientation, ND and GLIDE keys (`TSBTN{id}53` to
+`TSBTN{id}63` and `TSBTN{id}66` to `TSBTN{id}68`, the Tessera map page's keys)
+are not stock bindings. A panel from the configurator carries the ones its
+maps follow, in the panel layer (see below), so a panel without a map carries
+none. Map range (`TSBTN{id}37` to `TSBTN{id}39`) and DCLTR (`TSBTN{id}50`)
+stay in `stock.yaml`.
+
+On a map you lay out by hand, the `buttons/map-*.yaml` buttons still act,
+touched or pulsed, while they show (see
+[Moving Map](Moving-Map#using-it)). For a control head's or a GPIO button's
+pulse to act on every screen, copy the entries your maps follow into your
+`databindings/default.yaml` under `items:`. Leave out any whose key no map on
+your panel follows: a map follows `MAPAIRPORTS` to `MAPRIVERS`, `MAPTRAFFIC`,
+`MAPAIRSPACE` and `MAPGLIDE` through `layer_keys: MAP`, and `MAPSTYLE`,
+`MAPRADAR`, `MAPMETAR`, `MAPORIENT` and `MAPNDMODE` through its
+`map_style_key`, `nexrad_key`, `flight_category_key`, `orientation_key` and
+`nd_mode_key`. These are the configurator's entries:
+
+```yaml
+  - key: TSBTN{id}53    # buttons/map-airports.yaml
+    condition: True
+    action: toggle bit
+    args: MAPAIRPORTS
+  - key: TSBTN{id}54    # buttons/map-waypoints.yaml
+    condition: True
+    action: toggle bit
+    args: MAPFIXES
+  - key: TSBTN{id}55    # buttons/map-navaids.yaml
+    condition: True
+    action: toggle bit
+    args: MAPNAVAIDS
+  - key: TSBTN{id}56    # buttons/map-airways.yaml
+    condition: True
+    action: toggle bit
+    args: MAPAIRWAYS
+  - key: TSBTN{id}57    # buttons/map-roads.yaml
+    condition: True
+    action: toggle bit
+    args: MAPROADS
+  - key: TSBTN{id}58    # buttons/map-rivers.yaml
+    condition: True
+    action: toggle bit
+    args: MAPRIVERS
+  - key: TSBTN{id}59    # buttons/map-style.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPSTYLE, 1, 2"
+  - key: TSBTN{id}60    # buttons/map-radar.yaml
+    condition: True
+    action: toggle bit
+    args: MAPRADAR
+  - key: TSBTN{id}61    # buttons/map-metar.yaml
+    condition: True
+    action: toggle bit
+    args: MAPMETAR
+  - key: TSBTN{id}62    # buttons/map-traffic.yaml
+    condition: True
+    action: toggle bit
+    args: MAPTRAFFIC
+  - key: TSBTN{id}63    # buttons/map-airspace.yaml
+    condition: True
+    action: toggle bit
+    args: MAPAIRSPACE
+  - key: TSBTN{id}66    # buttons/map-orientation.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPORIENT, 1, 2"
+  - key: TSBTN{id}67    # buttons/map-nd.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1"
+  - key: TSBTN{id}68    # buttons/map-glide.yaml
+    condition: True
+    action: toggle bit
+    args: MAPGLIDE
+```
+
+The keys from `TSBTN{id}53` up need a fix-gateway with that many touchscreen
+buttons a display, and the map keys themselves; a binding on a key the
+gateway lacks is skipped, with an error in the log.
+
 #### Stock bindings, the panel's and your own: three files
 
 The data bindings load from three files, in this order:
@@ -222,7 +302,9 @@ The data bindings load from three files, in this order:
   config-pull` installs a panel from the configurator, it writes
   `databindings/managed.yaml` and names that file in
   `preferences.yaml.custom`. Its entries replace stock ones on the same key,
-  as yours do. Do not edit either file: the next pull rewrites the managed one.
+  as yours do. A panel's map page keys are here (see
+  [The map page's keys](#the-map-pages-keys)). Do not edit either file:
+  the next pull rewrites the managed one.
 - `databindings/default.yaml` is yours. It ships nearly empty, and an upgrade
   never changes it once you have edited it, apart from the one-time clean-up
   described below.
@@ -244,7 +326,9 @@ overrides or removes, such as
 **Upgrading an install that had edited `default.yaml`.** Before the split,
 `default.yaml` held the stock bindings themselves. On the first start after
 the upgrade, pyEFIS removes from it each key whose entries are a copy of
-stock's entries on that key, from the current release or any earlier one.
+stock's entries on that key, from the current release or any earlier one,
+on a key the current `stock.yaml` still binds. A copy of a map page key
+stays, since it is then your only binding on that key.
 A key where you changed any entry keeps all of its entries (both halves of a
 launcher pair, for example), and so do your own keys and the comments. The
 old file is saved as `default.yaml.bak`, and the log names the keys removed.

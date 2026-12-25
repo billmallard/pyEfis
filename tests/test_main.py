@@ -862,6 +862,25 @@ def test_old_bindings_file_keeps_only_what_the_builder_changed(monkeypatch, tmp_
     assert "Removed" not in capsys.readouterr().out
 
 
+def test_a_copy_of_a_key_stock_no_longer_binds_stays(monkeypatch, tmp_path, capsys):
+    # BINDPANEL1: the map page's keys left the stock layer.  An install edited
+    # before the split still holds the old stock copies of them, and they are
+    # now its only bindings on those keys, so the migration keeps them; a
+    # copy of a key stock still binds goes as before.
+    map_copy = STOCK_KEY_HISTORY["TSBTN{id}53"][0]
+    baro_copy = [b for b in stock_items() if b["key"] == "TSBTN{id}2"]
+    assert baro_copy in STOCK_KEY_HISTORY["TSBTN{id}2"]
+    assert "TSBTN{id}53" not in {b["key"] for b in stock_items()}
+    edited = yaml.safe_dump({"items": map_copy + baro_copy}, sort_keys=False)
+
+    folder = run_bindings_seed(monkeypatch, tmp_path, edited)
+
+    assert yaml.safe_load((folder / "default.yaml").read_text())["items"] == map_copy
+    out = capsys.readouterr().out
+    assert "Removed 1 stock binding copies" in out and "TSBTN{id}2" in out
+    assert "TSBTN{id}53" not in out
+
+
 def test_the_migration_runs_once_only(monkeypatch, tmp_path):
     # After the first start, a stock entry the builder copies in on purpose
     # stays: the builder's file is never written again.

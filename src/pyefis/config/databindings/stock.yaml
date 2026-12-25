@@ -227,56 +227,14 @@ items:
     condition: True
     action: focus
     args: COMSTDFREQ2
-  # The map's toggles (MAPCTL2, CAP-217): a head pulses 53 to 63, and each
-  # writes only its key, which every map bound to it follows.  62 is
-  # TRAFFIC (MAPCTL3) and 63 AIRSPACE (AIRSP5).  They need a fix-gateway
-  # with 63 touchscreen buttons a node and the MAPSTYLE, MAPRADAR, MAPMETAR,
-  # MAPTRAFFIC and MAPAIRSPACE keys (MAPCTL1, AIRSP4); an older one lacks
-  # them, and each binding on a missing slot is then skipped.
-  - key: TSBTN{id}53    # buttons/map-airports.yaml
-    condition: True
-    action: toggle bit
-    args: MAPAIRPORTS
-  - key: TSBTN{id}54    # buttons/map-waypoints.yaml
-    condition: True
-    action: toggle bit
-    args: MAPFIXES
-  - key: TSBTN{id}55    # buttons/map-navaids.yaml
-    condition: True
-    action: toggle bit
-    args: MAPNAVAIDS
-  - key: TSBTN{id}56    # buttons/map-airways.yaml
-    condition: True
-    action: toggle bit
-    args: MAPAIRWAYS
-  - key: TSBTN{id}57    # buttons/map-roads.yaml
-    condition: True
-    action: toggle bit
-    args: MAPROADS
-  - key: TSBTN{id}58    # buttons/map-rivers.yaml
-    condition: True
-    action: toggle bit
-    args: MAPRIVERS
-  - key: TSBTN{id}59    # buttons/map-style.yaml
-    condition: True
-    action: change value wrap
-    args: "MAPSTYLE, 1, 2"
-  - key: TSBTN{id}60    # buttons/map-radar.yaml
-    condition: True
-    action: toggle bit
-    args: MAPRADAR
-  - key: TSBTN{id}61    # buttons/map-metar.yaml
-    condition: True
-    action: toggle bit
-    args: MAPMETAR
-  - key: TSBTN{id}62    # buttons/map-traffic.yaml
-    condition: True
-    action: toggle bit
-    args: MAPTRAFFIC
-  - key: TSBTN{id}63    # buttons/map-airspace.yaml
-    condition: True
-    action: toggle bit
-    args: MAPAIRSPACE
+  # The Tessera map page's toggles, ORIENT, ND and GLIDE keys (53 to 63 and
+  # 66 to 68) are not stock bindings (BINDPANEL1): a panel from the
+  # configurator carries the ones its maps follow, in the panel layer, so a
+  # panel without a map carries none.  On a map laid out by hand, its
+  # buttons/map-*.yaml buttons still act, touched or pulsed, while they show;
+  # for a control head's or a GPIO button's pulse to act on every screen,
+  # copy the records in the wiki (Widgets-Text-and-Interactive, "The map
+  # page's keys") into databindings/default.yaml.
   # The Tessera NAV page's STANDBY keys pulse 64 and 65 (NAVR2): the knob
   # takes the radio's standby frequency, if a nav_radio on the showing
   # screen edits it.  They need a fix-gateway with 65 touchscreen buttons a
@@ -289,32 +247,6 @@ items:
     condition: True
     action: focus
     args: NAV2STDFREQ
-  # The Tessera map page's ORIENT key pulses 66 (MAPORIENT1): the map turns
-  # track up or north up on every map whose orientation_key names MAPORIENT.
-  # It needs a fix-gateway with 66 touchscreen buttons a node; an older one
-  # lacks the slot, and this binding is then skipped.
-  - key: TSBTN{id}66    # buttons/map-orientation.yaml
-    condition: True
-    action: change value wrap
-    args: "MAPORIENT, 1, 2"
-  # The Tessera map page's ND key pulses 67 (TESSND1): the ND steps off,
-  # arc, centred on every map whose nd_mode_key names MAPNDMODE, and off,
-  # centred in north up (MAPORIENT 1), where a map draws the arc as the
-  # centred rose (NDNUP1). It needs a fix-gateway with 67 touchscreen
-  # buttons a node; an older one lacks the slot, and this binding is then
-  # skipped.
-  - key: TSBTN{id}67    # buttons/map-nd.yaml
-    condition: True
-    action: change value wrap
-    args: "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1"
-  # The map's GLIDE toggle is 68 (GLIDE5): it writes only MAPGLIDE, which
-  # every map bound to it follows. It needs a fix-gateway with 68
-  # touchscreen buttons a node and the MAPGLIDE key (GLIDE2); an older one
-  # lacks them, and this binding is then skipped.
-  - key: TSBTN{id}68    # buttons/map-glide.yaml
-    condition: True
-    action: toggle bit
-    args: MAPGLIDE
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.

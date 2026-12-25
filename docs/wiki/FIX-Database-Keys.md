@@ -216,11 +216,11 @@ its unusable-fuel band); see
 | `PITCHSET` | AHRS pitch offset in degrees, -10 to +10. After a confirm pyEFIS asks the gateway to send the key back | the system menu's **Setup > Pitch Offset** |
 | `TRIMP`, `TRIMR`, `TRIMY` | Trim position | the trim buttons |
 | `MAPRANGE` | Map range in NM, when a map's `range_key` names it. The map publishes its range, a free one after a pinch, wheel or knob zoom included, and lands a write from elsewhere on its nearest rung. RANGE - and + step the showing map's ladder (`step value`) | the bound map, the RANGE buttons through it, the kiosk reset |
-| `MAPORIENT`, `MAPTERRAIN`, `MAPNDMODE` | Map orientation (0 track up, 1 north up), terrain layer and ND mode (0 off, 1 arc, 2 centred), when a panel binds them | map buttons; the orientation and ND buttons and their stock bindings (`TSBTN{id}66`, `TSBTN{id}67`) |
+| `MAPORIENT`, `MAPTERRAIN`, `MAPNDMODE` | Map orientation (0 track up, 1 north up), terrain layer and ND mode (0 off, 1 arc, 2 centred), when a panel binds them | map buttons; the orientation and ND buttons and the panel's bindings on them (`TSBTN{id}66`, `TSBTN{id}67`) |
 | `MAPDCLTR` | Map declutter level, 0 to 4, when a map's `declutter_key` names it. A restored level other than 0 wins over the screen's `declutter`; a restored 0 is replaced by the screen's `declutter` when that is not 0 | the bound map, the DCLTR button and its stock binding |
-| `MAPAIRPORTS`, `MAPAIRSPACE`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS`, `MAPTRAFFIC`, `MAPGLIDE` | Each map layer's on/off, when a map's `layer_keys` is `MAP` | the bound map's layer panel, the map toggle buttons and their stock bindings |
-| `MAPSTYLE` | Map style, 0 standard, 1 nav only, when a map's `map_style_key` names it | the STYLE button and its stock binding |
-| `MAPRADAR`, `MAPMETAR` | The map's radar and METAR dots on/off, when a map's `nexrad_key` and `flight_category_key` name them | the bound map's RADAR key (`MAPRADAR`), the RADAR and METAR buttons and their stock bindings |
+| `MAPAIRPORTS`, `MAPAIRSPACE`, `MAPFIXES`, `MAPNAVAIDS`, `MAPAIRWAYS`, `MAPROADS`, `MAPRIVERS`, `MAPTRAFFIC`, `MAPGLIDE` | Each map layer's on/off, when a map's `layer_keys` is `MAP` | the bound map's layer panel, the map toggle buttons and the panel's bindings on them |
+| `MAPSTYLE` | Map style, 0 standard, 1 nav only, when a map's `map_style_key` names it | the STYLE button and the panel's binding on it |
+| `MAPRADAR`, `MAPMETAR` | The map's radar and METAR dots on/off, when a map's `nexrad_key` and `flight_category_key` name them | the bound map's RADAR key (`MAPRADAR`), the RADAR and METAR buttons and the panel's bindings on them |
 | `MAVSTATE`, `MAVMODE`, `MAVMSG`, `MAVADJ`, `MAVWPVALID` | Autopilot state, mode, message, adjustment, waypoint valid | |
 | `MAVREQADJ`, `MAVREQTRIM`, `MAVREQGUIDED`, `MAVREQCRUISE` | Autopilot requests | autopilot buttons |
 | `COM*{radio_id}` | Radio frequencies, names and status for the MGL radio screens and `com_radio` (`COMACTFREQ1`) | the radio |

@@ -174,9 +174,10 @@ def migrate_bindings_to_stock_layer(config_dir):
     stock layer key by key, so a copy would keep an old stock command on its
     key for good.  The comparison is per key, as layering is: a key's entries
     go only when, in order, they equal stock's entries on that key in the
-    current stock.yaml or in any earlier release (STOCK_KEY_HISTORY).  A key
-    with any entry the builder changed keeps all of its entries, so an edited
-    half of a launcher pair keeps the other half.  The file's other text is
+    current stock.yaml or in any earlier release (STOCK_KEY_HISTORY), on a
+    key the current stock.yaml still binds.  A key with any entry the builder
+    changed keeps all of its entries, so an edited half of a launcher pair
+    keeps the other half.  The file's other text is
     kept, and the old file is kept as default.yaml.bak.  A marker file records
     that the migration ran, so the builder's file is never written again; a
     failed attempt writes nothing, leaves no marker and is retried (and logged)
@@ -220,9 +221,11 @@ def migrate_bindings_to_stock_layer(config_dir):
                 out.setdefault(str(x.get("key")), []).append(x)
         return out
 
-    known = {k: list(v) for k, v in STOCK_KEY_HISTORY.items()}
-    for key, entries in per_key(stock).items():
-        known.setdefault(key, []).append(entries)
+    # Only a key the current stock still binds: a copy on a key stock has
+    # since dropped (the map page's keys, BINDPANEL1) is the builder's only
+    # binding there, and removing it would remove the command.
+    known = {k: list(STOCK_KEY_HISTORY.get(k, [])) + [v]
+             for k, v in per_key(stock).items()}
     removed = [key for key, entries in per_key(active).items()
                if entries in known.get(key, [])]
     if not removed:

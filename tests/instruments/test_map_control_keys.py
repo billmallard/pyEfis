@@ -261,19 +261,22 @@ def test_moving_map_module_exposes_the_options(fix, qtbot):
         "", "", "")
 
 
-def test_a_head_pulse_reaches_the_map_through_the_stock_bindings(fix, qtbot):
+def test_a_head_pulse_reaches_the_map_through_the_panel_bindings(fix, qtbot):
     """End to end: a head pulses the STYLE and RADAR slots (what
-    fix-gateway's ``{pulse: KEY}`` writes); the stock data bindings toggle
-    the keys, and the bound map follows both."""
+    fix-gateway's ``{pulse: KEY}`` writes); the panel's data bindings (the
+    map page's entries, BINDPANEL1) toggle the keys over the stock layer,
+    and the bound map follows both."""
     import yaml
     import pyefis.hmi as hmi
+    from tests.hmi.test_panel_bindings import _map_page_bindings
     m = _bound(qtbot, fix)
     for slot in (59, 60):
         key = "TSBTN1%d" % slot
         fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
         fix.db.set_value(key, False)
     with open("src/pyefis/config/databindings/stock.yaml") as f:
-        bindings = yaml.safe_load(f)["items"]
+        bindings = [dict(b, layer="stock") for b in yaml.safe_load(f)["items"]]
+    bindings += [dict(b, layer="panel") for b in _map_page_bindings()]
     hmi.initialize({"databindings": bindings, "main": {"nodeID": 1}})
     for key in ("TSBTN159", "TSBTN160"):
         fix.db.set_value(key, True)
