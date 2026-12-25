@@ -23,7 +23,7 @@ import time
 import logging
 
 import pyavtools.fix as fix
-from pyefis import common
+from pyefis import common, flush_pacer
 from pyefis.common import non_finite
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.helpers import bugs
@@ -1220,8 +1220,20 @@ class AI(QGraphicsView):
     def _frame_tick(self):
         """Display-rate tick: sample the interpolated pose, apply it,
         and repaint — but only when something actually changed, so a
-        parked aircraft costs near-zero CPU."""
-        if not self.isVisible() or self.__dict__.get("scene") is None:
+        parked aircraft costs near-zero CPU. Every tick of a visible AI
+        also releases the main window's held flush (FLUSH1), so the window
+        flushes once per frame instead of once per FIX key."""
+        if not self.isVisible():
+            return
+        try:
+            self._frame_step()
+        finally:
+            pacer = flush_pacer.for_widget(self)
+            if pacer is not None:
+                pacer.tick(self)
+
+    def _frame_step(self):
+        if self.__dict__.get("scene") is None:
             return
         sampled = self._pose.sample() if self._pose is not None else None
         if sampled is not None:
@@ -2259,6 +2271,14 @@ class AI(QGraphicsView):
 
     def showEvent(self, event):
         self.redraw()
+
+    def hideEvent(self, event):
+        # A hidden AI's frame clock stops releasing the window's flushes:
+        # let a held one go now rather than after the pacer's timeout.
+        pacer = flush_pacer.for_widget(self)
+        if pacer is not None:
+            pacer.release()
+        super().hideEvent(event)
 
     def setRollAngle(self, angle):
         if self._att_nonfinite("ROLL", angle):
