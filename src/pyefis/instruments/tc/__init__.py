@@ -161,11 +161,13 @@ class TurnCoordinator(QWidget):
             acc_displacement = -self.max_tc_displacement
         # Excessive-slip caution (AC 25-11B App A A.2.6): amber ball once the
         # deflection reaches excessiveSlipFraction of full-scale, unless the data
-        # is degraded (grey) or failed (XXX). Matches the AI slip/skid so the two
-        # ALAT indications agree.
-        degraded = self.alat_item.bad or self.alat_item.old
+        # is degraded (grey) or removed (XXX). Matches the AI slip/skid so the two
+        # ALAT indications agree. An old ALAT is removed as a failed one is: the
+        # source stopped, so the ball is frozen (IFLAG7, TC-ANN-001).
+        degraded = self.alat_item.bad
         excessive_thr = self.excessiveSlipFraction * self.max_tc_displacement
-        alat_failed = self.alat_item.fail or self._alat_nonfinite
+        alat_failed = (self.alat_item.fail or self.alat_item.old
+                       or self._alat_nonfinite)
         self._excessive_slip = (not degraded and not alat_failed
                                 and abs(acc_displacement) >= excessive_thr)
         if degraded:
@@ -199,7 +201,7 @@ class TurnCoordinator(QWidget):
         if self.slip_skid_only:
             return
         # the little airplane
-        if self.rot_item.bad or self.rot_item.old:
+        if self.rot_item.bad:
             pen.setColor(QColor(Qt.GlobalColor.gray))
             brush.setColor(QColor(Qt.GlobalColor.gray))
         else:
@@ -213,7 +215,8 @@ class TurnCoordinator(QWidget):
         elif self._rate < -5:
             self._rate = -5
         x = self.r - length - thickness / 2
-        if self.rot_item.fail or self._rot_nonfinite:
+        # Old removes the airplane as fail does (IFLAG7).
+        if self.rot_item.fail or self.rot_item.old or self._rot_nonfinite:
             warn_font = QFont(self.font_family, 20, QFont.Weight.Bold)
             p.setPen (QPen(QColor(Qt.GlobalColor.red)))
             p.setBrush (QBrush(QColor(Qt.GlobalColor.red)))
