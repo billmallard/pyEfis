@@ -35,3 +35,11 @@ XfplEntry: [src/pyefis/flightplan/xp_import.py]
 # Not waypoints: the traffic target, per the same ruling.
 exempt:
   Target: [src/pyefis/instruments/traffic.py]
+  # File formats, not in-memory waypoints (CONCEPTINIT2, AER-9011), the split
+  # Bill ruled for fix-gateway on CONCEPTINIT1 (2026-12-25, fix-gateway #686):
+  # the store and the recent list hold Waypoint records, and these build the
+  # entry each writes to user_waypoints.json and recent.json; _runways builds
+  # the airport entry of the configurator's SVS preview patch.
+  UserWaypointStore._record: [src/pyefis/flightplan/waypoints.py]
+  RecentList._record: [src/pyefis/flightplan/waypoints.py]
+  _runways: [tools/export_svs_preview_patch.py]
