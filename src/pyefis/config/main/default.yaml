@@ -42,6 +42,17 @@
   #screenHeight: 960
   #screenWidth: 540
 
+  # Two displays from one box: a window per output, each screen naming its
+  # display with "display:". Under eglfs only the first is built. See the wiki,
+  # "Customizing Beyond the Configurator", "Two displays from one box".
+  #displays:
+  #  - name: LEFT
+  #    output: HDMI-A-1
+  #    defaultScreen: PFD
+  #  - name: RIGHT
+  #    output: HDMI-A-2
+  #    defaultScreen: MAP
+
   # Set EFIS to occupy the entire screen without system border / menu
   screenFullSize: True
 
