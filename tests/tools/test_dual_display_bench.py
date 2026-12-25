@@ -212,6 +212,16 @@ def test_feed_moves_every_value_every_tick():
         assert k in a
 
 
+def test_parked_feed_holds_the_attitude_and_moves_the_readouts():
+    a = ddb.parked_values(10.0)
+    b = ddb.parked_values(10.05)
+    assert set(a) == set(ddb.feed_values(10.0))
+    for k in ddb.PARKED_KEYS:
+        assert a[k] == b[k], k
+    for k in ("IAS", "TACH1", "EGT11"):
+        assert a[k] != b[k], k
+
+
 def test_feed_lines_are_netfix_writes():
     lines = ddb.feed_lines({"PITCH": 1.5, "GPS_FIX_TYPE": 3}).splitlines()
     assert lines == ["@wPITCH;1.500000", "@wGPS_FIX_TYPE;3"]

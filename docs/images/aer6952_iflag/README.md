@@ -47,6 +47,13 @@ states' counts are IFLAG1's, so a later fix's boot rows are not mixed in here.
 replaced: old and never written now draw the fail look, bad keeps the number in amber.
 Fonts came from `FONTCONFIG_FILE` pointing at a DejaVu fonts.conf.
 
+**IFLAG7 re-render (AER-8925, 2026-12-25).** `airspeed_box`, `atitude_indicator`,
+`heading_display`, `heading_tape`, `turn_coordinator` and `vsi_dial` were re-rendered in
+every state with `--types` on that branch, their sheets re-composed and their `summary.json`
+entries replaced: old and never written now draw each one's fail look (old, old_boot and
+fail counts are equal for all six). Fonts came from `FONTCONFIG_FILE` pointing at a DejaVu
+fonts.conf.
+
 **When to re-run.** After changing how any instrument draws old, bad, fail or a missing
 key: re-run the tool for that type, re-compose its sheet, copy `summary.json`, and update
 its row. The test reads the committed `summary.json`; it does not render, so it cannot see

@@ -424,7 +424,8 @@ def test_heading_display_quality_and_heading_paths(fix, qtbot):
         widget.setBad(False)
         widget.setOld(True)
         widget.paintEvent(event)
-    assert tracker.was_called_with("__init__", QColor(255, 150, 0))
+    # Old is a red XXX, as fail (IFLAG7).
+    assert tracker.was_called_with("__init__", QColor(Qt.GlobalColor.red))
 
     widget.setOld(False)
     widget.paintEvent(event)

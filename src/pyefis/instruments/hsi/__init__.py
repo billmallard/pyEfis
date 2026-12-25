@@ -3098,15 +3098,13 @@ class HeadingDisplay(QWidget):
         c.setFont(self.font)
         tr = QRectF(0, 0, self.width()-1, self.height()-1)
         c.drawRect(tr)
-        if self._Fail or self._nonfinite:
+        # Old is removed as fail is: the source stopped, so the number is
+        # frozen (IFLAG7, HDG-ANN-001).
+        if self._Fail or self._Old or self._nonfinite:
             heading_text = "XXX"
             c.setBrush(QBrush(QColor(Qt.GlobalColor.red)))
             c.setPen(QPen(QColor(Qt.GlobalColor.red)))
         elif self._Bad:
-            heading_text = ""
-            c.setBrush(QBrush(QColor(255, 150, 0)))
-            c.setPen(QPen(QColor(255, 150, 0)))
-        elif self._Old:
             heading_text = ""
             c.setBrush(QBrush(QColor(255, 150, 0)))
             c.setPen(QPen(QColor(255, 150, 0)))
@@ -3274,12 +3272,13 @@ class DG_Tape(QGraphicsView):
 
     def paintEvent(self, event):
         super(DG_Tape, self).paintEvent(event)
-        # Annunciate an invalid heading over the centre read window. fail -> red
-        # XXX masking the reading (a frozen tape must not read as valid); old/bad
-        # -> grey wash + amber HDG flag (degraded). Same convention as the boxed
+        # Annunciate an invalid heading over the centre read window. fail or
+        # old -> red XXX masking the reading (a frozen tape must not read as
+        # valid; old is a source that stopped, IFLAG7); bad -> grey wash +
+        # amber HDG flag (degraded). Same convention as the boxed
         # HeadingDisplay and the other tapes.
-        failed = self._fail or self._nonfinite
-        if not (failed or self._old or self._bad):
+        failed = self._fail or self._old or self._nonfinite
+        if not (failed or self._bad):
             return
         w = self.width()
         h = self.height()
@@ -3288,7 +3287,7 @@ class DG_Tape(QGraphicsView):
         if failed:
             color = QColor(Qt.GlobalColor.red)
             text = "XXX"
-        else:                                   # old / bad -> degraded
+        else:                                   # bad -> degraded
             p.fillRect(self.viewport().rect(), QColor(128, 128, 128, 120))
             color = QColor(255, 150, 0)
             text = "HDG"
