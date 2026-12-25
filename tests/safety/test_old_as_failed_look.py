@@ -87,8 +87,7 @@ def _amber(grab):
     return sum(data[i:i + 4] == want for i in range(0, len(data), 4))
 
 
-@pytest.mark.parametrize("type_", sorted(CASES))
-def test_old_in_flight_draws_the_fail_look(type_, fix, qtbot):
+def _old_in_flight_draws_the_fail_look(type_, fix, qtbot):
     healthy = _grab_with(fix, qtbot, type_)
     failed = _grab_with(fix, qtbot, type_, fail=True)
     assert _differing(failed, healthy) > 0, f"{type_}: no fail look drawn"
@@ -100,8 +99,7 @@ def test_old_in_flight_draws_the_fail_look(type_, fix, qtbot):
     assert _differing(_grab_with(fix, qtbot, type_), healthy) == 0
 
 
-@pytest.mark.parametrize("type_", sorted(CASES))
-def test_a_never_written_key_draws_the_fail_look(type_, fix, qtbot):
+def _a_never_written_key_draws_the_fail_look(type_, fix, qtbot):
     item = fix.db.get_item(KEY)
     item.value = 0.0
 
@@ -121,14 +119,52 @@ def test_a_never_written_key_draws_the_fail_look(type_, fix, qtbot):
         f"({differing} pixels differ)")
 
 
-@pytest.mark.parametrize("type_", sorted(CASES))
-def test_bad_keeps_the_number_in_amber(type_, fix, qtbot):
+def _bad_keeps_the_number_in_amber(type_, fix, qtbot):
     healthy = _grab_with(fix, qtbot, type_)
     failed = _grab_with(fix, qtbot, type_, fail=True)
     bad = _grab_with(fix, qtbot, type_, bad=True)
     assert _differing(bad, failed) > 0, f"{type_}: bad removed the number"
     assert _amber(healthy) == 0
     assert _amber(bad) > 20, f"{type_}: the bad number is not amber"
+
+
+# numeric_display is the PFD's numeric VS readout, so its cases cite
+# VSI-ANN-002 and run apart from the other types.
+VS_READOUT = "numeric_display"
+GENERIC = sorted(set(CASES) - {VS_READOUT})
+
+
+@pytest.mark.parametrize("type_", GENERIC)
+def test_old_in_flight_draws_the_fail_look(type_, fix, qtbot):
+    _old_in_flight_draws_the_fail_look(type_, fix, qtbot)
+
+
+@pytest.mark.parametrize("type_", GENERIC)
+def test_a_never_written_key_draws_the_fail_look(type_, fix, qtbot):
+    _a_never_written_key_draws_the_fail_look(type_, fix, qtbot)
+
+
+@pytest.mark.parametrize("type_", GENERIC)
+def test_bad_keeps_the_number_in_amber(type_, fix, qtbot):
+    _bad_keeps_the_number_in_amber(type_, fix, qtbot)
+
+
+def test_vs_readout_old_in_flight_draws_the_fail_look(fix, qtbot):
+    """VSI-TC-007 | VSI-ANN-002 | The numeric VS readout shows a value that
+    goes old in flight as failed, and the value returns once fresh."""
+    _old_in_flight_draws_the_fail_look(VS_READOUT, fix, qtbot)
+
+
+def test_vs_readout_never_written_draws_the_fail_look(fix, qtbot):
+    """VSI-TC-008 | VSI-ANN-002 | The numeric VS readout shows a key that
+    went old before anything wrote it as failed, not as 0."""
+    _a_never_written_key_draws_the_fail_look(VS_READOUT, fix, qtbot)
+
+
+def test_vs_readout_bad_keeps_the_number_in_amber(fix, qtbot):
+    """VSI-TC-009 | VSI-ANN-002 | The numeric VS readout keeps a bad value's
+    number, in amber."""
+    _bad_keeps_the_number_in_amber(VS_READOUT, fix, qtbot)
 
 
 def test_a_vertical_bar_in_peak_mode_shows_old_as_failed(fix, qtbot):

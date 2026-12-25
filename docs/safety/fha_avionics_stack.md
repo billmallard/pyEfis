@@ -148,8 +148,8 @@ key classes in `core_modules.yaml`.
 | PFD-6 | Airspeed | M | Maj to Cat | Frozen value (H1, H2); wrong V-speed bands from a bad aircraft profile (H4); a hung display (section 3.1.1); a blocked pitot or static port, shared with the standby (ADS-1) | AS-ANN-001; AS-MARK-001, AS-LSA-001, AS-HSA-001 (bands drawn as specified, but from configured values); AI-LIM-001 (pitch-limit marker, implemented; shown only when an `AOA` source such as the onspeed plugin is present) | A3 means stall warning never depends on the display. A hung display has no mitigation in pyEfis (O8). A blocked pitot or static port is not caught by the standby (ADS-1, O9) |
 | PFD-7 | Heading | L | Maj | As PFD-1 (A6); magnetometer or CAN-FIX `HEAD` loss | HDG-ANN-001, HSI-ANN-001 | |
 | PFD-8 | Heading | M | Maj | Undetected error over 10 deg (App. 1 definition); magnetic interference; frozen value (H1, H2); a hung display (section 3.1.1) | HDG-ANN-001, HDG-FMT-001, HSI-FAIL-001 | A hung display has no mitigation in pyEfis (O8) |
-| PFD-9 | Vertical speed | L | Min (App. 1, A1-6) | As PFD-1 (A6) | VSI-ANN-001 | |
-| PFD-10 | Vertical speed | M | Min (App. 1, A1-6: Maj only where the operating rules require VS, which Part 91 outside Category II does not) | Frozen value; a trend computed from a frozen altitude; a blocked static port reads zero (ADS-1); a gauge configured to be editable writes VS itself (CFG-2) | VSI-ANN-001, VSI-DISP-001 | A VS that is wrong because altitude is frozen or the static port is blocked is graded on PFD-4 and ADS-1, not here |
+| PFD-9 | Vertical speed | L | Min (App. 1, A1-6) | As PFD-1 (A6) | VSI-ANN-001, VSI-ANN-002 | |
+| PFD-10 | Vertical speed | M | Min (App. 1, A1-6: Maj only where the operating rules require VS, which Part 91 outside Category II does not) | Frozen value; a trend computed from a frozen altitude; a blocked static port reads zero (ADS-1); a gauge configured to be editable writes VS itself (CFG-2) | VSI-ANN-001, VSI-ANN-002, VSI-DISP-001 | A VS that is wrong because altitude is frozen or the static port is blocked is graded on PFD-4 and ADS-1, not here |
 | PFD-11 | Turn rate and slip | L | Min (App. 1, A1-3) | As PFD-1 (A6) | TC-ANN-001 | App. 1 notes that rate of turn is generally required for Part 91 IFR unless a third attitude is installed. A6 means a host loss takes it with attitude; whether the installation then meets that rule is the installer's |
 | PFD-12 | Turn rate and slip | M | Min (App. 1, A1-3: Minor in IMC while an attitude display works) | Frozen or biased lateral acceleration | TC-DISP-001, TC-SLIP-001, TC-SLIP-002, AI-SLIP-001, AI-SLIP-002 | Minor rests on a working attitude display: the standby (A1) |
 | PFD-13 | Flight path, wind, TAS, airspeed trend | L | Min (App. 1, A1-3, flight path vector; no App. 1 row for wind, TAS or trend) | As PFD-1; derived keys missing | EFIS-FPM-008 (FPM removed when an input is missing), EFIS-TAS-002 (dashes when TAS is unavailable), EFIS-WIND-011 (wind keys not defined) | Wind, TAS and trend: graded Minor here, because none is flown to and each sits beside the primary value it derives from |
@@ -445,11 +445,12 @@ repository's `dev` branch with tests; this document does not say which release c
    in-stack detection would be a GPS comparison that does not exist yet (O9).
 3. **The instrument specs are a real mitigation record.** Every primary instrument has an
    annunciation requirement (AI-ANN-001, AL-ANN-001, AS-ANN-001, HDG-ANN-001, VSI-ANN-001,
-   TC-ANN-001, HSI-ANN-001, HSI-ANN-002, HSI-ANN-003), each with tests. They take a value off
-   "valid, without warning", but only once the flag reaches them, and what they leave depends on
-   the flag. Under `fail` or `old` the value is removed: an L. Under `bad` the airspeed, altitude
-   and VS readouts stay on the glass in amber: an annunciated suspect display, not an L
-   (AS-ANN-001, AL-ANN-001 and VSI-ANN-001, cited by PFD-3, PFD-4, PFD-5, PFD-6, PFD-9 and PFD-10).
+   VSI-ANN-002, TC-ANN-001, HSI-ANN-001, HSI-ANN-002, HSI-ANN-003), each with tests. They take a
+   value off "valid, without warning", but only once the flag reaches them, and what they leave
+   depends on the flag. Under `fail` or `old` the value is removed: an L. Under `bad` the
+   airspeed, altitude and VS readouts stay on the glass in amber: an annunciated suspect display,
+   not an L (AS-ANN-001, AL-ANN-001, VSI-ANN-001 and VSI-ANN-002, cited by PFD-3, PFD-4, PFD-5,
+   PFD-6, PFD-9 and PFD-10).
    That is not an M either, because it carries a warning. The argument holds only while sources
    use `fail` for data they know is invalid (A8).
 
