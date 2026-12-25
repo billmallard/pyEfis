@@ -84,6 +84,30 @@ def install_fake_fix():
             return item
 
     fix.Database.get_item = get_item
+
+    # The stand-in gateway answers a read as a live one does: a fresh frame,
+    # with the clean flags every key here is defined with. Without it the
+    # link watchdog trips while the boot holds the event loop, marks every key
+    # failed, and the drive runs on a dead link, where a toggle cannot be
+    # pressed (IFLAG10). The watchdog's recovery re-reads every key, and the
+    # answers clear the flags, as on the glass.
+    from datetime import datetime, timezone
+    orig_queue_out = fix.Database.queue_out
+
+    def queue_out(self, output):
+        text = output.decode() if isinstance(output, bytes) else str(output)
+        key = text[2:].strip()
+        if text.startswith("@r") and key and "." not in key:
+            try:
+                item = orig(self, key, False, False)
+            except KeyError:
+                pass
+            else:
+                item.old = item.bad = item.fail = False
+                item.timestamp = datetime.now(timezone.utc)
+        return orig_queue_out(self, output)
+
+    fix.Database.queue_out = queue_out
     # An aux the gateway has not reported reads as unset (None), as for a declared aux
     # whose value has not arrived, rather than raising.
     fix.DB_Item.get_aux_value = lambda self, name: self.aux.get(name)

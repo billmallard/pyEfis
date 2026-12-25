@@ -164,7 +164,7 @@ external YAML) or inline fields including 'dbkey:'`.
 |---|---|---|
 | `type` | `simple` | `simple`, `toggle` or `repeat`. Anything else is an error. |
 | `text` | required | The starting label, usually replaced by a `set text:` action. Use `\n` for two lines. |
-| `dbkey` | required | A boolean FIX key tied to the button's state; a physical button can drive it too. `{id}` in the key is replaced with the display's `nodeID`, so one file serves several displays (`TSBTN{id}12` becomes `TSBTN112`). If the gateway does not define the key, the button is drawn but disabled, and the rest of the screen still loads. |
+| `dbkey` | required | A boolean FIX key tied to the button's state; a physical button can drive it too. `{id}` in the key is replaced with the display's `nodeID`, so one file serves several displays (`TSBTN{id}12` becomes `TSBTN112`). If the gateway does not define the key, the button is drawn but disabled, and the rest of the screen still loads. While the key is old or failed a `toggle` is drawn grey, shows no on/off state and does nothing when pressed; when the flag clears it shows the key's state again. A `simple` or `repeat` button keeps working, so a screen-change button still works with the gateway down. |
 | `condition_keys` | none | More FIX keys the conditions watch and can use. |
 | `conditions` | none | The `when` / `actions` rules, below. |
 | `bg_color`, `fg_color` | see the table above | Starting colours. |
@@ -502,7 +502,9 @@ list:
   every row must supply. `sort: true` adds a **Sort by** row for it.
 - **`display.location: true`:** adds **Sort by: Nearest**, by distance from
   `LAT`/`LONG`, shown only while the position is valid. Rows without
-  `lat`/`long` (or with 0) go last.
+  `lat`/`long` (or with 0) go last. If the position goes old, bad or failed
+  after Nearest is chosen, the list returns to its other order until the
+  position is good again, then sorts by nearest once more.
 - **`list`:** one map per row.
 - **`set:`:** written to the FIX database when the row is selected. `{Column}`
   is replaced with that row's text in a column. Other keys, such as `lat`, are
