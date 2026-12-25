@@ -330,24 +330,37 @@ def top_right(read, now=None):
     - ``FPLPHASE`` VECTORS: ETA and distance blank (the engine writes 0);
     - ``fail`` on ``WPDIS``/``WPETE``: that field red XXX (position lost);
     - ``bad`` on ``WPDIS``: grey; ``bad`` on ``WPETE``: ETA ``--:--``;
-    - ``old`` on ``FPLSTATE``: the whole block grey.
+    - ``old`` on ``WPDIS``/``WPETE``, ``old`` or ``bad`` on ``WPNAME``: that
+      field grey; ``fail`` on ``WPNAME``: a red ``XXX`` ident (IFLAG8);
+    - ``old`` or ``bad`` on ``FPLSTATE``: the whole block grey (a failed
+      field keeps its red XXX);
+    - ``fail`` on ``FPLSTATE``: no state is known, so the block is a red
+      ``XXX`` alone (IFLAG8, billmallard/pyEfis#707);
+    - ``fail`` on ``FPLPHASE``: not known to be VECTORS, so the distance and
+      ETA follow their own keys.
 
     Returns a list of lines, each ``[(text, colour)]``; empty = no block."""
     st = read("FPLSTATE")
     if st is None or read("WPNAME") is None:
         return []
+    if st[3]:
+        return [[(FAIL_TEXT, RED)]]
     try:
         state = int(st[0] or 0)
     except (TypeError, ValueError):
         state = 0
     if state == 0:
         return []
-    stale = bool(st[1])
-    ident = read("WPNAME")[0]
-    ident = ident.strip() if isinstance(ident, str) else ""
-    lines = [[(ident, MAGENTA)]] if ident else [[("", MAGENTA)]]
+    stale = bool(st[1] or st[2])
+    wp = read("WPNAME")
+    ident = wp[0].strip() if isinstance(wp[0], str) else ""
+    if wp[3]:
+        lines = [[(FAIL_TEXT, RED)]]
+    else:
+        lines = [[(ident, GREY if (wp[1] or wp[2]) else MAGENTA)]]
     ph = read("FPLPHASE")
-    phase = ph[0].strip() if ph is not None and isinstance(ph[0], str) else ""
+    phase = (ph[0].strip() if ph is not None and not ph[3]
+             and isinstance(ph[0], str) else "")
     if phase != "VECTORS":
         ete = read("WPETE")
         if ete is not None:
@@ -357,7 +370,8 @@ def top_right(read, now=None):
                 lines.append([(BAD_TIME, GREY)])
             else:
                 try:
-                    lines.append([(eta_text(ete[0], now), WHITE)])
+                    lines.append([(eta_text(ete[0], now),
+                                   GREY if ete[1] else WHITE)])
                 except (TypeError, ValueError):
                     lines.append([(FAIL_TEXT, RED)])
         dis = _field(read, "WPDIS",
@@ -366,7 +380,8 @@ def top_right(read, now=None):
             lines.append([dis] if dis[0] == FAIL_TEXT
                          else [dis, ("NM", dis[1])])
     if stale:
-        lines = [[(t, GREY) for t, _ in line] for line in lines]
+        lines = [[(t, c if c == RED else GREY) for t, c in line]
+                 for line in lines]
     return lines
 
 
