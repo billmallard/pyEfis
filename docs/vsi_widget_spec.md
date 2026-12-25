@@ -59,6 +59,7 @@ a Major hazard. IDs (`VSI-<CLASS>-<NNN>`) are stable and anchor the test catalog
 |----|-------------|---------|-------------------|------|--------|
 | **VSI-DISP-001** | Performance-appropriate scale, clear zero, up=climb/down=descend | always | Zero reference + signed scale over a climb/descent-appropriate range | §8.11 p.24; §A.6 p.74 | **DONE** — `Alt_Trend_Tape` range + graduations now config (`maxvs`/`minorDiv`/`numberedDiv`); dial + PFD ranges still fixed (see §7) |
 | **VSI-ANN-001** | VS-invalid annunciation on **every** variant | `VS` fail / old / bad | `fail` or `old` (expired TOL) → remove the moving element and scale + show a red X (CERT1a/CERT1b); `bad` → amber frame, dot amber / readout value in amber (CERT1c; never a white, live-looking value) | Table 4-6 p.32 (Major); §2 | **DONE** — all three variants: `VSI_PFD` flags fail and old (red X, no dot), amber dot and frame on bad |
+| **VSI-ANN-002** | VS-invalid look on the **numeric VS readout** (`numeric_display` on `VS`, the shipped PFD screens' `includes/ahrs/svs.yaml` and `virtual_vfr.yaml`) | `VS` fail / old / never written / not defined / NaN or inf / bad | `fail`, `old`, a key never written, a key the database does not define, or a non-finite value → the fail look: the number removed, an `X` per digit; the number returns when the value is fresh and finite again. `bad` → the number kept, in amber (never a white, live-looking value) | Table 4-6 p.32 (Major); §2; FHA A8 | **DONE** — `gauges/numeric.py` on `gauges/abstract.py` (IFLAG2, NANDISP1) |
 
 **Contract for the gap.** `VSI_PFD.paintEvent` must consume the `VS` item quality: on
 `fail`, **do not draw the magenta dot** — draw a red failure flag (an `X`) so a frozen dot
@@ -71,7 +72,8 @@ already follow.) Colour per §22 / Table 5-1: red = the failure flag; grey = deg
 
 The executable catalog is in
 [`tests/instruments/vsi/test_vsi.py`](../tests/instruments/vsi/test_vsi.py), keyed to the
-§4 IDs. Passing tests verify shipped behaviour; the `xfail(strict)` test is the **gap
+§4 IDs; the numeric readout's cases (VSI-TC-007..011) live in `tests/safety/`,
+beside the same checks on the other generic gauges. Passing tests verify shipped behaviour; the `xfail(strict)` test is the **gap
 tracker** — it flips the run red when the `VSI_PFD` annunciation lands, forcing the marker's
 removal.
 
@@ -83,6 +85,11 @@ removal.
 | 004 | **VSI-ANN-001 (PFD)** | `pfd_invalid_annunciation` | pass |
 | 005 | VSI-DISP-001 (configurable scale) | `trend_tape_configurable_scale` | pass |
 | 006 | display convention (bg opacity) | `trend_tape_bg_opacity` | pass |
+| 007 | VSI-ANN-002 (readout, old in flight) | `tests/safety/test_old_as_failed_look.py::test_vs_readout_old_in_flight_draws_the_fail_look` | pass |
+| 008 | VSI-ANN-002 (readout, never written) | `tests/safety/test_old_as_failed_look.py::test_vs_readout_never_written_draws_the_fail_look` | pass |
+| 009 | VSI-ANN-002 (readout, bad) | `tests/safety/test_old_as_failed_look.py::test_vs_readout_bad_keeps_the_number_in_amber` | pass |
+| 010 | VSI-ANN-002 (readout, key not defined) | `tests/safety/test_missing_key_fail_look.py::test_vs_readout_on_a_missing_key_draws_the_fail_look` | pass |
+| 011 | VSI-ANN-002 (readout, NaN / inf) | `tests/safety/test_nan_display.py::test_vs_readout_non_finite_value_shows_the_fail_look` | pass |
 
 ## 6. Conventions and standards basis
 
