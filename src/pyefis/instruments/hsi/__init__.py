@@ -26,12 +26,22 @@ from pyefis import common
 import pyavtools.fix as fix
 from pyefis import common
 from pyefis.common import non_finite
+from pyefis.common.heading import heading_text
 from pyefis.instruments import helpers
 from pyefis.instruments.helpers import bugs
 from pyefis.instruments import conditions
 from pyefis.instruments import edit_focus
 from pyefis.screens import instrument_table
 from pyefis import display_metrics
+
+
+def _deg(v):
+    """A readout box's heading/course text; ``---°`` when the value is unusable."""
+    try:
+        return heading_text(v)
+    except Exception:
+        return "---°"
+
 
 # TODO: Add CDI and Glide Slope indicators and tick marks but make them
 #       configurable.
@@ -1503,12 +1513,6 @@ class HSI(QGraphicsView):
         self._brg_tab_rect = None
         if layout == "none":
             return
-
-        def _deg(v):
-            try:
-                return "%03d°" % (int(round(float(v))) % 360)
-            except Exception:
-                return "---°"
 
         hdg = _deg(self._heading)                                  # actual
         crs = _deg(self._crs_display())                            # selected course
@@ -3115,9 +3119,9 @@ class HeadingDisplay(QWidget):
 
     @staticmethod
     def _fmt_heading(value):
-        """Heading as three zero-padded digits with a trailing degree sign:
-        3 -> "003°", 30 -> "030°", 360/0 -> "000°"."""
-        return f"{int(value) % 360:03d}°"
+        """Heading as three zero-padded digits with a trailing degree sign,
+        rounded: 3 -> "003°", 30 -> "030°", 0.2/359.6 -> "360°"."""
+        return heading_text(value)
 
     def getHeading(self):
         return self._heading

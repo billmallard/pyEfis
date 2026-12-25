@@ -23,7 +23,7 @@ that bar.
 
 - **`HeadingDisplay`** — a boxed **numeric** heading readout, formatted as three
   zero-padded magnetic degrees + a degree sign (`_fmt_heading`: `30 -> "030°"`,
-  `360/0 -> "000°"`). **Annunciates**: `HEAD` fail or old → red `XXX`; `bad` → blank amber.
+  `360/0 -> "360°"`, rounded). **Annunciates**: `HEAD` fail or old → red `XXX`; `bad` → blank amber.
   On all shipped SVS/PFD + six-pack screens.
 - **`DG_Tape`** — a horizontal **heading tape** (moving scale): 10-degree ticks + numeric
   labels, cardinal **N/E/S/W in cyan**, wrapping through 360, read under the centre. The
@@ -58,7 +58,7 @@ catalog (§5).
 | ID | Requirement | Trigger | Required response | Cite | Status |
 |----|-------------|---------|-------------------|------|--------|
 | **HDG-DISP-001** | Clear heading presentation: numeric readout + heading scale/tape with cardinal points | always | Boxed `NNN°` readout; a heading scale (tape ticks/labels + N/E/S/W) read under a fixed index | §8.6.b p.23 | **DONE** |
-| **HDG-FMT-001** | Magnetic heading formatted 000–359 (3-digit), wrapping at 360 | always | `_fmt_heading` → `"030°"`, `360/0 → "000°"` | §8.6.b p.23 | **DONE** |
+| **HDG-FMT-001** | Magnetic heading formatted 001–360 (3-digit, rounded to the nearest degree); north reads `360`, as a heading is spoken (Bill, 2026-12-25, pyEfis #787) | always | `_fmt_heading` → `"030°"`, `359.6/0.2/0 → "360°"`; every heading readout (HSI, ND, map, autopilot, flight plan page) formats through `pyefis.common.heading` | §8.6.b p.23 | **DONE** |
 | **HDG-ANN-001** | Heading-invalid annunciation on **every** heading widget | `HEAD` fail / old / bad | fail or old (expired TOL, or never written) → remove/flag (`XXX`); bad → grey / blank (never a live-looking heading) | §8.6.a p.23; §2; FHA A8; Bill's ruling on pyEfis #706 (IFLAG7, 2026-12-25) | **DONE** — `HeadingDisplay` + `DG_Tape` (red `XXX` on fail or old, grey wash + amber `HDG` on bad) |
 
 **Contract for the gap.** `DG_Tape` must consume the `HEAD` item quality: wire

@@ -60,6 +60,7 @@ import time
 
 from pyefis import display_metrics
 from pyefis.common import non_finite
+from pyefis.common.heading import heading_text
 import os
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal, pyqtSlot
@@ -2003,8 +2004,8 @@ class FlightPlan(QWidget):
             return "---°"           # no usable position (NANDISP1)
         var = self._bridge.magvar_or_none() if self._bridge.available else None
         if var is None:
-            return "%03d°T" % (int(round(brg_true)) % 360 or 360)
-        return "%03d°" % (int(round(brg_true + var)) % 360 or 360)
+            return heading_text(brg_true, "°T")
+        return heading_text(brg_true + var)
 
     def _leg_in(self, i):
         """``(dtk_magnetic, dist_nm)`` of the leg INTO flat fix *i*, or None
@@ -4930,7 +4931,7 @@ class FlightPlan(QWidget):
                 leg = self._leg_in(i)
                 if leg is None:
                     return ""
-                return f"{leg[0]:03.0f}°" if col == "DTK" else f"{leg[1]:.0f}"
+                return heading_text(leg[0]) if col == "DTK" else f"{leg[1]:.0f}"
             if col == "CUM":
                 return f"{self._plan.cumulative(i):.0f}"
             if col == "ETE":
@@ -5517,7 +5518,7 @@ class FlightPlan(QWidget):
                        self._fix_label(wp))
             leg = self._leg_in(i) if (i > first or procedure) else None
             texts = ("", "", "") if leg is None else (
-                f"{leg[0]:03.0f}°", f"{leg[1]:.0f}", wp.alt if procedure else self._mea_text(wp))
+                heading_text(leg[0]), f"{leg[1]:.0f}", wp.alt if procedure else self._mea_text(wp))
             for x, text in zip(col_x, texts):
                 p.drawText(QRectF(x, y, col_w, row_h),
                            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, text)

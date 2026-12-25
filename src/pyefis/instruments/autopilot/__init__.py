@@ -71,6 +71,7 @@ from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
 from pyefis.common import non_finite
+from pyefis.common.heading import heading_digits
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.airspeed import iassel
 from pyefis.instruments.altimeter.altsel import AltSelEditor, round_to_step
@@ -752,7 +753,7 @@ class AutopilotPanel(QWidget):
             return DASHES
         v = int(round(float(v)))
         if which == BOX_HDG:
-            return "%03d" % (v % 360)
+            return heading_digits(v)
         return str(v)
 
     def box_color(self, which):
