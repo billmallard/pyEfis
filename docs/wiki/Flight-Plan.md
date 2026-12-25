@@ -181,6 +181,9 @@ leg (1.5 minutes above 14,000 ft on `ALT`). Change any field by touching it:
 - **TURNS:** **LEFT** or **RIGHT**.
 - **LEG:** the length, and **MIN** / **NM**. Switching the unit converts the
   length at the hold speed (`hold_speed_kt`).
+- **EFC:** the expect further clearance time, if ATC gave one, in UTC as
+  four digits (`1530`). Optional: **NONE** until you set it, **Clear** to
+  take it off.
 
 The line above **Insert** shows the hold as it will be flown, or in red why it
 cannot be, for example `RADIAL 130° IS NOT N OF THE FIX`. **Cancel** leaves
@@ -189,6 +192,13 @@ without a hold.
 **PUBLISHED** shows only when the navaids pack carries published holds and
 the fix has one; an older pack shows no such row. With several, the list
 `PUBLISHED HOLDS AT <fix>` shows 8 a page.
+
+While you fly a hold you gave an EFC, a strip above the soft keys shows it
+and the time to it, for example `EFC 1530Z` and `12:34 LEFT`; once the time
+has gone by it reads `PASSED 2:10`. It is a reminder on this page only: the
+EFC is not sent to the gateway, nothing else shows it, and it makes no sound
+and changes no colour at the EFC. Removing the hold, or building a new one at
+that fix without an EFC, takes it away.
 
 ## Departures, arrivals and approaches
 

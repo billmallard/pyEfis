@@ -272,7 +272,14 @@ segments; Reject drops it. No FIX key is added.
   gets the AIM time for `ALT` and the leg is marked STD TIME in amber until
   the pilot types a time. The fields go through the same checks as a typed
   clearance, so a published hold whose side contradicts its inbound course is
-  refused), WPT Info (full detail, see below), Set Role
+  refused. **EFC** (BRF22, pyEfis #803): an optional expect-further-clearance
+  time, UTC `HHMM` (`hold.parse_efc`), put on the day nearest now
+  (`hold.efc_datetime`) and kept with the inserted slot in page state
+  (`_hold_efcs`); the engine is not told and no FIX key carries it. While
+  `FPLPHASE` is HOLD on that `HM` slot a neutral strip above the soft keys
+  shows `EFC 1530Z` and `12:34 LEFT` / `PASSED 2:10`
+  (`hold.efc_remaining_text`), repainted each second; no alert at the EFC.
+  Remove Hold, or a new hold at the fix without an EFC, drops it), WPT Info (full detail, see below), Set Role
   (None/IAF/FAF/MAP/MAHP — refused with a message on a second FAF/MAP or a
   MAP before the FAF), Remove. Footer: Add Waypoint (Entry page, append),
   Direct To (the DTO page), PROC (the PROC page, PA7), Catalog (the Catalog
