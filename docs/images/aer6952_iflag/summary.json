@@ -1165,32 +1165,37 @@
    "FPLSTATE",
    "FPLACTLEG",
    "FPLAPR",
-   "FPLINTEG"
+   "FPLINTEG",
+   "WPNAME",
+   "WPETE",
+   "FPLREMDIS",
+   "FPLREMETE",
+   "FPLCRS"
   ],
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 4719,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 4719,
     "kind": "render"
    },
    "fail": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 5915,
     "kind": "render"
    },
    "fail_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 5915,
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 4895,
+    "diff_vs_normal": 20142,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 0,
+    "diff_vs_zero": 1585,
     "kind": "render"
    },
    "normal": {
@@ -1201,15 +1206,15 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 3538,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 3538,
     "kind": "render"
    },
    "zero": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 13469,
     "kind": "render"
    }
   }
@@ -1654,27 +1659,27 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2394,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2394,
     "kind": "render"
    },
    "fail": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2724,
     "kind": "render"
    },
    "fail_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2724,
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2322,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 60,
+    "diff_vs_zero": 180,
     "kind": "render"
    },
    "normal": {
@@ -1685,15 +1690,15 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 60,
+    "diff_vs_normal": 2247,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 60,
+    "diff_vs_normal": 2247,
     "kind": "render"
    },
    "zero": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2322,
     "kind": "render"
    }
   }
