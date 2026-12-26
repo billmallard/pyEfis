@@ -23,7 +23,7 @@ import time
 import logging
 
 import pyavtools.fix as fix
-from pyefis import common, flush_pacer
+from pyefis import common, fix_coalesce, flush_pacer
 from pyefis.common import non_finite
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.helpers import bugs
@@ -1222,10 +1222,13 @@ class AI(QGraphicsView):
         and repaint — but only when something actually changed, so a
         parked aircraft costs near-zero CPU. Every tick of a visible AI
         also releases the main window's held flush (FLUSH1), so the window
-        flushes once per frame instead of once per FIX key."""
+        flushes once per frame instead of once per FIX key. The FIX values
+        that arrived since the last tick are applied first (FIXCOAL1), so
+        the frame shows them."""
         if not self.isVisible():
             return
         try:
+            fix_coalesce.drain()
             self._frame_step()
         finally:
             pacer = flush_pacer.for_widget(self)

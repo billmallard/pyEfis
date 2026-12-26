@@ -46,7 +46,7 @@ turns the limit off.
 | `default.yaml` | The top of the configuration. Each section is a pointer into the `includes:` map of the preferences. |
 | `preferences.yaml` | The shipped preferences: styles, gauge slots, feature flags, includes. |
 | `preferences.yaml.custom` | Your changes to the preferences. |
-| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [freeze monitor](#the-freeze-monitor) (`FrameMonitor`, `FrameMonitorStateFile`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor`, `defaultScreen` and [`displays`](#two-displays-from-one-box). |
+| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), [value coalescing](#the-data) (`FixCoalesce`), the [freeze monitor](#the-freeze-monitor) (`FrameMonitor`, `FrameMonitorStateFile`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor`, `defaultScreen` and [`displays`](#two-displays-from-one-box). |
 | `screens/` | One file per screen, plus `default_list.yaml`, the list of screens to load. |
 | `includes/` | Reusable groups of instruments. |
 | `buttons/` | Button definitions. |
@@ -598,6 +598,13 @@ Whenever the watchdog is not running (`FixLinkTimeout` set to `0` or below, no
 ping key in the database, or a failure to start), pyEFIS shows an amber
 **LINK MON OFF** box at the top centre of every screen. It stays until pyEFIS
 restarts with the watchdog running. Touches pass through it.
+
+**Values once per frame.** A fast source can send the same key many times
+between two frames. pyEFIS hands each instrument only the latest number, once
+per display frame (30 a second), instead of every message. Flags, button
+presses and text messages are never held. `FixCoalesce: false` in
+`main/default.yaml` turns this off, so every message reaches the instruments as
+it arrives.
 
 ### The freeze monitor
 

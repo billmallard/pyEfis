@@ -18,6 +18,8 @@
 #   CONTENT     second-display content label (SIXPACK, MOVING_MAP, ENGINE)
 #   TOUCH       normalised x,y points to tap mid-run, ';'-separated ('' = none)
 #   MEMBW       threads of memory-bandwidth load during the run (0 = none)
+#   FLAG_KEY    toggle this key's fail flag every FLAG_EVERY seconds (default
+#               2) and time each change to the frame that shows it ('' = none)
 #   EXTRA_META  JSON object merged into meta.json
 set -u
 run=$1 label=$2; shift 2
@@ -28,6 +30,7 @@ PY=${PY:-python3}
 SECS=${SECS:-90} WARM=${WARM:-30} FEED_HZ=${FEED_HZ:-20} FEED_KEYS=${FEED_KEYS:-all}
 SERVER=${SERVER:-} DISPLAY_ENV=${DISPLAY_ENV:-} CONTENT=${CONTENT:-}
 TOUCH=${TOUCH:-} MEMBW=${MEMBW:-0} EXTRA_META=${EXTRA_META:-}
+FLAG_KEY=${FLAG_KEY:-} FLAG_EVERY=${FLAG_EVERY:-2}
 EXTRA_META=$(printf '%s' "${EXTRA_META:-{\}}" | sed "s/}\$/, \"feed_keys\": \"$FEED_KEYS\"}/; s/^{, /{/")
 T=$REPO/tools/dual_display_bench.py
 mkdir -p "$run"
@@ -70,13 +73,15 @@ while [ $i -lt $n ]; do
   # shellcheck disable=SC2086
   systemd-run --user --quiet --unit="ddb-$tag-$i" -p WorkingDirectory="$REPO" \
     --setenv=DDB_OUT="$run/probe$i.jsonl" --setenv=DDB_FEED_FLAG="$flag" \
-    --setenv=XDG_STATE_HOME="$run/state$i" --setenv=PYTHONPATH="$REPO/src" $denv $ge \
+    --setenv=XDG_STATE_HOME="$run/state$i" --setenv=PYTHONPATH="$REPO/src" \
+    --setenv=DDB_FLAG_KEY="$FLAG_KEY" $denv $ge \
     "$PY" "$T" probe
   echo "probe $i: unit ddb-$tag-$i env:$ge"
 done
 
 total=$((WARM + SECS + 15))
-timeout $((total + 20)) "$PY" "$T" feed "$total" --hz "$FEED_HZ" --keys "$FEED_KEYS" > "$run/feed.log" 2>&1 &
+timeout $((total + 20)) "$PY" "$T" feed "$total" --hz "$FEED_HZ" --keys "$FEED_KEYS" \
+  ${FLAG_KEY:+--flag-key "$FLAG_KEY" --flag-every "$FLAG_EVERY"} > "$run/feed.log" 2>&1 &
 fpid=$!
 sudo -n timeout $((total + 20)) "$PY" "$T" sample "$run/sample.jsonl" "$total" \
   --procs "${SERVER:+$SERVER,}fixgw" ${SERVER:+--server "$SERVER"} --flag "$flag" > "$run/sample.log" 2>&1 &
