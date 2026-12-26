@@ -64,7 +64,8 @@ from pyefis.common.heading import heading_text
 import os
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QGuiApplication, QImage,
+from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QFontMetricsF,
+                         QGuiApplication, QImage,
                          QKeySequence, QPainter, QPen, QPolygonF)
 from PyQt6.QtWidgets import QWidget
 
@@ -88,6 +89,7 @@ from pyefis.flightplan import vocab as fp_vocab
 from pyefis.flightplan import waypoints as fp_waypoints
 from pyefis.flightplan import xp_import as fp_xp_import
 from pyefis.instruments.flight_plan import plate_render
+from pyefis.instruments.helpers.bugs import BugBinding
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +127,21 @@ _CYCLE_COLOR = "#9a9a9a"
 _XF_INFO_COLOR = "#00ffff"
 # XFSTAT: 0 no link, 1 in step, 2 syncing, 3 partial, 4 differ.
 _XF_CAUTION_STATES = (0, 3, 4)
+# IFLAG8 (billmallard/pyEfis#707): an engine output this page draws shows its
+# own flags -- grey on old or bad, a red XXX on fail (``--:--`` for an ETE
+# that is bad: the engine's "too slow to say"). The engine state is on the
+# bus; the page never infers it.
+_DEGRADED_COLOR = "#808080"
+_FAIL_COLOR = "#ff0000"
+_FAIL_TEXT = "XXX"
+_BAD_ETE = "--:--"
+_REM_COLOR = "#00ffff"
+_BADGE_COLOR = "#ffaa00"
+# The engine outputs drawn with their flags. The bridge hears writes only, so
+# a key going old (the engine stopped) or failing between two writes would
+# not repaint the page: each is also subscribed for its flags.
+_FLAGGED_ENGINE_KEYS = ("FPLSTATE", "WPNAME", "WPETE", "FPLREMDIS",
+                        "FPLREMETE", "FPLCRS")
 _CDI_SCALE_CHOICES = ("0.3", "1.0", "2.0", "AUTO")
 _INSTRUMENT_PAGES = ("fpl", "entry", "dto", "catalog", "proc", "charts")
 # PROC page (PA7): its tabs, in the guide's order, and the fields each kind
@@ -574,6 +591,11 @@ class FlightPlan(QWidget):
             self._sync_plan_from_bridge()
             self._sync_engine_from_bridge()
             self._bridge.add_listener(self._on_bridge_change, keyed=True)
+            self._flag_bindings = []
+            for key in _FLAGGED_ENGINE_KEYS:
+                binding = BugBinding(key, self, warn=False)
+                binding.qualityChanged.connect(self._on_engine_flag)
+                self._flag_bindings.append(binding)
             self._sync_staged_from_bridge()
             msg_item = self._bridge._get("FPLMSG")
             msg_item.valueWrite[msg_item.dtype].connect(self._on_fplmsg)
@@ -954,6 +976,12 @@ class FlightPlan(QWidget):
         self._sync_engine_from_bridge()
         self.update()
 
+    def _on_engine_flag(self):
+        """An engine output went old, bad or failed, or came back: no write
+        came with it, so the bridge did not hear it."""
+        self._sync_engine_from_bridge()
+        self.update()
+
     def _route_drifted(self):
         """True when the slots on the bus no longer match the route last
         synced although ``route_key`` has not moved: slot values that
@@ -1261,6 +1289,63 @@ class FlightPlan(QWidget):
         item = self._engine.get(key)
         return item.value if item is not None else default
 
+    def _engine_quality(self, key):
+        """``"fail"``, ``"degraded"`` (old or bad), ``"ok"``, or None for a
+        key the gateway does not publish. NaN or inf is failed (NANDISP1)."""
+        self._engine_value(key)
+        item = self._engine.get(key)
+        if item is None:
+            return None
+        if item.fail or non_finite(item.value):
+            return "fail"
+        if item.old or item.bad:
+            return "degraded"
+        return "ok"
+
+    def _ete_look(self, key):
+        """``(text, colour)`` for an engine ETE: red XXX on fail, grey
+        ``--:--`` on bad (the engine's ground speed under 30 kt), grey on
+        old, else the time and None (the caller's own colour)."""
+        quality = self._engine_quality(key)
+        if quality == "fail":
+            return _FAIL_TEXT, _FAIL_COLOR
+        if quality is None:
+            return "", None
+        if self._engine[key].bad:
+            return _BAD_ETE, _DEGRADED_COLOR
+        text = self._fmt_ete(self._engine[key].value)
+        return text, _DEGRADED_COLOR if quality == "degraded" else None
+
+    def _remaining_runs(self):
+        """The header's remaining readout as ``[(text, colour)]``: the
+        distance to go and its ETE, each in its own key's look; empty on a
+        gateway without ``FPLREMDIS``."""
+        quality = self._engine_quality("FPLREMDIS")
+        if quality is None:
+            return []
+        if quality == "fail":
+            runs = [(_FAIL_TEXT, _FAIL_COLOR), (" NM", _FAIL_COLOR)]
+        else:
+            color = _DEGRADED_COLOR if quality == "degraded" else _REM_COLOR
+            runs = [(f"{self._engine_value('FPLREMDIS'):.0f} NM", color)]
+        ete, color = self._ete_look("FPLREMETE")
+        runs.append(("  " + ete, color or _REM_COLOR))
+        return runs
+
+    def _badge_color(self):
+        """The header badge's colour: red when ``FPLSTATE`` has failed, grey
+        when it is old or bad -- or, for ``DIRECT <ident>``, when ``WPNAME``
+        is not current -- else amber."""
+        state = self._engine_quality("FPLSTATE")
+        if state == "fail":
+            return _FAIL_COLOR
+        if state == "degraded":
+            return _DEGRADED_COLOR
+        if (self._state_badge() == "DIRECT"
+                and self._engine_quality("WPNAME") in ("fail", "degraded")):
+            return _DEGRADED_COLOR
+        return _BADGE_COLOR
+
     def _crossfill_text(self):
         """``(text, colour)`` for the X-Plane crossfill line, or None.
 
@@ -1279,6 +1364,9 @@ class FlightPlan(QWidget):
         return text, _EXPIRED_COLOR if caution else _XF_INFO_COLOR
 
     def _state_badge(self):
+        # A failed FPLSTATE is no state: its value says nothing (IFLAG8).
+        if self._engine_quality("FPLSTATE") == "fail":
+            return _FAIL_TEXT
         return _STATE_BADGES.get(int(self._engine_value("FPLSTATE", 0) or 0), "")
 
     def _badge_text(self):
@@ -1291,6 +1379,8 @@ class FlightPlan(QWidget):
         badge = self._state_badge()
         if badge != "DIRECT":
             return badge
+        if self._engine_quality("WPNAME") == "fail":
+            return f"DIRECT {_FAIL_TEXT}"
         ident = str(self._engine_value("WPNAME", "") or "").strip()
         if not ident:
             try:
@@ -4810,13 +4900,27 @@ class FlightPlan(QWidget):
         # as wide as its text -- "DIRECT GSO" outgrew the old 0.2 w box), then
         # the plan name, elided to the room before the badge.
         rem_left = w - 4
-        remdis = self._engine_value("FPLREMDIS")
-        if remdis is not None:
-            rem_text = f"{remdis:.0f} NM  {self._fmt_ete(self._engine_value('FPLREMETE'))}"
-            p.setPen(QPen(QColor("#00ffff")))
+        runs = self._remaining_runs()
+        if len({color for _, color in runs}) == 1:
+            # One look for the whole readout: one string, as before IFLAG8.
+            rem_text = "".join(t for t, _ in runs)
+            p.setPen(QPen(QColor(runs[0][1])))
             p.drawText(QRectF(w * 0.60, 2, w * 0.38, line1_h),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, rem_text)
             rem_left = w * 0.98 - fm.horizontalAdvance(rem_text)
+        elif runs:
+            # Right-aligned at 0.98 w, each run in its own key's look. Placed
+            # by the float metrics the glyphs are drawn with: integer
+            # advances let one run's ink overlap the next by a fraction.
+            fmf = QFontMetricsF(p.font(), p.device())
+            x = w * 0.98 - sum(fmf.horizontalAdvance(t) for t, _ in runs)
+            rem_left = x
+            for text, color in runs:
+                tw = fmf.horizontalAdvance(text)
+                p.setPen(QPen(QColor(color)))
+                p.drawText(QRectF(x, 2, tw, line1_h),
+                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+                x += tw
 
         name_right = w * 0.4
         badge = self._badge_text()
@@ -4829,7 +4933,7 @@ class FlightPlan(QWidget):
                 badge = self._state_badge()
                 bw = fm.horizontalAdvance(badge)
                 bx = max(4.0, min(w * 0.52 - bw / 2, rem_left - gap - bw))
-            p.setPen(QPen(QColor("#ffaa00")))
+            p.setPen(QPen(QColor(self._badge_color())))
             p.drawText(QRectF(bx, 2, bw + 1, line1_h),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, badge)
             name_right = min(name_right, bx - gap)
@@ -4935,7 +5039,7 @@ class FlightPlan(QWidget):
             if col == "CUM":
                 return f"{self._plan.cumulative(i):.0f}"
             if col == "ETE":
-                return self._fmt_ete(self._engine_value("WPETE")) if i == active_idx else ""
+                return self._ete_look("WPETE")[0] if i == active_idx else ""
             if col == "ETA":
                 return ""
         except fp_model.FlightPlanError:
@@ -4951,7 +5055,7 @@ class FlightPlan(QWidget):
             if col == "CUM":
                 return f"{self._plan.cumulative(self._plan.segment_span(k)[1]):.0f}"
             if col == "ETE":
-                return (self._fmt_ete(self._engine_value("WPETE"))
+                return (self._ete_look("WPETE")[0]
                         if self._segment_active(k, active_idx) else "")
         except fp_model.FlightPlanError:
             return ""
@@ -5113,10 +5217,26 @@ class FlightPlan(QWidget):
         p.drawLine(QPointF(icx, mid), QPointF(icx + self._nest_indent(rh) - ir - 4, mid))
         p.restore()
 
+    def _column_pen(self, p, col, text):
+        """Set the pen for column *col*: the ETE (drawn on the active row
+        only) in ``WPETE``'s own look, any other in the row's colour.
+        Returns the pen to restore, or None."""
+        if col != "ETE" or not text:
+            return None
+        color = self._ete_look("WPETE")[1]
+        if color is None:
+            return None
+        pen = p.pen()
+        p.setPen(QPen(QColor(color)))
+        return pen
+
     def _paint_row_columns(self, p, w, y, rh, cols, texts):
-        for (cx, cw), text in zip(self._column_rects(w, cols), texts):
+        for (cx, cw), col, text in zip(self._column_rects(w, cols), cols, texts):
+            pen = self._column_pen(p, col, text)
             p.drawText(QRectF(cx, y, cw, rh),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, text)
+            if pen is not None:
+                p.setPen(pen)
 
     def _paint_one_row(self, p, w, y, rh, i, wp, active_idx, cols, interactive):
         p.setPen(QPen(QColor(self._row_color(i, active_idx))))
@@ -5208,9 +5328,12 @@ class FlightPlan(QWidget):
         p.setPen(QPen(color))
         # Columns share line 1's baseline, so they read with the ident.
         for (cx, cw), c in zip(self._column_rects(w, cols), cols):
+            text = self._segment_column_text(c, k, active_idx)
+            pen = self._column_pen(p, c, text)
             p.drawText(QRectF(cx, y, cw, top_h),
-                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom,
-                       self._segment_column_text(c, k, active_idx))
+                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom, text)
+            if pen is not None:
+                p.setPen(pen)
         if interactive:
             self._tap(0, y, w, rh, (lambda kk=k: self._open_seg_menu(kk)), "row")
 

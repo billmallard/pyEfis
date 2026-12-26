@@ -27,9 +27,12 @@ gateway does not define is treated as permanently absent (the graceful-
 missing-key convention in ``ai/__init__.py``), so the chip draws underscores
 rather than failing the screen build.
 
-Quality: ``fail`` on a numeric field draws a red ``XXX`` in that field;
-``old`` (the engine stopped publishing) greys the whole chip; ``bad`` greys a
-field and ``WPETE`` bad (ground speed under 30 kt) is drawn as ``--:--``.
+Quality (IFLAG8, billmallard/pyEfis#707): every field follows its own key's
+flags -- ``fail`` draws a red ``XXX`` in that field, ``old`` or ``bad`` greys
+it, and ``WPETE`` bad (ground speed under 30 kt) is drawn as ``--:--``.
+``FPLSTATE`` old or bad greys the whole chip: the engine's state is not
+current, so nothing it says is. ``FPLSTATE`` failed is no state at all: the
+badge is a red ``XXX`` and the idents underscores, with no distance or time.
 While ``FPLPHASE`` is ``VECTORS`` the engine publishes no distance or time
 (it writes 0 with no flag), so both fields are blank rather than "0.0 NM".
 """
@@ -76,7 +79,8 @@ _EXPIRED = QColor(255, 176, 0)
 # no colour here draws white too: a KeyError in paintEvent ends the display
 # (AER-6293; tests/flightplan/test_engine_enums.py checks every badge has one).
 _BADGE_COLORS = {"LEG": QColor("#ffffff"), "DIRECT": QColor("#ff00ff"),
-                 "SUSP": QColor("#ffff00"), "OBS": QColor("#ffffff")}
+                 "SUSP": QColor("#ffff00"), "OBS": QColor("#ffffff"),
+                 FAIL_TEXT: _FAIL}
 _BADGE_DEFAULT = QColor("#ffffff")
 
 
@@ -144,78 +148,97 @@ class NavStatus(QWidget):
         text = QColor(self.text_color)
         active = QColor(self.active_color)
 
-        state, state_old, _, _ = self._read("FPLSTATE")
-        stale = bool(state_old)
-        badge = STATE_LABELS.get(state) if state is not None else None
+        state, state_old, state_bad, state_fail = self._read("FPLSTATE")
+        stale = bool(state_old or state_bad) and not state_fail
+        if state_fail:
+            badge = FAIL_TEXT
+        else:
+            badge = STATE_LABELS.get(state) if state is not None else None
+        # A plan is known to be flown: the fields that describe it are drawn.
+        flying = bool(badge) and not state_fail
 
-        def ident(key):
-            value, _, _, _ = self._read(key)
+        def ident(key, color):
+            value, old, bad, fail = self._read(key)
+            if fail:
+                return FAIL_TEXT, _FAIL
             value = (value or "").strip() if isinstance(value, str) else ""
-            return value or MISSING_IDENT
+            if not value:
+                # Magenta means "the active TO waypoint"; underscores are not one.
+                return MISSING_IDENT, text
+            return value, _GREY if (old or bad) else color
 
         # No active leg: all three are underscores, whatever stale idents the
         # keys may still carry.
-        if not badge:
-            idents = [MISSING_IDENT] * 3
+        if not flying:
+            idents = [(MISSING_IDENT, text)] * 3
         else:
-            idents = [ident("WPFROM"), ident("WPNAME"), ident("WPNEXT")]
+            idents = [ident("WPFROM", text), ident("WPNAME", active),
+                      ident("WPNEXT", text)]
+        runs = [idents[0], (SEPARATOR, text), idents[1], (SEPARATOR, text),
+                idents[2]]
 
-        # Magenta means "the active TO waypoint"; underscores are not one.
-        to_color = text if idents[1] == MISSING_IDENT else active
-        runs = [(idents[0], text), (SEPARATOR, text), (idents[1], to_color),
-                (SEPARATOR, text), (idents[2], text)]
-
-        phase, _, _, _ = self._read("FPLPHASE")
-        phase = phase.strip() if isinstance(phase, str) else ""
+        phase, phase_old, phase_bad, phase_fail = self._read("FPLPHASE")
+        phase = phase.strip() if isinstance(phase, str) and not phase_fail else ""
         vectors = phase == "VECTORS"
 
         data = []
-        if self.show_distance and badge and not vectors:
-            dis, _, bad, fail = self._read("WPDIS")
+        if self.show_distance and flying and not vectors:
+            dis, old, bad, fail = self._read("WPDIS")
             if fail:
                 data.append((FAIL_TEXT, _FAIL))
             elif dis is not None:
-                data.append((format_distance(dis), _GREY if bad else text))
-        if self.show_ete and badge and not vectors:
-            ete, _, bad, fail = self._read("WPETE")
+                data.append((format_distance(dis), _GREY if (old or bad) else text))
+        if self.show_ete and flying and not vectors:
+            ete, old, bad, fail = self._read("WPETE")
             if fail:
                 data.append((FAIL_TEXT, _FAIL))
             elif bad:
                 data.append((BAD_ETE, _GREY))
             elif ete is not None:
-                data.append((format_ete(ete), text))
-        if self.show_phase and phase:
-            data.append((phase, _PHASE_LOI if phase == "LOI" else _PHASE))
-        if self.show_procedure and badge:
+                data.append((format_ete(ete), _GREY if old else text))
+        if self.show_phase and phase_fail:
+            data.append((FAIL_TEXT, _FAIL))
+        elif self.show_phase and phase:
+            color = _PHASE_LOI if phase == "LOI" else _PHASE
+            data.append((phase, _GREY if (phase_old or phase_bad) else color))
+        if self.show_procedure and flying:
             proc = self.procedure_text()
             if proc:
                 data.append(proc)
-        if self.show_turn and badge:
-            turn, _, _, _ = self._read("FPLTURN")
+        if self.show_turn and flying:
+            turn, old, bad, fail = self._read("FPLTURN")
             turn = TURN_TEXT.get(turn.strip().upper() if isinstance(turn, str) else "")
-            if turn:
-                data.append((turn, text))
+            if fail:
+                data.append((FAIL_TEXT, _FAIL))
+            elif turn:
+                data.append((turn, _GREY if (old or bad) else text))
 
         if stale:
-            runs = [(t, _GREY) for t, _ in runs]
-            data = [(t, _GREY) for t, _ in data]
+            # A failed field keeps its red XXX: fail outranks old.
+            runs = [(t, c if c == _FAIL else _GREY) for t, c in runs]
+            data = [(t, c if c == _FAIL else _GREY) for t, c in data]
         return badge, runs, data, stale
 
     def procedure_text(self, today=None):
         """(text, colour) for the loaded procedure, or None: ``RNAV 2611``
         white; ``RNAV 2609 EXPIRED`` amber once the cycle has expired (UTC
         *today*, now by default); a departure or arrival with no approach
-        shows the cycle alone. Nothing without a cycle on the bus."""
-        aprtype, _, _, _ = self._read("FPLAPRTYPE")
-        cycle, _, _, _ = self._read("FPLDBCYC")
+        shows the cycle alone. Nothing without a cycle on the bus. Grey when
+        either key is old or bad, a red ``XXX`` when either has failed."""
+        aprtype, a_old, a_bad, a_fail = self._read("FPLAPRTYPE")
+        cycle, c_old, c_bad, c_fail = self._read("FPLDBCYC")
+        if a_fail or c_fail:
+            return FAIL_TEXT, _FAIL
         aprtype = aprtype.strip() if isinstance(aprtype, str) else ""
         cycle = cycle.strip() if isinstance(cycle, str) else ""
         if not cycle:
             return None
         words = [w for w in (aprtype, cycle) if w]
+        degraded = a_old or a_bad or c_old or c_bad
         if airac.is_expired(cycle, today):
-            return " ".join(words + [EXPIRED_TEXT]), _EXPIRED
-        return " ".join(words), QColor(self.text_color)
+            return (" ".join(words + [EXPIRED_TEXT]),
+                    _GREY if degraded else _EXPIRED)
+        return " ".join(words), _GREY if degraded else QColor(self.text_color)
 
     # -- paint ------------------------------------------------------------
     def _font(self, px):
