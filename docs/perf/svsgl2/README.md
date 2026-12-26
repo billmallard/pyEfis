@@ -80,21 +80,28 @@ outside `SVSGLRenderer.draw`, which no longer calls `write` at all.
 
 ## Beelink: DSP3j one display
 
-**Pending: a clean run.** One attempt (`bl.sh`, 2026-12-26, 10:20-10:25Z) is invalid and kept only
-as a record (`raw-beelink-attempt1.tgz`):
+`bl2.sh`, 2026-12-26, 12:46-12:56Z: the DSP3j recipe (a transient X server on `:0`, HDMI-2 forced on at
+1920x1200, the `main-1920x1200` config, the 20 Hz feed). xplane-bench `/health` showed nothing
+flying or queued and X-Plane not running, checked before and after every run. Interleaved, dev first.
 
-| Attempt 1, not valid | SVS /s | Gap p95 ms | fixgw CPU % | Note |
-|---|---|---|---|---|
-| dev | 0.5 | 2584 | 39 | probe unit ended `failed`; GPU about 1% |
-| fix | 20.2 | 45 | 14 | |
+| Beelink, one display | SVS /s | Air data /s | Gap p95 ms | GUI CPU % | fixgw CPU % (median) | Main frame ms (paint / swap / other) |
+|---|---|---|---|---|---|---|
+| dev, repeat 1 | 30.0 | 25.6 | 42 | 79 | 16 | 13.5 (10.2 / 1.8 / 1.6) |
+| dev, repeat 2 | 29.8 | 27.7 | 47 | 83 | 16 | 13.9 (10.5 / 1.6 / 1.7) |
+| **fix, repeat 1** | **29.8** | 27.0 | 47 | 82 | 16 | 13.7 (10.3 / 1.7 / 1.6) |
+| **fix, repeat 2** | **29.9** | 27.4 | 47 | 84 | 16 | 13.8 (10.4 / 1.7 / 1.7) |
 
-- **Why it is not valid.** The Beelink is the simulator bench, and its gateway takes position from
-  X-Plane. An xplane-bench session engaged and released the SITL clutch during the dev run (10:20:40Z
-  and 10:21:57Z), and another session started at 10:23:38Z during the fix run. My 20 Hz feed and
-  X-Plane were both writing the same keys. Neither run comes near DSP3j's 29.9/s, and fix-gateway's
-  CPU differed between the two. The pair compares two bench states, not two builds.
-- **The retry** waits for xplane-bench `/health` to show nothing flying or queued, then runs dev,
-  fix, dev, fix.
+- **No regression.** The fix reads 29.8-29.9 SVS/s, against dev's 29.8-30.0 in the same hour and
+  DSP3j's 29.9-30.2. The differences are within repeat spread. The Intel `iris` driver never took
+  V3D's stall path, so no gain was expected either.
+- **The bench was steady across all four runs**: fixgw CPU 16% and system CPU 32-34% in every run.
+  The probe ended `active`, with no restarts, in every run.
+- `summary-beelink.json` and `raw-beelink.tgz` hold this run.
+
+**An earlier attempt is invalid** (`bl.sh`, 10:20-10:25Z, kept as `raw-beelink-attempt1.tgz`). dev
+read 0.5 SVS/s and the fix 20.2, while xplane-bench sessions were flying through the bench gateway.
+X-Plane and the 20 Hz feed were writing the same keys, and fixgw CPU was 39% in one run and 14% in
+the other. On the sim bench, check `/health` first.
 
 ## Reproduce
 
