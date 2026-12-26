@@ -149,7 +149,7 @@ def test_each_radio_shows_its_own_course(nav, qtbot):
 
 
 @pytest.mark.parametrize("value, want", [
-    (0.0, "000°"), (359.6, "000°"), (359.4, "359°"), (7.5, "008°"),
+    (0.0, "360°"), (359.6, "360°"), (0.2, "360°"), (359.4, "359°"), (7.5, "008°"),
     (float("nan"), CRS_DASHES), (float("inf"), CRS_DASHES)])
 def test_course_text_is_the_hsis_crs_format(value, want):
     assert course_text(value) == want

@@ -68,6 +68,7 @@ from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
 from pyefis.common import non_finite
+from pyefis.common.heading import heading_text
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.gauges import radio_tuning
 from pyefis.instruments.helpers import bugs
@@ -706,10 +707,11 @@ FIELD_CRS = "crs"
 
 
 def course_text(value):
-    """A course as the HSI's CRS readout shows it: whole degrees, three
-    digits, 0 for 360; dashes for a value that is not a number."""
+    """A course as the HSI's CRS readout shows it, through the one heading
+    formatter (BRF6): whole degrees, 001-360, north 360; dashes for a value
+    that is not a number."""
     try:
-        return "%03d°" % (int(round(float(value))) % 360)
+        return heading_text(value)
     except (TypeError, ValueError, OverflowError):
         return CRS_DASHES
 
