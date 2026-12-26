@@ -511,13 +511,18 @@ class ComRadio(QWidget):
         helpers.draw_readout_panel(
             p, box, helpers.READOUT_RADIUS_RATIO * box.height(), border,
             pen_width=max(1.0, box.height() * 0.04), fill_alpha=1.0)
-        if self.highlighted and not self.focused:
+        if self.walk_highlighted():
             color = QColor("orange")   # knob-walk highlight, as the gauges use
         p.setFont(self._font(box, self.FREQ_MASK, 0.85))
         p.setPen(color)
         p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
         if self.standby_editable() or self.focused:
             edit_focus.draw_edit_marks(p, box, focused=self.focused, bounds=r)
+
+    def walk_highlighted(self):
+        """The knob walk's orange on the standby frequency: highlighted, and
+        no value of this radio has the knob."""
+        return self.highlighted and not self.focused
 
     def _paint_swap(self, p, r):
         radius = min(r.width(), r.height()) * 0.12
@@ -807,6 +812,11 @@ class NavRadio(ComRadio):
     @property
     def crs_focused(self):
         return self._field == FIELD_CRS
+
+    def walk_highlighted(self):
+        # The course holding the knob is not a knob-walk highlight: the
+        # standby frequency keeps its own colour (seen on the bench).
+        return super().walk_highlighted() and not self.crs_focused
 
     def crs_editable(self):
         """A touch or the knob can set the course: the option is on and the

@@ -312,6 +312,19 @@ def test_a_touch_moves_the_knob_between_standby_and_course(nav, qtbot):
     assert _floats(nav, "NAV1CRS") == [46.0]
 
 
+def test_the_course_holding_the_knob_leaves_standby_its_colour(nav, qtbot):
+    """Found on the bench: with CRS holding the knob the standby frequency
+    was drawn in the knob walk's orange."""
+    host, radios, _ = _screen(qtbot)
+    w = radios[1]
+    _tap_crs(qtbot, w)
+    assert w.crs_focused and w.highlighted
+    assert w.walk_highlighted() is False
+    w.enc_highlight(False)
+    w.enc_highlight(True)           # the knob walk resting on it
+    assert w.walk_highlighted() is True
+
+
 def test_focus_answers_only_for_its_own_course(nav, qtbot):
     host, radios, _ = _screen(qtbot)
     ctl = host.encoder_controller
