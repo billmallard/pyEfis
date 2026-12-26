@@ -131,6 +131,12 @@ def _build(qtbot, type_, options, size):
         "encoder": None, "encoder_button": None, "encoder_timeout": None,
     })
     qtbot.addWidget(parent)
+    # pytest-qt holds its widgets weakly, and the parent and its Screen refer
+    # to each other, so a closed screen is a garbage cycle the collector frees
+    # at any allocation: once from inside its own gauge's flag slot, which
+    # then drew on a deleted widget (CIFLAKE2, pyEfis #1024). Hold every
+    # screen until the test ends; pytest-qt's teardown deletes them.
+    qtbot.__dict__.setdefault("_held_screens", []).append(parent)
     screen = Screen(parent)
     screen.screenName = "TEST"
     parent.resize(*size)
