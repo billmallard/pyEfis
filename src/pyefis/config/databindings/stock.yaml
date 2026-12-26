@@ -247,6 +247,18 @@ items:
     condition: True
     action: focus
     args: NAV2STDFREQ
+  # The Tessera NAV page's CRS keys pulse 69 and 70 (NAVCRS1, TESSCRS1): the
+  # knob takes the radio's course, if a nav_radio on the showing screen
+  # edits it.  They need a fix-gateway with 70 touchscreen buttons a node; an
+  # older one lacks the slots, and these bindings are then skipped.
+  - key: TSBTN{id}69    # buttons/nav1-crs-focus.yaml
+    condition: True
+    action: focus
+    args: NAV1CRS
+  - key: TSBTN{id}70    # buttons/nav2-crs-focus.yaml
+    condition: True
+    action: focus
+    args: NAV2CRS
 
 # These button examples map BTN1 and BTN2 to activating
 # the button of the legacy menu.

@@ -2605,7 +2605,8 @@ _register(InstrumentSpec(
 # One NAV radio (NAVR3, pyEfis #763), the glass twin of the Tessera NAV
 # page, in the module and the drawing of com_radio. It reads the NAVR1 keys
 # (fix-gateway doc/nav_radio_keys.md) and writes only NAVnSTDFREQSET (the
-# knob, 50 kHz on 108.00-117.95) and NAVCMDn (SWAP).
+# knob, 50 kHz on 108.00-117.95), NAVCMDn (SWAP) and the radio's course
+# NAVnCRS (NAVCRS1), as the HSI's CRS edit does.
 _register(InstrumentSpec(
     type="nav_radio",
     label="NAV Radio",
@@ -2613,16 +2614,19 @@ _register(InstrumentSpec(
     builder=build_nav_radio,
     builds_in_isolation=True,
     offscreen_renderable=True,
-    dbkeys=["NAV1FREQ", "NAV1STDFREQ", "NAV1ID", "NAV1TYPE",
-            "NAV1STDFREQSET", "NAVCMD1"],
+    dbkeys=["NAV1FREQ", "NAV1STDFREQ", "NAV1ID", "NAV1TYPE", "NAV1CRS",
+            "VOR1BRG", "NAV1STDFREQSET", "NAVCMD1"],
     properties=[
         Prop("radio_id", "integer", default=1, minimum=1, maximum=2, step=1,
              label="Radio",
              help="which NAV radio: 1 reads NAV1FREQ, NAV1STDFREQ, NAV1ID and "
-                  "NAV1TYPE, and tunes through NAV1STDFREQSET and NAVCMD1"),
+                  "NAV1TYPE, tunes through NAV1STDFREQSET and NAVCMD1, and "
+                  "sets the course NAV1CRS"),
         Prop("touch_edit", "boolean", default=True, label="Touch to tune",
              help="touch the standby frequency to give it the knob: outer "
-                  "ring 1 MHz, inner one 50 kHz channel, push to flip-flop"),
+                  "ring 1 MHz, inner one 50 kHz channel, push to flip-flop. "
+                  "Touch CRS to set the course: inner 1 deg, outer 10 deg, "
+                  "push to the bearing to the station"),
         Prop("active_color", "color", default="#ffffff",
              label="Active colour", help="the active frequency",
              token="ink.primary"),
@@ -2630,12 +2634,12 @@ _register(InstrumentSpec(
              label="Standby colour", help="the standby frequency",
              token="nav.reference"),
         Prop("tag_color", "color", default="#00ff00", label="Tag colour",
-             help="the VOR or LOC tag of the tuned station, as the HSI's "
-                  "VOR/LOC source colour",
+             help="the VOR or LOC tag of the tuned station and the course, "
+                  "as the HSI's VOR/LOC source colour",
              token="state.valid"),
         Prop("label_color", "color", default="#aaaaaa", label="Label colour",
-             help="the NAV and STBY labels, the station ident, and a tag "
-                  "with no fresh report",
+             help="the NAV, STBY and CRS labels, the station ident, a tag "
+                  "with no fresh report and a course with none",
              token="ink.muted"),
         Prop("caution_color", "color", default="#ffaa00",
              label="Caution colour",
@@ -2648,7 +2652,7 @@ _register(InstrumentSpec(
         Prop("key_color", "color", default="#101418", label="Key colour",
              help="the flip-flop key face", token="surface.raised"),
         Prop("line_color", "color", default="#ffffff", label="Line colour",
-             help="the flip-flop key and the standby box borders",
+             help="the flip-flop key and the standby and course box borders",
              token="line.border"),
         Prop("bg_color", "color", default="#000000", label="Background",
              help="ground behind the radio", token="surface.base"),
@@ -2656,7 +2660,7 @@ _register(InstrumentSpec(
     ],
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
     preview={"active": "114.90", "ident": "RZS", "type": "VOR",
-             "standby": "110.30"},
+             "standby": "110.30", "course": "090"},
 ))
 
 # The transponder's control head (XPDR3, pyEfis #919), the glass twin of the
