@@ -54,6 +54,13 @@ entries replaced: old and never written now draw each one's fail look (old, old_
 fail counts are equal for all six). Fonts came from `FONTCONFIG_FILE` pointing at a DejaVu
 fonts.conf.
 
+**IFLAG8 re-render (AER-8926, 2026-12-25).** `flight_plan` and `nav_status` were re-rendered
+in every state flying a plan (`render_flag_states.py` `PLAN_TYPES`: published through the
+bridge before the build, none in the zero, never-written and missing states), with
+flight_plan's drawn engine outputs added to its forced keys and its ETE column shown, and
+nav_status as an 800x60 strip. Their `summary.json` entries were replaced. The moving map's
+ND block is in `../aer8926_iflag8/`, outside this summary.
+
 **When to re-run.** After changing how any instrument draws old, bad, fail or a missing
 key: re-run the tool for that type, re-compose its sheet, copy `summary.json`, and update
 its row. The test reads the committed `summary.json`; it does not render, so it cannot see

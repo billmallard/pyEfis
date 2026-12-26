@@ -75,7 +75,7 @@ SIZES = {
     "numeric_display": (200, 80), "value_text": (200, 80),
     "static_text": (200, 80), "heading_display": (160, 80),
     "airspeed_box": (200, 120), "wind_display": (200, 100),
-    "nav_status": (400, 120), "ap_annunciator": (400, 80),
+    "nav_status": (800, 60), "ap_annunciator": (400, 80),
     "annunciator": (400, 160), "cas_window": (400, 200),
     "cas_marker": (200, 80), "flight_plan": (400, 400),
     "autopilot_panel": (400, 300), "moving_map": (400, 400),
@@ -98,18 +98,74 @@ RANGES = {
 # render_instrument's DEMOGAUGE / demo annunciator / demo CAS block.
 OPTIONS = {
     "value_text": {"dbkey": "DEMOGAUGE"},
+    # The active row's ETE is WPETE: show it (IFLAG8).
+    "flight_plan": {"columns": "DTK,DIS,ETE"},
 }
+
+# IFLAG8: the navigation text draws nothing without a plan, so these types
+# are rendered flying one (KSBA > GVO > RZS, the leg to GVO active), with the
+# engine outputs typed as fix-gateway's flightplan database types them. The
+# plan is published through the bridge before the screen is built, as a
+# loaded plan is; the zero, never-written and missing states get none.
+PLAN_TYPES = ("flight_plan", "nav_status")
+PLAN_WAYPOINTS = (("KSBA", "airport", 34.42621, -119.84037),
+                  ("GVO", "vor", 34.53142, -120.09106),
+                  ("RZS", "vor", 34.50944, -119.77058))
+PLAN_ENGINE = {"FPLSTATE": 1, "FPLACTLEG": 2, "FPLPHASE": "TERM",
+               "FPLINTEG": True, "FPLCRS": 287.0, "WPFROM": "KSBA",
+               "WPNAME": "GVO", "WPNEXT": "RZS", "WPDIS": 12.4, "WPETE": 372,
+               "FPLREMDIS": 31.0, "FPLREMETE": 960}
+# nav_status's newer keys, as strings (render_instrument would define them
+# as floats); left empty so no procedure's expiry date enters a render.
+PLAN_STR_KEYS = ("FPLAPRTYPE", "FPLDBCYC", "FPLTURN")
+# The engine outputs a plan type draws beyond its registry dbkeys: the
+# states are forced on these too.
+EXTRA_KEYS = {"flight_plan": ["WPNAME", "WPETE", "FPLREMDIS", "FPLREMETE",
+                              "FPLCRS"]}
+# ``--nd``: the moving map in ND mode, flying the plan, the states forced on
+# the ND block's keys instead of the position (IFLAG8 evidence; the
+# inventory's moving_map row stays the position render).
+ND_KEYS = ["FPLSTATE", "FPLPHASE", "WPNAME", "WPDIS", "WPETE"]
+
+
+def _nd_variant(instrument_type):
+    return instrument_type == "moving_map" and bool(os.environ.get("IFLAG_ND"))
 
 
 def state_keys(instrument_type, spec):
     """The FIX keys the state is forced on: the record's dbkeys, else the
     demo keys render_instrument binds the generic types to."""
     import tools.render_instrument as ri
-    if instrument_type in ri._NEEDS_DBKEY or instrument_type in OPTIONS:
+    if _nd_variant(instrument_type):
+        return list(ND_KEYS)
+    if (instrument_type in ri._NEEDS_DBKEY
+            or "dbkey" in OPTIONS.get(instrument_type, {})):
         return ["DEMOGAUGE"]
     if instrument_type == "annunciator":
         return sorted(ri._DEMO_ANNUNCIATOR_SEED)
-    return list(spec.dbkeys)
+    return list(spec.dbkeys) + EXTRA_KEYS.get(instrument_type, [])
+
+
+def seed_plan(fix):
+    """Type the flightplan keys and publish the plan, then the engine's
+    answer to it: a plan loaded and flown."""
+    from pyefis.flightplan import fixbridge, model
+    from tests.instruments.flight_plan import test_flight_plan as fp_tests
+    fp_tests._define_all_fp1_keys(fix)
+    for key in PLAN_STR_KEYS:
+        fp_tests._define(fix, key, "str", "")
+    bridge = fixbridge.FixBridge(fix)
+    assert bridge.available, "flightplan keys not defined"
+    bridge.publish(model.FlightPlan(waypoints=[
+        model.Waypoint(id=i, type=t, lat=la, lon=lo)
+        for i, t, la, lo in PLAN_WAYPOINTS]))
+    # The engine's write-back: it loaded the route under this FPLSEQ (PA8).
+    fp_tests._define(fix, "FPLLDSEQ", "int", fix.db.get_item("FPLSEQ").value)
+    for key, value in PLAN_ENGINE.items():
+        fix.db.set_value(key, value)
+    for key in list(PLAN_ENGINE) + list(PLAN_STR_KEYS):
+        item = fix.db.get_item(key)
+        item.old = item.bad = item.fail = False
 
 
 def _zero_value(item):
@@ -160,6 +216,9 @@ def render_one(instrument_type, state, out_path):
     original_initialize = gui.initialize
 
     def before_build():
+        if (instrument_type in PLAN_TYPES or _nd_variant(instrument_type)) \
+                and state not in ("zero", "never", "missing"):
+            seed_plan(fix)
         if state in ("zero", "never"):
             for key in keys:
                 item = fix.db.get_item(key)
@@ -248,8 +307,11 @@ def render_one(instrument_type, state, out_path):
         sys.stdout.flush()
         os._exit(0)
     sys.excepthook = excepthook
+    options = dict(OPTIONS.get(instrument_type, {}))
+    if _nd_variant(instrument_type):
+        options["nd_mode"] = "expanded"
     kind, _ = ri.render_instrument(
-        instrument_type, options=dict(OPTIONS.get(instrument_type, {})),
+        instrument_type, options=options,
         width=width, height=height, out_path=out_path)
     print(f"{kind}: {out_path}")
 
@@ -345,9 +407,14 @@ def main(argv=None):
     parser.add_argument("--sheets", metavar="DIR",
                         help="compose one contact sheet per type from the "
                              "renders already in --out, into DIR")
+    parser.add_argument("--nd", action="store_true",
+                        help="render moving_map in ND mode with the states "
+                             "on the ND block's keys (into its own --out)")
     parser.add_argument("--one", nargs=3, metavar=("TYPE", "STATE", "PNG"),
                         help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.nd:
+        os.environ["IFLAG_ND"] = "1"
     if args.one:
         render_one(*args.one)
         return

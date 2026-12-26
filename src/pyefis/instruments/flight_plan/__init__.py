@@ -54,6 +54,7 @@ started on. Every other tap target still fires on press.
 """
 
 import copy
+import datetime
 import logging
 import math
 import time
@@ -64,7 +65,8 @@ from pyefis.common.heading import heading_text
 import os
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QGuiApplication, QImage,
+from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QFontMetricsF,
+                         QGuiApplication, QImage,
                          QKeySequence, QPainter, QPen, QPolygonF)
 from PyQt6.QtWidgets import QWidget
 
@@ -88,6 +90,7 @@ from pyefis.flightplan import vocab as fp_vocab
 from pyefis.flightplan import waypoints as fp_waypoints
 from pyefis.flightplan import xp_import as fp_xp_import
 from pyefis.instruments.flight_plan import plate_render
+from pyefis.instruments.helpers.bugs import BugBinding
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +128,21 @@ _CYCLE_COLOR = "#9a9a9a"
 _XF_INFO_COLOR = "#00ffff"
 # XFSTAT: 0 no link, 1 in step, 2 syncing, 3 partial, 4 differ.
 _XF_CAUTION_STATES = (0, 3, 4)
+# IFLAG8 (billmallard/pyEfis#707): an engine output this page draws shows its
+# own flags -- grey on old or bad, a red XXX on fail (``--:--`` for an ETE
+# that is bad: the engine's "too slow to say"). The engine state is on the
+# bus; the page never infers it.
+_DEGRADED_COLOR = "#808080"
+_FAIL_COLOR = "#ff0000"
+_FAIL_TEXT = "XXX"
+_BAD_ETE = "--:--"
+_REM_COLOR = "#00ffff"
+_BADGE_COLOR = "#ffaa00"
+# The engine outputs drawn with their flags. The bridge hears writes only, so
+# a key going old (the engine stopped) or failing between two writes would
+# not repaint the page: each is also subscribed for its flags.
+_FLAGGED_ENGINE_KEYS = ("FPLSTATE", "WPNAME", "WPETE", "FPLREMDIS",
+                        "FPLREMETE", "FPLCRS")
 _CDI_SCALE_CHOICES = ("0.3", "1.0", "2.0", "AUTO")
 _INSTRUMENT_PAGES = ("fpl", "entry", "dto", "catalog", "proc", "charts")
 # PROC page (PA7): its tabs, in the guide's order, and the fields each kind
@@ -465,6 +483,16 @@ class FlightPlan(QWidget):
         # ACT once the engine loads the commit that carries it, or None.
         # See _take_pending_hold_act.
         self._pending_hold_act = None
+        # Expect further clearance (BRF22, pyEfis #803): ``(hold slot,
+        # time)`` for each pilot hold given an EFC in the editor. Page
+        # state only: the engine is not told and no FIX key carries it.
+        # The FPL page shows the one for the hold being flown
+        # (_hold_efc_shown). _utc_now is the clock it counts down on.
+        self._hold_efcs = []
+        self._utc_now = lambda: datetime.datetime.now(datetime.timezone.utc)
+        self._efc_timer = QTimer(self)
+        self._efc_timer.setInterval(1000)
+        self._efc_timer.timeout.connect(self.update)
 
         self._waypoint_index = None
         self._waypoint_index_key = None
@@ -574,6 +602,11 @@ class FlightPlan(QWidget):
             self._sync_plan_from_bridge()
             self._sync_engine_from_bridge()
             self._bridge.add_listener(self._on_bridge_change, keyed=True)
+            self._flag_bindings = []
+            for key in _FLAGGED_ENGINE_KEYS:
+                binding = BugBinding(key, self, warn=False)
+                binding.qualityChanged.connect(self._on_engine_flag)
+                self._flag_bindings.append(binding)
             self._sync_staged_from_bridge()
             msg_item = self._bridge._get("FPLMSG")
             msg_item.valueWrite[msg_item.dtype].connect(self._on_fplmsg)
@@ -954,6 +987,12 @@ class FlightPlan(QWidget):
         self._sync_engine_from_bridge()
         self.update()
 
+    def _on_engine_flag(self):
+        """An engine output went old, bad or failed, or came back: no write
+        came with it, so the bridge did not hear it."""
+        self._sync_engine_from_bridge()
+        self.update()
+
     def _route_drifted(self):
         """True when the slots on the bus no longer match the route last
         synced although ``route_key`` has not moved: slot values that
@@ -1261,6 +1300,63 @@ class FlightPlan(QWidget):
         item = self._engine.get(key)
         return item.value if item is not None else default
 
+    def _engine_quality(self, key):
+        """``"fail"``, ``"degraded"`` (old or bad), ``"ok"``, or None for a
+        key the gateway does not publish. NaN or inf is failed (NANDISP1)."""
+        self._engine_value(key)
+        item = self._engine.get(key)
+        if item is None:
+            return None
+        if item.fail or non_finite(item.value):
+            return "fail"
+        if item.old or item.bad:
+            return "degraded"
+        return "ok"
+
+    def _ete_look(self, key):
+        """``(text, colour)`` for an engine ETE: red XXX on fail, grey
+        ``--:--`` on bad (the engine's ground speed under 30 kt), grey on
+        old, else the time and None (the caller's own colour)."""
+        quality = self._engine_quality(key)
+        if quality == "fail":
+            return _FAIL_TEXT, _FAIL_COLOR
+        if quality is None:
+            return "", None
+        if self._engine[key].bad:
+            return _BAD_ETE, _DEGRADED_COLOR
+        text = self._fmt_ete(self._engine[key].value)
+        return text, _DEGRADED_COLOR if quality == "degraded" else None
+
+    def _remaining_runs(self):
+        """The header's remaining readout as ``[(text, colour)]``: the
+        distance to go and its ETE, each in its own key's look; empty on a
+        gateway without ``FPLREMDIS``."""
+        quality = self._engine_quality("FPLREMDIS")
+        if quality is None:
+            return []
+        if quality == "fail":
+            runs = [(_FAIL_TEXT, _FAIL_COLOR), (" NM", _FAIL_COLOR)]
+        else:
+            color = _DEGRADED_COLOR if quality == "degraded" else _REM_COLOR
+            runs = [(f"{self._engine_value('FPLREMDIS'):.0f} NM", color)]
+        ete, color = self._ete_look("FPLREMETE")
+        runs.append(("  " + ete, color or _REM_COLOR))
+        return runs
+
+    def _badge_color(self):
+        """The header badge's colour: red when ``FPLSTATE`` has failed, grey
+        when it is old or bad -- or, for ``DIRECT <ident>``, when ``WPNAME``
+        is not current -- else amber."""
+        state = self._engine_quality("FPLSTATE")
+        if state == "fail":
+            return _FAIL_COLOR
+        if state == "degraded":
+            return _DEGRADED_COLOR
+        if (self._state_badge() == "DIRECT"
+                and self._engine_quality("WPNAME") in ("fail", "degraded")):
+            return _DEGRADED_COLOR
+        return _BADGE_COLOR
+
     def _crossfill_text(self):
         """``(text, colour)`` for the X-Plane crossfill line, or None.
 
@@ -1279,6 +1375,9 @@ class FlightPlan(QWidget):
         return text, _EXPIRED_COLOR if caution else _XF_INFO_COLOR
 
     def _state_badge(self):
+        # A failed FPLSTATE is no state: its value says nothing (IFLAG8).
+        if self._engine_quality("FPLSTATE") == "fail":
+            return _FAIL_TEXT
         return _STATE_BADGES.get(int(self._engine_value("FPLSTATE", 0) or 0), "")
 
     def _badge_text(self):
@@ -1291,6 +1390,8 @@ class FlightPlan(QWidget):
         badge = self._state_badge()
         if badge != "DIRECT":
             return badge
+        if self._engine_quality("WPNAME") == "fail":
+            return f"DIRECT {_FAIL_TEXT}"
         ident = str(self._engine_value("WPNAME", "") or "").strip()
         if not ident:
             try:
@@ -2158,11 +2259,12 @@ class FlightPlan(QWidget):
         self._seg_fix_menu = None
         self._seg_fixes = None
         try:
-            self._plan.remove_hold(i)
+            removed = self._plan.remove_hold(i)
         except fp_model.FlightPlanError as e:
             self._message = str(e)
             self.update()
             return
+        self._hold_forget_efc(removed)
         self._plan_dirty = True
         self._commit()
 
@@ -2225,7 +2327,11 @@ class FlightPlan(QWidget):
         True while the pilot picks one of several, ``page`` is the chooser
         page, ``applied`` is the hold the fields were filled from (None
         once the pilot changes one), and ``std_time`` says the leg is the
-        AIM standard time because NASR publishes none."""
+        AIM standard time because NASR publishes none.
+
+        ``efc`` (BRF22, pyEfis #803): the expect-further-clearance time in
+        minutes after midnight UTC, or None. Optional; Insert keeps it
+        with the hold slot (:meth:`_hold_keep_efc`)."""
         if not fp_hold.can_hold_at(self._plan, i):
             self._message = "NO HOLD HERE"
             self.update()
@@ -2247,6 +2353,7 @@ class FlightPlan(QWidget):
             "published": fp_hold.published_holds(self.navaid_db_path,
                                                  self._plan.waypoints[i]),
             "choosing": False, "page": 0, "applied": None, "std_time": False,
+            "efc": None,
         }
         self.update()
 
@@ -2377,6 +2484,56 @@ class FlightPlan(QWidget):
         e["message"] = ""
         self.update()
 
+    def _hold_edit_efc(self):
+        self._modal_open("EFC (UTC HHMM)", "", True, 4, self._hold_efc_entered)
+
+    def _hold_efc_entered(self, value):
+        """The EFC as typed. Nothing typed leaves the hold without one."""
+        e = self._hold_edit
+        if e is None:
+            return
+        if not str(value or "").strip():
+            e["efc"], e["message"] = None, ""
+        else:
+            try:
+                e["efc"], e["message"] = fp_hold.parse_efc(value), ""
+            except fp_hold.HoldError as ex:
+                e["message"] = str(ex)
+        self.update()
+
+    def _hold_clear_efc(self):
+        self._hold_edit["efc"] = None
+        self.update()
+
+    def _hold_forget_efc(self, wp):
+        """Drop the EFC kept for the hold slot *wp*, if any."""
+        self._hold_efcs = [(h, at) for h, at in self._hold_efcs
+                           if not fp_model.same_fix(h, wp)]
+
+    def _hold_keep_efc(self, wp, efc):
+        """Keep the editor's EFC *efc* (minutes UTC, or None) with the hold
+        slot *wp* just inserted. It replaces any kept for a hold there
+        before, so a new clearance without an EFC shows none."""
+        self._hold_forget_efc(wp)
+        if efc is not None:
+            self._hold_efcs.append((copy.deepcopy(wp),
+                                    fp_hold.efc_datetime(efc, self._utc_now())))
+
+    def _hold_efc_shown(self):
+        """``(text, remaining)`` for the strip above the soft keys while a
+        pilot hold given an EFC is flown (``FPLPHASE`` HOLD on its ``HM``
+        slot), or None: no hold, a hold with no EFC, or another hold."""
+        if not (self._hold_efcs and self._bridge.available and self._in_hm_hold()):
+            return None
+        act = int(self._engine_value("FPLACTLEG", 0) or 0)
+        held = self._plan.waypoints[act - 1]
+        for wp, at in self._hold_efcs:
+            if fp_model.same_fix(wp, held):
+                efc = at.hour * 60 + at.minute
+                return (f"EFC {fp_hold.efc_text(efc)}",
+                        fp_hold.efc_remaining_text(at, self._utc_now()))
+        return None
+
     def _hold_resolve(self):
         """``(waypoint, None)`` for the clearance as entered, or
         ``(None, reason)``."""
@@ -2419,6 +2576,7 @@ class FlightPlan(QWidget):
             e["message"] = str(ex)
             self.update()
             return
+        self._hold_keep_efc(wp, e["efc"])
         self._hold_edit = None
         self._message = f"HOLD AT {wp.id}"
         self._plan_dirty = True
@@ -2481,7 +2639,7 @@ class FlightPlan(QWidget):
             "message": "",
             # Present position has no published hold (AER-6328).
             "published": [], "choosing": False, "page": 0, "applied": None,
-            "std_time": False,
+            "std_time": False, "efc": None,
         }
         self.update()
 
@@ -2502,6 +2660,7 @@ class FlightPlan(QWidget):
             self.update()
             return
         self._plan = plan
+        self._hold_keep_efc(wp, e["efc"])
         self._hold_edit = None
         self._message = f"HOLD AT {at.id}"
         self._plan_dirty = True
@@ -4342,6 +4501,15 @@ class FlightPlan(QWidget):
         refusal_h = footer_h if bus and self._plan_refused() else 0
         # A plan offered for acceptance (EFB4b): its strip sits above both.
         offer_h = footer_h if bus and self._offer is not None else 0
+        # The EFC of the hold being flown (BRF22): its strip sits above
+        # them all, and the page repaints each second to count it down.
+        efc = self._hold_efc_shown()
+        efc_h = footer_h if efc is not None else 0
+        if efc is not None and not self._efc_timer.isActive():
+            self._efc_timer.start()
+        elif efc is None and self._efc_timer.isActive():
+            self._efc_timer.stop()
+        strips_h = banner_h + refusal_h + offer_h + efc_h
 
         self._paint_header(p, w, header_h, bus)
         # DTK beside TRK (Bill, 2026-12-10), a line under the header in the
@@ -4351,7 +4519,7 @@ class FlightPlan(QWidget):
         if nav_h:
             self._paint_nav_strip(p, w, header_h, nav_h)
         list_top = header_h + nav_h
-        self._paint_list(p, w, list_top, h - footer_h - banner_h - refusal_h - offer_h,
+        self._paint_list(p, w, list_top, h - footer_h - strips_h,
                          self._row_h_cap(), interactive)
         self._paint_footer(p, w, h - footer_h, footer_h, interactive)
         overlay_open = (self._row_menu_index is not None or self._seg_menu is not None
@@ -4376,6 +4544,8 @@ class FlightPlan(QWidget):
         if offer_h:
             self._paint_offer_banner(p, w, h - footer_h - banner_h - refusal_h, offer_h,
                                      interactive and not overlay_open)
+        if efc_h:
+            self._paint_efc_banner(p, w, h - footer_h - strips_h + efc_h, efc_h, *efc)
 
         if self._row_menu_index is not None:
             self._paint_row_menu(p, w, h)
@@ -4416,7 +4586,7 @@ class FlightPlan(QWidget):
         if self._message:
             # Above the soft keys and any alert strip, never on the header
             # (AER-6156): drawn over the bottom of the list while it is up.
-            self._paint_message_strip(p, w, h - footer_h - banner_h - refusal_h - offer_h,
+            self._paint_message_strip(p, w, h - footer_h - strips_h,
                                       footer_h, self._message)
 
     def _paint_message_strip(self, p, w, bottom, strip_h, text):
@@ -4467,14 +4637,15 @@ class FlightPlan(QWidget):
     def _paint_hold_editor(self, p, w, h):
         """The hold clearance, in the order ATC gives it: the side of the
         fix (a compass rose around it), the radial or inbound course, the
-        turns and the leg. Every field is a tap; the line above Insert says
-        what will be flown. When the fix has published holds, a PUBLISHED
-        row under the title fills the fields from one (AER-6328)."""
+        turns, the leg and the EFC (BRF22). Every field is a tap; the line
+        above Insert says what will be flown. When the fix has published
+        holds, a PUBLISHED row under the title fills the fields from one
+        (AER-6328)."""
         self._paint_overlay_backdrop(p, w, h)
         e = self._hold_edit
         box_w = w * 0.9
         box_x = (w - box_w) / 2
-        rows = 10 if e["published"] else 9
+        rows = 11 if e["published"] else 10
         row_h = max(1.0, min(self._row_h_cap(), h * 0.84 / rows))
         box_h = row_h * rows
         box_y = (h - box_h) / 2
@@ -4576,6 +4747,17 @@ class FlightPlan(QWidget):
                color="#ffffff")
         y += row_h
 
+        # Expect further clearance (BRF22): optional, UTC.
+        label(y, "EFC")
+        if e["efc"] is None:
+            button(box_x + label_w, y, box_w - label_w, "NONE", self._hold_edit_efc,
+                   color="#9a9a9a")
+        else:
+            button(box_x + label_w, y, half, fp_hold.efc_text(e["efc"]), self._hold_edit_efc)
+            button(box_x + label_w + half, y, half, "Clear", self._hold_clear_efc,
+                   color="#ffffff")
+        y += row_h
+
         text, color = self._hold_summary()
         p.setPen(QPen(QColor(color)))
         p.drawText(QRectF(box_x + 6, y, box_w - 12, row_h), Qt.AlignmentFlag.AlignCenter, text)
@@ -4615,6 +4797,24 @@ class FlightPlan(QWidget):
         p.drawText(QRectF(*btn), Qt.AlignmentFlag.AlignCenter, self._suspend_label())
         if tappable:
             self._tap(*btn, self._menu_suspend_resume, "soft")
+
+    def _paint_efc_banner(self, p, w, bottom, banner_h, text, remaining):
+        """The EFC of the hold being flown and the time to it (BRF22,
+        pyEfis #803), in the page's own white on grey: a timer, not an
+        alert. Nothing changes as the EFC goes by but the words: whether
+        that earns a colour or a chime is Bill's call."""
+        top = bottom - banner_h
+        p.setBrush(QBrush(QColor("#202020")))
+        p.setPen(QPen(QColor("#9a9a9a"), 2))
+        p.drawRect(QRectF(1, top, w - 2, banner_h - 1))
+        f = QFont(self.font_family)
+        f.setPixelSize(self._px(int(banner_h * 0.40), 9))
+        p.setFont(f)
+        p.setPen(QPen(QColor("#ffffff")))
+        p.drawText(QRectF(8, top, w * 0.5 - 8, banner_h),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+        p.drawText(QRectF(w * 0.5, top, w * 0.5 - 8, banner_h),
+                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, remaining)
 
     def _refusal_text(self):
         reason = self._refusal[1] if self._refusal else ""
@@ -4810,13 +5010,27 @@ class FlightPlan(QWidget):
         # as wide as its text -- "DIRECT GSO" outgrew the old 0.2 w box), then
         # the plan name, elided to the room before the badge.
         rem_left = w - 4
-        remdis = self._engine_value("FPLREMDIS")
-        if remdis is not None:
-            rem_text = f"{remdis:.0f} NM  {self._fmt_ete(self._engine_value('FPLREMETE'))}"
-            p.setPen(QPen(QColor("#00ffff")))
+        runs = self._remaining_runs()
+        if len({color for _, color in runs}) == 1:
+            # One look for the whole readout: one string, as before IFLAG8.
+            rem_text = "".join(t for t, _ in runs)
+            p.setPen(QPen(QColor(runs[0][1])))
             p.drawText(QRectF(w * 0.60, 2, w * 0.38, line1_h),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, rem_text)
             rem_left = w * 0.98 - fm.horizontalAdvance(rem_text)
+        elif runs:
+            # Right-aligned at 0.98 w, each run in its own key's look. Placed
+            # by the float metrics the glyphs are drawn with: integer
+            # advances let one run's ink overlap the next by a fraction.
+            fmf = QFontMetricsF(p.font(), p.device())
+            x = w * 0.98 - sum(fmf.horizontalAdvance(t) for t, _ in runs)
+            rem_left = x
+            for text, color in runs:
+                tw = fmf.horizontalAdvance(text)
+                p.setPen(QPen(QColor(color)))
+                p.drawText(QRectF(x, 2, tw, line1_h),
+                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+                x += tw
 
         name_right = w * 0.4
         badge = self._badge_text()
@@ -4829,7 +5043,7 @@ class FlightPlan(QWidget):
                 badge = self._state_badge()
                 bw = fm.horizontalAdvance(badge)
                 bx = max(4.0, min(w * 0.52 - bw / 2, rem_left - gap - bw))
-            p.setPen(QPen(QColor("#ffaa00")))
+            p.setPen(QPen(QColor(self._badge_color())))
             p.drawText(QRectF(bx, 2, bw + 1, line1_h),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, badge)
             name_right = min(name_right, bx - gap)
@@ -4935,7 +5149,7 @@ class FlightPlan(QWidget):
             if col == "CUM":
                 return f"{self._plan.cumulative(i):.0f}"
             if col == "ETE":
-                return self._fmt_ete(self._engine_value("WPETE")) if i == active_idx else ""
+                return self._ete_look("WPETE")[0] if i == active_idx else ""
             if col == "ETA":
                 return ""
         except fp_model.FlightPlanError:
@@ -4951,7 +5165,7 @@ class FlightPlan(QWidget):
             if col == "CUM":
                 return f"{self._plan.cumulative(self._plan.segment_span(k)[1]):.0f}"
             if col == "ETE":
-                return (self._fmt_ete(self._engine_value("WPETE"))
+                return (self._ete_look("WPETE")[0]
                         if self._segment_active(k, active_idx) else "")
         except fp_model.FlightPlanError:
             return ""
@@ -5113,10 +5327,26 @@ class FlightPlan(QWidget):
         p.drawLine(QPointF(icx, mid), QPointF(icx + self._nest_indent(rh) - ir - 4, mid))
         p.restore()
 
+    def _column_pen(self, p, col, text):
+        """Set the pen for column *col*: the ETE (drawn on the active row
+        only) in ``WPETE``'s own look, any other in the row's colour.
+        Returns the pen to restore, or None."""
+        if col != "ETE" or not text:
+            return None
+        color = self._ete_look("WPETE")[1]
+        if color is None:
+            return None
+        pen = p.pen()
+        p.setPen(QPen(QColor(color)))
+        return pen
+
     def _paint_row_columns(self, p, w, y, rh, cols, texts):
-        for (cx, cw), text in zip(self._column_rects(w, cols), texts):
+        for (cx, cw), col, text in zip(self._column_rects(w, cols), cols, texts):
+            pen = self._column_pen(p, col, text)
             p.drawText(QRectF(cx, y, cw, rh),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, text)
+            if pen is not None:
+                p.setPen(pen)
 
     def _paint_one_row(self, p, w, y, rh, i, wp, active_idx, cols, interactive):
         p.setPen(QPen(QColor(self._row_color(i, active_idx))))
@@ -5208,9 +5438,12 @@ class FlightPlan(QWidget):
         p.setPen(QPen(color))
         # Columns share line 1's baseline, so they read with the ident.
         for (cx, cw), c in zip(self._column_rects(w, cols), cols):
+            text = self._segment_column_text(c, k, active_idx)
+            pen = self._column_pen(p, c, text)
             p.drawText(QRectF(cx, y, cw, top_h),
-                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom,
-                       self._segment_column_text(c, k, active_idx))
+                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom, text)
+            if pen is not None:
+                p.setPen(pen)
         if interactive:
             self._tap(0, y, w, rh, (lambda kk=k: self._open_seg_menu(kk)), "row")
 
