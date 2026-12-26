@@ -46,7 +46,7 @@ turns the limit off.
 | `default.yaml` | The top of the configuration. Each section is a pointer into the `includes:` map of the preferences. |
 | `preferences.yaml` | The shipped preferences: styles, gauge slots, feature flags, includes. |
 | `preferences.yaml.custom` | Your changes to the preferences. |
-| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [freeze monitor](#the-freeze-monitor) (`FrameMonitor`, `FrameMonitorStateFile`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor` and `defaultScreen`. |
+| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [freeze monitor](#the-freeze-monitor) (`FrameMonitor`, `FrameMonitorStateFile`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor`, `defaultScreen` and [`displays`](#two-displays-from-one-box). |
 | `screens/` | One file per screen, plus `default_list.yaml`, the list of screens to load. |
 | `includes/` | Reusable groups of instruments. |
 | `buttons/` | Button definitions. |
@@ -166,6 +166,7 @@ the attitude display first and the tapes and HSI after it.
 | `alat_multiplier`, `alat_filter_depth` | The turn coordinator's ball gain and smoothing. |
 | `dbpath`, `indexpath`, `metadata`, `refresh_period` | Ignored. They carried the data paths of the removed legacy Virtual VFR overlay; `screens/virtualvfr_db.yaml` is now an empty stub kept so an older include still loads. |
 | `update_period` | The VSI tape's redraw period, in seconds (0.1). |
+| `display`, `also` | Which display the screen shows on, and the other displays it may also show on. See [Two displays from one box](#two-displays-from-one-box). |
 
 The shipped screens take the knob keys from the `HMI_ENCODER_BUTTONS` include
 (`ENC3` turn, `BTN3` push, `ENC4` outer ring, 10000 ms).
@@ -176,6 +177,65 @@ The shipped screens take the knob keys from the `HMI_ENCODER_BUTTONS` include
 instrument entries and includes, `{id}` is replaced with it. Buttons use this so
 each display's touchscreen keys differ: `TSBTN{id}12` is `TSBTN112` on display
 1 and `TSBTN212` on display 2.
+
+A box driving two displays itself (see the next section) is one node: both of
+its windows share its `nodeID`.
+
+## Two displays from one box
+
+One pyEFIS can drive a monitor on each output of its computer, a window per
+output. Add a `displays:` list to `main/default.yaml`, and give each screen the
+display it shows on:
+
+```yaml
+main:
+  screenFullSize: True
+  displays:
+    - name: LEFT
+      output: HDMI-A-1      # the DRM connector name
+      defaultScreen: PFD
+      inches: 10.1          # optional, the panel's diagonal
+    - name: RIGHT
+      output: HDMI-A-2
+      defaultScreen: MAP
+```
+
+```yaml
+screens:
+  PFD: {display: LEFT, ...}
+  MAP: {display: RIGHT, ...}
+  EMS: {display: RIGHT, also: [LEFT], ...}
+```
+
+- **`output`** is the connector's DRM name, as in `/sys/class/drm` (`HDMI-A-1`,
+  `DP-1`). The same connector is `HDMI-1` under X11 and `HDMI1` under eglfs;
+  pyEFIS matches all three. With no `output`, a display takes the output at its
+  place in the list.
+- **Size comes from the output.** Each window fills its own output, and its
+  screens take that size. `screenWidth` and `screenHeight` are not used. With
+  `screenFullSize: False`, a display's `width` and `height` size its window.
+- **`display:`** is a screen's home. A screen with none goes to the first
+  display, so a one-display config needs no edit. The data status and About
+  screens are always on the first display.
+- **`also:`** lists other displays the screen may show on. It is built again
+  for each, because a widget can sit in one window only. A screen with
+  synthetic vision is refused here (the log says so), since each copy would
+  hold its own terrain.
+- **Showing a screen by name** shows it on its home display. The next and
+  previous screen keys and the system menu work on the first display.
+- **The knob** reaches the showing screen on every display whose screen names
+  its `encoder` keys. To keep a knob to one display, give the other display's
+  screens other encoder keys, or none.
+- **eglfs drives one output only** for pyEFIS. With more than one display
+  under eglfs, only the first is built, every screen goes to it, and the log
+  says why. Run under labwc (Wayland) or X11 for two displays.
+- **A display whose output is not connected** is not built either; its screens
+  go to the first display, with an error in the log naming the outputs found.
+- **Both windows share one GUI thread,** so they share its frame budget: a
+  second window slows the first. See `docs/perf/dsp3j/` for measured rates.
+
+With no `displays:` list, pyEFIS builds one window on the primary output, as
+before.
 
 ## Includes
 
