@@ -25,6 +25,7 @@
 #  window's airports; paint() only projects and draws.
 
 import math
+from dataclasses import replace
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen, QPolygonF
@@ -153,7 +154,7 @@ class AirportsLayer(JobWorkerLayer):
         for a in snap[1]:
             if far and not a.get("far_ok"):
                 continue        # a full snapshot still up after a zoom-out
-            c = x.to_screen(a["lat"], a["lon"])
+            c = x.to_screen(a["wp"].lat, a["wp"].lon)
             rwys = (self._runway_geometry(x, a)
                     if self._true_size(x, a, r) else [])
             if rwys:
@@ -162,23 +163,23 @@ class AirportsLayer(JobWorkerLayer):
                     box = box.united(g["poly"].boundingRect())
                 if box.intersects(QRectF(0, 0, x.w, x.h)):
                     taken = []
-                    if show_ident and a["icao"]:
+                    if show_ident and a["wp"].id:
                         fpx = f.pixelSize()
                         taken.append((c.x(), box.bottom() + 1 + fpx * 0.6,
-                                      len(a["icao"]) * fpx * 0.3))
+                                      len(a["wp"].id) * fpx * 0.3))
                     self._draw_true_size(p, x, rwys, colour, f.pixelSize(),
                                          taken)
-                    labelled = show_ident and bool(a["icao"])
+                    labelled = show_ident and bool(a["wp"].id)
                     if labelled:
                         p.setPen(QPen(QColor(255, 255, 255, 230)))
                         p.drawText(
                             QRectF(c.x() - 60, box.bottom() + 1, 120,
                                    f.pixelSize() + 4),
-                            Qt.AlignmentFlag.AlignHCenter, a["icao"])
-                    mark_drawn(x, a["icao"], c, box.bottom() + 1
+                            Qt.AlignmentFlag.AlignHCenter, a["wp"].id)
+                    mark_drawn(x, a["wp"].id, c, box.bottom() + 1
                                + (f.pixelSize() + 4 if labelled else 0),
                                labelled)
-                    mark_airport(x, a["icao"], box.topRight(), r)
+                    mark_airport(x, a["wp"].id, box.topRight(), r)
                     if self._reachable(x, a):
                         paint_airport_mark(
                             p, x, box.center(),
@@ -202,18 +203,18 @@ class AirportsLayer(JobWorkerLayer):
                 p.restore()
             else:
                 p.drawEllipse(c, r, r)
-            labelled = show_ident and bool(a["icao"])
+            labelled = show_ident and bool(a["wp"].id)
             if labelled:
                 p.setPen(QPen(QColor(255, 255, 255, 230)))
                 p.drawText(
                     QRectF(c.x() - 60, c.y() + r + 1, 120,
                            f.pixelSize() + 4),
-                    Qt.AlignmentFlag.AlignHCenter, a["icao"])
-            mark_drawn(x, a["icao"], c, c.y() + r + 1
+                    Qt.AlignmentFlag.AlignHCenter, a["wp"].id)
+            mark_drawn(x, a["wp"].id, c, c.y() + r + 1
                        + (f.pixelSize() + 4 if labelled else 0), labelled)
             # the symbol's edge at 45 degrees, upper right (WXD6)
             edge = self._symbol_diameter(a, r) * 0.5 * math.sqrt(0.5)
-            mark_airport(x, a["icao"], QPointF(c.x() + edge, c.y() - edge), r)
+            mark_airport(x, a["wp"].id, QPointF(c.x() + edge, c.y() - edge), r)
             if self._reachable(x, a):
                 paint_airport_mark(p, x, c, self._symbol_diameter(a, r) * 0.5)
 
@@ -222,7 +223,7 @@ class AirportsLayer(JobWorkerLayer):
         """GLIDE5: *a* is in the glide layer's ``GLDAPT<j>`` list this frame,
         matched by ident (the gateway's idents are this pack's canonical
         ones, fix-gateway ``plugins/glide/packs.py``)."""
-        return bool(a["icao"]) and a["icao"].upper() in x.glide_airports
+        return bool(a["wp"].id) and a["wp"].id.upper() in x.glide_airports
 
     def hit(self, x, px, py, tol_px):
         """FP10: airports whose symbol centre is within *tol_px* -- the
@@ -236,12 +237,11 @@ class AirportsLayer(JobWorkerLayer):
         far = self._far(x.range_nm)
         out = []
         for a in snap[1]:
-            if not a["icao"] or (far and not a.get("far_ok")):
+            if not a["wp"].id or (far and not a.get("far_ok")):
                 continue
-            d = hit_distance(x, a["lat"], a["lon"], px, py, tol_px)
+            d = hit_distance(x, a["wp"].lat, a["wp"].lon, px, py, tol_px)
             if d is not None:
-                out.append((d, Waypoint(id=a["icao"], type="airport",
-                                        lat=a["lat"], lon=a["lon"])))
+                out.append((d, replace(a["wp"])))
         return out
 
     @staticmethod
@@ -357,7 +357,7 @@ class AirportsLayer(JobWorkerLayer):
     def _runway_strips(self, p, x, a, half_len_px, edge=MAGENTA):
         """Runway strips at TRUE orientation: white fill, magenta edge,
         centred on the airport, length capped to the symbol scale."""
-        c = x.to_screen(a["lat"], a["lon"])
+        c = x.to_screen(a["wp"].lat, a["wp"].lon)
         for (la1, lo1, la2, lo2) in a["rwys"]:
             e1 = x.to_screen(la1, lo1)
             e2 = x.to_screen(la2, lo2)
@@ -422,7 +422,10 @@ class AirportsLayer(JobWorkerLayer):
                     r.thr2_lat - r.thr1_lat,
                     (r.thr2_lon - r.thr1_lon) * coslat))
             out.append({
-                "icao": a.icao, "lat": a.ref_lat, "lon": a.ref_lon,
+                # CONCEPTINIT2 (AER-9011): the airport as the Waypoint
+                # hit() hands out, not a dict of its ident and position.
+                "wp": Waypoint(id=a.icao, type="airport",
+                               lat=a.ref_lat, lon=a.ref_lon),
                 "longest": longest,
                 "hard": bool(hard_rwys),
                 "rwys": [(r.thr1_lat, r.thr1_lon, r.thr2_lat, r.thr2_lon)
@@ -441,7 +444,7 @@ class AirportsLayer(JobWorkerLayer):
         cell = max(2.0, range_nm / 4.0) / 60.0     # degrees
         buckets = {}
         for a in out:
-            b = (round(a["lat"] / cell), round(a["lon"] / cell))
+            b = (round(a["wp"].lat / cell), round(a["wp"].lon / cell))
             buckets.setdefault(b, []).append(a)
         kept = []
         for b in buckets.values():

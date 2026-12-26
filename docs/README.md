@@ -37,6 +37,7 @@ Live workstream state lives outside the repo in the workspace ledger
 | [canaerospace_background.md](canaerospace_background.md) | CANaerospace protocol background |
 | [wiki-publishing.md](wiki-publishing.md) | How the docs/wiki pages publish to the GitHub wiki |
 | [project_template.md](project_template.md) | Transferable new-project playbook |
+| [hardware/display_box_10in.md](hardware/display_box_10in.md) | 10-inch display box (BOX2): a requirement and candidate parts for each piece of the box; a paper study |
 
 ## Upstream landing package (live)
 

@@ -381,14 +381,14 @@ def test_hsi_disabled_cdi_gsi_setters_do_not_update(fix, qtbot):
 
 def test_heading_display_format():
     """The boxed heading readout is always three zero-padded digits with a
-    trailing degree sign; 360 and 0 both read 000."""
+    trailing degree sign, rounded; 360 and 0 both read 360 (BRF6)."""
     f = hsi.HeadingDisplay._fmt_heading
     assert f(3) == "003°"
     assert f(30) == "030°"
-    assert f(0) == "000°"
-    assert f(360) == "000°"
+    assert f(0) == "360°"
+    assert f(360) == "360°"
     assert f(90) == "090°"
-    assert f(359.7) == "359°"      # truncates, like the old display
+    assert f(359.7) == "360°"      # rounds, like every other heading readout
 
 
 def test_heading_display_quality_and_heading_paths(fix, qtbot):
@@ -704,12 +704,12 @@ def test_hsi_g66_fail_only_cdi_removes_bar_under_nav_flag(fix, qtbot):
 def test_hsi_g66_invalid_course_hides_pointer_bar_and_dashes_crs(fix, qtbot, flag):
     """G66 | HSI-FAIL-001 (COURSE bad/fail) | A bad or failed COURSE has no
     direction: the course pointer and the bar rotated to it are not drawn at the
-    failed value (000), and the CRS readout shows dashes instead of "000"."""
+    failed value (000), and the CRS readout shows dashes instead of "360"."""
     w = _mk_course_hsi(qtbot)
     panels = []
     w._draw_readout_panel = lambda c, *a: panels.append(a[-1])
     assert _rose_pointer_head_pixels(w) > 0 and _rose_bar_pixels(w) > 0
-    assert panels[-1][2][:2] == ("CRS", "000°")
+    assert panels[-1][2][:2] == ("CRS", "360°")
 
     getattr(w, "setCourseBad" if flag == "bad" else "setCourseFail")(True)
     assert _rose_pointer_head_pixels(w) == 0
@@ -904,13 +904,14 @@ def test_hdg_cat_heading_presentation(fix, qtbot):
 
 
 def test_hdg_cat_heading_format_wraps(fix, qtbot):
-    """HDG-TC-002 | HDG-FMT-001 | Magnetic heading is three zero-padded digits, wrapping at
-    360 (000-359). AC 23.1311-1C sec 8.6.b (p.23)."""
+    """HDG-TC-002 | HDG-FMT-001 | Magnetic heading is three zero-padded digits, rounded,
+    001-360: north reads 360 (BRF6, pyEfis #787). AC 23.1311-1C sec 8.6.b (p.23)."""
     f = hsi.HeadingDisplay._fmt_heading
     assert f(30) == "030°"
-    assert f(0) == "000°"
-    assert f(360) == "000°"        # wraps
-    assert f(359.7) == "359°"
+    assert f(0) == "360°"
+    assert f(360) == "360°"        # wraps
+    assert f(359.7) == "360°"
+    assert f(0.6) == "001°"
 
 
 def test_hdg_cat_numeric_invalid_annunciation(fix, qtbot):

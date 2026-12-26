@@ -51,8 +51,9 @@ def _put_airports(m, airports):
     """Inject an airports snapshot: ``[(icao, lat, lon), ...]``."""
     lay = _layer(m, "airports")
     lay._db_all = _ReadyDB()
-    lay._snap = ("k", [{"icao": i, "lat": la, "lon": lo, "longest": 5000.0,
-                        "hard": True, "rwys": []} for i, la, lo in airports])
+    lay._snap = ("k", [{"wp": Waypoint(id=i, type="airport", lat=la, lon=lo),
+                        "longest": 5000.0, "hard": True, "rwys": []}
+                       for i, la, lo in airports])
 
 
 def _put_navaids(m, rows):
@@ -204,6 +205,19 @@ def test_tap_on_one_object_opens_its_banner(fix, qtbot):
     title, info = m.pointer_banner_text()
     assert title.startswith("KSBA") and "APT" in title
     assert "NM" in info
+
+
+@pytest.mark.parametrize("brg", [359.6, 0.2])
+def test_banner_bearing_north_reads_360(fix, qtbot, monkeypatch, brg):
+    # The one heading formatter (BRF6, pyEfis #787): the same as the HSI and the ND.
+    m = _map(qtbot)
+    _put_airports(m, [("KSBA", LAT0, LON0)])
+    x = m._transform()
+    _tap(m, x.cx + 3, x.cy + 3)
+    monkeypatch.setattr(m, "_magvar", lambda: None)
+    monkeypatch.setattr(moving_map.fp_geo, "initial_bearing", lambda *a: brg)
+    _title, info = m.pointer_banner_text()
+    assert "360°T" in info, info
 
 
 def test_stacked_objects_list_all_in_the_chooser(fix, qtbot):

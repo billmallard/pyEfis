@@ -493,6 +493,13 @@ def test_box_text_formats(panel, db):
     assert panel.box_text(ap.BOX_VS) == "0"
 
 
+@pytest.mark.parametrize("hdg", [359.6, 0.2, 0.0])
+def test_hdg_box_north_reads_360(panel, db, hdg):
+    # The one heading formatter (BRF6, pyEfis #787): the same as the HSI and the ND.
+    _report(db, HEADBUG=hdg)
+    assert panel.box_text(ap.BOX_HDG) == "360"
+
+
 def test_vs_and_ias_both_shown_active_mode_box_accented(panel, db):
     assert panel.boxes[ap.BOX_VS].isVisible()
     assert panel.boxes[ap.BOX_IAS].isVisible()

@@ -18,6 +18,7 @@ import pyavtools.fix as fix
 
 from pyefis import display_metrics
 from pyefis.common import non_finite
+from pyefis.common.heading import heading_text
 from pyefis import hmi
 from pyefis import kiosk
 from pyefis.flightplan import fixbridge as fp_fixbridge
@@ -328,6 +329,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.layer_fixes = False
         self.layer_airways = False
         self.navaid_db_path = ""               # navaids.sqlite (Phase D)
+        self.procedures_db_path = ""           # CIFP airways (BRF26)
         self.layer_flight_plan = True          # route/active-leg/direct-to (FP6)
         # Range gates (DCLTR5, CAP-217): each layer reads its own in
         # configure(); the defaults are the constants they replaced.
@@ -620,6 +622,15 @@ class MovingMap(LiveBindingMixin, QWidget):
         gateway has it (the map turns by TRACK, see view_track)."""
         return self._stale("TRACKM") or (
             self._track_true is not None and self._stale("TRACK"))
+
+    def _trk_box_stale(self):
+        """The ND's TRK box greys: the track is stale, or a GS the gateway
+        has is old, bad or failed. The track comes from the same GPS fix,
+        so this follows the HSI, which drops its track diamond on such a
+        GS (NDTRK1, #715). A gateway without GS greys nothing. The
+        lubber and the ownship keep ``_track_stale``."""
+        return self._track_stale() or ("GS" in self._old
+                                       and self._stale("GS"))
 
     def terrain_caution_wanted(self):
         """Caution mode is configured and would be drawn: the terrain layer
@@ -2466,9 +2477,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         brg = fp_geo.initial_bearing(self._lat, self._lon, wp.lat, wp.lon)
         var = self._magvar()
         if var is None:
-            brg_txt = "%03d°T" % (int(round(brg)) % 360 or 360)
+            brg_txt = heading_text(brg, "°T")
         else:
-            brg_txt = "%03d°" % (int(round(brg + var)) % 360 or 360)
+            brg_txt = heading_text(brg + var)
         dist = fp_geo.distance_nm(self._lat, self._lon, wp.lat, wp.lon)
         info = "%s  %s NM" % (brg_txt, ("%.1f" % dist) if dist < 100 else "%d" % round(dist))
         elev = self._pointer.get("elev_ft") if self._pointer else None

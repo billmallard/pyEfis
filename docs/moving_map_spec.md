@@ -56,7 +56,10 @@ pyAvMap's tile logic can be mined if wanted.
   "Stale" is any of old, bad or fail (`_stale`, INS5): `LAT`/`LONG`
   grey the ownship and add `NO POS` to the chip; `TRACKM`, or `TRACK`
   where the gateway has it, greys the TRK box and the ownship (it points
-  along the track); `TALT`, or a gateway without it, drops caution
+  along the track); `GS` greys the TRK box alone, as the HSI drops its
+  track diamond on it (the track comes from the same GPS fix; NDTRK1,
+  #715), and a gateway without `GS` greys nothing; `TALT`, or a gateway
+  without it, drops caution
   mode's bands to relief and adds `TERR UNAVAIL` to the chip.
 - **Projection**: local azimuthal-equidistant about the screen
   center — x = (lon-lon0)·M·cos(lat0), y = (lat-lat0)·M, the same
@@ -189,6 +192,17 @@ airways off)
   airways as light blue lines with ident boxes at midpoints.
 - CIFP remains GPL-deferred; NASR covers all three feature classes
   for US. (Procedure geometry = future layer, not v1.)
+- Airways source (BRF26, pyEfis #807): with `procedures_db_path` set
+  to a usable procedures pack, the airways layer draws the CIFP
+  `airway_legs` consecutive-leg pairs (`AirwayGraph.segments()`), the
+  same rows routing expands, read once into arrays on the first
+  collect (the pack has no spatial index) and cut to segments whose
+  bounding box meets the query box. Otherwise it draws NASR
+  `awy_segments` as before. NASR's segments skip some airway points
+  (no point at the Wichita VORTAC, ICT, so V77 draws TEROY to FLOSS
+  straight past it; LAX is missing from the start of V210), which
+  CIFP restores. The published `procedures-conus` pack has no Alaska,
+  Hawaii or oceanic airways.
 
 ### 5.4 Flight plan (z=45, default on, FP6, billmallard/pyEfis#184)
 

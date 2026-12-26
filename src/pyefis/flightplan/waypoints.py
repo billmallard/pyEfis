@@ -29,7 +29,7 @@ import os
 import re
 import sqlite3
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -204,14 +204,18 @@ def airport_idents(raw: str, icao_id=None, *,
 class UserWaypointStore:
     """``<userdir>/user_waypoints.json`` — ``{"schema": "mp-userwpt/1",
     "waypoints": [{"id", "comment", "lat", "lon", "created"}]}``. Construct-
-    never-raises; atomic writes (tmp file + ``os.replace``)."""
+    never-raises; atomic writes (tmp file + ``os.replace``).
+
+    Held as ``Waypoint`` records (CONCEPTINIT2, AER-9011); the file's entry
+    dict exists only in :meth:`_record`."""
 
     SCHEMA = "mp-userwpt/1"
 
     def __init__(self, path=None):
         self._path = Path(path) if path else None
         self._lock = threading.Lock()
-        self._waypoints: dict[str, dict] = {}
+        self._waypoints: dict[str, Waypoint] = {}
+        self._created: dict[str, str] = {}
         self._load()
 
     def _load(self):
@@ -223,13 +227,10 @@ class UserWaypointStore:
                 ident = _norm_ident(rec.get("id", ""))
                 if not ident:
                     continue
-                self._waypoints[ident] = {
-                    "id": ident,
-                    "lat": float(rec["lat"]),
-                    "lon": float(rec["lon"]),
-                    "comment": rec.get("comment", "") or "",
-                    "created": rec.get("created", "") or "",
-                }
+                self._put(Waypoint(id=ident, type="user",
+                                   lat=float(rec["lat"]), lon=float(rec["lon"]),
+                                   comment=rec.get("comment", "") or ""),
+                          rec.get("created", "") or "")
         except Exception as e:
             log.warning("UserWaypointStore: failed to load %s: %s", self._path, e)
 
@@ -239,16 +240,25 @@ class UserWaypointStore:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "schema": self.SCHEMA,
-            "waypoints": [self._waypoints[k] for k in sorted(self._waypoints)],
+            "waypoints": [self._record(self._waypoints[k]) for k in sorted(self._waypoints)],
         }
         tmp = self._path.with_suffix(self._path.suffix + ".tmp")
         tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         os.replace(tmp, self._path)
 
+    def _put(self, wp: Waypoint, created: str) -> None:
+        self._waypoints[wp.id] = wp
+        self._created[wp.id] = created
+
+    def _record(self, wp: Waypoint) -> dict:
+        """*wp* as the file's ``mp-userwpt/1`` entry."""
+        return {"id": wp.id, "lat": wp.lat, "lon": wp.lon, "comment": wp.comment,
+                "created": self._created.get(wp.id, "")}
+
     @staticmethod
-    def _to_waypoint(rec: dict) -> Waypoint:
-        return Waypoint(id=rec["id"], type="user", lat=rec["lat"], lon=rec["lon"],
-                         comment=rec.get("comment", ""))
+    def _to_waypoint(wp: Waypoint) -> Waypoint:
+        """A copy, so a caller cannot change the store."""
+        return replace(wp)
 
     # -- validation ------------------------------------------------------
     def _validate_id(self, ident) -> str:
@@ -275,10 +285,10 @@ class UserWaypointStore:
         raise WaypointCapacityError("no default USRnnn ident available")
 
     def _find_by_position(self, lat: float, lon: float):
-        for rec in self._waypoints.values():
-            if (abs(rec["lat"] - lat) <= USER_DEDUPE_DEG
-                    and abs(rec["lon"] - lon) <= USER_DEDUPE_DEG):
-                return rec
+        for wp in self._waypoints.values():
+            if (abs(wp.lat - lat) <= USER_DEDUPE_DEG
+                    and abs(wp.lon - lon) <= USER_DEDUPE_DEG):
+                return wp
         return None
 
     # -- public API --------------------------------------------------------
@@ -289,8 +299,8 @@ class UserWaypointStore:
     def lookup(self, ident: str) -> list[Waypoint]:
         norm = _norm_ident(ident)
         with self._lock:
-            rec = self._waypoints.get(norm)
-            return [self._to_waypoint(rec)] if rec else []
+            wp = self._waypoints.get(norm)
+            return [self._to_waypoint(wp)] if wp else []
 
     def add(self, lat: float, lon: float, comment: str = "", id: str | None = None) -> Waypoint:
         with self._lock:
@@ -301,28 +311,27 @@ class UserWaypointStore:
             ident = self._validate_id(id) if id else self._next_default_id()
             if ident in self._waypoints:
                 raise DuplicateIdentError(f"user waypoint {ident!r} already exists")
-            rec = {"id": ident, "lat": float(lat), "lon": float(lon),
-                   "comment": comment,
-                   "created": datetime.now(timezone.utc).isoformat()}
-            self._waypoints[ident] = rec
+            wp = Waypoint(id=ident, type="user", lat=float(lat), lon=float(lon),
+                          comment=comment)
+            self._put(wp, datetime.now(timezone.utc).isoformat())
             self._save()
-            return self._to_waypoint(rec)
+            return self._to_waypoint(wp)
 
     def edit(self, id: str, *, lat=None, lon=None, comment=None, active_idents=None) -> Waypoint:
         with self._lock:
             norm = _norm_ident(id)
             self._check_not_active(norm, active_idents)
-            rec = self._waypoints.get(norm)
-            if rec is None:
+            wp = self._waypoints.get(norm)
+            if wp is None:
                 raise WaypointNotFoundError(f"user waypoint {norm!r} not found")
             if lat is not None:
-                rec["lat"] = float(lat)
+                wp.lat = float(lat)
             if lon is not None:
-                rec["lon"] = float(lon)
+                wp.lon = float(lon)
             if comment is not None:
-                rec["comment"] = self._validate_comment(comment)
+                wp.comment = self._validate_comment(comment)
             self._save()
-            return self._to_waypoint(rec)
+            return self._to_waypoint(wp)
 
     def delete(self, id: str, active_idents=None) -> None:
         with self._lock:
@@ -331,6 +340,7 @@ class UserWaypointStore:
             if norm not in self._waypoints:
                 raise WaypointNotFoundError(f"user waypoint {norm!r} not found")
             del self._waypoints[norm]
+            del self._created[norm]
             self._save()
 
     @staticmethod
@@ -380,9 +390,9 @@ class UserWaypointStore:
                         continue
                     comment = (row.get(comment_key) or "") if comment_key else ""
                     comment = comment[:USER_COMMENT_MAX_LEN]
-                    self._waypoints[ident] = {
-                        "id": ident, "lat": lat, "lon": lon, "comment": comment,
-                        "created": datetime.now(timezone.utc).isoformat()}
+                    self._put(Waypoint(id=ident, type="user", lat=lat, lon=lon,
+                                       comment=comment),
+                              datetime.now(timezone.utc).isoformat())
                     result.added += 1
                 self._save()
         return result
@@ -398,12 +408,16 @@ class RecentList:
     position, and :meth:`WaypointIndex.recent_waypoints` finds that place
     again. ``idents`` is kept beside it for an older reader. A file written
     before ``places`` loads as idents with no position, and those are
-    resolved by ident alone, every match shown."""
+    resolved by ident alone, every match shown.
+
+    Held as ``Waypoint`` records (CONCEPTINIT2, AER-9011), ``type`` blank
+    and ``lat``/``lon`` None for an entry stored without its place; the
+    file's entry dict exists only in :meth:`_record`."""
 
     def __init__(self, path=None):
         self._path = Path(path) if path else None
         self._lock = threading.Lock()
-        self._places: list[dict] = []
+        self._places: list[Waypoint] = []
         self._load()
 
     def _load(self):
@@ -416,34 +430,40 @@ class RecentList:
                           for p in data["places"]]
             else:
                 places = [self._place(i) for i in data.get("idents", [])]
-            self._places = [p for p in places if p["id"]][:RECENT_CAP]
+            self._places = [p for p in places if p.id][:RECENT_CAP]
         except Exception as e:
             log.warning("RecentList: failed to load %s: %s", self._path, e)
 
     @staticmethod
-    def _place(ident, wtype=None, lat=None, lon=None) -> dict:
+    def _place(ident, wtype=None, lat=None, lon=None) -> Waypoint:
         try:
             lat, lon = float(lat), float(lon)
         except (TypeError, ValueError):
             lat = lon = None
-        return {"id": _norm_ident(ident), "type": wtype or None, "lat": lat, "lon": lon}
+        return Waypoint(id=_norm_ident(ident), type=wtype or "", lat=lat, lon=lon)
 
     @staticmethod
-    def _same(a: dict, b: dict) -> bool:
-        if a["id"] != b["id"]:
+    def _record(wp: Waypoint) -> dict:
+        """*wp* as the file's ``places`` entry."""
+        return {"id": wp.id, "type": wp.type or None, "lat": wp.lat, "lon": wp.lon}
+
+    @staticmethod
+    def _same(a: Waypoint, b: Waypoint) -> bool:
+        if a.id != b.id:
             return False
-        if a["lat"] is None or b["lat"] is None:
+        if a.lat is None or b.lat is None:
             return True
-        return (a["type"] == b["type"]
-                and geo.distance_nm(a["lat"], a["lon"], b["lat"], b["lon"]) < SAME_FIX_NM)
+        return (a.type == b.type
+                and geo.distance_nm(a.lat, a.lon, b.lat, b.lon) < SAME_FIX_NM)
 
     def _save(self):
         if self._path is None:
             return
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_suffix(self._path.suffix + ".tmp")
-        tmp.write_text(json.dumps({"idents": [p["id"] for p in self._places],
-                                   "places": self._places}, indent=2), encoding="utf-8")
+        tmp.write_text(json.dumps({"idents": [p.id for p in self._places],
+                                   "places": [self._record(p) for p in self._places]},
+                                  indent=2), encoding="utf-8")
         os.replace(tmp, self._path)
 
     def push(self, ident, wp=None) -> None:
@@ -452,7 +472,7 @@ class RecentList:
         same-named place somewhere else is a separate entry."""
         place = self._place(ident, getattr(wp, "type", None),
                             getattr(wp, "lat", None), getattr(wp, "lon", None))
-        if not place["id"]:
+        if not place.id:
             return
         with self._lock:
             self._places = [p for p in self._places if not self._same(p, place)]
@@ -462,13 +482,13 @@ class RecentList:
 
     def list(self) -> list[str]:
         with self._lock:
-            return [p["id"] for p in self._places]
+            return [p.id for p in self._places]
 
-    def places(self) -> list[dict]:
-        """Every entry as ``{"id", "type", "lat", "lon"}``; ``lat`` is
-        ``None`` for an entry stored without its place."""
+    def places(self) -> list[Waypoint]:
+        """Every entry, copied; ``lat`` is ``None`` for an entry stored
+        without its place."""
         with self._lock:
-            return [dict(p) for p in self._places]
+            return [replace(p) for p in self._places]
 
 
 # ---------------------------------------------------------------------------
@@ -640,11 +660,11 @@ class WaypointIndex:
         type_set = set(types) if types else None
         out: list[Waypoint] = []
         for place in self.recent.places():
-            matches = self.lookup(place["id"])
-            if place["lat"] is not None:
+            matches = self.lookup(place.id)
+            if place.lat is not None:
                 matches = [w for w in matches
-                           if w.type == place["type"]
-                           and geo.distance_nm(w.lat, w.lon, place["lat"], place["lon"])
+                           if w.type == place.type
+                           and geo.distance_nm(w.lat, w.lon, place.lat, place.lon)
                            < SAME_FIX_NM][:1]
             out.extend(w for w in matches if not type_set or w.type in type_set)
         return out
