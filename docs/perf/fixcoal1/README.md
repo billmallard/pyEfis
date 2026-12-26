@@ -40,12 +40,24 @@ screens with no frame clock).
 
 Runs were interleaved dev, br, dev, br. r1-r2 ran 16:25-16:34 UTC, r3-r4 16:49-16:58.
 
+**The gateway changed between batches.** Another session, on Bill's direction and under the bench lock, moved
+`~/src/fix-gateway` from `dev` (83b2d47c) to `session/attx1-attitude-seam` (fix-gateway#771, 11a62901) at 16:40Z. At 16:47Z it
+switched the autopilot to `attitude`, which restarted fixgw with `MAVLINK` off, `XPLANE_INNER` on, and no SITL or relay.
+Each dev/br pair ran on a single setup:
+
+| Batch | Time (UTC) | Gateway |
+|---|---|---|
+| r1-r2, 20 Hz pair | 16:25-16:39 | `dev`, SITL bench on |
+| engine page r1 pair | 16:41-16:46 | attx1 branch, switch `ours` |
+| r3-r4, engine page br r2 | 16:49-17:00 | attx1 branch, switch `attitude`, no SITL |
+
 - **Done-when, line by line.** The one-display SVS at 50 Hz is at or over 25/s on both final repeats (30.1, 30.0). The
   gap p95 is under 100 ms on both (47, 50). Every flag change was shown in the first frame after it (45 of 45 on each
   run, none missed).
 - **The queued-call time is what fell.** It went from 229-251 to 17-21 ms a second at 50 Hz, and from 104 to 13 at 20 Hz.
 - **At 20 Hz nothing is lost.** SVS 30.2 against 29.8, air data 28.3 against 26.8, gap p95 equal.
-- **dev was faster in the second hour** (SVS 15 to 20). The same-hour pairs carry the comparison: 20.0 against 30.0.
+- **dev was faster in the second batch** (SVS 15 to 20). The gateway change above explains it: the SITL bench stopped
+  feeding fixgw. Each pair ran on one gateway: 15.3 against 29.5 before the change, 20.0 against 30.0 after.
 
 ### Flag changes
 
@@ -65,6 +77,10 @@ The stock engine page as the main window (no attitude indicator), 50 Hz feed, sl
 | br | e01cd6bf | 26.1 | 18.2 | 18.2 | 30 |
 | **br** | **617e4f7c** | 37.0 | **29.3** | **29.3** | 31 |
 
+The two branch rows ran on different gateways (table above). The final row's control is the dev row from before
+16:47Z. The cap is set by the 33 ms drain, not by CPU headroom, so the gateway change should not move it much.
+That pair is still not like for like. The first two rows are one pair.
+
 The first fallback armed 33 ms after the first value following a drain. A steady feed then drained every 33 ms plus up
 to one feed interval, and the gauges fell to 18/s. 617e4f7c arms for what is left of 33 ms since the last drain, so
 the gauges hold about 30/s. That is the display frame rate, under dev's 46/s at this feed and over the 25/s target.
@@ -75,7 +91,8 @@ At 20 Hz and below, a gauge cannot change faster than the feed either way.
 - **Pi 5 not measured.** Its limit is the SVS GL draw (SVSGL1), so this change is not expected to lift its SVS.
 - **Two displays at 50 Hz not measured.** The done-when names the one-display case.
 - **The engine page at a 50 Hz feed is now capped at the frame rate** (29/s against dev's 46/s; table above).
-- **The standing SITL autopilot bench** (SITLBENCH1) ran beside fix-gateway throughout, as on FLUSH1's day.
+- **The SITL autopilot bench** (SITLBENCH1) ran beside fix-gateway until 16:47Z, then stopped (gateway table above).
+- **The final engine-page row has a control from a different gateway setup** (see the engine table).
 - **A first run attempt is kept but invalid.** `runs-attempt1/`: the new flag timer crashed the probe (`gui.Main`
   shadows `parent()`); fixed in e01cd6bf before any counted run.
 - No oracle covers the display frame rate or flag latency.
