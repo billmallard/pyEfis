@@ -94,7 +94,9 @@ class _Slot:
         signal.connect(self.got.append)
 
 
-def test_float_change_waits_for_the_drain_and_arrives_once(coal):
+def test_float_change_waits_for_the_drain_and_arrives_once(coal, monkeypatch):
+    monkeypatch.setattr(fix_coalesce, "FALLBACK_MS", 60000)
+    coal.drain()  # a frame has just drained: the next one is a frame away
     item = _item()
     slot = _Slot(item.valueChanged[float])
     _Client(item).feed("IAS;100.0;0000", "IAS;101.0;0000", "IAS;102.0;0000")
@@ -176,6 +178,20 @@ def test_fallback_drains_with_no_clock(coal, qtbot):
     qtbot.waitUntil(lambda: slot.got == [3.0], timeout=1000)
     # One frame, plus the scheduler's slack.
     assert time.monotonic() - t0 < 0.25
+
+
+def test_fallback_keeps_one_frame_from_the_last_drain(coal):
+    """A steady feed drains every FALLBACK_MS, not FALLBACK_MS after the
+    first value following a drain; after a quiet spell, at once."""
+    coal._fallback()
+    assert 0 < coal._until_due() <= fix_coalesce.FALLBACK_MS
+    time.sleep(fix_coalesce.FALLBACK_MS * 1.5 / 1000.0)
+    assert coal._until_due() == 0
+    item = _item()
+    slot = _Slot(item.valueChanged[float])
+    _Client(item).feed("IAS;8.0;0000")
+    _settle()
+    assert slot.got == [8.0]
 
 
 def test_fallback_leaves_a_ticking_clock_to_drain(coal, qtbot):

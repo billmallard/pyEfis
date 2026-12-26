@@ -43,9 +43,11 @@
 #   - each tick of a visible attitude indicator's frame clock, before it
 #     samples the pose (``drain`` from AI._frame_tick), so a frame shows the
 #     values that arrived before it;
-#   - FALLBACK_MS after a value goes pending, for a screen or a window with no
-#     ticking clock.  While a clock has drained within CLOCK_FRESH_MS the
-#     fallback waits for it instead, so a ticking screen drains once a frame.
+#   - FALLBACK_MS after the last drain, for a screen or a window with no
+#     ticking clock: a steady feed drains at 30 Hz, and a value that arrives
+#     after a quiet spell drains at once.  While a clock has drained within
+#     CLOCK_FRESH_MS the fallback waits for it instead, so a ticking screen
+#     drains once a frame.
 #
 # The library cannot be changed (no fork; pyproject.toml pins
 # makerplane/pyAvTools).  test_handle_value_matches_upstream pins this to the
@@ -64,8 +66,8 @@ import pyavtools.fix.client
 
 log = logging.getLogger(__name__)
 
-# One frame at the frame clock's 30 Hz: the longest a value waits on a screen
-# with no ticking clock.
+# One frame at the frame clock's 30 Hz: the fallback's drain interval, and the
+# longest a value waits on a screen with no ticking clock.
 FALLBACK_MS = 33
 # A clock that drained this recently is ticking; the fallback leaves it to it.
 # Above the 30 Hz interval, below the Pi 5's two-display 7 Hz one (DSP3j), so
@@ -88,6 +90,7 @@ class Coalescer(QObject):
         self._pending = {}       # item -> the value its slots last saw
         self._scheduled = False  # a wake is posted or the fallback is armed
         self._clock_drained = None
+        self._drained = None     # monotonic time of the last drain
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
@@ -106,9 +109,16 @@ class Coalescer(QObject):
     def event(self, ev):
         if ev.type() == _WAKE:
             if not self._timer.isActive():
-                self._timer.start(FALLBACK_MS)
+                self._timer.start(self._until_due())
             return True
         return super().event(ev)
+
+    def _until_due(self):
+        """ms until FALLBACK_MS has passed since the last drain."""
+        if self._drained is None:
+            return 0
+        since = (time.monotonic() - self._drained) * 1000.0
+        return max(0, int(FALLBACK_MS - since))
 
     def _fallback(self):
         last = self._clock_drained
@@ -122,8 +132,9 @@ class Coalescer(QObject):
 
     def drain(self, clock=False):
         """Emit valueChanged for every pending item, latest value only."""
+        self._drained = time.monotonic()
         if clock:
-            self._clock_drained = time.monotonic()
+            self._clock_drained = self._drained
         with self._lock:
             if not self._pending:
                 return
