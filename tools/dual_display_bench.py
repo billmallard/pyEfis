@@ -273,7 +273,27 @@ def summarize_run(records, second_content=None, second_window="SECOND"):
     touches = [r for r in records if r.get("ev") == "touch_frame"]
     if touches:
         s["touch_press_to_frame_ms"] = _round(statistics.median([t["press_to_frame_ms"] for t in touches]))
+    s.update(flag_latency(records))
     return s
+
+
+def flag_latency(records):
+    """FIXCOAL1: each fail-flag change, from the FIX client receiving it to
+    the first frame showing an airspeed instrument repainted.
+    ``flag_frames_late`` counts the changes that first frame did not show
+    (a frame flushed in between without repainting the airspeed). Changes
+    made outside the measured window (``live`` False) are left out."""
+    frames = [r for r in records if r.get("ev") == "flag_frame" and r.get("live") is not False]
+    missed = sum(1 for r in records
+                 if r.get("ev") == "flag_timeout" and r.get("live") is not False)
+    if not frames and not missed:
+        return {}
+    ms = [r["recv_to_frame_ms"] for r in frames]
+    return {"flag_changes": len(frames) + missed, "flag_missed": missed,
+            "flag_to_frame_ms": _round(statistics.median(ms)) if ms else None,
+            "flag_to_frame_p95_ms": _round(percentile(ms, 95)) if ms else None,
+            "flag_to_frame_max_ms": _round(max(ms)) if ms else None,
+            "flag_frames_late": sum(1 for r in frames if r.get("frames_before", 0) > 0)}
 
 
 def _round(v, n=2):
@@ -369,7 +389,9 @@ def summarize_dirs(dirs):
         for k in ("main_attitude", "main_air", "second_metric", "gap_p95_ms", "gui_busy", "gui_cpu",
                   "proc_cpu", "gpu_render", "gpu_all", "metacall_ms_per_s", "timer_ms_per_s",
                   "svs_fps", "touch_press_to_frame_ms", "gap_max_ms", "touch_inject_to_press_ms",
-                  "touch_inject_to_frame_ms", "touch_inject_to_frame_max_ms", "touch_missed"):
+                  "touch_inject_to_frame_ms", "touch_inject_to_frame_max_ms", "touch_missed",
+                  "flag_changes", "flag_missed", "flag_to_frame_ms", "flag_to_frame_p95_ms",
+                  "flag_to_frame_max_ms", "flag_frames_late"):
             row[k] = spread([r.get(k) for r in runs])
         row["main_air_slowest"] = runs[0].get("main_air_slowest")
         row["second_slowest"] = runs[0].get("second_slowest")
@@ -483,6 +505,12 @@ def parked_values(t):
     return v
 
 
+def flag_line(key, on):
+    """FIXCOAL1: the netfix sentence that sets or clears *key*'s fail flag
+    and leaves its value alone."""
+    return "@f%s;f;%d\n" % (key, 1 if on else 0)
+
+
 def feed_lines(vals):
     return "".join(("@w%s;%d\n" % (k, v)) if k == "GPS_FIX_TYPE" else ("@w%s;%.6f\n" % (k, v))
                    for k, v in vals.items())
@@ -496,6 +524,7 @@ def cmd_feed(a):
     last = -10
     n = 0
     period = 1.0 / a.hz
+    flag_n = 0
     while True:
         t = time.time() - t0
         if t > secs:
@@ -503,7 +532,11 @@ def cmd_feed(a):
         vals = parked_values(t) if a.keys == "parked" else feed_values(t)
         if a.keys == "attitude":
             vals = {k: vals[k] for k in ATTITUDE_KEYS}
-        s.sendall(feed_lines(vals).encode())
+        out = feed_lines(vals)
+        if a.flag_key and a.flag_every > 0 and t >= (flag_n + 1) * a.flag_every:
+            flag_n += 1
+            out += flag_line(a.flag_key, flag_n % 2 == 1)
+        s.sendall(out.encode())
         try:
             while s.recv(65536):
                 pass
@@ -515,7 +548,10 @@ def cmd_feed(a):
             last = t
         nxt = t0 + n * period
         time.sleep(max(0.0, nxt - time.time()))
-    print("feed done ticks=%d rate=%.2f" % (n, n / (time.time() - t0)), flush=True)
+    if a.flag_key and flag_n % 2:
+        s.sendall(flag_line(a.flag_key, False).encode())
+    print("feed done ticks=%d rate=%.2f flag toggles=%d" % (n, n / (time.time() - t0), flag_n),
+          flush=True)
 
 
 # --------------------------------------------------------------------------
@@ -767,6 +803,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     SYNC_SVS = env("DDB_MAIN_SYNC_SVS", "") == "1"
     TIMING = env("DDB_TIMING", "1") != "0"
     FEED_FLAG = env("DDB_FEED_FLAG", "")
+    FLAG_KEY = env("DDB_FLAG_KEY", "")
     MAIN_TITLE = env("DDB_MAIN_TITLE", "DDB-MAIN")
 
     if env("DDB_SWAP_INTERVAL", "") != "":
@@ -847,7 +884,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
           "excl": collections.Counter(),
           "inst": collections.defaultdict(collections.Counter),
           "paint_cls_ns": collections.defaultdict(collections.Counter), "svs_ns": 0,
-          "first": {}, "touch": None}
+          "first": {}, "touch": None, "flag": None}
 
     def win_name(obj):
         try:
@@ -905,6 +942,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             t0 = pn()
             is_frame = t == UR and isinstance(obj, QWidget) and obj.isWindow()
             if is_frame:
+                frame_ns = t0
                 n = obj.objectName() or type(obj).__name__
                 prev = cur_frame[0]
                 cur_frame[0] = n
@@ -944,6 +982,19 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                         elif (pn() - tc["ns"]) > 3e9:
                             tc["done"] = False
                             emit({"ev": "touch_timeout", "window": n})
+                    fl = st["flag"]
+                    if fl and fl.get("done") is None and painted_in_frame and frame_ns > fl["ns"]:
+                        if _shows_airspeed():
+                            fl["done"] = True
+                            emit({"ev": "flag_frame", "window": n, "state": fl["state"],
+                                  "recv_to_frame_ms": round((pn() - fl["ns"]) / 1e6, 1),
+                                  "frames_before": fl["frames_before"], "live": fl["live"]})
+                        elif (pn() - fl["ns"]) > 3e9:
+                            fl["done"] = False
+                            emit({"ev": "flag_timeout", "window": n, "state": fl["state"],
+                                  "live": fl["live"]})
+                        else:
+                            fl["frames_before"] += 1
                 elif t == PAINT and isinstance(obj, QWidget):
                     wn = cur_frame[0] or win_name(obj)
                     st["paint_ns"][wn] += dt
@@ -954,6 +1005,17 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                     if wn not in st["first"]:
                         st["first"][wn] = time.time()
                         emit({"ev": "first_paint", "window": wn})
+
+    def _shows_airspeed():
+        """Did the frame just flushed paint an airspeed instrument?"""
+        for w in painted_in_frame:
+            try:
+                if (type(w).__name__.startswith("Airspeed")
+                        or type(w.parent()).__name__.startswith("Airspeed")):
+                    return True
+            except RuntimeError:
+                pass
+        return False
 
     def _touched(target):
         """Did the frame just flushed paint the touched widget, a child of
@@ -1030,6 +1092,20 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                   "geom": [w2.x(), w2.y(), w2.width(), w2.height()]})
             if CAP > 0:
                 _install_cap(w2, CAP)
+
+        if FLAG_KEY:
+            # FIXCOAL1: time each change of FLAG_KEY's fail flag from the FIX
+            # client thread receiving it (a direct connection runs there) to
+            # the first frame that repaints an airspeed instrument.
+            import pyavtools.fix as _fix
+
+            def _flag_changed(state):
+                st["flag"] = {"ns": pn(), "state": bool(state), "done": None,
+                              "frames_before": 0,
+                              "live": os.path.exists(FEED_FLAG) if FEED_FLAG else None}
+            _fix.db.get_item(FLAG_KEY).failChanged.connect(
+                _flag_changed, Qt.ConnectionType.DirectConnection)
+            emit({"ev": "flag_hooked", "key": FLAG_KEY})
 
         if MAIN_CAP > 0:
             mw = next(w for w in app.topLevelWidgets() if isinstance(w, gui.Main))
@@ -1258,6 +1334,9 @@ def main(argv=None):
     f.add_argument("--keys", choices=("all", "attitude", "parked"), default="all",
                    help="all: attitude, air data and engine; attitude: DSP3h's 13 keys; "
                         "parked: all, with attitude and position held still")
+    f.add_argument("--flag-key", default="",
+                   help="FIXCOAL1: toggle this key's fail flag every --flag-every seconds")
+    f.add_argument("--flag-every", type=float, default=0.0)
     s = sub.add_parser("sample")
     s.add_argument("out")
     s.add_argument("seconds", type=float)

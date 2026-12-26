@@ -249,3 +249,22 @@ def test_touch_latency_pairs_each_tap_with_its_press_and_frame():
     assert got["touch_inject_to_press_ms"] == pytest.approx(30.0)   # median of 50 and 10
     assert got["touch_inject_to_frame_ms"] == pytest.approx(65.0)   # median of 80 and 50
     assert got["touch_inject_to_frame_max_ms"] == pytest.approx(80.0)
+
+
+def test_flag_line_sets_and_clears_fail_and_leaves_the_value():
+    assert ddb.flag_line("IAS", True) == "@fIAS;f;1\n"
+    assert ddb.flag_line("IAS", False) == "@fIAS;f;0\n"
+
+
+def test_flag_latency_reads_the_measured_changes_only():
+    recs = [{"ev": "flag_frame", "recv_to_frame_ms": 900.0, "frames_before": 3, "live": False},
+            {"ev": "flag_frame", "recv_to_frame_ms": 20.0, "frames_before": 0, "live": True},
+            {"ev": "flag_frame", "recv_to_frame_ms": 30.0, "frames_before": 0, "live": True},
+            {"ev": "flag_frame", "recv_to_frame_ms": 70.0, "frames_before": 1, "live": True},
+            {"ev": "flag_timeout", "live": True}]
+    got = ddb.flag_latency(recs)
+    assert got["flag_changes"] == 4 and got["flag_missed"] == 1
+    assert got["flag_to_frame_ms"] == pytest.approx(30.0)
+    assert got["flag_to_frame_max_ms"] == pytest.approx(70.0)
+    assert got["flag_frames_late"] == 1
+    assert ddb.flag_latency([{"ev": "rate"}]) == {}
