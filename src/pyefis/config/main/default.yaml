@@ -9,6 +9,10 @@
   # The input key used to ping the gateway; default is the first of
   # PITCH, ROLL, ALT, IAS present in the FIX database.
   # FixLinkPingKey: PITCH
+  # Float values from FIX-Gateway reach the instruments once per display
+  # frame, the latest one, instead of once per message.  Flags, buttons and
+  # messages are never held.  False hands every message straight through.
+  # FixCoalesce: true
 
   # Crew alert tones (CAS4): the autopilot disconnect, warning and caution
   # tones play on this host's audio output while unacknowledged. On by
