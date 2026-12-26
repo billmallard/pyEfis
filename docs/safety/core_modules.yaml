@@ -66,6 +66,11 @@ groups:
       # The main window's flush pacer (FLUSH1): gui.Main holds it and the attitude
       # widget's frame clock releases it, so every PFD flush passes through it. Qt only.
       - src/pyefis/flush_pacer.py
+      # FIX value coalescing (FIXCOAL1): main.py installs it on the FIX client's
+      # value setter and the attitude widget's frame clock drains it, so every
+      # float value the PFD shows passes through it. Qt, pyavtools and the
+      # standard library only.
+      - src/pyefis/fix_coalesce.py
       - src/pyefis/main.py
       # The log rate limit (BRF54): main.py puts it on every log handler, so it
       # runs inside every log call the core makes. Standard library only.
