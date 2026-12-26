@@ -54,6 +54,7 @@ started on. Every other tap target still fires on press.
 """
 
 import copy
+import datetime
 import logging
 import math
 import time
@@ -482,6 +483,16 @@ class FlightPlan(QWidget):
         # ACT once the engine loads the commit that carries it, or None.
         # See _take_pending_hold_act.
         self._pending_hold_act = None
+        # Expect further clearance (BRF22, pyEfis #803): ``(hold slot,
+        # time)`` for each pilot hold given an EFC in the editor. Page
+        # state only: the engine is not told and no FIX key carries it.
+        # The FPL page shows the one for the hold being flown
+        # (_hold_efc_shown). _utc_now is the clock it counts down on.
+        self._hold_efcs = []
+        self._utc_now = lambda: datetime.datetime.now(datetime.timezone.utc)
+        self._efc_timer = QTimer(self)
+        self._efc_timer.setInterval(1000)
+        self._efc_timer.timeout.connect(self.update)
 
         self._waypoint_index = None
         self._waypoint_index_key = None
@@ -2248,11 +2259,12 @@ class FlightPlan(QWidget):
         self._seg_fix_menu = None
         self._seg_fixes = None
         try:
-            self._plan.remove_hold(i)
+            removed = self._plan.remove_hold(i)
         except fp_model.FlightPlanError as e:
             self._message = str(e)
             self.update()
             return
+        self._hold_forget_efc(removed)
         self._plan_dirty = True
         self._commit()
 
@@ -2315,7 +2327,11 @@ class FlightPlan(QWidget):
         True while the pilot picks one of several, ``page`` is the chooser
         page, ``applied`` is the hold the fields were filled from (None
         once the pilot changes one), and ``std_time`` says the leg is the
-        AIM standard time because NASR publishes none."""
+        AIM standard time because NASR publishes none.
+
+        ``efc`` (BRF22, pyEfis #803): the expect-further-clearance time in
+        minutes after midnight UTC, or None. Optional; Insert keeps it
+        with the hold slot (:meth:`_hold_keep_efc`)."""
         if not fp_hold.can_hold_at(self._plan, i):
             self._message = "NO HOLD HERE"
             self.update()
@@ -2337,6 +2353,7 @@ class FlightPlan(QWidget):
             "published": fp_hold.published_holds(self.navaid_db_path,
                                                  self._plan.waypoints[i]),
             "choosing": False, "page": 0, "applied": None, "std_time": False,
+            "efc": None,
         }
         self.update()
 
@@ -2467,6 +2484,56 @@ class FlightPlan(QWidget):
         e["message"] = ""
         self.update()
 
+    def _hold_edit_efc(self):
+        self._modal_open("EFC (UTC HHMM)", "", True, 4, self._hold_efc_entered)
+
+    def _hold_efc_entered(self, value):
+        """The EFC as typed. Nothing typed leaves the hold without one."""
+        e = self._hold_edit
+        if e is None:
+            return
+        if not str(value or "").strip():
+            e["efc"], e["message"] = None, ""
+        else:
+            try:
+                e["efc"], e["message"] = fp_hold.parse_efc(value), ""
+            except fp_hold.HoldError as ex:
+                e["message"] = str(ex)
+        self.update()
+
+    def _hold_clear_efc(self):
+        self._hold_edit["efc"] = None
+        self.update()
+
+    def _hold_forget_efc(self, wp):
+        """Drop the EFC kept for the hold slot *wp*, if any."""
+        self._hold_efcs = [(h, at) for h, at in self._hold_efcs
+                           if not fp_model.same_fix(h, wp)]
+
+    def _hold_keep_efc(self, wp, efc):
+        """Keep the editor's EFC *efc* (minutes UTC, or None) with the hold
+        slot *wp* just inserted. It replaces any kept for a hold there
+        before, so a new clearance without an EFC shows none."""
+        self._hold_forget_efc(wp)
+        if efc is not None:
+            self._hold_efcs.append((copy.deepcopy(wp),
+                                    fp_hold.efc_datetime(efc, self._utc_now())))
+
+    def _hold_efc_shown(self):
+        """``(text, remaining)`` for the strip above the soft keys while a
+        pilot hold given an EFC is flown (``FPLPHASE`` HOLD on its ``HM``
+        slot), or None: no hold, a hold with no EFC, or another hold."""
+        if not (self._hold_efcs and self._bridge.available and self._in_hm_hold()):
+            return None
+        act = int(self._engine_value("FPLACTLEG", 0) or 0)
+        held = self._plan.waypoints[act - 1]
+        for wp, at in self._hold_efcs:
+            if fp_model.same_fix(wp, held):
+                efc = at.hour * 60 + at.minute
+                return (f"EFC {fp_hold.efc_text(efc)}",
+                        fp_hold.efc_remaining_text(at, self._utc_now()))
+        return None
+
     def _hold_resolve(self):
         """``(waypoint, None)`` for the clearance as entered, or
         ``(None, reason)``."""
@@ -2509,6 +2576,7 @@ class FlightPlan(QWidget):
             e["message"] = str(ex)
             self.update()
             return
+        self._hold_keep_efc(wp, e["efc"])
         self._hold_edit = None
         self._message = f"HOLD AT {wp.id}"
         self._plan_dirty = True
@@ -2571,7 +2639,7 @@ class FlightPlan(QWidget):
             "message": "",
             # Present position has no published hold (AER-6328).
             "published": [], "choosing": False, "page": 0, "applied": None,
-            "std_time": False,
+            "std_time": False, "efc": None,
         }
         self.update()
 
@@ -2592,6 +2660,7 @@ class FlightPlan(QWidget):
             self.update()
             return
         self._plan = plan
+        self._hold_keep_efc(wp, e["efc"])
         self._hold_edit = None
         self._message = f"HOLD AT {at.id}"
         self._plan_dirty = True
@@ -4432,6 +4501,15 @@ class FlightPlan(QWidget):
         refusal_h = footer_h if bus and self._plan_refused() else 0
         # A plan offered for acceptance (EFB4b): its strip sits above both.
         offer_h = footer_h if bus and self._offer is not None else 0
+        # The EFC of the hold being flown (BRF22): its strip sits above
+        # them all, and the page repaints each second to count it down.
+        efc = self._hold_efc_shown()
+        efc_h = footer_h if efc is not None else 0
+        if efc is not None and not self._efc_timer.isActive():
+            self._efc_timer.start()
+        elif efc is None and self._efc_timer.isActive():
+            self._efc_timer.stop()
+        strips_h = banner_h + refusal_h + offer_h + efc_h
 
         self._paint_header(p, w, header_h, bus)
         # DTK beside TRK (Bill, 2026-12-10), a line under the header in the
@@ -4441,7 +4519,7 @@ class FlightPlan(QWidget):
         if nav_h:
             self._paint_nav_strip(p, w, header_h, nav_h)
         list_top = header_h + nav_h
-        self._paint_list(p, w, list_top, h - footer_h - banner_h - refusal_h - offer_h,
+        self._paint_list(p, w, list_top, h - footer_h - strips_h,
                          self._row_h_cap(), interactive)
         self._paint_footer(p, w, h - footer_h, footer_h, interactive)
         overlay_open = (self._row_menu_index is not None or self._seg_menu is not None
@@ -4466,6 +4544,8 @@ class FlightPlan(QWidget):
         if offer_h:
             self._paint_offer_banner(p, w, h - footer_h - banner_h - refusal_h, offer_h,
                                      interactive and not overlay_open)
+        if efc_h:
+            self._paint_efc_banner(p, w, h - footer_h - strips_h + efc_h, efc_h, *efc)
 
         if self._row_menu_index is not None:
             self._paint_row_menu(p, w, h)
@@ -4506,7 +4586,7 @@ class FlightPlan(QWidget):
         if self._message:
             # Above the soft keys and any alert strip, never on the header
             # (AER-6156): drawn over the bottom of the list while it is up.
-            self._paint_message_strip(p, w, h - footer_h - banner_h - refusal_h - offer_h,
+            self._paint_message_strip(p, w, h - footer_h - strips_h,
                                       footer_h, self._message)
 
     def _paint_message_strip(self, p, w, bottom, strip_h, text):
@@ -4557,14 +4637,15 @@ class FlightPlan(QWidget):
     def _paint_hold_editor(self, p, w, h):
         """The hold clearance, in the order ATC gives it: the side of the
         fix (a compass rose around it), the radial or inbound course, the
-        turns and the leg. Every field is a tap; the line above Insert says
-        what will be flown. When the fix has published holds, a PUBLISHED
-        row under the title fills the fields from one (AER-6328)."""
+        turns, the leg and the EFC (BRF22). Every field is a tap; the line
+        above Insert says what will be flown. When the fix has published
+        holds, a PUBLISHED row under the title fills the fields from one
+        (AER-6328)."""
         self._paint_overlay_backdrop(p, w, h)
         e = self._hold_edit
         box_w = w * 0.9
         box_x = (w - box_w) / 2
-        rows = 10 if e["published"] else 9
+        rows = 11 if e["published"] else 10
         row_h = max(1.0, min(self._row_h_cap(), h * 0.84 / rows))
         box_h = row_h * rows
         box_y = (h - box_h) / 2
@@ -4666,6 +4747,17 @@ class FlightPlan(QWidget):
                color="#ffffff")
         y += row_h
 
+        # Expect further clearance (BRF22): optional, UTC.
+        label(y, "EFC")
+        if e["efc"] is None:
+            button(box_x + label_w, y, box_w - label_w, "NONE", self._hold_edit_efc,
+                   color="#9a9a9a")
+        else:
+            button(box_x + label_w, y, half, fp_hold.efc_text(e["efc"]), self._hold_edit_efc)
+            button(box_x + label_w + half, y, half, "Clear", self._hold_clear_efc,
+                   color="#ffffff")
+        y += row_h
+
         text, color = self._hold_summary()
         p.setPen(QPen(QColor(color)))
         p.drawText(QRectF(box_x + 6, y, box_w - 12, row_h), Qt.AlignmentFlag.AlignCenter, text)
@@ -4705,6 +4797,24 @@ class FlightPlan(QWidget):
         p.drawText(QRectF(*btn), Qt.AlignmentFlag.AlignCenter, self._suspend_label())
         if tappable:
             self._tap(*btn, self._menu_suspend_resume, "soft")
+
+    def _paint_efc_banner(self, p, w, bottom, banner_h, text, remaining):
+        """The EFC of the hold being flown and the time to it (BRF22,
+        pyEfis #803), in the page's own white on grey: a timer, not an
+        alert. Nothing changes as the EFC goes by but the words: whether
+        that earns a colour or a chime is Bill's call."""
+        top = bottom - banner_h
+        p.setBrush(QBrush(QColor("#202020")))
+        p.setPen(QPen(QColor("#9a9a9a"), 2))
+        p.drawRect(QRectF(1, top, w - 2, banner_h - 1))
+        f = QFont(self.font_family)
+        f.setPixelSize(self._px(int(banner_h * 0.40), 9))
+        p.setFont(f)
+        p.setPen(QPen(QColor("#ffffff")))
+        p.drawText(QRectF(8, top, w * 0.5 - 8, banner_h),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+        p.drawText(QRectF(w * 0.5, top, w * 0.5 - 8, banner_h),
+                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, remaining)
 
     def _refusal_text(self):
         reason = self._refusal[1] if self._refusal else ""
