@@ -1007,13 +1007,14 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                         emit({"ev": "first_paint", "window": wn})
 
     def _shows_airspeed():
-        """Did the frame just flushed paint an airspeed instrument?"""
+        """Did the frame just flushed paint an airspeed instrument (or the
+        viewport of one)?  QObject.parent: gui.Main shadows parent()."""
         for w in painted_in_frame:
             try:
                 if (type(w).__name__.startswith("Airspeed")
-                        or type(w.parent()).__name__.startswith("Airspeed")):
+                        or type(QObject.parent(w)).__name__.startswith("Airspeed")):
                     return True
-            except RuntimeError:
+            except Exception:  # a widget deleted mid-frame
                 pass
         return False
 
