@@ -32,9 +32,9 @@ order dev, fix, dev, fix (`cap.sh`).
 
 | Variant | Pi 5 sha256 (dev x2, fix x2) | Beelink sha256 (dev x2, fix x2) |
 |---|---|---|
-| `plain`: no traffic | `59b9a09e17525ec4...`, all four identical | BEELINK |
-| `tfc-on`: `--traffic svs`, alert blink pinned on | `9818b33df2391a52...`, all four identical | BEELINK |
-| `tfc-off`: `--traffic svs`, alert blink pinned off | `4bfd4506ffadb571...`, all four identical | BEELINK |
+| `plain`: no traffic | `59b9a09e17525ec4...`, all four identical | `249204d301007d8f...`, all four identical |
+| `tfc-on`: `--traffic svs`, alert blink pinned on | `9818b33df2391a52...`, all four identical | `918995e32310d073...`, all four identical |
+| `tfc-off`: `--traffic svs`, alert blink pinned off | `4bfd4506ffadb571...`, all four identical | `0e4861521efcd18c...`, all four identical |
 
 - **Pin the blink when you capture traffic.** An alerted target's symbol is filled or hollow by
   `svs_traffic.flash_on(now)`, which reads the wall clock, and `svs_capture.py` does not pin it.
@@ -44,7 +44,9 @@ order dev, fix, dev, fix (`cap.sh`).
 - **The variants cover both changed upload paths.** Runway and PAPI geometry and the traffic
   symbols go through `_draw_overlay_primitive`, and the designator and tag text through
   `_draw_text_quads`. Water, highways, obstacles and airport flags go through the cached paths.
-- Full sha256s, revisions and platform stamps are in `cap/*.png.json`.
+- Full sha256s, revisions and platform stamps are in `cap/*.png.json` (Pi) and `cap-beelink/*.png.json`
+  (Beelink, Intel `iris`, xcb, captured by `bl.sh` on 2026-12-26 at 10:20Z). The two GPUs render
+  differently from each other, as expected. Within each GPU, dev and the fix agree.
 
 ## Pi 5: DSP3j one display, dev vs fix
 
@@ -78,7 +80,21 @@ outside `SVSGLRenderer.draw`, which no longer calls `write` at all.
 
 ## Beelink: DSP3j one display
 
-BEELINK-RUN
+**Pending: a clean run.** One attempt (`bl.sh`, 2026-12-26, 10:20-10:25Z) is invalid and kept only
+as a record (`raw-beelink-attempt1.tgz`):
+
+| Attempt 1, not valid | SVS /s | Gap p95 ms | fixgw CPU % | Note |
+|---|---|---|---|---|
+| dev | 0.5 | 2584 | 39 | probe unit ended `failed`; GPU about 1% |
+| fix | 20.2 | 45 | 14 | |
+
+- **Why it is not valid.** The Beelink is the simulator bench, and its gateway takes position from
+  X-Plane. An xplane-bench session engaged and released the SITL clutch during the dev run (10:20:40Z
+  and 10:21:57Z), and another session started at 10:23:38Z during the fix run. My 20 Hz feed and
+  X-Plane were both writing the same keys. Neither run comes near DSP3j's 29.9/s, and fix-gateway's
+  CPU differed between the two. The pair compares two bench states, not two builds.
+- **The retry** waits for xplane-bench `/health` to show nothing flying or queued, then runs dev,
+  fix, dev, fix.
 
 ## Reproduce
 
