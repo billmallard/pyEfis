@@ -8,6 +8,7 @@ issue's Definition of Done.
 """
 
 import csv
+import json
 import subprocess
 import sqlite3
 import sys
@@ -372,6 +373,30 @@ def test_recent_persists_across_instances(tmp_path):
     path = str(tmp_path / "recent.json")
     RecentList(path).push("KSBA")
     assert RecentList(path).list() == ["KSBA"]
+
+
+def test_the_two_files_keep_their_format(tmp_path):
+    """The stores hold Waypoint records (CONCEPTINIT2, AER-9011); what they
+    write is the format they wrote before, keys in the same order."""
+    upath = tmp_path / "u.json"
+    store = UserWaypointStore(str(upath))
+    store.add(34.5, -119.5, comment="HOME", id="HOME")
+    data = json.loads(upath.read_text(encoding="utf-8"))
+    assert data["schema"] == "mp-userwpt/1"
+    [rec] = data["waypoints"]
+    assert list(rec) == ["id", "lat", "lon", "comment", "created"]
+    assert (rec["id"], rec["lat"], rec["lon"], rec["comment"]) == ("HOME", 34.5, -119.5, "HOME")
+    store.edit("HOME", lat=34.6)
+    assert json.loads(upath.read_text(encoding="utf-8"))["waypoints"][0]["created"] == rec["created"]
+
+    rpath = tmp_path / "recent.json"
+    recent = RecentList(str(rpath))
+    recent.push("OLD")
+    recent.push("KSBA", Waypoint(id="KSBA", type="airport", lat=34.43, lon=-119.84))
+    assert json.loads(rpath.read_text(encoding="utf-8")) == {
+        "idents": ["KSBA", "OLD"],
+        "places": [{"id": "KSBA", "type": "airport", "lat": 34.43, "lon": -119.84},
+                   {"id": "OLD", "type": None, "lat": None, "lon": None}]}
 
 
 # ---------------------------------------------------------------------------
