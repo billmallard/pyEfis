@@ -62,6 +62,11 @@ class AbstractGauge(QWidget):
         # lowRange, the calibrated zero (14 CFR 25.1553, FUELT2). The
         # configurator applies the rule; the gauge only draws it. 0 = none.
         self.redDepth = 0.0
+        # The key's takeoffLow and takeoffHigh aux (TRIMIND1): the trim's
+        # takeoff range, from the aircraft profile. None = not set; the trim
+        # look of the bar gauges draws the band only when both are set.
+        self.takeoffLow = None
+        self.takeoffHigh = None
         self._dbkey = None
         self.highlight_key = None
         self._highlightValue = 0.0
@@ -463,7 +468,28 @@ class AbstractGauge(QWidget):
             self.redDepth = self.conversionFunction(depth)
         else:
             self.redDepth = 0.0
+        # Absent (an older gateway) or unset: no band, never a stale one.
+        self.takeoffLow = self._aux_number(auxdata, "takeoffLow")
+        self.takeoffHigh = self._aux_number(auxdata, "takeoffHigh")
         self.update()
+
+    def _aux_number(self, auxdata, name):
+        value = auxdata.get(name)
+        if value is None or common.non_finite(value):
+            return None
+        return self.conversionFunction(value)
+
+    def takeoffBand(self):
+        """The takeoff range as (low, high) within the scale, or None when
+        either end is unset or they are out of order."""
+        lo, hi = self.takeoffLow, self.takeoffHigh
+        if lo is None or hi is None:
+            return None
+        lo = max(lo, self.scaleLow)
+        hi = min(hi, self.highRange)
+        if lo >= hi:
+            return None
+        return lo, hi
 
     def setColors(self):
         if self.bad or self.failed or self.old:

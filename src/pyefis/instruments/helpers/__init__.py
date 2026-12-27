@@ -136,6 +136,12 @@ def draw_failed_tape_x(painter, rect):
     painter.restore()
 
 
+#: The trim indicator's scale (TRIMIND1): dark, so the green takeoff band and
+#: the white neutral mark and pointer stand out on it, as on a Garmin trim
+#: indicator.
+TRIM_SCALE_COLOR = QColor(64, 64, 64)
+
+
 #: Suspect-tape look (CERT1b, AER-5269). A `bad` key is suspect, not absent:
 #: its source still sends a value but has flagged it as untrustworthy. So the
 #: tape keeps its scale and an amber frame marks it as a caution, unlike the

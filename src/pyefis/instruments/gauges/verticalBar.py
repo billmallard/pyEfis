@@ -48,6 +48,15 @@ class VerticalBar(AbstractGauge):
         self.segments = 0
         self.segment_gap_percent = 0.012
         self.segment_alpha = 180
+        # The trim look (TRIMIND1, docs/trim_indicator.md): "trim" draws a
+        # dark scale with a neutral mark at 0, the takeoff band from the
+        # key's takeoffLow and takeoffHigh aux, high_label and low_label at
+        # the ends, and a pointer beside the scale. While the key is failed
+        # or old there is no pointer, only a red X: one held at 0 would read
+        # neutral. "bar" is the gauge as before.
+        self.bar_style = "bar"
+        self.high_label = ""
+        self.low_label = ""
 
     def getRatio(self):
         # Return X for 1:x specifying the ratio for this instrument
@@ -123,6 +132,19 @@ class VerticalBar(AbstractGauge):
             self.barBottom -= (self.bigFont.pixelSize() + self.text_gap)
         if self.show_units:
             self.barBottom -= (self.smallFont.pixelSize() + self.text_gap)
+
+        self.labelFont = QFont(self.font_family)
+        label_h = qRound(self.height() * self.small_font_percent)
+        self.labelFont.setPixelSize(label_h)
+        self.highLabelRect = self.lowLabelRect = None
+        if self.bar_style == "trim":
+            if self.high_label:
+                self.highLabelRect = QRectF(0, self.barTop, self.width(), label_h)
+                self.barTop += label_h + self.text_gap
+            if self.low_label:
+                self.barBottom -= label_h + self.text_gap
+                self.lowLabelRect = QRectF(0, self.barBottom + self.text_gap,
+                                           self.width(), label_h)
 
         self.barLeft = (self.width() - self.barWidth) / 2
         self.barRight = self.barLeft + self.barWidth
@@ -226,6 +248,10 @@ class VerticalBar(AbstractGauge):
             else:
                 p.setFont(self.smallFont)
                 p.drawText(self.unitsTextRect, self.units, opt)
+
+        if self.bar_style == "trim":
+            self.paintTrim(p)
+            return
 
         # Draws the bar
         p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
@@ -338,3 +364,51 @@ class VerticalBar(AbstractGauge):
             p.setBrush(QColor(0, 0, 0, self.segment_alpha))
             p.drawRect(QRectF(self.barLeft, self.barTop, self.barWidth, x - self.barTop))
 
+
+    def valueY(self, value):
+        """The y of ``value`` on the scale, held to the scale's ends."""
+        y = self.barBottom - self.interpolate(value, self.barHeight)
+        return min(max(y, self.barTop), self.barBottom)
+
+    def scaleRect(self):
+        return QRectF(self.barLeft, self.barTop, self.barWidth, self.barHeight)
+
+    def pointerPolygon(self):
+        """The pointer: a triangle right of the scale, its tip on the
+        scale's edge at the value."""
+        y = self.valueY(self._value)
+        half = self.barWidth * 0.4
+        return QPolygonF([QPointF(self.barRight, y),
+                          QPointF(self.barRight + self.barWidth * 0.8, y - half),
+                          QPointF(self.barRight + self.barWidth * 0.8, y + half)])
+
+    def paintTrim(self, p):
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(helpers.TRIM_SCALE_COLOR)
+        p.drawRect(self.scaleRect())
+        band = self.takeoffBand()
+        if band is not None:
+            y_hi, y_lo = self.valueY(band[1]), self.valueY(band[0])
+            p.setBrush(self.safeColor)
+            p.drawRect(QRectF(self.barLeft, y_hi, self.barWidth, y_lo - y_hi))
+        if self.scaleLow < 0 < self.highRange:
+            # Neutral: across the scale and out to its left, clear of the
+            # pointer on the right.
+            p.setBrush(self.textColor)
+            p.drawRect(QRectF(self.lineLeft, self.valueY(0) - 1,
+                              self.barRight - self.lineLeft, 2))
+        p.setPen(self.textColor)
+        p.setFont(self.labelFont)
+        opt = QTextOption(Qt.AlignmentFlag.AlignCenter)
+        if self.highLabelRect is not None:
+            p.drawText(self.highLabelRect, self.high_label, opt)
+        if self.lowLabelRect is not None:
+            p.drawText(self.lowLabelRect, self.low_label, opt)
+        if self.failed:
+            helpers.draw_failed_tape_x(p, self.scaleRect())
+            return
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setPen(QPen(QColor(Qt.GlobalColor.black), 1))
+        p.setBrush(self.penColor)
+        p.drawPolygon(self.pointerPolygon())
