@@ -41,7 +41,7 @@ gate them with the `PITCH_TRIM`, `ROLL_TRIM` and `YAW_TRIM` preferences.
 whether a sensor is fitted. Without one, what the axis shows depends on the
 gateway. A fix-gateway whose trim keys do not name their `sources` reports a
 key nothing writes as valid at 0, so the indicator draws a pointer at neutral
-that measures nothing. With `sources` (fix-gateway#794), the key reads old and
+that measures nothing. With `sources` (fix-gateway#795), the key reads old and
 the indicator draws its red X. Neither is a trim reading.
 
 In a panel of your own:
