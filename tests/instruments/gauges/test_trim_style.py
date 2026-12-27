@@ -254,3 +254,21 @@ def test_bar_style_leaves_the_gauge_as_before(fix, qtbot, cls):
     img = _img(w)
     assert _at(img, _scale_point(w, -50)) == QColor(w.safe_good_color)
     assert _at(img, _scale_point(w, 20)) == QColor(w.safe_good_color)
+
+
+def test_vertical_value_and_units_clear_the_low_label(fix, qtbot):
+    """AER-9162's oracle: with show_value on, the value was drawn on the low
+    label (both rects started at the same y)."""
+    key = _trim(fix, value=150.0)
+    w = gauges.VerticalBar()
+    w.name = "TRIM"
+    w.bar_style = "trim"
+    w.high_label, w.low_label = "UP", "DN"
+    w.setDbkey(key)
+    qtbot.addWidget(w)
+    w.resize(96, 353)
+    w.resizeEvent(None)
+    assert w.lowLabelRect.top() >= w.barBottom
+    assert w.valueTextRect.top() >= w.lowLabelRect.bottom()
+    assert w.unitsTextRect.top() >= w.valueTextRect.bottom() - 1
+    assert w.unitsTextRect.bottom() <= w.height() + w.text_gap

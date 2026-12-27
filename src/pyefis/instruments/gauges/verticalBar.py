@@ -137,6 +137,9 @@ class VerticalBar(AbstractGauge):
         label_h = qRound(self.height() * self.small_font_percent)
         self.labelFont.setPixelSize(label_h)
         self.highLabelRect = self.lowLabelRect = None
+        # The value and units keep the rows under the bar's full extent; a
+        # low label takes a row of the bar, between it and the value.
+        value_top = self.barBottom
         if self.bar_style == "trim":
             if self.high_label:
                 self.highLabelRect = QRectF(0, self.barTop, self.width(), label_h)
@@ -155,7 +158,7 @@ class VerticalBar(AbstractGauge):
         self.nameTextRect = QRectF(0, 0, self.width(), self.smallFont.pixelSize())
         #if self.name_font_mask:
         #    self.smallFont.setPointSizeF(helpers.fit_to_mask(self.width() - self.width() / 6, self.smallFont.pixelSize(), self.name_font_mask, self.font_family))
-        self.valueTextRect = QRectF(0, self.barBottom + self.text_gap, self.width() -4, self.bigFont.pixelSize())
+        self.valueTextRect = QRectF(0, value_top + self.text_gap, self.width() -4, self.bigFont.pixelSize())
         if self.font_mask:
             self.bigFont.setPointSizeF(helpers.fit_to_mask(self.width() - self.width() / 6, self.bigFont.pixelSize(), self.font_mask, self.font_family))
         self.unitsTextRect = QRectF(0, self.height() - self.smallFont.pixelSize() - self.text_gap, self.width() - 4, self.smallFont.pixelSize() + self.text_gap)
