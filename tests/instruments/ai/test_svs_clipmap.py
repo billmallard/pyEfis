@@ -108,8 +108,12 @@ def test_the_morph_target_lies_on_the_coarser_levels_triangles():
     # the two points one fine cell either side of it along d.
     assert ("vec2 d = vec2(odd.x, -odd.y) * u_level_scale;"
             in svs_gl._VERT_BODY)
-    assert ("vec3 coarse = 0.5 * (surface(cell + d) + surface(cell - d));"
-            in svs_gl._VERT_BODY)
+    # (Each end is the coarser level's drawn point: its surface, moved onto
+    # a runway where the coarser lattice's cells touch one, SVSRWY1.)
+    assert ("vec3 coarse = 0.5 * (runway_surface(cell + d, cs, "
+            "surface(cell + d))\n"
+            "                                 + runway_surface(cell - d, cs, "
+            "surface(cell - d)));" in svs_gl._VERT_BODY)
 
     # The coarser level's mesh, from the template the renderer draws: a
     # 2 x 2 grid of cells standing for coarse cells 2 fine cells wide.
@@ -176,7 +180,8 @@ def test_the_grid_frame_does_not_move_with_aircraft_latitude():
 
 def test_the_vertex_shader_samples_in_the_grid_frame():
     body = svs_gl._VERT_BODY
-    assert "vec3 surf = surface(cell);" in body
+    assert ("vec3 surf = runway_surface(cell, u_level_scale, surface(cell));"
+            in body)
     assert "vec2 exy = vec2(gxy.x * u_east_scale, gxy.y);" in body
     # Nothing samples the heightmap at a metre position, camera or grid.
     assert not re.search(r"surface\(\s*[eg]xy", body)
