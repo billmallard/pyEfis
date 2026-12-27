@@ -189,6 +189,65 @@ Distance haze fogs terrain toward a horizon tone
 the visual horizon for the current altitude, capped at 200 NM
 (`svs_gl.py:890-901`).
 
+## Overlays: the frame they are drawn in
+
+Runways and their markings, water, roads, obstacles, airport flags, PAPI
+and traffic are collected as `(lat, lon, elev_ft)` and converted once per
+upload (`SVSGLRenderer._to_enu`) to float32:
+
+    x = (lon - anchor_lon) * 111139        not yet metres
+    y = (lat - anchor_lat) * 111139        metres north
+    z = metres MSL
+
+The vertex shaders turn `x` into metres east of the aircraft with this
+frame's `cos(aircraft latitude)` (`u_east_scale`) and hand a
+camera-relative matrix a position already relative to the aircraft.
+
+- **The anchor** is the aircraft's position when it was last more than
+  `OVERLAY_ANCHOR_REACH_DEG` (0.05 degrees, about 5 km) from the previous
+  one (`overlay_anchor`). Moving it re-uploads every cached overlay
+  buffer, so it moves once per several kilometres flown.
+- **A buffer holds nothing that changes as the aircraft moves**, so a
+  cached one is never stale. A cached layer re-uploads when its array or
+  the anchor changes, and for no other reason.
+- **The numbers are small.** Within the anchor's reach a float32 holds a
+  millimetre, and the matrix has no horizontal translation to cancel.
+- **Runway, PAPI and road geometry stays float64 until that upload.** A
+  float32 latitude is good to 0.42 m and a longitude in the contiguous US
+  to about 0.7 m; water, obstacles and flags are still collected in
+  float32, where that does not show.
+
+Until pyEfis #1049 the buffers were in metres from the heightmap patch
+corner, scaled by the cosine at upload and re-uploaded only when it
+changed in its fourth decimal. Flying north or south a runway slid east or
+west (0.4 m/s at Aspen at 65 kt) and jumped back on the re-upload: 3 m,
+150 px on a 1080-line display, at 58 ft. The terrain mesh keeps the
+patch-corner frame and its own matrix; the two agree to a few centimetres,
+the terrain's share of it (`test_svs_overlay_frame.py`).
+
+## Position: the pose source
+
+`LAT`, `LONG` and `TALT` reach the camera through `pose.PoseSource`, which
+the AI samples once per frame. Between fixes the pose moves with `GS` and
+`TRACK` (the height with `VS`), for at most 2 s after the last fix.
+
+A fix does not move the pose. It sets how far the pose is from where the
+fix says the aircraft is, and that distance closes with time constant
+`position_smoothing_s` (default 1 s; 0 goes to each fix at once). A fix
+more than 100 m or 150 ft away, or one that follows a hold, is taken as it
+is. Each fix is carried forward from the time it arrived
+(`fix_coalesce.value_time()`), not from the frame tick that delivered it.
+
+The reason is short final. From 50 ft the runway at the bottom of the
+glass is about 30 m away, and X-Plane's float32 position is on a 0.42 m by
+0.7 m grid, a GDL 90 ownship report on a 2.4 m one. Taken at once, each
+fix moved the runway 16 px between frames at 50 to 100 ft on a 1080-line
+display; closed over a second, 0.4 px.
+
+`tools/svs_approach_probe.py` measures both: `runway` the renderer, with
+exact poses against a double-precision projection, and `feed` the pose
+path at a feed's rate and resolution.
+
 ## Heightmap patch
 
 The vertex shader samples a single R32F texture covering a 2x2-degree patch
@@ -279,6 +338,7 @@ svs:
     heightmap_max_px: 4096
     clipmap_cells: 64
     clipmap_levels: 7
+    position_smoothing_s: 1.0
 ```
 
 The values shown are the defaults except `tile_path`.
@@ -328,6 +388,9 @@ and it drew nothing outside the forward wedge. The clipmap replaced it.
 
 - Spec: `docs/requirements.md` EFIS-SVS-001 through EFIS-SVS-015
 - Issues: #19 (rendering tiers), #24 (vectorise sample_elevations)
+- Probes (offscreen, numbers not impressions): `tools/svs_snap_probe.py`
+  for what a terrain ring re-centre repaints, `tools/svs_approach_probe.py`
+  for how still a runway holds on short final.
 - Visual harness: `tests/visual_svs_test.py`. Env vars include
   `SVS_TILE_PATH`, `SVS_LAT`, `SVS_LON`, `SVS_ALT`, `SVS_HEAD`,
   `SVS_PITCH`, `SVS_ROLL`, `SVS_RANGE`, `SVS_AUTO_RANGE`, `SVS_W`,

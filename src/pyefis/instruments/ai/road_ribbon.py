@@ -237,7 +237,7 @@ def extrude_ribbons(pts: np.ndarray, offsets: np.ndarray, fclasses,
                     casing_m: float = DEFAULT_CASING_M,
                     min_px: float = DEFAULT_MIN_PX,
                     lift_ft: float = DEFAULT_LIFT_FT,
-                    out_dtype=np.float32):
+                    out_dtype=np.float64):
     """Extrude every polyline into mitred casing + fill triangle lists.
 
     ``pts`` is the ``(N, 2)`` concatenated ``(lat, lon)`` vertex array
@@ -247,7 +247,7 @@ def extrude_ribbons(pts: np.ndarray, offsets: np.ndarray, fclasses,
     and LOS visibility (same shape as ``pts[:, 0]``).
 
     Returns ``(casing_tris, fill_tris)`` — each ``None`` or a
-    ``(6 * n_visible_segments, 3)`` float32 array of
+    ``(6 * n_visible_segments, 3)`` float64 array of
     ``(lat, lon, elev_ft)``, two triangles per visible segment, ready
     for ``_draw_overlay_cached(..., GL_TRIANGLES, ...)``. A segment is
     visible only when BOTH endpoints are (LOS match with the legacy
@@ -356,12 +356,12 @@ def extrude_ribbons(pts: np.ndarray, offsets: np.ndarray, fclasses,
                                             lat_cos)
         right_lat, right_lon = _enu_to_latlon(right_enu, ac_lat, ac_lon,
                                               lat_cos)
-        # Float64 through the ENU round-trip so the mitre/width math is
-        # exact to well under 1e-3 m; the final cast to out_dtype (float32
-        # in production, matching every other _draw_overlay_cached input)
-        # only loses precision in absolute world position, not relative
-        # ribbon width — that would need ~1e-5 deg (~1 m) of quantisation
-        # noise per corner, which a screen-space ribbon never resolves.
+        # Float64 through the ENU round-trip and out (out_dtype), so the
+        # mitre/width math holds to well under 1e-3 m. A float32 here put
+        # every corner on a 0.42 m by 0.7 m grid of its own -- each edge
+        # of a ribbon separately, so its width wandered by that much along
+        # its length (pyEfis #1049). The GL side subtracts the overlay
+        # frame's anchor in double precision and uploads float32 metres.
         left = np.stack([left_lat, left_lon, elev], axis=1).astype(out_dtype)
         right = np.stack([right_lat, right_lon, elev],
                          axis=1).astype(out_dtype)

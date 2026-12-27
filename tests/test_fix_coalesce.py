@@ -278,6 +278,48 @@ def test_handle_value_matches_upstream(qapp, sentence, output):
     assert run(True) == run(False)
 
 
+def test_a_drained_slot_can_ask_when_its_value_arrived(coal, monkeypatch):
+    """pyEfis #1049: the position slots date a fix by its arrival, not by
+    the drain that delivers it up to a frame later."""
+    monkeypatch.setattr(fix_coalesce, "FALLBACK_MS", 60000)
+    coal.drain()
+    lat, lon = _item("LAT", lo=-90.0, hi=90.0), _item("LONG", lo=-180.0, hi=180.0)
+    seen = {}
+    lat.valueChanged[float].connect(
+        lambda v: seen.setdefault("LAT", fix_coalesce.value_time()))
+    lon.valueChanged[float].connect(
+        lambda v: seen.setdefault("LONG", fix_coalesce.value_time()))
+    assert fix_coalesce.value_time() is None
+    t0 = time.monotonic()
+    _Client(lat, lon).feed("LAT;34.4;0000", "LONG;-119.8;0000")
+    t1 = time.monotonic()
+    time.sleep(0.02)
+    fix_coalesce.drain()
+    assert t0 <= seen["LAT"] <= seen["LONG"] <= t1
+    # Only inside the slot the drain is calling.
+    assert fix_coalesce.value_time() is None
+
+
+def test_value_time_is_the_latest_arrival(coal, monkeypatch):
+    monkeypatch.setattr(fix_coalesce, "FALLBACK_MS", 60000)
+    coal.drain()
+    item = _item("LAT", lo=-90.0, hi=90.0)
+    seen = []
+    item.valueChanged[float].connect(
+        lambda v: seen.append(fix_coalesce.value_time()))
+    _Client(item).feed("LAT;34.4;0000")
+    time.sleep(0.02)
+    t_mid = time.monotonic()
+    _Client(item).feed("LAT;34.5;0000")
+    fix_coalesce.drain()
+    assert len(seen) == 1 and seen[0] >= t_mid
+
+
+def test_value_time_is_none_with_coalescing_off(qapp):
+    assert fix_coalesce.coalescer is None
+    assert fix_coalesce.value_time() is None
+
+
 def test_frame_tick_drains_before_it_samples(qapp):
     from pyefis.instruments.ai import ai_widget
     order = []

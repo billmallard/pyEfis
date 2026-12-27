@@ -427,6 +427,14 @@ class AI(QGraphicsView):
                     getattr(_item, f"{flag}Changed")[bool].connect(
                         lambda s, k=key, f=flag: self._positionFlagChanged(k, f, s))
                     self._svs_pos_flags[key][flag] = getattr(_item, flag)
+        # The position as the bus last gave it. _svs_lat and _svs_lon are
+        # what is drawn, which with a pose source is its sample: a fix is a
+        # LAT and a LONG, and pairing a new one with the other's sample
+        # hands the pose source a position no fix reported.
+        self._raw_lat, self._raw_lon = self._svs_lat, self._svs_lon
+        # When the newest of them arrived (time.monotonic), while the pose
+        # source has not been handed it yet; see _feed_pose.
+        self._fix_at = None
 
         # Magnetic variation. SVS does its geographic projection in
         # true-north coordinates, so it needs TRUE heading. HEAD is by
@@ -954,8 +962,8 @@ class AI(QGraphicsView):
         self._pose.set_dynamics(gs_kt=self._fpm_gs,
                                 track_deg=self._fpm_track,
                                 vs_fpm=self._fpm_vs)
-        if self._svs_lat or self._svs_lon:
-            self._pose.set_position(self._svs_lat, self._svs_lon)
+        if self._raw_lat or self._raw_lon:
+            self._pose.set_position(self._raw_lat, self._raw_lon)
         if self._svs_alt:
             self._pose.set_altitude(self._svs_alt)
 
@@ -1097,9 +1105,12 @@ class AI(QGraphicsView):
         self.viewport().update()
 
     def _positionValueChanged(self, key, value):
-        """GPS position inputs (LAT, LONG, TALT): store raw and timestamp
-        into the pose source, if a renderer brought one. The frame clock
-        samples the interpolated pose."""
+        """GPS position inputs (LAT, LONG, TALT): store raw, with the
+        time the value arrived (the frame clock may be what delivered it,
+        up to a frame later: FIXCOAL1). TALT goes to the pose source, if
+        a renderer brought one, at once; LAT and LONG wait for the frame
+        clock to hand them over as a pair (_feed_pose), and it samples the
+        interpolated pose."""
         was = key in self._nonfinite
         if self._finite(key, value) is None or was:
             # A non-finite position removes the terrain as a failed one
@@ -1110,19 +1121,30 @@ class AI(QGraphicsView):
                 self._frame_dirty = True
                 return
         pose = self._pose
+        at = fix_coalesce.value_time()
         if key == "LAT":
-            self._svs_lat = value
-            if pose is not None:
-                pose.set_position(value, self._svs_lon)
+            self._svs_lat = self._raw_lat = value
+            self._fix_at = time.monotonic() if at is None else at
         elif key == "LONG":
-            self._svs_lon = value
-            if pose is not None:
-                pose.set_position(self._svs_lat, value)
+            self._svs_lon = self._raw_lon = value
+            self._fix_at = time.monotonic() if at is None else at
         elif key == "TALT":
             self._svs_alt = value
             if pose is not None:
-                pose.set_altitude(value)
+                pose.set_altitude(value, **({} if at is None else {"at": at}))
         self._frame_dirty = True
+
+    def _feed_pose(self):
+        """Hand the pose source the position fix that arrived since the
+        last frame: LAT and LONG as the one pair the bus now holds, dated
+        by its arrival. Once per frame, not once per key. The two reach
+        the widget one after the other, and a pair made of one new value
+        and one old is a position no fix reported: a fix interval's travel
+        off, which at 200 kt on a 1 Hz receiver the pose source would take
+        for the aircraft having been moved."""
+        at, self._fix_at = self._fix_at, None
+        if at is not None and self._pose is not None:
+            self._pose.set_position(self._raw_lat, self._raw_lon, at=at)
 
     def _positionFlagChanged(self, key, flag, state):
         """LAT/LONG/TALT old/bad/fail. Repaint at once, like the attitude flags:
@@ -1238,6 +1260,7 @@ class AI(QGraphicsView):
     def _frame_step(self):
         if self.__dict__.get("scene") is None:
             return
+        self._feed_pose()
         sampled = self._pose.sample() if self._pose is not None else None
         if sampled is not None:
             lat, lon, alt = sampled

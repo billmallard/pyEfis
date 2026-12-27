@@ -558,6 +558,31 @@ repository's `dev` branch with tests; this document does not say which release c
 Evidence added between editions, each note dated. A note changes no row, severity or open item
 unless it says so.
 
+### 2026-12-27: where the SVS draws a runway on short final (pyEfis #1049, TER-2)
+
+**Record:** pyEfis #1049 found the SVS runway out of place sideways near the ground, a registration error of the
+kind TER-2 lists, from three faults; its fix removes them and changes how the SVS camera's position is derived. No
+row, severity or open item changes.
+
+- **What was wrong.** (a) Cached overlay buffers were scaled by the cosine of the latitude at upload, the camera by
+  each frame's: flying north or south the runway was drawn east or west of its place, by up to 3 m at Aspen at
+  58 ft, and returned in one frame. (b) Runway vertices were float32 degrees, each up to 0.35 m off. (c) The camera
+  jumped to each position fix, so the fix's own error (0.4 to 0.7 m from X-Plane, 2.4 m from a GDL 90 report) moved
+  the picture between frames. (a) and (b) drew the runway where it is not; (c) drew it unsteadily. None was
+  annunciated. All three date from June 2026.
+- **What changed.** Overlays are positioned relative to the aircraft from a nearby anchor, with the frame's own
+  cosine, from double-precision geometry. The camera's position closes on each fix with a 1 s time constant
+  (`position_smoothing_s`), moving meanwhile with `GS`, `TRACK` and `VS`; a fix more than 100 m or 150 ft from the
+  pose, or one after a hold, is taken at once; dead reckoning still stops 2 s after the last fix.
+- **What the smoothing can hide.** A true sideways move the dynamics do not report is shown late: 63 % of it after
+  1 s. In steady flight `GS` and `TRACK` carry the motion and nothing lags. The SVS position is not used for
+  guidance; the HSI, the CDI and the map read the bus, not this pose.
+- **Checked:** `tools/svs_approach_probe.py` on both sides of the change, on a desktop GPU: exact poses at Aspen 15,
+  the drawn edge a median 14 px and up to 150 px from true at 50 to 100 ft before, never more than 0.7 px after;
+  X-Plane's float32 position at 50 Hz, 16 px between frames before, 0.4 px after. `test_svs_overlay_frame.py` and
+  `test_pose.py` pin each fault. **Not checked:** not flown, on the bench or in an aircraft; a real receiver's noise
+  is modelled, not measured; the severity of a runway drawn out of place is Safety and Compliance's, under TER-2.
+
 ### 2026-12-27: vertical guidance from the flight-plan engine (VNAV2b, NAV-11)
 
 **Record:** fix-gateway#790 (VNAV2b, fix-gateway#663) gives the flight-plan engine the LNAV/VNAV and LNAV+V levels

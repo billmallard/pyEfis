@@ -753,7 +753,9 @@ def test_text_groups_draw_scene_text_in_the_scene_gain(monkeypatch, scene):
     monkeypatch.setattr(gl, "_ensure_text_program", lambda: None)
     gl._text_program = mock.Mock()
     gl._text_u = mock.MagicMock()
-    gl._frame_vp = gl._frame_ac_e = gl._frame_ac_n = gl._frame_curv = 0.0
+    gl._frame_ovl_vp = gl._frame_ovl_e = gl._frame_ovl_n = 0.0
+    gl._frame_lat_cos = 1.0
+    gl._frame_curv = 0.0
     gl._text_atlas_tex_id = 1
     drawn = []
     monkeypatch.setattr(gl, "_draw_text_quads_cached",

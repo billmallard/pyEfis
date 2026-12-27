@@ -3,10 +3,8 @@ Unit tests for the RD1 road-ribbon extrusion (pyefis.instruments.ai.road_ribbon,
 issue #161, brief svs_roads_visual_plan.md section 3.1 / section 4 DoD).
 
 Pure-numpy module — no GL, no SVSRenderer, no terrain tiles needed. Widths
-are checked with ``out_dtype=np.float64`` so the assertions measure the
-mitre/offset MATH to 1e-3 m, not the (much coarser, ~1 m) resolution a
-float32 lat/lon round-trip gives — see the module docstring on
-``extrude_ribbons``'s ``out_dtype`` for why production still uses float32.
+are checked with ``out_dtype=np.float64``, which is also what production
+uses: a float32 lat/lon holds a corner only to 0.4-0.7 m.
 """
 import math
 
