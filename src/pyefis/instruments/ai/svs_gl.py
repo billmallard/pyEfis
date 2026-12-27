@@ -90,24 +90,29 @@ uniform float u_ac_e;              // aircraft ENU east, metres
 uniform float u_ac_n;              // aircraft ENU north, metres
 uniform float u_earth_curv;        // 1/(2R_earth), or 0 when disabled
 uniform float u_patch_texels;      // heightmap texture dimension in px
-uniform vec2  u_patch_extent_m;    // heightmap patch size in ENU metres
-uniform vec4  u_tex_xform;         // world-fixed texture transform:
-                                   // (x_scale, x_offset, y_scale,
-                                   // y_offset). Anchored to the PATCH
-                                   // latitude — the aircraft's moving
-                                   // lat_cos must never appear here or
-                                   // the pattern slides sideways under
-                                   // fixed ground features (the
-                                   // conveyor-belt drift found in
-                                   // flight against the roads).
+uniform vec2  u_patch_extent_m;    // heightmap patch size in GRID metres
+uniform float u_east_scale;        // grid east -> ENU east. The level grid
+                                   // is laid out in a frame fixed to the
+                                   // PATCH (east scaled by the patch-centre
+                                   // latitude cosine), so a vertex is one
+                                   // ground point for the life of the patch.
+                                   // The camera frame scales east by the
+                                   // AIRCRAFT's cosine; this is their ratio.
+uniform vec2  u_ac_grid;           // aircraft position in the grid frame
 uniform float u_level_spacing;     // this level's cell size, metres
-uniform vec2  u_level_origin;      // this level's SW corner, ENU metres
+uniform vec2  u_level_origin;      // this level's SW corner, grid metres
                                    // (snapped to whole cells — what
                                    // pins vertices to the WORLD)
+uniform vec2  u_level_parity;      // the SW corner's cell index mod 2:
+                                   // which vertices sit on the next-
+                                   // coarser level's lattice
 uniform float u_level_half;        // this level's half extent, metres
 uniform float u_morph_on;          // 1 = geomorph toward the next-coarser
                                    // level near the outer edge (0 on the
                                    // outermost level — nothing to match)
+uniform vec3  u_morph_band;        // morph_band(): where the height blend
+                                   // starts, where the light blend starts,
+                                   // where both complete
 uniform sampler2D u_heightmap;     // R32F, single-channel metres
 uniform float u_ambient;           // scene palette lighting (SVSNIGHT1)
 uniform float u_diffuse;
@@ -117,41 +122,24 @@ out float v_lit_scene;            // non-alert terrain lighting
 out float v_lit_day;              // alert terrain: the day lighting
 out float v_is_water;
 out float v_dist;                  // metres from aircraft (haze)
-out vec2  v_tex;                   // world-anchored noise coords
+out vec2  v_tex;                   // ground-pattern coords: grid metres
+                                   // / 150, from the patch SW corner
 
 const float M_PER_FT      = 0.3048;
 const float FT_PER_M      = 3.28084;
 const float SLOPE_EXAG    = 1.0;
 const float WATER_THR_M   = -1000.0;
-// Geomorph band: fraction of the level half-extent where the blend to
-// the next-coarser surface starts / completes. Ends short of 1.0 so the
-// visible seam (this level's outer edge, where the coarser level shows
-// from underneath) is drawn fully coarse-matched: C0-continuous.
-const float MORPH_START   = 0.70;
-const float MORPH_END     = 0.95;
 
-// Water-clamped heightmap fetch at an ENU position (same edge-inclusive
-// texel-centre mapping as the primary sample in main()).
-float hm_height(vec2 p_enu) {
-    vec2 uv = (p_enu / u_patch_extent_m * (u_patch_texels - 1.0) + 0.5)
-              / u_patch_texels;
-    float e = texture(u_heightmap, uv).r;
-    return mix(e, 0.0, step(e, WATER_THR_M));
-}
-
-void main() {
-    // World position: fixed for a given (level origin, cell) — the
-    // camera moves through a static mesh, so the terrain surface is
-    // sampled at identical points every frame (no swim).
-    vec2 exy = u_level_origin + a_cell * u_level_spacing;
-
-    // Heightmap UV: the ENU origin IS the patch SW corner. The patch grid
+// What one level-grid vertex draws at a grid position: (height in metres,
+// water-clamped; Lambert term; water flag).
+vec3 surface(vec2 p_grid) {
+    // Heightmap UV: the grid origin IS the patch SW corner. The patch grid
     // is EDGE-INCLUSIVE (w samples spanning the extent, sample 0 on the SW
     // edge, sample w-1 on the NE edge), so map through texel CENTERS:
     // uv = (frac * (w-1) + 0.5) / w. Without this half-texel correction the
     // sampled ground shifts by up to half a texel, and vertex-to-texel
     // alignment differs between patch rebuilds.
-    vec2 uv = (exy / u_patch_extent_m * (u_patch_texels - 1.0) + 0.5)
+    vec2 uv = (p_grid / u_patch_extent_m * (u_patch_texels - 1.0) + 0.5)
               / u_patch_texels;
 
     float elev_m_raw = texture(u_heightmap, uv).r;
@@ -170,45 +158,66 @@ void main() {
     float mag = sqrt(dE * dE + dN * dN + 1.0);
     vec3 normal = vec3(-dE / mag, -dN / mag, 1.0 / mag);
     vec3 sun_dir = normalize(vec3(-1.0, 1.0, 2.0));
-    float diff = clamp(dot(normal, sun_dir), 0.0, 1.0);
+    return vec3(elev_m, clamp(dot(normal, sun_dir), 0.0, 1.0), is_water);
+}
+
+void main() {
+    // Grid position: fixed for a given (level origin, cell) — the
+    // camera moves through a static mesh, so the terrain surface is
+    // sampled at identical points every frame (no swim).
+    vec2 gxy = u_level_origin + a_cell * u_level_spacing;
+    vec3 surf = surface(gxy);
+
+    // --- clipmap vertex-morph band -----------------------------------
+    // Toward this level's outer edge, morph the vertex onto what the
+    // NEXT-COARSER level draws at the same place: its height, its light
+    // and its water flag. Two rules make a level re-centring invisible.
+    //  1. The weight is a function of distance from the AIRCRAFT, which
+    //     moves continuously. Measured from the level's snapped centre
+    //     it stepped by one cell's worth in every band vertex at each
+    //     snap (1/8 of the fine-to-coarse difference at 64 cells).
+    //  2. At weight 1 the vertex lies exactly ON the coarser level's
+    //     triangles and carries their interpolated light, so the row of
+    //     cells a snap adds or drops at the edge is drawn the same by
+    //     either level. The coarser cell is two triangles split along
+    //     its north-to-east diagonal (_build_clipmap_template), so the
+    //     target for a vertex between coarse vertices is the mean of the
+    //     two coarse vertices it lies between along a triangle EDGE: east
+    //     and west, north and south, or the diagonal's two ends. A
+    //     bilinear mean of all four corners is off the triangles at a
+    //     cell centre, and unlit targets left a shading step on the seam.
+    if (u_morph_on > 0.5) {
+        vec2 dxy = abs(gxy - u_ac_grid);
+        float edge_d = max(dxy.x, dxy.y) / u_level_half;
+        float w_m = clamp((edge_d - u_morph_band.x)
+                          / (u_morph_band.z - u_morph_band.x), 0.0, 1.0);
+        float w_l = clamp((edge_d - u_morph_band.y)
+                          / (u_morph_band.z - u_morph_band.y), 0.0, 1.0);
+        if (w_m > 0.0) {
+            vec2 odd = mod(a_cell + u_level_parity, 2.0);
+            vec2 d = vec2(odd.x, -odd.y) * u_level_spacing;
+            vec3 coarse = 0.5 * (surface(gxy + d) + surface(gxy - d));
+            surf = mix(surf, coarse, vec3(w_m, w_l, w_m));
+        }
+    }
+    float elev_m = surf.x;
+    float diff = surf.y;
     v_lit_scene = u_ambient + u_diffuse * diff;
     v_lit_day   = DAY_AMBIENT + DAY_DIFFUSE * diff;
 
-    // --- clipmap vertex-morph band -----------------------------------
-    // Near this level's outer edge, morph the vertex height onto the
-    // surface the NEXT-COARSER level renders there (bilinear over the
-    // four surrounding coarse-grid vertices, which sit on the global
-    // 2x-spacing lattice). Terrain then transitions gradually inside
-    // the band instead of reshaping ("popping") when a feature crosses
-    // a ring seam, and the seam itself is continuous.
-    if (u_morph_on > 0.5) {
-        vec2 lvl_c = u_level_origin + vec2(u_level_half);
-        vec2 dxy = abs(exy - lvl_c);
-        float edge_d = max(dxy.x, dxy.y) / u_level_half;
-        float w_m = clamp((edge_d - MORPH_START)
-                          / (MORPH_END - MORPH_START), 0.0, 1.0);
-        if (w_m > 0.0) {
-            float s2 = u_level_spacing * 2.0;
-            vec2 c0 = floor(exy / s2) * s2;
-            vec2 fw = (exy - c0) / s2;
-            float h00 = hm_height(c0);
-            float h10 = hm_height(c0 + vec2(s2, 0.0));
-            float h01 = hm_height(c0 + vec2(0.0, s2));
-            float h11 = hm_height(c0 + vec2(s2, s2));
-            float h_coarse = mix(mix(h00, h10, fw.x),
-                                 mix(h01, h11, fw.x), fw.y);
-            elev_m = mix(elev_m, h_coarse, w_m);
-        }
-    }
-
     v_clearance_ft = u_ac_alt_ft - elev_m * FT_PER_M;
-    v_is_water     = is_water;
+    v_is_water     = surf.z;
 
-    // World-anchored texture coordinate: absolute world position via
-    // a per-frame CPU transform that converts frame-ENU x back to
-    // longitude and rescales by the constant patch lat_cos.
-    v_tex = vec2(exy.x * u_tex_xform.x + u_tex_xform.y,
-                 exy.y * u_tex_xform.z + u_tex_xform.w);
+    // Camera-frame (ENU) position of the vertex.
+    vec2 exy = vec2(gxy.x * u_east_scale, gxy.y);
+
+    // Ground-pattern coordinate, in the grid frame (anchored to the
+    // PATCH latitude — the aircraft's moving lat_cos must never appear
+    // here or the pattern slides sideways under fixed ground features,
+    // the conveyor-belt drift found in flight against the roads). It is
+    // LOCAL to the patch; the fragment shader adds the patch's world
+    // offset per octave (u_tex_off*).
+    v_tex = gxy / 150.0;
 
     float de = exy.x - u_ac_e;
     float dn = exy.y - u_ac_n;
@@ -229,6 +238,59 @@ _SUN_LIGHT_LINE = "    vec3 sun_dir = normalize(u_sun_dir);\n"
 _HEIGHTMAP_DECL = ("uniform sampler2D u_heightmap;     "
                    "// R32F, single-channel metres\n")
 _SUN_DECL = "uniform vec3  u_sun_dir;           // light vector, ENU\n"
+
+
+# Geomorph band, as fractions of a level's half-extent measured from the
+# AIRCRAFT: where the blend onto the next-coarser level's surface starts,
+# and where it completes. The light blends over the outer part of the band
+# only: most of the relief a pilot reads is in the shading, and the coarser
+# level's is the same slope sampled half as often, so the full-detail light
+# is kept as far out as a continuous hand-over allows.
+MORPH_START = 0.70
+LIGHT_MORPH_START = 0.85
+MORPH_END = 0.95
+
+
+def morph_band(n_cells):
+    """(height start, light start, end) of the geomorph band for a level of
+    *n_cells* cells a side.
+
+    A level's centre is snapped to whole cells and so trails the aircraft
+    by up to one cell: its nearest edge is as close as n_cells/2 - 1 cells.
+    Every edge vertex must be fully on the coarser surface, or the row of
+    cells a snap adds at the edge pops, so the band ends at least half a
+    cell inside that. At the default 64 cells MORPH_END already does."""
+    end = min(MORPH_END, 1.0 - 3.0 / n_cells)
+    return (min(MORPH_START, end - 0.10), min(LIGHT_MORPH_START, end - 0.05),
+            end)
+
+
+def level_placement(grid_e, grid_n, spacing, n_cells):
+    """Where one clipmap level sits for an aircraft at (*grid_e*, *grid_n*):
+    its SW corner in grid metres, and that corner's cell index mod 2 on each
+    axis. The corner is snapped to whole cells, so the level's vertices are
+    fixed ground points; the parity tells the shader which of them are also
+    vertices of the next-coarser level (the even ones)."""
+    half_cells = n_cells // 2
+    ix = math.floor(grid_e / spacing)
+    iy = math.floor(grid_n / spacing)
+    return ((ix - half_cells) * spacing, (iy - half_cells) * spacing,
+            float((ix - half_cells) % 2), float((iy - half_cells) % 2))
+
+
+# The ground pattern's octaves: (offset uniform, scale on v_tex). The scales
+# are the literals in _FRAG_BODY.
+_TEX_OCTAVES = (("u_tex_off0", 1.0), ("u_tex_off1", 3.1),
+                ("u_tex_off2", 9.7), ("u_tex_offg", 0.5))
+_TEX_PERIOD = 512.0    # hash2's wrap, in cells
+
+
+def tex_offset(o_lat, o_lon, grid_cos, scale):
+    """The patch SW corner's absolute pattern coordinate at *scale*, wrapped
+    to the hash period: what the fragment shader adds to its patch-local
+    coordinate. Wrapping by a whole period leaves the pattern unchanged."""
+    return ((o_lon * M_PER_DEG_LAT * grid_cos / 150.0 * scale) % _TEX_PERIOD,
+            (o_lat * M_PER_DEG_LAT / 150.0 * scale) % _TEX_PERIOD)
 
 
 def terrain_vert_body(sun_lighting=False):
@@ -268,6 +330,17 @@ uniform float u_tex_amp;         // ground-texture amplitude, 0 = off
 uniform float u_grid_amp;        // world-grid darkening, 0 = off
 uniform float u_ac_alt_ft;       // aircraft altitude (shared w/ vertex)
 uniform float u_haze_inv;        // 1 / haze_distance_m, or 0 = off
+// The patch SW corner's absolute world position in each pattern octave's
+// own units, wrapped to the hash period (512 cells; computed in double on
+// the CPU). The pattern is the absolute-world one, cell for cell, but the
+// coordinates the shader works in stay small: carried as absolute world
+// position they ran to 6e5 in the finest octave, where a 32-bit float
+// resolves 1/16 of a cell, and the ground texture flickered by a few
+// levels on every frame the aircraft moved.
+uniform vec2  u_tex_off0;        // noise octave x1
+uniform vec2  u_tex_off1;        // noise octave x3.1
+uniform vec2  u_tex_off2;        // noise octave x9.7
+uniform vec2  u_tex_offg;        // surface grid, x0.5
 
 // Clearance-band colours of the selected terrain palette (svs.py
 // _PALETTES, chosen by the `palette` SVS option; issue #394). Uploaded
@@ -415,12 +488,12 @@ void main() {
     if (u_tex_amp > 0.0 && v_is_water < 0.5) {
         // Each octave attenuated by its own Nyquist fade — coarse
         // detail survives to mid-range, fine detail only up close.
-        float n = 0.50 * (vnoise(v_tex) - 0.5)
-                      * nyquist_fade(v_tex)
-                + 0.30 * (vnoise(v_tex * 3.1) - 0.5)
-                      * nyquist_fade(v_tex * 3.1)
-                + 0.20 * (vnoise(v_tex * 9.7) - 0.5)
-                      * nyquist_fade(v_tex * 9.7);
+        vec2 t0 = v_tex + u_tex_off0;
+        vec2 t1 = v_tex * 3.1 + u_tex_off1;
+        vec2 t2 = v_tex * 9.7 + u_tex_off2;
+        float n = 0.50 * (vnoise(t0) - 0.5) * nyquist_fade(t0)
+                + 0.30 * (vnoise(t1) - 0.5) * nyquist_fade(t1)
+                + 0.20 * (vnoise(t2) - 0.5) * nyquist_fade(t2);
         float amp = u_tex_amp * exp(-v_dist / 7408.0);
         shaded *= 1.0 + amp * n * 2.0;
     }
@@ -431,7 +504,7 @@ void main() {
     // stream past with motion. Gaussian fade keeps it foreground-only
     // (~gone past 2 NM); fwidth antialiases to a crisp 1 px line.
     if (u_grid_amp > 0.0 && v_is_water < 0.5) {
-        vec2 gp = v_tex * 0.5;
+        vec2 gp = v_tex * 0.5 + u_tex_offg;
         vec2 g_to_edge = abs(fract(gp) - 0.5);
         vec2 g_aa = fwidth(gp) * 0.75;
         vec2 lm = vec2(1.0) - smoothstep(vec2(0.0), g_aa, g_to_edge);
@@ -951,6 +1024,11 @@ class SVSGLRenderer:
         lat_cos = _math.cos(_math.radians(ac_lat))
         ac_e = (ac_lon - o_lon) * M_PER_DEG_LAT * lat_cos
         ac_n = (ac_lat - o_lat) * M_PER_DEG_LAT
+        # The clipmap's grid frame: east scaled by the PATCH-centre cosine,
+        # constant between patch rebuilds (see _render_frame).
+        self._frame_grid_cos = _math.cos(_math.radians(o_lat + 1.0))
+        self._frame_grid_e = ((ac_lon - o_lon) * M_PER_DEG_LAT
+                              * self._frame_grid_cos)
         ac_u = ac_alt_ft * M_PER_FT
         # Pin the terrain's horizontal scale to _TERRAIN_HFOV_PITCH_DEG
         # rather than the live pixels_per_deg (AER-1973) -- see the
@@ -1066,27 +1144,35 @@ class SVSGLRenderer:
                     self._u["u_grid_amp"],
                     float(getattr(p, "terrain_grid", 0.35)))
 
-                # Patch geometry in ENU metres (ENU origin = patch SW
-                # corner) and the absolute-world noise offset.
+                # Patch geometry in GRID metres (origin = patch SW
+                # corner) and the absolute-world noise offset. The grid
+                # frame scales east by the patch-centre cosine, not the
+                # aircraft's: with the aircraft's, a level vertex at a
+                # fixed cell index is a different longitude at every
+                # aircraft latitude, and the whole mesh slides east-west
+                # over the heightmap as the aircraft flies north or south
+                # (about 1 m/s at 190 kt, 36 N) -- far terrain, sampled a
+                # kilometre apart, reshapes and relights the whole time.
                 lat_cos = self._frame_lat_cos
-                ext_e = 2.0 * M_PER_DEG_LAT * lat_cos
+                grid_cos = self._frame_grid_cos
+                ext_e = 2.0 * M_PER_DEG_LAT * grid_cos
                 ext_n = 2.0 * M_PER_DEG_LAT
+                self._program.setUniformValue(
+                    self._u["u_east_scale"], float(lat_cos / grid_cos))
+                self._program.setUniformValue(
+                    self._u["u_ac_grid"], float(self._frame_grid_e),
+                    float(self._frame_ac_n))
                 self._program.setUniformValue(
                     self._u["u_patch_extent_m"],
                     float(ext_e), float(ext_n))
                 o_lat, o_lon = self._patch_origin
-                # Pattern anchored to the world: x converts frame-ENU
-                # back to longitude (divide by the FRAME lat_cos) and
-                # rescales by the PATCH-CENTRE lat_cos, which is
-                # constant between patch rebases.
-                lc_patch = math.cos(math.radians(o_lat + 1.0))
-                xs = lc_patch / (150.0 * lat_cos)
-                xo = o_lon * M_PER_DEG_LAT * lc_patch / 150.0
-                self._program.setUniformValue(
-                    self._u["u_tex_xform"],
-                    float(xs), float(xo),
-                    float(1.0 / 150.0),
-                    float(o_lat * M_PER_DEG_LAT / 150.0))
+                # Ground pattern anchored to the world: the patch SW
+                # corner's absolute position (grid metres / 150), per
+                # octave, wrapped to the hash period.
+                for name, scale in _TEX_OCTAVES:
+                    self._program.setUniformValue(
+                        self._u[name],
+                        *tex_offset(o_lat, o_lon, grid_cos, scale))
 
                 # Clipmap levels, coarse to fine (painter's algorithm
                 # ACROSS levels: finer levels overdraw coarser — no
@@ -1106,14 +1192,17 @@ class SVSGLRenderer:
                 gl.glDepthMask(gl.GL_TRUE)
                 n_cells = p._clip_cells
                 base_m = ext_n / max(self._patch_texels - 1.0, 1.0)
+                self._program.setUniformValue(
+                    self._u["u_morph_band"], *morph_band(n_cells))
                 for k in range(p._clip_levels - 1, -1, -1):
                     gl.glClear(gl.GL_DEPTH_BUFFER_BIT)
                     spacing = base_m * (2 ** k)
                     half = (n_cells / 2.0) * spacing
-                    ox = (math.floor(self._frame_ac_e / spacing)
-                          * spacing - half)
-                    oy = (math.floor(self._frame_ac_n / spacing)
-                          * spacing - half)
+                    ox, oy, par_x, par_y = level_placement(
+                        self._frame_grid_e, self._frame_ac_n, spacing,
+                        n_cells)
+                    self._program.setUniformValue(
+                        self._u["u_level_parity"], par_x, par_y)
                     self._program.setUniformValue(
                         self._u["u_level_spacing"], float(spacing))
                     self._program.setUniformValue(
@@ -2043,9 +2132,12 @@ class SVSGLRenderer:
         for name in ("u_ac_alt_ft",
                      "u_vp", "u_ac_e", "u_ac_n", "u_earth_curv",
                      "u_patch_texels", "u_haze_inv",
-                     "u_patch_extent_m", "u_tex_xform",
+                     "u_patch_extent_m",
+                     "u_tex_off0", "u_tex_off1", "u_tex_off2", "u_tex_offg",
                      "u_level_spacing", "u_level_origin",
                      "u_level_half", "u_morph_on",
+                     "u_east_scale", "u_ac_grid", "u_level_parity",
+                     "u_morph_band",
                      "u_heightmap",
                      "u_green_ft", "u_yellow_ft", "u_near_airport",
                      "u_apt_gate_ft", "u_safe_grad", "u_relief",
