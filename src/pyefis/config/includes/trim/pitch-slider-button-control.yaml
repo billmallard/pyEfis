@@ -11,6 +11,11 @@ instruments:
       show_units: false
       show_value: false
       dbkey: TRIMP
+      # The trim indicator (TRIMIND1): neutral mark, takeoff band from
+      # TRIMP's takeoffLow/takeoffHigh aux, red X when failed or old.
+      bar_style: trim
+      high_label: UP
+      low_label: DN
       encoder_order: 200010
       encoder_set_real_time: true
   - type: button
