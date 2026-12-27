@@ -118,6 +118,8 @@ _STATE_SUSP = 3
 # GPS OBS (fix-gateway OBS2, pyEfis OBS3): a pilot course through the TO
 # waypoint, set by FPLCMD OBS <deg> and left by FPLCMD OBS OFF.
 _STATE_OBS = 4
+# FPLPHASE once a course reversal's circuit has begun (fix-gateway PA13).
+_REVERSAL_PHASES = frozenset({"HOLD", "PTURN"})
 _APR_TEXT = {0: "", 1: "APR ARM", 2: "LNAV", 3: "MISSED"}
 # Expired procedure data (PA9): the data-status screen's expired amber.
 _EXPIRED_COLOR = "#ffb000"
@@ -300,11 +302,16 @@ _SEG_FIX_MENU_ITEMS = (
     ("Direct To", "_seg_fix_direct_to"),
     ("Activate Leg", "_seg_fix_activate_leg"),
     ("Hold...", "_seg_fix_hold"),
+    ("Cleared Straight In", "_seg_fix_straight_in"),
     ("WPT Info", "_seg_fix_wpt_info"),
     ("Remove Hold", "_seg_fix_remove_hold"),
 )
 # Menu items offered only where a hold can be built, or removed (HOLDFIX1).
 _HOLD_MENU_ATTRS = frozenset({"_row_menu_hold", "_seg_fix_hold"})
+# Offered on a procedure's course reversal until its circuit begins (NOPT1).
+# A coded reversal is always inside its procedure, so only the segment-fix
+# menu carries it.
+_STRAIGHT_IN_MENU_ATTRS = frozenset({"_seg_fix_straight_in"})
 
 # Every text size below is a fraction of some *height* (header/footer/row/box),
 # while the rects the text sits in are fractions of the *width*. In a pane
@@ -483,6 +490,10 @@ class FlightPlan(QWidget):
         # ACT once the engine loads the commit that carries it, or None.
         # See _take_pending_hold_act.
         self._pending_hold_act = None
+        # A course reversal the pilot answered "Fly the Course Reversal" for
+        # (NOPT1, pyEfis #1055): the slot's key (_reversal_key), or None.
+        # Page state only, so another display asks for itself.
+        self._reversal_flown = None
         # Expect further clearance (BRF22, pyEfis #803): ``(hold slot,
         # time)`` for each pilot hold given an EFC in the editor. Page
         # state only: the engine is not told and no FIX key carries it.
@@ -2280,7 +2291,92 @@ class FlightPlan(QWidget):
             return fp_hold.can_hold_at(self._plan, i)
         if attr == "_seg_fix_remove_hold":
             return fp_hold.is_pilot_hold(self._plan.waypoints[i])
+        if attr in _STRAIGHT_IN_MENU_ATTRS:
+            return self._straight_in_offered(i)
         return True
+
+    # -- FPL page: a course reversal (NOPT1, pyEfis #1055) ----------------------
+    @staticmethod
+    def _reversal_key(wp):
+        return (wp.id, wp.lat, wp.lon, wp.pt, wp.crs, wp.turn)
+
+    def _reversal_begun(self, i):
+        """The circuit of the course reversal at flat waypoint *i* has
+        begun: it is the active slot and the engine flies its pattern."""
+        return (self._active_index() == i
+                and str(self._engine_value("FPLPHASE", "") or "") in _REVERSAL_PHASES)
+
+    def _straight_in_offered(self, i):
+        """Cleared Straight In is offered on a procedure's course reversal
+        that is not behind the aircraft, until its circuit begins."""
+        wps = self._plan.waypoints
+        if not (0 <= i < len(wps)) or not fp_hold.is_course_reversal(wps[i]):
+            return False
+        active = self._active_index()
+        if active is not None and 0 <= active and i < active:
+            return False
+        return not self._reversal_begun(i)
+
+    def _course_reversal_prompt(self):
+        """The flat index of the course reversal the pilot is asked about,
+        or None: the active slot is a procedure's ``HF`` or ``PI``, flown on
+        a leg or a direct-to, its circuit has not begun, and the pilot has
+        not answered for it. No answer means fly it, so nothing is suspended
+        while the question is up. The answer is forgotten once the plan is
+        flying anything else, so the next approach asks again."""
+        if not self._bridge.available:
+            return None
+        state = int(self._engine_value("FPLSTATE", 0) or 0)
+        i = self._active_index()
+        wps = self._plan.waypoints
+        if state not in (1, 2) or i is None or not (0 <= i < len(wps)):
+            return None
+        wp = wps[i]
+        if not fp_hold.is_course_reversal(wp):
+            self._reversal_flown = None
+            return None
+        if self._reversal_begun(i) or self._reversal_flown == self._reversal_key(wp):
+            return None
+        return i
+
+    def _fly_course_reversal(self):
+        """Fly the Course Reversal: the coded leg is flown as it is, so the
+        bus is not touched; the page stops asking for this slot."""
+        i = self._course_reversal_prompt()
+        if i is not None:
+            self._reversal_flown = self._reversal_key(self._plan.waypoints[i])
+        self.update()
+
+    def _cleared_straight_in_active(self):
+        """The banner's Cleared Straight In: the active slot."""
+        i = self._course_reversal_prompt()
+        if i is not None:
+            self._cleared_straight_in(i)
+
+    def _seg_fix_straight_in(self):
+        i = self._seg_fix_menu
+        self._seg_fix_menu = None
+        self._seg_fixes = None
+        self._cleared_straight_in(i)
+
+    def _cleared_straight_in(self, i):
+        """The course reversal at flat waypoint *i* becomes the plain fix
+        (fp_hold.straight_in), and the plan is committed as every edit is.
+        The engine keeps the leg or direct-to into the fix across the
+        commit while the circuit has not begun (fix-gateway NOPT1), and
+        sequences on at the fix."""
+        if not self._straight_in_offered(i):
+            self.update()
+            return
+        try:
+            fp_hold.straight_in(self._plan, i)
+        except fp_model.FlightPlanError as e:
+            self._message = str(e)
+            self.update()
+            return
+        self._reversal_flown = None
+        self._plan_dirty = True
+        self._commit()
 
     # -- FPL page: hold at a fix (HOLDFIX1, AER-6210) ---------------------------
     def _row_menu_hold(self):
@@ -4501,6 +4597,11 @@ class FlightPlan(QWidget):
         # above the footer, and the list lays out above it so the active leg
         # and the missed approach fixes stay visible.
         banner_h = footer_h if bus and self._suspended_at_map() else 0
+        # A course reversal ahead (NOPT1): the question takes the same strip.
+        # It never shows with the MAP's, which is a suspend.
+        reversal = None if banner_h else self._course_reversal_prompt()
+        if reversal is not None:
+            banner_h = footer_h
         # A refused commit (G61): its strip sits above that one.
         refusal_h = footer_h if bus and self._plan_refused() else 0
         # A plan offered for acceptance (EFB4b): its strip sits above both.
@@ -4538,7 +4639,11 @@ class FlightPlan(QWidget):
         if overlay_open:
             # The list under an overlay neither scrolls nor takes a press.
             self._list_view = None
-        if banner_h:
+        if banner_h and reversal is not None:
+            self._paint_reversal_banner(p, w, h - footer_h, banner_h,
+                                        self._plan.waypoints[reversal].id,
+                                        interactive and not overlay_open)
+        elif banner_h:
             # Under an overlay, or read-only, it is drawn but not tappable.
             self._paint_map_susp_banner(p, w, h - footer_h, banner_h,
                                         interactive and not overlay_open)
@@ -4801,6 +4906,34 @@ class FlightPlan(QWidget):
         p.drawText(QRectF(*btn), Qt.AlignmentFlag.AlignCenter, self._suspend_label())
         if tappable:
             self._tap(*btn, self._menu_suspend_resume, "soft")
+
+    def _paint_reversal_banner(self, p, w, bottom, banner_h, ident, tappable):
+        """The question at a procedure's course reversal (NOPT1, Bill,
+        2026-12-27: "like we do at the missed approach point"), in the MAP
+        banner's colours, with both answers under a finger. AIM 5-4-9 a:
+        the reversal is flown unless ATC clears a straight-in approach."""
+        top = bottom - banner_h
+        p.setBrush(QBrush(QColor("#302000")))
+        p.setPen(QPen(QColor("#ffaa00"), 2))
+        p.drawRect(QRectF(1, top, w - 2, banner_h - 1))
+        f = QFont(self.font_family)
+        f.setPixelSize(self._px(int(banner_h * 0.30), 9))
+        p.setFont(f)
+        wrap = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
+        p.drawText(QRectF(8, top, w * 0.34 - 8, banner_h),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                   | Qt.TextFlag.TextWordWrap, f"COURSE REVERSAL AT {ident}")
+        for x, label, action in ((w * 0.34, "Fly the Course Reversal", self._fly_course_reversal),
+                                 (w * 0.67, "Cleared Straight In",
+                                  self._cleared_straight_in_active)):
+            btn = (x, top + banner_h * 0.12, w * 0.33 - 6, banner_h * 0.76)
+            p.setBrush(QBrush(QColor("#ffaa00")))
+            p.setPen(QPen(QColor("#ffaa00"), 2))
+            p.drawRect(QRectF(*btn))
+            p.setPen(QPen(QColor("#000000")))
+            p.drawText(QRectF(*btn), wrap, label)
+            if tappable:
+                self._tap(*btn, action, "soft")
 
     def _paint_efc_banner(self, p, w, bottom, banner_h, text, remaining):
         """The EFC of the hold being flown and the time to it (BRF22,
