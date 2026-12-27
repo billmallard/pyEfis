@@ -152,8 +152,22 @@ hold reads `<fix> HOLD`, whether you built it or it came with a procedure.
 
 A course reversal coded at an approach's first fix is a hold of this kind:
 `GOODL IAF HOLD`. The plan flies one circuit when you reach the fix, then
-sequences by itself. Going Direct To that row still flies the hold. To go
-straight in without it, use **Activate Leg** on the fix after it.
+sequences by itself. A procedure turn (`PI`) there works the same way.
+
+While you fly toward a course reversal, on its leg or Direct To it, a banner
+above the soft keys asks **COURSE REVERSAL AT GOODL**, with two answers. If
+you do nothing, the plan flies the reversal, as charted (AIM 5-4-9 a).
+
+- **Fly the Course Reversal** puts the banner away. The plan does not change.
+- **Cleared Straight In** turns the row back into the plain fix
+  (`GOODL IAF`). The leg or Direct To you are flying is kept, and at the fix
+  the plan sequences straight on to the next fix. Loading the approach again
+  brings the reversal back.
+
+The fix's menu offers **Cleared Straight In** too, until the circuit starts.
+It is there if you answered Fly and ATC then clears you straight in. Once the
+circuit has started, the reversal is flown out. The banner asks on this
+display only: a second display asks for itself.
 
 Touch an airway row for **Change Exit**, **Change Entry**, **Show Fixes**
 (each fix with its course, distance and MEA), **Load Airway at** its exit
