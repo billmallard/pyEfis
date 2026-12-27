@@ -164,19 +164,16 @@ def _feed_run(feed, brg_deg, a, w, h):
     state = {"raw": None, "lat": None, "lon": None}
 
     def deliver(arrived, sampled):
-        """One fix reaches AI._positionValueChanged: LAT, then LONG, each
-        only if its value changed."""
+        """One fix reaches the AI widget: LAT, then LONG, each only if
+        its value changed."""
         la, lo, _alt, trk, g = truth(sampled)
         if quant:
             la, lo = quant(la), quant(lo)
         pose.set_dynamics(gs_kt=g, track_deg=trk)
         raw = state["raw"]
         if carries_time:
-            # the raw pair, dated by its arrival
-            if raw is None or la != raw[0]:
-                pose.set_position(la, lo if raw is None else raw[1],
-                                  at=arrived)
-            if raw is not None and lo != raw[1]:
+            # AI._feed_pose: the raw pair, once, dated by its arrival
+            if raw is None or (la, lo) != raw:
                 pose.set_position(la, lo, at=arrived)
         else:
             # each new value paired with the other's last SAMPLE

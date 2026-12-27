@@ -432,6 +432,9 @@ class AI(QGraphicsView):
         # LAT and a LONG, and pairing a new one with the other's sample
         # hands the pose source a position no fix reported.
         self._raw_lat, self._raw_lon = self._svs_lat, self._svs_lon
+        # When the newest of them arrived (time.monotonic), while the pose
+        # source has not been handed it yet; see _feed_pose.
+        self._fix_at = None
 
         # Magnetic variation. SVS does its geographic projection in
         # true-north coordinates, so it needs TRUE heading. HEAD is by
@@ -1102,14 +1105,12 @@ class AI(QGraphicsView):
         self.viewport().update()
 
     def _positionValueChanged(self, key, value):
-        """GPS position inputs (LAT, LONG, TALT): store raw and hand the
-        fix to the pose source, if a renderer brought one, with the time
-        it arrived when the frame clock is what delivered it (FIXCOAL1).
-        The frame clock samples the interpolated pose.
-
-        LAT and LONG reach here one after the other. The first call
-        pairs the new value with the other's last one; the second, in
-        the same instant, replaces that with the true pair."""
+        """GPS position inputs (LAT, LONG, TALT): store raw, with the
+        time the value arrived (the frame clock may be what delivered it,
+        up to a frame later: FIXCOAL1). TALT goes to the pose source, if
+        a renderer brought one, at once; LAT and LONG wait for the frame
+        clock to hand them over as a pair (_feed_pose), and it samples the
+        interpolated pose."""
         was = key in self._nonfinite
         if self._finite(key, value) is None or was:
             # A non-finite position removes the terrain as a failed one
@@ -1121,20 +1122,29 @@ class AI(QGraphicsView):
                 return
         pose = self._pose
         at = fix_coalesce.value_time()
-        when = {} if at is None else {"at": at}
         if key == "LAT":
             self._svs_lat = self._raw_lat = value
-            if pose is not None:
-                pose.set_position(value, self._raw_lon, **when)
+            self._fix_at = time.monotonic() if at is None else at
         elif key == "LONG":
             self._svs_lon = self._raw_lon = value
-            if pose is not None:
-                pose.set_position(self._raw_lat, value, **when)
+            self._fix_at = time.monotonic() if at is None else at
         elif key == "TALT":
             self._svs_alt = value
             if pose is not None:
-                pose.set_altitude(value, **when)
+                pose.set_altitude(value, **({} if at is None else {"at": at}))
         self._frame_dirty = True
+
+    def _feed_pose(self):
+        """Hand the pose source the position fix that arrived since the
+        last frame: LAT and LONG as the one pair the bus now holds, dated
+        by its arrival. Once per frame, not once per key. The two reach
+        the widget one after the other, and a pair made of one new value
+        and one old is a position no fix reported: a fix interval's travel
+        off, which at 200 kt on a 1 Hz receiver the pose source would take
+        for the aircraft having been moved."""
+        at, self._fix_at = self._fix_at, None
+        if at is not None and self._pose is not None:
+            self._pose.set_position(self._raw_lat, self._raw_lon, at=at)
 
     def _positionFlagChanged(self, key, flag, state):
         """LAT/LONG/TALT old/bad/fail. Repaint at once, like the attitude flags:
@@ -1250,6 +1260,7 @@ class AI(QGraphicsView):
     def _frame_step(self):
         if self.__dict__.get("scene") is None:
             return
+        self._feed_pose()
         sampled = self._pose.sample() if self._pose is not None else None
         if sampled is not None:
             lat, lon, alt = sampled
