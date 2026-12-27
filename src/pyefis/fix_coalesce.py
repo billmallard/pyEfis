@@ -39,6 +39,12 @@
 # The item's value and timestamp are set at once, so a reader of
 # ``item.value`` and the link watchdog see every message.
 #
+# A slot that needs to know WHEN its value arrived asks ``value_time()``:
+# the drain delivers up to a frame after the message, and a slot that takes
+# the delivery for the arrival dates a position fix up to 33 ms late, a
+# different amount each fix. At 65 kt that is the aircraft moved up to a
+# metre along its track and back, every fix (pyEfis #1049).
+#
 # Drained, whichever comes first:
 #   - each tick of a visible attitude indicator's frame clock, before it
 #     samples the pose (``drain`` from AI._frame_tick), so a frame shows the
@@ -88,6 +94,8 @@ class Coalescer(QObject):
         super().__init__(parent)
         self._lock = threading.Lock()
         self._pending = {}       # item -> the value its slots last saw
+        self._arrived = {}       # item -> time.monotonic() of its latest change
+        self._value_time = None  # the arrival of the value drain() is emitting
         self._scheduled = False  # a wake is posted or the fallback is armed
         self._clock_drained = None
         self._drained = None     # monotonic time of the last drain
@@ -101,6 +109,7 @@ class Coalescer(QObject):
         with self._lock:
             if item not in self._pending:
                 self._pending[item] = seen
+            self._arrived[item] = time.monotonic()
             if self._scheduled:
                 return
             self._scheduled = True
@@ -139,12 +148,17 @@ class Coalescer(QObject):
             if not self._pending:
                 return
             pending, self._pending = self._pending, {}
+            arrived, self._arrived = self._arrived, {}
         for item, seen in pending.items():
             if item.dtype is not float:
                 continue
             value = item._value
             if value != seen:
-                item.valueChanged[float].emit(value)
+                self._value_time = arrived.get(item)
+                try:
+                    item.valueChanged[float].emit(value)
+                finally:
+                    self._value_time = None
 
 
 def _flag(field, i):
@@ -229,6 +243,15 @@ def uninstall():
     if _patched is not None:
         _patched.handle_value = _upstream
         _patched = _upstream = None
+
+
+def value_time():
+    """For a valueChanged slot: the ``time.monotonic()`` at which the value
+    it is being called with arrived from the gateway, or None when the slot
+    was not called by a drain (coalescing off, a write pyEfis made itself,
+    a test) and the value arrived now."""
+    c = coalescer
+    return c._value_time if c is not None else None
 
 
 def drain():

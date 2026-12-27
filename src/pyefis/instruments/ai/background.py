@@ -31,8 +31,10 @@ down:
 - ``make_pose_source()``  optional: a position interpolator the host feeds
                        from its FIX position and dynamics inputs and
                        samples once per frame (``pose.PoseSource`` for the
-                       SVS). Without a renderer the host interpolates
-                       nothing.
+                       SVS). ``set_position`` and ``set_altitude`` are
+                       given ``at=``, the ``time.monotonic()`` the value
+                       arrived, when the host knows it. Without a renderer
+                       the host interpolates nothing.
 - ``_perf``            optional perf logger; the AI reports its paint
                        time through it when present.
 

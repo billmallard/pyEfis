@@ -427,6 +427,11 @@ class AI(QGraphicsView):
                     getattr(_item, f"{flag}Changed")[bool].connect(
                         lambda s, k=key, f=flag: self._positionFlagChanged(k, f, s))
                     self._svs_pos_flags[key][flag] = getattr(_item, flag)
+        # The position as the bus last gave it. _svs_lat and _svs_lon are
+        # what is drawn, which with a pose source is its sample: a fix is a
+        # LAT and a LONG, and pairing a new one with the other's sample
+        # hands the pose source a position no fix reported.
+        self._raw_lat, self._raw_lon = self._svs_lat, self._svs_lon
 
         # Magnetic variation. SVS does its geographic projection in
         # true-north coordinates, so it needs TRUE heading. HEAD is by
@@ -954,8 +959,8 @@ class AI(QGraphicsView):
         self._pose.set_dynamics(gs_kt=self._fpm_gs,
                                 track_deg=self._fpm_track,
                                 vs_fpm=self._fpm_vs)
-        if self._svs_lat or self._svs_lon:
-            self._pose.set_position(self._svs_lat, self._svs_lon)
+        if self._raw_lat or self._raw_lon:
+            self._pose.set_position(self._raw_lat, self._raw_lon)
         if self._svs_alt:
             self._pose.set_altitude(self._svs_alt)
 
@@ -1097,9 +1102,14 @@ class AI(QGraphicsView):
         self.viewport().update()
 
     def _positionValueChanged(self, key, value):
-        """GPS position inputs (LAT, LONG, TALT): store raw and timestamp
-        into the pose source, if a renderer brought one. The frame clock
-        samples the interpolated pose."""
+        """GPS position inputs (LAT, LONG, TALT): store raw and hand the
+        fix to the pose source, if a renderer brought one, with the time
+        it arrived when the frame clock is what delivered it (FIXCOAL1).
+        The frame clock samples the interpolated pose.
+
+        LAT and LONG reach here one after the other. The first call
+        pairs the new value with the other's last one; the second, in
+        the same instant, replaces that with the true pair."""
         was = key in self._nonfinite
         if self._finite(key, value) is None or was:
             # A non-finite position removes the terrain as a failed one
@@ -1110,18 +1120,20 @@ class AI(QGraphicsView):
                 self._frame_dirty = True
                 return
         pose = self._pose
+        at = fix_coalesce.value_time()
+        when = {} if at is None else {"at": at}
         if key == "LAT":
-            self._svs_lat = value
+            self._svs_lat = self._raw_lat = value
             if pose is not None:
-                pose.set_position(value, self._svs_lon)
+                pose.set_position(value, self._raw_lon, **when)
         elif key == "LONG":
-            self._svs_lon = value
+            self._svs_lon = self._raw_lon = value
             if pose is not None:
-                pose.set_position(self._svs_lat, value)
+                pose.set_position(self._raw_lat, value, **when)
         elif key == "TALT":
             self._svs_alt = value
             if pose is not None:
-                pose.set_altitude(value)
+                pose.set_altitude(value, **when)
         self._frame_dirty = True
 
     def _positionFlagChanged(self, key, flag, state):

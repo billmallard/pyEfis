@@ -649,6 +649,10 @@ class SVSRenderer:
         # Within this distance, runways render with painted surface markings
         # (FAA AC 150/5340-1L). Beyond it, the symbol-style grey rectangle.
         self.detail_distance_nm = float(config.get("detail_distance_nm", 3.0))
+        # Seconds over which the camera closes on a new position fix
+        # (pose.py); 0 moves it to each fix at once, as before #1049.
+        self.position_smoothing_s = float(
+            config.get("position_smoothing_s", 1.0))
         # When the aircraft is within this distance of ANY airport in the
         # database, terrain colouring collapses to a 2-colour scheme:
         # SAFE (green) for terrain below the aircraft, CONFLICT (magenta)
@@ -1915,7 +1919,7 @@ class SVSRenderer:
         clock at 30, so the terrain would step forward at the data rate
         without it (plan P4)."""
         from pyefis.instruments.ai.pose import PoseSource
-        return PoseSource()
+        return PoseSource(smooth_s=self.position_smoothing_s)
 
     def _airports_in_range(self, ac_lat, ac_lon):
         """Yield ``(label, ref_lat, ref_lon, elev_ft, runways)`` records from

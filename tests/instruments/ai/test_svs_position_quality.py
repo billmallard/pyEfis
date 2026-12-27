@@ -144,6 +144,43 @@ def test_svs_camera_height_is_talt_not_alt(fix, qtbot):
     pose.set_altitude.assert_called_once_with(5200.0)
 
 
+def test_a_fix_reaches_the_pose_source_as_the_pair_the_bus_gave(fix, qtbot):
+    """pyEfis #1049. LAT and LONG arrive one after the other. Each used to
+    be paired with the other's SAMPLE (the interpolated value last drawn),
+    a position no fix reported; the pose source now gets the raw pair."""
+    fix.db.set_value("LAT", 34.40)
+    fix.db.set_value("LONG", -119.80)
+    widget, renderer = _ai_with_svs(fix, qtbot)
+    pose = mock.Mock()
+    renderer.make_pose_source.return_value = pose
+    widget._attach_pose_source(renderer)
+    pose.set_position.assert_called_once_with(34.40, -119.80)
+
+    # The frame clock has drawn an interpolated position since.
+    widget._svs_lat, widget._svs_lon = 34.4007, -119.7993
+    pose.reset_mock()
+    fix.db.set_value("LAT", 34.41)
+    fix.db.set_value("LONG", -119.79)
+    assert pose.set_position.call_args_list == [
+        mock.call(34.41, -119.80), mock.call(34.41, -119.79)]
+
+
+def test_a_fix_the_frame_clock_delivers_carries_its_arrival_time(
+        fix, qtbot, monkeypatch):
+    from pyefis.instruments.ai import ai_widget
+    widget, renderer = _ai_with_svs(fix, qtbot)
+    pose = mock.Mock()
+    renderer.make_pose_source.return_value = pose
+    widget._attach_pose_source(renderer)
+    pose.reset_mock()
+    monkeypatch.setattr(ai_widget.fix_coalesce, "value_time", lambda: 1234.5)
+    fix.db.set_value("LAT", 34.42)
+    fix.db.set_value("TALT", 5300.0)
+    pose.set_position.assert_called_once_with(
+        34.42, widget._raw_lon, at=1234.5)
+    pose.set_altitude.assert_called_once_with(5300.0, at=1234.5)
+
+
 def test_no_talt_key_shows_svs_unavail(fix, qtbot):
     """An install with no TALT writer gets SVS UNAVAIL, not terrain at the
     baro-corrected ALT (Bill's ruling: no silent fallback)."""
