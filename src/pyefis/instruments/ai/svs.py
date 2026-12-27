@@ -1086,10 +1086,18 @@ class SVSRenderer:
     def _collect_runway_polygons(self, ac_lat, ac_lon, ac_alt_ft, range_nm,
                                  heading_deg=None):
         """Assemble every visible runway's polygon as a flat triangle
-        list ready for GL upload. Returns a single Nx3 float32 array
-        of (lat, lon, elev_ft) vertices — three per triangle, fan-
-        triangulated from the polygon's first corner. Returns None
-        when no runways are visible.
+        list ready for GL upload. Returns a single Nx3 float64 array
+        of (lat, lon, elev_ft) vertices — three per triangle, strip-
+        triangulated between the long edges. Returns None when no
+        runways are visible.
+
+        float64, here and in every runway collector below: a float32
+        holds a latitude to 0.42 m and a longitude in the contiguous US
+        to about 0.7 m, so in float32 every corner sat on that grid --
+        threshold bars of unequal width, a centreline stripe a third of
+        a metre off the centre (pyEfis #1049). The GL side subtracts
+        the overlay frame's anchor in double precision and uploads
+        float32 metres.
 
         Each runway picks its long-edge subdivision count the same
         way the CPU path did (1 / 5 NM thresholds). The cache key
@@ -1176,7 +1184,7 @@ class SVSRenderer:
                     R1 = right_pts[k + 1]
                     tris.extend((R0, L0, L1, R0, L1, R1))
                 all_tris.append(
-                    np.asarray(tris, dtype=np.float32))
+                    np.asarray(tris, dtype=np.float64))
 
         if not all_tris:
             return None
@@ -1455,7 +1463,7 @@ class SVSRenderer:
                     continue
                 self._emit_runway_marking_quads(rwy, rwy_dist_nm, out)
 
-        return np.asarray(out, dtype=np.float32) if out else None
+        return np.asarray(out, dtype=np.float64) if out else None
 
     # ------------------------------------------------------------------
     # Phase 4b: runway designator text. Per-glyph (lat, lon, elev_ft,
@@ -1490,7 +1498,7 @@ class SVSRenderer:
                                          atlas_uvs):
         """Emit textured quads for every visible runway designator.
 
-        Returns an Nx5 float32 array of interleaved (lat, lon, elev_ft,
+        Returns an Nx5 float64 array of interleaved (lat, lon, elev_ft,
         u, v) vertices, 6 per character glyph (two triangles). Caller
         binds the text shader + glyph-atlas texture and issues one
         glDrawArrays(GL_TRIANGLES) on the whole buffer.
@@ -1548,7 +1556,7 @@ class SVSRenderer:
 
         if not out:
             return None
-        return np.asarray(out, dtype=np.float32)
+        return np.asarray(out, dtype=np.float64)
 
     def _emit_runway_designator_quads(self, rwy, atlas_uvs, out):
         """Append per-glyph textured-quad vertices for both ends of
@@ -2560,8 +2568,10 @@ class SVSRenderer:
                     (q0, q1, q2, q0, q2, q3))
         if not red and not white:
             return None
-        return {"red": np.asarray(red, dtype=np.float32) if red else None,
-                "white": np.asarray(white, dtype=np.float32) if white else None}
+        # float64, as the runway they stand beside (see
+        # _collect_runway_polygons): a light box is a few metres across.
+        return {"red": np.asarray(red, dtype=np.float64) if red else None,
+                "white": np.asarray(white, dtype=np.float64) if white else None}
 
     # ------------------------------------------------------------------
     # Phase 5: airport flags + identifier text on the GPU. The pole is
