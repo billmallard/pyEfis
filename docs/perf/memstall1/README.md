@@ -89,8 +89,97 @@ The backlog is the per-key, per-connection queued call. Every FIX message from t
 for each connected slot, and calls are never merged. A thread that falls behind therefore keeps every stale value and
 processes it in order. Coalescing, so that each widget applies only the latest value once per frame, bounds the work at
 the frame rate whatever the feed rate or the CPU's speed. That is FIXCOAL1
-([pyEfis#995](https://github.com/billmallard/pyEfis/issues/995)), drafted from DSP3j's 50 Hz finding. MEMSTALL2,
-drafted in the workspace backlog, makes this Pi case its acceptance test.
+([pyEfis#995](https://github.com/billmallard/pyEfis/issues/995)), drafted from DSP3j's 50 Hz finding. MEMSTALL2
+([pyEfis#1022](https://github.com/billmallard/pyEfis/issues/1022)) made this Pi case its acceptance test. It passed:
+see the next section.
+
+## MEMSTALL2: the same load after FIXCOAL1
+
+Backlog item MEMSTALL2, [pyEfis#1022](https://github.com/billmallard/pyEfis/issues/1022), board AER-9081.
+Measured on the Pi 5 on 2026-12-26, 19:01-19:34Z, against `dev` at 4b52c561 (FIXCOAL1's merge, pyEfis#1040).
+Raw data: `raw-pi5-memstall2.tgz` (sha256 `a87b9fb12f844...`). Scripts: `memstall2.sh`, `drive2.sh`, `up2.sh`,
+`summarize2.py`.
+
+**With FIXCOAL1 on, neither feed rate caused a supervisor kill, and every longest gap was under 1.5 s.** The control,
+the same revision with `FixCoalesce: false`, still killed at 3.04 s at 20 Hz.
+
+| Run | Feed | FixCoalesce | Supervisor kill | Restarts | Longest gap (freeze monitor) | Queued FIX calls under load, ms/s |
+|---|---|---|---|---|---|---|
+| E1 r1 | 20 Hz | on | **no** | 0 | **1.499 s** | 89 |
+| E1 r2 | 20 Hz | on | **no** | 0 | **1.333 s** | 67 |
+| E3 r1 | 5 Hz | on | **no** | 0 | **1.080 s** | 46 |
+| E3 r2 | 5 Hz | on | **no** | 0 | **0.933 s** | 59 |
+| C1 | 20 Hz | off | **yes, at 3.04 s** | 1 | 57.0 s (in grace, after the restart) | 510 |
+| C3 | 5 Hz | off | no | 0 | 1.792 s | 200 |
+
+- **Done-when, line by line.** No supervisor kill in E1 or E3, on two repeats each. The longest gap was under 1.5 s on
+  all four runs: 1.499, 1.333, 1.080 and 0.933 s.
+- **E1 r1 has no margin.** Its 1.499 s is 1 ms under the line. Read the 20 Hz result as "at the line", not "well under".
+- **The 20 Hz control still fails today.** C1 is the MEMSTALL1 failure again: a kill at 3.04 s, then 57 s frozen
+  inside the restart's grace. Only the config switch differs from E1, so FIXCOAL1 is what removed the kill.
+- **The 5 Hz control did not fail today.** C3 reached 1.79 s with no kill, where MEMSTALL1's E3 was killed at 3.03 s.
+  At 5 Hz the uncoalesced case sits near the 3 s line, so the E3 runs alone do not prove the fix at 5 Hz. They do show
+  shorter gaps than C3 (0.93-1.08 s against 1.79 s) and a quarter of its queued-call time.
+- **The longest gap is the freeze monitor's own** (`frame_monitor_stats.json`, the gap it measures against its 3 s
+  line). The probe's 10 ms GUI timer agrees to 0.05 s on every coalesced run.
+
+### What is left: each frame costs 7-8 times more
+
+The backlog is gone. The GUI thread is still busy, but now with painting.
+
+| Steady load window (from 12 s in) | E1 before | E1 under load | E3 before | E3 under load |
+|---|---|---|---|---|
+| GUI thread busy | 0.99-1.00 | 0.87-0.91 | 0.98-1.00 | 0.92-0.93 |
+| Paint + UpdateRequest, ms/s | 897-907 | 737-796 | 952-954 | 815-826 |
+| Queued FIX calls, ms/s | 22-28 | 71-95 | 16-18 | 43-64 |
+| SVS frames /s | 10.6-10.7 | **1.2-1.3** | 15.0 | **1.8-1.9** |
+| 10 ms GUI timer ticks per 10 s | 106-107 | 12-13 | 150 | 18-19 |
+
+- **The gap is one frame long.** The thread spends about the same time painting, but a frame takes about 0.5-0.7 s
+  under the load instead of 65-95 ms (GUI busy time over SVS frames). The timer runs between frames, so the gap tracks the frame time. It does not
+  grow over the load window, as a backlog's would. Gaps returned to under 0.2 s once the load stopped.
+- **What the pilot would see:** a PFD that keeps drawing but at 1-2 frames a second while the neighbour runs, then back
+  to normal. No dark screen, and no frozen restart.
+- **Where the frame time goes is not pinned here.** Native stacks during E1 r1's load (28 dumps) show the attitude
+  indicator's paint, image copies and two `drmIoctl`. The 10 Hz thread samples under the load show it runnable
+  (`R`) in 77-85% of them but on the CPU for only 47-63% of a core, as in MEMSTALL1. The GPU fence wait is not among
+  the top four states under load. A runnable thread that gets less than a core would fit CPU paint slowed by the
+  shared memory bus, or a wait for a core. Kernel scheduling delay (`schedstat`) was not sampled, so the two are not
+  told apart. SVSGL1's GPU wait stays out of scope.
+- **No next item is drafted.** The scope asked for one only if a gap still reached 3 s. None reached 1.5 s.
+
+### Conditions
+
+- **Same load and configuration as MEMSTALL1:** two `numpy` copy threads, the DSP3j 1920x1200 main + six-pack
+  configuration (a copy of `aer8845/cfg/main-1920x1200`), 36 keys, labwc, a restarting unit with the supervisor armed,
+  and a scratch `XDG_STATE_HOME` per run. 60 s warm-up, 90 s load, 60 s after.
+- **The code under test** was a fresh scratch checkout at 4b52c561, `~/bench-scratch/aer9081/pyEfis`. The control's
+  config differs only by `FixCoalesce: false` appended to `main/managed.yaml`. Its probe's queued-call time (510 ms/s
+  under load, against 67-89 for E1) confirms the switch took.
+- **Heat:** each run started at or under 60 C (`drive2.sh` waits) and ended at 75.7-80.1 C. Under 2% of the 10 Hz
+  frequency samples were below 2.4 GHz in any run.
+- **CMA free was 11 MB today, against 246 MB on 2026-12-25.** The pool did not move during any run (11,296-11,440 kB),
+  as in MEMSTALL1.
+- **Runs were not interleaved.** All four acceptance runs went first, then the two controls.
+
+### Bench changes and the restore
+
+- **Pi:** `pyefis.service` was stopped from 19:01Z to about 19:33Z. `rc.xml` had the two DSP3j title rules over that
+  span, from a backup. `~/.bench-session` named AER-9081.
+- **Restored at 19:34Z** by `down.sh`: `rc.xml` from its backup with no rules left, `pyefis.service` active with
+  `NRestarts=0`, the live `frame_monitor.json` unchanged (`kills: []`), and `~/.bench-session` removed.
+  The bench's own checkout (`~/pyEfis`, c44c7c21) was not touched.
+
+### Reproduce
+
+```sh
+# on the Pi: ~/bench-scratch/aer9081/{pyEfis at 4b52c561, cfg-on, cfg-off, memstall2.sh, up2.sh, drive2.sh};
+# memstall1's sampler.py and down.sh in ~/bench-scratch/aer8915
+systemd-run --user --unit=aer9081-drive sh -c \
+  'flock -w 900 /tmp/pyefis-bench.lock sh ~/bench-scratch/aer9081/drive2.sh > ~/bench-scratch/aer9081/drive.log 2>&1'
+python3 summarize2.py runs/*     # kills, restarts, longest gaps, queued-call time and SVS rate by phase
+python3 analyze.py runs/e1-r1    # GUI thread state, V3D, CMA and vmstat by phase
+```
 
 ## Method
 

@@ -61,7 +61,8 @@ the `svs_` prefix).
   builds a `(cells+1) x (cells+1)` grid of integer cell coordinates, 4,225
   vertices at the default, uploaded once to a static VBO
   (`svs_gl.py:1915-1975`). The vertex shader places a vertex at
-  `u_level_origin + a_cell * u_level_spacing` (`svs_gl.py:145`).
+  lattice index `(u_level_origin + a_cell) * u_level_scale`, times the
+  level-0 cell size (vertex shader `main`, `svs_gl.py`).
 - **Spacing doubles per level.** Level `k` has spacing
   `base_m * 2**k` and half-extent `(cells / 2) * spacing`
   (`svs_gl.py:1021-1025`). `base_m` is one heightmap texel: the patch's
@@ -81,16 +82,41 @@ cost. Raising `clipmap_levels` adds one coarser ring per step.
 
 ### World-snapped grid
 
-Each level's origin is snapped to its own spacing every frame
-(`svs_gl.py:1026-1029`):
+Each level's origin is snapped to its own spacing every frame, as a whole
+number of the level's cells from the patch SW corner (`level_placement`,
+`svs_gl.py`):
 
-    ox = floor(ac_e / spacing) * spacing - half
-    oy = floor(ac_n / spacing) * spacing - half
+    cx = floor(grid_e / spacing) - cells / 2
+    cy = floor(grid_n / spacing) - cells / 2
 
 A vertex therefore always sits on the same ground point. Turning changes
 nothing in the mesh; forward flight only swaps cells at a level's edge
 when the aircraft crosses a cell boundary. The terrain is sampled at
 identical points every frame, so it does not swim.
+
+**The grid frame is fixed to the patch, not to the aircraft.** `grid_e` is
+`(lon - patch_lon) * M_PER_DEG_LAT * cos(patch centre latitude)`: constant
+for a longitude until the heightmap patch is rebuilt. The camera frame
+(`camera.py`) scales east by the cosine of the AIRCRAFT's latitude, so the
+vertex shader lays the mesh out and samples the heightmap in grid metres
+(`gxy`) and converts to camera metres with `u_east_scale`, the ratio of
+the two cosines. Until 2026-12 the mesh was laid out in the camera frame:
+a vertex at a fixed cell index was then a different longitude at every
+aircraft latitude, and the whole mesh slid east-west over the heightmap as
+the aircraft flew north or south (about 1 m/s at 190 kt and 36 N). Outer
+levels sample the heightmap one vertex per kilometre, so the far terrain
+re-lit itself continuously.
+
+**A vertex is a whole number before it is a position.** The shader forms
+each vertex's index on the level-0 lattice, `(u_level_origin + a_cell) *
+u_level_scale`, and derives both the heightmap coordinate and the metre
+position from that. Two levels reach a ground point they share through
+the same whole number, so their texture coordinates are bit-identical. The
+Pi's V3D point-samples the float heightmap; when the two levels each
+summed `origin + cell * spacing` in metres, the last bits differed and
+V3D could hand them different texels for one point, which showed as a
+faint lit strip at a ring edge after a snap (0.6 to 1.0% of the frame in
+the worst cases measured, against 0.001% with whole numbers).
 
 ### Draw order, depth, and the annulus index buffers
 
@@ -116,23 +142,41 @@ Two index buffers share the one vertex buffer (`svs_gl.py:1951-1968`):
 At the defaults that is 8,192 + 6 x 6,392 = 46,544 terrain triangles per
 frame.
 
-### Geomorphing: `MORPH_START` / `MORPH_END`
+### Geomorphing: `MORPH_START` / `LIGHT_MORPH_START` / `MORPH_END`
 
-Near its outer edge a level blends its vertex heights onto the surface the
-next-coarser level draws there, so terrain changes gradually instead of
-popping as a feature crosses a ring seam (`svs_gl.py:175-200`):
+Near its outer edge a level blends each vertex onto what the next-coarser
+level draws at the same place, so terrain changes gradually instead of
+popping as a feature crosses a ring seam (vertex shader `main`,
+`svs_gl.py`):
 
-- Distance to the edge is the Chebyshev distance from the level centre
-  over the half-extent, `max(|dx|, |dy|) / half`.
-- The blend weight ramps from 0 at `MORPH_START = 0.70` to 1 at
-  `MORPH_END = 0.95` (`svs_gl.py:125-130`). It ends short of 1.0 so the
-  visible seam is fully coarse-matched and continuous.
-- The coarse target is a bilinear blend of the heightmap at the four
-  surrounding vertices of the 2x-spacing lattice.
+- Distance is the Chebyshev distance from the AIRCRAFT over the level's
+  half-extent, `max(|dx|, |dy|) / half`. It is not measured from the level
+  centre: the centre is snapped to whole cells, so a weight measured from
+  it stepped in every band vertex each time the level re-centred (1/8 of
+  the fine-to-coarse difference at 64 cells, once a second or so at
+  cruise).
+- The height weight ramps from 0 at `MORPH_START = 0.70` to 1 at
+  `MORPH_END = 0.95`. The light (the Lambert term) ramps over the outer
+  part only, from `LIGHT_MORPH_START = 0.85`: most of the relief is in the
+  shading, so the full-detail light is kept as far out as a continuous
+  hand-over allows. The water flag follows the height.
+- `morph_band(cells)` pulls the band in for small `clipmap_cells`. The
+  level centre trails the aircraft by up to a cell, so the nearest edge is
+  `cells / 2 - 1` cells away, and the band must complete inside it. Every
+  edge vertex is then fully coarse, and the row of cells a snap adds or
+  drops at the edge is drawn the same by either level.
+- The coarse target is the point ON the coarser level's triangles, with
+  their interpolated light. A coarse cell is two triangles split along its
+  north-to-east diagonal (`_build_clipmap_template`), so a vertex between
+  coarse vertices takes the mean of the two coarse vertices it lies
+  between along a triangle edge: east and west, north and south, or the
+  two ends of the diagonal (`u_level_parity` says which). A bilinear blend
+  of the four corners is off the triangles at a cell centre.
 - The outermost level has no coarser level to match; `u_morph_on` is 0
-  there (`svs_gl.py:1037-1041`).
+  there.
 
-Both constants are in the vertex shader source and are not config keys.
+The three constants are module constants in `svs_gl.py` and are not config
+keys. `tests/instruments/ai/test_svs_clipmap.py` pins the rules above.
 
 ### Earth curvature and haze
 

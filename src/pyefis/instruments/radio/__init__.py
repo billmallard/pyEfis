@@ -68,6 +68,7 @@ from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
 from pyefis.common import non_finite
+from pyefis.common.heading import heading_text
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.gauges import radio_tuning
 from pyefis.instruments.helpers import bugs
@@ -431,7 +432,11 @@ class ComRadio(QWidget):
         self._paint_swap(p, swap)
         if level.height() > 0:
             self._paint_levels(p, level)
+        self._paint_extra(p)
         p.end()
+
+    def _paint_extra(self, p):
+        """What a subclass draws beside the rows: nothing here."""
 
     def _row_specs(self):
         """Per row, top to bottom: the frequency, the label, the lamps at the
@@ -452,12 +457,17 @@ class ComRadio(QWidget):
                                        lamp_w, r.height() * 0.84), base, name)
             x -= gap
         label_r = QRectF(r.left(), r.top(), max(1.0, x - r.left()), r.height())
-        p.setFont(self._font(QRectF(label_r.left(), label_r.top(),
-                                    min(label_r.width(), r.width() * 0.4),
-                                    r.height()), "STBY0", 0.9, bold=True))
+        p.setFont(self._label_font(r, label_r))
         p.setPen(QColor(self.label_color))
         p.drawText(label_r, Qt.AlignmentFlag.AlignLeft
                    | Qt.AlignmentFlag.AlignVCenter, text)
+
+    def _label_font(self, r, label_r):
+        """The font of a row label in ``label_r``, the part of the row's
+        label rect ``r`` left of its lamps."""
+        return self._font(QRectF(label_r.left(), label_r.top(),
+                                 min(label_r.width(), r.width() * 0.4),
+                                 r.height()), "STBY0", 0.9, bold=True)
 
     def _paint_lamp(self, p, r, base, name):
         state = self.lamp_state(base)
@@ -502,13 +512,18 @@ class ComRadio(QWidget):
         helpers.draw_readout_panel(
             p, box, helpers.READOUT_RADIUS_RATIO * box.height(), border,
             pen_width=max(1.0, box.height() * 0.04), fill_alpha=1.0)
-        if self.highlighted and not self.focused:
+        if self.walk_highlighted():
             color = QColor("orange")   # knob-walk highlight, as the gauges use
         p.setFont(self._font(box, self.FREQ_MASK, 0.85))
         p.setPen(color)
         p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
         if self.standby_editable() or self.focused:
             edit_focus.draw_edit_marks(p, box, focused=self.focused, bounds=r)
+
+    def walk_highlighted(self):
+        """The knob walk's orange on the standby frequency: highlighted, and
+        no value of this radio has the knob."""
+        return self.highlighted and not self.focused
 
     def _paint_swap(self, p, r):
         radius = min(r.width(), r.height()) * 0.12
@@ -655,19 +670,50 @@ class ComRadio(QWidget):
 # and the request, and after it (NAVCMD1) for the command channel.
 IDENT = "NAVID"
 NAV_TYPE = "NAVTYPE"
+#: The radio's course (NAVCRS1): the setting key the HSI's CRS edit writes
+#: for this radio, and the bearing to its station, which a push sets it to.
+COURSE = "NAVCRS"
+BEARING = "VORBRG"
 NAV_KEYS = {
     ACTIVE_FREQ: "NAV{}FREQ",
     STANDBY_FREQ: "NAV{}STDFREQ",
     IDENT: "NAV{}ID",
     NAV_TYPE: "NAV{}TYPE",
+    COURSE: "NAV{}CRS",
+    BEARING: "VOR{}BRG",
     STANDBY_SET: "NAV{}STDFREQSET",
     COMMAND: "NAVCMD{}",
 }
-NAV_READ_KEYS = (ACTIVE_FREQ, STANDBY_FREQ, IDENT, NAV_TYPE)
+NAV_READ_KEYS = (ACTIVE_FREQ, STANDBY_FREQ, IDENT, NAV_TYPE, COURSE)
 
 #: NAVnTYPE (0 none or unknown, 1 VOR, 2 LOC, 3 LOC back course) to the tag,
 #: as the HSI's source label reads NAVTYPE: a back course is a localizer.
 TYPE_TAGS = {1: "VOR", 2: "LOC", 3: "LOC"}
+LOCALIZER_TYPES = (2, 3)
+
+#: The course knob, as the HSI's CRS (hsi EDIT_FINE_DEG / EDIT_COARSE_DEG):
+#: the inner knob 1 degree, the outer ring 10.
+CRS_FINE_DEG = 1
+CRS_COARSE_DEG = 10
+CRS_MASK = "000°"
+CRS_DASHES = "---°"
+#: The share of the standby row the standby frequency keeps; the course box
+#: takes the rest, beside it.
+STANDBY_SHARE = 0.6
+
+#: The two edit targets.
+FIELD_STANDBY = "standby"
+FIELD_CRS = "crs"
+
+
+def course_text(value):
+    """A course as the HSI's CRS readout shows it, through the one heading
+    formatter (BRF6): whole degrees, 001-360, north 360; dashes for a value
+    that is not a number."""
+    try:
+        return heading_text(value)
+    except (TypeError, ValueError, OverflowError):
+        return CRS_DASHES
 
 
 def nav_freq_text(value):
@@ -683,10 +729,22 @@ class NavRadio(ComRadio):
     radio ``radio_id`` (``n``): ``NAVnFREQ`` and ``NAVnSTDFREQ``, the active
     and standby frequency; ``NAVnID``, the station ident the receiver
     decoded, under the active frequency; and ``NAVnTYPE``, a VOR or LOC tag
-    beside the NAV label. It writes only ``NAVnSTDFREQSET`` (int kHz, the
-    knob) and ``NAVCMDn`` (``"<seq> SWAP"``, the flip-flop key and the
-    knob's push). No TX or RX lamps, volume or squelch: a NAV receiver has
-    none of them on the bus.
+    beside the NAV label. It writes ``NAVnSTDFREQSET`` (int kHz, the knob)
+    and ``NAVCMDn`` (``"<seq> SWAP"``, the flip-flop key and the knob's
+    push). No TX or RX lamps, volume or squelch: a NAV receiver has none of
+    them on the bus.
+
+    The course (NAVCRS1, pyEfis #1018): a CRS box beside the standby
+    frequency shows ``NAVnCRS``, the setting the HSI's CRS edit writes for
+    this radio, whatever the HSI's source is. A touch on it (or the ``focus``
+    action on ``NAVnCRS``) gives it the knob, as the HSI's CRS: the inner
+    knob 1 degree, the outer ring 10, each step written to ``NAVnCRS``; the
+    push sets the course to ``VORnBRG``, the bearing to the station, and on
+    a localizer or with no usable bearing ends the edit. It stays settable
+    with a localizer tuned. Unlike the standby frequency, it lets go of the
+    knob at the edit timeout, as the HSI's CRS does. It shows the number the
+    HSI's CRS shows for this radio: whole degrees, and dashes while
+    ``NAVnCRS`` is failed, bad or missing (G66, as the HSI's COURSE).
 
     The knob follows the COM radio's TESS6 rules on the NAV band, 108.00 to
     117.95 MHz on 50 kHz channels: the outer ring steps 1 MHz and wraps at
@@ -715,9 +773,15 @@ class NavRadio(ComRadio):
         super().__init__(parent, font_family=font_family,
                          font_percent=font_percent)
         self.tag_color = "#00ff00"
+        self._field = None
+        self._field_pending = None
 
     def key(self, base):
         return NAV_KEYS[base].format(self._radio_id)
+
+    @property
+    def _crs_item(self):
+        return self._bindings[COURSE].item
 
     def spacing(self):
         return radio_tuning.SPACING_50
@@ -745,10 +809,141 @@ class NavRadio(ComRadio):
             return "", None
         return tag, (LAMP_OFF if item.bad else LAMP_ON)
 
+    # --- the course (NAVCRS1) ---------------------------------------------
+
+    @property
+    def crs_focused(self):
+        return self._field == FIELD_CRS
+
+    def walk_highlighted(self):
+        # The course holding the knob is not a knob-walk highlight: the
+        # standby frequency keeps its own colour (seen on the bench).
+        return super().walk_highlighted() and not self.crs_focused
+
+    def crs_editable(self):
+        """A touch or the knob can set the course: the option is on and the
+        gateway has NAVnCRS. A localizer does not stop it, as on the HSI."""
+        return bool(self.touch_edit) and self._crs_item is not None
+
+    def crs_text(self):
+        """The course as shown: while it has the knob, the value turned to
+        (the HSI's CRS while edited); otherwise dashes when NAVnCRS is
+        failed, bad or missing, as the HSI dashes a failed or bad COURSE."""
+        item = self._crs_item
+        if item is None:
+            return CRS_DASHES
+        if not self.crs_focused and (item.fail or item.bad):
+            return CRS_DASHES
+        return course_text(item.value)
+
+    def _localizer(self):
+        item = self._bindings[NAV_TYPE].item
+        try:
+            return int(round(float(item.value))) in LOCALIZER_TYPES
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return False
+
+    def station_bearing(self):
+        """VORnBRG, the bearing to this radio's station, or None when the
+        push has nothing to set: no key, a flagged value, or a localizer
+        (its course is fixed by the runway), as the HSI's push."""
+        if self._localizer():
+            return None
+        item = self._get_quiet(BEARING)
+        if (item is None or item.old or item.bad or item.fail
+                or non_finite(item.value)):
+            return None
+        try:
+            return float(item.value)
+        except (TypeError, ValueError):
+            return None
+
+    def _get_quiet(self, base):
+        try:
+            return fix.db.get_item(self.key(base))
+        except KeyError:
+            return None
+
+    def crs_step(self, delta):
+        """Turn the course ``delta`` degrees from the whole degree shown,
+        through 360. A step from a value that is not a number writes
+        nothing (NANDISP1)."""
+        item = self._crs_item
+        if item is None:
+            return False
+        if non_finite(item.value):
+            return True
+        try:
+            cur = int(round(float(item.value or 0.0)))
+        except (TypeError, ValueError):
+            cur = 0
+        self._write_course((cur + int(delta)) % 360)
+        return True
+
+    def _write_course(self, value):
+        item = self._crs_item
+        item.value = float(value)
+        item.output_value()  # writes: NAV1CRS, NAV2CRS
+        self.update()
+
+    # --- geometry ----------------------------------------------------------
+
+    def _crs_split(self):
+        """The standby row cut into the standby box and the course part
+        beside it: ``(std_box, crs_label, crs_box, row_label)``, where
+        ``row_label`` is the whole row's label rect, as the COM radio has
+        it."""
+        rows = ComRadio._layout(self)[0]
+        label, freq, _name = rows[1]
+        gap = max(2.0, min(float(self.width()), float(self.height())) * 0.03)
+        std_w = (freq.width() - gap) * STANDBY_SHARE
+        crs_x = freq.left() + std_w + gap
+        crs_w = freq.right() - crs_x
+        return (QRectF(freq.left(), freq.top(), std_w, freq.height()),
+                QRectF(crs_x, label.top(), crs_w, label.height()),
+                QRectF(crs_x, freq.top(), crs_w, freq.height()),
+                label)
+
+    def _layout(self):
+        # The STBY label keeps the whole row, as before; only the box is cut.
+        rows, swap, level = super()._layout()
+        rows[1] = (rows[1][0], self._crs_split()[0], rows[1][2])
+        return rows, swap, level
+
+    def crs_rect(self):
+        """The course box: the touch target and the edit ring."""
+        return self._crs_split()[2]
+
+    # --- painting ----------------------------------------------------------
+
     def _row_specs(self):
         return ((ACTIVE_FREQ, "NAV%d" % self._radio_id, ((NAV_TYPE, ""),),
                  IDENT),
                 (STANDBY_FREQ, "STBY", (), None))
+
+    def _paint_extra(self, p):
+        _std, label_r, r, row_label = self._crs_split()
+        # In the STBY label's font, so the two labels match.
+        p.setFont(self._label_font(row_label, row_label))
+        p.setPen(QColor(self.label_color))
+        p.drawText(label_r, Qt.AlignmentFlag.AlignLeft
+                   | Qt.AlignmentFlag.AlignVCenter, "CRS")
+        box = edit_focus.inset_for_marks(r)
+        helpers.draw_readout_panel(
+            p, box, helpers.READOUT_RADIUS_RATIO * box.height(),
+            QColor(self.line_color), pen_width=max(1.0, box.height() * 0.04),
+            fill_alpha=1.0)
+        text = self.crs_text()
+        if text == CRS_DASHES:
+            color = QColor(self.label_color)
+        else:
+            color = QColor(self.tag_color)
+        p.setFont(self._font(box, CRS_MASK, 0.85))
+        p.setPen(color)
+        p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
+        if self.crs_editable() or self.crs_focused:
+            edit_focus.draw_edit_marks(p, box, focused=self.crs_focused,
+                                       bounds=r)
 
     def _paint_lamp(self, p, r, base, name):
         """The VOR or LOC tag, in the place the COM radio has its lamps: an
@@ -775,3 +970,104 @@ class NavRadio(ComRadio):
                                             -r.width() * 0.12, 0),
                                  "LOC", 1.0, bold=True))
             p.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
+
+    # --- touch and the knob -------------------------------------------------
+    #
+    # Two edit targets: the standby frequency, which keeps the knob until
+    # focus moves away (TESS6), and the course, which times out as the HSI's
+    # CRS. A knob-walk push lands on the standby frequency, as before.
+
+    def _take(self, field):
+        """Give ``field`` the knob, as a touch on it does. Moving between the
+        two targets of this radio ends the first edit, so the controller
+        selects the second afresh."""
+        ctl = self._encoder_controller()
+        if ctl is None:
+            return False
+        if ctl.focused_instrument() is self and self._field != field:
+            ctl.release_focus()
+        self._field_pending = field
+        try:
+            return bool(ctl.touch_focus(self))
+        finally:
+            self._field_pending = None
+
+    def mousePressEvent(self, event):
+        pos = event.position()
+        if self.swap_rect().contains(pos):
+            self.swap()
+            event.accept()
+            return
+        for field, rect, editable in (
+                (FIELD_STANDBY, self.standby_rect(), self.standby_editable()),
+                (FIELD_CRS, self.crs_rect(), self.crs_editable())):
+            if editable and rect.contains(pos) and self._take(field):
+                event.accept()
+                return
+        QWidget.mousePressEvent(self, event)
+
+    @property
+    def enc_holds_focus(self):
+        return not self.crs_focused
+
+    def enc_selectable(self):
+        return self.standby_editable()
+
+    def enc_highlight(self, onoff):
+        if not onoff:
+            self._field = None
+        super().enc_highlight(onoff)
+
+    def enc_select(self):
+        field = self._field_pending or FIELD_STANDBY
+        if field == FIELD_CRS:
+            if not self.crs_editable():
+                return False
+            self._field = FIELD_CRS
+            self.focused = False
+            self.update()
+            return True
+        if not super().enc_select():
+            return False
+        self._field = FIELD_STANDBY
+        return True
+
+    def enc_changed(self, steps):
+        if self.crs_focused:
+            return self.crs_step(steps * CRS_FINE_DEG)
+        return super().enc_changed(steps)
+
+    def enc_outer_changed(self, steps):
+        if self.crs_focused:
+            return self.crs_step(steps * CRS_COARSE_DEG)
+        return super().enc_outer_changed(steps)
+
+    def enc_clicked(self):
+        """Push. On the course: set it to the bearing to the station, which
+        centres the needle with a TO, as the HSI's push; on a localizer or
+        with no usable bearing, end the edit. On standby: the flip-flop."""
+        if self.crs_focused:
+            brg = self.station_bearing()
+            if brg is None:
+                return False
+            self._write_course(int(round(brg)) % 360)
+            return True
+        return super().enc_clicked()
+
+    def edit_focus_key(self, key):
+        """The ``focus`` action: the standby frequency for ``NAVnSTDFREQ``
+        or its request key, the course for ``NAVnCRS``."""
+        if key == self.key(COURSE):
+            return self.crs_editable() and self._take(FIELD_CRS)
+        if key in (self.key(STANDBY_FREQ), self.key(STANDBY_SET)):
+            return self.standby_editable() and self._take(FIELD_STANDBY)
+        return False
+
+    def edit_focus_hit(self, global_pos):
+        """A press on the target that has the knob keeps it (the standby box
+        keeps it through the flip-flop too); a press anywhere else releases
+        it, and then reaches mousePressEvent, which may take the other."""
+        if self.crs_focused:
+            local = QPointF(self.mapFromGlobal(global_pos))
+            return self.crs_rect().contains(local)
+        return super().edit_focus_hit(global_pos)

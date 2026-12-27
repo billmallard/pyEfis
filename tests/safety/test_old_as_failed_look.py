@@ -190,3 +190,28 @@ def test_a_vertical_bar_in_peak_mode_shows_old_as_failed(fix, qtbot):
     failed = grab(fail=True)
     assert _differing(failed, healthy) > 0
     assert _differing(grab(old=True), failed) == 0
+
+
+def test_a_closed_screen_outlives_its_own_flag_slot(fix, qtbot, monkeypatch):
+    """CIFLAKE2 (pyEfis #1024): a screen closed earlier in a test still gets
+    the key's flag changes. If the collector frees it from inside that slot,
+    the slot draws on a deleted widget, and CI failed three unrelated PRs on
+    it. Force the collection there: the screen must still be alive."""
+    import gc
+    from PyQt6 import sip
+
+    screen = _build(qtbot, "arc_gauge", {"dbkey": KEY}, CASES["arc_gauge"])
+    closed = screen.instruments[0]
+    screen.parent.close()
+    del screen
+    set_value = type(closed).setValue
+
+    def collecting(self, value):
+        set_value(self, value)
+        if self is closed:
+            gc.collect()
+
+    monkeypatch.setattr(type(closed), "setValue", collecting)
+    fix.db.get_item(KEY).fail = True
+    _settle()
+    assert not sip.isdeleted(closed)

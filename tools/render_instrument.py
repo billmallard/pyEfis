@@ -192,12 +192,13 @@ _DEMO_COM = [
 
 # The NAV radio (NAVR3) reads the NAVR1 keys (fix-gateway
 # doc/nav_radio_keys.md), the radio id inside the name. The values are the
-# record's preview: RZS (San Marcos VORTAC) on 114.90, a VOR.
+# record's preview: RZS (San Marcos VORTAC) on 114.90, a VOR, course 090.
 _DEMO_NAV = [
     ("NAV{}FREQ", "float", 0.0, 117.95, 114.9),
     ("NAV{}STDFREQ", "float", 0.0, 117.95, 110.3),
     ("NAV{}ID", "str", None, None, "RZS"),
     ("NAV{}TYPE", "float", 0.0, 3.0, 1.0),
+    ("NAV{}CRS", "float", 0.0, 359.9, 90.0),
     ("NAV{}STDFREQSET", "int", 0, 300000, 0),
     ("NAVCMD{}", "str", None, None, ""),
 ]

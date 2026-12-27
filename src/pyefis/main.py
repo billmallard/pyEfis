@@ -54,6 +54,7 @@ import pyavtools.fix as fix
 import pyefis.build_identity as build_identity
 import pyefis.hooks as hooks
 from pyefis import logfilter
+import pyefis.fix_coalesce as fix_coalesce
 import pyefis.fix_watchdog as fix_watchdog
 import pyefis.fix_reconnect as fix_reconnect
 import pyefis.frame_monitor as frame_monitor
@@ -614,6 +615,13 @@ def main():
                 log.info("SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed")
         except Exception as e:
             log.warning(f"could not install SIGUSR1 screenshot handler: {e}")
+
+        # FIXCOAL1: from here on, float values from the FIX client reach the
+        # widgets once per frame instead of once per message.  Last, so what
+        # the screens read as they build is unchanged and no failed step
+        # leaves the client patched.  install() never raises.
+        if (config.get("main") or {}).get("FixCoalesce", True):
+            fix_coalesce.install()
     except Exception:
         log.critical("Fatal error initializing %s - exiting", step,
                      exc_info=True)
@@ -627,6 +635,7 @@ def main():
         # takes up to 90 s to stop), and must not read as a hang.
         if frame_mon is not None:
             frame_mon.stop()
+        fix_coalesce.uninstall()
         # AER-7217: the timer is parentless and the handler process-wide, so
         # neither dies with the app. Tests run main() with exec() stubbed, and
         # a live timer then fired _maybe_screenshot inside a later test, on

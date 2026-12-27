@@ -206,7 +206,10 @@ the outer ring 10 degrees.
 - **CRS** sets the course on the selected NAV radio (`NAV1CRS` or `NAV2CRS`).
   Push sets it to the bearing to the station, which centres the bar with a TO
   indication. On a localizer, or with no usable bearing, push just ends the
-  edit. On GPS, CRS can be selected only in [GPS OBS](#gps-obs).
+  edit. On GPS, CRS can be selected only in [GPS OBS](#gps-obs). Each NAV
+  radio's own course can also be set on its
+  [`nav_radio`](Widgets-Text-and-Interactive#nav_radio), whatever the source;
+  the two always show the same number.
 - Every step takes effect as you turn. Leaving the knob alone ends the edit and
   keeps the value.
 - Changing the nav source ends a CRS edit, so the knob is never left on a radio
