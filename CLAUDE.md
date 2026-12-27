@@ -139,6 +139,12 @@ The low-altitude approach stutter was the three **spatial-data collectors** — 
 - **Any per-feature work on a collect worker must be vectorised numpy** — a Python per-element loop holds the GIL and stalls the 30 FPS render (`_los_masked` per vertex was the trap).
 - Issue #74 is the standing low-level perf test case.
 
+### A runway that moves on short final is a position or frame error, measured in metres (#1049)
+From 50 ft the runway at the bottom of the glass is about 30 m away: a third of a metre is half a degree, 20 px at 1080 lines. Three faults were found there at once and none showed at altitude: cached overlay buffers scaled by a stale `cos(latitude)` (the runway slid 0.4 m/s in north-south flight and jumped back), runway vertices stored as float32 degrees (a 0.42 m by 0.7 m grid), and a pose that jumped to every position fix (X-Plane's position is float32 too; GDL 90 is 2.4 m).
+- **Measure with `tools/svs_approach_probe.py`**, not the glass: `runway` (exact poses, drawn edge against a double-precision projection) separates the renderer from `feed` (the position path at a feed's rate and resolution). `--tree` runs either on another checkout.
+- **Never store a position as float32 degrees**, and never put anything that changes with the aircraft's position into a cached buffer. Overlay vertices are anchor-relative with east unscaled; the shader applies the frame's cosine (`docs/svs_rendering.md`, "Overlays: the frame they are drawn in").
+- **A fix is not the position.** `PoseSource` closes on each fix over `position_smoothing_s`; a slot the frame clock calls dates its value with `fix_coalesce.value_time()`, not the time it was called.
+
 ### Live profiling on the Pi
 `~/pyefis-data-venv/bin/py-spy record --pid $(pgrep -f pyEfis.py) --duration 30 --rate 200 --format raw --output /tmp/x.raw --idle` during the descent (needs sudo for ptrace), then aggregate the folded stacks by leaf and by keyword (collectors vs `paintEvent`).
 
