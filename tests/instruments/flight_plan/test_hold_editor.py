@@ -386,6 +386,54 @@ def test_show_fixes_sheet_and_fix_menu_name_the_hold(page):
         del page._fix_label
 
 
+def test_a_coded_hold_in_a_procedure_reads_as_a_hold(page):
+    # Bill, KTYS RNAV (GPS) RWY 23L via GOODL, X-Plane, 2026-12-27: the
+    # course reversal at GOODL is the approach's first slot (its IF is merged
+    # into the HF), and it listed as a plain "GOODL". Reaching it started the
+    # hold, which read as the plan refusing to sequence to RKYTP, twice.
+    proc = hold.FLAG_FROM_PROCEDURE
+    goodl = fp_model.Waypoint(id="GOODL", type="fix", lat=35.98209444, lon=-83.781375,
+                              pt="HF", crs=233.0, turn="L", dst=4.0, role="iaf", flags=proc)
+    rkytp = fp_model.Waypoint(id="RKYTP", type="fix", lat=35.883225, lon=-83.90248333,
+                              role="faf", flags=proc)
+    rw23l = fp_model.Waypoint(id="RW23L", type="fix", lat=35.81683056, lon=-83.98356389,
+                              role="map", flags=proc)
+    gross = fp_model.Waypoint(id="GROSS", type="fix", lat=35.5779, lon=-84.33622778,
+                              pt="DF", flags=proc)
+    gross_hold = gross.copy(pt="HM", crs=50.9, turn="R", dst=6.0, role="mahp")
+    page._plan = fp_model.FlightPlan(name="T", segments=[
+        fp_model.Segment(kind="approach", ident="R23L", legs=[goodl, rkytp, rw23l]),
+        fp_model.Segment(kind="missed", ident="R23L", legs=[gross, gross_hold])])
+    page._commit()
+    assert not hold.is_pilot_hold(goodl)
+    assert page._fix_label(goodl) == "GOODL IAF HOLD"
+    assert page._fix_label(rkytp) == "RKYTP FAF"
+    # The missed approach hold no longer reads as GROSS listed twice.
+    assert page._fix_label(gross) == "GROSS"
+    assert page._fix_label(gross_hold) == "GROSS MAHP HOLD"
+    seen = []
+    real = page._fix_label
+    page._fix_label = lambda wp: seen.append(wp) or real(wp)
+    try:
+        _flying(page, "", 1)             # the approach's working rows
+        page.grab()
+        assert goodl in seen
+        seen.clear()
+        page._seg_fixes = 0              # Show Fixes
+        page.grab()
+        assert goodl in seen
+        page._seg_fixes = None
+        seen.clear()
+        page._open_dto_page()            # Direct-To, FPL tab: what the pilot picks
+        page._select_dto_tab("FPL")
+        page.grab()
+        assert goodl in seen and gross_hold in seen
+    finally:
+        del page._fix_label
+    # A coded hold still goes with its procedure: no Remove Hold on it.
+    assert not page._menu_item_offered("_seg_fix_remove_hold", 0)
+
+
 # -- as published (HOLDFIX3, AER-6328) -------------------------------------------
 
 _HOLDS_SQL = """CREATE TABLE holds (hp_name TEXT, hp_no INTEGER, point_id TEXT,
