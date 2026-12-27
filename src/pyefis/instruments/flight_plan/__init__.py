@@ -1974,7 +1974,8 @@ class FlightPlan(QWidget):
         ``("seg", k)`` row standing for every leg inside it. When the active
         leg is one of those, the segment opens into nested working rows --
         ``("fix", i, role)`` for the FROM fix, the active TO fix and the next
-        fix -- and the rest ahead fold into ``("fold", k, n)``. Passed fixes
+        fix -- and the rest ahead fold into ``("fold", k, n)``. The plan's
+        first slot has no FROM row. Passed fixes
         before FROM are not repeated: the header still names the entry. A
         procedure (PA7) is the same, except that its first fix is inside the
         block: there is no plain entry row before it."""
@@ -1991,7 +1992,10 @@ class FlightPlan(QWidget):
             rows.append(("seg", k))
             if active_idx is None or not (self._segment_first_leg(k) <= active_idx <= last):
                 continue
-            rows.append(("fix", active_idx - 1, "from"))
+            if active_idx > 0:
+                # The plan's first slot is flown from the aircraft, so it
+                # has no FROM fix. Index -1 named the plan's last fix here.
+                rows.append(("fix", active_idx - 1, "from"))
             rows.append(("fix", active_idx, "to"))
             if active_idx + 1 <= last:
                 rows.append(("fix", active_idx + 1, "next"))
