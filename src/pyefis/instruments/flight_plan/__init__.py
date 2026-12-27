@@ -1974,7 +1974,8 @@ class FlightPlan(QWidget):
         ``("seg", k)`` row standing for every leg inside it. When the active
         leg is one of those, the segment opens into nested working rows --
         ``("fix", i, role)`` for the FROM fix, the active TO fix and the next
-        fix -- and the rest ahead fold into ``("fold", k, n)``. Passed fixes
+        fix -- and the rest ahead fold into ``("fold", k, n)``. The plan's
+        first slot has no FROM row. Passed fixes
         before FROM are not repeated: the header still names the entry. A
         procedure (PA7) is the same, except that its first fix is inside the
         block: there is no plain entry row before it."""
@@ -1991,7 +1992,10 @@ class FlightPlan(QWidget):
             rows.append(("seg", k))
             if active_idx is None or not (self._segment_first_leg(k) <= active_idx <= last):
                 continue
-            rows.append(("fix", active_idx - 1, "from"))
+            if active_idx > 0:
+                # The plan's first slot is flown from the aircraft, so it
+                # has no FROM fix. Index -1 named the plan's last fix here.
+                rows.append(("fix", active_idx - 1, "from"))
             rows.append(("fix", active_idx, "to"))
             if active_idx + 1 <= last:
                 rows.append(("fix", active_idx + 1, "next"))
@@ -5451,13 +5455,18 @@ class FlightPlan(QWidget):
 
     @staticmethod
     def _fix_label(wp):
-        """A fix inside a segment as its rows, sheet and menu title name it:
-        the leg label, the role, and HOLD on a hold the pilot built (HOLDFIX1),
-        so it never reads as the same fix listed twice."""
+        """A fix inside a segment as its rows, sheet, menu title and the
+        Direct-To list name it: the leg label, the role, and HOLD on a hold
+        slot. A hold the pilot built (HOLDFIX1) must not read as the same
+        fix listed twice. A coded one (a course reversal at the IAF, the
+        missed approach hold) is marked too: the engine flies the circuit
+        on reaching the fix, and a row that reads as a plain fix makes
+        that look like a refusal to sequence (Bill, KTYS RNAV 23L via
+        GOODL, 2026-12-27)."""
         label = fp_proc.leg_label(wp)
         if ROLE_ABBREV.get(wp.role):
             label = f"{label} {ROLE_ABBREV[wp.role]}"
-        if fp_hold.is_pilot_hold(wp):
+        if wp.pt in fp_hold.HOLD_PTS:
             label = f"{label} HOLD"
         return label
 
@@ -5469,9 +5478,13 @@ class FlightPlan(QWidget):
         dx = self._nest_indent(rh)
         self._draw_type_icon(p, icx + dx, y + rh / 2, ir * 0.85, wp.type)
         label = self._fix_label(wp)
+        label_right = w * 0.42
         if role == "from":
+            # A FROM row has no columns, so its label may run across them:
+            # "GOODL IAF HOLD  (from)" does not fit the fix column.
             label = f"{label}  (from)"
-        p.drawText(QRectF(lx + dx, y, w * 0.42 - lx - dx, rh),
+            label_right = w - 6
+        p.drawText(QRectF(lx + dx, y, label_right - lx - dx, rh),
                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
         if role != "from":
             self._paint_row_columns(p, w, y, rh, cols,
@@ -6012,10 +6025,7 @@ class FlightPlan(QWidget):
                 break
             selected = self._dto_target is not None and self._dto_target[:2] == ("fpl", i)
             p.setPen(QPen(QColor("#00ffff" if selected else "#ffffff")))
-            label = fp_proc.leg_label(wp)
-            role = ROLE_ABBREV.get(wp.role, "")
-            if role:
-                label = f"{label} {role}"
+            label = self._fix_label(wp)
             p.drawText(QRectF(6, y, w - 12, rh),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
             self._tap(0, y, w, rh, (lambda idx=i: self._dto_select_fpl(idx)), "row")
