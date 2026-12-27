@@ -197,3 +197,25 @@ unavailable value writes nothing.
   in `annunciate`. The item scoped key values only.
 - **The gateway** (section 5) is fix-gateway#537's, and `pyavtools.fix` is upstream.
 
+## 8. After NANKEY1 (fix-gateway#645)
+
+The database now refuses a NaN or an infinity written to a float key or to any of its aux values,
+from every writer: the key keeps its last finite value and its time stamp and reads bad until a
+finite value is written (`_refuse`, `_refuse_aux`, `_bad_now` in `src/fixgw/database.py`; the
+clear rule in fix-gateway `doc/database.rst`). Through the gateway, no row in sections 3 to 5 is
+handed a non-finite value any more; each gets the last finite value with the bad flag.
+
+- **Limits** (section 7) are covered: a non-finite limit is not stored, the kept limit still
+  alarms, and the item reads bad.
+- **The readouts with no fail look and the annunciator lamps** (section 7) can no longer be
+  handed a non-finite value through the gateway; they behave as section 7 says only if one
+  reaches pyEfis some other way.
+- **What a reader now sees is a stale value flagged bad.** A consumer that honours the flag shows
+  or treats it as bad: the pyEfis gauges (pyEfis#952) and the inner loop's altitude datum, which
+  is not fed a bad `ALT`. The other gateway consumers in section 5 were not re-checked for it.
+- **Likelihood** is still not scored, and the survey of the source plugins is still open. With
+  the rule in place it would rate how often a key reads bad, not how often a reader is misled.
+
+`tests/test_nonfinite_values.py` in fix-gateway: 57 of 62 fail on 904f5b1a, the commit before the
+merge, and all 62 pass on the merge 52fe8bb5 and on `dev` 619be32a. GW-7 and O16 in the assessment
+carry the result.
