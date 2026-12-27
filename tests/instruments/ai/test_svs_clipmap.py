@@ -33,7 +33,7 @@ def test_a_snap_moves_the_level_one_whole_cell_and_flips_its_parity():
     e = math.floor(50_000.0 / sp) * sp
     before = svs_gl.level_placement(e + sp - 0.01, 70_000.0, sp, n)
     after = svs_gl.level_placement(e + sp + 0.01, 70_000.0, sp, n)
-    assert after[0] - before[0] == pytest.approx(sp)
+    assert after[0] - before[0] == 1.0
     assert after[1] == before[1]
     assert after[2] == 1.0 - before[2]
     assert after[3] == before[3]
@@ -45,17 +45,17 @@ def test_parity_names_the_vertices_on_the_coarser_lattice(e):
     # cell index is even: cell index a of a level whose corner parity is p
     # is on it exactly when (a + p) is even.
     sp, n = 123.5, 64
-    ox, _, par_x, _ = svs_gl.level_placement(e, 0.0, sp, n)
+    cx, _, par_x, _ = svs_gl.level_placement(e, 0.0, sp, n)
+    assert cx == int(cx)
     for a in range(n + 1):
-        absolute_cell = round((ox + a * sp) / sp)
-        assert ((a + par_x) % 2 == 0) == (absolute_cell % 2 == 0)
+        assert ((a + par_x) % 2 == 0) == ((int(cx) + a) % 2 == 0)
 
 
 def test_the_aircraft_is_within_one_cell_of_the_level_centre():
     sp, n = 61.7, 64
     for e in np.linspace(40_000.0, 40_000.0 + 3 * sp, 40):
-        ox, oy, _, _ = svs_gl.level_placement(float(e), float(e), sp, n)
-        centre = ox + (n // 2) * sp
+        cx, cy, _, _ = svs_gl.level_placement(float(e), float(e), sp, n)
+        centre = (cx + n // 2) * sp
         assert 0.0 <= e - centre < sp
 
 
@@ -106,9 +106,9 @@ def _on_triangles(tris, heights, x, y):
 def test_the_morph_target_lies_on_the_coarser_levels_triangles():
     # The shader's rule for a vertex between coarse vertices: the mean of
     # the two points one fine cell either side of it along d.
-    assert ("vec2 d = vec2(odd.x, -odd.y) * u_level_spacing;"
+    assert ("vec2 d = vec2(odd.x, -odd.y) * u_level_scale;"
             in svs_gl._VERT_BODY)
-    assert ("vec3 coarse = 0.5 * (surface(gxy + d) + surface(gxy - d));"
+    assert ("vec3 coarse = 0.5 * (surface(cell + d) + surface(cell - d));"
             in svs_gl._VERT_BODY)
 
     # The coarser level's mesh, from the template the renderer draws: a
@@ -176,10 +176,34 @@ def test_the_grid_frame_does_not_move_with_aircraft_latitude():
 
 def test_the_vertex_shader_samples_in_the_grid_frame():
     body = svs_gl._VERT_BODY
-    assert "vec3 surf = surface(gxy);" in body
+    assert "vec3 surf = surface(cell);" in body
     assert "vec2 exy = vec2(gxy.x * u_east_scale, gxy.y);" in body
-    # Nothing samples the heightmap at a camera-frame position.
-    assert not re.search(r"surface\(\s*exy", body)
+    # Nothing samples the heightmap at a metre position, camera or grid.
+    assert not re.search(r"surface\(\s*[eg]xy", body)
+
+
+def test_two_levels_reach_a_shared_point_through_the_same_whole_number():
+    # A level-k vertex and the level-(k+1) vertex at the same ground point
+    # must hand surface() the identical lattice index, in float32, so the
+    # texture coordinate is bit-identical and a point-sampling GPU cannot
+    # give the two levels different texels.
+    body = svs_gl._VERT_BODY
+    assert "vec2 cell = (u_level_origin + a_cell) * u_level_scale;" in body
+    assert "vec2 uv = (cell * u_texel_step + 0.5) / u_patch_texels;" in body
+    f = np.float32
+    n, base, e = 64, 61.744, 58_857.3
+    for k in range(5):
+        fine = svs_gl.level_placement(e, e, base * 2 ** k, n)
+        coarse = svs_gl.level_placement(e, e, base * 2 ** (k + 1), n)
+        for a in range(n + 1):
+            if (a + fine[2]) % 2:
+                continue                      # not on the coarser lattice
+            cell_fine = (f(fine[0]) + f(a)) * f(2 ** k)
+            a_coarse = (fine[0] + a) / 2 - coarse[0]
+            assert 0 <= a_coarse <= n and a_coarse == int(a_coarse)
+            cell_coarse = (f(coarse[0]) + f(a_coarse)) * f(2 ** (k + 1))
+            assert cell_fine == cell_coarse
+            assert cell_fine.tobytes() == cell_coarse.tobytes()
 
 
 # --- the ground pattern ------------------------------------------------

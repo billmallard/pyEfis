@@ -91,6 +91,9 @@ uniform float u_ac_n;              // aircraft ENU north, metres
 uniform float u_earth_curv;        // 1/(2R_earth), or 0 when disabled
 uniform float u_patch_texels;      // heightmap texture dimension in px
 uniform vec2  u_patch_extent_m;    // heightmap patch size in GRID metres
+uniform vec2  u_texel_step;        // heightmap texels per level-0 cell,
+                                   // east and north (north is 1)
+uniform float u_base_m;            // level-0 cell size, grid metres
 uniform float u_east_scale;        // grid east -> ENU east. The level grid
                                    // is laid out in a frame fixed to the
                                    // PATCH (east scaled by the patch-centre
@@ -99,9 +102,10 @@ uniform float u_east_scale;        // grid east -> ENU east. The level grid
                                    // The camera frame scales east by the
                                    // AIRCRAFT's cosine; this is their ratio.
 uniform vec2  u_ac_grid;           // aircraft position in the grid frame
-uniform float u_level_spacing;     // this level's cell size, metres
-uniform vec2  u_level_origin;      // this level's SW corner, grid metres
-                                   // (snapped to whole cells — what
+uniform float u_level_scale;       // this level's cell size in level-0
+                                   // cells: 2^level
+uniform vec2  u_level_origin;      // this level's SW corner in its own
+                                   // cells, whole numbers (snapped — what
                                    // pins vertices to the WORLD)
 uniform vec2  u_level_parity;      // the SW corner's cell index mod 2:
                                    // which vertices sit on the next-
@@ -130,17 +134,22 @@ const float FT_PER_M      = 3.28084;
 const float SLOPE_EXAG    = 1.0;
 const float WATER_THR_M   = -1000.0;
 
-// What one level-grid vertex draws at a grid position: (height in metres,
-// water-clamped; Lambert term; water flag).
-vec3 surface(vec2 p_grid) {
-    // Heightmap UV: the grid origin IS the patch SW corner. The patch grid
+// What one level-grid vertex draws at a lattice point: (height in metres,
+// water-clamped; Lambert term; water flag). *cell* is the point's index on
+// the LEVEL-0 lattice, a whole number on each axis. Every level reaches a
+// shared point through the same whole number, so two levels sampling one
+// ground point compute bit-identical texture coordinates. Reached as
+// origin + cell * spacing in metres, the two differed in the last bits,
+// and a GPU that point-samples the float heightmap (V3D) could then give
+// the two levels different texels for the same point.
+vec3 surface(vec2 cell) {
+    // Heightmap UV: lattice point 0 IS the patch SW corner. The patch grid
     // is EDGE-INCLUSIVE (w samples spanning the extent, sample 0 on the SW
     // edge, sample w-1 on the NE edge), so map through texel CENTERS:
-    // uv = (frac * (w-1) + 0.5) / w. Without this half-texel correction the
+    // uv = (texel + 0.5) / w. Without this half-texel correction the
     // sampled ground shifts by up to half a texel, and vertex-to-texel
     // alignment differs between patch rebuilds.
-    vec2 uv = (p_grid / u_patch_extent_m * (u_patch_texels - 1.0) + 0.5)
-              / u_patch_texels;
+    vec2 uv = (cell * u_texel_step + 0.5) / u_patch_texels;
 
     float elev_m_raw = texture(u_heightmap, uv).r;
     float is_water   = step(elev_m_raw, WATER_THR_M);
@@ -162,11 +171,12 @@ vec3 surface(vec2 p_grid) {
 }
 
 void main() {
-    // Grid position: fixed for a given (level origin, cell) — the
-    // camera moves through a static mesh, so the terrain surface is
-    // sampled at identical points every frame (no swim).
-    vec2 gxy = u_level_origin + a_cell * u_level_spacing;
-    vec3 surf = surface(gxy);
+    // Lattice point, then grid position: fixed for a given (level origin,
+    // cell) — the camera moves through a static mesh, so the terrain
+    // surface is sampled at identical points every frame (no swim).
+    vec2 cell = (u_level_origin + a_cell) * u_level_scale;
+    vec2 gxy = cell * u_base_m;
+    vec3 surf = surface(cell);
 
     // --- clipmap vertex-morph band -----------------------------------
     // Toward this level's outer edge, morph the vertex onto what the
@@ -195,8 +205,8 @@ void main() {
                           / (u_morph_band.z - u_morph_band.y), 0.0, 1.0);
         if (w_m > 0.0) {
             vec2 odd = mod(a_cell + u_level_parity, 2.0);
-            vec2 d = vec2(odd.x, -odd.y) * u_level_spacing;
-            vec3 coarse = 0.5 * (surface(gxy + d) + surface(gxy - d));
+            vec2 d = vec2(odd.x, -odd.y) * u_level_scale;
+            vec3 coarse = 0.5 * (surface(cell + d) + surface(cell - d));
             surf = mix(surf, coarse, vec3(w_m, w_l, w_m));
         }
     }
@@ -267,15 +277,15 @@ def morph_band(n_cells):
 
 def level_placement(grid_e, grid_n, spacing, n_cells):
     """Where one clipmap level sits for an aircraft at (*grid_e*, *grid_n*):
-    its SW corner in grid metres, and that corner's cell index mod 2 on each
-    axis. The corner is snapped to whole cells, so the level's vertices are
-    fixed ground points; the parity tells the shader which of them are also
-    vertices of the next-coarser level (the even ones)."""
+    its SW corner as a whole number of the level's own cells from the grid
+    origin, and that number mod 2, on each axis. The corner is snapped to
+    whole cells, so the level's vertices are fixed ground points; the parity
+    tells the shader which of them are also vertices of the next-coarser
+    level (the even ones)."""
     half_cells = n_cells // 2
-    ix = math.floor(grid_e / spacing)
-    iy = math.floor(grid_n / spacing)
-    return ((ix - half_cells) * spacing, (iy - half_cells) * spacing,
-            float((ix - half_cells) % 2), float((iy - half_cells) % 2))
+    cx = math.floor(grid_e / spacing) - half_cells
+    cy = math.floor(grid_n / spacing) - half_cells
+    return (float(cx), float(cy), float(cx % 2), float(cy % 2))
 
 
 # The ground pattern's octaves: (offset uniform, scale on v_tex). The scales
@@ -1194,20 +1204,25 @@ class SVSGLRenderer:
                 base_m = ext_n / max(self._patch_texels - 1.0, 1.0)
                 self._program.setUniformValue(
                     self._u["u_morph_band"], *morph_band(n_cells))
+                self._program.setUniformValue(
+                    self._u["u_base_m"], float(base_m))
+                # One level-0 cell is one texel north, and base_m of grid
+                # east: 1 / grid_cos texels.
+                self._program.setUniformValue(
+                    self._u["u_texel_step"], float(1.0 / grid_cos), 1.0)
                 for k in range(p._clip_levels - 1, -1, -1):
                     gl.glClear(gl.GL_DEPTH_BUFFER_BIT)
                     spacing = base_m * (2 ** k)
                     half = (n_cells / 2.0) * spacing
-                    ox, oy, par_x, par_y = level_placement(
+                    cx, cy, par_x, par_y = level_placement(
                         self._frame_grid_e, self._frame_ac_n, spacing,
                         n_cells)
                     self._program.setUniformValue(
                         self._u["u_level_parity"], par_x, par_y)
                     self._program.setUniformValue(
-                        self._u["u_level_spacing"], float(spacing))
+                        self._u["u_level_scale"], float(2 ** k))
                     self._program.setUniformValue(
-                        self._u["u_level_origin"],
-                        float(ox), float(oy))
+                        self._u["u_level_origin"], cx, cy)
                     self._program.setUniformValue(
                         self._u["u_level_half"], float(half))
                     # Geomorph toward the next-coarser level; the
@@ -2134,7 +2149,8 @@ class SVSGLRenderer:
                      "u_patch_texels", "u_haze_inv",
                      "u_patch_extent_m",
                      "u_tex_off0", "u_tex_off1", "u_tex_off2", "u_tex_offg",
-                     "u_level_spacing", "u_level_origin",
+                     "u_level_scale", "u_level_origin",
+                     "u_texel_step", "u_base_m",
                      "u_level_half", "u_morph_on",
                      "u_east_scale", "u_ac_grid", "u_level_parity",
                      "u_morph_band",

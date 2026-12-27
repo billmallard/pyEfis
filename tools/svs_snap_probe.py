@@ -55,6 +55,9 @@ def _args():
     ap.add_argument("--plain", action="store_true",
                     help="ground texture and grid off: geometry and light only")
     ap.add_argument("--out", default="")
+    ap.add_argument("--save", default="", metavar="DIR",
+                    help="snaps mode: write each snap's before frame and its "
+                         "difference image (x8) here")
     return ap.parse_args()
 
 
@@ -127,6 +130,10 @@ def main():
         d = np.abs(x - y).max(axis=2)
         return (d > 2).mean() * 100, (d > 12).mean() * 100, int(d.max())
 
+    def write(px, path):
+        px = np.ascontiguousarray(np.clip(px, 0, 255).astype(np.uint8))
+        QImage(px.data, w, h, w * 3, QImage.Format.Format_RGB888).save(path)
+
     first = render(a.lat, a.lon)
     g = svs._gl_renderer
     base = 2.0 * M_PER_DEG / (g._patch_texels - 1.0)
@@ -141,8 +148,7 @@ def main():
 
     if a.mode == "still":
         out = a.out or "svs_probe.png"
-        px = np.ascontiguousarray(first.astype(np.uint8))
-        QImage(px.data, w, h, w * 3, QImage.Format.Format_RGB888).save(out)
+        write(first, out)
         print("wrote", out)
         return
 
@@ -163,9 +169,15 @@ def main():
                 sp = base * 2 ** k
                 m = math.ceil(at / sp)
                 m += 1 if m % 2 == 0 else 0     # odd: levels 0..k, no higher
+                before, after = move(m * sp - eps), move(m * sp + eps)
                 print("%-5s snap, levels 0..%d:   >2 levels %6.3f%%   >12 "
-                      "%6.3f%%   max %d" % ((axis, k) + changed(
-                          move(m * sp - eps), move(m * sp + eps))))
+                      "%6.3f%%   max %d" % ((axis, k) + changed(before, after)))
+                if a.save:
+                    os.makedirs(a.save, exist_ok=True)
+                    stem = os.path.join(a.save, "%s_L%d" % (axis, k))
+                    write(before, stem + "_before.png")
+                    write(np.abs(before - after).max(axis=2, keepdims=True)
+                          .repeat(3, axis=2) * 8, stem + "_diff.png")
         return
 
     step = a.gs / 30.0

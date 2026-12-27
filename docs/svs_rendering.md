@@ -61,7 +61,8 @@ the `svs_` prefix).
   builds a `(cells+1) x (cells+1)` grid of integer cell coordinates, 4,225
   vertices at the default, uploaded once to a static VBO
   (`svs_gl.py:1915-1975`). The vertex shader places a vertex at
-  `u_level_origin + a_cell * u_level_spacing` (`svs_gl.py:145`).
+  lattice index `(u_level_origin + a_cell) * u_level_scale`, times the
+  level-0 cell size (vertex shader `main`, `svs_gl.py`).
 - **Spacing doubles per level.** Level `k` has spacing
   `base_m * 2**k` and half-extent `(cells / 2) * spacing`
   (`svs_gl.py:1021-1025`). `base_m` is one heightmap texel: the patch's
@@ -81,11 +82,12 @@ cost. Raising `clipmap_levels` adds one coarser ring per step.
 
 ### World-snapped grid
 
-Each level's origin is snapped to its own spacing every frame
-(`level_placement`, `svs_gl.py`):
+Each level's origin is snapped to its own spacing every frame, as a whole
+number of the level's cells from the patch SW corner (`level_placement`,
+`svs_gl.py`):
 
-    ox = (floor(grid_e / spacing) - cells / 2) * spacing
-    oy = (floor(grid_n / spacing) - cells / 2) * spacing
+    cx = floor(grid_e / spacing) - cells / 2
+    cy = floor(grid_n / spacing) - cells / 2
 
 A vertex therefore always sits on the same ground point. Turning changes
 nothing in the mesh; forward flight only swaps cells at a level's edge
@@ -104,6 +106,17 @@ aircraft latitude, and the whole mesh slid east-west over the heightmap as
 the aircraft flew north or south (about 1 m/s at 190 kt and 36 N). Outer
 levels sample the heightmap one vertex per kilometre, so the far terrain
 re-lit itself continuously.
+
+**A vertex is a whole number before it is a position.** The shader forms
+each vertex's index on the level-0 lattice, `(u_level_origin + a_cell) *
+u_level_scale`, and derives both the heightmap coordinate and the metre
+position from that. Two levels reach a ground point they share through
+the same whole number, so their texture coordinates are bit-identical. The
+Pi's V3D point-samples the float heightmap; when the two levels each
+summed `origin + cell * spacing` in metres, the last bits differed and
+V3D could hand them different texels for one point, which showed as a
+faint lit strip at a ring edge after a snap (0.6 to 1.0% of the frame in
+the worst cases measured, against 0.001% with whole numbers).
 
 ### Draw order, depth, and the annulus index buffers
 
