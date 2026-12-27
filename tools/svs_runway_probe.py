@@ -137,6 +137,28 @@ class _Mesh:
         return out
 
 
+def _moved(mesh, rwy, planes, level, lattice_level):
+    """The vertices the runway planes move near *rwy* on a lattice: how many,
+    and the most each way, ft (raised: the plane over the DEM; lowered: the
+    DEM over the plane)."""
+    s = mesh.base_m * 2 ** lattice_level
+    centre, u, v, _h1, _h2 = rt.runway_rect(rwy, mesh.o_lat, mesh.o_lon,
+                                            mesh.grid_cos)
+    ext = np.abs(u) + np.abs(v) + 2 * s
+    xs = np.arange(math.floor((centre[0] - ext[0]) / s),
+                   math.ceil((centre[0] + ext[0]) / s) + 1) * s
+    ys = np.arange(math.floor((centre[1] - ext[1]) / s),
+                   math.ceil((centre[1] + ext[1]) / s) + 1) * s
+    g = np.array([(x, y) for x in xs for y in ys])
+    h0, w0 = mesh.surface(g)
+    h1, _w1 = rt.flatten(g, s, h0, w0, planes, 2.0 ** level)
+    d = (h1 - h0) * FT
+    on = d != 0.0
+    if not on.any():
+        return 0, 0.0, 0.0
+    return int(on.sum()), max(0.0, d.max()), max(0.0, -d.min())
+
+
 def _stations(mesh, rwy):
     """Left, centre and right at STATIONS along the runway: (lat/lon points,
     grid points, drawn runway height ft)."""
@@ -227,6 +249,10 @@ def main():
                     continue
                 d1 = rwy_ft - mesh.drawn(gp, lvl, planes, lat_lvl) * FT
                 print(_row(name + " after", d1))
+                n_mv, up, down = _moved(mesh, rwy, planes, lvl,
+                                        lvl if lat_lvl is None else lat_lvl)
+                print("  %-14s %d vertices moved: raised up to %.1f ft, "
+                      "lowered up to %.1f ft" % ("", n_mv, up, down))
                 key = (ident, rwy["name"])
                 worst[key] = max(worst.get(key, 0.0), float(np.abs(d1).max()))
     if worst:
