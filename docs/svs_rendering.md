@@ -223,8 +223,12 @@ GLSL inserted into `_VERT_BODY`):
   edge can then differ by the float near a runway, under a pixel at that
   range.
 - **Both directions.** Where the DEM is above the runway the terrain comes
-  down to it within the same footprint. Safety and Compliance review that
-  case under TER-3 (`docs/safety/fha_avionics_stack.md`).
+  down to it within the same footprint. On the coarse rings that moves
+  real terrain a long way: at Aspen a valley-wall vertex one ring-2 cell
+  from the runway is drawn 180 ft low (218 ft in ring 2's geomorph band),
+  and at Telluride the canyon beside the mesa up to 767 ft high in the band
+  (`docs/images/svsrwy1/probe_beelink.txt`). Safety and Compliance review
+  the lowered case under TER-3 (`docs/safety/fha_avionics_stack.md`).
 - **Not trusted:** a runway with an end elevation more than
   `MAX_END_GAP_FT` (75 ft) from the DEM at that end (a missing NASR
   elevation reads 0 ft), and a runway without both elevations.
