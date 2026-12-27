@@ -213,6 +213,11 @@ handed a non-finite value any more; each gets the last finite value with the bad
 - **What a reader now sees is a stale value flagged bad.** A consumer that honours the flag shows
   or treats it as bad: the pyEfis gauges (pyEfis#952) and the inner loop's altitude datum, which
   is not fed a bad `ALT`. The other gateway consumers in section 5 were not re-checked for it.
+- **Infinities** are covered by the gateway rule alone. The FIX client library (`pyavtools.fix`)
+  clamps every value to the key's bound before a widget sees it, so an infinity from any other
+  FIX server is drawn valid at the bound; pyEfis's own guard (section 7) only ever sees a NaN.
+- **A NaN `min` or `max`** in a key's own configuration still turns that clamp off with no log.
+  The rule covers written values and limits, not the bounds.
 - **Likelihood** is still not scored, and the survey of the source plugins is still open. With
   the rule in place it would rate how often a key reads bad, not how often a reader is misled.
 
