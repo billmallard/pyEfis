@@ -147,8 +147,13 @@ A fix inside an airway or procedure offers **Hold...** too, and a hold you
 built there offers **Remove Hold**. While you fly a hold that ends only when
 you end it (`HM`), whether you built it or it came with a procedure such as a
 missed approach, the menu's Suspend item reads **Exit hold**: the hold ends at
-the next pass over the fix. In the list and its menus, a hold you built reads
-`<fix> HOLD`.
+the next pass over the fix. In the list, its menus and the Direct To page, a
+hold reads `<fix> HOLD`, whether you built it or it came with a procedure.
+
+A course reversal coded at an approach's first fix is a hold of this kind:
+`GOODL IAF HOLD`. The plan flies one circuit when you reach the fix, then
+sequences by itself. Going Direct To that row still flies the hold. To go
+straight in without it, use **Activate Leg** on the fix after it.
 
 Touch an airway row for **Change Exit**, **Change Entry**, **Show Fixes**
 (each fix with its course, distance and MEA), **Load Airway at** its exit

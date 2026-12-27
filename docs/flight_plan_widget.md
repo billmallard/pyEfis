@@ -351,8 +351,9 @@ segments; Reject drops it. No FIX key is added.
   the highest leg minimum). DTK is blank (an airway changes course), DIS is
   the airway's own length and CUM runs to its exit. While the active leg is
   inside the airway, its working rows nest under it, indented one icon
-  column on a grey tree line: the FROM fix (`past_color`, "(from)"), the
-  active TO fix and the next fix; the fixes still ahead fold into
+  column on a grey tree line: the FROM fix (`past_color`, "(from)"; none
+  when the active fix is the plan's first slot, which is flown from the
+  aircraft), the active TO fix and the next fix; the fixes still ahead fold into
   "+ N more ▸", which opens Show Fixes. Fixes already passed before FROM are
   not repeated. Tapping the segment row opens the **segment menu**: Change
   Exit / Change Entry (the airway's other fixes through the same picker as
@@ -364,7 +365,11 @@ segments; Reject drops it. No FIX key is added.
   distance and MEA of the leg into it; tapping a fix (there, or a nested
   working row) offers Direct To, Activate Leg, Hold... and WPT Info for that one fix, and
   Remove Hold on a hold the pilot built (`FlightPlan.remove_hold`, which
-  leaves the segment whole).
+  leaves the segment whole). Every hold slot inside a segment reads
+  `<fix> HOLD` in these rows, the sheet, the menu title and the Direct-To
+  page's FPL tab (`_fix_label`), a coded `HF`/`HM`/`HA` included: a course
+  reversal merged into an approach's first fix is otherwise a plain fix
+  that the engine will not sequence past.
   Renders: `docs/images/rs3_fpl_segments/` (`tools/render_fpl_segments.py`).
 - **Procedure segment rows** (PA7) -- a loaded departure, arrival, approach
   and missed approach are each one segment row, the same two-line row as an
