@@ -58,7 +58,7 @@ airspeed bands; see
 | `GSV` | | Vertical deviation valid | HSI | |
 | `NAVTYPE` | | VOR or LOC, for the source tab; nothing in fix-gateway publishes it today | HSI | |
 | `NAVSUPP` | | 1 when the selected NAV radio is a supplemental receiver | HSI (amber `SUPP` mark) | |
-| `NAV1CRS`, `NAV2CRS` | deg | Course set on each NAV radio | | the HSI's CRS edit |
+| `NAV1CRS`, `NAV2CRS` | deg | Course set on each NAV radio | `nav_radio` (its CRS box) | the HSI's CRS edit, each `nav_radio`'s CRS box |
 | `BRG1`, `BRG2` | deg | Bearing pointers 1 and 2 | HSI | |
 | `BRG1SRC`, `BRG2SRC` | | What each bearing pointer points at | HSI | the HSI's BRG tab and bearing labels |
 | `VOR1BRG`, `VOR2BRG` | deg | Bearing to each VOR | HSI (CRS push) | |
@@ -229,6 +229,7 @@ its unusable-fuel band); see
 | `NAV{radio_id}FREQ`, `NAV{radio_id}STDFREQ`, `NAV{radio_id}ID`, `NAV{radio_id}TYPE` | A NAV radio's active and standby frequency (MHz), the station ident it decoded, and the station type (0 none, 1 VOR, 2 LOC, 3 LOC back course), read by `nav_radio` | the radio |
 | `NAV{radio_id}STDFREQSET` | The NAV standby frequency asked for, whole kHz | `nav_radio`'s knob |
 | `NAVCMD{radio_id}` | A request to the NAV radio, `"<seq> SWAP"` | `nav_radio`'s flip-flop key and push |
+| `NAV{radio_id}CRS`, `VOR{radio_id}BRG` | The radio's course, and the bearing to its station that a push on CRS sets it to | `NAV{radio_id}CRS`: `nav_radio`'s CRS box and the HSI's CRS edit |
 | `XPDRCODE`, `XPDRMODE`, `XPDRREPLY`, `XPDRIDENT`, `XPDRALT`, `XPDRADSB`, `XPDRFLTID` | The transponder's code (four digits 0-7), mode (0 OFF, 1 STBY, 2 ON, 3 ALT, 4 GND, 5 TEST), reply light, IDENT period, reported pressure altitude, ADS-B Out state and flight ID, read by `xpdr` | the transponder |
 | `XPDRSPECIAL` | The special series the code is in (0 none, 1 7500, 2 7600-7677, 3 7700-7776, 4 7777), which `xpdr` annunciates | fix-gateway's compute |
 | `XPDRCMD` | A request to the transponder, `"<seq> CODE dddd"`, `VFR`, `MODE ...` or `IDENT` | `xpdr`'s keypad, knob and keys |

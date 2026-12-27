@@ -74,8 +74,8 @@ def test_the_drive_reached_the_core_write_paths_of_the_pilot_set_keys(audit):
     """Not vacuous: the shipped PFD's baro box, selected altitude, heading bug and NAV1
     course are written during the drive, each from its owning instrument. NAVSRC is not:
     buttons/cdi-source.yaml ships, but no default screen places it. Nor are NAV2CRS,
-    IASSEL, VSSEL and BANKBUG: no default screen edits them. The autopilot targets are
-    driven on their own below."""
+    IASSEL, VSSEL and BANKBUG: no default screen edits them. The autopilot targets and
+    the nav_radio's course are driven on their own below."""
     writers = collections.defaultdict(set)
     for w in audit["writes"]:
         writers[w["key"]].add(w["writer"])
@@ -253,3 +253,65 @@ def test_the_autopilot_target_writers_are_core_write_paths(doc, target_writes, q
     # head's step: four writes, each recorded at the value set and at output_value().
     assert sum(w["key"] == "VSSEL" for w in target_writes) == 8, target_writes
     assert core_rules.write_violations(doc, target_writes) == {}
+
+
+# The NAV radio's course (NAVCRS1). No shipped default screen places a nav_radio, so the
+# drive above never reaches its CRS box: drive it here, through the same recorder, on the
+# real edit path, the knob's steps and its push to the bearing.
+NAV_COURSE_KEYS = [
+    (pattern % n, dtype, lo, hi, tol, value)
+    for n in (1, 2)
+    for pattern, dtype, lo, hi, tol, value in (
+        ("NAV%dFREQ", "float", 0.0, 117.95, 2000, 114.9),
+        ("NAV%dSTDFREQ", "float", 0.0, 117.95, 2000, 110.3),
+        ("NAV%dID", "str", None, None, 2000, "RZS"),
+        ("NAV%dTYPE", "float", 0.0, 3.0, 2000, 1.0),
+        ("NAV%dCRS", "float", 0.0, 359.9, 0, 45.0),
+        ("VOR%dBRG", "float", 0.0, 359.9, 2000, 77.0),
+        ("NAV%dSTDFREQSET", "int", 0, 300000, 0, 0),
+        ("NAVCMD%d", "str", None, None, 0, ""),
+    )
+]
+
+
+@pytest.fixture
+def course_writes(fix, monkeypatch):
+    from tests.safety import boot_probe
+    for key, dtype, lo, hi, tol, value in NAV_COURSE_KEYS:
+        fix.db.define_item(key, key, dtype, lo, hi, "", tol, "")
+        item = fix.db.get_item(key)
+        item.value = value
+        item.old = item.bad = item.fail = False
+    # record_writes replaces the class attributes; monkeypatch puts them back.
+    monkeypatch.setattr(fix.DB_Item, "value", fix.DB_Item.value)
+    monkeypatch.setattr(fix.DB_Item, "output_value", fix.DB_Item.output_value)
+    writes = []
+    boot_probe.record_writes(fix, writes)
+    return writes
+
+
+def test_the_nav_radio_course_writer_is_a_core_write_path(doc, course_writes, qtbot):
+    """NAV1CRS and NAV2CRS from each nav_radio's CRS box: a listed core write path, so
+    dropping the radio from pilot_set fails here."""
+    from pyefis.instruments import radio
+
+    for n in (1, 2):
+        w = radio.NavRadio()
+        qtbot.addWidget(w)
+        w.radio_id = n
+        w._field_pending = radio.FIELD_CRS    # what a touch on CRS sets (_take)
+        assert w.enc_select()
+        w._field_pending = None
+        assert w.enc_changed(1)
+        assert w.enc_outer_changed(1)
+        assert w.enc_clicked()
+        w.enc_highlight(False)
+
+    writers = collections.defaultdict(set)
+    for w in course_writes:
+        writers[w["key"]].add(w["writer"])
+    for key in ("NAV1CRS", "NAV2CRS"):
+        assert writers[key] == {"src/pyefis/instruments/radio/__init__.py"}, writers
+    # Three writes a radio, each recorded at the value set and at output_value().
+    assert sum(w["key"] == "NAV1CRS" for w in course_writes) == 6, course_writes
+    assert core_rules.write_violations(doc, course_writes) == {}
