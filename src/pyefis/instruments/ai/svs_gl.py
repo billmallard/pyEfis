@@ -552,24 +552,59 @@ void main() {
 # by the GL pipeline — much simpler than the Sutherland-Hodgman the CPU
 # path runs.
 
-_OVERLAY_VERT_BODY = """
-in vec3 a_world_pos;   // ENU metres (east, north, up-MSL) — see camera.py
+# OVERLAY FRAME. Every overlay vertex (runways and their markings, water,
+# roads, obstacles, flags, PAPI, traffic) is uploaded as
+#     x = (lon - anchor_lon) * M_PER_DEG_LAT      unscaled: not yet metres
+#     y = (lat - anchor_lat) * M_PER_DEG_LAT      metres north
+#     z = metres MSL
+# from an anchor within OVERLAY_ANCHOR_REACH_DEG of the aircraft, and the
+# vertex shader turns x into metres east with this frame's cos(aircraft
+# latitude). Two things depend on that split:
+#   - a buffer holds nothing that changes as the aircraft moves, so a cached
+#     one is never stale. Until pyEfis #1049 the buffers were in metres,
+#     scaled by the cosine at upload and re-uploaded only when it changed in
+#     the fourth decimal, while the camera and the terrain used each frame's
+#     own: flying north or south a runway slid east or west at about 0.4 m/s
+#     (Aspen, 65 kt), to 3 m and more, and jumped back on the re-upload;
+#   - the numbers are small. From the heightmap patch corner they reached
+#     200 km, where a float32 holds 1.6 cm; within the anchor's reach it
+#     holds a millimetre, and the matrix carries no horizontal translation
+#     to cancel against.
+OVERLAY_ANCHOR_REACH_DEG = 0.05
 
-uniform mat4  u_vp;
-uniform float u_ac_e;
+
+def overlay_anchor(anchor, ac_lat, ac_lon, reach=OVERLAY_ANCHOR_REACH_DEG):
+    """The overlay frame's origin for an aircraft at (ac_lat, ac_lon):
+    *anchor* while the aircraft is within *reach* degrees of it on both
+    axes, else the aircraft's own position. Moving it re-uploads every
+    cached overlay buffer, so it moves once per several kilometres flown
+    and never back and forth across a line."""
+    if (anchor is None or abs(ac_lat - anchor[0]) > reach
+            or abs(ac_lon - anchor[1]) > reach):
+        return (float(ac_lat), float(ac_lon))
+    return anchor
+
+
+_OVERLAY_VERT_BODY = """
+in vec3 a_world_pos;   // overlay frame (see OVERLAY FRAME): x, y, up-MSL m
+
+uniform mat4  u_vp;          // camera-relative: no horizontal translation
+uniform float u_ac_e;        // the aircraft, in the overlay frame
 uniform float u_ac_n;
+uniform float u_east_scale;  // cos(aircraft latitude), this frame
 uniform float u_earth_curv;
 
 out float v_dist;
 
 void main() {
-    float de = a_world_pos.x - u_ac_e;
+    // Metres east and north of the aircraft. Both operands are within a
+    // few kilometres of the anchor, so the difference keeps millimetres.
+    float de = (a_world_pos.x - u_ac_e) * u_east_scale;
     float dn = a_world_pos.y - u_ac_n;
     float d2 = de * de + dn * dn;
     v_dist = sqrt(d2);
     float drop = u_earth_curv * d2;
-    gl_Position = u_vp * vec4(
-        a_world_pos.x, a_world_pos.y, a_world_pos.z - drop, 1.0);
+    gl_Position = u_vp * vec4(de, dn, a_world_pos.z - drop, 1.0);
 }
 """
 
@@ -625,22 +660,22 @@ void main() {
 # polygon grey shows through outside the glyph strokes.
 
 _TEXT_VERT_BODY = """
-in vec3 a_world_pos;   // ENU metres (east, north, up-MSL)
+in vec3 a_world_pos;   // overlay frame (see OVERLAY FRAME): x, y, up-MSL m
 in vec2 a_uv;          // atlas UV for this quad corner
 
-uniform mat4  u_vp;
+uniform mat4  u_vp;          // camera-relative, as the overlay shader's
 uniform float u_ac_e;
 uniform float u_ac_n;
+uniform float u_east_scale;
 uniform float u_earth_curv;
 
 out vec2 v_uv;
 
 void main() {
-    float de = a_world_pos.x - u_ac_e;
+    float de = (a_world_pos.x - u_ac_e) * u_east_scale;
     float dn = a_world_pos.y - u_ac_n;
     float drop = u_earth_curv * (de * de + dn * dn);
-    gl_Position = u_vp * vec4(
-        a_world_pos.x, a_world_pos.y, a_world_pos.z - drop, 1.0);
+    gl_Position = u_vp * vec4(de, dn, a_world_pos.z - drop, 1.0);
     v_uv = a_uv;
 }
 """
@@ -889,6 +924,8 @@ class SVSGLRenderer:
         # Widest line width the driver supports (queried lazily on the
         # first obstacle draw; 1.0 on desktop core profiles, ~10 on V3D).
         self._max_line_width: float | None = None
+        # Origin of the overlay frame (lat, lon); see OVERLAY FRAME.
+        self._anchor = None
         # Persistent per-layer VBOs for the large static overlays
         # (water, highways): slot -> {vao, vbo, ref, n, frame}.
         self._layer_buffers = {}
@@ -1055,6 +1092,19 @@ class SVSGLRenderer:
         self._frame_ac_e = ac_e
         self._frame_ac_n = ac_n
         self._frame_lat_cos = lat_cos
+        # The overlays' camera (see OVERLAY FRAME): the same view with the
+        # aircraft at the horizontal origin, because their shaders hand it
+        # positions already relative to the aircraft.
+        self._anchor = overlay_anchor(getattr(self, "_anchor", None),
+                                      ac_lat, ac_lon)
+        self._frame_ovl_e = (ac_lon - self._anchor[1]) * M_PER_DEG_LAT
+        self._frame_ovl_n = (ac_lat - self._anchor[0]) * M_PER_DEG_LAT
+        vp_ovl = view_projection(0.0, 0.0, ac_u, heading_deg, pitch_deg,
+                                 roll_deg, pixels_per_deg, w, h,
+                                 pixels_per_deg_h=pixels_per_deg_h,
+                                 roll_pivot_px=roll_pivot_px,
+                                 lens_shift_px=lens_shift_px)
+        self._frame_ovl_vp = QMatrix4x4(*[float(x) for x in vp_ovl.ravel()])
         self._frame_curv = (EARTH_CURVATURE
                             if getattr(self._parent, "earth_curvature",
                                        True) else 0.0)
@@ -1073,19 +1123,28 @@ class SVSGLRenderer:
 
     def _to_enu(self, verts):
         """Convert an Nx3 (lat, lon, elev_ft) — or Nx5 with trailing
-        UVs — float array to ENU metres in the current patch frame.
-        One conversion point for every overlay buffer; collectors stay
-        in lat/lon, so patch-origin changes need no cache invalidation
-        (the conversion re-runs each upload)."""
-        o_lat, o_lon = self._patch_origin
+        UVs — float array to the overlay frame (see OVERLAY FRAME):
+        float32, relative to the anchor, east not yet scaled. One
+        conversion point for every overlay buffer; collectors stay in
+        lat/lon. The subtraction is done in double precision whatever
+        the input's type, so a float64 array loses nothing here."""
+        a_lat, a_lon = self._anchor
         out = np.empty(verts.shape, dtype=np.float32)
-        out[:, 0] = (verts[:, 1] - o_lon) * (M_PER_DEG_LAT
-                                             * self._frame_lat_cos)
-        out[:, 1] = (verts[:, 0] - o_lat) * M_PER_DEG_LAT
+        out[:, 0] = (verts[:, 1].astype(np.float64) - a_lon) * M_PER_DEG_LAT
+        out[:, 1] = (verts[:, 0].astype(np.float64) - a_lat) * M_PER_DEG_LAT
         out[:, 2] = verts[:, 2] * M_PER_FT
         if verts.shape[1] > 3:
             out[:, 3:] = verts[:, 3:]
         return out
+
+    def _set_overlay_camera(self, prog, u):
+        """This frame's camera uniforms for an overlay program (the flat
+        one or the text one; *u* is its name -> location map)."""
+        prog.setUniformValue(u["u_vp"], self._frame_ovl_vp)
+        prog.setUniformValue(u["u_ac_e"], float(self._frame_ovl_e))
+        prog.setUniformValue(u["u_ac_n"], float(self._frame_ovl_n))
+        prog.setUniformValue(u["u_east_scale"], float(self._frame_lat_cos))
+        prog.setUniformValue(u["u_earth_curv"], float(self._frame_curv))
 
     def _render_frame(self, w, h, ac_lat, ac_lon, ac_alt_ft,
                       pitch_deg, roll_deg, heading_deg, pixels_per_deg,
@@ -1362,7 +1421,8 @@ class SVSGLRenderer:
         self._overlay_a_world_pos = prog.attributeLocation("a_world_pos")
         if self._overlay_a_world_pos < 0:
             raise RuntimeError("overlay shader: a_world_pos not found")
-        for name in ("u_vp", "u_ac_e", "u_ac_n", "u_earth_curv",
+        for name in ("u_vp", "u_ac_e", "u_ac_n", "u_east_scale",
+                     "u_earth_curv",
                      "u_color", "u_haze_inv", "u_fog_strength",
                      "u_haze_color"):
             loc = prog.uniformLocation(name)
@@ -1446,10 +1506,10 @@ class SVSGLRenderer:
     def _draw_overlay_cached(self, slot, vertices_np, color_rgba, mode,
                              fog_strength=0.0):
         """Like _draw_overlay_primitive, but with a persistent
-        per-layer VBO: the ENU conversion and GPU upload run only when
-        the source array (or the ENU frame: patch origin / lat_cos)
-        changes. The big static layers re-uploaded ~1 MB every frame
-        otherwise, felt as small periodic render ticks in flight."""
+        per-layer VBO: the conversion and GPU upload run only when the
+        source array or the overlay frame's anchor changes. The big
+        static layers re-uploaded ~1 MB every frame otherwise, felt as
+        small periodic render ticks in flight."""
         if vertices_np is None or len(vertices_np) == 0:
             return
         gl.glGetError()
@@ -1479,8 +1539,7 @@ class SVSGLRenderer:
             st = {"vao": vao, "vbo": vbo,
                   "ref": None, "n": 0, "frame": None}
             self._layer_buffers[slot] = st
-        frame_key = (self._patch_origin,
-                     round(self._frame_lat_cos, 4))
+        frame_key = self._anchor
         st["vao"].bind()
         try:
             cur = st["ref"]() if st["ref"] is not None else None
@@ -1539,7 +1598,8 @@ class SVSGLRenderer:
         if self._text_a_world_pos < 0 or self._text_a_uv < 0:
             raise RuntimeError(
                 "text shader: required attribute not found")
-        for name in ("u_vp", "u_ac_e", "u_ac_n", "u_earth_curv",
+        for name in ("u_vp", "u_ac_e", "u_ac_n", "u_east_scale",
+                     "u_earth_curv",
                      "u_color", "u_atlas"):
             loc = prog.uniformLocation(name)
             if loc < 0:
@@ -1622,9 +1682,9 @@ class SVSGLRenderer:
 
     def _draw_text_quads_cached(self, slot, verts_np, color_rgba):
         """Like _draw_text_quads, but with a persistent per-slot VBO:
-        the ENU conversion and GPU upload run only when the source
-        array (identity) or the ENU frame (patch origin / lat_cos)
-        changes. Obstacle/flag quads come from a key-cached collector,
+        the conversion and GPU upload run only when the source array
+        (identity) or the overlay frame's anchor changes.
+        Obstacle/flag quads come from a key-cached collector,
         so the same array object is handed back frame after frame —
         re-converting + re-uploading it every frame was the bulk of the
         obstacle draw cost. Caller must have bound the text program, set
@@ -1656,8 +1716,7 @@ class SVSGLRenderer:
             st = {"vao": vao, "vbo": vbo,
                   "ref": None, "n": 0, "frame": None}
             self._text_layer_buffers[slot] = st
-        frame_key = (self._patch_origin,
-                     round(self._frame_lat_cos, 4))
+        frame_key = self._anchor
         st["vao"].bind()
         try:
             cur = st["ref"]() if st["ref"] is not None else None
@@ -1700,13 +1759,7 @@ class SVSGLRenderer:
         prog = self._text_program
         prog.bind()
         try:
-            prog.setUniformValue(self._text_u["u_vp"], self._frame_vp)
-            prog.setUniformValue(
-                self._text_u["u_ac_e"], float(self._frame_ac_e))
-            prog.setUniformValue(
-                self._text_u["u_ac_n"], float(self._frame_ac_n))
-            prog.setUniformValue(
-                self._text_u["u_earth_curv"], float(self._frame_curv))
+            self._set_overlay_camera(prog, self._text_u)
             prog.setUniformValue(self._text_u["u_atlas"], 0)
             gl.glActiveTexture(gl.GL_TEXTURE0)
             gl.glBindTexture(gl.GL_TEXTURE_2D,
@@ -1731,13 +1784,7 @@ class SVSGLRenderer:
         prog = self._text_program
         prog.bind()
         try:
-            prog.setUniformValue(self._text_u["u_vp"], self._frame_vp)
-            prog.setUniformValue(
-                self._text_u["u_ac_e"], float(self._frame_ac_e))
-            prog.setUniformValue(
-                self._text_u["u_ac_n"], float(self._frame_ac_n))
-            prog.setUniformValue(
-                self._text_u["u_earth_curv"], float(self._frame_curv))
+            self._set_overlay_camera(prog, self._text_u)
             prog.setUniformValue(self._text_u["u_atlas"], 0)
             gl.glActiveTexture(gl.GL_TEXTURE0)
             gl.glBindTexture(gl.GL_TEXTURE_2D,
@@ -1761,13 +1808,7 @@ class SVSGLRenderer:
         prog = self._text_program
         prog.bind()
         try:
-            prog.setUniformValue(self._text_u["u_vp"], self._frame_vp)
-            prog.setUniformValue(
-                self._text_u["u_ac_e"], float(self._frame_ac_e))
-            prog.setUniformValue(
-                self._text_u["u_ac_n"], float(self._frame_ac_n))
-            prog.setUniformValue(
-                self._text_u["u_earth_curv"], float(self._frame_curv))
+            self._set_overlay_camera(prog, self._text_u)
             prog.setUniformValue(self._text_u["u_atlas"], 0)
             gl.glActiveTexture(gl.GL_TEXTURE0)
             gl.glBindTexture(gl.GL_TEXTURE_2D,
@@ -1792,14 +1833,7 @@ class SVSGLRenderer:
         prog = self._overlay_program
         prog.bind()
         try:
-            prog.setUniformValue(self._overlay_u["u_vp"],
-                                 self._frame_vp)
-            prog.setUniformValue(self._overlay_u["u_ac_e"],
-                                 float(self._frame_ac_e))
-            prog.setUniformValue(self._overlay_u["u_ac_n"],
-                                 float(self._frame_ac_n))
-            prog.setUniformValue(self._overlay_u["u_earth_curv"],
-                                 float(self._frame_curv))
+            self._set_overlay_camera(prog, self._overlay_u)
             prog.setUniformValue(self._overlay_u["u_haze_inv"],
                                  float(self._frame_haze_inv))
             prog.setUniformValue(self._overlay_u["u_haze_color"],

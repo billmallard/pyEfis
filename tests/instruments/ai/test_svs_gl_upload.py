@@ -102,8 +102,7 @@ def renderer(monkeypatch):
     monkeypatch.setattr(svs_gl, "QOpenGLVertexArrayObject", _Vao)
 
     r = object.__new__(SVSGLRenderer)
-    r._patch_origin = (34.0, -120.0)
-    r._frame_lat_cos = 0.8
+    r._anchor = (34.0, -120.0)
     r._overlay_program = _Program()
     r._overlay_vao = _Vao()
     r._overlay_vbo = _Buffer()
@@ -162,7 +161,7 @@ def test_overlay_upload_orphans_never_writes_in_place(renderer, path, cols):
 
     uploads = [u for b in _Buffer.instances for u in b.uploads]
     assert [kind for kind, _, _ in uploads] == ["allocate"] * 3
-    # What the GPU receives is unchanged: the exact ENU bytes, full length.
+    # What the GPU receives is unchanged: the exact bytes, full length.
     for (_, data, n), src in zip(uploads, (big, small, big)):
         enu = renderer._to_enu(src)
         assert n == enu.nbytes
