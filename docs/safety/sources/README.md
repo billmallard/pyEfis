@@ -14,7 +14,7 @@ standards (ASTM, RTCA, SAE) are cited in the trace and not kept here.
 | `AC_23-17C.pdf` | AC 23-17C, 2011-11-17, whole | `https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_23-17C.pdf` | `b5b1e2a0a4c62a507593bfa71b70c35c0786e7a445b966f1cdb1741182f9eb4a` |
 | `AC_23.1309-1E.pdf` | AC 23.1309-1E, 2011-11-17, whole | `https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC%2023.1309-1E.pdf` | `ce34cd89e579e0dd60471811bc758e52c4a5705c5111fc8bdb521846daa01bd1` |
 | `AC_23-8C_excerpt.pdf` | AC 23-8C, 2011-11-16: PDF pages 1 and 124-126 (printed pages 111-113, section 23.677) | `https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_23-8C.pdf`; the whole file's SHA-256 is `2442f2c3f3da768721456e0b0745f27f4e12b0894eb649a6cce88792784e9c37` (16,046,930 bytes) | `47241978f68b5c367f1b7c64e1133fd7ea1e9aeb07ebab19aa297fc513f77861` |
-| `AC_25.1329-1C_Chg2_excerpt.pdf` | AC 25.1329-1C with Change 2: PDF pages 1, 34-37, 41-42, 44-45, 47-49, 61, 82-83 and 96-98 | `https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_25.1329-1C_CHG2.pdf`; the whole file's SHA-256 is `d1122e89d61663cc44456dd1ebff460127469027d8d667b0fd695bc8436357e0` (6,645,674 bytes) | `4553ce83652c90283256a93b6e3443cd97eb4193df635db1a713ae05ed705108` |
+| `AC_25.1329-1C_Chg2_excerpt.pdf` | AC 25.1329-1C with Change 2: PDF pages 1, 34-37, 41-42, 44-45, 47-49, 61, 82-83, 96-98, 104 and 108 | `https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_25.1329-1C_CHG2.pdf`; the whole file's SHA-256 is `d1122e89d61663cc44456dd1ebff460127469027d8d667b0fd695bc8436357e0` (6,645,674 bytes) | `e40ffb44f9ca395ef217f6984e1f5cd3ed27299377ad3c60e0a8cec27f92cd8f` |
 | `FR_2026-23525_part23_moc.txt` | FR Doc 2026-23525, 91 FR 74070 (2026-11-18), accepted means of compliance for normal category airplanes, HTML stripped | `https://www.federalregister.gov/api/v1/documents/2026-23525.json`, then its `raw_text_url` | `b7f2e4a83c56e6c9a87fa9d72be62b77cb5c5bac6d143b4264d29c5e335cf57d` |
 
 ## How they were made
@@ -32,7 +32,7 @@ python3 - <<'EOF'
 import pypdf
 for src, out, pages in [
     ("AC_25.1329-1C_CHG2.pdf", "AC_25.1329-1C_Chg2_excerpt.pdf",
-     [1, 34, 35, 36, 37, 41, 42, 44, 45, 47, 48, 49, 61, 82, 83, 96, 97, 98]),
+     [1, 34, 35, 36, 37, 41, 42, 44, 45, 47, 48, 49, 61, 82, 83, 96, 97, 98, 104, 108]),
     ("AC_23-8C.pdf", "AC_23-8C_excerpt.pdf", [1, 124, 125, 126]),
 ]:
     r, w = pypdf.PdfReader(src), pypdf.PdfWriter()
