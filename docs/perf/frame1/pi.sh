@@ -36,6 +36,8 @@ systemctl --user is-active pyefis.service labwc.service
 export REPO=$D/pyEfis PY=$HOME/pyEfis/.venv/bin/python SERVER=labwc
 export DISPLAY_ENV="QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) QT_WAYLAND_DISABLE_WINDOWDECORATION=1"
 one="DDB_CONFIG=$CFG/main-1920x1200/default.yaml DDB_MAIN_OUTPUT=HDMI-A-2"
+# Control: FIXCOAL1 off (the same config plus "FixCoalesce: false" in main/managed.yaml)
+nocoal="DDB_CONFIG=$D/cfg/main-1920x1200-nocoal/default.yaml DDB_MAIN_OUTPUT=HDMI-A-2"
 two() { echo "$one DDB_SECOND=$1 DDB_SECOND_OUTPUT=HDMI-A-1 DDB_SECOND_GEOM=1920x1080"; }
 A="DDB_ATTRIB=1"
 V="DDB_ATTRIB=1 V3D_DEBUG=perf"
@@ -59,6 +61,10 @@ attrib-map-r2|CONTENT=MOVING_MAP|$(two MOVING_MAP) $A
 drv-map|CONTENT=MOVING_MAP|$(two MOVING_MAP) $V
 gdb-1win||$one $V
 gdb-six|CONTENT=SIXPACK|$(two SIXPACK) $V
+1win-r3||$one
+nocoal-1win-r1||$nocoal
+1win-r4||$one
+nocoal-1win-r2||$nocoal
 LIST
 }
 echo "rev $(git -C $REPO rev-parse --short HEAD) $(git -C $REPO log -1 --format=%s | head -c 70)"
