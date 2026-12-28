@@ -51,6 +51,7 @@ from pyefis.screens.screenbuilder_factory import (
     INSTRUMENT_FACTORIES,
     REGISTRY,
 )
+from pyefis.screens import instrument_spec as ispec
 from pyefis.screens.screenbuilder_preferences import DEFAULT_FONT_FAMILY
 
 # v3: instruments migrated to screenbuilder_factory.REGISTRY are sourced from
@@ -59,6 +60,9 @@ from pyefis.screens.screenbuilder_preferences import DEFAULT_FONT_FAMILY
 # type is now migrated; the curated metadata in this module is empty.)
 # v4: every instrument entry carries an `encoder` block -- how it takes the
 # screen knob and which knob options it honours (pyEfis #97).
+# Still v4: an option field may carry group/tier/unit/depends_on/doc/token and
+# the schema lists option_groups/option_tiers (DSC1). The keys are additive, so
+# an editor that ignores them reads the schema as before.
 SCHEMA_VERSION = 4
 
 # ---------------------------------------------------------------------------
@@ -208,6 +212,14 @@ def _prop_to_field(p):
         field["step"] = p.step
     if p.help:
         field["help"] = p.help
+    # Presentation (DSC1). group and tier are always present, null until the
+    # option is sorted, so the editor can tell "not yet sorted" from a typo;
+    # the rest appear only when the option sets them.
+    field["group"] = p.group or None
+    field["tier"] = p.tier or None
+    for key in ("unit", "depends_on", "doc", "token"):
+        if getattr(p, key):
+            field[key] = getattr(p, key)
     if p.kind == "aircraft_ref":
         # The editor fetches the picker's items from the refs endpoint for
         # `source`; the configurator's resolver writes `resolves` onto the
@@ -528,6 +540,12 @@ def build_schema():
         },
         "layout_fields": _LAYOUT_FIELDS,
         "common_options": _COMMON_OPTIONS,
+        # The closed lists an option's `group` and `tier` come from, in the
+        # order the properties panel shows them.
+        "option_groups": [
+            {"id": gid, "label": label, "help": hint}
+            for gid, (label, hint) in ispec.PROP_GROUPS.items()],
+        "option_tiers": list(ispec.PROP_TIERS),
         "categories": sorted(categories),
         "instruments": instruments,
         "actions": _ACTIONS,

@@ -99,6 +99,11 @@ Prop(
     source:   str = "",      # kind="aircraft_ref" only: the profile collection
     multi:    bool = False,  # kind="aircraft_ref" only: a list of ids
     resolves: dict | None = None,  # kind="aircraft_ref" only: {option: item field}
+    group:    str = "",      # editor panel section (§7a)
+    tier:     str = "",      # "basic" | "advanced" (§7a)
+    unit:     str = "",      # unit of a number, "none" if it has none (§7a)
+    depends_on: str = "",    # boolean/enum option this one needs on (§7a)
+    doc:      str = "",      # manual anchor, "Page" or "Page#anchor" (§7a)
 )
 ```
 
@@ -257,6 +262,84 @@ the schema's `common_options` block — do not redeclare them per record.
 
 ---
 
+## 7a. Presentation fields and the help standard
+
+The editor draws an instrument's properties panel from its `Prop`s. Five
+optional fields say how to present an option. None of them reaches the widget,
+changes a default or changes what is drawn.
+
+| Field | Says | Allowed values |
+|-------|------|----------------|
+| `group` | which section of the panel the option sits in | an id from `PROP_GROUPS` (below) |
+| `tier` | `basic`: one of the few options a new user sets. `advanced`: waits behind a disclosure | `basic`, `advanced` |
+| `unit` | the unit of a number: `ft`, `NM`, `kt`, `deg`, `%`, `px`, `s` | free text; `none` for a plain count or ratio |
+| `depends_on` | the option that must be on for this one to matter (road colour needs the roads layer) | the name of a `boolean` or `enum` option of the same record |
+| `doc` | where the manual explains it | `Page` or `Page#anchor`, no spaces |
+
+The groups are a closed list in `instrument_spec.PROP_GROUPS`, in panel order,
+so every instrument sorts its options into the same sections:
+
+| id | Section | Holds |
+|----|---------|-------|
+| `data` | Data | which FIX keys and sources feed the instrument |
+| `scale` | Scale | range, ticks, limits and the units it shows |
+| `display` | Display | what is drawn, its shape and its size |
+| `text` | Text | labels, number format and fonts |
+| `colour` | Colour | colours and opacity |
+| `layers` | Layers | overlays a map or terrain view can show or hide |
+| `behaviour` | Behaviour | timing, smoothing and what it does on its own |
+| `controls` | Controls | the knob, touch and live control keys |
+
+A new section is a change to that list, never a free string on one option.
+`Prop` rejects an unknown `group` or `tier`, and `InstrumentSpec` rejects a
+`depends_on` that names an option it does not declare, names a non-boolean,
+non-enum option, or closes a cycle.
+
+**Schema.** Every option field in `schema.json` carries `group` and `tier`,
+`null` until the option is sorted. `unit`, `depends_on`, `doc` and `token`
+appear when the option sets them. The schema's top level lists
+`option_groups` (`id`, `label`, `help`, in panel order) and `option_tiers`.
+The keys are additive; the schema stays v4.
+
+### The help standard
+
+An option's `help` is the tooltip a panel designer reads beside the control.
+It is written for someone setting up a panel, not for the person who wrote
+the widget. A help:
+
+1. **says what changes on the screen**: "draws the runway centreline out to
+   10 NM", not "enables extended centrelines";
+2. **says when you would change it**: "turn it off on a small display where it
+   crowds the airport";
+3. **gives the unit and the range** for a number: set `unit`, `minimum` and
+   `maximum` on the `Prop` as well, and the editor can show them;
+4. **names no file path, board or issue id, class, function or option
+   identifier**: say "the airport database", not `airports.sqlite`; say "the
+   roads layer", not `layer_roads`. Units, FIX key names and the option's own
+   enum values are fine: the user types or picks them;
+5. **does not restate the label**: a label "Show TAS" with help "show TAS"
+   tells the reader nothing.
+
+`pyefis.editor.help_standard` checks what a machine can: a group and a tier
+are set, the help is present and at least 40 characters, it is not the label,
+it names no path, `AER-`, `#N` or `PR N` id and no code name, and a number
+has a unit and both ends of its range. Points 1 and 2, and a backlog id
+written like a FIX key (`FPLX6`), still need a reader.
+
+**The ratchet.** `tests/editor/test_help_standard.py` checks every option in
+`REGISTRY`. `tests/editor/help_standard_baseline.json` lists today's
+failures, one option per line. A failure the baseline does not list fails the
+test: fix the option, never add it to the baseline. A baseline entry that now
+passes fails the test too, so the baseline only shrinks. After fixing
+options, rewrite it and commit the shorter file:
+
+```bash
+python -m pyefis.editor.help_standard                   # counts, and NEW/FIXED lines
+python -m pyefis.editor.help_standard --write-baseline  # after a fix
+```
+
+---
+
 ## 8. Flags
 
 - `keep_aspect` — round/square instruments; the editor letterboxes them
@@ -325,6 +408,9 @@ unmergeable:
 - the **real widget**, constructed via its builder, exposes every `apply="attr"`
   property the record declares (a renamed/misspelt property fails CI instead of
   silently doing nothing in the cockpit);
+- every option has a group and a tier and its help meets the standard, or is
+  listed in the shrink-only baseline (§7a,
+  [tests/editor/test_help_standard.py](../tests/editor/test_help_standard.py));
 - each record's `EncoderSupport` matches the real widget's `enc_*` methods
   (types that cannot build standalone are checked through their class), and
   every gauge declares the same knob options, each one read by the gauge code.

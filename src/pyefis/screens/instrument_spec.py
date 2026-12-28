@@ -59,6 +59,7 @@ builder callable is bound onto the record in ``screenbuilder_factory.py``.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from pyefis.screens import color_tokens
@@ -81,6 +82,28 @@ PROP_KINDS = frozenset({
 #   "special"     -> handled explicitly in screenbuilder_options (unit switching,
 #                    encoder ordering, nested svs config, ...)
 APPLY_ATTR = "attr"
+
+# The named sections of the editor's properties panel, in panel order
+# (``Prop.group``). A closed list, so every instrument sorts its options into
+# the same sections; a new section is a change here, not a free string on one
+# option. ``{id: (label, what belongs in it)}``.
+PROP_GROUPS = {
+    "data": ("Data", "which FIX keys and sources feed the instrument"),
+    "scale": ("Scale", "range, ticks, limits and the units it shows"),
+    "display": ("Display", "what is drawn, its shape and its size"),
+    "text": ("Text", "labels, number format and fonts"),
+    "colour": ("Colour", "colours and opacity"),
+    "layers": ("Layers", "overlays a map or terrain view can show or hide"),
+    "behaviour": ("Behaviour", "timing, smoothing and what it does on its own"),
+    "controls": ("Controls", "the knob, touch and live control keys"),
+}
+
+# How prominent an option is in the editor (``Prop.tier``): ``basic`` options
+# are the few a new user sets; ``advanced`` ones wait behind a disclosure.
+PROP_TIERS = ("basic", "advanced")
+
+# A manual anchor (``Prop.doc``): ``Page`` or ``Page#anchor``, no spaces.
+_DOC_ANCHOR = re.compile(r"[A-Za-z0-9_.-]+(#[A-Za-z0-9_.-]+)?")
 
 # Where a category-2 value lives on the FIX item.
 FIX_SOURCES = frozenset({"aux", "min", "max"})
@@ -143,6 +166,17 @@ class Prop:
                         another property of the same instrument.
     The reference never reaches the widget: it is ``apply="special"`` and the
     screen builder skips it.
+
+    Five optional fields tell the editor how to present the option; none of
+    them reaches the widget (docs/instrument_spec.md, "Presentation fields"):
+      * ``group``      -- the panel section, a :data:`PROP_GROUPS` id;
+      * ``tier``       -- ``basic`` or ``advanced`` (:data:`PROP_TIERS`);
+      * ``unit``       -- the unit of a number (``ft``, ``NM``, ``%``), or
+                          ``none`` for a plain count or ratio;
+      * ``depends_on`` -- a boolean or enum option of the same instrument that
+                          must be on for this one to matter (checked by
+                          :class:`InstrumentSpec`);
+      * ``doc``        -- a manual anchor, ``Page`` or ``Page#anchor``.
     """
 
     name: str
@@ -161,6 +195,11 @@ class Prop:
     source: str = ""          # aircraft_ref: the profile collection
     multi: bool = False       # aircraft_ref: a list of ids
     resolves: dict | None = None  # aircraft_ref: {device option: item field}
+    group: str = ""           # editor panel section (PROP_GROUPS)
+    tier: str = ""            # basic | advanced (PROP_TIERS)
+    unit: str = ""            # the unit of a number, "none" if it has none
+    depends_on: str = ""      # the boolean/enum option this one needs on
+    doc: str = ""             # manual anchor, Page or Page#anchor
 
     def __post_init__(self):
         if self.kind not in PROP_KINDS:
@@ -224,6 +263,24 @@ class Prop:
             if self.token not in color_tokens.TOKENS:
                 raise ValueError(
                     f"Prop {self.name!r}: unknown colour token {self.token!r}")
+        if self.group and self.group not in PROP_GROUPS:
+            raise ValueError(
+                f"Prop {self.name!r}: unknown group {self.group!r} "
+                f"(expected one of {list(PROP_GROUPS)})")
+        if self.tier and self.tier not in PROP_TIERS:
+            raise ValueError(
+                f"Prop {self.name!r}: unknown tier {self.tier!r} "
+                f"(expected one of {list(PROP_TIERS)})")
+        if self.unit != self.unit.strip():
+            raise ValueError(
+                f"Prop {self.name!r}: unit {self.unit!r} has stray spaces")
+        if self.depends_on == self.name:
+            raise ValueError(
+                f"Prop {self.name!r}: depends_on names itself")
+        if self.doc and not _DOC_ANCHOR.fullmatch(self.doc):
+            raise ValueError(
+                f"Prop {self.name!r}: doc {self.doc!r} is not Page or "
+                f"Page#anchor")
         if not self.label:
             self.label = self.name.replace("_", " ").capitalize()
 
@@ -363,6 +420,29 @@ class InstrumentSpec:
                 raise ValueError(
                     f"InstrumentSpec {self.type!r}: {p.name!r} resolves "
                     f"options it does not declare {missing}")
+        by_name = {p.name: p for p in self.properties}
+        for p in self.properties:
+            if not p.depends_on:
+                continue
+            gate = by_name.get(p.depends_on)
+            if gate is None:
+                raise ValueError(
+                    f"InstrumentSpec {self.type!r}: {p.name!r} depends_on "
+                    f"{p.depends_on!r}, which it does not declare")
+            if gate.kind not in ("boolean", "enum"):
+                raise ValueError(
+                    f"InstrumentSpec {self.type!r}: {p.name!r} depends_on "
+                    f"{p.depends_on!r}, a {gate.kind!r} option; it must be "
+                    f"boolean or enum")
+        for p in self.properties:
+            seen, cur = [p.name], p.depends_on
+            while cur:
+                if cur in seen:
+                    raise ValueError(
+                        f"InstrumentSpec {self.type!r}: depends_on cycle "
+                        f"{' -> '.join(seen + [cur])}")
+                seen.append(cur)
+                cur = by_name[cur].depends_on
         overlap = sorted(set(names) & set(container_names))
         if overlap:
             raise ValueError(
