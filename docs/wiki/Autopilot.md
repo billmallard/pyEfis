@@ -37,7 +37,8 @@ limited to 200 ft AGL on approach and 800 ft AGL otherwise (AFMS
   when it disconnects itself, about 6 to 11 seconds in. By then about 400 to
   650 ft can be lost.
 - In descent and on approach, the heights hold only if you notice the vertical
-  speed 500 ft/min off what you asked for within about 3.5 seconds.
+  speed 500 ft/min off what you asked for within about 3.5 seconds. On
+  approach, when you look outside for the runway, nothing will tell you.
 - `LVL` itself, from a steep descent, can lose about 250 ft before it levels.
   It is not a low-altitude recovery.
 
