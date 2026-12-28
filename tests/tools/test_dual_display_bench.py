@@ -315,6 +315,15 @@ def test_summarize_attrib_partitions_busy_and_reports_the_remainder():
     assert a["idle_ms_per_s"] == 840.0
     assert a["nodata_paints_per_s"] == {"HSI": 4.0}
     assert a["unnested_per_s"] == {"compose_unnested:EFIS": 1.0}
+    assert a["records_with_stack_leak"] == 0
+
+
+def test_summarize_attrib_counts_records_whose_stack_leaked():
+    recs = [{"ev": "rate", "s": 10.0}]
+    for stack in (["probe"], ["metacall:QGraphicsScene", "probe"]):
+        recs.append(_attrib_rec(10.0, {"probe": 1.0}, {"probe": 1.0}, {"probe": 1.0}, busy=1.0, gui_cpu=1.0))
+        recs[-1]["attrib"]["stack_at_flush"] = stack
+    assert ddb.summarize_attrib(recs)["records_with_stack_leak"] == 1
 
 
 def test_summarize_attrib_without_attribution_is_empty():

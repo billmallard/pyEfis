@@ -372,7 +372,8 @@ def summarize_attrib(records):
     cpu = collections.defaultdict(float)
     n = collections.defaultdict(float)
     nodata = collections.defaultdict(float)
-    busy = gui_cpu = svs = drains = 0.0
+    busy = gui_cpu = svs = drains = off = 0.0
+    leaks = 0
     for r in rates:
         a = r["attrib"]
         s = r["s"]
@@ -387,6 +388,9 @@ def summarize_attrib(records):
         busy += a["busy"] * s
         gui_cpu += a["gui_cpu"] * s
         drains += a.get("drains", 0) * s
+        off += a.get("offthread_events", 0) * s
+        if a.get("stack_at_flush", ["probe"]) != ["probe"]:
+            leaks += 1
         svs += (r.get("svs_fps") or 0) * s
     keys = {}
     for k in wall:
@@ -404,6 +408,8 @@ def summarize_attrib(records):
            "cpu_outside_events_ms_per_s": round(gui_cpu / tot - in_keys_cpu, 1),
            "idle_ms_per_s": round(1000.0 - busy / tot, 1),
            "svs_fps": round(svs / tot, 2), "drains_per_s": round(drains / tot, 2),
+           "offthread_events_per_s": round(off / tot, 1),
+           "records_with_stack_leak": leaks,
            "nodata_paints_per_s": {k: round(v / tot, 2) for k, v in nodata.items()},
            # compose+swap that did not run inside its window's flush: not in
            # the partition (counted, so a non-zero value is visible)
@@ -1265,9 +1271,21 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             return "timer:" + name
         return "event:" + t.name
 
+    gui_ident = threading.get_ident()
+    get_ident = threading.get_ident
+    offthread = collections.Counter()
+
     class TimedApp(QApplication):
         def notify(self, obj, ev):
             if not TIMING:
+                return super().notify(obj, ev)
+            # notify() runs for events in every thread with an event loop
+            # (Qt's Wayland and D-Bus threads among them). Only the GUI
+            # thread's events are timed: the nesting stacks below are the GUI
+            # thread's, and another thread's push or pop would land in them
+            # (FRAME1 found a key stuck at the stack's bottom that way).
+            if get_ident() != gui_ident:
+                offthread[get_ident()] += 1
                 return super().notify(obj, ev)
             t = ev.type()
             child.append(0)
@@ -1593,7 +1611,11 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             if ATTRIB:
                 cpu_now = tt()
                 per = lambda c, scale: {k: round(v / scale / dt, 3) for k, v in c.items()}
-                rec["attrib"] = {"wall": per(at["wall"], 1e6), "cpu": per(at["cpu"], 1e6),
+                rec["attrib"] = {"offthread_events": round(sum(offthread.values()) / dt, 1),
+                                 # self-check: from the probe's own timer this
+                                 # reads ["probe"]; anything else is a stack leak
+                                 "stack_at_flush": list(kstack),
+                                 "wall": per(at["wall"], 1e6), "cpu": per(at["cpu"], 1e6),
                                  "n": per(at["n"], 1.0), "nodata": per(at["nodata"], 1.0),
                                  "busy": round(st["busy_ns"] / 1e6 / dt, 2),
                                  "gui_cpu": round((cpu_now - snap["cpu"]) / 1e6 / dt, 2),
@@ -1601,6 +1623,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                 for k in ("wall", "cpu", "n", "nodata"):
                     at[k] = collections.Counter()
                 at["drains"] = 0
+                offthread.clear()
                 snap["cpu"] = cpu_now
                 if WAITS:
                     c, n = waits["c"], waits["n"]
