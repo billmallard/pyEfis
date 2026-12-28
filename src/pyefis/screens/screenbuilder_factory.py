@@ -441,7 +441,11 @@ def _ai_overlay_props():
     return [
         Prop("pitchDegreesShown", "number", default=50,
              label="Pitch field of view (deg)",
-             help="total vertical pitch span shown"),
+             help="total vertical pitch span shown. Terrain is drawn true "
+                  "to shape at 30; above 30 it keeps its width and loses "
+                  "height (75% at 40, 60% at 50). The terrain's view width "
+                  "comes from the widget's width and height, not from this "
+                  "setting"),
         Prop("minorDiv", "integer", default=1, label="Minor division (deg)",
              help="pitch interval between the smallest ladder ticks"),
         Prop("majorDiv", "integer", default=5, label="Major division (deg)",

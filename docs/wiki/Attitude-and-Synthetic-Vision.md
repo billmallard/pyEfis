@@ -243,7 +243,7 @@ bench panel's value where it differs.
 | Symbol scale (`symbol_scale`) | 1.0 | 0.6 | 0.3 to 3. |
 | Horizon position (`horizon_position`) | 50 | 68 | Percent up the screen for level flight. Raise it to give the lower part of the screen to other instruments, such as the HSI. |
 | Flight-path marker (`show_fpm`) | on | | |
-| Pitch field of view (`pitchDegreesShown`) | 50 | 40 | Total pitch span shown, in degrees. |
+| Pitch field of view (`pitchDegreesShown`) | 50 | 40 | Degrees of pitch from the top of the widget to the bottom. Above 30 the terrain is drawn flatter than it is; see [Pitch field of view and the terrain](#pitch-field-of-view-and-the-terrain). |
 | Numbered division (`numberedDiv`) | 10 | 5 | Degrees between numbered ladder lines. |
 | Pitch label range (`visiblePitchAngle`) | 25 | 8 | Ladder lines further than this from your pitch fade out. |
 | Pitch ladder opacity (`pitchOpacity`) | 0.6 | | 0 to 1. |
@@ -296,6 +296,50 @@ The configurator does not offer the airport proximity rule. It is set in
 the screen file's `svs:` block: `airport_proximity_nm` (5, and 0 turns it off)
 and `airport_gate_agl_ft` (400). That block also takes `obstacle_min_agl_ft`
 (200) and `detail_distance_nm` (3, the runway-marking range).
+
+### Pitch field of view and the terrain
+
+**Pitch field of view** (`pitchDegreesShown`) is how many degrees of pitch fit
+in the widget's height, top to bottom. At 50, the default, the ladder's
+10-degree lines are a fifth of the height apart; at 30 they are a third apart.
+With the horizon raised by **Horizon position**, the part of that span above
+the horizon shrinks: at a horizon position of 68, 32% of it is above the
+horizon, so 16 degrees at 50 and 9.6 degrees at 30.
+
+The terrain follows the ladder up and down, so it stays on the ladder's degree
+marks. Across the screen it does not: its horizontal scale is fixed at the one
+a setting of 30 gives. So this setting changes how tall the terrain is drawn,
+but not how wide.
+
+| Pitch field of view | Terrain height, against its true shape |
+|---|---|
+| 30 | 100%: true shape |
+| 40 | 75% |
+| 50 (default) | 60% |
+| 60 | 50% |
+
+The rule is 30 divided by the setting. Above 30, hills, ridges and valleys look
+flatter than they are, though their height against the ladder is still right.
+Below 30 they look taller than they are: 120% at 25.
+
+So the choice is between terrain at its true shape and more pitch on the
+screen. A setting of 30 draws the terrain true; 50 keeps the nose on the screen
+through a steeper climb or dive, at the price of flatter terrain.
+
+**How wide the view is** depends only on the widget's width and height, never
+on this setting:
+
+    view width (degrees) = 2 x atan( width / (3.82 x height) )
+
+| Widget, pixels | View width |
+|---|---|
+| 800 x 480 | 47 degrees |
+| 1248 x 1080 | 34 degrees |
+| 1920 x 1080 | 50 degrees |
+
+A rough figure without a calculator: 30 x width / height, which reads a degree
+or so high on these shapes. To widen the view, make the widget wider for its
+height. Terrain outside that width, to the sides or behind, is not drawn.
 
 ### In YAML
 

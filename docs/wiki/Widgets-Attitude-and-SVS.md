@@ -34,7 +34,7 @@ FIX keys it reads by default: `PITCH`, `LAT`, `LONG`, `TALT`, `ROLL`, `ALAT`, `T
 | `horizon_position` | Horizon position (% up) | `50` | 40 to 80, step 1 | 50 = centred (default); ~67 = two-thirds up the screen |
 | `preview_scene` | Preview scene (editor) | `mountains` | `mountains`, `approach`, `final` | which stylised backdrop the editor twin shows (preview only; the device renders real terrain) |
 | `show_fpm` | Flight-path marker | on | on / off | GPS flight-path marker (needs VS/GS/TRACK/HEAD) |
-| `pitchDegreesShown` | Pitch field of view (deg) | `50` |  | total vertical pitch span shown |
+| `pitchDegreesShown` | Pitch field of view (deg) | `50` |  | total vertical pitch span shown. Terrain is drawn true to shape at 30; above 30 it keeps its width and loses height (75% at 40, 60% at 50). The terrain's view width comes from the widget's width and height, not from this setting |
 | `minorDiv` | Minor division (deg) | `1` |  | pitch interval between the smallest ladder ticks |
 | `majorDiv` | Major division (deg) | `5` |  | pitch interval between the longer ladder ticks |
 | `numberedDiv` | Numbered division (deg) | `10` |  | pitch interval at which ladder lines get a number |
@@ -102,6 +102,26 @@ FIX keys it reads by default: `PITCH`, `LAT`, `LONG`, `TALT`, `ROLL`, `ALAT`, `T
 Synthetic vision draws only with **Synthetic vision enabled** on. With it off,
 the instrument shows the plain sky/ground attitude. (The legacy CIFP Virtual
 VFR overlay it used to fall back to has been removed.)
+
+### Pitch field of view and the terrain
+
+`pitchDegreesShown` sets the degrees of pitch from the top of the widget to
+the bottom. The terrain takes its vertical scale from it, so the terrain stays
+on the ladder's degree marks, but its horizontal scale is fixed at the one a
+setting of 30 gives. So at 30 the terrain is drawn at its true shape, and above
+30 it keeps its width and loses height:
+
+| `pitchDegreesShown` | Terrain height, against its true shape |
+|---|---|
+| 30 | 100% |
+| 40 | 75% |
+| 50 (default) | 60% |
+| 60 | 50% |
+
+The width of the terrain view comes from the widget's shape, not from this
+option: `2 x atan(width / (3.82 x height))` degrees, so 47 degrees for an
+800 x 480 widget and 34 degrees for 1248 x 1080. More on the trade:
+[Pitch field of view and the terrain](Attitude-and-Synthetic-Vision#pitch-field-of-view-and-the-terrain).
 
 ### How the terrain options reach the renderer
 
@@ -210,7 +230,7 @@ FIX keys it reads by default: `PITCH`, `ROLL`, `ALAT`, `TAS`.
 | `symbol_color` | Symbol colour | `#ffff00` | colour | colour of the fixed aircraft reference symbol |
 | `symbol_scale` | Symbol scale | `1` | 0.3 to 3, step 0.05 | multiplies the reference symbol size -- wingspan and proportions together (1 = standard) |
 | `show_fpm` | Flight-path marker | on | on / off | GPS flight-path marker (needs VS/GS/TRACK/HEAD) |
-| `pitchDegreesShown` | Pitch field of view (deg) | `50` |  | total vertical pitch span shown |
+| `pitchDegreesShown` | Pitch field of view (deg) | `50` |  | total vertical pitch span shown. Terrain is drawn true to shape at 30; above 30 it keeps its width and loses height (75% at 40, 60% at 50). The terrain's view width comes from the widget's width and height, not from this setting |
 | `minorDiv` | Minor division (deg) | `1` |  | pitch interval between the smallest ladder ticks |
 | `majorDiv` | Major division (deg) | `5` |  | pitch interval between the longer ladder ticks |
 | `numberedDiv` | Numbered division (deg) | `10` |  | pitch interval at which ladder lines get a number |
