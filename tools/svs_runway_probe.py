@@ -10,9 +10,11 @@ stations along it (positive: the runway floats):
   dem          the DEM at full resolution, bilinear: the best available truth
   L0, L1, L2   the SVS terrain mesh at clipmap levels 0 to 2 (62, 123 and
                247 m cells; level 2 is what a runway sits on from about 2 to
-               4 NM), without the runway planes and with them
-  L2>3         level 2's geomorph target: level 3's lattice, which level 2
-               blends onto toward its outer edge (about 3 to 4 NM)
+               4 NM), without the runway planes and with them. The planes
+               apply to levels 0 and 1 only, so L2 reads the same both ways
+  L1>2         level 1's geomorph target: level 2's lattice, which level 1
+               blends onto toward its outer edge (about 1.5 to 2 NM); it is
+               not moved, so a runway there fades back to today's float
 
 The mesh is emulated as svs_gl.py draws it: the heightmap is the renderer's
 own patch build (SVSGLRenderer._build_patch, decimated to the texture cap),
@@ -127,7 +129,7 @@ class _Mesh:
                                 (i + 1, j + 1)], dtype=float) * s
             h, w = self.surface(corners)
             if planes is not None:
-                h, w = rt.flatten(corners, s, h, w, planes, 2.0 ** level)
+                h, w = rt.flatten(corners, s, h, w, planes, 2.0 ** lat_lvl)
             h00, h10, h01, h11 = h
             if fx + fy <= 1.0:
                 out[k] = h00 + fx * (h10 - h00) + fy * (h01 - h00)
@@ -151,7 +153,7 @@ def _moved(mesh, rwy, planes, level, lattice_level):
                    math.ceil((centre[1] + ext[1]) / s) + 1) * s
     g = np.array([(x, y) for x in xs for y in ys])
     h0, w0 = mesh.surface(g)
-    h1, _w1 = rt.flatten(g, s, h0, w0, planes, 2.0 ** level)
+    h1, _w1 = rt.flatten(g, s, h0, w0, planes, 2.0 ** lattice_level)
     d = (h1 - h0) * FT
     on = d != 0.0
     if not on.any():
@@ -240,8 +242,8 @@ def main():
                       rwy["width_ft"]))
             dem = np.array([terrain_ft(la, lo) for la, lo in ll])
             print(_row("dem", rwy_ft - dem))
-            cases = [("L0", 0, None), ("L1", 1, None), ("L2", 2, None),
-                     ("L2>3", 2, 3)]
+            cases = [("L0", 0, None), ("L1", 1, None), ("L1>2", 1, 2),
+                     ("L2", 2, None)]
             for name, lvl, lat_lvl in cases:
                 d0 = rwy_ft - mesh.drawn(gp, lvl, None, lat_lvl) * FT
                 print(_row(name + " before", d0))
@@ -253,11 +255,13 @@ def main():
                                         lvl if lat_lvl is None else lat_lvl)
                 print("  %-14s %d vertices moved: raised up to %.1f ft, "
                       "lowered up to %.1f ft" % ("", n_mv, up, down))
-                key = (ident, rwy["name"])
-                worst[key] = max(worst.get(key, 0.0), float(np.abs(d1).max()))
+                if lat_lvl is None and lvl <= 1:
+                    key = (ident, rwy["name"])
+                    worst[key] = max(worst.get(key, 0.0),
+                                     float(np.abs(d1).max()))
     if worst:
-        print("\nworst |runway - drawn terrain| with the planes, rings 0-2 "
-              "and ring 2's geomorph target:")
+        print("\nworst |runway - drawn terrain| with the planes, rings 0 "
+              "and 1:")
         for (ident, name), v in worst.items():
             print("  %-5s %-8s %5.2f ft  %s" % (
                 ident, name, v, "ok" if v <= 1.0 else "OVER 1 FT"))

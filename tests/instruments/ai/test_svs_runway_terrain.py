@@ -160,12 +160,12 @@ def _drawn(points, spacing, heights_at):
     return np.array(out)
 
 
-def _flattened(spacing, level_scale):
+def _flattened(spacing, scale):
     planes = _planes()
 
     def heights(v):
         h, _w = rt.flatten(v, spacing, _dem_m(v[:, 0], v[:, 1]),
-                           np.zeros(len(v)), planes, level_scale)
+                           np.zeros(len(v)), planes, scale)
         return h
     return heights
 
@@ -207,9 +207,11 @@ def test_the_terrain_shader_draws_the_runway_planes():
     assert "float cs = 2.0 * u_level_scale;" in body
     assert "runway_surface(cell + d, cs, surface(cell + d))" in body
     assert "runway_surface(cell - d, cs, surface(cell - d))" in body
-    # The drawing level gates it, not the lattice being sampled.
-    assert ("if (u_rwy_n <= 0 || u_level_scale > RWY_MAX_LEVEL_SCALE) "
+    # The lattice being sampled gates it: ring 1's geomorph target, on
+    # ring 2's lattice, is not moved.
+    assert ("if (u_rwy_n <= 0 || scale > RWY_MAX_LEVEL_SCALE) "
             "return surf;" in rt.GLSL)
+    assert rt.RWY_MAX_LEVEL_SCALE == 2.0
 
 
 def test_the_sun_lit_shader_keeps_the_runway_planes():
@@ -218,8 +220,8 @@ def test_the_sun_lit_shader_keeps_the_runway_planes():
 
 # ------------------------------------------------------------- the definition
 
-@pytest.mark.parametrize("level", [0, 1, 2])
-def test_drawn_terrain_is_on_the_runway_at_rings_0_to_2(level):
+@pytest.mark.parametrize("level", [0, 1])
+def test_drawn_terrain_is_on_the_runway_at_rings_0_and_1(level):
     spacing = BASE_M * 2 ** level
     pts, rwy_m = _runway_points()
     before = _drawn(pts, spacing, _unflattened)
@@ -230,24 +232,28 @@ def test_drawn_terrain_is_on_the_runway_at_rings_0_to_2(level):
     assert np.max(np.abs(rwy_m - after)) * FT < 1.0
 
 
-def test_ring_2s_geomorph_target_is_on_the_runway_too():
-    # Toward its outer edge ring 2 blends onto ring 3's lattice. That
-    # lattice is moved to the runway when ring 2 draws it.
-    spacing = BASE_M * 8
+def test_ring_0s_geomorph_target_is_on_the_runway_too():
+    # Toward its outer edge ring 0 blends onto ring 1's lattice, which is
+    # moved to the runway too, so the runway stays on the ground across it.
+    spacing = BASE_M * 2
     pts, rwy_m = _runway_points()
-    after = _drawn(pts, spacing, _flattened(spacing, 4))
+    after = _drawn(pts, spacing, _flattened(spacing, 2))
     assert np.max(np.abs(rwy_m - after)) * FT < 1.0
 
 
-def test_ring_3_and_coarser_leave_the_terrain_alone():
-    spacing = BASE_M * 8
+@pytest.mark.parametrize("lattice", [2, 3])
+def test_ring_2_and_coarser_leave_the_terrain_alone(lattice):
+    # Ring 2 itself, and ring 1's geomorph target on ring 2's lattice: the
+    # project owner's ruling (2026-12-28) keeps terrain past about 2 NM as
+    # the DEM draws it, where moving it reshaped valley walls by 180 ft.
+    spacing = BASE_M * 2 ** lattice
     pts, _ = _runway_points()
     np.testing.assert_array_equal(
-        _drawn(pts, spacing, _flattened(spacing, 8)),
+        _drawn(pts, spacing, _flattened(spacing, 2 ** lattice)),
         _drawn(pts, spacing, _unflattened))
 
 
-@pytest.mark.parametrize("level", [0, 1, 2])
+@pytest.mark.parametrize("level", [0, 1])
 def test_terrain_beyond_the_shoulder_is_unchanged(level):
     # The shoulder is the ring of cells around the moved vertices: past two
     # cells (on the diagonal) from the rectangle nothing differs.

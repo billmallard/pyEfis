@@ -5,7 +5,7 @@ published width, its height a straight line between the two NASR end
 elevations (svs.py ``_build_runway_polygons``, ``_runway_surface_ft``). The
 terrain under it comes from the DEM (GLO-30), and the two disagree: at Aspen
 the runway hung 2 to 10 ft above the drawn ground, at Telluride up to 25 ft,
-and up to 60 ft once the runway sat on a coarse clipmap ring. Overlays are not
+and up to 68 ft once the runway sat on a coarse clipmap ring. Overlays are not
 depth-tested against the terrain, so a floating runway shows as a gap under it
 and one below the ground is hidden.
 
@@ -16,13 +16,15 @@ runway's plane and is drawn exactly on it; the plane is linear, so linear
 interpolation across the triangle reproduces it. The next ring of cells
 ramps back to the DEM, one cell wide, and nothing beyond that moves. A
 vertex's cells are its level's cells, so the footprint grows with the ring:
-one 62 m cell around the runway near the aircraft, one 247 m cell on ring 2.
+one 62 m cell around the runway near the aircraft, one 123 m cell on ring 1.
 
-Only levels 0 to RWY_MAX_LEVEL_SCALE's level draw it (rings 0-2: a runway
-within about 4 NM). A coarser ring would move terrain a kilometre or more from
-the runway to the runway's height, which in a valley lowers the valley walls.
-The geomorph band of ring 2 still blends onto ring 3's runway-flattened
-lattice, so the runway stays on the terrain across that band.
+Only lattices up to RWY_MAX_LEVEL_SCALE level-0 cells apart are moved: rings
+0 and 1, a runway within about 2 NM (the project owner's ruling, 2026-12-28,
+on AER-9186). Ring 2's 247 m cells moved terrain up to 180 ft low beside the
+runway at Aspen and 767 ft high off the Telluride mesa. Ring 1's geomorph band
+(about 1.5 to 2 NM) blends onto ring 2's unmoved lattice, so a runway there
+goes from meeting the terrain back to today's float gradually, never with a
+step.
 
 Both directions: where the DEM is above the runway the terrain comes down to
 it, within the same footprint.
@@ -48,9 +50,10 @@ FT_PER_DEG_LAT = 364491.0     # as svs.py's runway builders
 # array of RWY_MAX x 3 vec4s (96 of the 256 vectors ES 3.0 guarantees).
 RWY_MAX = 32
 
-# The coarsest level that moves terrain to a runway: cell size in level-0
-# cells (2^level). 4 = levels 0, 1 and 2.
-RWY_MAX_LEVEL_SCALE = 4.0
+# The coarsest lattice moved onto a runway: cell size in level-0 cells
+# (2^level). 2 = levels 0 and 1 (and level 0's geomorph target, which sits on
+# level 1's lattice). The project owner's ruling, 2026-12-28 (AER-9186).
+RWY_MAX_LEVEL_SCALE = 2.0
 
 # A runway whose surveyed end elevation is farther than this from the DEM at
 # that end is not trusted to move terrain (a missing NASR elevation reads 0 ft;
@@ -93,8 +96,10 @@ float runway_height(vec2 g, float s, vec4 a, vec4 b, vec4 c) {
 // *cell* of a lattice *scale* level-0 cells apart, moved onto a runway's
 // plane where one of that lattice's cells around it touches the runway.
 // Highest wins where runways meet. A moved point is land and keeps its light.
+// A lattice coarser than RWY_MAX_LEVEL_SCALE is never moved, the geomorph
+// target of the last moved level included.
 vec3 runway_surface(vec2 cell, float scale, vec3 surf) {
-    if (u_rwy_n <= 0 || u_level_scale > RWY_MAX_LEVEL_SCALE) return surf;
+    if (u_rwy_n <= 0 || scale > RWY_MAX_LEVEL_SCALE) return surf;
     vec2 g = cell * u_base_m;
     float s = scale * u_base_m;
     float h = NO_RUNWAY;
@@ -225,16 +230,17 @@ def runway_height(g, s, a, b, c):
     return np.where(hit, a[2] + al * a[3], NO_RUNWAY)
 
 
-def flatten(g, spacing, height_m, water, planes, level_scale=1.0):
+def flatten(g, spacing, height_m, water, planes, scale=1.0):
     """numpy twin of the GLSL runway_surface for N lattice points: *g* (N, 2)
     grid metres, *spacing* the lattice's cell size in grid metres, *height_m*
     and *water* (N,) as surface() returns them, *planes* runway_planes()'s
-    ``(n, a, b, c)``. *level_scale* is the drawing level's (2^level); past
-    RWY_MAX_LEVEL_SCALE nothing moves. Returns new (height_m, water)."""
+    ``(n, a, b, c)``. *scale* is the lattice's cell size in level-0 cells
+    (2^level, or 2^(level+1) for a geomorph target); past RWY_MAX_LEVEL_SCALE
+    nothing moves. Returns new (height_m, water)."""
     n, a, b, c = planes
     height_m = np.asarray(height_m, dtype=np.float64)
     water = np.asarray(water, dtype=np.float64)
-    if n <= 0 or level_scale > RWY_MAX_LEVEL_SCALE:
+    if n <= 0 or scale > RWY_MAX_LEVEL_SCALE:
         return height_m, water
     g = np.asarray(g, dtype=np.float64)
     h = np.full(g.shape[0], NO_RUNWAY)
