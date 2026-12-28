@@ -1824,21 +1824,37 @@ class SVSRenderer:
 
     def surface_elevation_ft(self, lat, lon):
         """Height of the surface we draw under (lat, lon), ft MSL: the
-        terrain, or the runway where the point is on a runway polygon and
-        the runway is higher. None when there is no terrain data at all.
+        terrain as drawn, or the runway where the point is on a runway
+        polygon and the runway is higher. None when there is no terrain
+        data at all.
+
+        The terrain as drawn is the GL renderer's level-0 mesh, with the
+        runway planes (SVSRWY1, ``SVSGLRenderer.drawn_surface_ft``): near a
+        runway it is the runway's height out to one mesh cell past the
+        pavement, not the DEM. Before the renderer has a heightmap, or with
+        no GL renderer, it is the DEM at the point.
 
         The runway is the polygon ``_collect_runway_polygons`` draws: the
         threshold-to-threshold rectangle at the published width, with its
         height interpolated between the two threshold elevations."""
         if self.cache is None:
             return None
-        # One point, sampled the way _sample_elevations does: bilinear in
-        # the tile, and a missing tile or a void (the water sentinel) is
-        # sea-level water.
-        elev_m = self.cache.elevation(lat, lon)
-        if elev_m < _WATER_SENTINEL / 2.0:
-            elev_m = 0.0
-        surface = float(elev_m) * 3.28084
+        surface = None
+        gl_r = getattr(self, "_gl_renderer", None)
+        if gl_r is not None:
+            try:
+                surface = gl_r.drawn_surface_ft(lat, lon)
+            except Exception:
+                log.exception("SVS: drawn surface lookup failed; using DEM")
+                surface = None
+        if surface is None:
+            # One point, sampled the way _sample_elevations does: bilinear
+            # in the tile, and a missing tile or a void (the water sentinel)
+            # is sea-level water.
+            elev_m = self.cache.elevation(lat, lon)
+            if elev_m < _WATER_SENTINEL / 2.0:
+                elev_m = 0.0
+            surface = float(elev_m) * 3.28084
         rwy = self._runway_surface_ft(lat, lon)
         if rwy is not None and rwy > surface:
             surface = rwy

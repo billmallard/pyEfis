@@ -98,45 +98,18 @@ class _Mesh:
                 (lat - self.o_lat) * rt.M_PER_DEG_LAT)
 
     def surface(self, g):
-        """What the shader's surface() gives at grid points *g* (N, 2):
-        height m and water flag, one linearly filtered fetch each (texel
-        centres on the lattice; the Pi 5 point-samples, which differs only
-        between lattice points and the vertices sit on them north-south)."""
-        x = g[:, 0] / self.base_m / self.grid_cos
-        y = g[:, 1] / self.base_m
-        n = self.texels - 1
-        x0 = np.clip(np.floor(x).astype(int), 0, n)
-        y0 = np.clip(np.floor(y).astype(int), 0, n)
-        x1, y1 = np.minimum(x0 + 1, n), np.minimum(y0 + 1, n)
-        fx, fy = x - np.floor(x), y - np.floor(y)
-        p = self.patch
-        h = ((p[y0, x0] * (1 - fx) + p[y0, x1] * fx) * (1 - fy)
-             + (p[y1, x0] * (1 - fx) + p[y1, x1] * fx) * fy)
-        water = (h <= -1000.0).astype(float)
-        return np.where(water > 0, 0.0, h), water
+        """What the shader's surface() gives at lattice points *g* (N, 2):
+        height m and water flag (runway_terrain.vertex_heights, the same
+        code the camera floor uses)."""
+        return rt.vertex_heights(self.patch, self.base_m, self.grid_cos, g)
 
     def drawn(self, pts, level, planes, lattice_level=None):
         """The level's drawn height at grid points *pts*. *lattice_level*
         (default *level*) is the lattice sampled: level + 1 for a geomorph
-        target."""
+        target (runway_terrain.mesh_heights, the camera floor's code)."""
         lat_lvl = level if lattice_level is None else lattice_level
-        s = self.base_m * 2 ** lat_lvl
-        out = np.empty(len(pts))
-        for k, (x, y) in enumerate(pts):
-            i, j = math.floor(x / s), math.floor(y / s)
-            fx, fy = x / s - i, y / s - j
-            corners = np.array([(i, j), (i + 1, j), (i, j + 1),
-                                (i + 1, j + 1)], dtype=float) * s
-            h, w = self.surface(corners)
-            if planes is not None:
-                h, w = rt.flatten(corners, s, h, w, planes, 2.0 ** lat_lvl)
-            h00, h10, h01, h11 = h
-            if fx + fy <= 1.0:
-                out[k] = h00 + fx * (h10 - h00) + fy * (h01 - h00)
-            else:
-                out[k] = (h11 + (1 - fx) * (h01 - h11)
-                          + (1 - fy) * (h10 - h11))
-        return out
+        return rt.mesh_heights(self.patch, self.base_m, self.grid_cos,
+                               np.asarray(pts), lat_lvl, planes)
 
 
 def _moved(mesh, rwy, planes, level, lattice_level):

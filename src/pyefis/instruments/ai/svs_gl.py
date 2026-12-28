@@ -1343,6 +1343,7 @@ class SVSGLRenderer:
         if cached is not None and cached[0] == key and cached[1] is airports:
             return cached[2]
         o_lat, o_lon = self._patch_origin
+        grid_cos = math.cos(math.radians(o_lat + 1.0))
         reach_m = n_cells * base_m * runway_terrain.RWY_MAX_LEVEL_SCALE
         cache = getattr(p, "cache", None)
 
@@ -1352,10 +1353,35 @@ class SVSGLRenderer:
             return float(cache.elevation(lat, lon)) * 3.28084
 
         planes = runway_terrain.runway_planes(
-            airports, o_lat, o_lon, self._frame_grid_cos, ac_lat, ac_lon,
+            airports, o_lat, o_lon, grid_cos, ac_lat, ac_lon,
             reach_m, terrain_ft=terrain_ft)
         self._rwy_planes = (key, airports, planes)
         return planes
+
+    def drawn_surface_ft(self, lat, lon):
+        """Height of the ground this renderer draws under (lat, lon), ft MSL:
+        level 0 of the terrain mesh with the runway planes, the higher of the
+        linear and the point-sampled heightmap fetch (runway_terrain.
+        drawn_floor_m). None before the first heightmap is built or outside
+        it; the caller then falls back to the DEM."""
+        patch = getattr(self, "_heightmap_patch", None)
+        if patch is None or self._patch_origin is None:
+            return None
+        lat_min, lat_max, lon_min, lon_max = self._patch_bounds
+        if not (lat_min <= lat <= lat_max and lon_min <= lon <= lon_max):
+            return None
+        o_lat, o_lon = self._patch_origin
+        grid_cos = math.cos(math.radians(o_lat + 1.0))
+        base_m = 2.0 * M_PER_DEG_LAT / max(patch.shape[0] - 1.0, 1.0)
+        planes = self._runway_planes(lat, lon, base_m,
+                                     self._parent._clip_cells)
+        if not planes[0]:
+            planes = None
+        g = ((lon - o_lon) * M_PER_DEG_LAT * grid_cos,
+             (lat - o_lat) * M_PER_DEG_LAT)
+        h_m = runway_terrain.drawn_floor_m(patch, base_m, grid_cos, [g],
+                                           planes)[0]
+        return float(h_m) / M_PER_FT
 
     def _set_runway_uniforms(self, ac_lat, ac_lon, base_m, n_cells):
         n, a, b, c = self._runway_planes(ac_lat, ac_lon, base_m, n_cells)
@@ -2374,6 +2400,8 @@ class SVSGLRenderer:
         patch = self._build_patch(start_lat, start_lon)
         h, w = patch.shape
         self._patch_texels = float(w)
+        # Kept for the camera floor (drawn_surface_ft): the ground as drawn.
+        self._heightmap_patch = None
 
         if self._heightmap_tex_id is None:
             tex_id_arr = gl.glGenTextures(1)
@@ -2401,6 +2429,7 @@ class SVSGLRenderer:
                            gl.GL_TEXTURE_WRAP_T, gl.GL_CLAMP_TO_EDGE)
 
         self._patch_origin = origin
+        self._heightmap_patch = patch
         # Bounds: the 2x2 patch covers
         # lat ∈ [start_lat, start_lat + 2], lon ∈ [start_lon, start_lon + 2].
         self._patch_bounds = (

@@ -248,3 +248,77 @@ def flatten(g, spacing, height_m, water, planes, scale=1.0):
         h = np.maximum(h, runway_height(g, spacing, a[i], b[i], c[i]))
     on = h > NO_RUNWAY
     return np.where(on, h, height_m), np.where(on, 0.0, water)
+
+
+# ---------------------------------------------------------------------------
+# The drawn mesh on the CPU: the camera floor and the probe
+# ---------------------------------------------------------------------------
+# SVSFLOOR1 keeps the camera above the surface the SVS draws. With the
+# runway planes that surface is no longer the DEM near a runway: the shoulder
+# cell is drawn at the runway's height, and a camera floored against the DEM
+# there sat under the drawn ground (Aspen 15, rolled off the pavement: 0.8 ft
+# under, the terrain above the aircraft). So the floor reads the mesh itself,
+# computed here the way the vertex shader draws it.
+
+def vertex_heights(patch, base_m, grid_cos, g, sample="linear"):
+    """What the shader's surface() gives at lattice points *g* (N, 2, grid
+    metres from the patch SW corner): (height m, water flag). *patch* is the
+    heightmap texture's array, row 0 south. The fetch is at texel coordinate
+    (g.x / base_m / grid_cos, g.y / base_m): whole numbers north-south, off
+    texel centres east-west. "linear" filters it as GL_LINEAR does (the
+    Beelink); "nearest" point-samples it (the Pi 5's V3D)."""
+    g = np.asarray(g, dtype=np.float64)
+    x = g[:, 0] / base_m / grid_cos
+    y = g[:, 1] / base_m
+    n = patch.shape[0] - 1
+    if sample == "nearest":
+        # floor(uv * w) with uv = (texel + 0.5) / w: the nearest texel.
+        xi = np.clip(np.floor(x + 0.5).astype(int), 0, n)
+        yi = np.clip(np.floor(y + 0.5).astype(int), 0, n)
+        h = patch[yi, xi].astype(np.float64)
+    else:
+        x0 = np.clip(np.floor(x).astype(int), 0, n)
+        y0 = np.clip(np.floor(y).astype(int), 0, n)
+        x1, y1 = np.minimum(x0 + 1, n), np.minimum(y0 + 1, n)
+        fx, fy = x - np.floor(x), y - np.floor(y)
+        p = patch
+        h = ((p[y0, x0] * (1 - fx) + p[y0, x1] * fx) * (1 - fy)
+             + (p[y1, x0] * (1 - fx) + p[y1, x1] * fx) * fy)
+    water = (h <= -1000.0).astype(np.float64)
+    return np.where(water > 0, 0.0, h), water
+
+
+def mesh_heights(patch, base_m, grid_cos, pts, lattice_level=0, planes=None,
+                 sample="linear"):
+    """The drawn height, metres, of the clipmap lattice *lattice_level* (cells
+    2^level level-0 cells wide) at grid points *pts* (N, 2): each cell's four
+    corners from vertex_heights(), moved onto the runway planes by flatten()
+    when *planes* is given, linear across the template's two triangles (split
+    along the north-west to south-east diagonal, _build_clipmap_template)."""
+    pts = np.atleast_2d(np.asarray(pts, dtype=np.float64))
+    s = base_m * 2 ** lattice_level
+    i = np.floor(pts[:, 0] / s)
+    j = np.floor(pts[:, 1] / s)
+    fx = pts[:, 0] / s - i
+    fy = pts[:, 1] / s - j
+    n = len(pts)
+    corners = np.concatenate([
+        np.column_stack([i, j]), np.column_stack([i + 1, j]),
+        np.column_stack([i, j + 1]), np.column_stack([i + 1, j + 1])]) * s
+    h, w = vertex_heights(patch, base_m, grid_cos, corners, sample)
+    if planes is not None:
+        h, w = flatten(corners, s, h, w, planes, 2.0 ** lattice_level)
+    h00, h10, h01, h11 = h[:n], h[n:2 * n], h[2 * n:3 * n], h[3 * n:]
+    lower = h00 + fx * (h10 - h00) + fy * (h01 - h00)
+    upper = h11 + (1 - fx) * (h01 - h11) + (1 - fy) * (h10 - h11)
+    return np.where(fx + fy <= 1.0, lower, upper)
+
+
+def drawn_floor_m(patch, base_m, grid_cos, pts, planes=None):
+    """The height the camera floor is measured from at grid points *pts*:
+    level 0 of the drawn mesh (the aircraft is at its centre, where nothing
+    geomorphs), the higher of the linear and the point-sampled fetch, so the
+    floor holds on both benches."""
+    return np.maximum(
+        mesh_heights(patch, base_m, grid_cos, pts, 0, planes, "linear"),
+        mesh_heights(patch, base_m, grid_cos, pts, 0, planes, "nearest"))

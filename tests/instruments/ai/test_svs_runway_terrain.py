@@ -357,3 +357,131 @@ def test_the_plane_runs_threshold_to_threshold():
         # through the float32 uniforms.)
         h = rt.runway_height(g, 1.0, a[0], b[0], c[0])[0]
         assert h * FT == pytest.approx(RWY["thr%s_elev_ft" % k], abs=0.01)
+
+
+# ------------------------------------------------------------ the camera floor
+# Bill rolled off the side of Aspen 15 on the staged branch and the terrain
+# went above him: the shoulder cell is drawn at the runway's height, but the
+# floor (SVSFLOOR1) was measured from the DEM, up to 6 ft lower there. The
+# floor now reads the drawn level-0 mesh.
+
+from pyefis.instruments.ai.svs import SVS_EYE_HEIGHT_FT, SVSRenderer  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def patch():
+    """The fixture's DEM as the heightmap texture: 3601 texels over the 2x2
+    degree patch (GLO-30 decimated x2), row 0 south."""
+    k = np.arange(TEXELS, dtype=np.float64)
+    e = k * BASE_M * GRID_COS
+    n = k * BASE_M
+    return _dem_m(e[None, :], n[:, None]).astype(np.float32)
+
+
+def _fetch(patch, g, nearest):
+    """The heightmap fetch at lattice points, written out again here (not
+    runway_terrain's): linear as the Beelink filters, nearest as the Pi 5."""
+    x = g[:, 0] / BASE_M / GRID_COS
+    y = g[:, 1] / BASE_M
+    if nearest:
+        return patch[np.rint(y).astype(int),
+                     np.floor(x + 0.5).astype(int)].astype(float)
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+    fx, fy = x - x0, y - y0
+    def p(r, c):
+        return patch[r, c].astype(float)
+    return ((p(y0, x0) * (1 - fx) + p(y0, x0 + 1) * fx) * (1 - fy)
+            + (p(y0 + 1, x0) * (1 - fx) + p(y0 + 1, x0 + 1) * fx) * fy)
+
+
+def _drawn_ref(patch, pts, nearest):
+    """Level 0 of the mesh as the shader draws it, from _fetch and the
+    runway planes, through the test's own triangle interpolation."""
+    planes = _planes()
+
+    def heights(v):
+        return rt.flatten(v, BASE_M, _fetch(patch, v, nearest),
+                          np.zeros(len(v)), planes, 1.0)[0]
+    return _drawn(pts, BASE_M, heights)
+
+
+class _Cache:
+    def elevation(self, lat, lon):       # the DEM at full resolution
+        e, n = _grid(lat, lon)
+        return float(_dem_m(e, n))
+
+
+def _floor_renderer(patch):
+    gl_r = svs_gl.SVSGLRenderer.__new__(svs_gl.SVSGLRenderer)
+    r = SVSRenderer.__new__(SVSRenderer)
+    r.cache = _Cache()
+    r.airport_db = type("DB", (), {"ready": True})()
+    r._get_airports_cached = lambda lat, lon: AIRPORTS
+    r._clip_cells = N_CELLS
+    r._gl_renderer = gl_r
+    gl_r._parent = r
+    gl_r._heightmap_patch = patch
+    gl_r._patch_origin = (O_LAT, O_LON)
+    gl_r._patch_bounds = (O_LAT, O_LAT + 2.0, O_LON, O_LON + 2.0)
+    return r
+
+
+def _across(frac, half_ft=400.0, step_ft=2.0):
+    """Grid points across the runway at *frac* along it, from *half_ft* left
+    of the centreline to *half_ft* right: pavement, shoulder, ramp, beyond."""
+    t1 = np.array(_grid(RWY["thr1_lat"], RWY["thr1_lon"]))
+    t2 = np.array(_grid(RWY["thr2_lat"], RWY["thr2_lon"]))
+    centre, _u, v, _h1, _h2 = rt.runway_rect(RWY, O_LAT, O_LON, GRID_COS)
+    vn = v / np.linalg.norm(v)
+    c = t1 + frac * (t2 - t1)
+    offs = np.arange(-half_ft, half_ft + step_ft / 2, step_ft) * 0.3048
+    return c + offs[:, None] * vn, offs
+
+
+def _latlon(g):
+    return (O_LAT + g[1] / 111139.0,
+            O_LON + g[0] / (111139.0 * GRID_COS))
+
+
+@pytest.mark.parametrize("frac", [0.25, 0.49, 0.75])
+def test_the_floored_camera_stays_over_the_drawn_ground(patch, frac):
+    r = _floor_renderer(patch)
+    pts, offs = _across(frac)
+    drawn_ft = np.maximum(_drawn_ref(patch, pts, False),
+                          _drawn_ref(patch, pts, True)) * FT
+    cams = []
+    for g, ground in zip(pts, drawn_ft):
+        # The aircraft 10 ft under the drawn ground, as X-Plane's runway was.
+        cams.append(r.floor_camera_alt(ground - 10.0, *_latlon(g)))
+    cams = np.array(cams)
+    # Above the drawn ground plus the eye height, on either bench's fetch,
+    # on the pavement, the shoulder, the ramp and beyond...
+    # (0.01 ft: the lat/lon round trip of the test points.)
+    assert np.min(cams - drawn_ft) >= SVS_EYE_HEIGHT_FT - 0.01
+    # ...the fixture does put the runway over the DEM out there...
+    dem_ft = np.array([_Cache().elevation(*_latlon(g)) for g in pts]) * FT
+    assert np.max(drawn_ft - dem_ft) > SVS_EYE_HEIGHT_FT
+    # ...and no step anywhere across it, the pavement edge included: 2 ft
+    # apart, the camera moves by a fraction of a foot.
+    assert np.max(np.abs(np.diff(cams))) < 0.5
+
+
+def test_the_floor_is_the_higher_of_the_two_fetches(patch):
+    # The Pi 5 point-samples the heightmap and the lattice points sit off
+    # texel centres east-west, so its mesh differs from the Beelink's; the
+    # floor holds over both.
+    pts, _ = _across(0.49, half_ft=1500.0, step_ft=10.0)
+    lin = _drawn_ref(patch, pts, False)
+    near = _drawn_ref(patch, pts, True)
+    assert np.max(np.abs(lin - near)) * FT > 0.1     # they do differ
+    got = rt.drawn_floor_m(patch, BASE_M, GRID_COS, pts, _planes())
+    np.testing.assert_allclose(got, np.maximum(lin, near), atol=1e-6)
+
+
+def test_without_a_heightmap_the_floor_is_the_dem(patch):
+    r = _floor_renderer(patch)
+    r._gl_renderer._heightmap_patch = None
+    g = _across(0.49)[0][0]                      # 400 ft off the centreline
+    lat, lon = _latlon(g)
+    assert r.surface_elevation_ft(lat, lon) == pytest.approx(
+        _Cache().elevation(lat, lon) * FT)
