@@ -13,6 +13,39 @@ pyEFIS gives you two instruments for it:
 Both draw only what the autopilot reports on the FIX keys. A key never lights
 because you pressed it.
 
+## Limitations
+
+When the autopilot is fix-gateway's guidance computer:
+
+- **Disengage the autopilot below 200 ft AGL during approach operations, and
+  below 500 ft AGL during all other operations.** "All other operations"
+  includes the climb after takeoff: do not engage it below 500 ft AGL.
+- **Nothing enforces this.** The autopilot does not know your height above the
+  ground. It will not refuse to engage, warn you or disconnect when you go
+  below these heights. Watching them is your job.
+
+**Why these heights.** A certified autopilot publishes the heights below which
+it is not used. They come from how much altitude is lost when it misbehaves,
+counted from when the pilot notices (FAA AC 23-17C, the section on 23.1329,
+paragraphs 2b and 3b(3)). For comparison, a Garmin GFC 500 in a Cessna 172 is
+limited to 200 ft AGL on approach and 800 ft AGL otherwise (AFMS
+190-02291-02 Rev. 9, section 2).
+
+**These heights are not yet demonstrated.** On today's simulator model:
+
+- In ALT hold, and after an `LVL` press, a wrong autopilot is announced only
+  when it disconnects itself, about 6 to 11 seconds in. By then about 400 to
+  650 ft can be lost.
+- In descent and on approach, the heights hold only if you notice the vertical
+  speed 500 ft/min off what you asked for within about 3.5 seconds.
+- `LVL` itself, from a steep descent, can lose about 250 ft before it levels.
+  It is not a low-altitude recovery.
+
+Keep your eyes on the VSI and altimeter while the autopilot flies, most of all
+near the ground. The measured basis and what is left to show are in
+fix-gateway's
+[flight guidance design, section 9.12](https://github.com/billmallard/fix-gateway/blob/dev/doc/flight_guidance.md#912-limitations-the-minimum-use-heights-apmuh1).
+
 ## The autopilot panel
 
 ![The autopilot panel, layout full: HDG 271, VS +500 with a green label and border, IAS 110 and ALT SEL 6500 in the boxes; AP, FD, YD, NAV and VS keys with solid green bars, ALT with a white outline bar, and LVL in blue](../images/autopilot/autopilot_panel.png)
