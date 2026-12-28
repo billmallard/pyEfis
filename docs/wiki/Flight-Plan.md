@@ -30,6 +30,12 @@ the type of the loaded approach and the AIRAC cycle its procedures came from,
 for example `RNAV  AIRAC 2611`. Once that cycle has expired the text turns
 amber and reads `RNAV  AIRAC 2609 EXPIRED`.
 
+The engine's outputs on the header and the list (`FPLSTATE`, `WPNAME`,
+`WPETE`, `FPLREMDIS`, `FPLREMETE`) each show their own key's state:
+grey when old or bad, a red `XXX` when failed. A failed `FPLSTATE` makes the
+badge a red `XXX`; a failed `WPNAME` makes it `DIRECT XXX`. An ETE whose key
+is bad (ground speed too low to say) reads a grey `--:--`.
+
 **Under the header**, when the engine's keys are there: `DTK 073°   TRK 071°`.
 `DTK` is the desired track of the leg being flown (`FPLCRS`), in magenta. It
 reads `---` with no plan being flown or no valid course. `TRK` is the present
@@ -399,8 +405,11 @@ It reads `[BADGE] FROM > TO > NEXT   distance  time  PHASE`:
   the cycle has expired, the cycle and `EXPIRED` show in amber.
 - `TURN L` or `TURN R` while the box flies the turn coded at the start of a
   direct-to-fix leg, as fix-gateway publishes it.
-- A red `XXX` replaces a failed field; the whole line greys when the plan state
-  is stale.
+- Each field follows its own key: a red `XXX` when the key has failed, grey
+  when it is old or bad. When the plan state (`FPLSTATE`) is old or bad the
+  whole line greys, and a failed field keeps its red `XXX`. When `FPLSTATE`
+  itself has failed, the badge is a red `XXX`, the idents show as `____`, and
+  there is no distance or time.
 
 Touching it opens the flight plan page.
 

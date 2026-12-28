@@ -205,8 +205,8 @@ ignored.
 | `AOA` and its `Warn` aux | The pitch-limit indicator, drawn `Warn` minus `AOA` degrees above the aircraft symbol when that is 8 or less. Old, bad, failed, missing, or no `Warn`: not drawn. |
 | `FDENG`, `FDPITCH`, `FDROLL` | The [flight director](Attitude-and-Synthetic-Vision#flight-director), drawn only while `FDENG` is on and all three are current. |
 
-Any of `PITCH`, `ROLL`, `ALAT` or `TAS` old or bad turns the sky grey; any
-failed shows a dark grey display with a red `XXX`.
+Any of `PITCH`, `ROLL`, `ALAT` or `TAS` bad turns the sky grey; any failed or
+old shows a dark grey display with a red `XXX`.
 
 ---
 

@@ -339,7 +339,7 @@ used, with defaults and the bench panel's value where it differs:
 | Layer: glide ring (`layer_glide`) | off | | The engine-out glide reach from fix-gateway's `glide` plugin; see [Glide ring](#glide-ring). |
 | Layer: waypoints (`layer_fixes`) | off | on | |
 | Layer: airways (`layer_airways`) | off | on | |
-| Procedures db path (`procedures_db_path`) | | the installed pack | The airways layer draws the CIFP airways from this pack, the same legs the flight plan inserts and flies. Empty, or a pack that will not open: the NASR airways from the navaid db, as before. The published pack covers the lower 48 only, so with it set the Alaska, Hawaii and oceanic airways are not drawn. |
+| Procedures db path (`procedures_db_path`) | | the installed pack | The airways layer draws the CIFP airways from this pack, the same legs the flight plan inserts and flies. Empty, or a pack that will not open: the NASR airways from the navaid db. The published pack covers the lower 48 only, so with it set the Alaska, Hawaii and oceanic airways are not drawn. |
 | Layer: VFR charts (`layer_charts`) | off | | The FAA Sectional and TAC charts. No button or layer-panel key switches them. |
 | VFR charts path (`charts_path`), max range (`charts_max_nm`) | , 40 nm | | Where the charts pack is installed (on the Pi `/data/makerplane-data/charts/current/`), and the range above which the charts are hidden. |
 | Range ring fractions (`range_ring_fractions`) | `0.5,1` | | |

@@ -96,6 +96,9 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `decimal_places` | Decimal places | `1` |  | digits after the decimal point in the readout |
 | `show_units` | Show units | on | on / off | append the FIX key's engineering units to the readout |
 | `segments` | Segments | `0` |  | 0 = solid bar; >0 draws a segmented (LED-style) bar |
+| `bar_style` | Style | `bar` | `bar`, `trim` | bar: the gauge as before; trim: a trim indicator, a dark scale with a neutral mark at 0, the takeoff band from the key's takeoffLow and takeoffHigh, a pointer beside the scale and a red X when the trim position is failed or old |
+| `high_label` | High-end label | empty |  | trim style: the word at the scale's high end (top or right), e.g. UP for pitch trim |
+| `low_label` | Low-end label | empty |  | trim style: the word at the scale's low end (bottom or left), e.g. DN for pitch trim |
 | `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
 | `temperature_difference` | Temperature difference in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, as a difference (a span), and does not switch |
 | `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
@@ -129,6 +132,8 @@ Values it reads from the FIX item, set in fix-gateway (the aircraft parameters),
 | `lowWarn` | aux | Low warning (yellow) |
 | `highWarn` | aux | High warning (yellow) |
 | `highAlarm` | aux | High alarm (red) |
+| `takeoffLow` | aux | Takeoff range low end (trim style) |
+| `takeoffHigh` | aux | Takeoff range high end (trim style) |
 
 <!-- /generated -->
 
@@ -141,6 +146,37 @@ Only the vertical bar has the EGT modes and the hottest-cylinder ball.
 | `highlight_key` | unset | A FIX key such as `EGTMAX1`; a ball is drawn while this bar's value equals it. |
 
 See [Engine Monitoring](Engine-Monitoring#leaning-egt-modes).
+
+### Trim style
+
+Both bar gauges draw a trim indicator with `bar_style: trim`, as the stock
+trim includes (`includes/trim/*-slider-button-control.yaml`) do for `TRIMP`,
+`TRIMR` and `TRIMY`, labelled `UP`/`DN` on pitch and `L`/`R` on roll and yaw.
+
+| Part | How it draws |
+|---|---|
+| Scale | dark grey, the key's `min` to `max` |
+| Neutral | a white mark at 0, drawn only when the scale runs from below 0 to above it |
+| Takeoff band | green, from the key's `takeoffLow` to `takeoffHigh`, only when both are set and the range overlaps the scale |
+| Pointer | a triangle beside the scale (right of a vertical bar, under a horizontal one), held to the scale's ends |
+| Ends | `high_label` at the top or right, `low_label` at the bottom or left |
+| Failed, old or not a number | a red X across the scale and no pointer, since a removed value would otherwise point at neutral |
+
+`takeoffLow` and `takeoffHigh` are aircraft data on the key, not panel options;
+without them no band is drawn. pyEFIS cannot tell whether a trim sensor is
+fitted, so turn off the `PITCH_TRIM`, `ROLL_TRIM` or `YAW_TRIM` preference for
+an axis that has none (all three ship `true`).
+
+```yaml
+- type: vertical_bar_gauge
+  options:
+    name: Pitch
+    dbkey: TRIMP
+    show_value: false
+    bar_style: trim
+    high_label: UP
+    low_label: DN
+```
 
 ---
 
@@ -162,6 +198,9 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `decimal_places` | Decimal places | `1` |  | digits after the decimal point in the readout |
 | `show_units` | Show units | on | on / off | append the FIX key's engineering units to the readout |
 | `segments` | Segments | `0` |  | 0 = solid bar; >0 draws a segmented (LED-style) bar |
+| `bar_style` | Style | `bar` | `bar`, `trim` | bar: the gauge as before; trim: a trim indicator, a dark scale with a neutral mark at 0, the takeoff band from the key's takeoffLow and takeoffHigh, a pointer beside the scale and a red X when the trim position is failed or old |
+| `high_label` | High-end label | empty |  | trim style: the word at the scale's high end (top or right), e.g. UP for pitch trim |
+| `low_label` | Low-end label | empty |  | trim style: the word at the scale's low end (bottom or left), e.g. DN for pitch trim |
 | `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
 | `temperature_difference` | Temperature difference in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, as a difference (a span), and does not switch |
 | `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
@@ -194,10 +233,15 @@ Values it reads from the FIX item, set in fix-gateway (the aircraft parameters),
 | `lowWarn` | aux | Low warning (yellow) |
 | `highWarn` | aux | High warning (yellow) |
 | `highAlarm` | aux | High alarm (red) |
+| `takeoffLow` | aux | Takeoff range low end (trim style) |
+| `takeoffHigh` | aux | Takeoff range high end (trim style) |
 
 <!-- /generated -->
 
 A limit of 0 is drawn like any other value. Only a limit that is not set draws no band.
+
+`bar_style: trim` turns it into a trim indicator; see
+[Trim style](Widgets-Engine-Gauges#trim-style).
 
 A fuel tank key (`FUELQ1` to `FUELQ3`) can also carry `redDepth`: the depth, in
 gallons, of the unusable-fuel red band (14 CFR 25.1553) below the tank's zero.

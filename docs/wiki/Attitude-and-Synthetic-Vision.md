@@ -214,8 +214,8 @@ what its data holds, in the arc ahead.
 
 | You see | It means |
 |---|---|
-| A grey sky and dark grey ground | An attitude input (`PITCH`, `ROLL`, `ALAT` or `TAS`) is old or bad. Terrain still draws over the ground. |
-| A dark grey display with a red **XXX** | An attitude input has failed, including one already failed, or not in the database, when the screen is built. The XXX stays level and centred. |
+| A grey sky and dark grey ground | An attitude input (`PITCH`, `ROLL`, `ALAT` or `TAS`) is bad. Terrain still draws over the ground. |
+| A dark grey display with a red **XXX** | An attitude input has failed or is old (stopped updating), including one already failed or old, or not in the database, when the screen is built. The XXX stays level and centred. |
 | An amber **SVS UNAVAIL** and no terrain | Synthetic vision is on, but `LAT`, `LONG` or the GPS altitude `TALT` is old, bad, failed or missing, `MAGVAR` is bad or failed, or the graphics could not start. |
 | An amber **SVS HGT**, terrain still drawn | The GPS altitude put the view more than 30 ft under the terrain or the runway drawn there. The view is lifted to 5 ft above that surface, so the picture's height is not the input's. Check the height source. The message clears once the error is back under 25 ft. Below 30 ft the view is lifted without a message. |
 | No terrain and no message | No terrain tiles were found at the **Terrain tile path**. |
