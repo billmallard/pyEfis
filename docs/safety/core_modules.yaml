@@ -91,6 +91,9 @@ groups:
       - src/pyefis/advisories.py
       # Build identity (BRF15): main.py logs it at start, the About screen shows it.
       - src/pyefis/build_identity.py
+      # The bundled fonts (FONT1): main.py registers them before any widget is
+      # built, so every PFD label can draw in them. Qt and the standard library only.
+      - src/pyefis/bundled_fonts.py
       - src/pyefis/version.py
       - src/pyefis/screens/
   powerplant:

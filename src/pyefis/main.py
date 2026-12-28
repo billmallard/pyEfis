@@ -52,6 +52,7 @@ if "pyAvMap" not in ''.join(sys.path):
 import pyavtools.fix as fix
 
 import pyefis.build_identity as build_identity
+import pyefis.bundled_fonts as bundled_fonts
 import pyefis.hooks as hooks
 from pyefis import logfilter
 import pyefis.fix_coalesce as fix_coalesce
@@ -364,6 +365,9 @@ def main():
     QApplication.setAttribute(
         Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     app = QApplication(sys.argv)
+    # The fonts pyEfis ships (FONT1), so font_family: B612 resolves with no
+    # font pack installed. Registered before any widget is built.
+    bundled_fonts.register()
     parser = argparse.ArgumentParser(description='pyEfis')
     parser.add_argument('-m', '--mode', choices=['test', 'normal'],
         default='normal', help='Run pyEFIS in specific mode')

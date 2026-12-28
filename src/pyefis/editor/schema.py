@@ -119,18 +119,19 @@ _LAYOUT_FIELDS = {
 }
 
 # Options accepted by (almost) every instrument, forwarded by the factory.
-# font_family is an enum of fonts reliably present on a stock Raspberry Pi OS
-# (the DejaVu family -- pyEfis bundles no fonts of its own). Instrument-style
-# segmented fonts (DSEG7/DSEG14) would need a delivered font pack first.
+# font_family is an enum of fonts reliably present on a device: the DejaVu
+# family of a stock Raspberry Pi OS, and B612, which pyEfis bundles
+# (src/pyefis/fonts, FONT1). Instrument-style segmented fonts (DSEG7/DSEG14)
+# would need a delivered font pack first.
 _COMMON_OPTIONS = {
     "font_family": {
         # The screen builder's default, which every instrument draws in when
         # its config names none -- including value_text, whose widget
         # constructor says Open Sans but is always handed this one.
         "type": "enum", "default": DEFAULT_FONT_FAMILY, "label": "Font family",
-        # DejaVu ships on every Pi. The clean sans-serifs (B612 = the Airbus
-        # cockpit font; Inter/Roboto/Open Sans/Noto) are delivered by the font
-        # pack and loaded as web fonts in the editor for live preview.
+        # DejaVu ships on every Pi, and pyEfis bundles B612 (FONT1). The other
+        # sans-serifs (Inter/Roboto/Open Sans/Noto) are delivered by the font
+        # pack. The editor loads them as web fonts for live preview.
         "enum": ["DejaVu Sans Condensed", "DejaVu Sans", "DejaVu Sans Mono",
                  "B612", "Inter", "Roboto", "Open Sans"],
     },
