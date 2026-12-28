@@ -20,7 +20,7 @@ one 62 m cell around the runway near the aircraft, one 123 m cell on ring 1.
 
 Only lattices up to RWY_MAX_LEVEL_SCALE level-0 cells apart are moved: rings
 0 and 1, a runway within about 2 NM (the project owner's ruling, 2026-12-28,
-on AER-9186). Ring 2's 247 m cells moved terrain up to 180 ft low beside the
+on pyEfis #1044). Ring 2's 247 m cells moved terrain up to 180 ft low beside the
 runway at Aspen and 767 ft high off the Telluride mesa. Ring 1's geomorph band
 (about 1.5 to 2 NM) blends onto ring 2's unmoved lattice, so a runway there
 goes from meeting the terrain back to today's float gradually, never with a
@@ -52,7 +52,7 @@ RWY_MAX = 32
 
 # The coarsest lattice moved onto a runway: cell size in level-0 cells
 # (2^level). 2 = levels 0 and 1 (and level 0's geomorph target, which sits on
-# level 1's lattice). The project owner's ruling, 2026-12-28 (AER-9186).
+# level 1's lattice). The project owner's ruling, 2026-12-28 (pyEfis #1044).
 RWY_MAX_LEVEL_SCALE = 2.0
 
 # A runway whose surveyed end elevation is farther than this from the DEM at

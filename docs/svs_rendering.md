@@ -219,7 +219,7 @@ GLSL inserted into `_VERT_BODY`):
   target (level 1's lattice) is moved, level 1's (level 2's lattice) is
   not, so through level 1's band (about 1.5 to 2 NM) a runway fades back
   to the float it has on level 2, without a step. This is the project
-  owner's ruling (2026-12-28, AER-9186). Built first for levels 0 to 2,
+  owner's ruling (2026-12-28, on pyEfis #1044). Built first for levels 0 to 2,
   level 2's 247 m cells moved real terrain a long way to meet a 30 m
   runway: a valley wall beside Aspen's runway drawn 180 ft low, the canyon
   off the Telluride mesa up to 767 ft high. From about 2 NM out the runway
