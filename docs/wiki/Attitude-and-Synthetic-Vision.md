@@ -243,9 +243,9 @@ bench panel's value where it differs.
 | Symbol scale (`symbol_scale`) | 1.0 | 0.6 | 0.3 to 3. |
 | Horizon position (`horizon_position`) | 50 | 68 | Percent up the screen for level flight. Raise it to give the lower part of the screen to other instruments, such as the HSI. |
 | Flight-path marker (`show_fpm`) | on | | |
-| Pitch field of view (`pitchDegreesShown`) | 50 | 40 | Degrees of pitch from the top of the widget to the bottom. Above 30 the terrain is drawn flatter than it is; see [Pitch field of view and the terrain](#pitch-field-of-view-and-the-terrain). |
+| Pitch field of view (`pitchDegreesShown`) | 30 with synthetic vision; 50 on the attitude display alone | 40 | Degrees of pitch from the top of the widget to the bottom. Above 30 the terrain is drawn flatter than it is; see [Pitch field of view and the terrain](#pitch-field-of-view-and-the-terrain). |
 | Numbered division (`numberedDiv`) | 10 | 5 | Degrees between numbered ladder lines. |
-| Pitch label range (`visiblePitchAngle`) | 25 | 8 | Ladder lines further than this from your pitch fade out. |
+| Pitch label range (`visiblePitchAngle`) | half the pitch field of view: 15 with synthetic vision, 25 alone | 8 | Ladder lines further than this from your pitch fade out. |
 | Pitch ladder opacity (`pitchOpacity`) | 0.6 | | 0 to 1. |
 | Ladder stops below bank arc (`pitch_ladder_avoid_bank`) | off | on | Keeps the ladder out of the slip indicator. |
 | Flight director style (`fd_style`) | `single_cue` | | `single_cue`, `cross_pointer` or `off`. See [Flight director](#flight-director). |
@@ -300,8 +300,10 @@ and `airport_gate_agl_ft` (400). That block also takes `obstacle_min_agl_ft`
 ### Pitch field of view and the terrain
 
 **Pitch field of view** (`pitchDegreesShown`) is how many degrees of pitch fit
-in the widget's height, top to bottom. At 50, the default, the ladder's
-10-degree lines are a fifth of the height apart; at 30 they are a third apart.
+in the widget's height, top to bottom. The synthetic-vision view
+(`virtual_vfr`) defaults to 30, where its 10-degree ladder lines are a third
+of the height apart. The attitude display alone (`atitude_indicator`) has no
+terrain and defaults to 50, where they are a fifth apart.
 With the horizon raised by **Horizon position**, the part of that span above
 the horizon shrinks: at a horizon position of 68, 32% of it is above the
 horizon, so 16 degrees at 50 and 9.6 degrees at 30.
@@ -313,9 +315,9 @@ but not how wide.
 
 | Pitch field of view | Terrain height, against its true shape |
 |---|---|
-| 30 | 100%: true shape |
+| 30 (synthetic-vision default) | 100%: true shape |
 | 40 | 75% |
-| 50 (default) | 60% |
+| 50 (attitude-display default) | 60% |
 | 60 | 50% |
 
 The rule is 30 divided by the setting. Above 30, hills, ridges and valleys look
@@ -325,6 +327,19 @@ Below 30 they look taller than they are: 120% at 25.
 So the choice is between terrain at its true shape and more pitch on the
 screen. A setting of 30 draws the terrain true; 50 keeps the nose on the screen
 through a steeper climb or dive, at the price of flatter terrain.
+
+The setting also decides the pitch at which the horizon line leaves the glass,
+and the unusual-attitude cue comes on there. With synthetic vision on:
+
+| Pitch field of view | Horizon position | Horizon leaves the glass |
+|---|---|---|
+| 30 | 68 | 9.5 degrees nose down, 19.6 nose up |
+| 30 | 50 (centred) | 14.7 degrees either way |
+| 50 | 68 | 15.6 degrees nose down, 30.7 nose up |
+| 50 | 50 (centred) | 23.6 degrees either way |
+
+A raised horizon brings the nose-down figure in; lowering **Horizon position**
+moves it back out.
 
 **How wide the view is** depends only on the widget's width and height, never
 on this setting:
