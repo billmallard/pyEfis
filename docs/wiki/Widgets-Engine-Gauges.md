@@ -147,6 +147,37 @@ Only the vertical bar has the EGT modes and the hottest-cylinder ball.
 
 See [Engine Monitoring](Engine-Monitoring#leaning-egt-modes).
 
+### Trim style
+
+Both bar gauges draw a trim indicator with `bar_style: trim`, as the stock
+trim includes (`includes/trim/*-slider-button-control.yaml`) do for `TRIMP`,
+`TRIMR` and `TRIMY`, labelled `UP`/`DN` on pitch and `L`/`R` on roll and yaw.
+
+| Part | How it draws |
+|---|---|
+| Scale | dark grey, the key's `min` to `max` |
+| Neutral | a white mark at 0, drawn only when the scale runs from below 0 to above it |
+| Takeoff band | green, from the key's `takeoffLow` to `takeoffHigh`, only when both are set and the range overlaps the scale |
+| Pointer | a triangle beside the scale (right of a vertical bar, under a horizontal one), held to the scale's ends |
+| Ends | `high_label` at the top or right, `low_label` at the bottom or left |
+| Failed, old or not a number | a red X across the scale and no pointer, since a removed value would otherwise point at neutral |
+
+`takeoffLow` and `takeoffHigh` are aircraft data on the key, not panel options;
+without them no band is drawn. pyEFIS cannot tell whether a trim sensor is
+fitted, so turn off the `PITCH_TRIM`, `ROLL_TRIM` or `YAW_TRIM` preference for
+an axis that has none (all three ship `true`).
+
+```yaml
+- type: vertical_bar_gauge
+  options:
+    name: Pitch
+    dbkey: TRIMP
+    show_value: false
+    bar_style: trim
+    high_label: UP
+    low_label: DN
+```
+
 ---
 
 ## `horizontal_bar_gauge`
@@ -208,6 +239,9 @@ Values it reads from the FIX item, set in fix-gateway (the aircraft parameters),
 <!-- /generated -->
 
 A limit of 0 is drawn like any other value. Only a limit that is not set draws no band.
+
+`bar_style: trim` turns it into a trim indicator; see
+[Trim style](Widgets-Engine-Gauges#trim-style).
 
 A fuel tank key (`FUELQ1` to `FUELQ3`) can also carry `redDepth`: the depth, in
 gallons, of the unusable-fuel red band (14 CFR 25.1553) below the tank's zero.
