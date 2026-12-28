@@ -68,6 +68,9 @@ SEGMENT_KINDS = ("waypoint", "airway", "departure", "arrival", "approach", "miss
 
 # --- FPLfPT -----------------------------------------------------------------------
 HOLD_PTS = frozenset({"HM", "HF", "HA"})
+#: A procedure's course reversal: a hold in lieu of a procedure turn, or the
+#: procedure turn itself (NOPT1). The engine's PT_PROC_TURN is the PI.
+COURSE_REVERSAL_PTS = frozenset({"HF", "PI"})
 ARC_PTS = frozenset({"RF", "AF"})
 #: Held until an altitude: the engine's PT_ALT_TERM.
 ALT_TERM_PTS = frozenset({"CA", "FA"})

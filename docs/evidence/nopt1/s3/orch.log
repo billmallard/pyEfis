@@ -1,0 +1,84 @@
+9258c56e5940e5da66463427ed173ed44a61ac3b
+55de953e Merge pull request #810 from billmallard/aer-9189/rpos-silence-from-reconnect
+fix-gateway has #800
+2026-12-28T10:40:38Z sitlbench in attitude
+hold asked
+2026-12-28T10:40:39Z bench lock held: 2026-12-28T10:40:41Z lock held
+2026-12-28T10:40:39Z submit: {
+ "id": "6c7b1db34fc1",
+ "position": 1,
+ "blocked_now": null
+}
+2026-12-28T10:40:40Z session 6c7b1db34fc1
+6c7b1db34fc1
+2026-12-28T10:41:41Z holding
+started
+{"apcaps": "AP,FD,LVL,HDG,NAV,VS,ALT,DISC", "ilcaps": "HDG,TRK,ALT,VS,PATT,RATT", "fplstate": "3", "gpssrc": "0", "mode": "straight"}
+2026-12-28T10:41:53Z release: {
+ "id": "6c7b1db34fc1",
+ "phase": "holding",
+ "released": true
+}
+2026-12-28T10:41:53Z GO written
+2026-12-28T10:41:54Z state=flying phase=holding | 2026-12-28T10:41:56Z press LVL
+2026-12-28T10:42:09Z state=flying phase=flying | 2026-12-28T10:41:59Z page {"t": 1798454519.5, "event": "asked", "state": 2.0, "leg": 1.0, "wpdis": 9.829712581109522, "shot": "104159_asked.png"}
+2026-12-28T10:42:25Z state=flying phase=flying | 2026-12-28T10:42:16Z press NAV
+2026-12-28T10:42:41Z state=flying phase=flying | 2026-12-28T10:42:16Z press NAV
+2026-12-28T10:42:57Z state=flying phase=flying | 2026-12-28T10:42:16Z press NAV
+2026-12-28T10:43:13Z state=flying phase=flying | 2026-12-28T10:42:16Z press NAV
+2026-12-28T10:43:28Z state=flying phase=flying | 2026-12-28T10:42:16Z press NAV
+2026-12-28T10:43:44Z state=flying phase=flying | 2026-12-28T10:42:16Z press NAV
+2026-12-28T10:44:00Z state=flying phase=flying | 2026-12-28T10:44:02Z page {"t": 1798454642.0, "event": "answered", "mode": "straight", "wpdis": 5.998751823417179, "before": "104401_before_answer.png", "slot0": ["GOODL", "TF"]}
+2026-12-28T10:44:16Z state=flying phase=flying | 2026-12-28T10:44:16Z press ALT
+2026-12-28T10:44:32Z state=flying phase=flying | 2026-12-28T10:44:16Z press ALT
+2026-12-28T10:44:48Z state=flying phase=flying | 2026-12-28T10:44:46Z press NAV
+2026-12-28T10:45:04Z state=flying phase=flying | 2026-12-28T10:44:46Z press NAV
+2026-12-28T10:45:20Z state=flying phase=flying | 2026-12-28T10:44:46Z press NAV
+2026-12-28T10:45:35Z state=flying phase=flying | 2026-12-28T10:44:46Z press NAV
+2026-12-28T10:45:51Z state=flying phase=flying | 2026-12-28T10:44:46Z press NAV
+2026-12-28T10:46:07Z state=flying phase=flying | 2026-12-28T10:44:46Z press NAV
+2026-12-28T10:46:23Z state=flying phase=flying | 2026-12-28T10:44:46Z press NAV
+2026-12-28T10:46:39Z state=flying phase=flying | 2026-12-28T10:44:46Z press NAV
+2026-12-28T10:46:55Z state=flying phase=flying | 2026-12-28T10:46:57Z page {"t": 1798454817.0, "event": "sequenced", "leg": 2.0, "wp": "RKYTP", "hold_seen": false, "shot": "104656_sequenced.png"}
+2026-12-28T10:47:11Z state=flying phase=flying | 2026-12-28T10:46:57Z page {"t": 1798454817.0, "event": "sequenced", "leg": 2.0, "wp": "RKYTP", "hold_seen": false, "shot": "104656_sequenced.png"}
+2026-12-28T10:47:26Z state=flying phase=flying | 2026-12-28T10:46:57Z page {"t": 1798454817.0, "event": "sequenced", "leg": 2.0, "wp": "RKYTP", "hold_seen": false, "shot": "104656_sequenced.png"}
+2026-12-28T10:47:42Z state=flying phase=flying | 2026-12-28T10:46:57Z page {"t": 1798454817.0, "event": "sequenced", "leg": 2.0, "wp": "RKYTP", "hold_seen": false, "shot": "104656_sequenced.png"}
+2026-12-28T10:47:58Z state=flying phase=flying | 2026-12-28T10:46:57Z page {"t": 1798454817.0, "event": "sequenced", "leg": 2.0, "wp": "RKYTP", "hold_seen": false, "shot": "104656_sequenced.png"}
+2026-12-28T10:48:14Z state=flying phase=flying | 2026-12-28T10:46:57Z page {"t": 1798454817.0, "event": "sequenced", "leg": 2.0, "wp": "RKYTP", "hold_seen": false, "shot": "104656_sequenced.png"}
+2026-12-28T10:48:30Z state=flying phase=flying | 2026-12-28T10:46:57Z page {"t": 1798454817.0, "event": "sequenced", "leg": 2.0, "wp": "RKYTP", "hold_seen": false, "shot": "104656_sequenced.png"}
+2026-12-28T10:48:46Z state=flying phase=flying | 2026-12-28T10:48:46Z press DISC
+2026-12-28T10:49:01Z state=flying phase=flying | 2026-12-28T10:48:46Z press DISC
+2026-12-28T10:49:02Z flight done: ending the session
+2026-12-28T10:49:02Z cancel: {
+ "id": "6c7b1db34fc1",
+ "state": "flying"
+}
+2026-12-28T10:49:02Z final: {
+ "id": "6c7b1db34fc1",
+ "requester": "AVIONICS",
+ "issue": "AER-9190",
+ "profile": "D:/Users/wpballard/Documents/github/xplane-bench/runs\inline_profiles\e832e0d8-nopt1.yaml",
+ "aircraft": "sr22",
+ "estimate_s": 2280.0,
+ "state": "flying",
+ "controller": {
+  "kind": "external",
+  "data_out": "10.110.10.241:49001",
+  "hold_s": 600.0,
+  "data_out_slot": 42,
+  "data_rate_hz": 50
+ },
+ "guard": null,
+ "phase": "flying",
+ "any_time": false,
+ "submitted": "2026-12-28T10:40:41+00:00",
+ "run_dir": "D:\Users\wpballard\Documents\github\xplane-bench\runs\20261228T104046Z-nopt1",
+ "result": null,
+ "blocked": null,
+ "started": "2026-12-28T10:40:46+00:00"
+}
+flythrough:
+2026-12-28T10:40:41Z lock held
+2026-12-28T10:48:49Z flight ended: bench_hold.log bench_hold.out DONE fix.jsonl flight.log flight.out fpl.before.json GO LOCKED page.jsonl READY shots steps.jsonl truth.jsonl 
+2026-12-28T10:48:56Z fixgw up with the bench's own plan
+2026-12-28T10:49:14Z collected into /paperclip/instances/default/workspaces/0508322b-8f58-4fd4-8ed3-8cf49de65b52/AER-9190/pyEfis/docs/evidence/nopt1/s3

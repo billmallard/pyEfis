@@ -325,6 +325,34 @@ def is_pilot_hold(wp: model.Waypoint) -> bool:
     return wp.pt in HOLD_PTS and not wp.flags & FLAG_FROM_PROCEDURE
 
 
+#: A procedure's course reversal (NOPT1, pyEfis #1055). AIM 5-4-9 a: required
+#: where charted "unless cleared by ATC for a straight-in approach".
+COURSE_REVERSAL_PTS = vocab.COURSE_REVERSAL_PTS
+
+
+def is_course_reversal(wp: model.Waypoint) -> bool:
+    """A course reversal that came with a procedure: the pilot may be
+    cleared straight in past it."""
+    return wp.pt in COURSE_REVERSAL_PTS and bool(wp.flags & FLAG_FROM_PROCEDURE)
+
+
+def straight_in(plan: model.FlightPlan, i: int) -> model.Waypoint:
+    """Cleared straight in at flat waypoint *i*, a course reversal: the
+    slot becomes the plain fix, in place. The transition's IF was merged
+    into it when the procedure loaded (proc_load), so it is the only slot
+    at the fix and is not removed. Course, leg length and turn go; the role
+    and the flags stay. Returns the new waypoint."""
+    if not (0 <= i < plan.count):
+        raise model.FlightPlanError(f"index {i} out of range")
+    k, j = plan.locate(i)
+    legs = plan.segments[k].legs
+    wp = legs[j]
+    if not is_course_reversal(wp):
+        raise model.FlightPlanError(f"NO COURSE REVERSAL AT {wp.id}")
+    legs[j] = wp.copy(pt="TF", crs=None, dst=0.0, turn="")
+    return legs[j]
+
+
 def present_position_waypoint(lat: float, lon: float) -> model.Waypoint:
     """The user waypoint a hold at present position holds at: ``PPOS``
     at *lat*, *lon*. It lives in the plan only; the pilot's user waypoint

@@ -370,6 +370,20 @@ segments; Reject drops it. No FIX key is added.
   page's FPL tab (`_fix_label`), a coded `HF`/`HM`/`HA` included: a course
   reversal merged into an approach's first fix is otherwise a plain fix
   that the engine will not sequence past.
+  **Course reversal** (NOPT1, pyEfis #1055): while the active slot is a
+  procedure's `HF` or `PI` (`FLAG_FROM_PROCEDURE`), flown in LEG or DIRECT
+  and before its circuit begins (`FPLPHASE` `HOLD` / `PTURN`), a banner in
+  the MAP banner's strip and colours reads `COURSE REVERSAL AT <fix>` with
+  **Fly the Course Reversal** and **Cleared Straight In** (both reached by
+  the encoder). No answer flies it, so nothing is suspended. Fly is
+  remembered on the page for that slot (`_reversal_flown`) and touches no
+  key. Straight in (`hold.straight_in`) re-codes the slot as the plain fix
+  (`TF`; course, leg length and turn cleared; role and flags kept) and
+  commits; the engine keeps the leg or direct-to into the fix across that
+  commit while the circuit has not begun (fix-gateway, NOPT1). The
+  segment-fix menu offers Cleared Straight In on such a slot that is not
+  behind the aircraft, until its circuit begins. The missed approach `HM`
+  and a pilot hold are not asked about.
   Renders: `docs/images/rs3_fpl_segments/` (`tools/render_fpl_segments.py`).
 - **Procedure segment rows** (PA7) -- a loaded departure, arrival, approach
   and missed approach are each one segment row, the same two-line row as an

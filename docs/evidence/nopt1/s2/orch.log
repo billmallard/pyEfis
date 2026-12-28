@@ -1,0 +1,59 @@
+eb1ff219aec1b2f086d0ae2fd20e4ee5d79af744
+55de953e Merge pull request #810 from billmallard/aer-9189/rpos-silence-from-reconnect
+fix-gateway has #800
+2026-12-28T10:36:40Z sitlbench in attitude
+hold asked
+2026-12-28T10:36:41Z bench lock held: 2026-12-28T10:36:43Z lock held
+2026-12-28T10:36:42Z submit: {
+ "id": "095741e6f1e1",
+ "position": 1,
+ "blocked_now": null
+}
+2026-12-28T10:36:42Z session 095741e6f1e1
+095741e6f1e1
+2026-12-28T10:37:43Z holding
+started
+{"apcaps": "AP,FD,LVL,HDG,NAV,VS,ALT,DISC", "ilcaps": "HDG,TRK,ALT,VS,PATT,RATT", "fplstate": "3", "gpssrc": "0", "mode": "straight"}
+2026-12-28T10:37:55Z release: {
+ "id": "095741e6f1e1",
+ "phase": "holding",
+ "released": true
+}
+2026-12-28T10:37:56Z GO written
+2026-12-28T10:37:56Z state=flying phase=holding | 
+2026-12-28T10:38:12Z state=flying phase=flying | 2026-12-28T10:38:14Z press ALT
+2026-12-28T10:38:28Z state=flying phase=flying | 2026-12-28T10:38:14Z record {'t': 1798454294.864, 'step': 'abort', 'result': 'ABORTED', 'why': "legs: the autopilot is not flying: {'APENG': 'False', 'APLAT': 'GPS', 'APVERT': 'ALT', 'APVERTARM': '', 'APALTCAP': 'False',
+2026-12-28T10:38:28Z flight done: ending the session
+2026-12-28T10:38:28Z cancel: {
+ "id": "095741e6f1e1",
+ "state": "flying"
+}
+2026-12-28T10:38:28Z final: {
+ "id": "095741e6f1e1",
+ "requester": "AVIONICS",
+ "issue": "AER-9190",
+ "profile": "D:/Users/wpballard/Documents/github/xplane-bench/runs\inline_profiles\2f28c02e-nopt1.yaml",
+ "aircraft": "sr22",
+ "estimate_s": 2280.0,
+ "state": "flying",
+ "controller": {
+  "kind": "external",
+  "data_out": "10.110.10.241:49001",
+  "hold_s": 600.0,
+  "data_out_slot": 42,
+  "data_rate_hz": 50
+ },
+ "guard": null,
+ "phase": "flying",
+ "any_time": false,
+ "submitted": "2026-12-28T10:36:44+00:00",
+ "run_dir": "D:\Users\wpballard\Documents\github\xplane-bench\runs\20261228T103647Z-nopt1",
+ "result": null,
+ "blocked": null,
+ "started": "2026-12-28T10:36:47+00:00"
+}
+flythrough:
+2026-12-28T10:36:43Z lock held
+2026-12-28T10:38:17Z flight ended: bench_hold.log bench_hold.out DONE fix.jsonl flight.log flight.out fpl.before.json GO LOCKED page.jsonl READY shots steps.jsonl truth.jsonl 
+2026-12-28T10:38:24Z fixgw up with the bench's own plan
+2026-12-28T10:38:40Z collected into /paperclip/instances/default/workspaces/0508322b-8f58-4fd4-8ed3-8cf49de65b52/AER-9190/pyEfis/docs/evidence/nopt1/s2
