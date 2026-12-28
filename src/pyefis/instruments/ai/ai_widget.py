@@ -87,11 +87,18 @@ class AI(QGraphicsView):
         # separately (AER-1973, svs_gl.py's _TERRAIN_HFOV_PITCH_DEG via
         # camera.view_projection's pixels_per_deg_h) rather than following
         # this value the way it used to -- see docs/svs_rendering.md
-        # "Azimuthal Extent (HFOV)". Raising pitchDegreesShown now only
-        # spreads the pitch ladder out (more screen-space per degree of
-        # pitch shown, coarser gain) and, through visiblePitchAngle below,
-        # widens the visible pitch range; it no longer changes the terrain
-        # picture.
+        # "Azimuthal Extent (HFOV)". Raising pitchDegreesShown fits more
+        # degrees of pitch into the widget's height (less screen-space per
+        # degree, ladder marks closer together) and widens the visible pitch
+        # range. It still sets the terrain's VERTICAL scale -- svs_gl.py
+        # passes pixelsPerDeg as the camera's vertical scale so the terrain
+        # stays on the ladder's degree marks -- but not its horizontal one.
+        # So terrain is true to shape only at 30: above it, hills keep
+        # their width and lose height, to 30 / pitchDegreesShown of their
+        # true shape (0.6 at 50). The terrain's view width comes from the
+        # widget's aspect alone. SVSFOV1 (pyEfis #1046) documents the trade
+        # for builders; TestTerrainShapeAtPitchDegreesShown in
+        # tests/instruments/ai/test_camera.py pins the numbers.
         #
         # 30->50 (AER-1973) raises the visible pitch range from +9.6/-15 to
         # +16.0/-25 deg at the live horizon_position=68 (pyEfis#76,

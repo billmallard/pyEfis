@@ -358,7 +358,12 @@ spans whatever pixels-per-degree the GL camera is given, because the same
 roll/pitch/yaw transform used for the pitch ladder and FPM projects
 terrain too:
 
-    HFOV_deg = viewport_width_px * TERRAIN_HFOV_PITCH_DEG / viewport_height_px
+    HFOV_deg = 2 * atan(viewport_width_px * TERRAIN_HFOV_PITCH_DEG
+                        / (2 * DEG_PER_RAD * viewport_height_px))
+
+(the camera is a tangent projection; the linear
+`viewport_width_px * TERRAIN_HFOV_PITCH_DEG / viewport_height_px` reads a
+degree or two high on common panel shapes)
 
 `TERRAIN_HFOV_PITCH_DEG = 30.0` (`projection.py:24`) pins the terrain's
 horizontal scale: `svs_gl.py:877` passes `h / _TERRAIN_HFOV_PITCH_DEG` as
@@ -367,11 +372,15 @@ horizontal scale: `svs_gl.py:877` passes `h / _TERRAIN_HFOV_PITCH_DEG` as
 matrix's vertical scale still follows the live `pitchDegreesShown`, so the
 terrain stays registered with the ladder's degree marks: raising it shows
 more sky and ground vertically; it does not widen the picture
-horizontally.
+horizontally. The cost is shape: terrain is drawn at
+`TERRAIN_HFOV_PITCH_DEG / pitchDegreesShown` of its true height-to-width
+ratio, 0.6 at the default 50 and true only at 30 (SVSFOV1, pyEfis #1046;
+pinned by `TestTerrainShapeAtPitchDegreesShown` in
+`tests/instruments/ai/test_camera.py`).
 
 So the total HFOV a panel draws changes with the widget's aspect ratio:
-50 deg on an 800x480 panel, 51.2 deg on 1024x600, 40 deg for
-`tools/svs_capture.py`'s 800x600 default. Compute it for the viewport in
+47.1 deg on an 800x480 panel, 48.2 deg on 1024x600, 33.7 deg on
+1248x1080, 38.5 deg for `tools/svs_capture.py`'s 800x600 default. Compute it for the viewport in
 question from `TERRAIN_HFOV_PITCH_DEG`, not from `pitchDegreesShown`.
 
 The clipmap itself covers 360 degrees around the aircraft; what is on

@@ -441,7 +441,11 @@ def _ai_overlay_props():
     return [
         Prop("pitchDegreesShown", "number", default=50,
              label="Pitch field of view (deg)",
-             help="total vertical pitch span shown"),
+             help="total vertical pitch span shown. Terrain is drawn true "
+                  "to shape at 30; above 30 it keeps its width and loses "
+                  "height (75% at 40, 60% at 50). The terrain's view width "
+                  "comes from the widget's width and height, not from this "
+                  "setting"),
         Prop("minorDiv", "integer", default=1, label="Minor division (deg)",
              help="pitch interval between the smallest ladder ticks"),
         Prop("majorDiv", "integer", default=5, label="Major division (deg)",
@@ -1207,6 +1211,16 @@ def _gauge_fix_values():
     ]
 
 
+def _bar_gauge_fix_values():
+    return [
+        *_gauge_fix_values(),
+        FixValue("takeoffLow", source="aux",
+                 label="Takeoff range low end (trim style)"),
+        FixValue("takeoffHigh", source="aux",
+                 label="Takeoff range high end (trim style)"),
+    ]
+
+
 def _bar_gauge_props():
     return [
         Prop("dbkey", "fixkey", default="", label="FIX key",
@@ -1220,6 +1234,19 @@ def _bar_gauge_props():
              help="append the FIX key's engineering units to the readout"),
         Prop("segments", "integer", default=0, label="Segments",
              help="0 = solid bar; >0 draws a segmented (LED-style) bar"),
+        Prop("bar_style", "enum", default="bar", enum=["bar", "trim"],
+             label="Style",
+             help="bar: the gauge as before; trim: a trim indicator, a dark "
+                  "scale with a neutral mark at 0, the takeoff band from the "
+                  "key's takeoffLow and takeoffHigh, a pointer beside the "
+                  "scale and a red X when the trim position is failed or old "
+                  "(TRIMIND1)"),
+        Prop("high_label", "string", default="", label="High-end label",
+             help="trim style: the word at the scale's high end (top or "
+                  "right), e.g. UP for pitch trim"),
+        Prop("low_label", "string", default="", label="Low-end label",
+             help="trim style: the word at the scale's low end (bottom or "
+                  "left), e.g. DN for pitch trim"),
         _unit_switch_prop("temperature"),
         _unit_switch_prop("temperature_difference"),
         _unit_switch_prop("pressure"),
@@ -1236,7 +1263,7 @@ _register(InstrumentSpec(
              replace=None: instrument("HorizontalBar")(
                  screen, min_size=False, font_family=font_family)),
     properties=_bar_gauge_props(),
-    fix_values=_gauge_fix_values(),
+    fix_values=_bar_gauge_fix_values(),
     preview={"value": "72", "fill": 0.72},
     encoder=_GAUGE_KNOB,
 ))
@@ -1249,7 +1276,7 @@ _register(InstrumentSpec(
              replace=None: instrument("VerticalBar")(
                  screen, min_size=False, font_family=font_family)),
     properties=[*_bar_gauge_props(), _egt_mode_prop()],
-    fix_values=_gauge_fix_values(),
+    fix_values=_bar_gauge_fix_values(),
     preview={"value": "72", "fill": 0.72},
     encoder=_GAUGE_KNOB,
 ))

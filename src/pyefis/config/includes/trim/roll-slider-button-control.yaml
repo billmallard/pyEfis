@@ -12,6 +12,11 @@ instruments:
       show_units: false
       show_value: false
       dbkey: TRIMR
+      # The trim indicator (TRIMIND1): neutral mark, takeoff band from
+      # TRIMR's takeoffLow/takeoffHigh aux, red X when failed or old.
+      bar_style: trim
+      high_label: R
+      low_label: L
       encoder_order: 200020
       encoder_set_real_time: true
   - type: button

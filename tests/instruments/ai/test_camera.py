@@ -269,3 +269,59 @@ class TestTerrainHorizontalPx:
         from pyefis.instruments.ai.camera import TERRAIN_HFOV_PITCH_DEG
         from pyefis.instruments.ai.svs_gl import _TERRAIN_HFOV_PITCH_DEG
         assert _TERRAIN_HFOV_PITCH_DEG == TERRAIN_HFOV_PITCH_DEG
+
+
+class TestTerrainShapeAtPitchDegreesShown:
+    """SVSFOV1 (pyEfis #1046): the documented trade of "Pitch field of
+    view". The wiki and the editor help say terrain is drawn at its true
+    shape at 30, and above 30 keeps its width and loses height, to
+    30 / pitchDegreesShown of its true shape (0.75 at 40, 0.6 at the
+    default 50). This pins those numbers on the camera the GL renderer
+    actually builds: _update_camera, fed the pixels-per-degree the AI
+    widget computes (height / pitchDegreesShown, ai_widget.py).
+    """
+
+    @staticmethod
+    def _scales(pitch_degrees_shown, w=1248, h=1080):
+        import types
+        from pyefis.instruments.ai import svs_gl
+
+        r = svs_gl.SVSGLRenderer.__new__(svs_gl.SVSGLRenderer)
+        r._parent = types.SimpleNamespace()
+        r._patch_origin = (38, -108)
+        r._anchor = None
+        r._update_camera(w, h, 39.0, -107.0, 8000.0, 0.0, 0.0, 0.0,
+                         h / pitch_degrees_shown)
+        vp = r._frame_vp
+        # Screen pixels per unit of tangent off the boresight, across and
+        # up: clip x = sx * right, clip y = sy * up, NDC spans w (h) pixels.
+        horizontal = vp.row(0).x() * w / 2.0
+        vertical = vp.row(1).z() * h / 2.0
+        return horizontal, vertical
+
+    def test_true_shape_at_30(self):
+        horizontal, vertical = self._scales(30.0)
+        assert vertical == pytest.approx(horizontal, rel=1e-6)
+
+    @pytest.mark.parametrize("pitch_degrees_shown, height_fraction",
+                             [(40.0, 0.75), (50.0, 0.6), (60.0, 0.5)])
+    def test_flatter_above_30(self, pitch_degrees_shown, height_fraction):
+        horizontal, vertical = self._scales(pitch_degrees_shown)
+        assert vertical / horizontal == pytest.approx(height_fraction,
+                                                      rel=1e-6)
+
+    def test_width_does_not_follow_the_setting(self):
+        widths = {pds: self._scales(pds)[0] for pds in (30.0, 50.0, 60.0)}
+        assert widths[30.0] == pytest.approx(widths[50.0], rel=1e-6)
+        assert widths[30.0] == pytest.approx(widths[60.0], rel=1e-6)
+
+    @pytest.mark.parametrize("w, h, view_width_deg",
+                             [(800, 480, 47.1), (1248, 1080, 33.7),
+                              (1920, 1080, 49.9)])
+    def test_documented_view_width(self, w, h, view_width_deg):
+        # The wiki's rule: view width = 2 x atan(width / (3.82 x height)).
+        horizontal, _ = self._scales(50.0, w, h)
+        edge = math.degrees(math.atan((w / 2.0) / horizontal))
+        assert 2.0 * edge == pytest.approx(view_width_deg, abs=0.05)
+        assert 2.0 * math.degrees(math.atan(w / (3.82 * h))) == \
+            pytest.approx(view_width_deg, abs=0.05)
