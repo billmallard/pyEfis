@@ -29,6 +29,7 @@ from pyefis.instruments import edit_focus
 from pyefis.instruments.gauges import radio_tuning
 from pyefis.instruments import helpers
 from pyefis.instruments.helpers import late_keys
+from pyefis.instruments.helpers import direction
 
 log = logging.getLogger(__name__)
 
@@ -508,10 +509,18 @@ class AbstractGauge(QWidget):
             self.textColor = self.selectColor or QColor(self.text_good_color)
             self.penColor = QColor(self.pen_good_color)
             self.highlightColor = QColor(self.highlight_good_color)
+            if direction.active() and not self.selectColor:
+                # Board only (AER-9284): good-state ink. The bad, failed and
+                # annunciate looks above and below are left alone.
+                self.textColor = QColor(direction.color("ink.secondary", "#ffffff"))
+                self.penColor = QColor(direction.color("ink.primary", "#ffffff"))
         if self.annunciate and not self.failed:
             self.textColor = self.selectColor or QColor(self.text_annunciate_color)
 
         self.valueColor = self.textColor
+        if (direction.active() and not self.selectColor and not self.annunciate
+                and not (self.bad or self.failed or self.old)):
+            self.valueColor = QColor(direction.color("ink.primary", "#ffffff"))
         if self.lowWarn != None and self.value < self.lowWarn:
             self.valueColor = self.warnColor
         if self.highWarn != None and self.value > self.highWarn:

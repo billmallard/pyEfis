@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import *
 import pyavtools.fix as fix
 
 from pyefis.instruments.NumericalDisplay import NumericalDisplay
+from pyefis.instruments.helpers import direction
 import pyefis.hmi as hmi
 from pyefis.common import non_finite
 from pyefis.instruments import edit_focus
@@ -414,7 +415,9 @@ class Altimeter_Tape(QGraphicsView):
         self.height_pixel = (
             self.maxalt * 2 * self.pph + h
         )  # + abs(self.minalt*self.pph)
-        dialPen = QPen(QColor(Qt.GlobalColor.white))
+        dialPen = QPen(QColor(direction.color("ink.primary", "#ffffff")))
+        if direction.active():
+            dialPen.setWidthF(direction.line(1.5))
         dialPen.setWidth(int(self.height() * 0.005))
 
         self.scene = QGraphicsScene(0, 0, w, self.height_pixel)
@@ -427,6 +430,8 @@ class Altimeter_Tape(QGraphicsView):
             QBrush(QColor(32, 32, 32)),
         )
         x.setOpacity(self.backgroundOpacity)
+        if direction.active():
+            x.setOpacity(0.0)  # board only: paint_tape_back draws the surface
 
         for i in range(self.maxalt * 2, -1, -self.minorDiv):
             y = self.y_offset(i)
@@ -449,15 +454,15 @@ class Altimeter_Tape(QGraphicsView):
                 tick_x0 = w_2 + 30                  # short minor
                 labeled = False
             l = self.scene.addLine(tick_x0, y, w, y, dialPen)
-            l.setOpacity(self.foregroundOpacity)
+            l.setOpacity(direction.get("tape.ink_alpha", self.foregroundOpacity))
             if labeled:
                 t = self.scene.addText(str(alt))
                 t.setFont(f)
                 self.scene.setFont(f)
-                t.setDefaultTextColor(QColor(Qt.GlobalColor.white))
+                t.setDefaultTextColor(QColor(direction.color("ink.primary", "#ffffff")))
                 t.setX(0)
                 t.setY(y - t.boundingRect().height() / 2)
-                t.setOpacity(self.foregroundOpacity)
+                t.setOpacity(direction.get("tape.ink_alpha", self.foregroundOpacity))
         self.setScene(self.scene)
 
         nbh = w / 1.20
@@ -547,12 +552,15 @@ class Altimeter_Tape(QGraphicsView):
             face.setAlphaF(self.backgroundOpacity)
             p.fillRect(self.viewport().rect(), face)
         else:
+            direction.paint_tape_back(self)
             if _fade > 0:
                 helpers.render_view_edge_faded(self, 15.0)
             else:
                 super(Altimeter_Tape, self).paintEvent(event)
             p = QPainter(self.viewport())
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if not failed:
+            direction.paint_tape_frame(p, self.viewport().rect())
         if failed:
             helpers.draw_failed_tape_x(p, QRectF(self.viewport().rect()))
         else:

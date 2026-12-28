@@ -27,6 +27,7 @@ from pyefis import common, fix_coalesce, flush_pacer
 from pyefis.common import non_finite
 from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments.helpers import bugs
+from pyefis.instruments.helpers import direction
 # The SVS reaches this widget only through the background-renderer seam
 # (CERT12 brief R2b): this module imports no SVS code, so an AI with no
 # renderer loads none.
@@ -73,6 +74,9 @@ class AI(QGraphicsView):
         super(AI, self).__init__(parent)
         self.myparent = parent
         self.font_family = font_family
+        if direction.active():  # board only (AER-9284)
+            direction.ensure_fonts()
+            self.font_family = direction.get("font.family", font_family)
         self.show_fpm = show_fpm
         # The following information is meant to be configurable from the screen
         # definition file
@@ -769,8 +773,10 @@ class AI(QGraphicsView):
         self.setScene(self.scene)
 
         #Draw the main horizontal line
-        pen = QPen(QColor(Qt.GlobalColor.white))
+        pen = QPen(QColor(direction.color("ink.primary", "#ffffff")))
         pen.setWidth(qRound(self.fontSize * 0.05))
+        if direction.active():
+            pen.setWidthF(direction.line(self.fontSize * 0.04))
         # z=1 (with the pitch ladder) so the zero-pitch reference line
         # stays visible OVER the SVS terrain (z=0.5) — otherwise
         # mountains rising above the horizon hide it, removing the
@@ -784,7 +790,7 @@ class AI(QGraphicsView):
         self._horizon_line.setOpacity(
             max(0.0, min(1.0, float(getattr(self, "horizonOpacity", 1.0)))))
         # draw the degree hash marks
-        pen.setColor(Qt.GlobalColor.white)
+        pen.setColor(QColor(direction.color("ink.primary", "#ffffff")))
         w = self.scene.width()
         h = self.scene.height()
         f = QFont(self.font_family)
@@ -805,7 +811,7 @@ class AI(QGraphicsView):
                 t = self.scene.addText(str(i))
                 t.setFont(f)
                 self.scene.setFont(f)
-                t.setDefaultTextColor(Qt.GlobalColor.white)
+                t.setDefaultTextColor(QColor(direction.color("ink.primary", "#ffffff")))
                 t.setX(right + 5)
                 t.setY(y - t.boundingRect().height() / 2)
                 t.setZValue(1)
@@ -814,7 +820,7 @@ class AI(QGraphicsView):
                 t = self.scene.addText(str(i))
                 t.setFont(f)
                 self.scene.setFont(f)
-                t.setDefaultTextColor(Qt.GlobalColor.white)
+                t.setDefaultTextColor(QColor(direction.color("ink.primary", "#ffffff")))
                 t.setX(left - (t.boundingRect().width() + 5))
                 t.setY(y - t.boundingRect().height() / 2)
                 t.setZValue(1)

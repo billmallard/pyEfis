@@ -27,6 +27,7 @@ from pyefis.instruments import edit_focus, helpers
 from pyefis.instruments import autopilot
 from pyefis.instruments.autopilot import state as apstate
 from pyefis.instruments.helpers import bugs
+from pyefis.instruments.helpers import direction
 
 #: The VSSEL box's value colour while the knob walk highlights it, as the
 #: airspeed tape's IASSEL box.
@@ -502,10 +503,10 @@ class VSI_PFD(VsSelBox, QWidget):
         p = QPainter(self.background)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setFont(f)
-        pen = QPen(QColor(Qt.GlobalColor.white))
+        pen = QPen(QColor(direction.color("ink.primary", "#ffffff")))
         pen.setWidth(int(self.width() * 0.03))
         p.setPen(pen)
-        p.setBrush(QColor(Qt.GlobalColor.white))
+        p.setBrush(QColor(direction.color("ink.primary", "#ffffff")))
         pixelsWidth = fm.horizontalAdvance("0000")
         pixelsHigh = fm.height()
 
@@ -537,7 +538,16 @@ class VSI_PFD(VsSelBox, QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         # Draw the Black Background
-        p.fillRect(0, 0, w, h, QColor(0,0,0,40))
+        if direction.active():  # board only (AER-9284)
+            fill = QColor(direction.get("tape.fill"))
+            fill.setAlphaF(direction.get("tape.fill_alpha"))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(fill)
+            rad = direction.get("tape.radius", 0.0)
+            p.drawRoundedRect(QRectF(0, 0, w, h), rad, rad)
+            direction.paint_tape_frame(p, QRectF(0, 0, w, h))
+        else:
+            p.fillRect(0, 0, w, h, QColor(0,0,0,40))
 
         # VS-invalid annunciation (AC 25-11B Table 4-6: loss / misleading
         # vertical speed = Major). On fail remove the moving dot and show a red

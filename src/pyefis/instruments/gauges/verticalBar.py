@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import *
 
 from .abstract import AbstractGauge
 from pyefis.instruments import helpers
+from pyefis.instruments.helpers import direction
 
 
 class VerticalBar(AbstractGauge):
@@ -194,6 +195,7 @@ class VerticalBar(AbstractGauge):
 
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        direction.paint_card(p, self.rect())
 
         pen = QPen()
         pen.setWidth(1)

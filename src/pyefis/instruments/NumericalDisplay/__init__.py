@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import *
 
 from pyefis.common import non_finite
 from pyefis.instruments import helpers
+from pyefis.instruments.helpers import direction
 
 #: Horizontal padding inside the rounded readout panel, as a fraction of the
 #: widget width -- keeps the outermost digit clear of the corner arc.
@@ -39,6 +40,8 @@ class NumericalDisplay(QGraphicsView):
         font_size=15,
     ):
         super(NumericalDisplay, self).__init__(parent)
+        if direction.active():
+            font_family = direction.get("font.value_family", font_family)
         # Transparent so the rounded readout panel's translucent fill reveals
         # the tape (and whatever is behind it) instead of a widget-shaped block.
         self.setStyleSheet("background: transparent; border: 0px")
@@ -54,7 +57,7 @@ class NumericalDisplay(QGraphicsView):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.scroll_decimal = scroll_decimal
         self.total_decimals = total_decimals
-        self.f = QFont(font_family, font_size)
+        self.f = direction.value_font(QFont(font_family, font_size))
         self.font_family = font_family
         self.font_size = font_size
         self._value = 0
@@ -96,7 +99,7 @@ class NumericalDisplay(QGraphicsView):
             font_width = rect.width()
             font_height = rect.height()
         self.font_size = qRound(self.font_size)
-        self.f = QFont(self.font_family, self.font_size)
+        self.f = direction.value_font(QFont(self.font_family, self.font_size))
 
         self.scene = QGraphicsScene(0, 0, self.w, self.h)
         # The readout container (P5c): one rounded, translucent panel in the
@@ -111,6 +114,8 @@ class NumericalDisplay(QGraphicsView):
         rect_pen, rect_brush = helpers.readout_panel_pen_brush(
             QColor(Qt.GlobalColor.white), border_width
         )
+        if direction.active():
+            radius = panel_h * direction.get("readout.radius_ratio", 0.145)
         inset = border_width / 2.0
         self.readout_rect = QRectF(
             inset, top, max(1.0, self.w - border_width), panel_h
@@ -120,7 +125,8 @@ class NumericalDisplay(QGraphicsView):
         self.readout_radius = radius
         panel = QPainterPath()
         panel.addRoundedRect(self.readout_rect, radius, radius)
-        self.scene.addPath(panel, rect_pen, rect_brush)
+        self._panel_item = self.scene.addPath(panel, rect_pen, rect_brush)
+        self._panel_pen_brush = (rect_pen, rect_brush)
         self.setScene(self.scene)
         self.scrolling_area = NumericalScrollDisplay(
             self, self.scroll_decimal, self.font_family, self.font_size
@@ -267,13 +273,30 @@ class NumericalDisplay(QGraphicsView):
             self.redraw()
             self.scrolling_area.show()
 
+    def _pill(self):
+        return direction.get("readout.style") == "pill"
+
     def _digit_color(self):
         if self._bad:
             return QColor(helpers.SUSPECT_TAPE_COLOR)
-        return QColor(Qt.GlobalColor.white)
+        if self._pill():
+            return QColor(direction.get("surface.raised", "#000000"))
+        return QColor(direction.color("ink.primary", "#ffffff"))
 
     def _apply_digit_color(self):
         color = self._digit_color()
+        if self._pill() and hasattr(self, "_panel_item"):
+            # Board only (AER-9284): the inverted pill. Under a suspect value
+            # it drops back to today's dark panel, so the bad look (amber
+            # digits on dark) is unchanged.
+            if self._bad:
+                pen, brush = self._panel_pen_brush
+                self._panel_item.setPen(QPen(QColor(255, 255, 255), pen.widthF()))
+                self._panel_item.setBrush(QBrush(QColor(0, 0, 0, 158)))
+            else:
+                self._panel_item.setPen(QPen(Qt.PenStyle.NoPen))
+                self._panel_item.setBrush(QBrush(QColor(
+                    direction.color("ink.primary", "#ffffff"))))
         self.pre_scroll_text.setPen(QPen(color))
         self.pre_scroll_text.setBrush(QBrush(color))
         self.scrolling_area.setColor(color)
@@ -330,7 +353,7 @@ class NumericalScrollDisplay(QGraphicsView):
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.scroll_decimal = scroll_decimal
-        self.f = QFont(font_family, font_size)
+        self.f = direction.value_font(QFont(font_family, font_size))
         self._value = 0
         self._color = QColor(Qt.GlobalColor.white)
         self._digits = []

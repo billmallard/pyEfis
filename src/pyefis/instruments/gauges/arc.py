@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import *
 
 from .abstract import AbstractGauge, drawCircle
 from pyefis.instruments import helpers
+from pyefis.instruments.helpers import direction
 
 
 class ArcGauge(AbstractGauge):
@@ -130,8 +131,9 @@ class ArcGauge(AbstractGauge):
         centerY = self.arcCenter.y()
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        direction.paint_card(p, self.rect())
         pen = QPen()
-        pen.setWidth(qRound(self.r_height * 0.18))
+        pen.setWidth(qRound(self.r_height * 0.18 * direction.get("gauge.arc_scale", 1.0)))
         pen.setCapStyle(Qt.PenCapStyle.FlatCap)
 
         # Red Arcs

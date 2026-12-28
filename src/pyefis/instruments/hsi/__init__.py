@@ -27,6 +27,7 @@ import pyavtools.fix as fix
 from pyefis import common
 from pyefis.common import non_finite
 from pyefis.common.heading import heading_text
+from pyefis.instruments.helpers import direction
 from pyefis.instruments import helpers
 from pyefis.instruments.helpers import bugs
 from pyefis.instruments import conditions
@@ -723,7 +724,8 @@ class HSI(QGraphicsView):
             else:
                 iy2 = -self.r + self.tickSize * 0.5
                 _tw = self.fontSize * 0.018
-            tickPen = QPen(QColor(self.fg_color), max(1.0, _tw))
+            tickPen = QPen(QColor(self.fg_color),
+                           max(1.0, _tw * direction.get("hsi.tick_scale", 1.0)))
             x1 = (-iy1*sina) + self.cx # (ix*cosa - iy*sina) ix factor removed Since x is 0
             y1 = iy1*cosa + self.cy # (iy*cosa + ix*sina)
             x2 = (-iy2*sina) + self.cx

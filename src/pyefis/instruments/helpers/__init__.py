@@ -81,9 +81,23 @@ def readout_panel_pen_brush(border_color, pen_width=1.0,
     (NumericalDisplay) and the QPainter-based ones (HSI) share one definition
     of the look. `border_color` is anything QColor accepts.
     """
+    from pyefis.instruments.helpers import direction
     border = QColor(border_color)
-    border.setAlphaF(max(0.0, min(1.0, float(border_alpha))))
     fill = QColor(0, 0, 0)
+    if direction.active():
+        # Board only (AER-9284). A neutral (white) border takes the
+        # direction's; a coloured one carries meaning and is left alone.
+        fill = QColor(direction.get("readout.fill", "#000000"))
+        if fill_alpha == READOUT_FILL_ALPHA:
+            fill_alpha = direction.get("readout.fill_alpha", fill_alpha)
+        if border.rgb() == QColor(255, 255, 255).rgb():
+            neutral = direction.get("readout.border")
+            if neutral is None:
+                border_alpha = 0.0
+            else:
+                border = QColor(neutral)
+        pen_width = direction.line(float(pen_width))
+    border.setAlphaF(max(0.0, min(1.0, float(border_alpha))))
     fill.setAlphaF(max(0.0, min(1.0, float(fill_alpha))))
     return QPen(border, max(1.0, float(pen_width))), QBrush(fill)
 
@@ -98,6 +112,10 @@ def draw_readout_panel(painter, rect, radius, border_color, pen_width=1.0,
     """
     pen, brush = readout_panel_pen_brush(
         border_color, pen_width, fill_alpha, border_alpha)
+    from pyefis.instruments.helpers import direction
+    if direction.active():
+        radius = QRectF(rect).height() * direction.get(
+            "readout.panel_radius_ratio", READOUT_RADIUS_RATIO)
     painter.setPen(pen)
     painter.setBrush(brush)
     painter.drawRoundedRect(QRectF(rect), radius, radius)
