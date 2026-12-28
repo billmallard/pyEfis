@@ -91,7 +91,10 @@ _register(InstrumentSpec(
         Prop("dbkey", "fixkey", default="", label="FIX key",
              apply="setter:setDbkey"),
         Prop("name", "string", default="", label="Name"),
-        Prop("decimal_places", "integer", default=1, label="Decimal places"),
+        Prop("decimal_places", "integer", default=1, label="Decimal places",
+             minimum=0, maximum=3, unit="none", group="text", tier="advanced",
+             help="digits shown after the point in the readout; use 0 for "
+                  "RPM, 1 for oil pressure"),
         Prop("show_units", "boolean", default=False, label="Show units"),
         Prop("segments", "integer", default=0, label="Segments"),
         Prop("name_location", "enum", default="top", enum=["top", "right"]),
@@ -115,6 +118,12 @@ Rules of thumb:
   `setter:setDbkey`; unit-switching / encoder / nested `svs` are `special`.
 - Only declare a property you intend the twin to honor (the fidelity rule).
 - Don't redeclare `font_family` / `font_percent` — they are common options.
+- Every new `Prop` gets a `group`, a `tier` and a `help` that meets the help
+  standard (spec §7a): what changes on the screen, when you would change it,
+  and for a number its `unit`, `minimum` and `maximum`. No file path, board
+  id or code name, and not the label again. Set `depends_on` when the option
+  only matters with another one on. The ratchet fails a new option that falls
+  short; it is never added to the baseline.
 - A runtime control key (`bindable=Binding(...)`) is restated in the widget's
   `_live_binding_specs()`. The gate holds the two together field by field
   (semantics, key option, ladder option, enum), so change both in one commit.
@@ -212,6 +221,7 @@ explicit authorisation.
 - [ ] Widget renders fail/old/bad correctly; each knob is an `__init__` attribute.
 - [ ] Each knob categorised (1 panel option vs 2 FIX value) — correctly.
 - [ ] `InstrumentSpec` registered; `properties` defaults match widget defaults.
+- [ ] Every new option has a `group`, a `tier` and a help that meets the standard.
 - [ ] `fix_values` document the category-2 inputs; `preview` lets the twin draw.
 - [ ] Nothing added to the curated dicts or the legacy literals.
 - [ ] Bindable props and `_live_binding_specs()` agree (the gate checks).
