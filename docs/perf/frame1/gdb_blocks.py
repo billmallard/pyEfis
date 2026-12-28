@@ -10,9 +10,12 @@ hits = [0]
 
 class Blocks(gdb.Breakpoint):
     def stop(self):
+        # Any exception here stops the inferior and ends the run's
+        # "continue" (a fixed-length read past a short string's NUL raised
+        # ValueError on the first attempt), so catch them all.
         try:
-            fmt = gdb.parse_and_eval("(const char *)$x2").string(length=40)
-        except gdb.error:
+            fmt = gdb.parse_and_eval("(const char *)$x2").string()
+        except Exception:
             return False
         if not fmt.startswith("Blocking on"):
             return False
@@ -20,12 +23,15 @@ class Blocks(gdb.Breakpoint):
         if hits[0] > MAX:
             return False
         try:
-            name = gdb.parse_and_eval("(const char *)$x3").string(length=40)
-            why = gdb.parse_and_eval("(const char *)$x4").string(length=40)
-        except gdb.error:
+            name = gdb.parse_and_eval("(const char *)$x3").string()
+            why = gdb.parse_and_eval("(const char *)$x4").string()
+        except Exception:
             name = why = "?"
         print("=== block %d: %s BO for %s" % (hits[0], name, why))
-        gdb.execute("bt 40")
+        try:
+            gdb.execute("bt 40")
+        except Exception as e:
+            print("bt failed: %r" % e)
         return False
 
 
