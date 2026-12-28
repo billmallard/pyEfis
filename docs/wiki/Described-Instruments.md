@@ -336,7 +336,7 @@ see it.
 | **Never writes a key** | There is no action, event, button, knob or write vocabulary at all. | The instrument cannot change the aircraft's data, only show it. |
 | **Reads only declared keys** | Every input reads a `fixkey` option, and every `input` names a declared input. | Every key it reads is visible to the builder in the Properties panel, and can be rebound. |
 | **Nothing from outside** | No URL, include, image or font file. | The file is the whole instrument; it never fetches anything on the device. |
-| **Bounded size** | At most 64 KiB (256 KiB with `art`), 256 elements in `draw` and `on_fail` together, 64 points per shape, 32 characters per text, 4 levels of group, and no YAML aliases. A curve has at most 4096 points, and the file at most 16384. The drawing cost is at most 144 for `draw` and `on_fail`, and 256 for `art` (see [Drawing cost](#drawing-cost)). On the glass, at most 128 ticks or labels per element and 4096 drawing operations. | A file cannot slow the display down. |
+| **Bounded size** | At most 64 KiB (256 KiB with `art`), 256 elements in `draw` and `on_fail` together, 64 points per shape, 32 characters per text, 4 levels of group, and no YAML aliases. A curve has at most 4096 points, and the file at most 16384. The drawing cost is at most 16 for the part of `draw` and `on_fail` drawn every frame, 144 for the rest of them, and 256 for `art` (see [Drawing cost](#drawing-cost)). On the glass, at most 128 ticks or labels per element and 4096 drawing operations. | A file cannot slow the display down. |
 | **Red and amber come from the key** | Outside `on_fail`, red and amber are refused: the `state.warning` and `state.caution` tokens, a colour option defaulting to them, and any literal from red through orange to amber, browns included. Yellow (`#ffff00`), magenta and pale pink are allowed. | On the glass red and amber mean "this value is past its limit". Only the key's limits, set in the [aircraft parameters](Designing-Your-Panel#aircraft-parameters), may say that: through `bands`, and through `fill: band`. |
 | **The fail look is the family's** | No field addresses failed, old or bad data. `on_fail` may only add static elements. | A failed sensor must look failed on every gauge, the same way, whoever wrote it. |
 | **Text is text** | Text is at most 32 characters with no `<`, `>`, `&` or control characters. | It is drawn as written, never interpreted as markup. |
@@ -349,10 +349,16 @@ case is logged.
 
 ### Drawing cost
 
-The check adds up what each element costs to draw, without drawing it. It
-refuses the file under B5 when `draw` and `on_fail` together cost more than
-144, or `art` more than 256. Long outlines, wide strokes, dashes, dense paths
-and text all cost more.
+The check adds up what each element costs to draw, without drawing it. Of
+`draw` and `on_fail`, taken in paint order, the elements from the first
+`pointer`, `fill_bar` or `readout` to the last one are drawn every frame. The
+elements before and after that run are drawn once and kept, and drawn again
+only when the size, options, theme, or an input's failed, old, annunciate or
+aux values change. The check refuses the file under B5 when the every-frame
+run costs more than 16, the kept elements more than 144, or `art` more than
+256. Long outlines, wide strokes, dashes, dense paths and text all cost more.
+So keep static marks such as ticks, labels and bands out of the run: put them
+before the first value-bound element or after the last.
 
 - Every element counts, whether `visible_if` shows it or not.
 - `ticks` and `tick_labels` count each mark. With a range of `aux.Min` and
@@ -361,7 +367,8 @@ and text all cost more.
 
 The refusal gives the cost:
 
-    my_dial.yaml: REFUSED B5 draw: drawing cost 150.2 canvas sides each frame (draw and on_fail), at most 144
+    my_dial.yaml: REFUSED B5 draw: drawing cost 20.4 canvas sides each frame (from the first value-bound element to the last), at most 16
+    my_dial.yaml: REFUSED B5 draw: drawing cost 150.2 canvas sides once per cache key (draw and on_fail outside the value-bound run), at most 144
 
 What the family draws in each state, whatever the file says:
 
