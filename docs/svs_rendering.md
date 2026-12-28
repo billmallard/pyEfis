@@ -198,7 +198,7 @@ not agree: GLO-30 is a surface model with its own error, and the straight
 line is not the runway's real profile. Overlays are not depth-tested, so
 before pyEfis #1044 a runway above the drawn ground floated over a gap and
 one below it was hidden. Measured with `tools/svs_runway_probe.py`: 2 to
-10 ft at Aspen, up to 25 ft at Telluride, up to 68 ft on ring 2.
+10 ft at Aspen, up to 25 ft at Telluride, up to 68 ft on level 2.
 
 The terrain vertex shader now meets the runway (`runway_terrain.py`, its
 GLSL inserted into `_VERT_BODY`):
@@ -212,21 +212,21 @@ GLSL inserted into `_VERT_BODY`):
 - **The shoulder** is the next ring of cells: one corner on the plane, the
   others on the DEM, a one-cell ramp. Nothing beyond it moves.
 - **The footprint grows with the ring,** because a level's cells do: one
-  62 m cell around the runway on level 0, 123 m on level 1, 247 m on
-  level 2. Where runways meet, the highest plane wins.
-- **Levels 0 to 2 only** (`RWY_MAX_LEVEL_SCALE`): a runway within about
-  4 NM. On level 2 the geomorph target, on level 3's lattice, is moved
-  with level 3's footprint, so the runway stays on the terrain across the
-  band. Level 3 and coarser draw the DEM: at their 0.5 to 4 km cells the
-  footprint would move terrain a kilometre or more from the runway, which
-  in a valley lowers the valley walls. Level 3's own surface and level 2's
-  edge can then differ by the float near a runway, under a pixel at that
-  range.
+  62 m cell around the runway on level 0, 123 m on level 1. Where runways
+  meet, the highest plane wins.
+- **Levels 0 and 1 only** (`RWY_MAX_LEVEL_SCALE` = 2): a runway within
+  about 2 NM. The gate is on the lattice being sampled: level 0's geomorph
+  target (level 1's lattice) is moved, level 1's (level 2's lattice) is
+  not, so through level 1's band (about 1.5 to 2 NM) a runway fades back
+  to the float it has on level 2, without a step. This is the project
+  owner's ruling (2026-12-28, AER-9186). Built first for levels 0 to 2,
+  level 2's 247 m cells moved real terrain a long way to meet a 30 m
+  runway: a valley wall beside Aspen's runway drawn 180 ft low, the canyon
+  off the Telluride mesa up to 767 ft high. From about 2 NM out the runway
+  floats as before (up to 68 ft at Telluride).
 - **Both directions.** Where the DEM is above the runway the terrain comes
-  down to it within the same footprint. On the coarse rings that moves
-  real terrain a long way: at Aspen a valley-wall vertex one ring-2 cell
-  from the runway is drawn 180 ft low (218 ft in ring 2's geomorph band),
-  and at Telluride the canyon beside the mesa up to 767 ft high in the band
+  down to it within the same footprint: at most 27 ft lower (Aspen, level
+  1) and 139 ft higher (Telluride, level 1) across the airports probed
   (`docs/images/svsrwy1/probe_beelink.txt`). Safety and Compliance review
   the lowered case under TER-3 (`docs/safety/fha_avionics_stack.md`).
 - **Not trusted:** a runway with an end elevation more than
@@ -235,7 +235,7 @@ GLSL inserted into `_VERT_BODY`):
 - A moved vertex is land (a water flag would paint it blue) and keeps the
   DEM's light, so the shading around a runway does not change.
 - **The planes** are the `RWY_MAX` (32) runways nearest the aircraft that
-  level 2 can reach, rebuilt from the airports list when it changes, the
+  level 1 can reach, rebuilt from the airports list when it changes, the
   patch changes or the aircraft moves 0.01 degree. Three `vec4` uniforms
   each.
 
@@ -252,7 +252,7 @@ only a per-runway profile in the navdata pack can fix that.
 `runway_height()` against its numpy twin and emulates the mesh on a
 synthetic heightmap. `tools/svs_runway_probe.py` prints runway minus drawn
 terrain per runway from the installed packs, before and after, at levels 0
-to 2 and level 2's geomorph target.
+to 2 and level 1's geomorph target, and how far the moved vertices went.
 
 ## Overlays: the frame they are drawn in
 
