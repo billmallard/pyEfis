@@ -239,10 +239,18 @@ GLSL inserted into `_VERT_BODY`):
   patch changes or the aircraft moves 0.01 degree. Three `vec4` uniforms
   each.
 
-`floor_camera_alt` (SVSFLOOR1) and the runway overlay read the same runway
-plane as before. Where the DEM is above the runway, `surface_elevation_ft`
-still takes the higher DEM, so the camera floor there sits up to that gap
-above the drawn runway, the conservative side.
+**The camera floor reads the ground as drawn.** `floor_camera_alt`
+(SVSFLOOR1) keeps the camera the eye height over `surface_elevation_ft`,
+which is now level 0 of the drawn mesh, runway planes included
+(`SVSGLRenderer.drawn_surface_ft`, `runway_terrain.drawn_floor_m`), and the
+runway polygon where that is higher. It takes the higher of the linear
+fetch (the Beelink) and the point-sampled one (the Pi 5's V3D), whose
+meshes differ east-west because lattice points sit off texel centres.
+Without a heightmap yet it falls back to the DEM. Before this, the floor
+read the DEM: rolled off the side of Aspen 15 the camera sat 0.9 ft under
+the drawn shoulder cell and the terrain went above the aircraft, up to
+20.8 ft under at Telluride. The probe and the floor share the same mesh
+code.
 
 Not covered: the runway's own profile. The plane between two end
 elevations is up to 5 ft off the real runway at Aspen (USGS 3DEP), and
