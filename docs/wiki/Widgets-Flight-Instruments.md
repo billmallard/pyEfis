@@ -100,8 +100,8 @@ Values it reads from the FIX item, set in fix-gateway (the aircraft parameters),
 ## `airspeed_box`
 
 A readout that shows TAS, GS or IAS. The **Set airspeed mode** action steps
-through them (empty argument) or picks one (`0` TAS, `1` GS, `2` IAS). `XXX` on
-failure, blank when old or bad. In TAS mode it reads `---` while `IAS` is old or
+through them (empty argument) or picks one (`0` TAS, `1` GS, `2` IAS). `XXX`
+when failed or old, blank when bad. In TAS mode it reads `---` while `IAS` is old or
 failed. Replaced in the palette by `value_text`.
 
 <!-- generated:airspeed_box -->
@@ -226,7 +226,7 @@ FIX keys it reads by default: `VS`.
 ## `vsi_dial`
 
 A round vertical-speed dial. The needle sweeps 170 degrees each way for 2,000
-ft/min. `XXX` on failure; a grey needle when old or bad.
+ft/min. `XXX` and no needle when failed or old; a grey needle when bad.
 
 ![VSI dial](../images/vsi_dial.png)
 
@@ -329,7 +329,7 @@ into the keys it draws; see [The HSI](The-HSI#feeding-it).
 ## `heading_tape`
 
 A scrolling compass tape, cardinal letters in cyan and numbers in white. A red
-boxed `XXX` on failure; greyed with an amber `HDG` box when old or bad.
+boxed `XXX` when failed or old; greyed with an amber `HDG` box when bad.
 
 ![Heading tape](../images/heading_tape.png)
 
@@ -345,8 +345,8 @@ No options in the configurator beyond the ones every instrument takes.
 
 ## `heading_display`
 
-A boxed heading, three digits and a degree sign (`003°`). Blank when old or bad,
-`XXX` on failure. Replaced in the palette by `value_text` with a `HDG` prefix.
+A boxed heading, three digits and a degree sign (`003°`; north reads `360°`).
+Blank when bad, `XXX` when failed or old. Replaced in the palette by `value_text` with a `HDG` prefix.
 
 ![Heading display](../images/heading_display.png)
 
@@ -370,7 +370,8 @@ FIX keys it reads by default: `HEAD`.
 
 A small aircraft banks with the rate of turn (`ROT`, held to +/-5) over a
 slip/skid ball driven by `ALAT`. The ball turns amber near the end of its
-travel. Each element shows `XXX` if its key fails and greys if it is old or bad.
+travel. Each element shows `XXX` if its key has failed or is old, and greys if
+it is bad.
 
 ![Turn coordinator](../images/turn_coordinator.png)
 

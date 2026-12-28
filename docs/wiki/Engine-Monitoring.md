@@ -40,8 +40,8 @@ draws no band for it.
 
 | You see | It means |
 |---|---|
-| Dark grey, dark yellow and dark red bands, grey text | The value is old or bad. |
-| `xxx` (or `X` in every digit), with the indicator at zero | The value has failed. |
+| Dark grey, dark yellow and dark red bands, the value in amber | The value is bad: sent, but flagged as suspect. |
+| `xxx` (or `X` in every digit), with the indicator at zero | The value has failed or is old (stopped updating). |
 | A red name and units | The item is annunciating. |
 
 ## Cylinder groups

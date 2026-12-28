@@ -229,8 +229,8 @@ Every value carries fix-gateway's quality flags, and each instrument shows them.
 
 | You see | It means |
 |---|---|
-| A grey **sky** on the attitude display | An attitude input (pitch, roll, lateral acceleration or true airspeed) is old or bad. |
-| A dark grey attitude display with a red **XXX** | An attitude input has failed. |
+| A grey **sky** on the attitude display | An attitude input (pitch, roll, lateral acceleration or true airspeed) is bad. |
+| A dark grey attitude display with a red **XXX** | An attitude input has failed or is old (stopped updating). |
 | An amber frame round a tape, its readout blank | The airspeed, altitude or vertical speed is bad: sent, but flagged as suspect. |
 | A red **X** across a tape, its scale gone | The airspeed, altitude or vertical speed has failed or is old (stopped updating). |
 | A red **XXX** in a readout | That value has failed. |

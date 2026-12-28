@@ -573,8 +573,8 @@ value, a range (min and max), units, quality flags and **aux** values.
 
 | Flag | Means | Shown as |
 |---|---|---|
-| old | Not updated within its time limit. | Dimmed; the airspeed, altitude and vertical-speed tapes show it as failed (red X). |
-| bad | Present but untrusted. | Dimmed; tape readouts go blank inside an amber frame. |
+| old | Not updated within its time limit. | Removed as if failed on the tapes, the attitude, airspeed, heading, VSI and turn instruments and the gauges (red X or `XXX`); other readouts dim it. |
+| bad | Present but untrusted. | Dimmed; tape readouts go blank inside an amber frame; a gauge's readout turns amber. |
 | fail | The source has failed. | The value is treated as 0; `X`s fill the readout (`xxx` with no mask). |
 | annunciate | Attention requested. | Red text. |
 
@@ -709,7 +709,8 @@ failed data, and every colour can be set:
 | Annunciating text | red | | `text_annunciate_color` |
 
 The readout turns to the warning colour past a warning limit, and the alarm
-colour past an alarm limit.
+colour past an alarm limit. A bad value's readout is amber instead, never a
+limit colour; an old or failed one reads `xxx` with the indicator at zero.
 
 ## The knob
 
