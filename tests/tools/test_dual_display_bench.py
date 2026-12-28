@@ -268,3 +268,71 @@ def test_flag_latency_reads_the_measured_changes_only():
     assert got["flag_to_frame_max_ms"] == pytest.approx(70.0)
     assert got["flag_frames_late"] == 1
     assert ddb.flag_latency([{"ev": "rate"}]) == {}
+
+
+# ---- FRAME1 attribution (pyEfis#1077) ------------------------------------
+def _attrib_rec(s, wall, cpu, n, busy, gui_cpu, svs=10.0, nodata=None):
+    return {"ev": "rate", "s": s, "feed_live": True, "svs_fps": svs,
+            "attrib": {"wall": wall, "cpu": cpu, "n": n, "nodata": nodata or {},
+                       "busy": busy, "gui_cpu": gui_cpu, "drains": 10.0}}
+
+
+def test_paint_is_charged_to_the_view_that_owns_the_viewport():
+    assert ddb.paint_label("QOpenGLWidget", "AI") == "AI"
+    assert ddb.paint_label("HSI") == "HSI"
+
+
+def test_driver_kind_reads_mesa_perf_lines_only():
+    assert ddb.driver_kind("Blocking on resource BO for bo map\n") == "block:bo map"
+    assert ddb.driver_kind("Flushing job with ... \n") == "flushing"
+    assert ddb.driver_kind("qt.qpa.wayland: something") is None
+
+
+def test_owner_of_each_key_family():
+    assert ddb.owner_of("paint:HSI") == "ours"
+    assert ddb.owner_of("svs_draw") == "ours"
+    assert ddb.owner_of("flush:EFIS") == "Qt"
+    assert ddb.owner_of("compose_swap:EFIS") == "Qt + driver"
+    assert ddb.owner_of("probe") == "probe"
+
+
+def test_summarize_attrib_partitions_busy_and_reports_the_remainder():
+    recs = [{"ev": "rate", "s": 10.0}]  # start-up record, dropped
+    for _ in range(3):
+        recs.append(_attrib_rec(10.0, {"paint:HSI": 100.0, "flush:EFIS": 50.0},
+                                {"paint:HSI": 80.0, "flush:EFIS": 10.0},
+                                {"paint:HSI": 20.0, "flush:EFIS": 20.0, "compose_unnested:EFIS": 1.0},
+                                busy=160.0, gui_cpu=100.0, nodata={"HSI": 4.0}))
+    a = ddb.summarize_attrib(recs)
+    assert a["seconds"] == 30.0
+    k = a["keys"]["paint:HSI"]
+    assert k["ms_per_s"] == 100.0 and k["blocked_ms_per_s"] == 20.0
+    assert k["ms_per_call"] == 5.0 and k["owner"] == "ours"
+    assert a["keys_ms_per_s"] == 150.0
+    assert a["unexplained_busy_ms_per_s"] == 10.0     # never hidden
+    assert a["cpu_outside_events_ms_per_s"] == 10.0   # 100 - (80 + 10)
+    assert a["idle_ms_per_s"] == 840.0
+    assert a["nodata_paints_per_s"] == {"HSI": 4.0}
+    assert a["unnested_per_s"] == {"compose_unnested:EFIS": 1.0}
+
+
+def test_summarize_attrib_without_attribution_is_empty():
+    assert ddb.summarize_attrib([{"ev": "rate", "s": 10.0}, {"ev": "rate", "s": 10.0}]) == {}
+
+
+def test_summarize_driver_counts_by_innermost_key_and_frame():
+    recs = [{"ev": "driver_msg", "kind": "block:bo map", "ctx": ["flush:EFIS", "paint:AI"],
+             "py": ["hsi.py:10:paintEvent", "x.py:1:f"], "live": True}] * 3
+    recs += [{"ev": "driver_msg", "kind": "block:bo map", "ctx": [], "py": [], "live": False}]
+    d = ddb.summarize_driver(recs)
+    assert d["messages"] == 4 and d["measured_window"] == 3
+    assert d["by_key"][0] == ["block:bo map", "paint:AI", 3]
+    assert d["by_site"][0] == ["block:bo map", "paint:AI", "hsi.py:10:paintEvent", 3]
+    assert d["by_key"][1] == ["block:bo map", "(no event open)", 1]
+
+
+def test_py_stack_skips_the_harness_frames():
+    def inner():
+        return ddb.py_stack(sys._getframe(), skip_file="nothing-matches.py", depth=2)
+    out = inner()
+    assert out[0].endswith(":inner") and len(out) == 2
