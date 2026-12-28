@@ -16,11 +16,12 @@ start it copies the shipped configuration there:
   it as `<file>.dist`, for you to compare.
 - `databindings/stock.yaml` is the exception: it is always replaced, so new
   stock bindings always arrive. An edited copy is kept as `stock.yaml.bak`.
+  A panel from the configurator adds its own bindings, loaded after stock.
   Your own bindings and overrides go in `databindings/default.yaml`, which
-  loads after it. An edited `databindings/default.yaml` is rewritten once, to
+  loads last. An edited `databindings/default.yaml` is rewritten once, to
   drop the copies of stock bindings it still holds; the old file is kept as
   `default.yaml.bak`. See
-  [Stock bindings and your own](Widgets-Text-and-Interactive#stock-bindings-and-your-own-two-files).
+  [Stock bindings, the panel's and your own](Widgets-Text-and-Interactive#stock-bindings-the-panels-and-your-own-three-files).
 
 Run with `--config-file <path>` to use another file instead; nothing is copied
 then, and `preferences.yaml` must sit beside it.
@@ -64,7 +65,8 @@ files, and replaces them on every pull:
 | `screens/managed.yaml` | A one-screen panel, named after the device's `defaultScreen`. |
 | `screens/managed_<name>.yaml`, `screens/managed_list.yaml` | A panel with several screens, and the list of them. |
 | `buttons/managed-next*.yaml` | The **SCREEN >** button added to each screen of a multi-screen panel. |
-| `preferences.yaml.custom` | The `includes:` entries that point at the managed screens (`SCREEN_<name>`, and `SCREENS_CONFIG` for several screens), and the units from the aircraft parameters. It leaves every other key in the file alone. |
+| `databindings/managed.yaml` | The panel's own data bindings, such as the map page's keys its maps follow. See [Stock bindings, the panel's and your own](Widgets-Text-and-Interactive#stock-bindings-the-panels-and-your-own-three-files). |
+| `preferences.yaml.custom` | The `includes:` entries that point at the managed screens (`SCREEN_<name>`, and `SCREENS_CONFIG` for several screens) and at the panel's bindings (`DATABINDING_MANAGED`), and the units from the aircraft parameters. It leaves every other key in the file alone. |
 | `instruments/managed_<type>.yaml` | The description file of each described instrument the panel uses; a `managed_*.yaml` the panel no longer uses is removed. See [Described Instruments](Described-Instruments). |
 | `.panel_prefs.yaml` | Which unit settings config-pull wrote, so it removes only its own. |
 | `.panel_backup/` | The previous panel, restored if a new one stops pyEFIS starting. |
