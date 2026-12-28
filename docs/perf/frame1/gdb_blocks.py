@@ -31,5 +31,8 @@ class Blocks(gdb.Breakpoint):
 
 gdb.execute("set pagination off")
 gdb.execute("set print frame-arguments none")
-gdb.execute("handle SIGPIPE nostop noprint pass")
+# Any signal the app gets (timers, children) must not end the "continue":
+# the first gdb run detached after 6 s with no block caught. "all" leaves
+# SIGINT (timeout's stop) and SIGTRAP (breakpoints) to gdb.
+gdb.execute("handle all nostop noprint pass")
 Blocks("__fprintf_chk")
