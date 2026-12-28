@@ -1,0 +1,3 @@
+{"t": 1798454280.0, "event": "approach loaded", "slots": [["GOODL", "HF"], ["RKYTP", "TF"], ["XEKEF", "TF"], ["RW23L", "TF"], ["", "CA"], ["GROSS", "DF"], ["GROSS", "HM"]], "message": "", "shot": "103759_loaded.png"}
+{"t": 1798454281.0, "event": "direct-to GOODL sent"}
+{"t": 1798454281.5, "event": "asked", "state": 2.0, "leg": 1.0, "wpdis": 9.87428660775603, "shot": "103801_asked.png"}

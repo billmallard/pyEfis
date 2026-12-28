@@ -1,0 +1,75 @@
+49192cd0ea46a7de2433377a6a59203706592d5d
+55de953e Merge pull request #810 from billmallard/aer-9189/rpos-silence-from-reconnect
+fix-gateway has #800
+2026-12-28T10:27:08Z sitlbench in attitude
+hold asked
+2026-12-28T10:27:09Z bench lock held: 2026-12-28T10:27:10Z lock held
+2026-12-28T10:27:09Z submit: {
+ "id": "ef79c7f34aa3",
+ "position": 1,
+ "blocked_now": null
+}
+2026-12-28T10:27:09Z session ef79c7f34aa3
+ef79c7f34aa3
+2026-12-28T10:28:21Z holding
+started
+{"apcaps": "AP,FD,LVL,HDG,NAV,VS,ALT,DISC", "ilcaps": "HDG,TRK,ALT,VS,PATT,RATT", "fplstate": "3", "gpssrc": "0", "mode": "straight"}
+2026-12-28T10:28:33Z release: {
+ "id": "ef79c7f34aa3",
+ "phase": "holding",
+ "released": true
+}
+2026-12-28T10:28:33Z GO written
+2026-12-28T10:28:34Z state=flying phase=flying | 2026-12-28T10:28:36Z preflight: GPSSRC 0 FPLSTATE 3
+2026-12-28T10:28:50Z state=flying phase=flying | 2026-12-28T10:28:37Z page {"t": 1798453717.9, "event": "approach loaded", "slots": [["GOODL", "HF"], ["RKYTP", "TF"], ["XEKEF", "TF"], ["RW23L", "TF"], ["", "CA"], ["GROSS", "DF"], ["GROSS", "HM"]], "message": "", "shot"
+2026-12-28T10:29:05Z state=flying phase=flying | 2026-12-28T10:28:37Z page {"t": 1798453717.9, "event": "approach loaded", "slots": [["GOODL", "HF"], ["RKYTP", "TF"], ["XEKEF", "TF"], ["RW23L", "TF"], ["", "CA"], ["GROSS", "DF"], ["GROSS", "HM"]], "message": "", "shot"
+2026-12-28T10:29:21Z state=finished phase=flying | 2026-12-28T10:29:11Z record {'t': 1798453751.984, 'step': 'abort', 'result': 'ABORTED', 'why': 'the sim is paused (a guard tripped, or the session ended)', 'air': {'pitch': -17.48, 'roll': 60.46, 'hdg_mag': 19.85, 'ias':
+2026-12-28T10:29:21Z final: {
+ "id": "ef79c7f34aa3",
+ "requester": "AVIONICS",
+ "issue": "AER-9190",
+ "profile": "D:/Users/wpballard/Documents/github/xplane-bench/runs\inline_profiles\2e231998-nopt1.yaml",
+ "aircraft": "sr22",
+ "estimate_s": 2280.0,
+ "state": "finished",
+ "controller": {
+  "kind": "external",
+  "data_out": "10.110.10.241:49001",
+  "hold_s": 600.0,
+  "data_out_slot": 42,
+  "data_rate_hz": 50
+ },
+ "guard": null,
+ "phase": "flying",
+ "any_time": false,
+ "submitted": "2026-12-28T10:27:11+00:00",
+ "run_dir": "D:\Users\wpballard\Documents\github\xplane-bench\runs\20261228T102713Z-nopt1",
+ "result": {
+  "profile": "nopt1",
+  "aircraft": "sr22",
+  "requester": "AVIONICS",
+  "issue": "AER-9190",
+  "run_dir": "D:\Users\wpballard\Documents\github\xplane-bench\runs\20261228T102713Z-nopt1",
+  "controller": {
+   "kind": "external",
+   "data_out": "10.110.10.241:49001",
+   "hold_s": 600.0,
+   "data_out_slot": 42,
+   "data_rate_hz": 50
+  },
+  "xplane_nav_cycle": "2611",
+  "profile_cifp_cycle": null,
+  "events": {},
+  "sequence": [],
+  "outcome": "aborted",
+  "reason": "bank beyond limit (60 deg, limit 60)",
+  "duration_s": 118.2
+ },
+ "blocked": null,
+ "started": "2026-12-28T10:27:13+00:00"
+}
+flythrough:
+2026-12-28T10:27:10Z lock held
+2026-12-28T10:29:15Z flight ended: bench_hold.log bench_hold.out DONE fix.jsonl flight.log flight.out fpl.before.json GO LOCKED page.jsonl READY shots steps.jsonl truth.jsonl 
+2026-12-28T10:29:22Z fixgw up with the bench's own plan
+2026-12-28T10:29:24Z collected into /paperclip/instances/default/workspaces/0508322b-8f58-4fd4-8ed3-8cf49de65b52/AER-9190/pyEfis/docs/evidence/nopt1/s1

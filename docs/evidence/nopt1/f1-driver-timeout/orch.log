@@ -1,0 +1,107 @@
+3a0aaa8999b703926e644d2d6b47b46a4e5fa072
+55de953e Merge pull request #810 from billmallard/aer-9189/rpos-silence-from-reconnect
+fix-gateway has #800
+2026-12-28T10:51:10Z sitlbench in attitude
+hold asked
+2026-12-28T10:51:11Z bench lock held: 2026-12-28T10:51:13Z lock held
+2026-12-28T10:51:12Z submit: {
+ "id": "e771da31adef",
+ "position": 1,
+ "blocked_now": null
+}
+2026-12-28T10:51:12Z session e771da31adef
+e771da31adef
+2026-12-28T10:52:23Z session ended before the hold: {
+ "id": "e771da31adef",
+ "requester": "AVIONICS",
+ "issue": "AER-9190",
+ "profile": "D:/Users/wpballard/Documents/github/xplane-bench/runs\inline_profiles\08dbb74b-nopt1.yaml",
+ "aircraft": "sr22",
+ "estimate_s": 2280.0,
+ "state": "finished",
+ "controller": {
+  "kind": "external",
+  "data_out": "10.110.10.241:49001",
+  "hold_s": 600.0,
+  "data_out_slot": 42,
+  "data_rate_hz": 50
+ },
+ "guard": null,
+ "phase": null,
+ "any_time": false,
+ "submitted": "2026-12-28T10:51:13+00:00",
+ "run_dir": "D:\Users\wpballard\Documents\github\xplane-bench\runs\20261228T105115Z-nopt1",
+ "result": {
+  "profile": "nopt1",
+  "aircraft": "sr22",
+  "requester": "AVIONICS",
+  "issue": "AER-9190",
+  "run_dir": "D:\Users\wpballard\Documents\github\xplane-bench\runs\20261228T105115Z-nopt1",
+  "controller": {
+   "kind": "external",
+   "data_out": "10.110.10.241:49001",
+   "hold_s": 600.0,
+   "data_out_slot": 42,
+   "data_rate_hz": 50
+  },
+  "xplane_nav_cycle": "2611",
+  "profile_cifp_cycle": null,
+  "events": {},
+  "sequence": [],
+  "outcome": "error",
+  "reason": "TimeoutError: timed out",
+  "traceback": "Traceback (most recent call last):
+  File \"D:\Users\wpballard\Documents\github\xplane-bench\driver\xpbench\session.py\", line 769, in run
+    self.setup()
+    ~~~~~~~~~~^^
+  File \"D:\Users\wpballard\Documents\github\xplane-bench\driver\xpbench\session.py\", line 357, in setup
+    xp.set(\"sim/operation/override/override_joystick\", 1)
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File \"D:\Users\wpballard\Documents\github\xplane-bench\driver\xpbench\xplane.py\", line 96, in set
+    return self.call(\"PATCH\", f\"/datarefs/{self._id(name)}/value\", {\"data\": value})
+                                           ~~~~~~~~^^^^^^
+  File \"D:\Users\wpballard\Documents\github\xplane-bench\driver\xpbench\xplane.py\", line 82, in _id
+    d = self.call(\"GET\", f\"/{kind}?{q}\")[\"data\"]
+        ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File \"D:\Users\wpballard\Documents\github\xplane-bench\driver\xpbench\xplane.py\", line 67, in call
+    with urllib.request.urlopen(req, timeout=timeout or self.timeout) as r:
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File \"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\urllib\request.py\", line 189, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File \"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\urllib\request.py\", line 489, in open
+    response = self._open(req, data)
+  File \"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\urllib\request.py\", line 506, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File \"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\urllib\request.py\", line 466, in _call_chain
+    result = func(*args)
+  File \"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\urllib\request.py\", line 1348, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File \"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\urllib\request.py\", line 1323, in do_open
+    r = h.getresponse()
+  File \"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\http\client.py\", line 1459, in getresponse
+    response.begin()
+    ~~~~~~~~~~~~~~^^
+  File \"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\http\client.py\", line 336, in begin
+    version, status, reason = self._read_status()
+                              ~~~~~~~~~~~~~~~~~^^
+  File \"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\http\client.py\", line 297, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")
+               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File \"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\socket.py\", line 723, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+TimeoutError: timed out
+",
+  "duration_s": 42.0
+ },
+ "blocked": null,
+ "started": "2026-12-28T10:51:15+00:00"
+}
+flythrough:
+2026-12-28T10:51:13Z lock held
+2026-12-28T10:52:27Z flight ended: bench_hold.log bench_hold.out fpl.before.json LOCKED STOP 
+2026-12-28T10:52:33Z fixgw up with the bench's own plan
+2026-12-28T10:52:38Z collected into /paperclip/instances/default/workspaces/0508322b-8f58-4fd4-8ed3-8cf49de65b52/AER-9190/pyEfis/docs/evidence/nopt1/f1
