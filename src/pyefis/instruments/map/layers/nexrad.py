@@ -6,7 +6,7 @@ old 30 minutes after its image's observation time, and an old block is
 never sent). This layer asks for the blocks in its window with the netfix
 box request ``@xnexrad`` (WXD3, through :mod:`pyefis.weather_client`) and
 draws what comes back. It computes no block's age. Requirements are
-WX-RADAR-001 to WX-RADAR-013 in ``docs/weather_radar_spec.md``; the hazard
+WX-RADAR-001 to WX-RADAR-015 in ``docs/weather_radar_spec.md``; the hazard
 row is WX-2 in ``docs/safety/fha_avionics_stack.md``.
 
 Same contract as the roads layer: a worker renders a NORTH-UP transparent
@@ -22,6 +22,14 @@ fancy-indexed copy of its 4 x 32 bins. Blocks are laid down oldest image
 first, so where the regional (63) and CONUS (64) products overlap, the
 newer image wins, as the gateway's own store does per position. A CONUS
 bin at level 0 ("no data") never covers an older block's bins.
+
+Where no block says anything -- a CONUS "no data" bin with nothing under
+it, or a position with no current block at all -- the image carries a faint
+grey crosshatch, named "no radar data" in the legend (WXD4b, WX-RADAR-015):
+a hole in the radar's coverage must not look like a gap in the weather. An
+empty block and a regional level 0 are measured clear air and are not
+hatched. With no picture to draw (no good reply yet, or none for three
+refresh periods) the whole window is hatched.
 
 Levels (fix-gateway ``doc/plugins/stratux.md``, *FIS-B NEXRAD*) are drawn in
 four colours, green, yellow, red and magenta (Bill, 2026-11-28, on the
@@ -44,6 +52,7 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QImage, QPen
 from pyefis import weather_client
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
 from pyefis.instruments.map.layers import (PollWorkerLayer, RenderHistory,
+                                           blit_window_image,
                                            paint_window_images, range_bucket,
                                            register_layer)
 
@@ -72,6 +81,16 @@ def _level_lut():
 
 #: level 0-7 -> non-premultiplied ARGB32 pixel
 LEVEL_ARGB = _level_lut()
+
+#: The no-coverage crosshatch: one-pixel grey lines on both diagonals,
+#: HATCH_SPACING_PX apart, anchored to the ground so the pattern does not
+#: jump when the window image is re-rendered about a new centre.
+HATCH_COLOR = QColor(160, 160, 160)
+HATCH_ALPHA = 150
+HATCH_SPACING_PX = 10
+HATCH_ARGB = np.uint32((HATCH_ALPHA << 24) | (HATCH_COLOR.red() << 16)
+                       | (HATCH_COLOR.green() << 8) | HATCH_COLOR.blue())
+NO_DATA_LABEL = "no radar data"
 
 #: Without a good reply for this many refresh periods, the radar is not
 #: drawn and the legend says NOT UPDATED (the weather page's WX-PAGE-014).
@@ -189,14 +208,22 @@ def blocks_signature(reply):
                       for t in drawable_blocks(reply)))
 
 
-def rasterize(blocks, lat0, lon0, n, mpp):
-    """The level grid (n x n uint8, row 0 north) of *blocks* in the north-up
-    window of side *n* px at *mpp* metres per px about ``(lat0, lon0)``,
-    and the observation times of the blocks drawn: those that own at least
-    one pixel of the finished image (a block a newer one covers entirely is
-    not drawn). An empty block is drawn: it says no precipitation there."""
+def rasterize(blocks, lat0, lon0, n, mpp, conus_no_data=True):
+    """``(levels, drawn, no_data)`` for *blocks* in the north-up window of
+    side *n* px at *mpp* metres per px about ``(lat0, lon0)``: the level
+    grid (n x n uint8, row 0 north), the observation times of the blocks
+    drawn -- those that own at least one pixel of the finished image (a
+    block a newer one covers entirely is not drawn) -- and the n x n bool
+    grid of pixels no block speaks for. An empty block is drawn: it says
+    no precipitation there.
+
+    A pixel has no data when no block covers it, or only a CONUS bin at
+    level 0 does (WX-RADAR-015). With *conus_no_data* False (a source whose
+    CONUS level 0 is not only "no data", see ``NexradLayer._render``) such
+    a bin is not hatched; it still never covers another block's bins."""
     levels = np.zeros((n, n), dtype=np.uint8)
     owner = np.full((n, n), -1, dtype=np.int32)
+    spoken = np.zeros((n, n), dtype=bool)   # CONUS level 0 read as clear
     half = (n - 1) / 2.0
     ppd_lat = M_PER_DEG_LAT / mpp
     ppd_lon = M_PER_DEG_LAT * math.cos(math.radians(lat0)) / mpp
@@ -227,18 +254,63 @@ def rasterize(blocks, lat0, lon0, n, mpp):
         if product == 64:
             # CONUS level 0 is "no data": it leaves what is under it
             take = patch != 0
+            if not conus_no_data:
+                spoken[j0:j1, i0:i1] = True
             levels[j0:j1, i0:i1] = np.where(take, patch, levels[j0:j1, i0:i1])
             owner[j0:j1, i0:i1] = np.where(take, k, owner[j0:j1, i0:i1])
         else:
             levels[j0:j1, i0:i1] = patch
             owner[j0:j1, i0:i1] = k
     drawn = [blocks[k][0] for k in np.unique(owner) if k >= 0]
-    return levels, drawn
+    return levels, drawn, (owner < 0) & ~spoken
 
 
-def levels_image(levels):
-    """A QImage (ARGB32) of a level grid in the radar colours."""
-    argb = np.ascontiguousarray(LEVEL_ARGB[levels])
+def hatch_lines(lat0, lon0, n, mpp):
+    """The crosshatch's lines over the window (n x n bool, row 0 north).
+
+    A pixel's place in the pattern is counted in *mpp* steps of ground from
+    the whole degree nearest the window's centre, so a line stays on the
+    same ground while the centre moves and the window is re-rendered; it
+    shifts only when the centre crosses a half degree. Columns are counted
+    at that degree's scale, not the window's, which differ by under 2%: a
+    line skips or doubles a pixel at most every 60 columns or so."""
+    half = (n - 1) / 2.0
+    lat_ref, lon_ref = round(lat0), round(lon0)
+    ppd_lat = M_PER_DEG_LAT / mpp
+    ppd_lon = M_PER_DEG_LAT * math.cos(math.radians(lat0)) / mpp
+    ppd_ref = M_PER_DEG_LAT * math.cos(math.radians(lat_ref)) / mpp
+    centres = np.arange(n, dtype=np.float64) + 0.5 - half
+    lat_px = lat0 - centres / ppd_lat
+    lon_px = lon0 + centres / ppd_lon
+    # rounded, not floored: on a whole-degree centre the counts fall on
+    # integers, where a floor flips with the last bit of the float
+    rows = np.floor((lat_ref - lat_px) * ppd_lat + 0.5).astype(np.int64)
+    cols = np.floor((lon_px - lon_ref) * ppd_ref + 0.5).astype(np.int64)
+    return _hatch(rows, cols)
+
+
+def _hatch(rows, cols):
+    r, c = rows[:, None], cols[None, :]
+    s = HATCH_SPACING_PX
+    return ((r + c) % s == 0) | ((r - c) % s == 0)
+
+
+def hatch_swatch(side):
+    """The legend's "no radar data" swatch: the map's crosshatch, *side* px
+    square."""
+    side = max(1, int(side))
+    idx = np.arange(side, dtype=np.int64)
+    return levels_image(np.zeros((side, side), dtype=np.uint8),
+                        _hatch(idx, idx))
+
+
+def levels_image(levels, hatched=None):
+    """A QImage (ARGB32) of a level grid in the radar colours, with the
+    no-coverage crosshatch on the pixels *hatched* (bool grid) marks."""
+    argb = LEVEL_ARGB[levels]
+    if hatched is not None:
+        argb[hatched] = HATCH_ARGB
+    argb = np.ascontiguousarray(argb)
     h, w = argb.shape
     img = QImage(argb.data, w, h, 4 * w, QImage.Format.Format_ARGB32)
     return img.copy()                       # own the pixels, not numpy's
@@ -259,13 +331,14 @@ class NexradLayer(PollWorkerLayer):
         self._request_fn = weather_client.request_nexrad
         self._lock = threading.Lock()
         self._img = None              # (QImage, key, meta)
+        self._blank = False           # _img is the all-hatched no-picture image
         self._history = RenderHistory()
         self._job = None
         # the last good reply: (box, reply dict, monotonic time, signature)
         self._reply = None
         # the legend's snapshot (see _publish_status)
         self._status = {"result": None, "ok_t": None, "oldest": None,
-                        "truncated": False, "drawn": 0,
+                        "truncated": False, "drawn": 0, "held": None,
                         "source": weather_client.FISB,
                         "reception": (False, False, None)}
 
@@ -314,11 +387,18 @@ class NexradLayer(PollWorkerLayer):
     def paint(self, p, x):
         key = self._key(x)
         with self._lock:
-            img = self._img
+            img, blank = self._img, self._blank
         if not getattr(x, "defer_render", False):
             self._request(key, x)
-        if img is None or self.stale():
+        if img is None:
             return
+        if blank:
+            # no picture: hatched all over, never backed by an older image,
+            # which would bring its echoes back
+            blit_window_image(p, x, img, smooth=False)
+            return
+        if self.stale():
+            return                  # the worker is about to hatch it all
         paint_window_images(p, x, img, self._history, key, smooth=False)
 
     # --- the worker ---------------------------------------------------------
@@ -366,12 +446,13 @@ class NexradLayer(PollWorkerLayer):
             self._fetch(box)
             reply = self._reply
         changed = False
-        if reply is not None and not self.stale():
-            want = (key, reply[3])
-            if want != state["rendered"]:
-                self._render(job, reply, n, mpp)
-                state["rendered"] = want
-                changed = True
+        # stale: no position has a current block, so the whole window is
+        # hatched (WX-RADAR-015)
+        want = (key, None) if self.stale() else (key, reply[3])
+        if want != state["rendered"]:
+            self._render(job, None if want[1] is None else reply, n, mpp)
+            state["rendered"] = want
+            changed = True
         shown = (self.stale(), tuple(self.legend_lines()))
         if shown != state["shown"]:
             state["shown"] = shown
@@ -384,8 +465,10 @@ class NexradLayer(PollWorkerLayer):
         if result.ok:
             reply = result.reply
             self._reply = (box, reply, now, blocks_signature(reply))
+            held = reply.get("held")
             self._publish_status(result=weather_client.OK, ok_t=now,
                                  truncated=bool(reply.get("truncated")),
+                                 held=held if type(held) is int else None,
                                  source=result.source,
                                  reception=weather_client.reception(reply))
         else:
@@ -399,14 +482,26 @@ class NexradLayer(PollWorkerLayer):
             ls.jobs_started += 1
         t0 = time.perf_counter()
         key, lat0, lon0 = job[0], job[1], job[2]
-        levels, drawn = rasterize(drawable_blocks(reply[1]), lat0, lon0, n, mpp)
-        img = levels_image(levels)
+        if reply is None:
+            blocks, conus_no_data = (), True
+        else:
+            blocks = drawable_blocks(reply[1])
+            # The internet source's CONUS level 0 is also its clear air
+            # inside the image (fix-gateway wx_online: IEM's missing value
+            # is both), so there it is not hatched; FIS-B's is "no data".
+            conus_no_data = (weather_client.reply_source(reply[1])
+                             != weather_client.INTERNET)
+        levels, drawn, no_data = rasterize(blocks, lat0, lon0, n, mpp,
+                                           conus_no_data=conus_no_data)
+        img = levels_image(levels, no_data & hatch_lines(lat0, lon0, n, mpp))
         with self._lock:
             superseded = self._job != job
             self._img = (img, key, (lat0, lon0, mpp))
-        self._history.add(self._img)
-        self._publish_status(oldest=min(drawn) if drawn else None,
-                             drawn=len(drawn))
+            self._blank = reply is None
+        if reply is not None:
+            self._history.add(self._img)
+            self._publish_status(oldest=min(drawn) if drawn else None,
+                                 drawn=len(drawn))
         if ls is not None:
             ls.record_render_ms((time.perf_counter() - t0) * 1000.0)
             ls.jobs_published += 1
@@ -442,6 +537,11 @@ class NexradLayer(PollWorkerLayer):
         if st["oldest"]:
             lines.append(("%s %s" % (radar, ddhhmmz(st["oldest"])), LEGEND_COLOR))
             lines.append((CAVEAT, LEGEND_COLOR))
+        elif st["held"] == 0:
+            # the gateway holds no current block anywhere: before its first
+            # image (up to 15 minutes, AIM table 7-1-3), or after every
+            # block has aged out
+            lines.append(("%s: waiting for radar" % radar, LEGEND_COLOR))
         else:
             lines.append(("%s: no blocks in view" % radar, LEGEND_COLOR))
         if st["truncated"]:
@@ -471,8 +571,10 @@ class NexradLayer(PollWorkerLayer):
             sw = fs * 1.1
             key_w = sum(sw + 2 + fm.horizontalAdvance(b[3]) + pad
                         for b in BANDS) + fm.horizontalAdvance("dBZ")
-            width = max([fm.horizontalAdvance(t) for t, _ in lines] + [key_w])
-            height = lh * (len(lines) + 1)
+            hatch_w = sw + 2 + fm.horizontalAdvance(NO_DATA_LABEL)
+            width = max([fm.horizontalAdvance(t) for t, _ in lines]
+                        + [key_w, hatch_w])
+            height = lh * (len(lines) + 2)
         else:
             lines, width, height = [("RADAR OFF", QColor(170, 170, 170))], \
                 fm.horizontalAdvance("RADAR OFF"), lh
@@ -503,6 +605,17 @@ class NexradLayer(PollWorkerLayer):
                 xk += fm.horizontalAdvance(label) + pad
             p.drawText(QPointF(xk, y + fm.ascent() + (lh - fm.height()) / 2.0),
                        "dBZ")
+            y += lh
+            xk = box.left() + pad
+            sq = QRectF(xk, y + (lh - sw) / 2.0, sw, sw)
+            p.drawImage(sq.topLeft(), hatch_swatch(sw))
+            p.setPen(QPen(HATCH_COLOR, 1))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(sq)
+            p.setPen(QPen(LEGEND_COLOR))
+            p.drawText(QPointF(xk + sw + 2,
+                               y + fm.ascent() + (lh - fm.height()) / 2.0),
+                       NO_DATA_LABEL)
         p.restore()
         x.legend_floor = box.top()      # the category legend stacks above
         if self.control and targets is not None:

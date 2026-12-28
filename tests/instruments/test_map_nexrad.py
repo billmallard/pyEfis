@@ -18,7 +18,7 @@ import random
 import numpy as np
 import pytest
 from PyQt6.QtCore import QPointF
-from PyQt6.QtGui import QColor, QImage, QPainter
+from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter
 from PyQt6.QtWidgets import QWidget
 
 from pyefis import weather_client
@@ -83,7 +83,7 @@ def test_golden_every_sampled_pixel_matches_the_reply(reply, range_nm):
     against a point-by-point reading of the gateway's reply. 4,000 random
     pixels plus every pixel the raster colours."""
     n, mpp, _half = nx.window_geometry(LAT, LON, range_nm, 800, 480, 240)
-    levels, drawn = nx.rasterize(nx.drawable_blocks(reply), LAT, LON, n, mpp)
+    levels, drawn, _ = nx.rasterize(nx.drawable_blocks(reply), LAT, LON, n, mpp)
     assert drawn, "the window holds blocks"
     rng = random.Random(7)
     pts = {(rng.randrange(n), rng.randrange(n)) for _ in range(4000)}
@@ -102,7 +102,7 @@ def test_golden_window_holds_every_level_band(reply):
     """The 160 NM window over the capture draws all four colour bands, so
     the goldens above are not passing on an empty picture."""
     n, mpp, _ = nx.window_geometry(LAT, LON, 160.0, 800, 480, 240)
-    levels, _ = nx.rasterize(nx.drawable_blocks(reply), LAT, LON, n, mpp)
+    levels, _, _ = nx.rasterize(nx.drawable_blocks(reply), LAT, LON, n, mpp)
     counts = np.bincount(levels.ravel(), minlength=8)
     assert counts[2] and counts[3] and counts[4] + counts[5] \
         and counts[6] + counts[7]
@@ -119,7 +119,7 @@ PINNED = {
 @pytest.mark.parametrize("range_nm", sorted(PINNED))
 def test_golden_level_grid_is_pinned(reply, range_nm):
     n, mpp, _ = nx.window_geometry(LAT, LON, range_nm, 800, 480, 240)
-    levels, _ = nx.rasterize(nx.drawable_blocks(reply), LAT, LON, n, mpp)
+    levels, _, _ = nx.rasterize(nx.drawable_blocks(reply), LAT, LON, n, mpp)
     digest = hashlib.sha256(levels.tobytes()).hexdigest()
     assert digest == PINNED[range_nm]
 
@@ -153,7 +153,14 @@ def _block(product, north, west, bins, observed="2020-10-30T08:58:00Z",
 
 
 def _raster(blocks, lat0=40.0, lon0=-85.0, n=200, mpp=300.0):
-    return nx.rasterize(nx.drawable_blocks({"blocks": blocks}), lat0, lon0, n, mpp)
+    """``(levels, drawn)``; ``_no_data`` gives the third grid."""
+    return nx.rasterize(nx.drawable_blocks({"blocks": blocks}), lat0, lon0,
+                        n, mpp)[:2]
+
+
+def _no_data(blocks, lat0=40.0, lon0=-85.0, n=200, mpp=300.0, **kw):
+    return nx.rasterize(nx.drawable_blocks({"blocks": blocks}), lat0, lon0,
+                        n, mpp, **kw)[2]
 
 
 def _at(levels, lat, lon, lat0=40.0, lon0=-85.0, n=200, mpp=300.0):
@@ -450,8 +457,8 @@ def test_a_failed_request_draws_nothing_and_says_why(qtbot, reply, state, status
     assert layer.legend_lines() == [(text, nx.ALERT_COLOR)]
     assert layer.stale()
     img = _paint(layer, x)
-    assert all(img.pixelColor(i, j) == QColor(0, 0, 0)
-               for i in range(0, 400, 20) for j in range(0, 400, 20))
+    assert not _radar_colours(img)
+    assert _hatched_share(img) > 0.1             # WX-RADAR-015: unknown
 
 
 def test_no_store_after_a_good_reply_takes_the_radar_off_at_once(
@@ -485,12 +492,16 @@ def test_no_good_reply_for_three_periods_takes_the_radar_off(
     layer._step(state)
     assert not layer.stale()
     lit = _paint(layer, x)
+    assert _radar_colours(lit)
     t[0] += 2.0                                  # 31 s since the good reply
     assert layer._step(state) is True            # a repaint is asked for
     assert layer.stale()
     assert layer.legend_lines()[0] == ("RADAR NOT UPDATED", nx.ALERT_COLOR)
+    # no returns are drawn, and the window is hatched no radar data
+    # (WX-RADAR-015)
     dark = _paint(layer, x)
-    assert lit != dark and dark == _paint(nx.NexradLayer(), x)
+    assert not _radar_colours(dark)
+    assert _hatched_share(dark) > 0.1
 
 
 def test_legend_and_toggle_are_drawn_and_tappable(qtbot, reply, state):
@@ -622,3 +633,268 @@ def test_a_failing_internet_source_says_no_net_wx_never_no_fisb(qtbot, reply, st
     assert lines[1][0] == "RADAR (NET) 300854Z"
     assert not any("FIS-B" in t for t, _ in lines)
     assert not layer.stale()
+
+
+# --- WXD4b (pyEfis #710): no radar data is drawn as no data ----------------
+
+def _rgb(img):
+    img = img.convertToFormat(QImage.Format.Format_RGB32)
+    a = np.frombuffer(img.constBits().asstring(img.sizeInBytes()), np.uint8)
+    return a.reshape(img.height(), img.bytesPerLine() // 4, 4)[:, :img.width(), 2::-1]
+
+
+def _radar_colours(img):
+    """Pixels in a radar colour (green, yellow, red, magenta: saturated)."""
+    a = _rgb(img).astype(int)
+    return int(((a.max(axis=2) - a.min(axis=2)) > 100).sum())
+
+
+def _hatched_share(img):
+    """The share of pixels in the crosshatch's grey, over black."""
+    a = _rgb(img).astype(int)
+    grey = (a[..., 0] == a[..., 1]) & (a[..., 1] == a[..., 2]) \
+        & (a[..., 0] > 40) & (a[..., 0] < 200)
+    return float(grey.mean())
+
+
+def _no_data_at(reply, lat, lon):
+    """The independent reading: a point has no radar data when no current
+    block covers it, or only CONUS bins at level 0 do."""
+    for b in reply["blocks"]:
+        if b["state"] != "current":
+            continue
+        if not (b["south"] < lat <= b["north"] and b["west"] <= lon < b["east"]):
+            continue
+        if b["bins"] is None or b["product"] == 63:
+            return False
+        row = min(3, int((b["north"] - lat) / (b["north"] - b["south"]) * 4))
+        col = min(31, int((lon - b["west"]) / (b["east"] - b["west"]) * 32))
+        if b["bins"][row * 32 + col] != "0":
+            return False
+    return True
+
+
+# the Gulf of Mexico off Louisiana: the CONUS image's level-0 bins over the
+# water south of the radars' reach, beside measured clear air inland
+GULF = (27.0, -92.0)
+
+
+@pytest.mark.parametrize("centre,range_nm", [
+    ((LAT, LON), 160.0), (GULF, 160.0), (GULF, 40.0), ((52.5, -95.0), 160.0)])
+def test_golden_no_data_is_where_no_block_speaks(reply, centre, range_nm):
+    """WX-RADAR-015 over the tg30 reply: a pixel is no radar data exactly
+    when the point-by-point reading finds no block, or only CONUS level 0,
+    under its centre. 4,000 random pixels plus a sample of every no-data
+    one."""
+    lat0, lon0 = centre
+    n, mpp, _half = nx.window_geometry(lat0, lon0, range_nm, 800, 480, 240)
+    levels, _drawn, no_data = nx.rasterize(nx.drawable_blocks(reply), lat0,
+                                           lon0, n, mpp)
+    rng = random.Random(11)
+    pts = {(rng.randrange(n), rng.randrange(n)) for _ in range(4000)}
+    holes = np.argwhere(no_data)
+    pts |= {(int(i), int(j)) for j, i in holes[::max(1, len(holes) // 3000)]}
+    bad = []
+    for i, j in pts:
+        lat, lon = _pixel_latlon(lat0, lon0, n, mpp, i, j)
+        if bool(no_data[j, i]) != _no_data_at(reply, lat, lon):
+            bad.append((i, j, bool(no_data[j, i])))
+    assert not bad[:5], "%d of %d pixels differ" % (len(bad), len(pts))
+    assert not levels[no_data].any()        # no data is never a return
+
+
+def test_golden_gulf_window_holds_a_hole_beside_clear_air(reply):
+    """The goldens above are not passing on a window of one kind: off
+    Louisiana the tg30 reply has CONUS level-0 bins, empty blocks and
+    returns in one 160 NM window, and the whole capture holds 89,422 CONUS
+    level-0 bins (WXD4b's 'no data')."""
+    zeros = sum(b["bins"].count("0") for b in reply["blocks"]
+                if b["product"] == 64 and b["bins"])
+    assert zeros == 89422
+    n, mpp, _ = nx.window_geometry(*GULF, 160.0, 800, 480, 240)
+    levels, _, no_data = nx.rasterize(nx.drawable_blocks(reply), *GULF, n, mpp)
+    assert 0.05 < no_data.mean() < 0.95
+    assert ((levels == 0) & ~no_data).any()  # measured clear air
+    assert (levels >= 2).any()
+
+
+NO_DATA_PINNED = {
+    (GULF, 160.0): "e0b5719ed1c3c89d9a3a2dabd63076b1a8fcd0ac7d8c2a4badd362b9cae3d07b",
+}
+
+
+def test_golden_no_data_grid_is_pinned(reply):
+    n, mpp, _ = nx.window_geometry(*GULF, 160.0, 800, 480, 240)
+    _, _, no_data = nx.rasterize(nx.drawable_blocks(reply), *GULF, n, mpp)
+    digest = hashlib.sha256(np.packbits(no_data).tobytes()).hexdigest()
+    assert digest == NO_DATA_PINNED[(GULF, 160.0)]
+
+
+def test_a_synthetic_hole_is_hatched_and_clear_air_is_not():
+    """WX-RADAR-015: one CONUS block whose west half is level 0 (no data)
+    and east half level 1 (measured, under 20 dBZ); an empty CONUS block
+    south of it; a regional block of level 0 (under 5 dBZ) north of it.
+    Only the level-0 half, and the ground no block reaches, are no data."""
+    west = ("0" * 16 + "1" * 16) * 4
+    conus = _block(64, 40.2, -86.0, west)
+    empty = _block(64, 40.2 - 20 / 60, -86.0, None)
+    regional = _block(63, 40.2 + 4 / 60, -85.6, "0" * 128)
+    kw = dict(lat0=40.0, lon0=-84.5, n=400, mpp=800.0)
+    nd = _no_data([conus, empty, regional], **kw)
+
+    def at(lat, lon):
+        half = (kw["n"] - 1) / 2.0
+        j = int((kw["lat0"] - lat) * nx.M_PER_DEG_LAT / kw["mpp"] + half)
+        i = int((lon - kw["lon0"]) * nx.M_PER_DEG_LAT
+                * math.cos(math.radians(kw["lat0"])) / kw["mpp"] + half)
+        return bool(nd[j, i])
+
+    assert at(40.1, -85.5)                  # CONUS level 0: the hole
+    assert not at(40.1, -83.0)              # CONUS level 1: clear air
+    assert not at(39.7, -85.5)              # empty block: clear air
+    assert not at(40.2 + 2 / 60, -85.2)     # regional level 0: clear air
+    assert at(40.6, -84.5)                  # no block at all: unknown
+
+
+def test_a_newer_conus_hole_leaves_an_older_block_showing():
+    """A CONUS level 0 never covers another block (WX-RADAR-003), so the
+    older block's returns show and nothing there is hatched."""
+    regional = _block(63, 40.05, -85.2, "3" * 128, observed="2020-10-30T08:50:00Z")
+    conus = _block(64, 40.2, -86.0, "0" * 128, observed="2020-10-30T08:54:00Z")
+    kw = dict(lat0=40.02, lon0=-84.8, n=40, mpp=100.0)
+    levels, _ = _raster([regional, conus], **kw)
+    nd = _no_data([regional, conus], **kw)
+    assert (levels == 3).all() and not nd.any()
+
+
+def test_internet_source_conus_level_0_is_not_hatched():
+    """fix-gateway wx_online: IEM's missing value is both clear air and no
+    coverage, so its CONUS level 0 is not "no data" here. Ground with no
+    block is still hatched."""
+    conus = _block(64, 40.2, -86.0, "0" * 128)
+    kw = dict(lat0=40.0, lon0=-84.0, n=400, mpp=1000.0)
+    nd = _no_data([conus], conus_no_data=False, **kw)
+    half = (kw["n"] - 1) / 2.0
+    j_in = int((kw["lat0"] - 40.1) * nx.M_PER_DEG_LAT / kw["mpp"] + half)
+    j_out = int((kw["lat0"] - 40.6) * nx.M_PER_DEG_LAT / kw["mpp"] + half)
+    i = int((-85.5 - kw["lon0"]) * nx.M_PER_DEG_LAT
+            * math.cos(math.radians(kw["lat0"])) / kw["mpp"] + half)
+    assert not nd[j_in, i] and nd[j_out, i]
+    assert _no_data([conus], **kw)[j_in, i]  # the FIS-B reading hatches it
+
+
+@pytest.mark.parametrize("lat0,lon0", [(40.0, -85.0), (40.1234, -85.4321)])
+def test_the_hatch_is_anchored_to_the_ground(lat0, lon0):
+    """Moving the window's centre by whole pixels moves the hatch with the
+    ground, so a re-render about a new centre does not make it jump. (The
+    first try counted columns from 180W at the window's own scale: a move
+    of 7 pixels north slid the pattern about 7 pixels, 64% matching.)"""
+    n, mpp = 300, 250.0
+    a = nx.hatch_lines(lat0, lon0, n, mpp)
+    for dj, di in ((7, 12), (0, 12), (7, 0)):
+        b = nx.hatch_lines(lat0 - dj * mpp / nx.M_PER_DEG_LAT,
+                           lon0 + di * mpp / (nx.M_PER_DEG_LAT
+                                              * math.cos(math.radians(lat0))),
+                           n, mpp)
+        assert (a[dj:, di:] == b[:n - dj, :n - di]).mean() > 0.98
+    assert 0.15 < a.mean() < 0.25           # two diagonals, 10 px apart
+
+
+def test_hatch_pixels_are_the_hatch_colour_and_returns_are_not():
+    levels = np.array([[0, 2], [0, 7]], dtype=np.uint8)
+    hatched = np.array([[True, False], [False, False]])
+    img = nx.levels_image(levels, hatched)
+    assert img.pixel(0, 0) == int(nx.HATCH_ARGB)
+    assert img.pixel(1, 0) == int(nx.LEVEL_ARGB[2])
+    assert img.pixel(0, 1) == 0             # clear air: transparent
+    c = QColor.fromRgba(img.pixel(0, 0))
+    assert c.red() == c.green() == c.blue() and c.alpha() == nx.HATCH_ALPHA
+
+
+def test_paint_hatches_the_hole_and_not_the_clear_air(qtbot, state):
+    """On the map: a CONUS block, west half no data, east half clear;
+    the hatch shows on the west half only, and on the ground beyond."""
+    west = ("0" * 16 + "1" * 16) * 4
+    blk = _block(64, LAT + 10 / 60, LON - 2.0, west, height=20 / 60, width=4.0)
+    gw = _Gateway({"now": "2020-10-30T09:00:00Z", "fisb": {"receiving": True},
+                   "sequence": 1, "truncated": False, "blocks": [blk],
+                   "held": 1})
+    layer, _ = _layer(qtbot, gw)
+    x = _xform(range_nm=10.0)
+    _queue(layer, x)
+    layer._step(state)
+    img = _paint(layer, x)
+    a = _rgb(img).astype(int)
+    grey = (a[..., 0] == a[..., 1]) & (a[..., 0] > 40)
+    w_ = x.to_screen(LAT, LON - 0.1)
+    e_ = x.to_screen(LAT, LON + 0.1)
+    assert grey[int(w_.y()) - 15:int(w_.y()) + 15,
+                int(w_.x()) - 15:int(w_.x()) + 15].mean() > 0.1
+    assert not grey[int(e_.y()) - 15:int(e_.y()) + 15,
+                    int(e_.x()) - 15:int(e_.x()) + 15].any()
+
+
+def test_before_the_first_reply_the_window_is_hatched(qtbot, state):
+    """At power-up, before the gateway answers, no position has a current
+    block: the window is hatched and the legend waits for the gateway."""
+    gw = _Gateway({}, status=weather_client.NO_GATEWAY)
+    layer, _ = _layer(qtbot, gw)
+    x = _xform()
+    _queue(layer, x)
+    assert layer.legend_lines()[0][0] == "RADAR: waiting for gateway"
+    layer._step(state)
+    assert _hatched_share(_paint(layer, x)) > 0.1
+
+
+@pytest.mark.parametrize("held,line", [
+    (0, "RADAR: waiting for radar"),
+    (5, "RADAR: no blocks in view"),
+    (None, "RADAR: no blocks in view"),     # a gateway before the field
+])
+def test_legend_waits_for_radar_until_the_gateway_holds_an_image(
+        qtbot, state, held, line):
+    """Bill, 2026-12-25 (#710): until the first image the legend says
+    waiting for radar. The gateway says how many current blocks it holds
+    anywhere (``held``); the display does not guess it."""
+    r = {"now": "2020-10-30T09:00:00Z", "fisb": {"receiving": True},
+         "sequence": 0, "truncated": False, "blocks": []}
+    if held is not None:
+        r["held"] = held
+    layer, _ = _layer(qtbot, _Gateway(r))
+    x = _xform()
+    _queue(layer, x)
+    layer._step(state)
+    assert layer.legend_lines()[0][0] == line
+    assert _hatched_share(_paint(layer, x)) > 0.1
+
+
+def test_legend_names_the_hatch(qtbot, reply, state):
+    """WX-RADAR-015: a key row under the dBZ bands, the crosshatch swatch
+    and ``no radar data``."""
+    layer, _ = _layer(qtbot, _Gateway(reply))
+    x = _xform(range_nm=160.0)
+    _queue(layer, x)
+    layer._step(state)
+    img = QImage(400, 400, QImage.Format.Format_RGB32)
+    img.fill(QColor(0, 0, 0))
+    p = QPainter(img)
+    targets = []
+    layer.paint_overlay(p, x, targets)
+    p.end()
+    rect = targets[0][0]
+    fs = max(9, int(x.w * 0.022))
+    f = QFont(x.font_family)
+    f.setPixelSize(fs)
+    lh = QFontMetricsF(f).height()
+    pad = max(3.0, fs * 0.35)
+    assert nx.NO_DATA_LABEL == "no radar data"
+    # 2 text lines, the band row and the hatch row
+    assert rect.height() == pytest.approx(4 * lh + 2 * pad)
+    sw = int(fs * 1.1)
+    swatch = nx.hatch_swatch(sw)
+    assert swatch.width() == sw
+    assert any(swatch.pixel(i, j) == int(nx.HATCH_ARGB)
+               for i in range(sw) for j in range(sw))
+    row = img.copy(int(rect.left() + pad), int(rect.bottom() - pad - lh),
+                   int(sw), int(lh))
+    assert _hatched_share(row) > 0.05       # the swatch, drawn
