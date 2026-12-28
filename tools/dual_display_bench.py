@@ -332,11 +332,15 @@ def owner_of(key):
     return "?"
 
 
-def paint_label(cls_name, view_cls_name=None):
+def paint_label(cls_name, view_cls_name=None, frame=False):
     """The widget class a paint is charged to: a scroll-area viewport (a
     bare QWidget or QOpenGLWidget inside a QGraphicsView) is charged to the
-    view that owns it, so the AI's GL viewport reads as AI."""
-    return view_cls_name or cls_name
+    view that owns it, so the AI's GL viewport reads as AI. The view gets a
+    paint of its own for its frame, kept apart as '<class>/frame' so the
+    class's paints/s counts each repaint once."""
+    if view_cls_name:
+        return view_cls_name
+    return cls_name + "/frame" if frame else cls_name
 
 
 def driver_kind(line):
@@ -1168,7 +1172,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             view = None
             if isinstance(par, QAbstractScrollArea) and par.viewport() is obj:
                 view = type(par).__name__
-            label = paint_label(type(obj).__name__, view)
+            label = paint_label(type(obj).__name__, view, isinstance(obj, QAbstractScrollArea))
             seq = at["data_seq"]
             if at["inst_seq"].get(id(obj)) == seq:
                 at["nodata"][label] += 1

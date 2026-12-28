@@ -279,7 +279,8 @@ def _attrib_rec(s, wall, cpu, n, busy, gui_cpu, svs=10.0, nodata=None):
 
 def test_paint_is_charged_to_the_view_that_owns_the_viewport():
     assert ddb.paint_label("QOpenGLWidget", "AI") == "AI"
-    assert ddb.paint_label("HSI") == "HSI"
+    assert ddb.paint_label("MovingMap") == "MovingMap"
+    assert ddb.paint_label("HSI", frame=True) == "HSI/frame"
 
 
 def test_driver_kind_reads_mesa_perf_lines_only():
