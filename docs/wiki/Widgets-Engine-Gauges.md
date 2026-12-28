@@ -96,6 +96,9 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `decimal_places` | Decimal places | `1` |  | digits after the decimal point in the readout |
 | `show_units` | Show units | on | on / off | append the FIX key's engineering units to the readout |
 | `segments` | Segments | `0` |  | 0 = solid bar; >0 draws a segmented (LED-style) bar |
+| `bar_style` | Style | `bar` | `bar`, `trim` | bar: the gauge as before; trim: a trim indicator, a dark scale with a neutral mark at 0, the takeoff band from the key's takeoffLow and takeoffHigh, a pointer beside the scale and a red X when the trim position is failed or old |
+| `high_label` | High-end label | empty |  | trim style: the word at the scale's high end (top or right), e.g. UP for pitch trim |
+| `low_label` | Low-end label | empty |  | trim style: the word at the scale's low end (bottom or left), e.g. DN for pitch trim |
 | `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
 | `temperature_difference` | Temperature difference in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, as a difference (a span), and does not switch |
 | `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
@@ -129,6 +132,8 @@ Values it reads from the FIX item, set in fix-gateway (the aircraft parameters),
 | `lowWarn` | aux | Low warning (yellow) |
 | `highWarn` | aux | High warning (yellow) |
 | `highAlarm` | aux | High alarm (red) |
+| `takeoffLow` | aux | Takeoff range low end (trim style) |
+| `takeoffHigh` | aux | Takeoff range high end (trim style) |
 
 <!-- /generated -->
 
@@ -162,6 +167,9 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `decimal_places` | Decimal places | `1` |  | digits after the decimal point in the readout |
 | `show_units` | Show units | on | on / off | append the FIX key's engineering units to the readout |
 | `segments` | Segments | `0` |  | 0 = solid bar; >0 draws a segmented (LED-style) bar |
+| `bar_style` | Style | `bar` | `bar`, `trim` | bar: the gauge as before; trim: a trim indicator, a dark scale with a neutral mark at 0, the takeoff band from the key's takeoffLow and takeoffHigh, a pointer beside the scale and a red X when the trim position is failed or old |
+| `high_label` | High-end label | empty |  | trim style: the word at the scale's high end (top or right), e.g. UP for pitch trim |
+| `low_label` | Low-end label | empty |  | trim style: the word at the scale's low end (bottom or left), e.g. DN for pitch trim |
 | `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
 | `temperature_difference` | Temperature difference in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, as a difference (a span), and does not switch |
 | `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
@@ -194,6 +202,8 @@ Values it reads from the FIX item, set in fix-gateway (the aircraft parameters),
 | `lowWarn` | aux | Low warning (yellow) |
 | `highWarn` | aux | High warning (yellow) |
 | `highAlarm` | aux | High alarm (red) |
+| `takeoffLow` | aux | Takeoff range low end (trim style) |
+| `takeoffHigh` | aux | Takeoff range high end (trim style) |
 
 <!-- /generated -->
 

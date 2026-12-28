@@ -91,6 +91,7 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `layer_airways` | Layer: airways | off | on / off | victor/T-route segments with idents |
 | `airways_max_nm` | Airways: max range (NM) | `160` | 0 to 320, step 5 | airway lines hidden above this range |
 | `airways_label_max_nm` | Airways: ident range (NM) | `80` | 0 to 320, step 5 | airway idents shown at/below this range; lines alone above it |
+| `procedures_db_path` | Procedures db path | empty |  | procedures.sqlite (on the Pi /data/makerplane-data/procedures/current/procedures.sqlite; the same path as the flight plan's). With it the airways layer draws the CIFP airways the flight plan routes on; empty or unusable: the NASR airways in the navaid db |
 | `navaid_db_path` | Navaid db path | empty |  | navaids.sqlite (tools/build_navaid_db.py; on the Pi /data/makerplane-data/navaids/current/navaids.sqlite) |
 | `layer_flight_plan` | Layer: flight plan | on | on / off | active route: past/active/future legs, waypoint symbols, direct-to and the suspended-at-MAP extended final course (no database, reads the FIX flight-plan bus) |
 | `flight_plan_max_nm` | Flight plan: symbol range (NM) | `160` | 0 to 320, step 5 | waypoint symbols hidden above this range; the legs always draw |
