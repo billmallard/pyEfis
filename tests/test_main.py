@@ -768,6 +768,33 @@ def test_create_config_dir_copies_new_changed_and_user_modified_files(
     assert (tmp_path / "out" / "config" / "nested" / "child.yaml").read_text() == "new"
 
 
+def test_create_config_dir_leaves_an_identical_dist_alone(monkeypatch, tmp_path):
+    # PIBOOT2: an edited file's .dist is written once, not at every start.
+    same_src = tmp_path / "same-src.yaml"
+    same_src.write_text("stock v2")
+    newer_src = tmp_path / "newer-src.yaml"
+    newer_src.write_text("stock v3")
+    out = tmp_path / "out" / "config"
+    out.mkdir(parents=True)
+    for name in ("same.yaml", "newer.yaml"):
+        (out / name).write_text("user edited")
+        (out / (name + ".dist")).write_text("stock v2")
+        os.utime(out / (name + ".dist"), (1000000000, 1000000000))
+    root = FakeResource("config", children=[
+        FakeResource("same.yaml", same_src),
+        FakeResource("newer.yaml", newer_src),
+    ])
+    monkeypatch.setattr(importlib.resources, "files", lambda package: root)
+
+    main_module.create_config_dir(str(tmp_path / "out"))
+
+    assert os.path.getmtime(out / "same.yaml.dist") == 1000000000
+    assert (out / "same.yaml.dist").read_text() == "stock v2"
+    assert (out / "newer.yaml.dist").read_text() == "stock v3"
+    assert (out / "same.yaml").read_text() == "user edited"
+    assert (out / "newer.yaml").read_text() == "user edited"
+
+
 BINDINGS_DIR = os.path.join(os.path.dirname(main_module.__file__), "config", "databindings")
 STOCK_BINDINGS = os.path.join(BINDINGS_DIR, "stock.yaml")
 BUILDER_BINDINGS = os.path.join(BINDINGS_DIR, "default.yaml")
