@@ -189,6 +189,79 @@ Distance haze fogs terrain toward a horizon tone
 the visual horizon for the current altitude, capped at 200 NM
 (`svs_gl.py:890-901`).
 
+### The terrain meets the runway (SVSRWY1)
+
+A runway is drawn as the threshold-to-threshold rectangle at its published
+width, its height a straight line between the two NASR end elevations
+(`_build_runway_polygons`). The terrain comes from the DEM, and the two do
+not agree: GLO-30 is a surface model with its own error, and the straight
+line is not the runway's real profile. Overlays are not depth-tested, so
+before pyEfis #1044 a runway above the drawn ground floated over a gap and
+one below it was hidden. Measured with `tools/svs_runway_probe.py`: 2 to
+10 ft at Aspen, up to 25 ft at Telluride, up to 68 ft on level 2.
+
+The terrain vertex shader now meets the runway (`runway_terrain.py`, its
+GLSL inserted into `_VERT_BODY`):
+
+- **Which vertices move.** A vertex takes the runway's plane height when
+  any mesh cell it is a corner of touches the runway rectangle (the
+  separating-axis test of the square of the level's cell size around the
+  vertex against the rectangle). Every triangle that covers part of the
+  runway then has all three corners on the plane, and the plane is linear
+  in position, so the triangle is drawn exactly on it.
+- **The shoulder** is the next ring of cells: one corner on the plane, the
+  others on the DEM, a one-cell ramp. Nothing beyond it moves.
+- **The footprint grows with the ring,** because a level's cells do: one
+  62 m cell around the runway on level 0, 123 m on level 1. Where runways
+  meet, the highest plane wins.
+- **Levels 0 and 1 only** (`RWY_MAX_LEVEL_SCALE` = 2): a runway within
+  about 2 NM. The gate is on the lattice being sampled: level 0's geomorph
+  target (level 1's lattice) is moved, level 1's (level 2's lattice) is
+  not, so through level 1's band (about 1.5 to 2 NM) a runway fades back
+  to the float it has on level 2, without a step. This is the project
+  owner's ruling (2026-12-28, on pyEfis #1044). Built first for levels 0 to 2,
+  level 2's 247 m cells moved real terrain a long way to meet a 30 m
+  runway: a valley wall beside Aspen's runway drawn 180 ft low, the canyon
+  off the Telluride mesa up to 767 ft high. From about 2 NM out the runway
+  floats as before (up to 68 ft at Telluride).
+- **Both directions.** Where the DEM is above the runway the terrain comes
+  down to it within the same footprint: at most 27 ft lower (Aspen, level
+  1) and 139 ft higher (Telluride, level 1) across the airports probed
+  (`docs/images/svsrwy1/probe_beelink.txt`). Safety and Compliance review
+  the lowered case under TER-3 (`docs/safety/fha_avionics_stack.md`).
+- **Not trusted:** a runway with an end elevation more than
+  `MAX_END_GAP_FT` (75 ft) from the DEM at that end (a missing NASR
+  elevation reads 0 ft), and a runway without both elevations.
+- A moved vertex is land (a water flag would paint it blue) and keeps the
+  DEM's light, so the shading around a runway does not change.
+- **The planes** are the `RWY_MAX` (32) runways nearest the aircraft that
+  level 1 can reach, rebuilt from the airports list when it changes, the
+  patch changes or the aircraft moves 0.01 degree. Three `vec4` uniforms
+  each.
+
+**The camera floor reads the ground as drawn.** `floor_camera_alt`
+(SVSFLOOR1) keeps the camera the eye height over `surface_elevation_ft`,
+which is now level 0 of the drawn mesh, runway planes included
+(`SVSGLRenderer.drawn_surface_ft`, `runway_terrain.drawn_floor_m`), and the
+runway polygon where that is higher. It takes the higher of the linear
+fetch (the Beelink) and the point-sampled one (the Pi 5's V3D), whose
+meshes differ east-west because lattice points sit off texel centres.
+Without a heightmap yet it falls back to the DEM. Before this, the floor
+read the DEM: rolled off the side of Aspen 15 the camera sat 0.9 ft under
+the drawn shoulder cell and the terrain went above the aircraft, up to
+20.8 ft under at Telluride. The probe and the floor share the same mesh
+code.
+
+Not covered: the runway's own profile. The plane between two end
+elevations is up to 5 ft off the real runway at Aspen (USGS 3DEP), and
+only a per-runway profile in the navdata pack can fix that.
+
+`tests/instruments/ai/test_svs_runway_terrain.py` evaluates the GLSL
+`runway_height()` against its numpy twin and emulates the mesh on a
+synthetic heightmap. `tools/svs_runway_probe.py` prints runway minus drawn
+terrain per runway from the installed packs, before and after, at levels 0
+to 2 and level 1's geomorph target, and how far the moved vertices went.
+
 ## Overlays: the frame they are drawn in
 
 Runways and their markings, water, roads, obstacles, airport flags, PAPI
@@ -399,7 +472,8 @@ and it drew nothing outside the forward wedge. The clipmap replaced it.
 - Issues: #19 (rendering tiers), #24 (vectorise sample_elevations)
 - Probes (offscreen, numbers not impressions): `tools/svs_snap_probe.py`
   for what a terrain ring re-centre repaints, `tools/svs_approach_probe.py`
-  for how still a runway holds on short final.
+  for how still a runway holds on short final, `tools/svs_runway_probe.py`
+  for how far each runway is drawn from the terrain under it.
 - Visual harness: `tests/visual_svs_test.py`. Env vars include
   `SVS_TILE_PATH`, `SVS_LAT`, `SVS_LON`, `SVS_ALT`, `SVS_HEAD`,
   `SVS_PITCH`, `SVS_ROLL`, `SVS_RANGE`, `SVS_AUTO_RANGE`, `SVS_W`,

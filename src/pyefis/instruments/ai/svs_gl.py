@@ -59,6 +59,7 @@ from pyefis.instruments.ai.camera import (  # noqa: E402
     view_projection, M_PER_DEG_LAT, M_PER_FT, EARTH_CURVATURE,
     TERRAIN_HFOV_PITCH_DEG,
 )
+from pyefis.instruments.ai import runway_terrain  # noqa: E402
 from pyefis.instruments.ai import svs_traffic  # noqa: E402
 from pyefis.instruments.ai import terrain_shading  # noqa: E402
 
@@ -169,14 +170,16 @@ vec3 surface(vec2 cell) {
     vec3 sun_dir = normalize(vec3(-1.0, 1.0, 2.0));
     return vec3(elev_m, clamp(dot(normal, sun_dir), 0.0, 1.0), is_water);
 }
-
+""" + runway_terrain.GLSL + """
 void main() {
     // Lattice point, then grid position: fixed for a given (level origin,
     // cell) — the camera moves through a static mesh, so the terrain
     // surface is sampled at identical points every frame (no swim).
     vec2 cell = (u_level_origin + a_cell) * u_level_scale;
     vec2 gxy = cell * u_base_m;
-    vec3 surf = surface(cell);
+    // The runway planes (SVSRWY1): a vertex whose cells touch a runway
+    // takes the runway's height (runway_terrain.py).
+    vec3 surf = runway_surface(cell, u_level_scale, surface(cell));
 
     // --- clipmap vertex-morph band -----------------------------------
     // Toward this level's outer edge, morph the vertex onto what the
@@ -206,7 +209,10 @@ void main() {
         if (w_m > 0.0) {
             vec2 odd = mod(a_cell + u_level_parity, 2.0);
             vec2 d = vec2(odd.x, -odd.y) * u_level_scale;
-            vec3 coarse = 0.5 * (surface(cell + d) + surface(cell - d));
+            // On the coarser lattice, so with its cells' runway footprint.
+            float cs = 2.0 * u_level_scale;
+            vec3 coarse = 0.5 * (runway_surface(cell + d, cs, surface(cell + d))
+                                 + runway_surface(cell - d, cs, surface(cell - d)));
             surf = mix(surf, coarse, vec3(w_m, w_l, w_m));
         }
     }
@@ -1269,6 +1275,7 @@ class SVSGLRenderer:
                 # east: 1 / grid_cos texels.
                 self._program.setUniformValue(
                     self._u["u_texel_step"], float(1.0 / grid_cos), 1.0)
+                self._set_runway_uniforms(ac_lat, ac_lon, base_m, n_cells)
                 for k in range(p._clip_levels - 1, -1, -1):
                     gl.glClear(gl.GL_DEPTH_BUFFER_BIT)
                     spacing = base_m * (2 ** k)
@@ -1318,6 +1325,71 @@ class SVSGLRenderer:
             # active, nothing bound.
             gl.glActiveTexture(gl.GL_TEXTURE0)
             gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
+
+    def _runway_planes(self, ac_lat, ac_lon, base_m, n_cells):
+        """The runway planes the terrain meets (SVSRWY1, runway_terrain.py),
+        rebuilt when the airports list or the patch changes or the aircraft
+        moves to another 0.01 deg cell. Every runway that a level the
+        planes apply to (and its geomorph target) can reach is a candidate:
+        within twice that coarsest level's half extent."""
+        p = self._parent
+        if (getattr(p, "airport_db", None) is None
+                or not p.airport_db.ready):
+            return 0, None, None, None
+        airports = p._get_airports_cached(ac_lat, ac_lon)
+        key = (id(airports), self._patch_origin,
+               round(ac_lat, 2), round(ac_lon, 2))
+        cached = getattr(self, "_rwy_planes", None)
+        if cached is not None and cached[0] == key and cached[1] is airports:
+            return cached[2]
+        o_lat, o_lon = self._patch_origin
+        grid_cos = math.cos(math.radians(o_lat + 1.0))
+        reach_m = n_cells * base_m * runway_terrain.RWY_MAX_LEVEL_SCALE
+        cache = getattr(p, "cache", None)
+
+        def terrain_ft(lat, lon):
+            if cache is None:
+                return None
+            return float(cache.elevation(lat, lon)) * 3.28084
+
+        planes = runway_terrain.runway_planes(
+            airports, o_lat, o_lon, grid_cos, ac_lat, ac_lon,
+            reach_m, terrain_ft=terrain_ft)
+        self._rwy_planes = (key, airports, planes)
+        return planes
+
+    def drawn_surface_ft(self, lat, lon):
+        """Height of the ground this renderer draws under (lat, lon), ft MSL:
+        level 0 of the terrain mesh with the runway planes, the higher of the
+        linear and the point-sampled heightmap fetch (runway_terrain.
+        drawn_floor_m). None before the first heightmap is built or outside
+        it; the caller then falls back to the DEM."""
+        patch = getattr(self, "_heightmap_patch", None)
+        if patch is None or self._patch_origin is None:
+            return None
+        lat_min, lat_max, lon_min, lon_max = self._patch_bounds
+        if not (lat_min <= lat <= lat_max and lon_min <= lon <= lon_max):
+            return None
+        o_lat, o_lon = self._patch_origin
+        grid_cos = math.cos(math.radians(o_lat + 1.0))
+        base_m = 2.0 * M_PER_DEG_LAT / max(patch.shape[0] - 1.0, 1.0)
+        planes = self._runway_planes(lat, lon, base_m,
+                                     self._parent._clip_cells)
+        if not planes[0]:
+            planes = None
+        g = ((lon - o_lon) * M_PER_DEG_LAT * grid_cos,
+             (lat - o_lat) * M_PER_DEG_LAT)
+        h_m = runway_terrain.drawn_floor_m(patch, base_m, grid_cos, [g],
+                                           planes)[0]
+        return float(h_m) / M_PER_FT
+
+    def _set_runway_uniforms(self, ac_lat, ac_lon, base_m, n_cells):
+        n, a, b, c = self._runway_planes(ac_lat, ac_lon, base_m, n_cells)
+        gl.glUniform1i(self._u["u_rwy_n"], int(n))
+        if n:
+            gl.glUniform4fv(self._u["u_rwy_a"], n, a)
+            gl.glUniform4fv(self._u["u_rwy_b"], n, b)
+            gl.glUniform4fv(self._u["u_rwy_c"], n, c)
 
     def _draw_sky(self):
         """Multiply what lies beneath the SVS by the frame's sky factor.
@@ -2192,7 +2264,9 @@ class SVSGLRenderer:
                      "u_green_ft", "u_yellow_ft", "u_near_airport",
                      "u_apt_gate_ft", "u_safe_grad", "u_relief",
                      "u_tex_amp",
-                     "u_grid_amp") + _PALETTE_UNIFORMS + _SCENE_UNIFORMS + (
+                     "u_grid_amp",
+                     "u_rwy_n", "u_rwy_a", "u_rwy_b",
+                     "u_rwy_c") + _PALETTE_UNIFORMS + _SCENE_UNIFORMS + (
                          ("u_sun_dir",) if sun else ()):
             loc = prog.uniformLocation(name)
             if loc < 0:
@@ -2326,6 +2400,8 @@ class SVSGLRenderer:
         patch = self._build_patch(start_lat, start_lon)
         h, w = patch.shape
         self._patch_texels = float(w)
+        # Kept for the camera floor (drawn_surface_ft): the ground as drawn.
+        self._heightmap_patch = None
 
         if self._heightmap_tex_id is None:
             tex_id_arr = gl.glGenTextures(1)
@@ -2353,6 +2429,7 @@ class SVSGLRenderer:
                            gl.GL_TEXTURE_WRAP_T, gl.GL_CLAMP_TO_EDGE)
 
         self._patch_origin = origin
+        self._heightmap_patch = patch
         # Bounds: the 2x2 patch covers
         # lat ∈ [start_lat, start_lat + 2], lon ∈ [start_lon, start_lon + 2].
         self._patch_bounds = (
