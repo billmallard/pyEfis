@@ -54,6 +54,11 @@ DDB_ATTRIB            1: FRAME1 (pyEfis#1077) attribution, off by default.
                       INTEL_DEBUG=perf (Mesa iris) in the probe's environment, stderr goes through a pipe: each
                       driver message is logged with the GUI thread's open
                       keys and Python stack at that moment, and passed on.
+DDB_WAITS             1 (with DDB_ATTRIB=1): sample the GUI thread's state and
+                      kernel wait function (/proc/self/task/<tid>/wchan) every
+                      2 ms, and charge each sleeping sample to the open key.
+                      Off by default; the sampler takes the GIL 500 times a
+                      second, so read rates from runs without it.
 
 What a probe record holds
 -------------------------
@@ -990,6 +995,43 @@ def _start_driver_reader(emit, gui_ident, ctx, feed_flag):  # pragma: no cover -
     threading.Thread(target=reader, name="ddb-stderr", daemon=True).start()
 
 
+def _start_wait_sampler(tid, waits, key, period=0.002):  # pragma: no cover - needs /proc
+    """FRAME1: every *period* s, read thread *tid*'s state; when it sleeps,
+    count (open key, kernel wait function). A count over the samples taken
+    is that wait's share of the wall clock."""
+    fs = os.open("/proc/self/task/%d/stat" % tid, os.O_RDONLY)
+    fw = os.open("/proc/self/task/%d/wchan" % tid, os.O_RDONLY)
+
+    def loop():
+        while True:
+            time.sleep(period)
+            try:
+                state = os.pread(fs, 512, 0).decode().rsplit(")", 1)[1].split()[0]
+                waits["n"] += 1
+                if state in ("S", "D"):
+                    w = os.pread(fw, 128, 0).decode().strip() or "?"
+                    waits["c"]["%s|%s" % (key(), w)] += 1
+            except (OSError, IndexError):
+                pass
+    threading.Thread(target=loop, name="ddb-waits", daemon=True).start()
+
+
+def summarize_waits(records):
+    """Time-weighted ms/s the GUI thread slept, by open key and kernel wait
+    function, over the steady records of a DDB_WAITS run."""
+    rates = [r for r in steady_records(records) if (r.get("attrib") or {}).get("waits") is not None]
+    tot = sum(r["s"] for r in rates)
+    acc = collections.defaultdict(float)
+    for r in rates:
+        for k, v in r["attrib"]["waits"].items():
+            acc[k] += v * r["s"]
+    out = []
+    for k, v in sorted(acc.items(), key=lambda kv: -kv[1]):
+        key, _, wchan = k.rpartition("|")
+        out.append([key, wchan, round(v / tot, 1)])
+    return out if tot else []
+
+
 # --------------------------------------------------------------------------
 # probe
 # --------------------------------------------------------------------------
@@ -1014,6 +1056,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     FLAG_KEY = env("DDB_FLAG_KEY", "")
     MAIN_TITLE = env("DDB_MAIN_TITLE", "DDB-MAIN")
     ATTRIB = TIMING and env("DDB_ATTRIB", "") == "1"
+    WAITS = ATTRIB and env("DDB_WAITS", "") == "1"
 
     if env("DDB_SWAP_INTERVAL", "") != "":
         fmt = QSurfaceFormat.defaultFormat()
@@ -1487,6 +1530,9 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
 
         hz = os.sysconf("SC_CLK_TCK")
         gui_tid = os.getpid()
+        waits = {"c": collections.Counter(), "n": 0}
+        if WAITS:
+            _start_wait_sampler(gui_tid, waits, lambda: kstack[-1] if kstack else "(no event open)")
         snap = {"t": time.monotonic(), "tasks": tasks(), "gpu": drm_engine_ns(os.getpid()),
                 "svs": 0, "ai": 0, "cpu": tt()}
         at["probe_objs"].add(id(gt))
@@ -1556,6 +1602,11 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                     at[k] = collections.Counter()
                 at["drains"] = 0
                 snap["cpu"] = cpu_now
+                if WAITS:
+                    c, n = waits["c"], waits["n"]
+                    waits["c"], waits["n"] = collections.Counter(), 0
+                    rec["attrib"]["waits"] = {k: round(1000.0 * v / n, 2) for k, v in c.items()} if n else {}
+                    rec["attrib"]["wait_samples"] = n
             emit(rec)
             for k in ("frames", "frame_ns", "paint_ns", "swap_ns", "rhi", "map_paint", "excl"):
                 st[k] = collections.Counter()
@@ -1713,7 +1764,8 @@ def main(argv=None):
             for p in sorted(glob.glob(os.path.join(d, "probe*.jsonl"))):
                 recs = load_jsonl(p)
                 out[d][os.path.basename(p)] = {"attrib": summarize_attrib(recs),
-                                               "driver": summarize_driver(recs)}
+                                               "driver": summarize_driver(recs),
+                                               "waits": summarize_waits(recs)}
         txt = json.dumps(out, indent=1)
         if a.json:
             with open(a.json, "w") as fh:

@@ -65,6 +65,9 @@ gdb-six|CONTENT=SIXPACK|$(two SIXPACK) $V
 nocoal-1win-r1||$nocoal
 1win-r4||$one
 nocoal-1win-r2||$nocoal
+wait-1win||$one $A DDB_WAITS=1
+wait-six|CONTENT=SIXPACK|$(two SIXPACK) $A DDB_WAITS=1
+pmp-1win||$one
 LIST
 }
 echo "rev $(git -C $REPO rev-parse --short HEAD) $(git -C $REPO log -1 --format=%s | head -c 70)"
@@ -72,7 +75,10 @@ matrix | grep -E "^($filter)" | while IFS='|' read -r label renv penv; do
   d=$D/runs/pi5-$label
   rm -rf "$d"
   echo "$(date -Is) start $label"
-  case $label in gdb-*) sh $REPO/docs/perf/frame1/gdbstack.sh "$d" 100 & ;; esac
+  case $label in
+    gdb-*) sh $REPO/docs/perf/frame1/gdbstack.sh "$d" 100 & ;;
+    pmp-*) sh $REPO/docs/perf/frame1/pmp.sh "$d" 400 & ;;
+  esac
   # shellcheck disable=SC2086
   env $renv EXTRA_META="{\"bench\": \"pi5\", \"issue\": \"AER-9297\"}" \
     sh $REPO/tools/dual_display_bench.sh "$d" "pi5-${label%-r[0-9]}" -- $penv

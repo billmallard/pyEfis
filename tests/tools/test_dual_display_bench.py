@@ -352,3 +352,13 @@ def test_faulthandler_dump_parses_for_this_thread(tmp_path):
         f.seek(0)
         out = ddb.parse_traceback(f.read(), threading.get_ident(), skip_file="nothing-matches.py")
     assert out and out[0].endswith(":test_faulthandler_dump_parses_for_this_thread")
+
+
+def test_summarize_waits_ranks_sleep_by_key_and_wait_function():
+    recs = [{"ev": "rate", "s": 10.0}]
+    for _ in range(2):
+        recs.append(_attrib_rec(10.0, {}, {}, {}, busy=0.0, gui_cpu=0.0))
+        recs[-1]["attrib"]["waits"] = {"flush:EFIS|futex_wait_queue": 120.0, "paint:AI|v3d_wait_bo_ioctl": 30.0}
+    assert ddb.summarize_waits(recs) == [["flush:EFIS", "futex_wait_queue", 120.0],
+                                         ["paint:AI", "v3d_wait_bo_ioctl", 30.0]]
+    assert ddb.summarize_waits([{"ev": "rate", "s": 10.0}]) == []
