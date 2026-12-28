@@ -413,7 +413,7 @@ record's section 6 gives the same list from the other side):
 - AP-5: RA-5, RA-16.
 - AP-6: RA-19.
 - AP-7: RA-27, RA-28.
-- AP-8: RA-11, RA-12, RA-13, RA-31.
+- AP-8: RA-11, RA-12, RA-13, RA-31, RA-32.
 - AP-9: RA-18, RA-20.
 - AP-10: RA-7, RT-7, RT-8, RT-9, RT-10.
 - AP-12: RA-14, RA-25.
