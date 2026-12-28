@@ -231,6 +231,8 @@ screens:
   says why. Run under labwc (Wayland) or X11 for two displays.
 - **A display whose output is not connected** is not built either; its screens
   go to the first display, with an error in the log naming the outputs found.
+  The first display itself is always built: with its output not found, it
+  takes the primary output and the log warns.
 - **Both windows share one GUI thread,** so they share its frame budget: a
   second window slows the first. See `docs/perf/dsp3j/` for measured rates.
 
