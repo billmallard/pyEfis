@@ -906,15 +906,36 @@ def _inst_rates(counter, dt):
     return {c: [len(v), round(min(v), 2), round(max(v), 2)] for c, v in by.items()}
 
 
-def py_stack(frame, skip_file="dual_display_bench.py", depth=8):
-    """Innermost-first 'file:line:function' frames, leaving out the
+def parse_traceback(text, thread_ident, skip_file="dual_display_bench.py", depth=8):
+    """Innermost-first 'file:line:function' frames of one thread from a
+    ``faulthandler.dump_traceback(all_threads=True)`` dump, leaving out the
     harness's own wrappers."""
+    want = "0x%016x" % thread_ident
     out = []
-    while frame is not None and len(out) < depth:
-        fn = frame.f_code.co_filename
-        if not fn.endswith(skip_file):
-            out.append("%s:%d:%s" % (os.path.basename(fn), frame.f_lineno, frame.f_code.co_name))
-        frame = frame.f_back
+    mine = False
+    for line in text.splitlines():
+        if line.startswith(("Thread 0x", "Current thread 0x")):
+            mine = want in line
+            continue
+        if not mine:
+            continue
+        s = line.strip()
+        if not s.startswith("File "):
+            if not s:
+                mine = False
+            continue
+        try:
+            path = s.split('"', 2)[1]
+            rest = s.split('"', 2)[2]
+            lineno = rest.split("line ", 1)[1].split()[0]
+            func = rest.rsplit(" in ", 1)[1]
+        except IndexError:
+            continue
+        if path.endswith(skip_file):
+            continue
+        out.append("%s:%s:%s" % (os.path.basename(path), lineno, func))
+        if len(out) >= depth:
+            break
     return out
 
 
@@ -924,8 +945,14 @@ def _start_driver_reader(emit, gui_ident, ctx, feed_flag):  # pragma: no cover -
     to the real stderr (the journal still gets every line).
 
     PyQt releases the GIL inside every Qt call, so while Mesa blocks the GUI
-    thread in the driver this thread runs and sees the exact call site."""
+    thread in the driver this thread runs and sees the exact call site. The
+    stack comes from faulthandler, which reads another thread's frames
+    safely; walking sys._current_frames() from here crashed the process.
+    """
+    import faulthandler
+    import tempfile
     saved = os.dup(2)
+    tb = tempfile.TemporaryFile()
     r, w = os.pipe()
     os.dup2(w, 2)
     os.close(w)
@@ -952,9 +979,13 @@ def _start_driver_reader(emit, gui_ident, ctx, feed_flag):  # pragma: no cover -
                     keys = ctx()
                 except NameError:
                     keys = []
-                frame = sys._current_frames().get(gui_ident)
+                tb.seek(0)
+                tb.truncate()
+                faulthandler.dump_traceback(tb, all_threads=True)
+                tb.seek(0)
+                stack = parse_traceback(tb.read().decode(errors="replace"), gui_ident)
                 emit({"ev": "driver_msg", "kind": kind, "msg": s.strip()[:160], "ctx": keys,
-                      "py": py_stack(frame), "batch": i,
+                      "py": stack, "batch": i,
                       "live": os.path.exists(feed_flag) if feed_flag else None})
     threading.Thread(target=reader, name="ddb-stderr", daemon=True).start()
 

@@ -332,8 +332,23 @@ def test_summarize_driver_counts_by_innermost_key_and_frame():
     assert d["by_key"][1] == ["block:bo map", "(no event open)", 1]
 
 
-def test_py_stack_skips_the_harness_frames():
-    def inner():
-        return ddb.py_stack(sys._getframe(), skip_file="nothing-matches.py", depth=2)
-    out = inner()
-    assert out[0].endswith(":inner") and len(out) == 2
+def test_parse_traceback_reads_one_thread_innermost_first():
+    dump = ("Thread 0x00007f0000000002 (most recent call first):\n"
+            '  File "/x/other.py", line 5 in run\n\n'
+            "Current thread 0x00007f0000000001 (most recent call first):\n"
+            '  File "/t/dual_display_bench.py", line 900 in w\n'
+            '  File "/s/hsi/__init__.py", line 1211 in paintEvent\n'
+            '  File "/s/main.py", line 519 in main\n\n')
+    assert ddb.parse_traceback(dump, 0x7f0000000001) == ["__init__.py:1211:paintEvent", "main.py:519:main"]
+    assert ddb.parse_traceback(dump, 0x7f0000000002) == ["other.py:5:run"]
+    assert ddb.parse_traceback(dump, 0x7f0000000003) == []
+
+
+def test_faulthandler_dump_parses_for_this_thread(tmp_path):
+    import faulthandler
+    import threading
+    with open(tmp_path / "tb", "w+") as f:
+        faulthandler.dump_traceback(f, all_threads=True)
+        f.seek(0)
+        out = ddb.parse_traceback(f.read(), threading.get_ident(), skip_file="nothing-matches.py")
+    assert out and out[0].endswith(":test_faulthandler_dump_parses_for_this_thread")
