@@ -109,6 +109,7 @@ def test_schema_field_carries_source_multi_and_resolves(inst_type):
     assert entry["options"]["tank"] == {
         "type": "aircraft_ref", "default": None, "label": "Tank",
         "help": "Bind to a tank from the aircraft page",
+        "group": None, "tier": None,   # not yet sorted (DSC1)
         "source": "aircraft.fuel.tanks", "multi": False,
         "resolves": _TANK_RESOLVES,
     }
