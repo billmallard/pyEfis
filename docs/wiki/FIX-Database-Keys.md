@@ -247,7 +247,8 @@ its unusable-fuel band); see
 ## Quality flags
 
 Every key carries `old`, `bad`, `fail` and `annunciate` flags beside its value.
-Instruments show them as each page describes. Button conditions can test them
+Instruments show them as each page describes. A value of NaN or infinity is
+shown as failed, whatever its flags say. Button conditions can test them
 as `KEY.old`, `KEY.bad`, `KEY.fail` and `KEY.annunciate`, and read aux values
 as `KEY.aux.<name>`; see
 [Text & Interactive](Widgets-Text-and-Interactive#conditions).
