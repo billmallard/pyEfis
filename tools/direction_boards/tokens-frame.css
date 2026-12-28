@@ -1,0 +1,12 @@
+/* B. Frame -- solid black, hairline rules, square corners, cyan for what is selected. */
+:root {
+  --surface-base: #000000; --surface-panel: #000000; --surface-raised: #0b0d0f;
+  --line: #3b434b; --ink: #ffffff; --ink-2: #b8bfc6; --muted: #7a838c;
+  --accent: #00ffff; --accent-ink: #000000;
+  --radius-control: 0; --radius-field: 0; --radius-card: 0;
+  --font-text: system-ui, sans-serif; --font-data: "B612 Mono", monospace;
+  --weight-value: 400; --line-w: 1px; --rule: 1px solid #3b434b;
+  --label-case: uppercase; --label-spacing: .06em;
+  --state-valid: #00ff00; --state-caution: #ffaa00; --state-warning: #ff0000;
+  --nav-reference: #00ffff; --nav-course: #ff00ff;
+}

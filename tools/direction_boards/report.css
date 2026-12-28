@@ -1,0 +1,27 @@
+/* Direction boards (AER-9284): the test evidence page drawn from tokens.
+   Injected after the page's own <style>. Results keep their meaning: a pass is
+   the glass's valid green, a deviation its caution amber, a failure its warning
+   red -- the same values the pilot sees, carried as chips so they read on any
+   surface. */
+body { font-family: var(--font-text); background: var(--surface-base); color: var(--ink); }
+h1 { color: var(--ink); letter-spacing: var(--label-spacing); }
+h2 { color: var(--ink); text-transform: var(--label-case); letter-spacing: var(--label-spacing);
+  font-size: 17px; border-bottom: var(--line-w) solid var(--line); }
+a { color: var(--ink); text-decoration-color: var(--muted); }
+.muted { color: var(--muted); }
+.notice { background: var(--surface-raised); border: var(--line-w) solid var(--line);
+  border-left: 4px solid var(--state-caution); border-radius: var(--radius-card); color: var(--ink-2); }
+table { background: var(--surface-panel); border-radius: var(--radius-card); overflow: hidden; }
+th, td { border: var(--line-w) solid var(--line); }
+th { background: var(--surface-raised); color: var(--ink-2); text-transform: var(--label-case);
+  letter-spacing: var(--label-spacing); font-size: 12px; }
+code { font-family: var(--font-data); color: var(--ink-2); }
+.r-pass, .r-fail, .r-dev, .r-none { font-family: var(--font-data); font-weight: 700; font-size: 12px; }
+.r-pass::before, .r-fail::before, .r-dev::before { content: ""; display: inline-block; width: .7em; height: .7em;
+  margin-right: .45em; border-radius: var(--radius-control); vertical-align: 0; }
+.r-pass { color: var(--ink); } .r-pass::before { background: var(--state-valid); }
+.r-dev { color: var(--ink); } .r-dev::before { background: var(--state-caution); }
+.r-fail { color: var(--ink); } .r-fail::before { background: var(--state-warning); }
+.r-none { color: var(--muted); }
+.empty { background: var(--surface-panel); border: 1px dashed var(--line); border-radius: var(--radius-card); }
+tr:target { background: var(--surface-raised); }

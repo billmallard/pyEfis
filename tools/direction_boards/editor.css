@@ -1,0 +1,42 @@
+/* Direction boards (AER-9284): the panel editor's chrome drawn from tokens.
+   Injected after the page's own <style>, same selectors, so it wins by order.
+   Board only: no markup, id, class or function changes. The twin (the black
+   canvas) is the glass and is not restyled here. */
+body { background: var(--surface-base); color: var(--ink); font-family: var(--font-text); }
+header { background: var(--surface-panel); border-bottom: var(--line-w) solid var(--line); }
+header .brand { color: var(--ink); font-weight: 700; letter-spacing: var(--label-spacing); }
+header .muted, .muted { color: var(--muted); }
+button, .btn { font-family: var(--font-text); background: var(--surface-raised); color: var(--ink);
+  border: var(--line-w) solid var(--line); border-radius: var(--radius-control); }
+button:hover { border-color: var(--ink-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.palette, .props { background: var(--surface-panel); border-color: var(--line); }
+.props { border-left: var(--line-w) solid var(--line); }
+h3 { color: var(--ink-2); text-transform: var(--label-case); letter-spacing: var(--label-spacing);
+  font-weight: 700; border-bottom: var(--rule); padding-bottom: 4px; }
+.field label { color: var(--ink-2); }
+.field label .info { color: var(--muted); }
+.field label .info:hover { color: var(--accent); }
+.field input, .field select, .tsel select, .num, .act input, .act select {
+  font-family: var(--font-data); background: var(--surface-base); color: var(--ink);
+  border: var(--line-w) solid var(--line); border-radius: var(--radius-field); }
+.field input:focus, .field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field.sub { border-left: var(--line-w) solid var(--line); }
+.tsel { color: var(--ink-2); }
+.pal-item { background: var(--surface-raised); border-color: var(--line); border-radius: var(--radius-field); }
+.pal-item:hover { border-color: var(--ink-2); }
+.pal-item .lbl { color: var(--ink); }
+.screen-tab { background: var(--surface-panel); border-color: var(--line); color: var(--muted);
+  border-radius: var(--radius-field) var(--radius-field) 0 0; }
+.screen-tab.active { background: var(--surface-base); color: var(--ink); border-color: var(--line); }
+.screen-add, .screen-act { border-color: var(--line); color: var(--ink-2); border-radius: var(--radius-control); }
+#canvas { border-color: var(--line); }
+#code-pane { border-top-color: var(--line); background: var(--surface-panel); }
+#code-text { background: var(--surface-base); color: var(--ink-2); font-family: var(--font-data);
+  border: var(--line-w) solid var(--line); border-radius: var(--radius-field); }
+hr.sep { border-top: var(--line-w) solid var(--line); }
+ul.layers .layer { border-color: var(--line); color: var(--ink-2); border-radius: var(--radius-field); }
+/* Selection is the accent, not green: green means valid on the glass. */
+ul.layers .layer.sel { border-color: var(--accent); color: var(--ink); }
+.empty { color: var(--muted); }
+.inst.sel { outline-color: var(--accent); }

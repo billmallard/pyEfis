@@ -1,0 +1,12 @@
+/* C. Slate -- tinted plates, warm ink, heavier rules, fixed-width figures. */
+:root {
+  --surface-base: #101823; --surface-panel: #16202c; --surface-raised: #1d2836;
+  --line: #2c3a4b; --ink: #f3ead2; --ink-2: #c9bea3; --muted: #8a8170;
+  --accent: #8db7ff; --accent-ink: #101823;
+  --radius-control: 4px; --radius-field: 4px; --radius-card: 6px;
+  --font-text: "B612", sans-serif; --font-data: "B612 Mono", monospace;
+  --weight-value: 700; --line-w: 2px; --rule: 2px solid #2c3a4b;
+  --label-case: uppercase; --label-spacing: .08em;
+  --state-valid: #00ff00; --state-caution: #ffaa00; --state-warning: #ff0000;
+  --nav-reference: #00ffff; --nav-course: #ff00ff;
+}

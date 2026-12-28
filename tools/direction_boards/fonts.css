@@ -1,0 +1,5 @@
+/* B612 (SIL OFL 1.1), served by the capture script's route until FONT1 bundles it. */
+@font-face { font-family: "B612"; src: url("/__design/B612-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "B612"; src: url("/__design/B612-Bold.ttf"); font-weight: 700; }
+@font-face { font-family: "B612 Mono"; src: url("/__design/B612Mono-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "B612 Mono"; src: url("/__design/B612Mono-Bold.ttf"); font-weight: 700; }

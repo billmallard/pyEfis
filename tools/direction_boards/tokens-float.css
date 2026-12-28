@@ -1,0 +1,13 @@
+/* A. Float -- translucent glass, one face, an inverted accent. */
+:root {
+  --surface-base: #06080b; --surface-panel: #0c1015; --surface-raised: #141a21;
+  --line: #1c232b; --ink: #f3f5f7; --ink-2: #b4bcc5; --muted: #6c7680;
+  --accent: #ffffff; --accent-ink: #06080b;
+  --radius-control: 999px; --radius-field: 10px; --radius-card: 14px;
+  --font-text: "B612", sans-serif; --font-data: "B612", sans-serif;
+  --weight-value: 700; --line-w: 1px; --rule: none;
+  --label-case: none; --label-spacing: 0;
+  /* Tier 1: one value everywhere, never themed. */
+  --state-valid: #00ff00; --state-caution: #ffaa00; --state-warning: #ff0000;
+  --nav-reference: #00ffff; --nav-course: #ff00ff;
+}
