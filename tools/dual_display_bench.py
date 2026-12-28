@@ -50,8 +50,8 @@ DDB_ATTRIB            1: FRAME1 (pyEfis#1077) attribution, off by default.
                       time and wall minus CPU is the blocked time per key.
                       Paints are keyed by widget class (a viewport by its
                       view's class). Counts paints that no new FIX data
-                      could have caused. With V3D_DEBUG=perf (Mesa) in the
-                      probe's environment, stderr goes through a pipe: each
+                      could have caused. With V3D_DEBUG=perf (Mesa V3D) or
+                      INTEL_DEBUG=perf (Mesa iris) in the probe's environment, stderr goes through a pipe: each
                       driver message is logged with the GUI thread's open
                       keys and Python stack at that moment, and passed on.
 
@@ -992,7 +992,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
         with open(OUT, "a") as f:
             f.write(json.dumps(rec) + "\n")
 
-    if ATTRIB and "perf" in env("V3D_DEBUG", ""):
+    if ATTRIB and ("perf" in env("V3D_DEBUG", "") or "perf" in env("INTEL_DEBUG", "")):
         _start_driver_reader(emit, threading.get_ident(), lambda: list(kstack), FEED_FLAG)
 
     def find_screen(name):
