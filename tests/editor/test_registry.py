@@ -183,24 +183,44 @@ def test_attr_property_defaults_match_widget(fix, qtbot, hmi_actions):
             None, {"type": t, "options": _ctor_options(spec)}, font_percent=0.05,
             font_family="DejaVu Sans Condensed", replace=None)
         qtbot.addWidget(widget)
-        for p in spec.properties:
-            if p.apply != ispec.APPLY_ATTR or p.default is None:
-                continue
-            actual = getattr(widget, p.name)
-            if actual is None:
-                continue  # widget carries no default for this knob -- exempt
-            if p.kind == "color":
-                assert QColor(actual) == QColor(p.default), (
-                    f"{t}.{p.name}: widget default {actual!r} != spec "
-                    f"default {p.default!r}")
-            elif p.kind in ("number", "integer"):
-                assert float(actual) == float(p.default), (
-                    f"{t}.{p.name}: widget default {actual!r} != spec "
-                    f"default {p.default!r}")
-            else:
-                assert actual == p.default, (
-                    f"{t}.{p.name}: widget default {actual!r} != spec "
-                    f"default {p.default!r}")
+        _assert_attr_defaults_match(t, spec, widget)
+
+
+def _assert_attr_defaults_match(t, spec, widget):
+    for p in spec.properties:
+        if p.apply != ispec.APPLY_ATTR or p.default is None:
+            continue
+        actual = getattr(widget, p.name)
+        if actual is None:
+            continue  # widget carries no default for this knob -- exempt
+        if p.kind == "color":
+            assert QColor(actual) == QColor(p.default), (
+                f"{t}.{p.name}: widget default {actual!r} != spec "
+                f"default {p.default!r}")
+        elif p.kind in ("number", "integer"):
+            assert float(actual) == float(p.default), (
+                f"{t}.{p.name}: widget default {actual!r} != spec "
+                f"default {p.default!r}")
+        else:
+            assert actual == p.default, (
+                f"{t}.{p.name}: widget default {actual!r} != spec "
+                f"default {p.default!r}")
+
+
+def test_virtual_vfr_attr_defaults_match_widget(fix, qtbot, hmi_actions):
+    """The defaults rule for virtual_vfr, which the loop above skips
+    (builds_in_isolation=False: an enabled SVS needs a GL screen). With
+    synthetic vision off its builder makes a plain AI and never touches GL,
+    so every apply='attr' default can be read the same way. SVSFOV2 gives
+    this type its own pitch span (30, label range 15) while
+    atitude_indicator keeps 50/25; both now meet the rule with no
+    exemption."""
+    spec = factory.REGISTRY["virtual_vfr"]
+    widget = spec.builder(
+        None, {"type": "virtual_vfr", "options": {"svs_enabled": False}},
+        font_percent=0.05, font_family="DejaVu Sans Condensed", replace=None)
+    qtbot.addWidget(widget)
+    _assert_attr_defaults_match("virtual_vfr", spec, widget)
 
 
 def test_action_catalogue_matches_hmi_registry(qtbot, hmi_actions):

@@ -100,6 +100,70 @@ def test_shipped_config_visible_extent_matches_pitch_degrees_shown_50(fix, qtbot
     assert (up, down) == pytest.approx((16.0, 25.0))
 
 
+@pytest.mark.parametrize("horizon, expected", [
+    # Centred: unclipped both ways at 15.
+    (50, (15.0, 15.0)),
+    # Bill's live horizon_position=68: screen-clipped to 9.6 above.
+    (68, (9.6, 15.0)),
+])
+def test_synthetic_vision_default_visible_extent_is_30(fix, qtbot, horizon,
+                                                       expected):
+    """SVSFOV2 (AER-9257) re-baselines the synthetic-vision view on purpose.
+
+    Bill ruled on 2026-12-27 that ``virtual_vfr`` defaults to
+    pitchDegreesShown 30 (label range 15), the span the terrain's
+    horizontal scale is pinned to, so terrain is drawn at its true shape.
+    He took back the AER-1973 pitch range (+16 above a horizon at 68)
+    knowingly, for that. The plain Attitude Indicator keeps 50, pinned by
+    the test above; these rows are the synthetic-vision view's, built
+    through its own builder from a config that sets no pitch option.
+    """
+    from pyefis.screens import screenbuilder_factory as factory
+    import pyefis.hmi as hmi
+    hmi.initialize({})
+    widget = factory.build_virtual_vfr(
+        None, {"type": "virtual_vfr", "options": {}})
+    qtbot.addWidget(widget)
+    widget.horizon_position = horizon
+    up, down = _visible_extent(
+        widget.pitchDegreesShown, widget.visiblePitchAngle,
+        widget.horizon_position)
+    assert (widget.pitchDegreesShown, widget.visiblePitchAngle) == (30, 15)
+    assert (up, down) == pytest.approx(expected)
+
+
+class _ConformalAI:
+    """The attributes _horizon_off_glass reads, with synthetic vision on, so
+    the horizon rides the terrain's tangent."""
+
+    _horizon_exit_pitch = staticmethod(ai.AI._horizon_exit_pitch)
+
+    def __init__(self, pitch_degrees_shown, horizon_position, pitch):
+        self.pitchDegreesShown = pitch_degrees_shown
+        self.horizon_position = horizon_position
+        self._pitchAngle = pitch
+
+    def _svs_conformal(self):
+        return True
+
+
+@pytest.mark.parametrize("d, horizon, nose_down, nose_up", [
+    # The numbers the wiki gives for where the horizon line leaves the glass
+    # with synthetic vision on (the unusual-attitude cue comes on there).
+    (30, 68, 9.5, 19.6),   # synthetic-vision default, Bill's horizon
+    (30, 50, 14.7, 14.7),  # synthetic-vision default, centred
+    (50, 68, 15.6, 30.7),  # the AER-1973 default, for comparison
+    (50, 50, 23.6, 23.6),
+])
+def test_svs_horizon_exit_pitch_matches_docs(d, horizon, nose_down, nose_up):
+    def off(pitch):
+        return ai.AI._horizon_off_glass(_ConformalAI(d, horizon, pitch))
+    # Each documented figure is rounded to 0.1 deg: on the glass 0.1 short
+    # of it, off the glass 0.1 past it.
+    assert not off(-(nose_down - 0.1)) and off(-(nose_down + 0.1))
+    assert not off(nose_up - 0.1) and off(nose_up + 0.1)
+
+
 def _built_ladder(qtbot, width=300, height=300):
     """An AI whose resizeEvent has run, so self.scene / pitchItems exist.
 
