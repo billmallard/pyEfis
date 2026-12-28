@@ -132,8 +132,13 @@ def create_config_dir(basedir):
                     if not sha256sum(filepath) == sha256sum(each.as_posix()):
                         copy_file(each.as_posix(), filepath) 
                 else:
-                    # Copy file but with .dist added to the filename.
-                    copy_file(each.as_posix(), filepath, ".dist")
+                    # Copy file but with .dist added to the filename, unless
+                    # the .dist already holds it: rewriting the same files on
+                    # every start only adds SD-card writes (PIBOOT2).
+                    dist = filepath + ".dist"
+                    if not (os.path.exists(dist)
+                            and sha256sum(dist) == sha256sum(each.as_posix())):
+                        copy_file(each.as_posix(), filepath, ".dist")
 
     copy_dir('config')
     migrate_bindings_to_stock_layer(basedir + "/config")
