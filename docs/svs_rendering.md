@@ -374,9 +374,13 @@ terrain stays registered with the ladder's degree marks: raising it shows
 more sky and ground vertically; it does not widen the picture
 horizontally. The cost is shape: terrain is drawn at
 `TERRAIN_HFOV_PITCH_DEG / pitchDegreesShown` of its true height-to-width
-ratio, 0.6 at the default 50 and true only at 30 (SVSFOV1, pyEfis #1046;
+ratio, 0.6 at 50 and true only at 30 (SVSFOV1, pyEfis #1046;
 pinned by `TestTerrainShapeAtPitchDegreesShown` in
-`tests/instruments/ai/test_camera.py`).
+`tests/instruments/ai/test_camera.py`). The widget's own default is 50,
+which the plain `atitude_indicator` keeps; `build_virtual_vfr` sets 30
+(`screenbuilder_factory.SVS_PITCH_DEGREES_SHOWN`, SVSFOV2, pyEfis #1061), so
+the synthetic-vision view draws true-shape terrain unless a panel sets
+otherwise.
 
 So the total HFOV a panel draws changes with the widget's aspect ratio:
 47.1 deg on an 800x480 panel, 48.2 deg on 1024x600, 33.7 deg on

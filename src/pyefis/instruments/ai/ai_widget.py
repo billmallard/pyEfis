@@ -109,6 +109,11 @@ class AI(QGraphicsView):
         # and most G1000-class PFD synthetic-vision views) is preserved as
         # the terrain HFOV pin above and as a parametrized test row in
         # tests/instruments/ai/test_pitch_ladder_geometry.py.
+        #
+        # 50 is the plain Attitude Indicator's default. The synthetic-vision
+        # view (virtual_vfr) sets 30 in its builder (SVSFOV2, AER-9257, on
+        # Bill's 2026-12-27 ruling) so its terrain is drawn true to shape;
+        # see screenbuilder_factory.SVS_PITCH_DEGREES_SHOWN.
         self.pitchDegreesShown = 50
         # Pitch tick mark configurations
         self.minorDiv = 1   # Degrees between minor divisions

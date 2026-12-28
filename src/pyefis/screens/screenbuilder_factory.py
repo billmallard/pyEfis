@@ -106,6 +106,16 @@ def _build_svs_cfg(opts):
     return svs_cfg
 
 
+# SVSFOV2 (AER-9257, Bill's ruling 2026-12-27): the synthetic-vision view
+# defaults to a 30 deg pitch span, the span the terrain's horizontal scale is
+# pinned to (projection.TERRAIN_HFOV_PITCH_DEG), so terrain is drawn at its
+# true shape. This reverses AER-1973's 50 for virtual_vfr only; the plain
+# Attitude Indicator keeps the AI widget's 50, which has no terrain to distort.
+# An explicit pitchDegreesShown / visiblePitchAngle option still wins:
+# apply_options runs after the builder.
+SVS_PITCH_DEGREES_SHOWN = 30
+
+
 def build_virtual_vfr(
     screen, config, font_percent=None, font_family=None, replace=None
 ):
@@ -114,6 +124,15 @@ def build_virtual_vfr(
     # is gone; virtual_vfr is the attitude widget plus synthetic vision. The
     # type name stays because shipped screens and user configs name it.
     widget = instrument("AI")(screen, font_percent=font_percent, font_family=font_family)
+    widget.pitchDegreesShown = SVS_PITCH_DEGREES_SHOWN
+    # The label range follows the configured span (half of it), so a panel
+    # that sets only pitchDegreesShown: 50 keeps its +-25 ladder rather than
+    # inheriting this type's 15. apply_options coerces the option itself.
+    try:
+        span = float(opts.get("pitchDegreesShown", SVS_PITCH_DEGREES_SHOWN))
+    except (TypeError, ValueError):
+        span = SVS_PITCH_DEGREES_SHOWN
+    widget.visiblePitchAngle = int(span / 2)
     widget.aircraft_symbol = opts.get("aircraft_symbol", "classic")
     widget.symbol_color = opts.get("symbol_color", "yellow")
     # SVS config: the legacy nested `svs:` dict, overlaid with the flat svs_*
@@ -432,20 +451,26 @@ def _bg_opacity_prop():
                 help="0 = transparent (show what's behind), 100 = solid")
 
 
-def _ai_overlay_props():
+def _ai_overlay_props(pitch_degrees_shown=50):
     """Full-granular pitch-ladder + bank-arc properties shared by the attitude
     indicator and the synthetic-vision view (both subclass AI). Prop names match
     the widget attributes (apply='attr'), so the gate verifies each exists and
     its default matches the widget. The tick-width / bank-size knobs only take
-    effect when tick_autoscale is off (otherwise they scale with the font)."""
+    effect when tick_autoscale is off (otherwise they scale with the font).
+
+    ``pitch_degrees_shown`` is the type's default pitch span; the pitch label
+    range follows it at half. 50 is the AI widget's own default (the plain
+    Attitude Indicator); virtual_vfr passes SVS_PITCH_DEGREES_SHOWN and its
+    builder sets the widget to match (SVSFOV2)."""
     return [
-        Prop("pitchDegreesShown", "number", default=50,
+        Prop("pitchDegreesShown", "number", default=pitch_degrees_shown,
              label="Pitch field of view (deg)",
-             help="total vertical pitch span shown. Terrain is drawn true "
-                  "to shape at 30; above 30 it keeps its width and loses "
-                  "height (75% at 40, 60% at 50). The terrain's view width "
-                  "comes from the widget's width and height, not from this "
-                  "setting"),
+             help="total vertical pitch span shown (30 is the default on "
+                  "the synthetic-vision view, 50 on the Attitude "
+                  "Indicator). Terrain is drawn true to shape at 30; above "
+                  "30 it keeps its width and loses height (75% at 40, 60% "
+                  "at 50). The terrain's view width comes from the "
+                  "widget's width and height, not from this setting"),
         Prop("minorDiv", "integer", default=1, label="Minor division (deg)",
              help="pitch interval between the smallest ladder ticks"),
         Prop("majorDiv", "integer", default=5, label="Major division (deg)",
@@ -453,7 +478,8 @@ def _ai_overlay_props():
         Prop("numberedDiv", "integer", default=10,
              label="Numbered division (deg)",
              help="pitch interval at which ladder lines get a number"),
-        Prop("visiblePitchAngle", "integer", default=25,
+        Prop("visiblePitchAngle", "integer",
+             default=int(pitch_degrees_shown / 2),
              label="Pitch label range (deg)",
              help="ladder marks fade out beyond this from current pitch"),
         Prop("pitchOpacity", "number", default=0.6, minimum=0.0, maximum=1.0,
@@ -2894,7 +2920,7 @@ _register(InstrumentSpec(
                   "only; the device renders real terrain)"),
         Prop("show_fpm", "boolean", default=True, label="Flight-path marker",
              help="GPS flight-path marker (needs VS/GS/TRACK/HEAD)"),
-        *_ai_overlay_props(),
+        *_ai_overlay_props(SVS_PITCH_DEGREES_SHOWN),
         *_svs_props(),
         _encoder_order_prop(),
     ],
