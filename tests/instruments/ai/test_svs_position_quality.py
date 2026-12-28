@@ -236,6 +236,26 @@ def test_a_frame_tick_on_the_stand_in_pose_does_not_raise(fix, qtbot):
     widget._pose = None      # nothing left for a tick during teardown to trip on
 
 
+def test_the_frame_timer_ticks_whenever_qt_processes_events(fix, qtbot):
+    """pyEfis #1057. The late tick was the test's own widget, still shown:
+    pytest-qt processes events after the call and again before closing
+    widgets, and the 30 Hz frame timer fires there. Let the real timer
+    tick: a bare Mock pose raises in the event loop, the stand-in does not."""
+    widget, renderer = _ai_with_svs(fix, qtbot)
+    renderer.make_pose_source.return_value = mock.Mock()   # as the tests had it
+    widget._attach_pose_source(renderer)
+    with qtbot.capture_exceptions() as caught:
+        qtbot.wait(150)
+    assert caught and all(e[0] is TypeError for e in caught)
+
+    renderer.make_pose_source.return_value = _mock_pose()
+    widget._attach_pose_source(renderer)
+    with qtbot.capture_exceptions() as caught:
+        qtbot.wait(150)
+    assert caught == []
+    assert widget._pose.sample.called       # the timer did tick
+
+
 def test_no_talt_key_shows_svs_unavail(fix, qtbot):
     """An install with no TALT writer gets SVS UNAVAIL, not terrain at the
     baro-corrected ALT (Bill's ruling: no silent fallback)."""
