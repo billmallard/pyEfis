@@ -61,8 +61,10 @@ def format_range_nm(nm):
 
 #: ``map_style`` values (G12, #135). ``standard`` is the terrain map as it
 #: has always drawn; ``nav_only`` turns terrain relief off and repaints the
-#: nav layers for a plain background (docs/moving_map_spec.md section 5.6).
-MAP_STYLES = ("standard", "nav_only")
+#: nav layers for a plain background (docs/moving_map_spec.md section 5.6);
+#: ``vfr`` is the standard map with the VFR chart drawn (CHARTSTYLE1,
+#: section 5.15), so it takes the standard palette. MAPSTYLE is the index.
+MAP_STYLES = ("standard", "nav_only", "vfr")
 
 #: Per-style palette, read by every layer through :func:`palette`. Colours
 #: are (r, g, b, a). STANDARD reproduces the pre-G12 constants exactly --
@@ -138,7 +140,8 @@ NAV_ONLY_PALETTE = {
     "glide_casing": (0, 0, 0, 255),
 }
 
-_PALETTES = {"standard": STANDARD_PALETTE, "nav_only": NAV_ONLY_PALETTE}
+_PALETTES = {"standard": STANDARD_PALETTE, "nav_only": NAV_ONLY_PALETTE,
+             "vfr": STANDARD_PALETTE}
 
 
 def map_style(owner):
@@ -432,6 +435,11 @@ class MapLayer:
     #: and still draws its alerts while off (``paint_off``); the radar keeps
     #: its own control.
     pilot_toggle = False
+    #: CHARTSTYLE1: the ``map_style`` this layer is the whole of, or None.
+    #: Such a layer is on exactly while the map is in that style, so its
+    #: toggle switches the style and it has no layer key of its own (the
+    #: style's key carries it); a map that cannot draw it skips the style.
+    style = None
 
     def __init__(self):
         self.enabled = self.default_on

@@ -45,8 +45,8 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `pinch_pan_threshold_px` | Pinch pan threshold (px) | `20` | 0 to 200 | centroid movement (screen px) a pinch must reach before it pans the view; below this a pinch is zoom-only |
 | `ownship_position` | Ownship position (%) | `50` | 0 to 100 | ownship anchor, percent up from the bottom (30 = classic look-ahead offset) |
 | `symbol_color` | Ownship colour | `#ffff00` | colour | colour of the top-down ownship symbol |
-| `map_style` | Map style | `standard` | `standard`, `nav_only` | standard = terrain map; nav_only = terrain relief off (whatever layer_terrain says) and the nav layers repainted for a plain black background. Water follows layer_water, every other layer keeps its own switch |
-| `map_style_key` | Map style control key | empty | FIX key | optional FIX key that switches the style at runtime (0=standard, 1=nav_only), normally MAPSTYLE: the STYLE button (buttons/map-style.yaml) cycles it and the map repaints at once. Empty = fixed |
+| `map_style` | Map style | `standard` | `standard`, `nav_only`, `vfr` | standard = terrain map; nav_only = terrain relief off (whatever layer_terrain says) and the nav layers repainted for a plain black background. Water follows layer_water, every other layer keeps its own switch; vfr = the standard map with the VFR chart, if layer charts allows it and a chart pack is installed, otherwise standard |
+| `map_style_key` | Map style control key | empty | FIX key | optional FIX key that switches the style at runtime (0=standard, 1=nav_only, 2=vfr), normally MAPSTYLE: the STYLE button (buttons/map-style.yaml) cycles it and the map repaints at once. Empty = fixed |
 | `layer_water` | Layer: water (nav_only) | on | on / off | under map_style nav_only: lakes and coastline as a flat dark-blue fill, no relief. Under standard, water is part of the terrain image and this switch is not used |
 | `layer_range_rings` | Layer: range rings | on | on / off | concentric range rings around ownship with distance labels (half and full range unless range ring fractions says otherwise) |
 | `range_ring_fractions` | Range ring fractions | `0.5,1` |  | comma list of ring radii as fractions of the current range (1 = the top edge). 0.5,1 = half and full range (ND convention); 0.25,0.5,0.75,1 = four even rings. Values outside 0-2 are ignored |
@@ -58,7 +58,7 @@ FIX keys it reads by default: `LAT`, `LONG`, `TRACKM`, `TRACK`.
 | `range_ring_label_size` | Range ring label size (px) | `0` | 0 to 48, step 1 | ring label font pixel size; 0 = auto (2.5% of the map width, at least 8 px) |
 | `layer_terrain` | Layer: terrain | on | on / off | hillshaded hypsometric terrain relief |
 | `tile_path` | Terrain tile path | empty |  | GLO-30/SRTM HGT tree (the SVS tile_path; on the Pi /data/makerplane-data/terrain/tiles) |
-| `layer_charts` | Layer: VFR charts | off | on / off | FAA Sectional and TAC raster charts under every other layer, ownship on top; the TAC is used where one exists at close range |
+| `layer_charts` | Layer: VFR charts | off | on / off | allows the vfr map style: the FAA Sectional and TAC raster charts under every other layer, ownship on top; the TAC is used where one exists at close range. The chart shows only in the vfr style, which the STYLE button and the layer panel's VFR charts key switch; off, both skip vfr |
 | `charts_max_nm` | VFR charts: max range (NM) | `40` | 0 to 320, step 5 | the charts are hidden above this range |
 | `charts_path` | VFR charts path | empty |  | the installed charts packs: a .pack file, a directory of them, or an extracted pack. On the device, the charts directory under the data root (/data/makerplane-data/charts), which covers every installed region; the Data Status page shows it under the VFR Charts row |
 | `charts_cache_mb` | VFR charts: tile cache (MB) | `32` | 4 to 512, step 4 | decoded chart tiles kept in memory, about 0.4 MB each |

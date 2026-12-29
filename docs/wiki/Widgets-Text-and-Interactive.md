@@ -257,7 +257,7 @@ your panel follows: a map follows `MAPAIRPORTS` to `MAPRIVERS`, `MAPTRAFFIC`,
   - key: TSBTN{id}59    # buttons/map-style.yaml
     condition: True
     action: change value wrap
-    args: "MAPSTYLE, 1, 2"
+    args: "MAPSTYLE, 1, 3"
   - key: TSBTN{id}60    # buttons/map-radar.yaml
     condition: True
     action: toggle bit

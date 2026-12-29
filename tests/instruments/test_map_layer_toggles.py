@@ -36,10 +36,11 @@ W, H = 320, 240
 #: The panel's toggles, in order, and the key each binds (fix-gateway DCLTR8).
 #: Traffic joined them with MAPCTL3 (MAP-DCL-001 as rewritten), last;
 #: airspace with AIRSP4, second (MAPAIRSPACE); the glide ring with GLIDE5,
-#: before traffic (MAPGLIDE).
+#: before traffic (MAPGLIDE); the VFR chart with CHARTSTYLE1, after traffic.
+#: The chart has no key of its own: its row switches MAPSTYLE.
 TOGGLES = ["airports", "airspace", "fixes", "navaids", "airways", "roads",
-           "rivers", "glide", "traffic"]
-KEYS = {lid: "MAP" + lid.upper() for lid in TOGGLES}
+           "rivers", "glide", "traffic", "charts"]
+KEYS = {lid: "MAP" + lid.upper() for lid in TOGGLES if lid != "charts"}
 #: Each key's database initial: the layer's default_on (DCLTR8).
 INITIAL = {"airports": True, "airspace": True, "fixes": False, "navaids": True,
            "airways": False, "roads": True, "rivers": True, "glide": False,
@@ -102,7 +103,7 @@ def test_panel_offers_the_nine_layers_and_no_route_or_terrain(fix, qtbot):
 def test_layer_keys_binds_one_key_per_toggle_layer(bound_map):
     m, _fix = bound_map
     bound = {b.attr: item.key for b, item, _slot in m._live_binds}
-    assert bound == {"layer_" + lid: KEYS[lid] for lid in TOGGLES}
+    assert bound == {"layer_" + lid: KEYS[lid] for lid in KEYS}
 
 
 # --- a tap toggles the layer ----------------------------------------------
@@ -122,7 +123,8 @@ def test_a_tap_toggles_the_layer_and_publishes_it(bound_map):
     assert {la.id: la.enabled for la in m._layers
             if la.id in TOGGLES and la.id != "roads"} == {
         "airports": True, "airspace": True, "fixes": True, "navaids": True,
-        "airways": True, "rivers": True, "glide": True, "traffic": True}
+        "airways": True, "rivers": True, "glide": True, "traffic": True,
+        "charts": True}
 
 
 def test_a_tap_works_unbound_and_stays_map_local(fix, qtbot):

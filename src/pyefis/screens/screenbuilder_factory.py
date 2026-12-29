@@ -1815,19 +1815,22 @@ _register(InstrumentSpec(
                   "the map",
              token="nav.ownship", group="colour", tier="advanced"),
         Prop("map_style", "enum", default="standard",
-             enum=["standard", "nav_only"], label="Map style",
+             enum=["standard", "nav_only", "vfr"], label="Map style",
              help="standard = the terrain map. nav_only = no terrain "
                   "relief, whatever the terrain layer says, and the "
                   "navigation layers redrawn for a plain black background; "
-                  "water is drawn flat if the water switch is on",
+                  "water is drawn flat if the water switch is on. vfr = "
+                  "the standard map with the VFR chart under it, if the "
+                  "VFR charts layer is on and a chart pack is installed; "
+                  "otherwise standard",
              bindable=Binding("enum", key_option="map_style_key"),
              group="display", tier="advanced"),
         Prop("map_style_key", "fixkey", default="",
              label="Map style control key",
              help="optional FIX key, normally MAPSTYLE, that switches the "
-                  "style at runtime: 0 = standard, 1 = nav_only. The STYLE "
-                  "button cycles it and the map redraws at once. Empty = "
-                  "the style is fixed",
+                  "style at runtime: 0 = standard, 1 = nav_only, 2 = vfr. "
+                  "The STYLE button cycles it and the map redraws at once. "
+                  "Empty = the style is fixed",
              group="controls", tier="advanced"),
         Prop("layer_water", "boolean", default=True,
              label="Layer: water (nav_only)",
@@ -1897,9 +1900,12 @@ _register(InstrumentSpec(
              group="data", tier="basic", doc="Moving-Map#in-yaml"),
         Prop("layer_charts", "boolean", default=False,
              label="Layer: VFR charts",
-             help="FAA sectional and terminal area charts under every "
-                  "other layer, ownship on top; the terminal chart is "
-                  "used where one exists at close range",
+             help="allows the vfr map style: FAA sectional and terminal "
+                  "area charts under every other layer, ownship on top; "
+                  "the terminal chart is used where one exists at close "
+                  "range. The chart shows only in the vfr style, which the "
+                  "STYLE button and the LAYERS panel's VFR charts row "
+                  "switch. Off: both skip vfr",
              group="layers", tier="advanced"),
         Prop("charts_max_nm", "number", default=40.0, minimum=0,
              maximum=320, step=5, label="VFR charts: max range (NM)",
