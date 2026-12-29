@@ -61,7 +61,7 @@ def strips(meta):
 
 
 def main():
-    QApplication([])
+    app = QApplication([])  # noqa: F841 -- held for the painters
     paint = defaultdict(list)
     meta = {}
     wait = defaultdict(list)
