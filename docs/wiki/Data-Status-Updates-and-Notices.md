@@ -43,6 +43,20 @@ colours them. Three exceptions keep the list on one screen:
 - A detail too long for its column is shortened to the cycle and its expiry,
   such as `2611 to 2026-11-26`, adding `, next 2612 staged` when that fits too.
 
+Under each row, in smaller grey text, is where the pack is installed: the path
+to type into the panel editor to use it (a map layer's db path, the terrain
+tile path, the VFR charts path). It is built from the updater's data root
+(`root:` in `~/.makerplane/pyefis/data.yaml`, else `~/makerplane-data`):
+
+| Pack | Path shown |
+|---|---|
+| Airports, obstacles, water, roads, rivers, navaids, airspace, procedures, GPS almanac, magnetic model | the pack's one file, such as `<root>/navdata/current/airports.sqlite` |
+| Terrain | `<root>/terrain/tiles`, which holds every region |
+| VFR charts, approach plates, extra airport providers | the kind's directory (`<root>/charts`, `<root>/plates`, `<root>/airports`), which covers every installed region |
+
+When the list is taller than the space above the buttons, drag it (or use a
+mouse wheel) to scroll; a thin bar at the right shows where you are.
+
 `Data status unavailable — run an update to populate it.` means the updater has
 not written a status yet.
 

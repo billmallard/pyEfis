@@ -341,7 +341,7 @@ used, with defaults and the bench panel's value where it differs:
 | Layer: airways (`layer_airways`) | off | on | |
 | Procedures db path (`procedures_db_path`) | | the installed pack | The airways layer draws the CIFP airways from this pack, the same legs the flight plan inserts and flies. Empty, or a pack that will not open: the NASR airways from the navaid db. The published pack covers the lower 48 only, so with it set the Alaska, Hawaii and oceanic airways are not drawn. |
 | Layer: VFR charts (`layer_charts`) | off | | The FAA Sectional and TAC charts. No button or layer-panel key switches them. |
-| VFR charts path (`charts_path`), max range (`charts_max_nm`) | , 40 nm | | Where the charts pack is installed (on the Pi `/data/makerplane-data/charts/current/`), and the range above which the charts are hidden. |
+| VFR charts path (`charts_path`), max range (`charts_max_nm`) | , 40 nm | | Where the charts packs are installed: on the device the `charts` directory under the data root (`/data/makerplane-data/charts`), which covers every installed region. The Data Status page shows the path under the VFR Charts row. The max range is the range above which the charts are hidden. |
 | Range ring fractions (`range_ring_fractions`) | `0.5,1` | | |
 | Terrain tile path, Airport db path, Airport provider packs dir, Navaid db path, Airspace db path (`airspace_db_path`), Roads db path, Water db path | | the installed packs | Where each navdata pack is installed. Extra airport packs (for example Canada) under the provider packs dir draw with the NASR airports, as they do in the synthetic vision. |
 

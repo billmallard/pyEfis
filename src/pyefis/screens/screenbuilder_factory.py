@@ -201,6 +201,8 @@ def build_data_status(
         kwargs["update_command"] = opts["update_command"]
     if "about_screen" in opts:
         kwargs["about_screen"] = opts["about_screen"]
+    if "data_config_path" in opts:
+        kwargs["data_config_path"] = opts["data_config_path"]
     return instrument("DataStatus")(**kwargs)
 
 
@@ -1907,8 +1909,12 @@ _register(InstrumentSpec(
              depends_on="layer_charts"),
         Prop("charts_path", "string", default="",
              label="VFR charts path",
-             help="where the VFR charts pack is installed on the device: "
-                  "one pack file, a folder of them, or an extracted pack",
+             help="where the VFR charts packs are installed on the device: "
+                  "one pack file, a folder of them, or an extracted pack. "
+                  "Use the charts folder under the data root "
+                  "(/data/makerplane-data/charts), which covers every "
+                  "installed region; the Data Status page shows it under "
+                  "the VFR Charts row",
              group="data", tier="advanced", depends_on="layer_charts",
              doc="Moving-Map#in-the-configurator"),
         Prop("charts_cache_mb", "number", default=32.0, minimum=4,
@@ -3138,7 +3144,7 @@ _register(InstrumentSpec(
     # not a user-placed instrument, so hide it from the configurator palette.
     hidden=True,
     # The builder also accepts optional status_path / continue_screen /
-    # update_command; left out of the panel (they default sensibly) until there
+    # update_command / data_config_path; left out of the panel (they default sensibly) until there
     # is a reason to expose host-path plumbing in the editor.
 ))
 

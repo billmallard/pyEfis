@@ -32,10 +32,11 @@ thing that stops the aircraft from booting.
 import json
 import logging
 import os
+import posixpath
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QEvent, QTimer, QRectF, QProcess, qRound
-from PyQt6.QtGui import QColor, QFont, QPainter
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from pyefis import kiosk
 from pyefis.instruments.helpers import font_scale
 from PyQt6.QtWidgets import (QWidget, QPushButton, QCheckBox, QScrollArea,
@@ -45,6 +46,61 @@ log = logging.getLogger(__name__)
 
 # Fixed, well-known path the updater writes (mirrors pyefis_data.config).
 DEFAULT_STATUS_PATH = "~/.makerplane/pyefis/status.json"
+
+# The updater's own config, and the data root it installs under when that
+# names no ``root:`` (mirrors pyefis_data.config). status.json does not carry
+# the root, so the page reads it from here.
+DEFAULT_DATA_CONFIG_PATH = "~/.makerplane/pyefis/data.yaml"
+DEFAULT_DATA_ROOT = "~/makerplane-data"
+
+#: Per pack kind, the path under the data root a builder enters in the panel
+#: editor to use it (DATAPATH1). The layout is the updater's (makerplane-data
+#: ``packtools.packmeta.KIND_RECORDS``, installed by ``pyefis_data.core``):
+#: one file under ``<kind>/current/``; terrain's merged ``terrain/tiles``
+#: tree; and for the kinds installed per pack id (``<kind>/<pack id>/
+#: current/``) the kind directory, which the map, flight plan and SVS search
+#: for every installed region. A kind not listed shows no path.
+PACK_PATHS = {
+    "navdata": "navdata/current/airports.sqlite",
+    "obstacles": "obstacles/current/obstacles.sqlite",
+    "water": "water/current/water.sqlite",
+    "highways": "highways/current/highways.sqlite",
+    "rivers": "rivers/current/rivers.sqlite",
+    "navaids": "navaids/current/navaids.sqlite",
+    "airspace": "airspace/current/airspace.sqlite",
+    "procedures": "procedures/current/procedures.sqlite",
+    "gnss": "gnss/current/gnss.json",
+    "magmodel": "magmodel/current/magmodel.json",
+    "terrain": "terrain/tiles",
+    "airports": "airports",
+    "plates": "plates",
+    "charts": "charts",
+}
+
+
+def data_root(config_path=None):
+    """The updater's data root, expanded: ``root:`` in its data.yaml
+    (*config_path*, default :data:`DEFAULT_DATA_CONFIG_PATH`), else its
+    default. Never raises -- a missing or malformed file gives the default,
+    as the updater itself does."""
+    root = DEFAULT_DATA_ROOT
+    try:
+        import yaml
+        path = config_path or DEFAULT_DATA_CONFIG_PATH
+        text = Path(os.path.expanduser(str(path))).read_text("utf-8")
+        doc = yaml.safe_load(text)
+        if isinstance(doc, dict) and isinstance(doc.get("root"), str) and doc["root"]:
+            root = doc["root"]
+    except Exception:
+        pass
+    return os.path.expanduser(root)
+
+
+def pack_path(kind, root):
+    """The path a builder enters to use a pack of *kind* installed under
+    *root*, or None for a kind with no known layout."""
+    rel = PACK_PATHS.get(kind)
+    return posixpath.join(root, rel) if rel else None
 
 # Subtle by design. Expired/out-of-window is amber; soon-to-expire or missing
 # is white; healthy is a calm green. Nothing here is alarming.
@@ -790,9 +846,11 @@ class DataStatus(QWidget):
     def __init__(self, parent=None, font_family="DejaVu Sans Condensed",
                  status_path=DEFAULT_STATUS_PATH, continue_screen="PFD",
                  update_command="pyefis-data", about_screen="About",
-                 font_percent=None):
+                 font_percent=None, data_config_path=None):
         super().__init__(parent)
         self.font_family = font_family
+        self.data_config_path = data_config_path
+        self.data_root = data_root(data_config_path)
         self.about_screen = about_screen
         # Font size: a multiplier on the region-derived text sizes set in
         # resizeEvent (pyEfis #231). Only text scales; rows, columns and the
@@ -827,7 +885,15 @@ class DataStatus(QWidget):
         self._pack_span = None        # (top, bottom) of the last painted pack list
         self._painted_details = []    # detail strings as last painted (tests)
         self._painted_cautions = []   # (text, QRectF) as last painted (tests)
+        self._painted_paths = []      # (path, QRectF) as last painted (tests)
         self._message_y = None        # y of the last painted message line (tests)
+        # The pack list scrolls by drag or wheel when it runs past the
+        # buttons: with a path line under each row (DATAPATH1) a bench's
+        # list is taller than the page.
+        self._scroll = 0              # px the list is scrolled up
+        self._max_scroll = 0          # from the last paint
+        self._list_view = None        # (top, bottom) of the list viewport
+        self._drag = None             # (press y, scroll at press)
 
         self.btn_continue = QPushButton("Continue", self)
         self.btn_update = QPushButton("Update", self)
@@ -863,6 +929,7 @@ class DataStatus(QWidget):
     # --- data ---
     def reload(self):
         self.status = load_status(self.status_path)   # construct-never-raises
+        self.data_root = data_root(self.data_config_path)
         self._sync_visibility()
         self.update()
 
@@ -1361,8 +1428,21 @@ class DataStatus(QWidget):
             packs = display_rows(self.status.get("packs", []))
             step = self.row_h
             top = y
+            # The list's viewport ends above the buttons, leaving the message
+            # line's room when there is a message; a longer list scrolls.
+            bottom = (self.btn_continue.y() - qRound(self.row_h * 0.25)
+                      - (self.row_h if self.message else 0))
+            bottom = max(top, bottom)
+            content = sum(self._row_height(pk, w - 2 * x) for pk in packs)
+            self._max_scroll = max(0, content - (bottom - top))
+            self._scroll = max(0, min(self._scroll, self._max_scroll))
+            self._list_view = (top, bottom)
             self._painted_details = []
             self._painted_cautions = []
+            self._painted_paths = []
+            p.save()
+            p.setClipRect(QRectF(0, top, w, bottom - top))
+            y = top - self._scroll
             for pk in packs:
                 color = SEVERITY_COLORS.get(pk.get("severity", "white"),
                                             SEVERITY_COLORS["white"])
@@ -1376,9 +1456,16 @@ class DataStatus(QWidget):
                 self._painted_details.append(detail)
                 p.drawText(QRectF(col_detail, y, dw, step), flags, detail)
                 y += step
+                path = pack_path(pk.get("kind"), self.data_root)
+                if path:
+                    y = self._paint_path(p, x, y, w - 2 * x, path)
+                    p.setFont(self.font)
                 if pk.get("caution"):
                     y = self._paint_caution(p, x, y, w - 2 * x, pk["caution"])
-            self._pack_span = (top, y)       # message line, tests
+            p.restore()
+            if self._max_scroll:
+                self._paint_scrollbar(p, w - x * 0.5, top, bottom, content)
+            self._pack_span = (top, min(y, bottom))    # message line, tests
 
         if self.message:
             p.setFont(self.font)
@@ -1392,13 +1479,94 @@ class DataStatus(QWidget):
             self._message_y = my
             p.drawText(QRectF(x, my, w - 2 * x, self.row_h), flags, self.message)
 
+    def _small_font(self):
+        """The dim second-line font: the path and caution lines."""
+        f = QFont(self.font)
+        f.setPixelSize(max(1, qRound(self.font.pixelSize() * 0.8)))
+        return f
+
+    def _path_step(self):
+        return qRound(self.row_h * 0.8)
+
+    def _row_height(self, pk, width):
+        """The height one pack row takes: the row, its path line, and its
+        caution wrapped to *width*."""
+        hgt = self.row_h
+        if pack_path(pk.get("kind"), self.data_root):
+            hgt += self._path_step()
+        if pk.get("caution"):
+            wrap = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+                       | Qt.TextFlag.TextWordWrap)
+            hgt += QFontMetrics(self._small_font()).boundingRect(
+                0, 0, int(width), 10000, wrap, pk["caution"]).height()
+        return hgt
+
+    def _paint_path(self, p, x, y, width, path):
+        """A pack row's install path (DATAPATH1), on its own line under the
+        row in the dim second-line font, indented under the name. Elided in
+        the middle when too long, so the root and the file both stay.
+        Returns the y below it."""
+        indent = qRound(self.row_h * 0.5)
+        rect = QRectF(x + indent, y, width - indent, self._path_step())
+        p.setFont(self._small_font())
+        p.setPen(_DIM)
+        text = p.fontMetrics().elidedText(path, Qt.TextElideMode.ElideMiddle,
+                                          int(rect.width()))
+        p.drawText(rect, int(Qt.TextFlag.TextSingleLine | Qt.AlignmentFlag.AlignLeft
+                             | Qt.AlignmentFlag.AlignTop), text)
+        self._painted_paths.append((text, rect))
+        return y + self._path_step()
+
+    def _paint_scrollbar(self, p, cx, top, bottom, content):
+        """A thin thumb at the right margin showing where the list is
+        scrolled, so a builder knows there are rows below."""
+        view = bottom - top
+        if view <= 0 or content <= 0:
+            return
+        thumb = max(self.row_h, view * view / content)
+        ty = top + (view - thumb) * (self._scroll / self._max_scroll)
+        bw = max(3.0, self.row_h * 0.15)
+        p.save()
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(60, 70, 80))
+        p.drawRoundedRect(QRectF(cx - bw / 2, top, bw, view), bw / 2, bw / 2)
+        p.setBrush(_DIM)
+        p.drawRoundedRect(QRectF(cx - bw / 2, ty, bw, thumb), bw / 2, bw / 2)
+        p.restore()
+
+    # --- list scrolling ---
+    def scroll_list(self, dy):
+        """Scroll the pack list by *dy* px (positive: later rows up)."""
+        new = max(0, min(self._max_scroll, self._scroll + dy))
+        if new != self._scroll:
+            self._scroll = new
+            self.update()
+
+    def mousePressEvent(self, event):
+        if self.mode == "status" and self._max_scroll:
+            self._drag = (event.position().y(), self._scroll)
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag is not None:
+            y0, s0 = self._drag
+            self.scroll_list(s0 + (y0 - event.position().y()) - self._scroll)
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._drag = None
+        super().mouseReleaseEvent(event)
+
+    def wheelEvent(self, event):
+        if self.mode == "status":
+            self.scroll_list(-event.angleDelta().y() / 120 * self.row_h)
+        event.accept()
+
     def _paint_caution(self, p, x, y, width, text):
         """A pack row's caution (the VFR charts' FAA text), wrapped under
         the row in a smaller dim font. Returns the y below it."""
-        f = QFont(self.font)
-        f.setPixelSize(max(1, qRound(self.font.pixelSize() * 0.8)))
         p.save()
-        p.setFont(f)
+        p.setFont(self._small_font())
         p.setPen(_DIM)
         wrap = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
                    | Qt.TextFlag.TextWordWrap)
