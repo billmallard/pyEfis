@@ -1004,20 +1004,41 @@ def _start_driver_reader(emit, gui_ident, ctx, feed_flag):  # pragma: no cover -
 def _start_wait_sampler(tid, waits, key, period=0.002):  # pragma: no cover - needs /proc
     """FRAME1: every *period* s, read thread *tid*'s state; when it sleeps,
     count (open key, kernel wait function). A count over the samples taken
-    is that wait's share of the wall clock."""
+    is that wait's share of the wall clock. Each sample also charges the
+    scheduler's own deltas since the last one (schedstat: time on CPU, time
+    runnable but waiting for a CPU) to the open key, so a key's off-CPU time
+    splits into sleeping and waiting for a CPU."""
     fs = os.open("/proc/self/task/%d/stat" % tid, os.O_RDONLY)
     fw = os.open("/proc/self/task/%d/wchan" % tid, os.O_RDONLY)
+    try:
+        fq = os.open("/proc/self/task/%d/schedstat" % tid, os.O_RDONLY)
+    except OSError:
+        fq = None
+    last = [None]
 
     def loop():
         while True:
             time.sleep(period)
             try:
                 state = os.pread(fs, 512, 0).decode().rsplit(")", 1)[1].split()[0]
+                q = None
+                if fq is not None:
+                    ex, rd = (int(x) for x in os.pread(fq, 128, 0).split()[:2])
+                    now = time.perf_counter_ns()
+                    if last[0] is not None:
+                        q = (now - last[0][0], ex - last[0][1], rd - last[0][2])
+                    last[0] = (now, ex, rd)
+                k = key()
                 waits["n"] += 1
                 if state in ("S", "D"):
                     w = os.pread(fw, 128, 0).decode().strip() or "?"
-                    waits["c"]["%s|%s" % (key(), w)] += 1
-            except (OSError, IndexError):
+                    waits["c"]["%s|%s" % (k, w)] += 1
+                if q is not None:
+                    sq = waits.setdefault("sched", collections.defaultdict(lambda: [0, 0, 0]))[k]
+                    sq[0] += q[0]
+                    sq[1] += q[1]
+                    sq[2] += q[2]
+            except (OSError, IndexError, ValueError):
                 pass
     threading.Thread(target=loop, name="ddb-waits", daemon=True).start()
 
@@ -1627,9 +1648,12 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                 snap["cpu"] = cpu_now
                 if WAITS:
                     c, n = waits["c"], waits["n"]
+                    sq = waits.pop("sched", {})
                     waits["c"], waits["n"] = collections.Counter(), 0
                     rec["attrib"]["waits"] = {k: round(1000.0 * v / n, 2) for k, v in c.items()} if n else {}
                     rec["attrib"]["wait_samples"] = n
+                    # per key: [wall, on CPU, waiting for a CPU] ms/s (schedstat)
+                    rec["attrib"]["sched"] = {k: [round(x / 1e6 / dt, 2) for x in v] for k, v in sq.items()}
             emit(rec)
             for k in ("frames", "frame_ns", "paint_ns", "swap_ns", "rhi", "map_paint", "excl"):
                 st[k] = collections.Counter()
