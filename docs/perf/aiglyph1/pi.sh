@@ -40,7 +40,7 @@ for t in dev fix; do echo "$t $(git -C $D/$t rev-parse --short HEAD) $(git -C $D
 
 # 1. Frames. heading pitch roll; "t" = with terrain (KSBA), else symbology only.
 # On the Pi's aarch64, dev's old rotate-back left the label matrix off identity
-# at rolls 28 (m22 1+ulp), -20.7 (m11 1+2ulp), -17.4 (1+2ulp), -29.9 (1-ulp):
+# at rolls 28 (m22 1+ulp), -20.7 (m11 1+ulp), -17.4 (1+ulp), -29.9 (1-ulp):
 # the cases that used a second glyph cache. The other rolls stayed identity.
 if echo frames | grep -qE "^($filter)"; then
   for t in dev fix; do for rep in 1 2; do

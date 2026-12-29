@@ -1,0 +1,34 @@
+pose | dev-r1 | dev-r2 | fix-r1 | fix-r2 | v2-dev-r1 | v2-dev-r2 | v2-fix-r1 | v2-fix-r2
+bank-087-l22 | 7dd24240beddadf9 | 7dd24240beddadf9 | 7dd24240beddadf9 | 7dd24240beddadf9 | 7dd24240beddadf9 | 7dd24240beddadf9 | 7dd24240beddadf9 | 7dd24240beddadf9
+bank-087-r15 | c095425b39b2ad8d | c095425b39b2ad8d | c095425b39b2ad8d | c095425b39b2ad8d | c095425b39b2ad8d | c095425b39b2ad8d | c095425b39b2ad8d | c095425b39b2ad8d
+bank-213-l13 | 53deb748a53e8da3 | 53deb748a53e8da3 | 53deb748a53e8da3 | 53deb748a53e8da3 | 53deb748a53e8da3 | 53deb748a53e8da3 | 53deb748a53e8da3 | 53deb748a53e8da3
+bank-213-r7 | 8fb6c8ebd967082d | 8fb6c8ebd967082d | 8fb6c8ebd967082d | 8fb6c8ebd967082d | 8fb6c8ebd967082d | 8fb6c8ebd967082d | 8fb6c8ebd967082d | 8fb6c8ebd967082d
+bank-311-r28 | 858db29529e82fc5 | 858db29529e82fc5 | 858db29529e82fc5 | 858db29529e82fc5 | 858db29529e82fc5 | 858db29529e82fc5 | 858db29529e82fc5 | 858db29529e82fc5
+level-087 | dd8fa88d3aec21bf | dd8fa88d3aec21bf | dd8fa88d3aec21bf | dd8fa88d3aec21bf | dd8fa88d3aec21bf | dd8fa88d3aec21bf | dd8fa88d3aec21bf | dd8fa88d3aec21bf
+terrain-bank-087-r15 | ed1e5f30849d9e80 | ed1e5f30849d9e80 | ed1e5f30849d9e80 | ed1e5f30849d9e80 | ed1e5f30849d9e80 | ed1e5f30849d9e80 | ed1e5f30849d9e80 | ed1e5f30849d9e80
+terrain-level-087 | 9c5b55cc5dbfce79 | 9c5b55cc5dbfce79 | 9c5b55cc5dbfce79 | 9c5b55cc5dbfce79 | 9c5b55cc5dbfce79 | 9c5b55cc5dbfce79 | 9c5b55cc5dbfce79 | 9c5b55cc5dbfce79
+ulp-087-l21 | - | - | - | - | 658c4dacad89797f | 658c4dacad89797f | 658c4dacad89797f | 658c4dacad89797f
+ulp-213-l17 | - | - | - | - | 40d1cddcfbfa3272 | 40d1cddcfbfa3272 | da1b7e3536bcceae | 40d1cddcfbfa3272
+ulp-311-l30 | - | - | - | - | 2cc4088dfd30deaf | 2cc4088dfd30deaf | 2cc4088dfd30deaf | 2cc4088dfd30deaf
+
+Repeats of ulp-213-l17 (rep.sh), the order run:
+dev 1 rc=0 40d1cddcfbfa3272
+fix 1 rc=0 da1b7e3536bcceae
+dev 2 rc=0 da1b7e3536bcceae
+fix 2 rc=0 40d1cddcfbfa3272
+dev 3 rc=0 40d1cddcfbfa3272
+fix 3 rc=0 da1b7e3536bcceae
+dev 4 rc=0 da1b7e3536bcceae
+fix 4 rc=0 da1b7e3536bcceae
+dev 5 rc=0 40d1cddcfbfa3272
+fix 5 rc=0 da1b7e3536bcceae
+dev 6 rc=0 40d1cddcfbfa3272
+fix 6 rc=0 da1b7e3536bcceae
+dev 7 rc=0 da1b7e3536bcceae
+fix 7 rc=0 40d1cddcfbfa3272
+dev 8 rc=0 40d1cddcfbfa3272
+fix 8 rc=0 40d1cddcfbfa3272
+dev 9 rc=0 da1b7e3536bcceae
+fix 9 rc=0 da1b7e3536bcceae
+dev 10 rc=0 40d1cddcfbfa3272
+fix 10 rc=0 da1b7e3536bcceae
