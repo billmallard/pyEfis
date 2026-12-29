@@ -1,0 +1,64 @@
+## Rates (summarize)
+
+| Config | Runs | Main SVS /s | Main air data /s | 2nd display /s | Gap p95 ms | GUI busy | GUI CPU % | GPU % | Main frame ms (paint / swap / other) | Verdict |
+|---|---|---|---|---|---|---|---|---|---|---|
+| pi5-1win | 2 | 15.3-15.6 | 15.3-15.6 | - | 94-99 | 0.98 | 68-68 | 67-68 | 28.9-29.6 (18.7-19.3 / 2.2-2.3 / 8.0-8.0) | floor |
+
+## The compose row (attrib)
+
+| Run | SVS /s | busy ms/s | compose ms/s | CPU ms/s | off CPU ms/s | ms a compose |
+|---|---|---|---|---|---|---|
+| pi5-attrib-1win-r1 | 15.14 | 979.2 | 69.2 | 69.2 | -0.05 | 4.57 |
+| pi5-attrib-1win-r2 | 15.10 | 980.7 | 74.8 | 74.7 | 0.12 | 4.95 |
+
+## Where the compose's CPU goes (perf, GUI thread, 20 s at 1999 Hz)
+
+On-CPU samples: 28846; inside QPlatformBackingStore::rhiFlush: 2914 (10.1%)
+
+| Phase | Samples | Share of the compose |
+|---|---|---|
+| texture upload (Mesa v3d_texture_subdata, CPU tiling) | 1628 | 55.9% |
+| QImage::detach (full window image copy) | 1055 | 36.2% |
+| swap (eglSwapBuffers) | 101 | 3.5% |
+| other (frame begin/end, clears, state) | 93 | 3.2% |
+| draws (the textured quads) | 37 | 1.3% |
+
+## The region of every compose (qt.qpa.backingstore)
+
+Composes: 2039
+
+| Bounding box, share of the window | Composes |
+|---|---|
+| 0.00 | 20 |
+| 0.65 | 522 |
+| 0.99 | 1494 |
+| 1.00 | 3 |
+
+## Painted widgets: rectangle in the window, paints/s (geom.py)
+
+| Class | Parent | x, y | w x h | paints/s |
+|---|---|---|---|---|
+| Screen | Main | 0, 0 | 1920x1200 | 15.0 |
+| AI | Screen | 0, 0 | 1248x1200 | 15.0 |
+| QOpenGLWidget | AI | 0, 0 | 1248x1200 | 15.0 |
+| Screen | QStackedWidget | 1248, 571 | 662x629 | 5.8 |
+| FlightPlan | Screen | 1255, 577 | 652x618 | 5.8 |
+| MovingMap | Screen | 1248, 0 | 662x545 | 9.8 |
+| HSI | Screen | 411, 742 | 425x425 | 15.0 |
+| Altimeter_Tape | Screen | 1008, 65 | 115x655 | 15.0 |
+| Airspeed_Tape | Screen | 144, 65 | 115x655 | 15.0 |
+| DescribedInstrument | Screen | 48, 829 | 192x218 | 15.0 |
+| Alt_Trend_Tape | Screen | 1123, 175 | 67x436 | 15.0 |
+| NumericalDisplay | Altimeter_Tape | 1008, 359 | 96x66 | 15.0 |
+| AltSelBox | Altimeter_Tape | 1008, 65 | 115x39 | 15.0 |
+| NumericalDisplay | Airspeed_Tape | 202, 364 | 58x58 | 15.0 |
+
+## Compose time against the uploaded box (comptime.py, 60 s)
+
+| Box (Mpx) | Composes | wall ms median / mean | CPU ms median / mean |
+|---|---|---|---|
+| 1.50 | 199 | 4.10 / 4.30 | 4.11 / 4.28 |
+| 2.29 | 716 | 4.56 / 4.83 | 4.56 / 4.80 |
+
+CPU ms a compose = 3.29 + 0.66 x box Mpx (least squares, 915 composes)
+
