@@ -1495,471 +1495,602 @@ _register(InstrumentSpec(
     properties=[
         Prop("range_nm", "number", default=10.0, minimum=1, maximum=500,
              label="Range (NM)",
-             help="distance from the ownship anchor to the top edge (to "
-                  "the compass arc in ND mode)",
+             help="distance the map shows from ownship to the top edge, or "
+                  "to the compass arc in ND mode, when the screen opens; "
+                  "the pilot can change it in flight",
              bindable=Binding("scalar", key_option="range_key",
-                              step="step value")),
+                              step="step value"),
+             group="scale", tier="basic", unit="NM",
+             doc="Moving-Map#using-it"),
         Prop("range_key", "fixkey", default="",
              label="Range control key",
-             help="optional FIX key that carries the range in NM at runtime "
-                  "(MAPRANGE): the map publishes its range there, lands a "
-                  "write on its nearest rung, and RANGE -/+ ('step value') "
-                  "step its ladder. Empty = fixed range"),
+             help="optional FIX key, normally MAPRANGE, that carries the "
+                  "range in NM at runtime: the map publishes its range "
+                  "there, snaps a written range to the nearest rung of the "
+                  "range ladder, and the range buttons step along the "
+                  "ladder. Empty = the range is fixed",
+             group="controls", tier="advanced"),
         Prop("range_ladder", "string", default="2,5,10,20,40,80,160",
              label="Range ladder",
-             help="comma list of ranges the range buttons step through"),
+             help="the ranges in NM the range buttons, the zoom rail and "
+                  "the knob's outer ring step through, as a comma list "
+                  "from closest to farthest",
+             group="scale", tier="advanced"),
         Prop("zoom_rail", "boolean", default=False,
              label="Zoom rail",
-             help="one-finger range control under the status chip: a "
+             help="a one-finger range control under the range readout: a "
                   "vertical rail with one detent per range ladder rung, "
                   "zoom in at the top. Tap +/- to step one rung, tap the "
-                  "rail to jump to a rung, or drag the thumb. Its touch "
-                  "zone is 20 mm wide and claims every touch inside it"),
+                  "rail to jump to a rung, or drag the thumb. It claims "
+                  "every touch in a strip 20 mm wide",
+             group="controls", tier="advanced"),
         Prop("zoom_rail_side", "enum", default="left",
              enum=["left", "right"], label="Zoom rail side",
-             help="map edge the zoom rail sits on"),
+             help="the map edge the zoom rail sits on; pick the side away "
+                  "from the pilot's other controls",
+             group="controls", tier="advanced", depends_on="zoom_rail"),
         Prop("orientation", "enum", default="track_up",
              enum=["track_up", "north_up"], label="Orientation",
-             help="track-up rotates the world; north-up rotates ownship",
-             bindable=Binding("enum", key_option="orientation_key")),
+             help="track_up turns the map so the aircraft's track points "
+                  "up; north_up keeps north up and turns the ownship "
+                  "symbol instead",
+             bindable=Binding("enum", key_option="orientation_key"),
+             group="display", tier="basic"),
         Prop("orientation_key", "fixkey", default="",
              label="Orientation control key",
-             help="optional FIX key that switches orientation at runtime "
-                  "(0=track_up, 1=north_up). Empty = fixed"),
+             help="optional FIX key that switches the orientation at "
+                  "runtime: 0 = track_up, 1 = north_up. Empty = the "
+                  "orientation is fixed",
+             group="controls", tier="advanced"),
         Prop("nd_mode", "enum", default="off",
              enum=["off", "expanded", "ctr"],
              label="ND mode",
-             help="off = the plain moving map; expanded = Navigation "
-                  "Display EXPANDED MAP: track-up compass arc at the "
-                  "selected range, ownship low (82% down), corner data "
-                  "blocks and a vertical deviation scale from GSI/GSV at "
-                  "the right edge; ctr = CTR MAP: the same with a full "
-                  "compass rose and ownship at the centre. Overrides "
-                  "orientation and ownship position while on: the ND is "
-                  "track up, unless a bound orientation_key says north "
-                  "up, when either mode is drawn north up as the CTR rose",
-             bindable=Binding("enum", key_option="nd_mode_key")),
+             help="off = the plain moving map. expanded = a navigation "
+                  "display: a track-up compass arc at the range, ownship "
+                  "low on the screen, corner data blocks and a vertical "
+                  "deviation scale at the right edge. ctr = the same with "
+                  "a full compass rose and ownship in the centre. While "
+                  "on, it places ownship itself and draws track up, unless "
+                  "the orientation control key says north up",
+             bindable=Binding("enum", key_option="nd_mode_key"),
+             group="display", tier="basic",
+             doc="Moving-Map#nd-mode-expanded-map"),
         Prop("nd_mode_key", "fixkey", default="",
              label="ND mode control key",
-             help="optional FIX key that switches the ND mode at runtime "
-                  "(0=off, 1=expanded, 2=ctr). Empty = fixed"),
+             help="optional FIX key that switches the ND mode at runtime: "
+                  "0 = off, 1 = expanded, 2 = ctr. Empty = the mode is "
+                  "fixed",
+             group="controls", tier="advanced"),
         Prop("declutter", "enum", default=0, enum=[0, 1, 2, 3, 4],
              label="Declutter level",
-             help="0 = the map as configured; 1 hides roads, rivers and "
-                  "the VFR charts; 2 also airways; 3 also fixes; 4 also navaids, airspace "
-                  "and airports, with their flight-category dots. "
-                  "The route, traffic, terrain, radar and range rings "
-                  "stay. A layer that is off stays off at every level",
-             bindable=Binding("enum", key_option="declutter_key")),
+             help="how much the map hides to show the route more clearly. "
+                  "0 = the map as configured; 1 hides roads, rivers and "
+                  "the VFR charts; 2 also airways; 3 also waypoints; 4 "
+                  "also navaids, airspace, airports with their "
+                  "flight-category dots, and the glide ring. The route, "
+                  "traffic, terrain, radar and range rings stay. A layer "
+                  "that is off stays off at every level",
+             bindable=Binding("enum", key_option="declutter_key"),
+             group="layers", tier="advanced",
+             doc="Moving-Map#what-hides-as-you-zoom-out"),
         Prop("declutter_key", "fixkey", default="",
              label="Declutter control key",
              help="optional FIX key that sets the declutter level at "
-                  "runtime (0-4; outside that is clamped). Empty = fixed"),
+                  "runtime, 0 to 4; a value outside that is clamped. "
+                  "Empty = the level is fixed",
+             group="controls", tier="advanced"),
         Prop("declutter_levels", "string", default="",
              label="Declutter table override",
-             help="comma list of layer:level moving a layer in the "
-                  "declutter table, e.g. 'airports:2,roads:2'; level 0 = "
-                  "never hidden. The route, traffic and terrain cannot be "
-                  "moved"),
+             help="moves a layer to another declutter level, as a comma "
+                  "list of layer:level, for example 'airports:2,roads:2'; "
+                  "level 0 = never hidden. The route, traffic and terrain "
+                  "cannot be moved",
+             group="layers", tier="advanced",
+             doc="Moving-Map#what-hides-as-you-zoom-out"),
         Prop("layer_panel", "boolean", default=False,
              label="Layer panel",
-             help="a LAYERS key at the bottom left of the map opens a "
-                  "panel of one-tap toggles: airports, airspace, waypoints, "
-                  "navaids, airways, roads, rivers, glide, traffic. Filled = on, "
-                  "outline = off, dimmed with DCLTR = on but hidden by the "
-                  "declutter level. The route and terrain get no toggle; traffic off "
-                  "shows TFC OFF and still draws alerted targets"),
+             help="puts a LAYERS key at the bottom left of the map. It "
+                  "opens one-tap toggles for airports, airspace, "
+                  "waypoints, navaids, airways, roads, rivers, glide and "
+                  "traffic: filled = on, outline = off, dimmed with DCLTR "
+                  "= on but hidden by the declutter level. Traffic off "
+                  "shows TFC OFF and still draws alerted targets",
+             group="controls", tier="advanced", doc="Moving-Map#using-it"),
         Prop("layer_keys", "string", default="",
              label="Layer control key prefix",
              help="optional FIX key prefix that carries each toggle "
-                  "layer's on/off at runtime: MAP binds MAPAIRPORTS, "
+                  "layer's on/off at runtime, so a button, another screen "
+                  "or a restart shares it. MAP binds MAPAIRPORTS, "
                   "MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, "
-                  "MAPRIVERS, MAPGLIDE and MAPTRAFFIC. The map publishes a toggle "
-                  "there, follows a write, and adopts a value restored before it starts. "
-                  "Empty = each layer_<id> option stays local to this map"),
+                  "MAPRIVERS, MAPGLIDE and MAPTRAFFIC. Empty = each layer "
+                  "switch stays local to this map",
+             group="controls", tier="advanced"),
         Prop("touch_gestures", "boolean", default=True,
              label="Touch gestures",
-             help="two-finger pinch=zoom, drag=pan, twist=rotate; mouse wheel "
-                  "zooms and left-drag pans / Shift-drag rotates on desktop; "
-                  "a tap selects (map pointer, Direct To / Insert banner) and "
-                  "a double-tap or the CTR chip re-centres. Off = touch/wheel/"
-                  "drag/tap input ignored"),
+             help="on: pinch to zoom, two-finger drag to pan and twist to "
+                  "rotate; a tap selects what is under it, and a "
+                  "double-tap or the CTR chip re-centres. A mouse wheel "
+                  "and drag do the same on a desktop. Off: the map "
+                  "ignores touch and mouse input",
+             group="controls", tier="basic", doc="Moving-Map#using-it"),
         Prop("gesture_timeout", "number", default=30, minimum=0, maximum=600,
              label="Gesture auto-revert (s)",
-             help="seconds after a two-finger pan/rotate before the view "
-                  "re-locks to ownship and the configured orientation. "
-                  "0 = stay where left until a double-tap, the CTR chip or "
-                  "an HMI recenter"),
+             help="seconds after the pilot pans or rotates the map before "
+                  "it re-centres on ownship in the configured orientation. "
+                  "0 = it stays where it was left until a double-tap or "
+                  "the CTR chip",
+             group="behaviour", tier="advanced", unit="s",
+             depends_on="touch_gestures"),
         Prop("gesture_frame_rate", "number", default=30, minimum=10,
              maximum=60, label="Gesture frame rate (Hz)",
-             help="repaint clock rate while a pinch/pan/rotate gesture is "
-                  "live (zoom_by/pan_by/rotate_by mark a frame dirty rather "
-                  "than repainting per event); the normal frame rate "
-                  "applies the rest of the time"),
+             help="how often the map redraws while a finger is moving it; "
+                  "lower it if a pinch stutters on a slow display. The "
+                  "normal rate applies the rest of the time",
+             group="behaviour", tier="advanced", unit="Hz",
+             depends_on="touch_gestures"),
         Prop("pinch_rotate_threshold_deg", "number", default=15, minimum=0,
              maximum=90, label="Pinch rotate threshold (deg)",
-             help="cumulative twist a pinch must reach before it rotates "
-                  "the view; below this a pinch is zoom-only, so a couple "
-                  "of degrees of finger wobble does not nudge orientation "
-                  "(#202)"),
+             help="how far two fingers must twist before a pinch rotates "
+                  "the map; below it a pinch only zooms, so finger wobble "
+                  "does not turn the map",
+             group="behaviour", tier="advanced", unit="deg",
+             depends_on="touch_gestures"),
         Prop("pinch_pan_threshold_px", "number", default=20, minimum=0,
              maximum=200, label="Pinch pan threshold (px)",
-             help="centroid movement (screen px) a pinch must reach before "
-                  "it pans the view; below this a pinch is zoom-only (#202)"),
+             help="how far the middle of two fingers must move before a "
+                  "pinch pans the map; below it a pinch only zooms",
+             group="behaviour", tier="advanced", unit="px",
+             depends_on="touch_gestures"),
         Prop("ownship_position", "number", default=50, minimum=0,
              maximum=100, label="Ownship position (%)",
-             help="ownship anchor, percent up from the bottom "
-                  "(30 = classic look-ahead offset)"),
+             help="how far up the map the ownship symbol sits, in percent "
+                  "from the bottom: 50 = centred, 30 shows more of what "
+                  "is ahead. ND mode sets its own",
+             group="display", tier="basic", unit="%"),
         Prop("symbol_color", "color", default="#ffff00",
              label="Ownship colour",
-             help="colour of the top-down ownship symbol",
-             token="nav.ownship"),
+             help="colour of the top-down ownship symbol at the centre of "
+                  "the map",
+             token="nav.ownship", group="colour", tier="advanced"),
         Prop("map_style", "enum", default="standard",
              enum=["standard", "nav_only"], label="Map style",
-             help="standard = terrain map; nav_only = terrain relief off "
-                  "(whatever layer_terrain says) and the nav layers "
-                  "repainted for a plain black background. Water follows "
-                  "layer_water, every other layer keeps its own switch",
-             bindable=Binding("enum", key_option="map_style_key")),
+             help="standard = the terrain map. nav_only = no terrain "
+                  "relief, whatever the terrain layer says, and the "
+                  "navigation layers redrawn for a plain black background; "
+                  "water is drawn flat if the water switch is on",
+             bindable=Binding("enum", key_option="map_style_key"),
+             group="display", tier="advanced"),
         Prop("map_style_key", "fixkey", default="",
              label="Map style control key",
-             help="optional FIX key that switches the style at runtime "
-                  "(0=standard, 1=nav_only), normally MAPSTYLE: the STYLE "
-                  "button (buttons/map-style.yaml) cycles it and the map "
-                  "repaints at once. Empty = fixed"),
+             help="optional FIX key, normally MAPSTYLE, that switches the "
+                  "style at runtime: 0 = standard, 1 = nav_only. The STYLE "
+                  "button cycles it and the map redraws at once. Empty = "
+                  "the style is fixed",
+             group="controls", tier="advanced"),
         Prop("layer_water", "boolean", default=True,
              label="Layer: water (nav_only)",
-             help="under map_style nav_only: lakes and coastline as a flat "
-                  "dark-blue fill, no relief. Under standard, water is part "
-                  "of the terrain image and this switch is not used"),
+             help="in the nav_only style, lakes and coastline as a flat "
+                  "dark-blue fill. In the standard style water is part of "
+                  "the terrain image and this switch does nothing",
+             group="layers", tier="advanced"),
         Prop("layer_range_rings", "boolean", default=True,
              label="Layer: range rings",
-             help="concentric range rings around ownship with distance "
-                  "labels (half and full range unless range ring "
-                  "fractions says otherwise)"),
+             help="rings around ownship at set fractions of the range, "
+                  "half and full by default, so distances can be read "
+                  "off the map",
+             group="layers", tier="basic"),
         Prop("range_ring_fractions", "string", default="0.5,1",
              label="Range ring fractions",
-             help="comma list of ring radii as fractions of the current "
-                  "range (1 = the top edge). 0.5,1 = half and full range "
-                  "(ND convention); 0.25,0.5,0.75,1 = four even rings. "
-                  "Values outside 0-2 are ignored"),
+             help="where the rings sit, as a comma list of fractions of "
+                  "the range (1 = the top edge): 0.5,1 = half and full "
+                  "range; 0.25,0.5,0.75,1 = four even rings. Values "
+                  "outside 0 to 2 are ignored",
+             group="layers", tier="advanced",
+             depends_on="layer_range_rings"),
         Prop("range_ring_labels", "boolean", default=True,
              label="Range ring labels",
-             help="print each ring's distance on the ring. The current "
-                  "range stays in the top-left status chip either way"),
+             help="prints each ring's distance on the ring. The range "
+                  "readout at the top left shows the range either way",
+             group="text", tier="advanced", depends_on="layer_range_rings"),
         Prop("range_ring_label_angle", "integer", default=0, minimum=0,
              maximum=359, step=1, label="Range ring label position (deg)",
              help="where the labels sit on each ring, clockwise from "
                   "straight up on the screen: 0 = top, 90 = right, "
-                  "180 = bottom, 270 = left. Move it off a data block"),
+                  "180 = bottom, 270 = left. Move them off a data block",
+             group="text", tier="advanced", unit="deg",
+             depends_on="range_ring_labels"),
         Prop("range_ring_color", "color", default="#ffffff",
              label="Range ring colour",
-             help="ring and ring-label colour"),
+             help="colour of the range rings and their distance labels",
+             group="colour", tier="advanced",
+             depends_on="layer_range_rings"),
         Prop("range_ring_opacity", "integer", default=55, minimum=0,
              maximum=100, step=1, label="Range ring opacity (%)",
-             help="ring and ring-label opacity"),
+             help="how solid the rings and their labels are: 0 = "
+                  "invisible, 100 = solid",
+             group="colour", tier="advanced", unit="%",
+             depends_on="layer_range_rings"),
         Prop("range_ring_width", "number", default=0, minimum=0,
              maximum=10, step=0.5, label="Range ring width (px)",
-             help="ring line width; 0 = auto (0.2% of the map width, at "
-                  "least 1 px)"),
+             help="line width of the rings; 0 = sized to the map, 0.2% "
+                  "of its width and at least 1 px",
+             group="display", tier="advanced", unit="px",
+             depends_on="layer_range_rings"),
         Prop("range_ring_label_size", "integer", default=0, minimum=0,
              maximum=48, step=1, label="Range ring label size (px)",
-             help="ring label font pixel size; 0 = auto (2.5% of the map "
-                  "width, at least 8 px)"),
+             help="text height of the ring labels; 0 = sized to the map, "
+                  "2.5% of its width and at least 8 px",
+             group="text", tier="advanced", unit="px",
+             depends_on="range_ring_labels"),
         Prop("layer_terrain", "boolean", default=True,
              label="Layer: terrain",
-             help="hillshaded hypsometric terrain relief"),
+             help="shaded terrain relief coloured by elevation, like a "
+                  "sectional chart. Needs the terrain tile path",
+             group="layers", tier="basic"),
         Prop("tile_path", "string", default="",
              label="Terrain tile path",
-             help="GLO-30/SRTM HGT tree (the SVS tile_path; on the Pi "
-                  "/data/makerplane-data/terrain/tiles)"),
+             help="the folder of terrain elevation tiles on the device, "
+                  "the same one synthetic vision reads. Empty: the "
+                  "terrain layer and caution mode have nothing to draw",
+             group="data", tier="basic", doc="Moving-Map#in-yaml"),
         Prop("layer_charts", "boolean", default=False,
              label="Layer: VFR charts",
-             help="FAA Sectional and TAC raster charts under every other "
-                  "layer, ownship on top; the TAC is used where one exists "
-                  "at close range"),
+             help="FAA sectional and terminal area charts under every "
+                  "other layer, ownship on top; the terminal chart is "
+                  "used where one exists at close range",
+             group="layers", tier="advanced"),
         Prop("charts_max_nm", "number", default=40.0, minimum=0,
              maximum=320, step=5, label="VFR charts: max range (NM)",
-             help="the charts are hidden above this range"),
+             help="the charts are hidden when the map range is above "
+                  "this, where they are too small to read",
+             group="layers", tier="advanced", unit="NM",
+             depends_on="layer_charts"),
         Prop("charts_path", "string", default="",
              label="VFR charts path",
-             help="the installed charts pack: a .pack file, a directory of "
-                  "them, or an extracted pack (on the Pi "
-                  "/data/makerplane-data/charts/current/)"),
+             help="where the VFR charts pack is installed on the device: "
+                  "one pack file, a folder of them, or an extracted pack",
+             group="data", tier="advanced", depends_on="layer_charts",
+             doc="Moving-Map#in-the-configurator"),
         Prop("charts_cache_mb", "number", default=32.0, minimum=4,
              maximum=512, step=4, label="VFR charts: tile cache (MB)",
-             help="decoded chart tiles kept in memory, about 0.4 MB each"),
+             help="memory kept for chart tiles already decoded, about "
+                  "0.4 MB each; raise it if charts redraw slowly while "
+                  "panning on a device with memory to spare",
+             group="behaviour", tier="advanced", unit="MB",
+             depends_on="layer_charts"),
         Prop("layer_roads", "boolean", default=True,
              label="Layer: roads",
-             help="roads from the highways pack, LOD by range: interstates "
-                  "when zoomed out (<= roads_max_nm), arterials added as "
-                  "you zoom in (trunk <=40 NM, primary <=20 NM, secondary "
-                  "<=5 NM)"),
+             help="roads from the highways pack, more of them as you "
+                  "zoom in: interstates out to the roads range, trunk "
+                  "roads at 40 NM and in, primary at 20 NM, secondary "
+                  "at 5 NM",
+             group="layers", tier="advanced",
+             doc="Moving-Map#what-hides-as-you-zoom-out"),
         Prop("roads_max_nm", "number", default=80.0, minimum=0,
              maximum=320, step=5, label="Roads: max range (NM)",
-             help="roads hidden above this range; interstates alone draw from "
-                  "40 NM out to it. The closer-in class bands do not move"),
+             help="roads are hidden when the map range is above this; "
+                  "interstates alone draw from 40 NM out to it. The "
+                  "closer-in road classes do not move",
+             group="layers", tier="advanced", unit="NM"),
         Prop("highway_db_path", "string", default="",
              label="Roads db path",
-             help="highways.sqlite (the SVS highway_db_path; on the Pi "
-                  "/data/makerplane-data/highways/current/"
-                  "highways.sqlite)"),
+             help="the roads database from the highways pack on the "
+                  "device, the same one synthetic vision reads. Empty: "
+                  "no roads are drawn",
+             group="data", tier="advanced", doc="Moving-Map#in-yaml"),
         Prop("road_color", "color", default="#c0c0c0",
              label="Road colour",
-             help="road line colour (arterial classes draw thinner and "
-                  "slightly transparent)",
-             token="map.road"),
+             help="colour of the road lines; the smaller road classes "
+                  "draw thinner and slightly transparent",
+             token="map.road", group="colour", tier="advanced"),
         Prop("road_casing_color", "color", default="#5a5a5a",
              label="Road casing colour",
-             help="outline drawn under a road once zoomed in far enough "
-                  "that it draws at its true width (a few NM and in)"),
+             help="outline drawn under a road once the map is zoomed in "
+                  "far enough to draw it at its true width, a few NM and "
+                  "in",
+             group="colour", tier="advanced"),
         Prop("layer_rivers", "boolean", default=True,
              label="Layer: rivers",
-             help="rivers/waterways as lines from the rivers pack (#92), "
-                  "LOD by range: major rivers when zoomed out, canals and "
-                  "streams added close in"),
+             help="rivers and waterways as lines from the rivers pack: "
+                  "major rivers when zoomed out, canals and streams "
+                  "added close in",
+             group="layers", tier="advanced"),
         Prop("rivers_max_nm", "number", default=60.0, minimum=0,
              maximum=320, step=5, label="Rivers: max range (NM)",
-             help="rivers hidden above this range; major rivers alone draw "
-                  "from 25 NM out to it. The closer-in class bands do not "
-                  "move"),
+             help="rivers are hidden when the map range is above this; "
+                  "major rivers alone draw from 25 NM out to it. The "
+                  "closer-in classes do not move",
+             group="layers", tier="advanced", unit="NM"),
         Prop("river_db_path", "string", default="",
              label="Rivers db path",
-             help="rivers.sqlite (shares the highways schema; on the Pi "
-                  "/data/makerplane-data/rivers/current/rivers.sqlite)"),
+             help="the rivers database from the rivers pack on the "
+                  "device. Empty: no rivers are drawn",
+             group="data", tier="advanced", doc="Moving-Map#in-yaml"),
         Prop("river_color", "color", default="#4a6d8c",
              label="River colour",
-             help="waterway line colour (smaller waterways draw thinner "
-                  "and slightly transparent)",
-             token="map.water"),
+             help="colour of the river lines; smaller waterways draw "
+                  "thinner and slightly transparent",
+             token="map.water", group="colour", tier="advanced"),
         Prop("layer_airports", "boolean", default=True,
              label="Layer: airports",
-             help="FAA sectional airport symbols with ident labels "
-                  "(declutters by zoom)"),
+             help="airport symbols in the sectional chart's style, with "
+                  "ident labels close in; fewer as you zoom out. Needs "
+                  "the airport database",
+             group="layers", tier="basic",
+             doc="Moving-Map#what-hides-as-you-zoom-out"),
         Prop("airports_max_nm", "number", default=80.0, minimum=0,
              maximum=320, step=5, label="Airports: max range (NM)",
-             help="all airport symbols shown at/below this range; above "
-                  "it only long hard runways draw, out to the far range"),
+             help="every airport is drawn when the map range is at or "
+                  "below this; above it only airports with a long hard "
+                  "runway draw, out to the far range",
+             group="layers", tier="advanced", unit="NM"),
         Prop("airports_far_max_nm", "number", default=250.0, minimum=0,
              maximum=320, step=5, label="Airports: far range (NM)",
-             help="airports with a long hard runway draw as symbols "
-                  "without idents from the max range out to this range; "
-                  "at or below the max range, no airports draw past it"),
+             help="from the max range out to this range, airports with a "
+                  "long hard runway still draw, without idents; at or "
+                  "below the max range, no airport draws past it",
+             group="layers", tier="advanced", unit="NM"),
         Prop("airports_far_min_rwy_ft", "number", default=5000.0,
              minimum=0, maximum=15000, step=100,
              label="Airports: far runway length (ft)",
-             help="shortest hard runway an airport needs to draw past the "
-                  "max range"),
+             help="the shortest hard runway an airport needs to stay on "
+                  "the map past the max range",
+             group="layers", tier="advanced", unit="ft"),
         Prop("airports_ident_max_nm", "number", default=40.0, minimum=0,
              maximum=320, step=5, label="Airports: ident range (NM)",
-             help="airport ident labels shown at/below this range; symbols "
-                  "alone above it"),
+             help="airport idents are printed when the map range is at "
+                  "or below this; symbols alone above it",
+             group="layers", tier="advanced", unit="NM"),
         Prop("nasr_db_path", "string", default="",
              label="Airport db path",
-             help="NASR airports.sqlite (the SVS nasr_db_path; on the "
-                  "Pi /data/makerplane-data/navdata/current/"
-                  "airports.sqlite)"),
+             help="the airport database from the navigation data pack on "
+                  "the device, the same one synthetic vision reads. "
+                  "Empty: no airports are drawn",
+             group="data", tier="basic", doc="Moving-Map#in-yaml"),
         Prop("airport_provider_dir", "string", default="",
              label="Airport provider packs dir",
-             help="directory of extra airport packs (for example Canada), "
-                  "found automatically and drawn with the NASR airports "
-                  "(the SVS airport_provider_dir; on the Pi "
-                  "/data/makerplane-data/airports)"),
+             help="a folder of extra airport packs, for example Canada's, "
+                  "drawn with the main airport database; every pack in it "
+                  "is found automatically",
+             group="data", tier="advanced", doc="Moving-Map#in-yaml"),
         Prop("layer_airspace", "boolean", default=True,
              label="Layer: airspace",
-             help="Class B, C and D and special-use outlines from the "
-                  "airspace pack, in the sectional's styles (B solid blue, "
-                  "C solid magenta, D dashed blue, special use a hatched "
-                  "border), with floor/ceiling labels close in. The "
-                  "AIRSPACE button (buttons/map-airspace.yaml) and the "
-                  "layer panel toggle it through layer_keys (MAPAIRSPACE); "
-                  "declutter level 4 hides it"),
+             help="Class B, C and D and special-use outlines in the "
+                  "sectional chart's styles: B solid blue, C solid "
+                  "magenta, D dashed blue, special use a hatched border, "
+                  "with floor and ceiling labels close in. Needs the "
+                  "airspace database",
+             group="layers", tier="advanced"),
         Prop("airspace_max_nm", "number", default=160.0, minimum=0,
              maximum=320, step=5, label="Airspace: max range (NM)",
-             help="no airspace drawn above this range"),
+             help="no airspace is drawn when the map range is above this",
+             group="layers", tier="advanced", unit="NM"),
         Prop("airspace_d_max_nm", "number", default=80.0, minimum=0,
              maximum=320, step=5, label="Airspace: Class D range (NM)",
-             help="Class D drawn at/below this range; B, C and special use "
-                  "out to the max range"),
+             help="Class D is drawn when the map range is at or below "
+                  "this; B, C and special use out to the max range",
+             group="layers", tier="advanced", unit="NM"),
         Prop("airspace_label_max_nm", "number", default=40.0, minimum=0,
              maximum=320, step=5, label="Airspace: label range (NM)",
-             help="floor/ceiling labels shown at/below this range; outlines "
-                  "alone above it"),
+             help="floor and ceiling labels are printed when the map "
+                  "range is at or below this; outlines alone above it",
+             group="layers", tier="advanced", unit="NM"),
         Prop("airspace_db_path", "string", default="",
              label="Airspace db path",
-             help="the airspace pack (makerplane-data airspace-conus, FAA "
-                  "CIFP; on the Pi /data/makerplane-data/airspace/current/"
-                  "airspace.sqlite once the updater installs the kind). "
-                  "Empty or unreadable: the layer draws nothing"),
+             help="the airspace database from the airspace pack on the "
+                  "device. Empty or unreadable: the airspace layer draws "
+                  "nothing",
+             group="data", tier="advanced", doc="Moving-Map#in-yaml"),
         Prop("layer_navaids", "boolean", default=True,
              label="Layer: navaids",
-             help="VOR/NDB symbols with ident and frequency"),
+             help="VOR and NDB symbols with their ident and, close in, "
+                  "their frequency. Needs the navaid database",
+             group="layers", tier="advanced"),
         Prop("navaids_max_nm", "number", default=160.0, minimum=0,
              maximum=320, step=5, label="Navaids: max range (NM)",
-             help="navaid symbols hidden above this range"),
+             help="navaid symbols are hidden when the map range is above "
+                  "this",
+             group="layers", tier="advanced", unit="NM"),
         Prop("navaids_freq_max_nm", "number", default=40.0, minimum=0,
              maximum=320, step=5, label="Navaids: frequency range (NM)",
-             help="navaid frequencies shown beside the ident at/below this "
-                  "range; ident alone above it"),
+             help="navaid frequencies are printed beside the ident when "
+                  "the map range is at or below this; ident alone above "
+                  "it",
+             group="layers", tier="advanced", unit="NM"),
         Prop("layer_fixes", "boolean", default=False,
              label="Layer: waypoints",
-             help="named fixes as open triangles (shown at/below "
-                  "fixes_max_nm)"),
+             help="named waypoints as open triangles, close in only; see "
+                  "the waypoints range. Needs the navaid database",
+             group="layers", tier="advanced"),
         Prop("fixes_max_nm", "number", default=20.0, minimum=0,
              maximum=320, step=5, label="Waypoints: max range (NM)",
-             help="named fixes hidden above this range (at most 400 drawn at "
-                  "any range)"),
+             help="waypoints are hidden when the map range is above "
+                  "this; at most 400 are drawn at any range",
+             group="layers", tier="advanced", unit="NM"),
         Prop("layer_airways", "boolean", default=False,
              label="Layer: airways",
-             help="victor/T-route segments with idents"),
+             help="victor airways and T-routes as lines with their "
+                  "idents. Needs the navaid or procedures database",
+             group="layers", tier="advanced"),
         Prop("airways_max_nm", "number", default=160.0, minimum=0,
              maximum=320, step=5, label="Airways: max range (NM)",
-             help="airway lines hidden above this range"),
+             help="airway lines are hidden when the map range is above "
+                  "this",
+             group="layers", tier="advanced", unit="NM"),
         Prop("airways_label_max_nm", "number", default=80.0, minimum=0,
              maximum=320, step=5, label="Airways: ident range (NM)",
-             help="airway idents shown at/below this range; lines alone above "
-                  "it"),
+             help="airway idents are printed when the map range is at or "
+                  "below this; lines alone above it",
+             group="layers", tier="advanced", unit="NM"),
         Prop("procedures_db_path", "string", default="",
              label="Procedures db path",
-             help="procedures.sqlite (on the Pi /data/makerplane-data/"
-                  "procedures/current/procedures.sqlite; the same path as the "
-                  "flight plan's). With it the airways layer draws the CIFP "
-                  "airways the flight plan routes on; empty or unusable: the "
-                  "NASR airways in the navaid db"),
+             help="the procedures database on the device, the same one "
+                  "the flight plan uses. With it the airways layer draws "
+                  "the airways a flight plan routes on; without it, the "
+                  "airways in the navaid database",
+             group="data", tier="advanced", doc="Moving-Map#in-yaml"),
         Prop("navaid_db_path", "string", default="",
              label="Navaid db path",
-             help="navaids.sqlite (tools/build_navaid_db.py; on the Pi "
-                  "/data/makerplane-data/navaids/current/navaids.sqlite)"),
+             help="the navaid database from the navaids pack on the "
+                  "device: VORs, NDBs, waypoints and airways. Empty: "
+                  "those layers draw nothing",
+             group="data", tier="advanced", doc="Moving-Map#in-yaml"),
         Prop("layer_flight_plan", "boolean", default=True,
              label="Layer: flight plan",
-             help="active route: past/active/future legs, waypoint symbols, "
-                  "direct-to and the suspended-at-MAP extended final course "
-                  "(FP6; no database, reads the FIX flight-plan bus)"),
+             help="the active route: flown, active and next legs, "
+                  "waypoint symbols, a direct-to line, and the extended "
+                  "final course while the plan waits at the missed "
+                  "approach point. It needs no database",
+             group="layers", tier="basic", doc="Moving-Map#the-flight-plan"),
         Prop("flight_plan_max_nm", "number", default=160.0, minimum=0,
              maximum=320, step=5, label="Flight plan: symbol range (NM)",
-             help="waypoint symbols hidden above this range; the legs always "
-                  "draw"),
+             help="route waypoint symbols are hidden when the map range "
+                  "is above this; the legs always draw",
+             group="layers", tier="advanced", unit="NM",
+             depends_on="layer_flight_plan"),
         Prop("flight_plan_ident_max_nm", "number", default=80.0, minimum=0,
              maximum=320, step=5, label="Flight plan: ident range (NM)",
-             help="waypoint idents shown at/below this range; symbols alone "
-                  "above it"),
+             help="route waypoint idents are printed when the map range "
+                  "is at or below this; symbols alone above it",
+             group="layers", tier="advanced", unit="NM",
+             depends_on="layer_flight_plan"),
         Prop("layer_glide", "boolean", default=False,
              label="Layer: glide ring",
-             help="the engine-out glide reach estimate from fix-gateway's "
-                  "glide plugin (the GLD keys; needs its glide "
-                  "connection): an outline through the 36 published "
-                  "radials around ownship and a label calling it an "
-                  "estimate (WIND HELD while the wind is held from before "
-                  "a turn); with no valid ring, no ring and a short reason "
-                  "(NO WIND, NO TERRAIN, NO DATA, ...). Reachable airports "
-                  "are marked on the airports layer. The GLIDE button "
-                  "(buttons/map-glide.yaml) and the layer panel toggle it "
-                  "through layer_keys (MAPGLIDE); declutter level 4 hides it"),
+             help="the engine-out glide reach estimate from the gateway's "
+                  "glide plugin: an outline around ownship labelled as "
+                  "an estimate (WIND HELD while the wind is held from "
+                  "before a turn), or a short reason when there is no "
+                  "ring (NO WIND, NO TERRAIN, NO DATA). Reachable "
+                  "airports are marked. The GLIDE button and the layer "
+                  "panel toggle it; declutter level 4 hides it",
+             group="layers", tier="advanced", doc="Moving-Map#glide-ring"),
         Prop("layer_traffic", "boolean", default=True,
              label="Layer: traffic",
-             help="ADS-B traffic from the FIX TFC block: relative altitude "
-                  "(needs PALT), trend arrow, alerted targets flash yellow, "
-                  "degraded targets drawn open, stale ones grey; TFC FAIL "
-                  "when a working receiver stops (no database). Off: the "
-                  "chip shows TFC OFF and alerted targets still draw. The "
-                  "TRAFFIC button (buttons/map-traffic.yaml) and the layer "
-                  "panel toggle it through layer_keys (MAPTRAFFIC); "
-                  "declutter never hides it"),
+             help="ADS-B traffic: relative altitude (needs PALT), a trend "
+                  "arrow, alerted targets flashing yellow, degraded "
+                  "targets drawn open and stale ones grey; TFC FAIL when "
+                  "a working receiver stops. Off: the map shows TFC OFF "
+                  "and still draws alerted targets. Declutter never "
+                  "hides it",
+             group="layers", tier="basic", doc="Moving-Map#traffic"),
         Prop("layer_nexrad", "boolean", default=False,
              label="Layer: radar",
-             help="NEXRAD radar from the gateway's @xnexrad request "
-                  "(needs a weather source on the gateway: FIS-B from a "
-                  "stratux plugin with fisb: true, or the internet from its "
-                  "wx_online plugin): green, yellow, red, magenta from "
-                  "20 dBZ, a legend with the oldest block's time; whether "
-                  "the map starts with it on",
-             bindable=Binding("bool", key_option="nexrad_key")),
+             help="whether the map opens with NEXRAD radar on: green, "
+                  "yellow, red and magenta from 20 dBZ, with a legend "
+                  "giving the oldest data's time. Needs a weather source "
+                  "on the gateway: FIS-B from an ADS-B receiver, or the "
+                  "internet",
+             bindable=Binding("bool", key_option="nexrad_key"),
+             group="layers", tier="advanced", doc="Moving-Map#weather"),
         Prop("nexrad_key", "fixkey", default="",
              label="Radar control key",
-             help="optional FIX key that carries the radar's on/off at "
-                  "runtime, normally MAPRADAR: the RADAR button "
-                  "(buttons/map-radar.yaml) toggles it, the map follows a "
-                  "write, and the RADAR key on the map publishes there. "
-                  "Empty = the radar stays local to this map"),
+             help="optional FIX key, normally MAPRADAR, that carries the "
+                  "radar's on/off at runtime: the RADAR button toggles "
+                  "it, the map follows a write, and the RADAR key on the "
+                  "map publishes there. Empty = the radar stays local to "
+                  "this map",
+             group="controls", tier="advanced"),
         Prop("nexrad_control", "boolean", default=False,
              label="Radar toggle on the map",
-             help="a RADAR key at the bottom right: tap the legend to turn "
-                  "the radar off, RADAR OFF to turn it on (pilot declutter)"),
-        Prop("nexrad_refresh_s", "number", default=15,
-             label="Radar refresh (s)",
-             help="how often the map asks the gateway for the radar; with "
-                  "no answer for three periods the radar is taken off and "
-                  "the legend says NOT UPDATED"),
+             help="puts a RADAR key at the bottom right of the map: tap "
+                  "the legend to turn the radar off, RADAR OFF to turn it "
+                  "on again",
+             group="controls", tier="advanced"),
+        Prop("nexrad_refresh_s", "number", default=15, minimum=1,
+             maximum=600, label="Radar refresh (s)",
+             help="how often the map asks the gateway for new radar; with "
+                  "no answer for three periods the radar is taken off "
+                  "and the legend says NOT UPDATED",
+             group="behaviour", tier="advanced", unit="s"),
         Prop("layer_flight_category", "boolean", default=False,
              label="Layer: flight category",
-             help="METAR flight category from the gateway's @xstations "
-                  "request (needs a weather source on the gateway: FIS-B "
-                  "from a stratux plugin with fisb: true, or the internet "
-                  "from its wx_online plugin): a dot on each airport drawn, "
-                  "VFR green, MVFR blue, IFR red, LIFR magenta, with a "
-                  "legend; no current METAR, no dot",
-             bindable=Binding("bool", key_option="flight_category_key")),
+             help="whether the map opens with METAR flight category dots "
+                  "on the airports: VFR green, MVFR blue, IFR red, LIFR "
+                  "magenta, with a legend; no current METAR, no dot. "
+                  "Needs a weather source on the gateway: FIS-B from an "
+                  "ADS-B receiver, or the internet",
+             bindable=Binding("bool", key_option="flight_category_key"),
+             group="layers", tier="advanced", doc="Moving-Map#weather"),
         Prop("flight_category_key", "fixkey", default="",
              label="Flight category control key",
-             help="optional FIX key that carries the flight category dots' "
-                  "on/off at runtime, normally MAPMETAR: the METAR button "
-                  "(buttons/map-metar.yaml) toggles it and the map follows "
-                  "a write. Empty = fixed"),
-        Prop("flight_category_refresh_s", "number", default=30,
-             label="Flight category refresh (s)",
-             help="how often the map asks the gateway for the categories; "
-                  "with no answer for three periods the dots are taken off "
-                  "and the legend says NOT UPDATED"),
+             help="optional FIX key, normally MAPMETAR, that carries the "
+                  "flight category dots' on/off at runtime: the METAR "
+                  "button toggles it and the map follows a write. Empty "
+                  "= fixed",
+             group="controls", tier="advanced"),
+        Prop("flight_category_refresh_s", "number", default=30, minimum=1,
+             maximum=600, label="Flight category refresh (s)",
+             help="how often the map asks the gateway for new flight "
+                  "categories; with no answer for three periods the dots "
+                  "are taken off and the legend says NOT UPDATED",
+             group="behaviour", tier="advanced", unit="s"),
         Prop("terrain_mode", "enum", default="relief",
              enum=["relief", "caution"], label="Terrain mode",
-             help="relief = sectional-style hypsometric; caution = the "
-                  "same relief with the SVS hazard bands over it: amber "
-                  "and red by clearance below ownship, magenta above. "
-                  "Needs TALT (GPS MSL height); without it, relief and "
-                  "TERR UNAVAIL"),
+             help="relief = terrain coloured by elevation only. caution = "
+                  "the same relief with terrain close below the aircraft "
+                  "painted amber and red by clearance, and terrain above "
+                  "it magenta, as synthetic vision does. Caution needs "
+                  "TALT, the GPS height; without it the map shows relief "
+                  "and TERR UNAVAIL",
+             group="display", tier="advanced", depends_on="layer_terrain"),
         Prop("terrain_palette", "enum", default="clearance",
              enum=["clearance", "subdued", "high_contrast"],
              label="Terrain hazard palette",
-             help="caution-mode band colours; the same schemes as the "
-                  "SVS palette"),
-        Prop("clearance_green_ft", "number", default=1000,
-             label="Caution clearance (ft)",
-             help="caution mode: amber below this height over terrain "
-                  "(the SVS default)"),
-        Prop("clearance_yellow_ft", "number", default=500,
-             label="Warning clearance (ft)",
-             help="caution mode: red below this height over terrain "
-                  "(the SVS default)"),
+             help="the colour scheme for the caution mode's clearance "
+                  "colours, the same schemes synthetic vision offers",
+             group="colour", tier="advanced", depends_on="layer_terrain"),
+        Prop("clearance_green_ft", "number", default=1000, minimum=0,
+             maximum=10000, label="Caution clearance (ft)",
+             help="caution mode: terrain less than this far below the "
+                  "aircraft turns amber. The default matches synthetic "
+                  "vision",
+             group="scale", tier="advanced", unit="ft",
+             depends_on="layer_terrain"),
+        Prop("clearance_yellow_ft", "number", default=500, minimum=0,
+             maximum=10000, label="Warning clearance (ft)",
+             help="caution mode: terrain less than this far below the "
+                  "aircraft turns red. The default matches synthetic "
+                  "vision",
+             group="scale", tier="advanced", unit="ft",
+             depends_on="layer_terrain"),
         Prop("water_db_path", "string", default="",
              label="Water db path",
-             help="water.sqlite (the SVS water_db_path; on the Pi "
-                  "/data/makerplane-data/water/current/water.sqlite). "
-                  "When set, lakes and coastline from the water pack "
-                  "are rasterized into the terrain image"),
+             help="the water database from the water pack on the device, "
+                  "the same one synthetic vision reads. With it, lakes "
+                  "and coastline are drawn into the terrain with crisp "
+                  "edges",
+             group="data", tier="advanced", doc="Moving-Map#in-yaml"),
         Prop("water_max_vertices", "number", default=512, minimum=16,
              maximum=1024, step=16, label="Water vertex cap",
-             help="per-polygon vertex cap for map water rasterization "
-                  "(higher = more coastline/lake detail per rebuild)"),
+             help="the most points one lake or coastline keeps when it "
+                  "is drawn: higher shows more shoreline detail, lower "
+                  "redraws faster on a slow device",
+             group="behaviour", tier="advanced", unit="none"),
         Prop("water_raster", "enum", default="numpy",
              enum=["numpy", "qt"], label="Water raster path",
-             help="numpy = vectorised even-odd scanline fill (MP5, "
-                  "default); qt = legacy per-vertex QPointF/QPolygonF/"
-                  "drawPath path, kept for one release of A/B"),
+             help="how water is filled into the terrain image: numpy is "
+                  "the fast fill and the default; qt is the older, slower "
+                  "fill, kept for comparison",
+             group="behaviour", tier="advanced"),
         Prop("water_polygon_max_nm", "number", default=20.0, minimum=0,
              maximum=320, step=5, label="Water polygon cutover (NM)",
-             help="above this range the crisp coastline/lake polygon "
-                  "overlay is skipped in favour of the terrain pack's "
-                  "water-mask channel (one gather, MP10c); packs with no "
-                  "mask at the chosen level always draw polygons"),
+             help="above this map range, water comes from the terrain "
+                  "pack's own coarser water mask instead of the crisp "
+                  "lake and coastline outlines, which is faster; packs "
+                  "without a mask always draw the outlines",
+             group="behaviour", tier="advanced", unit="NM"),
         Prop("map_perf_log", "boolean", default=False,
              label="Perf: log summary",
-             help="print a MapPerfStats summary every 2s (frames, paint "
-                  "ms p50/p95/max, per-layer job counts, water counts, "
-                  "settle latency, GUI-thread gap probe) -- mirrors "
-                  "svs_perf_log. Dev/bench diagnostic; off by default"),
+             help="writes a summary of drawing times and frame counts to "
+                  "the log every 2 seconds, to diagnose a slow map on a "
+                  "bench. Leave it off in the aircraft",
+             group="behaviour", tier="advanced"),
         Prop("map_perf_overlay", "boolean", default=False,
              label="Perf: overlay chip",
-             help="draw a small on-screen perf stats chip (dev only)"),
+             help="draws a small chip of drawing-time figures on the map, "
+                  "to diagnose a slow map on a bench. Leave it off in the "
+                  "aircraft",
+             group="behaviour", tier="advanced"),
     ],
     # The knob by the focus action only (TESS2, AER-6622): not in the walk.
     encoder=EncoderSupport(editable=True, outer_ring=True),
