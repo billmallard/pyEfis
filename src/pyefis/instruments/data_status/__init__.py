@@ -167,14 +167,37 @@ CHARTS_CAUTION = (
     "which may be encountered below reasonable and safe altitudes.")
 
 
+#: How a VFR chart pack's region reads (CHARTLBL1): the manifest carries
+#: only the region id, and four rows all reading "VFR Charts" left a builder
+#: unable to tell them apart (Bill, 2026-12-29). An id not listed here shows
+#: as the id.
+CHART_REGION_NAMES = {
+    "alaska": "Alaska",
+    "us-central": "US Central",
+    "us-east": "US East",
+    "us-west": "US West",
+}
+
+
 def _region(p):
     """Region name of a region-split pack: its ``regions`` entry, else its
-    id without the ``<kind>-`` prefix."""
+    id without the ``<kind>-`` prefix. A chart pack's region reads in words
+    (``CHART_REGION_NAMES``)."""
     if p.get("regions"):
-        return str(p["regions"][0])
-    pid = str(p.get("id", ""))
-    prefix = str(p.get("kind", "")) + "-"
-    return pid[len(prefix):] if pid.startswith(prefix) else pid
+        region = str(p["regions"][0])
+    else:
+        pid = str(p.get("id", ""))
+        prefix = str(p.get("kind", "")) + "-"
+        region = pid[len(prefix):] if pid.startswith(prefix) else pid
+    if p.get("kind") == "charts":
+        return CHART_REGION_NAMES.get(region, region)
+    return region
+
+
+def chart_pack_label(p):
+    """One chart pack named on its own: "VFR Charts US West"."""
+    region = _region(p)
+    return f"{CHARTS_NAME} {region}" if region else CHARTS_NAME
 
 
 def _collapse(packs, kind, name):
@@ -334,10 +357,12 @@ _GROUP_ORDER = ["Navigation Data", "Water", "Roads", "Terrain", "Charts"]
 
 
 def _row_label(p):
-    """Per-row label: region for the region-split kinds (terrain), else the
-    pack's friendly name."""
+    """Per-row label: region for the region-split kinds (terrain, and the
+    VFR charts in words), else the pack's friendly name."""
     if p.get("kind") == "terrain" and p.get("regions"):
         return p["regions"][0]
+    if p.get("kind") == "charts":
+        return _region(p)
     return p.get("name") or p.get("id", "")
 
 
@@ -1082,8 +1107,12 @@ class DataStatus(QWidget):
         if kind == "begin":
             self._prog = {"total": ev.get("total", 0), "index": 0, "name": "", "pct": None}
         elif kind == "pack":
+            name = ev.get("name", "")
+            pid = str(ev.get("id", ""))
+            if pid.startswith("charts-"):     # which region is downloading
+                name = chart_pack_label({"id": pid, "kind": "charts"})
             self._prog = {"total": ev.get("total", 0), "index": ev.get("index", 0),
-                          "name": ev.get("name", ""), "pct": None}
+                          "name": name, "pct": None}
         elif kind == "progress":
             if self._prog is None:
                 self._prog = {"total": 0, "index": 0, "name": ""}
