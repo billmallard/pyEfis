@@ -1698,6 +1698,15 @@ class AI(QGraphicsView):
         p.translate(w / 2.0, h / 2.0 - self._horizon_offset_px())
         p.rotate(-roll)
         horizon_y = self._pitch_px(self._pitchAngle, ppd)   # the pitch=0 line in this frame
+        # The same rolled frame as a QTransform, to place each label's anchor
+        # (AIGLYPH1). Rotating back by +roll for an upright label leaves m11
+        # 1 +/- an ulp, which Qt's GL engine keys a separate glyph cache on
+        # (QTransform.fromScale compares exactly, four caches a font), so the
+        # labels kept refilling the glyph texture and stalled the V3D. Mapping
+        # the anchor and drawing with a pure translate gives one cache.
+        rolled = QTransform()
+        rolled.translate(w / 2.0, h / 2.0 - self._horizon_offset_px())
+        rolled.rotate(-roll)
 
         pen = QPen(col)
         pen.setWidth(max(1, qRound(self.fontSize * 0.04)))
@@ -1718,9 +1727,10 @@ class AI(QGraphicsView):
             p.drawLine(QPointF(x, horizon_y), QPointF(x, horizon_y - tick_len))
             if mk % label_iv == 0:
                 lbl = self._heading_label(mk)
+                anchor = rolled.map(QPointF(x, horizon_y - tick_len))
                 p.save()
-                p.translate(x, horizon_y - tick_len)
-                p.rotate(roll)   # keep the number upright despite bank
+                p.resetTransform()   # upright despite bank, translate only
+                p.translate(anchor.x(), anchor.y())
                 p.drawText(QPointF(-fm.horizontalAdvance(lbl) / 2.0, -3.0), lbl)
                 p.restore()
         p.restore()
