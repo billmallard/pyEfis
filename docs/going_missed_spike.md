@@ -38,11 +38,13 @@ and below 500 ft AGL in all other operations, and nothing enforces that
   descending: 4 actions, one new rule; (3) one GO AROUND key, a new climb
   mode: 2 actions, about eight rules, and only after IAS mode.
 - **Recommendation: option 2 now, option 3 after IAS mode** (section 9).
-  `SUSP AT MAP` becomes `MAP: STRAIGHT AHEAD 096°`.
+  `SUSP AT MAP` becomes `MAP: STRAIGHT AHEAD 096°`, with "Fly the missed:
+  right turn to BOYVA" under it.
 - **A defect to fix whatever is chosen:** NAV armed on a path it is not
   closing should say so (GOMISS8, hazard GM-0, logged as FHA AP-14).
-- **Reviewed** by AERO (flight behaviour) and Safety and Compliance
-  (hazards and the FAA texts); their corrections are in this revision
+- **Reviewed** by AERO (flight behaviour), Safety and Compliance (hazards
+  and the FAA texts) and Design (the pilot's view); their corrections are
+  in this revision
   (section 10). Option 2 as first drafted could be pressed early and fill
   ALT SEL during a descent; Safety and Compliance found that this removes
   the MDA floor (GM-11), so both are gone.
@@ -493,27 +495,46 @@ pilot does, from the decision at the MAP to established on the missed
 approach, at KTRI RNAV 09. Power is in every count: the throttle is always
 the pilot's. Each option includes the ones before it, so the build items in
 section 7 come in the same order. The pictures are mock-ups drawn in the
-widgets' colours and font (`evidence/gomiss1/mockups.py`), not the widgets.
+widgets' colours and font (`evidence/gomiss1/mockups.py`), not the widgets:
+B612 at 800 px, where the FPL page is DejaVu Sans Condensed at 649 px. The
+strip's words are also drawn at the page's real geometry
+(`evidence/gomiss1/strip_real.py`, Design's script; every line fits, the
+widest 306 of 316 px). GOMISS2 and GOMISS4 each carry a real widget render
+before merge.
+
+![The FPL page's strip at the missed approach point at its real width: today SUSP AT MAP; options 1 and 3 at KTRI 09, MAP: STRAIGHT AHEAD 096 degrees, Fly the missed: right turn to BOYVA; at KTRI 05, MAP: STRAIGHT AHEAD 050 degrees, Fly the missed: straight to BUYBA; option 2, Fly the missed: right turn, ALT SEL 4600](evidence/gomiss1/mock/strip_real.png)
 
 ![Today, as flown in m1: at the MAP the mode strip shows ROL and ALT with "NAV lost: SUSP", the FPL strip reads SUSP AT MAP with Fly the missed; 8 actions later GPS and VS +700, and the chip shows underscores for the climb leg](evidence/gomiss1/mock/today.png)
 
 ### Option 1: say it plainly, and keep NAV on (no new mode)
 
-![Option 1: at the MAP the mode strip keeps GPS, a leg line reads STRAIGHT AHEAD 096 degrees with the missed in words, the FPL strip reads MAP: STRAIGHT AHEAD 096 degrees, The plan holds 096 degrees until you choose, Fly the missed; then 096 TO 2000 FT, then R turn direct BOYVA; then R TURN DIRECT BOYVA, then hold](evidence/gomiss1/mock/option1.png)
+![Option 1: at the MAP the mode strip keeps GPS, a leg line reads STRAIGHT AHEAD 096 degrees with the missed in words, the FPL strip reads MAP: STRAIGHT AHEAD 096 degrees, Fly the missed: right turn to BOYVA; after the press the leg line reads RIGHT TURN DIRECT BOYVA, then hold at BOYVA; only from below 2,000 ft, 096 TO 2000 FT](evidence/gomiss1/mock/option1.png)
 
-- **The strip at the MAP says what the airplane is doing.** `SUSP AT MAP`
-  becomes **`MAP: STRAIGHT AHEAD 096°`**, with "The plan holds 096° until
-  you choose" under it, and the same **Fly the missed** button. "Suspend" goes
-  from the pilot's view. The course is the final course the engine already
-  flies past the MAP (the guidance table's MAP row).
+- **The strip at the MAP says what the airplane is doing, and what the
+  button will do.** `SUSP AT MAP` becomes **`MAP: STRAIGHT AHEAD 096°`**,
+  with **"Fly the missed: right turn to BOYVA"** under it, and the same
+  **Fly the missed** button. The second line names the button and warns
+  that the press turns the airplane at once; for a straight missed it reads
+  "Fly the missed: straight to BUYBA" (KTRI 05). It comes from the first
+  missed leg's turn direction and fix, which the leg line needs anyway.
+  The course is the final course the engine already flies past the MAP
+  (the guidance table's MAP row). The FPL page's header badge and the
+  `nav_status` chip, which also say `SUSP` at the MAP today, read `MAP`
+  while `FPLSUSPMAP` is 1; the pilot's own SUSP keeps `SUSP`. So "suspend"
+  goes from the pilot's view at the MAP.
 - **A leg line under the mode strip** says the leg being flown, what ends
-  it, and what comes next, in words: `096° TO 2000 FT` / `then R turn direct
-  BOYVA, 4600`; `R TURN DIRECT BOYVA` / `then hold at BOYVA, R turns`. Before
+  it, and what comes next, in words, with one grammar: `<course, or direct
+  FIX> TO <what ends it>`, FT on every altitude, RIGHT and LEFT spelled out
+  where there is room. From the KTRI 09 MDA the climb leg ends at the
+  press, so the first leg shown after it is `RIGHT TURN DIRECT BOYVA` /
+  `then hold at BOYVA, 4600 FT`, as m1 flew it. `096° TO 2000 FT` is shown
+  only from below 2,000 ft (a balked landing). Before
   the MAP it carries the missed in one line, so it is read on final, not
   found at the MAP. It is built from the active slot's own coding (path
   terminator, course, altitude, fix, turn), which the plan already puts on
   the bus: plan data in the display's words, not engine state worked out
-  again (roadmap section 9's rule).
+  again (roadmap section 9's rule). Where it sits on the PFD is Bill's
+  look, judged on a real screen render.
 - **NAV stays on through the MAP's suspend.** Today the suspend drops NAV to
   ROL, wings level, before the pilot has done anything (m1, 0.2 s). Instead
   NAV flies the final course's extension, which is what the needle already
@@ -538,13 +559,15 @@ widgets' colours and font (`evidence/gomiss1/mockups.py`), not the widgets.
 
 ### Option 2: Fly the missed also sets the altitude
 
-![Option 2: at the MAP as option 1, the strip says Fly the missed sets ALT SEL 4600; after the press the mode strip shows VS +700 with ALT 4600 armed and a line says ALT SEL 4600: the missed approach altitude; pressed while descending, VS -700 with ALT 2120 armed and a line says Descending: ALT SEL left at 2120](evidence/gomiss1/mock/option2.png)
+![Option 2: at the MAP as option 1, the strip says Fly the missed: right turn, ALT SEL 4600; after the press the mode strip shows VS +700 with ALT 4600 armed, the leg line RIGHT TURN DIRECT BOYVA, and a line says ALT SEL 4600: the missed approach altitude; pressed while descending, VS -700 with ALT 2120 armed and a line says Descending: ALT SEL left at 2120](evidence/gomiss1/mock/option2.png)
 
 Option 1, and:
 
 - **Fly the missed fills ALT SEL with the missed approach altitude** (the
   highest altitude coded in the missed segment, 4,600 at KTRI), and says so
-  in one line, with the value and where it came from. It fills only when
+  in one line, with the value and where it came from. The strip's second
+  line keeps the turn warning and adds the altitude: "Fly the missed: right
+  turn, ALT SEL 4600". It fills only when
   all of these hold:
   - the airplane is at or past the MAP (Fly the missed is offered only
     there, as today);
@@ -581,17 +604,21 @@ Option 1, and:
 
 ### Option 3: one GO AROUND key (a new mode)
 
-![Option 3: a GO AROUND key on the control head; pressed at the MAP the mode strip shows AP, GPS and a boxed CLIMB +700 with ALT 4600 armed, the leg line 096 TO 2000 FT, and GOING MISSED: ADD POWER; pressed 2 nm early it reads TO RW09 (MAP), NO TURN, the missed starting at the MAP once climbing above the MDA; with the autopilot off the strip reads FD](evidence/gomiss1/mock/option3.png)
+![Option 3: a GO AROUND key apart from the mode keys, its place and look not proposed; pressed at the MAP the mode strip shows AP, GPS and a boxed CLIMB 90 KT with ALT 4600 armed, the leg line RIGHT TURN DIRECT BOYVA, and GOING MISSED: ADD POWER until power is set; pressed 2 nm early it reads TO RW09 (MAP), NO TURN; with the autopilot off the strip reads FD](evidence/gomiss1/mock/option3.png)
 
 Option 2, and a **GO AROUND** key on the control head (a throttle switch may
 be wired to the same request). **Built only after IAS mode (ILOOP5,
 fix-gateway#761)**: a hard dependency, not a preference (AERO, section 8).
+The key's place and look are Bill's and are not part of this proposal; the
+picture draws it apart from the mode keys (GM-8) in no proposed colour.
 
 - **One press stops the descent, starts the climb and flies the missed.**
   The vertical mode becomes `CLIMB`: IAS at the aircraft profile's
   go-around speed (the flight manual's balked-landing climb speed, not Vy;
-  AC 25.1329-1C 65.b(2)), under the existing speed protection. The picture
-  shows a rate because that is all the bench has today. The lateral mode
+  AC 25.1329-1C 65.b(2)), under the existing speed protection. `CLIMB`
+  always shows its target in its law's units (`CLIMB 90 KT`; 90 kt is
+  illustrative, the profile sets it). `CLIMB` is the plain word, not GA or
+  TOGA. The lateral mode
   stays NAV, so it flies the final course and then the missed; with NAV
   off it holds the current track. At or past the MAP the press sequences
   the missed, as Fly the missed does. Before the MAP it climbs at once, and
@@ -615,6 +642,9 @@ fix-gateway#761)**: a hard dependency, not a preference (AERO, section 8).
   so IAS mode does not remove this. An aural and CAS warning fires when GO
   AROUND is active and the vertical speed stays negative beyond a stated
   time.
+- **`GOING MISSED: ADD POWER` has an end**: it goes when power is set (or
+  after a stated time), so an amber line never stands after the pilot has
+  done what it asks.
 - **Pilot actions: 2.** Power; GO AROUND.
 - **Rules it costs: about 8, and a new mode.** The three engage states; the
   lateral choice; the early press and its sequencing condition; the climb
@@ -649,7 +679,7 @@ Compliance's rows; GM-14 is AERO's.
 |---|---|---|---|---|---|---|
 | GM-0 | today | NAV armed on the missed | M | Haz (leaves the missed approach's protected area near terrain; raw data is the only detection) | NAV armed on a path it is not closing (n1: the direct leg's turn started at the MAP, NAV pressed 54 s later) waits forever and says nothing; the airplane flies straight on in LVL or ROL. A second NAV press disarms it, silently | **In the hazard log now: FHA AP-14, with O23** (pyEfis PR 1122). The white `GPS` promised a capture that could not happen: AC 25.1329-1C 44.c(1) (an armed mode conveys "what it will be doing") and 63.c(2) (LNAV engages "at a point where the lateral flight path can be smoothly acquired"); the silent disarm is a 44.d(1) "operationally relevant mode change". GOMISS8 says it; GOMISS3 removes the window on the missed. Test: n1's geometry says so within the stated time; a vector in HDG does not (GM-13) |
 | GM-1 | 1 | The leg line | M | Maj (A1-4, misleading primary navigation display) | It shows a leg or an end altitude the engine is not flying: a stale slot, a slot table changed under it, a leg type it words wrongly | Built only from the active slot the engine names (`FPLACTLEG`) and that slot's own keys, greyed or removed on any old or bad flag; a test per path terminator, and a test that a changed slot table changes the line |
-| GM-2 | 1 | NAV through the MAP's suspend | M | Maj | The pilot reads "NAV" as "the missed is being flown" while the plan is still suspended, and waits for a turn that never comes | The strip's words: `STRAIGHT AHEAD 096°` and "The plan holds 096° until you choose" (not "Nothing turns until you choose", which is false in HDG with the bug off the course); the leg line says the same. Test: the words and the leg line while `FPLSUSPMAP` is 1 |
+| GM-2 | 1 | NAV through the MAP's suspend | M | Maj | The pilot reads "NAV" as "the missed is being flown" while the plan is still suspended, and waits for a turn that never comes | The strip's words: `STRAIGHT AHEAD 096°` and "Fly the missed: right turn to BOYVA" (not "Nothing turns until you choose", which is false in HDG with the bug off the course, and names no control); option 2's line keeps the turn ("Fly the missed: right turn, ALT SEL 4600"); the leg line says the same. Test: the words and the leg line while `FPLSUSPMAP` is 1 |
 | GM-3 | 1 | NAV through the MAP's suspend | M | Min | NAV keeps tracking the final course's extension when the pilot meant to fly something else | Unchanged from today: HDG, or any lateral mode, takes over at a press. Test: with `FPLSUSPMAP` 1 and NAV coupled, HDG takes over |
 | GM-4 | 2 | ALT SEL fill | M | Maj (as FHA AP-8, an altitude bust) | The fill sets the published altitude when ATC gave another, and the pilot does not notice: a climb through the assigned altitude | It fills only when ALT SEL is not above the airplane, and says `ALT SEL 4600: the missed approach altitude`; the ALT SEL box shows the value as now. Test: a pilot-set ALT SEL above the airplane is never changed |
 | GM-5 | 2 | ALT SEL fill | M | Haz | A wrong altitude from the nav data (a coding error, the wrong procedure): a climb that stops short of terrain. Not a new failure class (the pilot's entry can be wrong too), but it removes the pilot's chart read | The chart is the authority, as for every coded altitude; the value is shown with its source at the press. The nav-data checks that already guard the plan's altitudes (guardrails of the flight plan brief) |
@@ -672,9 +702,9 @@ rows in section 6.
 | Item | Size | Repo | What | Option |
 |---|---|---|---|---|
 | GOMISS8 | S | fix-gateway | A defect, whatever is chosen (GM-0, FHA AP-14): NAV armed on a path it is not closing says so on `APMSG` ("NAV armed: not closing on the path") after a stated time, in LVL or ROL wings level and whenever the plan is in the missed, never in HDG (GM-13); and a second NAV press that disarms says so. The time, the words and the scope are a safety cue, so they are Bill's to rule on, separately from the option choice | all |
-| GOMISS2 | S | pyEfis | The MAP strip's words: `MAP: STRAIGHT AHEAD <final course>`, "The plan holds <final course> until you choose", Fly the missed unchanged. Wiki and widget doc with it | 1 |
+| GOMISS2 | S | pyEfis | The MAP strip's words: `MAP: STRAIGHT AHEAD <final course>`, "Fly the missed: <right turn to / left turn to / straight to> <first missed fix>", Fly the missed unchanged. The FPL page's header badge (`_STATE_BADGES[3]`) and the `nav_status` chip read `MAP` while `FPLSUSPMAP` is 1. A real widget render before merge. Wiki and widget doc with it | 1 |
 | GOMISS3 | S | fix-gateway | NAV flies the final course's extension through the MAP's suspend, and stays on through Fly the missed; the pilot's SUSP and vectors stay refused, and HDG takes over at a press. The guidance table's MAP row gains "NAV stays coupled". Tests fly t1 and m1 coupled (the turn starts where the chart allows) | 1 |
-| GOMISS4 | M | pyEfis | The leg line: the active leg, what ends it and what comes next, under the mode strip (a new instrument or `nav_status`'s second line), from the plan's slot keys. Bill's look | 1 |
+| GOMISS4 | M | pyEfis | The leg line: the active leg, what ends it and what comes next, under the mode strip (a new instrument or `nav_status`'s second line), from the plan's slot keys. One wording row per path terminator in its spec, each rendered at the narrowest PFD it ships on. Bill's look | 1 |
 | GOMISS5 | S | pyEfis | Fly the missed fills ALT SEL with the missed approach altitude, at or past the MAP, never while descending, and only when ALT SEL is not above the airplane; it says so, with the value's source. The FPL page joins the altimeter as an ALTSEL writer in fix-gateway's `writers.yaml` | 2 |
 | GOMISS7 | L | fix-gateway, pyEfis | GO AROUND: a request and a `CLIMB` vertical mode at the profile's go-around speed, its lateral rule, its early press, its engage states, its end and the not-climbing warning; the control head key and the mode strip. Waits on ILOOP5 (fix-gateway#761), on Bill's ruling on the missed's minimum height, and on a 9.1 record. Its tests include a go-around from a 200 ft DA in a 600 fpm descent | 3 |
 
@@ -776,9 +806,9 @@ press to the navigator. It waits on IAS mode, on Bill's ruling on the
 missed's minimum height, and on a warning when it is not climbing.
 
 The words, for Bill's eye: `SUSP AT MAP` becomes `MAP: STRAIGHT AHEAD 096°`,
-with "The plan holds 096° until you choose" under it.
+with "Fly the missed: right turn to BOYVA" under it.
 
-![The strip at the missed approach point, today: SUSP AT MAP; proposed: MAP: STRAIGHT AHEAD 096 degrees, The plan holds 096 degrees until you choose; both with Fly the missed](evidence/gomiss1/mock/map_words.png)
+![The strip at the missed approach point, today: SUSP AT MAP; proposed: MAP: STRAIGHT AHEAD 096 degrees, Fly the missed: right turn to BOYVA; both with Fly the missed](evidence/gomiss1/mock/map_words.png)
 
 ## 10. Reviews
 
@@ -804,4 +834,17 @@ with "The plan holds 096° until you choose" under it.
   restricted and its early press dropped (GOMISS6); the GM-2 wording; the
   not-climbing warning for option 3; GOMISS8's scope; the 0.3 nm scale
   divergence (8); AC 23.1329-2's status (2.4).
-- **Design (the pilot's view)**: pending.
+- **Design (the pilot's view), 2026-12-29**, at 3dacfef2: agrees with
+  option 2 now and option 3 after ILOOP5, and with `MAP: STRAIGHT AHEAD
+  096°`. Changes made: the after-press pictures showed `096° TO 2000 FT`,
+  a leg the airplane does not fly from the MDA; they now show the right
+  turn, as m1 flew it, and the climb leg only for a go-around from below
+  2,000 ft. The strip's second line became "Fly the missed: right turn to
+  BOYVA" (it names the button and warns of the turn; it replaces both
+  "Nothing turns" and Safety and Compliance's "The plan holds 096°"), and
+  option 2's keeps the turn beside the altitude. GOMISS2 names the header
+  badge and the `nav_status` chip. The leg line has one grammar. `CLIMB`
+  shows its target in its law's units; `ADD POWER` has an end; the GO
+  AROUND key is drawn apart, its place and look not proposed. The strip at
+  real geometry (`strip_real.py`, Design's script). Noted for the colour
+  owner, not proposed: the chip paints SUSP `#ffff00`, the strip `#ffaa00`.
