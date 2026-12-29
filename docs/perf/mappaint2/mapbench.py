@@ -97,7 +97,7 @@ def build():
             navaid_db_path=pack("navaids"), water_db_path=pack("water"),
             airspace_db_path=pack("airspace"),
             range_ladder="2,200,500,1500", layer_fixes=True, layer_airways=True,
-            map_perf_overlay=not a.grab, orientation="north_up", layer_glide=True,
+            map_perf_overlay=not a.grab and not os.environ.get("MB_NOCHIP"), orientation="north_up", layer_glide=True,
             layer_nexrad=True, nexrad_control=True, layer_flight_category=True).items():
         setattr(w, k, v)
     w.range_nm = a.range
@@ -107,7 +107,8 @@ def build():
 sect = collections.Counter()
 calls = collections.Counter()
 stack = [0.0]
-pc = time.perf_counter
+# MB_CPU=1: time sections in GUI-thread CPU, not wall (a shared, noisy box)
+pc = time.thread_time if os.environ.get("MB_CPU") else time.perf_counter
 
 
 def timed(name, fn):

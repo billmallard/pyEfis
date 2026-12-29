@@ -11,7 +11,9 @@
 # plain DDB_ATTRIB=1 (FRAME1's row 2), "why" the why_patch.py diagnostic
 # (what forces each layer redraw; $D/why_patch.py), anything else no probe
 # (rates only).
-# CFG is DSP3j's config variants, the tree FRAME1 measured.
+# CFG is DSP3j's config variants, the tree FRAME1 measured. GRABS="<tree> ..."
+# then renders mapbench.py's captures of each tree on this bench's packs and
+# fonts (offscreen, under the same lock) into $D/grabs/<tree>-{fresh,hold}.
 set -u
 runs=$1; shift
 D=${D:-/data/bench-scratch/aer9374}
@@ -56,6 +58,16 @@ for run in $runs; do
     sh $REPO/tools/dual_display_bench.sh "$d" "pi5-$label" -- $penv "$@"
   echo "$(date -Is) done $label: $(tail -1 $d/run.log)"
   sleep 5
+done
+for tree in ${GRABS:-}; do
+  for mode in fresh hold; do
+    o=$D/grabs/$tree-$mode; rm -rf "$o"
+    if [ $mode = fresh ]; then extra="--at 0,5,12.5,20,40"; else extra="--at 0,2,4,6,8 --seq --hold"; fi
+    # shellcheck disable=SC2086
+    QT_QPA_PLATFORM=offscreen PYTHONPATH=$D/$tree/src timeout 600 "$PY" $D/$tree/docs/perf/mappaint2/mapbench.py \
+      --data /data/makerplane-data --grab "$o" $extra > "$o.log" 2>&1
+    echo "$(date -Is) grabs $tree $mode: $(tail -c 300 "$o.log")"
+  done
 done
 sh $D/base/docs/perf/frame1/pi-down.sh
 echo "$(date -Is) ALLDONE"

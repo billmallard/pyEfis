@@ -6,7 +6,7 @@
 #
 #   setsid nohup sh bl.sh "<label>=<tree> ..." [extra probe env] > bl.log 2>&1 < /dev/null &
 #
-# Labels and trees as in pi.sh.
+# Labels, trees and GRABS as in pi.sh.
 set -u
 runs=$1; shift
 D=${D:-$HOME/bench-scratch/aer9374}
@@ -45,6 +45,16 @@ for run in $runs; do
     sh $REPO/tools/dual_display_bench.sh "$d" "beelink-$label" -- $penv "$@"
   echo "$(date -Is) done $label: $(tail -1 $d/run.log)"
   sleep 5
+done
+for tree in ${GRABS:-}; do
+  for mode in fresh hold; do
+    o=$D/grabs/$tree-$mode; rm -rf "$o"
+    if [ $mode = fresh ]; then extra="--at 0,5,12.5,20,40"; else extra="--at 0,2,4,6,8 --seq --hold"; fi
+    # shellcheck disable=SC2086
+    QT_QPA_PLATFORM=offscreen PYTHONPATH=$D/$tree/src timeout 600 "$PY" $D/$tree/docs/perf/mappaint2/mapbench.py \
+      --data /data/makerplane-data --grab "$o" $extra > "$o.log" 2>&1
+    echo "$(date -Is) grabs $tree $mode: $(tail -c 300 "$o.log")"
+  done
 done
 sh $D/base/docs/perf/frame1/bl-down.sh
 echo "live checkout after $(git -C $HOME/src/pyEfis rev-parse HEAD) (before $live_before)"
