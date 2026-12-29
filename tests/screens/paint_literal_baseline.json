@@ -47,7 +47,7 @@
   "src/pyefis/instruments/button/__init__.py": 7,
   "src/pyefis/instruments/cas/__init__.py": 3,
   "src/pyefis/instruments/checklist/__init__.py": 13,
-  "src/pyefis/instruments/data_status/__init__.py": 10,
+  "src/pyefis/instruments/data_status/__init__.py": 11,
   "src/pyefis/instruments/described/paint.py": 1,
   "src/pyefis/instruments/described/widget.py": 1,
   "src/pyefis/instruments/edit_focus.py": 4,
