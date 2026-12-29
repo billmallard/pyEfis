@@ -51,7 +51,7 @@ FIX keys it reads by default: `IAS`.
 | `ias_bug` | IASSEL bug and box | on | on / off | a target box at the top of the tape, shown whenever the IASSEL key exists, and the IASSEL bug, shown while the autopilot reports IAS active or armed |
 | `ias_bug_color` | IASSEL bug color | `#00ffff` | colour | colour of the IASSEL bug and the target box value |
 | `touch_edit` | Touch to set IASSEL | on | on / off | touch the IASSEL box, then turn the knob to set the autopilot's target airspeed: inner ring 1 kt, outer ring 10 kt, push syncs to the current airspeed. Works in any autopilot mode while the box is shown |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 Values it reads from the FIX item, set in fix-gateway (the aircraft parameters), not on the panel:
 
@@ -168,7 +168,7 @@ FIX keys it reads by default: `ALT`.
 | `vs_bug_color` | VSSEL bug color | `#00ffff` | colour | colour of the VSSEL bug |
 | `vs_bug_dbkey` | Selected-VS key | `VSSEL` | FIX key | FIX key holding the selected vertical speed (default VSSEL) |
 | `altitude` | Altitude in ft/m (Units button switches) | off | on / off | ticked: the readout starts in feet (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, feet, and does not switch |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 
@@ -217,7 +217,7 @@ FIX keys it reads by default: `VS`.
 | `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | 0 = transparent (show what's behind), 100 = solid |
 | `vs_box` | VSSEL box | on | on / off | a box at the top of the tape showing the autopilot's selected vertical speed (dashes when not set); turn off on a narrow layout |
 | `touch_edit` | Touch to set VSSEL | on | on / off | touch the VSSEL box, then turn the knob to set the autopilot's target vertical speed: inner ring 100 fpm, outer ring 500 fpm, push syncs to the current vertical speed |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 
@@ -272,7 +272,7 @@ FIX keys it reads by default: `VS`.
 | `vs_bug_color` | VSSEL bug color | `#00ffff` | colour | colour of the VSSEL bug and the target box value |
 | `vs_box` | VSSEL box | on | on / off | a box at the top of the tape showing the autopilot's selected vertical speed (dashes when not set); turn off on a narrow layout |
 | `touch_edit` | Touch to set VSSEL | on | on / off | touch the VSSEL box, then turn the knob to set the autopilot's target vertical speed: inner ring 100 fpm, outer ring 500 fpm, push syncs to the current vertical speed |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 

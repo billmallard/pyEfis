@@ -324,7 +324,7 @@ FIX keys it reads by default: `APCMD`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLA
 | `line_color` | Line colour | `#ffffff` | colour | key and box borders |
 | `target_color` | Target colour | `#00ffff` | colour | the selected values in the boxes |
 | `bg_color` | Background | `#000000` | colour | panel ground behind the keys and boxes |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 
