@@ -595,6 +595,8 @@ def main(argv=None):
     j.add_argument("--ledger", nargs="*", default=[])
     j.add_argument("--store-author", default=None, help="only this agent's comments are the store")
     j.add_argument("--prs", default="", help="JSON from 'prs'; required when a baseline exists")
+    j.add_argument("--repo", default="", help="a pyEfis clone: judge each entry only on the PRs "
+                                              "merged between its baseline and it")
     j.add_argument("--out", default="", help="write the judged entries (JSON lines) here")
     j.add_argument("--emit-store", default="", help="write a ready-to-POST store comment here")
     r = sub.add_parser("report")
@@ -645,7 +647,11 @@ def main(argv=None):
             if b is not None and prs_all is None:
                 sys.exit("judge: a baseline exists for %s %s; pass --prs (frame2.py prs %s %s)"
                          % (x["scene"], x["bench"], b["rev"][:10], x["rev"][:10]))
-            v, xe = judge_entry(x, b, ledger, prs_all or [])
+            prs = prs_all or []
+            if b is not None and a.repo:
+                inrange = set(prs_in_range(a.repo, b["rev"], x["rev"]))
+                prs = [p for p in prs if p["number"] in inrange]
+            v, xe = judge_entry(x, b, ledger, prs)
             verdicts.append(v)
             judged.append(xe)
         print(json.dumps(verdicts, indent=1))
