@@ -10,12 +10,12 @@
 # on the Beelink (push.sh). Nothing is staged: the page runs offscreen from
 # that scratch tree beside the kiosk, on the same bus.
 #
-# 1. bench_hold.sh takes the bench lock, keeps the bench's plan aside, and
-#    holds the lock to the end of the flight.
-# 2. The session is submitted with data_out to the bench gateway's udp_in
+# 1. The session is submitted with data_out to the bench gateway's udp_in
 #    (49001) and listed in ~/sitlbench/flythrough, so the standing service
 #    stays in attitude and restarts nothing.
-# 3. In the hold the flight script starts; on READY the session is released
+# 2. Once it holds, bench_hold.sh takes the bench lock, keeps the bench's plan
+#    aside, and holds the lock to the end of the flight.
+# 3. The flight script starts; on READY the session is released
 #    and GO written. On DONE the session is cancelled.
 # 4. bench_hold.sh puts the bench's own plan back; the run's files, the
 #    gateway's journal for the flight and the session record are collected.
@@ -53,16 +53,6 @@ until $BL "grep -q '\"position\": \"attitude\"' ~/sitlbench/status.json && grep 
 done
 say "sitlbench in attitude"
 
-# 1. the bench lock
-$BL "cd $R; rm -rf $RUN; mkdir -p $RUN; setsid nohup timeout 6000 flock -w 900 /tmp/pyefis-bench.lock sh $KIT/bench_hold.sh $RUN > $RUN/bench_hold.out 2>&1 < /dev/null & echo hold asked" | tee -a "$LOG"
-n=0
-until $BL "test -f $R/$RUN/LOCKED"; do
-  n=$((n+1))
-  [ $n -gt 100 ] && { say "no bench lock in 1000 s"; $BL "touch $R/$RUN/STOP"; exit 1; }
-  sleep 10
-done
-say "bench lock held: $($BL "cat $R/$RUN/bench_hold.log")"
-
 teardown() {
   $BL "touch $R/$RUN/STOP" 2>/dev/null
   if [ -n "${SID:-}" ]; then
@@ -84,7 +74,7 @@ teardown() {
 }
 trap teardown EXIT
 
-# 2. the session
+# 1. the session
 REQ=$(python3 -c "import json; print(json.dumps({'profile_yaml': open('$D/$PROF').read(), 'issue': 'AER-9376', 'any_time': True, 'aircraft': 'sr22', 'controller': {'kind': 'external', 'data_out': '10.110.10.241:49001', 'hold_s': 600}}))")
 OUT=$(curl -s -m 20 -X POST -H "$H" -H 'Content-Type: application/json' "$B/sessions" -d "$REQ")
 say "submit: $OUT"
@@ -104,6 +94,18 @@ while :; do
   sleep 10
 done
 say "holding"
+
+# 2. the bench lock, taken only once the session holds (GOMISS1: a queue of
+# sibling sessions would otherwise keep the lock for an hour)
+$BL "cd $R; rm -rf $RUN; mkdir -p $RUN; setsid nohup timeout 3000 flock -w 420 /tmp/pyefis-bench.lock sh $KIT/bench_hold.sh $RUN > $RUN/bench_hold.out 2>&1 < /dev/null & echo hold asked" | tee -a "$LOG"
+n=0
+until $BL "test -f $R/$RUN/LOCKED"; do
+  n=$((n+1))
+  [ $n -gt 45 ] && { say "no bench lock in 450 s, inside the session's 600 s hold"; $BL "touch $R/$RUN/STOP"; cancel; exit 1; }
+  sleep 10
+done
+say "bench lock held: $($BL "cat $R/$RUN/bench_hold.log")"
+
 
 # 3. the flight
 $BL "cd $R; setsid nohup ~/pyefis-venv/bin/python $KIT/gomiss1_flight.py --mode $MODE --out $RUN --pyefis pyefis --fgw ~/src/fix-gateway > $RUN/flight.out 2>&1 < /dev/null & echo started" | tee -a "$LOG"
