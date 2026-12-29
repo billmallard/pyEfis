@@ -191,7 +191,7 @@ def scenes(out):
     ])
 
     words_at_map = B(STRIP_H, fpl_strip, "MAP: STRAIGHT AHEAD 096\u00b0",
-                     "Nothing turns until you choose", "Fly the missed")
+                     "The plan holds 096\u00b0 until you choose", "Fly the missed")
     # Option 1: the words, a leg line, and NAV kept through the MAP's suspend.
     panel(out, "option1.png", "Option 1: say it plainly, keep NAV on (no new mode)", [
         ("At the MAP: NAV stays on the final course; the strip says what the airplane does", [
@@ -218,11 +218,9 @@ def scenes(out):
             B(FMA_H, fma, "AP", "GPS", "", "VS +700", "ALT 4600"),
             B(LEG_H, leg_line, "096\u00b0 TO 2000 FT", "then R turn direct BOYVA, 4600"),
             B(MSG_H, message, "ALT SEL 4600: the missed approach altitude", CYAN)]),
-        ("Pressed 2 nm early: nothing turns; the missed starts at the MAP by itself", [
-            B(FMA_H, fma, "AP", "GPS", "", "VS +700", "ALT 4600"),
-            B(LEG_H, leg_line, "TO RW09 (MAP), NO TURN", "then 096\u00b0 to 2000, R turn BOYVA"),
-            B(STRIP_H, fpl_strip, "MISSED: STARTS AT RW09", "1.4 NM, straight ahead until then",
-              "Cancel", color=CYAN)]),
+        ("Pressed while descending: ALT SEL is not changed; the airplane levels at the MDA", [
+            B(FMA_H, fma, "AP", "GPS", "", "VS -700", "ALT 2120"),
+            B(MSG_H, message, "Descending: ALT SEL left at 2120", AMBER)]),
     ])
 
     # Option 3: one GO AROUND key: the climb, the missed and the altitude.
@@ -233,7 +231,7 @@ def scenes(out):
             B(FMA_H, fma, "AP", "GPS", "", "CLIMB +700", "ALT 4600", boxed=("vert",)),
             B(LEG_H, leg_line, "096\u00b0 TO 2000 FT", "then R turn direct BOYVA, 4600"),
             B(MSG_H, message, "GOING MISSED: ADD POWER", AMBER)]),
-        ("Pressed 2 nm early: it climbs at once, and turns nowhere before the MAP", [
+        ("Pressed 2 nm early: it climbs at once; the missed starts at the MAP, once climbing above the MDA", [
             B(FMA_H, fma, "AP", "GPS", "", "CLIMB +700", "ALT 4600", boxed=("vert",)),
             B(LEG_H, leg_line, "TO RW09 (MAP), NO TURN", "then 096\u00b0 to 2000, R turn BOYVA")]),
         ("With the autopilot off: the flight director comes on in the same modes; AP not engaged", [
