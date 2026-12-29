@@ -64,6 +64,27 @@ tail -3 "$D/force.log"
 grep -q "HDMI-2 connected" "$D/force.log" || { echo "HDMI-2 NOT FORCED"; exit 4; }
 export PY SERVER=Xorg DISPLAY_ENV="DISPLAY=:0 QT_QPA_PLATFORM=xcb"
 one="DDB_CONFIG=$D/cfg/main-1920x1200/default.yaml DDB_MAIN_OUTPUT=HDMI-2"
+# The gateway's map control keys: the config binds ND mode, orientation and
+# range to them, and another writer can change them mid-batch.
+mapkeys() { python3 - <<'PY'
+import socket, time
+s = socket.create_connection(("127.0.0.1", 3490), 3)
+for k in ("MAPNDMODE", "MAPORIENT", "MAPRANGE"):
+    s.sendall(("@r%s\n" % k).encode())
+time.sleep(0.5)
+s.settimeout(0.5)
+out = b""
+try:
+    while True:
+        d = s.recv(65536)
+        if not d:
+            break
+        out += d
+except OSError:
+    pass
+print(" ".join(sorted(set(l[2:] for l in out.decode(errors="replace").splitlines() if l.startswith("@r")))))
+PY
+}
 for run in $runs; do
   label=${run%%=*} tree=${run#*=}
   d=$D/runs/beelink-$label
@@ -76,11 +97,11 @@ for run in $runs; do
   rm -rf "$d"
   export REPO=$D/$tree
   idle || echo "WARNING: sim bench not idle at start of $label"
-  echo "$(date -Is) start $label tree $tree rev $(git -C $REPO rev-parse --short HEAD)"
+  echo "$(date -Is) start $label tree $tree rev $(git -C $REPO rev-parse --short HEAD) keys $(mapkeys)"
   # shellcheck disable=SC2086
   env EXTRA_META="{\"bench\": \"beelink\", \"issue\": \"AER-9374\", \"tree\": \"$tree\"}" \
     sh $REPO/tools/dual_display_bench.sh "$d" "beelink-$label" -- $penv "$@"
-  echo "$(date -Is) done $label: $(tail -1 $d/run.log)"
+  echo "$(date -Is) done $label: $(tail -1 $d/run.log) keys $(mapkeys)"
   sleep 5
 done
 mkdir -p $D/grabs

@@ -49,10 +49,48 @@ Built by `make_tables.py` from the run directories in `raw-*.tgz`. Repeats min-m
 | 1. north-up turn reuses the layer image (`b97ca4df`) | 2 | 88.2-94.5 | 8.90-9.52 | 9.0%-9.7% | 15.02-15.17 | 978-979 |
 | 5. a pose already drawn is not drawn again (`c1517224`) | 2 | 60.7-60.9 | 6.14-6.16 | 6.2% | 15.50-15.54 | 978-979 |
 
+## Beelink: map paint per step (per-layer probe runs)
+
+| Step | Runs | Map paint ms/s | ms a paint | Paints/s | Layer redraws/s | SVS /s |
+|---|---|---|---|---|---|---|
+| `dev` + the probe (`6446933c`) | 2 | 126.0-126.6 | 12.60-12.66 | 10.00 | 10.00 | 30.15-30.17 |
+| 1. north-up turn reuses the layer image (`b97ca4df`) | 2 | 104.9-105.5 | 10.50-10.57 | 9.98-9.99 | 7.38-7.47 | 30.19-30.25 |
+| 2. fixes layer allocations (`d3c9fa77`) | 2 | 99.1-101.0 | 9.91-10.10 | 10.00 | 7.37-7.38 | 30.22-30.24 |
+| 3. north-up turn repaints only ownship (`29bfbf0d`) | 2 | 102.3-103.0 | 10.23-10.30 | 10.00 | 7.08-7.52 | 30.17-30.22 |
+| 4. radar halo cached (`75aaa326`) | 2 | 70.3-99.9 | 7.03-10.00 | 9.99 | 7.16-7.48 | 30.24-30.25 |
+| 5. a pose already drawn is not drawn again (`c1517224`) | 2 | 64.7-92.9 | 6.47-9.29 | 10.00 | 6.12-6.30 | 30.25-30.26 |
+
+## Beelink: per layer, base and final (mean of the repeats)
+
+| Section | base ms/s | base calls/s | final ms/s | final calls/s |
+|---|---|---|---|---|
+| layer fixes | 33.5 | 10.00 | 15.2 | 6.21 |
+| nd | 23.3 | 10.00 | 23.3 | 10.00 |
+| layer airways | 17.3 | 10.00 | 10.7 | 6.21 |
+| image redraw (fill, blit) | 6.9 | 10.00 | 4.3 | 6.21 |
+| overlay nexrad | 6.8 | 10.00 | 6.7 | 10.00 |
+| rest of the paint (ownship, chip, painter) | 6.5 | 10.00 | 4.9 | 10.00 |
+| layer airports | 4.9 | 10.00 | 2.7 | 6.21 |
+| layer terrain | 4.1 | 10.00 | 2.6 | 6.21 |
+| layer flight_plan | 4.1 | 10.00 | 2.6 | 6.21 |
+| overlay flight_category | 3.9 | 10.00 | 3.7 | 10.00 |
+| layer nexrad | 3.8 | 10.00 | 2.5 | 6.21 |
+| layer range_rings | 3.7 | 10.00 | 2.5 | 6.21 |
+| perf chip | 2.5 | 10.00 | 3.2 | 10.00 |
+| overlay traffic | 1.7 | 10.00 | 1.5 | 10.00 |
+| layer traffic | 1.0 | 10.00 | 1.6 | 6.21 |
+| overlay glide | 1.2 | 10.00 | 1.1 | 10.00 |
+| image reuse (blit) | - | - | 0.7 | 3.79 |
+| layer flight_category | 0.7 | 10.00 | 0.4 | 6.21 |
+| layer glide | 0.1 | 10.00 | 0.1 | 6.21 |
+| **Total** | **126.1** | | **90.2** | |
+
 ## What forced each layer redraw (`why_patch.py`)
 
 | Bench, tree | Seconds | Layer redraws | Reuses | Redraws by what changed (top 4) |
 |---|---|---|---|---|
+| beelink base | 135 | 1302 | 0 | layer_gen + frame_seq + pose:track: 493; layer_gen + pose:track: 466; layer_gen + frame_seq + pose:lon + pose:track: 93; layer_gen + frame_seq + pose:lat + pose:track: 89 |
+| beelink final | 135 | 761 | 543 | layer_gen + frame_seq: 426; layer_gen + frame_seq + pose:lon: 121; layer_gen + frame_seq + pose:lat: 118; layer_gen + pose:lat: 45 |
 | pi5 base | 135 | 1275 | 0 | layer_gen + pose:track: 933; layer_gen + pose:lat + pose:track: 164; layer_gen + pose:lon + pose:track: 163; layer_gen + frame_seq + pose:track: 7 |
 | pi5 fix1 | 135 | 514 | 760 | layer_gen: 174; layer_gen + pose:lon: 143; layer_gen + pose:lat: 124; pose:lat: 38 |
 | pi5 final | 135 | 339 | 945 | layer_gen + pose:lat: 162; layer_gen + pose:lon: 160; layer_gen + pose:lat + pose:lon: 6; layer_gen + frame_seq: 5 |

@@ -41,6 +41,27 @@ systemctl --user is-active pyefis.service labwc.service
 export PY=$HOME/pyEfis/.venv/bin/python SERVER=labwc
 export DISPLAY_ENV="QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) QT_WAYLAND_DISABLE_WINDOWDECORATION=1"
 one="DDB_CONFIG=$CFG/main-1920x1200/default.yaml DDB_MAIN_OUTPUT=HDMI-A-2"
+# The gateway's map control keys: the config binds ND mode, orientation and
+# range to them, and another writer can change them mid-batch.
+mapkeys() { python3 - <<'PY'
+import socket, time
+s = socket.create_connection(("127.0.0.1", 3490), 3)
+for k in ("MAPNDMODE", "MAPORIENT", "MAPRANGE"):
+    s.sendall(("@r%s\n" % k).encode())
+time.sleep(0.5)
+s.settimeout(0.5)
+out = b""
+try:
+    while True:
+        d = s.recv(65536)
+        if not d:
+            break
+        out += d
+except OSError:
+    pass
+print(" ".join(sorted(set(l[2:] for l in out.decode(errors="replace").splitlines() if l.startswith("@r")))))
+PY
+}
 for run in $runs; do
   label=${run%%=*} tree=${run#*=}
   d=$D/runs/pi5-$label
@@ -52,11 +73,11 @@ for run in $runs; do
   esac
   rm -rf "$d"
   export REPO=$D/$tree
-  echo "$(date -Is) start $label tree $tree rev $(git -C $REPO rev-parse --short HEAD)"
+  echo "$(date -Is) start $label tree $tree rev $(git -C $REPO rev-parse --short HEAD) keys $(mapkeys)"
   # shellcheck disable=SC2086
   env EXTRA_META="{\"bench\": \"pi5\", \"issue\": \"AER-9374\", \"tree\": \"$tree\"}" \
     sh $REPO/tools/dual_display_bench.sh "$d" "pi5-$label" -- $penv "$@"
-  echo "$(date -Is) done $label: $(tail -1 $d/run.log)"
+  echo "$(date -Is) done $label: $(tail -1 $d/run.log) keys $(mapkeys)"
   sleep 5
 done
 mkdir -p $D/grabs
