@@ -120,6 +120,11 @@ _STATE_SUSP = 3
 _STATE_OBS = 4
 # FPLPHASE once a course reversal's circuit has begun (fix-gateway PA13).
 _REVERSAL_PHASES = frozenset({"HOLD", "PTURN"})
+# After the course reversal answer changes, the strip's button is ignored
+# this long (NOPT2, Design review on pyEfis#1138): each answer puts the
+# button that undoes it under the finger that just pressed, and a tap fires
+# on press, so a double tap or a bounced touch would take the answer back.
+_REVERSAL_HOLDOFF_S = 1.0
 _APR_TEXT = {0: "", 1: "APR ARM", 2: "LNAV", 3: "MISSED"}
 # Expired procedure data (PA9): the data-status screen's expired amber.
 _EXPIRED_COLOR = "#ffb000"
@@ -500,6 +505,8 @@ class FlightPlan(QWidget):
         # Reversal can put it back until the fix is reached, or None. Page
         # state too: the plain fix on the bus no longer says a hold was there.
         self._straight_in_coded = None
+        # When the answer last changed (self._clock), for _REVERSAL_HOLDOFF_S.
+        self._reversal_changed_at = None
         # Expect further clearance (BRF22, pyEfis #803): ``(hold slot,
         # time)`` for each pilot hold given an EFC in the editor. Page
         # state only: the engine is not told and no FIX key carries it.
@@ -2384,20 +2391,28 @@ class FlightPlan(QWidget):
         """The strip's Fly the Course Reversal. Unanswered, the coded leg is
         flown as it is, so the bus is not touched and the strip says so.
         After Cleared Straight In, the coded slot is put back."""
-        strip = self._reversal_strip()
+        strip = None if self._reversal_holding_off() else self._reversal_strip()
         if strip is None:
             self.update()
         elif strip[1] == "straight":
             self._restore_course_reversal(strip[0])
         else:
             self._reversal_flown = self._reversal_key(self._plan.waypoints[strip[0]])
+            self._reversal_changed_at = self._clock()
             self.update()
 
     def _cleared_straight_in_active(self):
         """The strip's Cleared Straight In: the active slot."""
-        strip = self._reversal_strip()
+        strip = None if self._reversal_holding_off() else self._reversal_strip()
         if strip is not None and strip[1] in ("ask", "fly"):
             self._cleared_straight_in(strip[0])
+
+    def _reversal_holding_off(self):
+        """The strip's buttons are ignored for _REVERSAL_HOLDOFF_S after the
+        answer changes. Touch and encoder both come through the strip's
+        handlers; the fix menu, a deliberate second step, does not."""
+        at = self._reversal_changed_at
+        return at is not None and self._clock() - at < _REVERSAL_HOLDOFF_S
 
     def _seg_fix_straight_in(self):
         i = self._seg_fix_menu
@@ -2430,6 +2445,7 @@ class FlightPlan(QWidget):
             return
         self._straight_in_coded = (coded, self._segment_key(i))
         self._reversal_flown = None
+        self._reversal_changed_at = self._clock()
         self._plan_dirty = True
         self._commit()
 
@@ -2452,6 +2468,7 @@ class FlightPlan(QWidget):
             return
         self._straight_in_coded = None
         self._reversal_flown = self._reversal_key(wp)
+        self._reversal_changed_at = self._clock()
         self._plan_dirty = True
         self._commit()
 

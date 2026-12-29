@@ -11,9 +11,11 @@ the checkout CI fetches (``FIXGW_FLIGHTPLAN_ENGINE``; locally
 Route: AAA (34N 120W), BBB (a VOR 50 nm east), CCC. The hold is at BBB.
 """
 
+import time
 from types import SimpleNamespace
 
 import pytest
+from PyQt6.QtCore import QPoint, Qt
 
 from pyefis.flightplan import fixbridge, geo, hold, vocab
 from pyefis.flightplan import model as fp_model
@@ -466,6 +468,9 @@ def _at(page, state, act, phase=""):
 
 
 def _ktys_loaded(page):
+    # A clock _later moves on, for the strip's hold-off (NOPT2).
+    page._t_offset = 0.0
+    page._clock = lambda: time.monotonic() + page._t_offset
     page._plan, goodl, rkytp, gross, gross_hold = _ktys_r23l()
     page._commit()
     return goodl, rkytp, gross, gross_hold
@@ -667,6 +672,11 @@ def test_the_untouched_plan_enters_the_hold_on_the_engine(page, engine_mod):
 
 # -- change the answer until the fix is reached (NOPT2, pyEfis #1092) ----------
 
+def _later(page):
+    """Past the strip's hold-off after the answer changed."""
+    page._t_offset += flight_plan._REVERSAL_HOLDOFF_S + 0.1
+
+
 def _coded(fix, n=1):
     return tuple(_slot(fix, n, name) for name in ("ID", "PT", "CRS", "DST", "TURN", "FLAGS"))
 
@@ -692,6 +702,7 @@ def test_after_fly_the_strip_stays_up_with_cleared_straight_in(page):
     _at(page, 2, 1)
     page._fly_course_reversal()
     assert _strip(page) == (["HOLD AT GOODL"], {"_cleared_straight_in_active"})
+    _later(page)
     page._cleared_straight_in_active()
     assert _slot(page.fixdb, 1, "PT") == "TF"
     _at(page, 2, 1)
@@ -706,6 +717,7 @@ def test_fly_after_straight_in_puts_the_slot_back_as_loaded(page):
     page._cleared_straight_in_active()
     assert _coded(page.fixdb)[1:5] == ("TF", 0.0, 0.0, "")
     _at(page, 2, 1)
+    _later(page)
     seq = page.fixdb.db.get_item("FPLSEQ").value
     page._fly_course_reversal()
     assert page.fixdb.db.get_item("FPLSEQ").value != seq          # committed
@@ -726,7 +738,9 @@ def test_the_answer_changes_back_and_forth_and_ends_as_loaded(page):
         _at(page, 1, 1)
         page._cleared_straight_in_active()
         _at(page, 1, 1)
+        _later(page)
         page._fly_course_reversal()
+        _later(page)
     assert _coded(page.fixdb) == loaded
     assert page.sent == []
 
@@ -764,9 +778,11 @@ def test_a_procedure_turn_changes_back_the_same_way(page):
     _at(page, 2, 1)
     page._fly_course_reversal()
     assert _strip(page) == (["PROCEDURE TURN AT GOODL"], {"_cleared_straight_in_active"})
+    _later(page)
     page._cleared_straight_in_active()
     _at(page, 2, 1)
     assert _strip(page) == (["STRAIGHT IN AT GOODL"], {"_fly_course_reversal"})
+    _later(page)
     page._fly_course_reversal()
     assert _coded(page.fixdb) == loaded
     _at(page, 2, 1, "PTURN")
@@ -796,6 +812,7 @@ def test_the_encoder_reaches_the_other_answer(page):
     _at(page, 2, 1)
     page._cleared_straight_in_active()
     _at(page, 2, 1)
+    _later(page)
     page.enc_highlight(True)
     assert page.enc_select() is True
     ring = page._enc_prepare()
@@ -816,12 +833,77 @@ def test_a_plain_fix_of_another_procedure_is_not_put_back(page):
     assert page._straight_in_coded is None
 
 
+@pytest.mark.parametrize("first, second", [
+    ("_cleared_straight_in_active", "_fly_course_reversal"),
+    ("_fly_course_reversal", "_cleared_straight_in_active")])
+def test_a_double_press_keeps_the_first_answer(page, first, second):
+    # Design, pyEfis#1138: each answer puts its undo under the finger.
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    getattr(page, first)()
+    _at(page, 2, 1)
+    after_first = _coded(page.fixdb), _strip(page)
+    getattr(page, second)()                                # 0 s later: a bounce
+    _at(page, 2, 1)
+    assert (_coded(page.fixdb), _strip(page)) == after_first
+    page._t_offset += flight_plan._REVERSAL_HOLDOFF_S - 0.2  # still inside it
+    getattr(page, second)()
+    _at(page, 2, 1)
+    assert (_coded(page.fixdb), _strip(page)) == after_first
+    _later(page)                                           # a deliberate press
+    getattr(page, second)()
+    _at(page, 2, 1)
+    assert (_coded(page.fixdb), _strip(page)) != after_first
+
+
+def test_a_double_tap_on_the_glass_keeps_cleared_straight_in(page, qtbot):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page.grab()
+    x, y, bw, bh, _cb = _banner_targets(page)["_cleared_straight_in_active"]
+    centre = QPoint(int(x + bw / 2), int(y + bh / 2))
+    for _ in range(2):
+        qtbot.mouseClick(page, Qt.MouseButton.LeftButton, pos=centre)
+        _at(page, 2, 1)
+        page.grab()
+    assert _slot(page.fixdb, 1, "PT") == "TF"
+    assert _strip(page) == (["STRAIGHT IN AT GOODL"], {"_fly_course_reversal"})
+
+
+def test_the_encoder_push_is_held_off_too(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page._cleared_straight_in_active()
+    _at(page, 2, 1)
+    page.enc_highlight(True)
+    assert page.enc_select() is True
+    ring = page._enc_prepare()
+    names = [getattr(cb, "__name__", "") for _k, _r, cb in ring]
+    while page._enc_focus is None or names[page._enc_focus] != "_fly_course_reversal":
+        page.enc_changed(1)
+    page.enc_clicked()
+    assert _slot(page.fixdb, 1, "PT") == "TF"
+
+
+def test_the_fix_menu_is_not_held_off(page):
+    # The menu is a deliberate second step, not under the finger.
+    _ktys_loaded(page)
+    loaded = _coded(page.fixdb)
+    _at(page, 2, 1)
+    page._cleared_straight_in_active()
+    _at(page, 2, 1)
+    page._open_seg_fix_menu(0)
+    page._seg_fix_fly_reversal()
+    assert _coded(page.fixdb) == loaded
+
+
 def _change_answer(e, page, engine_mod, *answers):
     """At step 4, give each answer in turn on the strip and reload the
     engine as the bus would; the direct-to into GOODL is kept each time."""
     def answer(lat, lon):
         for press in answers:
             _at(page, 2, 1)
+            _later(page)
             press()
             wps, segs = _engine_route(engine_mod, page.fixdb)
             assert e.load_route(wps, "T", int(page.fixdb.db.get_item("FPLSEQ").value), segs) is None
