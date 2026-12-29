@@ -29,6 +29,14 @@ def main(top, before, after):
     for mode in ("fresh", "hold"):
         a, b = os.path.join(top, before + "-" + mode), os.path.join(top, after + "-" + mode)
         ja, jb = (json.load(open(os.path.join(d, "grabs.json"))) for d in (a, b))
+        for name, j, d in ((before, ja, a), (after, jb, b)):
+            # The tree that drew the frames, not the one asked for: a
+            # mapbench.py run from another tree imports that tree's code.
+            if "map_module" in j:
+                print("<!-- %s %s: rev %s, %s -->" % (name, mode, j["rev"][:8], j["map_module"]))
+        if ja.get("rev") and ja.get("rev") == jb.get("rev"):
+            print("\nERROR: %s and %s were drawn by the same revision %s" % (before, after, ja["rev"][:8]))
+            return 2
         seen = set()
         for fa, fb in zip(ja["frames"], jb["frames"]):
             pa, pb = os.path.join(a, fa["png"]), os.path.join(b, fb["png"])

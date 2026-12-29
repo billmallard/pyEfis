@@ -189,8 +189,12 @@ if a.grab:
         img.save(path)
         out.append({"t": t, "png": os.path.basename(path), "settled": ok,
                     "layer_redraws": w.perf.layer_renders, "layer_reuses": w.perf.layer_reuses})
+    import subprocess
+    rev = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True,
+                         text=True).stdout.strip()
     json.dump({"seq": a.seq, "hold": a.hold, "size": [a.w, a.h], "range_nm": a.range,
-               "font": a.font, "frames": out}, open(os.path.join(a.grab, "grabs.json"), "w"), indent=1)
+               "font": a.font, "rev": rev, "map_module": moving_map.__file__,
+               "frames": out}, open(os.path.join(a.grab, "grabs.json"), "w"), indent=1)
     print(json.dumps(out))
     sys.stdout.flush()
     os._exit(0)
