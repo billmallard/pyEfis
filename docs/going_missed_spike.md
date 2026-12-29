@@ -19,7 +19,7 @@ and below 500 ft AGL in all other operations, and nothing enforces that
   9 s after Fly the missed it flies the missed (m1); pressed 54 s after, it
   arms and never captures, and the airplane flies straight on, 8 nm past
   the MAP in 3 minutes, with nothing said (n1). Fly the missed starts the
-  missed's first turn at the MAP; a NAV press made after the airplane has
+  missed's first turn where the airplane is at the press; a NAV press made after the airplane has
   flown away from that turn waits for a path it is not closing on.
 - **Today a go-around takes 8 actions in 23 s** (m1): power, LVL, ALT SEL,
   Fly the missed, VS rate, VS, NAV, ALT SEL again. The MAP's suspend drops
@@ -73,6 +73,16 @@ section 3 is the same code flying X-Plane.
 - **A CA leg ends only on altitude.** It ends when the indicated altitude
   (`ALT`) is at or above its altitude (engine.py 318-323, 2654-2668), never
   on distance. Its course is held through a stand-in point 2 nm along it.
+  At KTRI the LNAV MDA (2,120 ft) is above the climb leg's 2,000, so from
+  the MDA the climb leg ends the moment it starts and the turn for BOYVA is
+  the first thing flown (m1). The climb leg is flown only from below 2,000:
+  a balked landing, or an approach with a lower minimum.
+- **A DF leg's coded turn starts where the leg starts.** Direct BOYVA,
+  turning right, is flown as a turn circle (standard rate, or 25 deg of bank
+  if that is wider) from where the leg begins, then the line to BOYVA (the
+  guidance table's DF row, fix-gateway#171). After Fly the missed it begins
+  where the airplane is at the press, on the final course (engine.py
+  1688-1735).
 
 ### 1.2 The autopilot
 
@@ -87,8 +97,14 @@ section 3 is the same code flying X-Plane.
   Fly the missed.
 - **A press toggles.** NAV pressed while NAV is active cancels it to ROL;
   pressed while armed, it disarms (computer.py 925-935). VS pressed engages
-  at the rate on `VSSEL`, which after a descent is still the descent rate
-  (computer.py 905-912).
+  at the rate on `VSSEL`, which after a descent is still the descent rate;
+  pressed while already in VS (or ALT), it re-syncs to the rate the airplane
+  has now (computer.py 905-912). The bench kit fell into that one itself
+  (m1's `manual.log`).
+- **NAV captures only when closing on its path.** Pressed away from the
+  path it arms and waits until the airplane is "within reach of the path,
+  closing" (computer.py, NAV). Armed and moving away, it waits without a
+  word (n1).
 - **ALT SEL is the pilot's alone.** Nothing loads a published altitude into
   it. A VS climb with ALT SEL below the airplane does not stop: the capture
   is armed only when ALT SEL lies ahead (computer.py 1228-1243).
@@ -109,7 +125,8 @@ section 3 is the same code flying X-Plane.
 Every quotation below was read in the text copy named beside it, in
 maos-workspace `reference/faa_text/`. AC 23-17C, the Advanced Avionics
 Handbook (FAA-H-8083-6), the 2013 flight path management report and AC
-120-71B were fetched for this study and saved there.
+120-71B were fetched for this study and are added there by
+maos-workspace#241.
 
 ### 2.1 What the pilot does, in what order
 
@@ -262,7 +279,7 @@ The same flight, with 45 s between VS and NAV, the time of a call to ATC
   airplane flew straight ahead on 096 and climbed: 2.6 nm past the MAP at
   the press, 8.4 nm past it at 189 s, still on track 089.
 - **Why.** Fly the missed starts the direct-BOYVA leg's coded right turn
-  where it is pressed, from the MAP. The needle and NAV measure from that
+  where the airplane is when it is pressed (here 0.3 nm past the MAP). The needle and NAV measure from that
   turn's circle, then the line to BOYVA (the guidance table's DF row). After
   54 s straight ahead the airplane was 1.7 nm off that path and moving away
   from it, and NAV captures only "within reach of the path, closing"
@@ -283,7 +300,11 @@ the code gives no other for an armed NAV on this leg.
 
 ![n1: altitude, IAS and heading for 300 s from the decision: straight ahead on 096 until the recovery](evidence/gomiss1/n1/timeline.png)
 
-RUNS-T1-E1
+### 3.3 t1 and e1: the missed that turns at once, and the early missed
+
+Queued on the bench on 2026-12-29 (KTRI RNAV 05, whose climb leg ends below
+its MDA; KTRI RNAV 09 decided 2.0 nm before the MAP). Their results are added
+here when flown.
 
 ## 4. How other systems do it
 
