@@ -1,0 +1,61 @@
+Option descriptor diff, origin/dev (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+fields changed, options per field:
+  depends_on: 64
+  doc: 43
+  group: 207
+  help: 185
+  maximum: 47
+  minimum: 47
+  tier: 207
+  unit: 109
+fields that reach the widget or the save (kind, default, enum, apply, binding, token, step), and labels, changed: 0
+
+Options that gained a range (the configurator refuses a save outside it):
+  airspeed_tape.encoder_order: 0 to 999 none
+  altimeter_tape.encoder_order: 0 to 999 none
+  altimeter_trend_tape.encoder_order: 0 to 999 none
+  arc_gauge.encoder_order: 0 to 999 none
+  atitude_indicator.bankAngleMaximum: 0 to 90 deg
+  atitude_indicator.bankMarkSize: 1 to 100 px
+  atitude_indicator.encoder_order: 0 to 999 none
+  atitude_indicator.majorDiv: 1 to 90 deg
+  atitude_indicator.majorDivWidth: 0 to 500 px
+  atitude_indicator.minorDiv: 1 to 90 deg
+  atitude_indicator.minorDivWidth: 0 to 500 px
+  atitude_indicator.numberedDiv: 1 to 90 deg
+  atitude_indicator.numberedDivWidth: 0 to 500 px
+  atitude_indicator.pitchDegreesShown: 10 to 90 deg
+  atitude_indicator.visiblePitchAngle: 1 to 90 deg
+  autopilot_panel.encoder_order: 0 to 999 none
+  button.encoder_order: 0 to 999 none
+  checklist.encoder_order: 0 to 999 none
+  com_radio.encoder_order: 0 to 999 none
+  flight_plan.encoder_order: 0 to 999 none
+  horizontal_bar_gauge.encoder_order: 0 to 999 none
+  listbox.encoder_order: 0 to 999 none
+  moving_map.clearance_green_ft: 0 to 10000 ft
+  moving_map.clearance_yellow_ft: 0 to 10000 ft
+  moving_map.flight_category_refresh_s: 1 to 600 s
+  moving_map.nexrad_refresh_s: 1 to 600 s
+  nav_radio.encoder_order: 0 to 999 none
+  numeric_display.encoder_order: 0 to 999 none
+  vertical_bar_gauge.encoder_order: 0 to 999 none
+  virtual_vfr.bankAngleMaximum: 0 to 90 deg
+  virtual_vfr.bankMarkSize: 1 to 100 px
+  virtual_vfr.encoder_order: 0 to 999 none
+  virtual_vfr.majorDiv: 1 to 90 deg
+  virtual_vfr.majorDivWidth: 0 to 500 px
+  virtual_vfr.minorDiv: 1 to 90 deg
+  virtual_vfr.minorDivWidth: 0 to 500 px
+  virtual_vfr.numberedDiv: 1 to 90 deg
+  virtual_vfr.numberedDivWidth: 0 to 500 px
+  virtual_vfr.pitchDegreesShown: 10 to 90 deg
+  virtual_vfr.svs_clearance_green_ft: 0 to 10000 ft
+  virtual_vfr.svs_clearance_yellow_ft: 0 to 10000 ft
+  virtual_vfr.svs_haze_distance_nm: 1 to 200 NM
+  virtual_vfr.svs_min_range_nm: 0 to 200 NM
+  virtual_vfr.svs_range_nm: 1 to 200 NM
+  virtual_vfr.visiblePitchAngle: 1 to 90 deg
+  vsi_pfd.encoder_order: 0 to 999 none
+  xpdr.encoder_order: 0 to 999 none
