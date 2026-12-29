@@ -7,7 +7,17 @@ section 3, and the mock-ups of its section 5. Flown on the Beelink on
 
 ## The runs
 
-RUNS-TABLE
+| Run | Session | Approach | Decision | Pilot actions | Result |
+|---|---|---|---|---|---|
+| `m1/` | xplane-bench `e581eda5dd6a`, 16:04Z | KTRI RNAV (GPS) RWY 9, LNAV MDA 2,120 | at the MAP's suspend | 8, the last at 23.5 s | NAV took the missed at once; the right turn, the climb to 4,600 and the hold at BOYVA flown coupled |
+| `n1/` | `04c3324ab7f6`, 16:27Z | the same | at the MAP; NAV 45 s after VS | 12 | NAV armed and never captured: straight ahead on 096, 8.4 nm past the MAP at 189 s; the recovery's NAV press disarmed it |
+| `t1/` | `4276c912c119`, 16:48Z | KTRI RNAV (GPS) RWY 5, LNAV MDA 1,998 | at the MAP's suspend | 7, the last at 20.4 s | the climb leg (to 1,698) ended at once; straight ahead to BUYBA and its hold, coupled |
+| `e1/` | `db3edcd05f67`, 17:02Z | KTRI RNAV 09 | 2.0 nm before the MAP | 9, the last at 54 s | NAV pressed twice (after LVL, after the suspend); no turn before the MAP; the hold flown coupled |
+
+Every session ends `cancelled`: the orchestrator ends it once the flight
+writes DONE. m1's `manual.log`: its descent rate was written by hand once,
+after the kit's own VS press re-synced VS to -100 fpm (fixed in the kit
+before n1).
 
 Each run directory holds `actions.jsonl` (every pilot action, timed from the
 decision), `legs.jsonl` (the engine's leg and the autopilot's modes at each

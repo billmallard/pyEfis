@@ -21,8 +21,9 @@ and below 500 ft AGL in all other operations, and nothing enforces that
   the MAP in 3 minutes, with nothing said (n1). Fly the missed starts the
   missed's first turn where the airplane is at the press; a NAV press made after the airplane has
   flown away from that turn waits for a path it is not closing on.
-- **Today a go-around takes 8 actions in 23 s** (m1): power, LVL, ALT SEL,
-  Fly the missed, VS rate, VS, NAV, ALT SEL again. The MAP's suspend drops
+- **Today a go-around takes 7 to 9 actions** (m1, t1, e1): power, LVL, ALT
+  SEL, Fly the missed, VS rate, VS, NAV, and often ALT SEL again or NAV
+  again. Going missed early (e1) needs NAV twice. The MAP's suspend drops
   NAV to wings level before the pilot does anything, and nothing on the PFD
   says what the next leg does or what ends it.
 - **The systems with the fewest actions tie the go-around press to the
@@ -300,12 +301,66 @@ the code gives no other for an armed NAV on this leg.
 
 ![n1: altitude, IAS and heading for 300 s from the decision: straight ahead on 096 until the recovery](evidence/gomiss1/n1/timeline.png)
 
-### 3.3 t1 and e1: the missed that turns at once, and the early missed
+### 3.3 t1: KTRI RNAV 05, the climb leg already behind
 
-Queued on the bench on 2026-12-29 (KTRI RNAV 05, whose climb leg ends below
-its MDA; KTRI RNAV 09 decided 2.0 nm before the MAP). Their results are added
-here when flown.
+KTRI RNAV (GPS) RWY 5 flown to its LNAV MDA (1,998 ft; level at 2,000). Its
+missed is "Climb to 5200 direct BUYBA and hold", coded `CA 049 +1698`, then
+`DF BUYBA`, then the hold. Full table: `evidence/gomiss1/t1/timeline.md`.
 
+- Fly the missed at 2,016 ft ended the climb leg at once, as at KTRI 09,
+  and made direct BUYBA active. BUYBA lies ahead on the runway's course, so
+  there was no turn: NAV, pressed 9 s later, captured at once and flew
+  straight to the hold, entered coupled at 366 s.
+- **7 actions in 20.4 s** (one ALT SEL: the chart's first altitude is its
+  last).
+
+Between them, m1 and t1 are the two shapes of "the climb leg is already
+behind you": at KTRI 09 the first thing flown is a 180 deg right turn
+(heading 096 to 305 by 100 s, starting 8 s after NAV), at KTRI 05 a straight
+line. Neither waits for a climb, because both MDAs are above the climb
+leg's altitude. A missed that climbs before it turns is flown only from
+below that altitude (a balked landing, an LPV DA); none was flown here.
+
+![t1: altitude, IAS and heading for 300 s from the decision: straight ahead on 050 to the hold](evidence/gomiss1/t1/timeline.png)
+
+### 3.4 e1: decided 2.0 nm before the MAP
+
+KTRI RNAV 09 again, the decision taken 2.0 nm before the MAP while still
+descending (2,165 ft, VS). The same presses, as far as today's controls
+allow: Fly the missed is not offered before the MAP. Full table:
+`evidence/gomiss1/e1/timeline.md`.
+
+- **LVL took NAV away.** LVL takes both axes, so the final course was lost
+  at the LVL press (5 s) and NAV had to be pressed again to keep it (17 s).
+  It captured at once: the airplane was still on the course.
+- **Nothing turned before the MAP**, as the AIM asks: NAV flew the final
+  course, climbing, to the MAP (45 s, 2,438 ft).
+- **At the MAP the suspend dropped NAV again** ("NAV lost: SUSP"), so the
+  pilot pressed Fly the missed (48 s) and NAV a second time (51 s); it
+  captured the turn at once, because it was pressed 3 s after Fly the
+  missed. The hold at BOYVA was entered at 428 s, coupled.
+- **9 actions, the last at 54 s**, two of them NAV.
+- An unrelated "Monitor lost: ROLL,PITCH" stood for 10 s at 191 s (an input
+  gap on the bench); the autopilot stayed on, as designed.
+
+![e1: altitude, IAS and heading for 300 s from the decision: climbing on 096 to the MAP, then the right turn](evidence/gomiss1/e1/timeline.png)
+
+### 3.5 What the four flights say
+
+| Run | Decision | Pilot actions | NAV presses | NAV took the missed | The pilot's last action |
+|---|---|---|---|---|---|
+| m1 | at the MAP | 8 | 1 | 0.3 s after its press | 23.5 s |
+| n1 | at the MAP, NAV 45 s late | 12 | 2 (the second disarmed it) | never; 8 nm straight ahead | 201 s |
+| t1 | at the MAP, KTRI 05 | 7 | 1 | at its press | 20.4 s |
+| e1 | 2 nm early | 9 | 2 | 0.3 s after its second press | 54 s |
+
+- Every run lost NAV at the MAP before the pilot had done anything.
+- Each NAV press after Fly the missed is a race: soon after it, NAV flies
+  the missed; late, it waits forever.
+- The climb began only when the pilot pressed VS, 14 to 17 s after the
+  decision; LVL held the airplane level until then.
+- From either MDA at KTRI, the coded climb leg ended at once; "until 2,000"
+  never applied.
 ## 4. How other systems do it
 
 Read in each maker's published pilot's guide or flight manual supplement.
@@ -458,7 +513,7 @@ be wired to the same request):
 
 | | Today (m1) | Option 1 | Option 2 | Option 3 |
 |---|---|---|---|---|
-| Pilot actions, decision to established | 8 (n1: 12, and 8 nm off the path) | 5 | 4 | 2 |
+| Pilot actions, decision to established | 7 to 9 (n1: 12, and 8 nm off the path) | 5 | 4 | 2 |
 | LVL needed | yes | no | no | no |
 | NAV pressed again | yes | no | no | no |
 | ALT SEL set by hand | twice (2,000, then 4,600) | once | no | no |
