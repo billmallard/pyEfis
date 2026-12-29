@@ -203,6 +203,129 @@ def test_picker_free_space_guard_disables_install(app):
     assert pk.btn_install.isEnabled() is False
 
 
+# --- PACKSIZE1 (pyEfis#1099): download size and installed size ---
+
+GB = 1 << 30
+
+SIZED = {
+    "ok": True, "generated": "2026-12-29T00:00:00Z",
+    "storage": {"root": "/data/makerplane-data",
+                "free_bytes": 30 * GB, "total_bytes": 120 * GB},
+    "packs": [
+        # Installed at the cycle on offer: the updater skips it.
+        {"id": "airports-conus", "name": "Airports & Runways", "kind": "navdata",
+         "status": "current", "severity": "none", "bytes": 100 << 20,
+         "installed_bytes": 100 << 20, "cycle": "2612", "available_cycle": "2612",
+         "tracked": True, "installed": True},
+        {"id": "terrain-us-west", "name": "Terrain", "kind": "terrain",
+         "status": "current", "severity": "none", "bytes": 3 * GB,
+         "installed_bytes": 7 * GB, "cycle": "1", "available_cycle": "1",
+         "tracked": True, "installed": True},
+        {"id": "terrain-us-east", "name": "Terrain", "kind": "terrain",
+         "status": "MISSING", "severity": "white", "bytes": 4 * GB,
+         "installed_bytes": 10 * GB, "cycle": None, "available_cycle": "1",
+         "tracked": False, "installed": False},
+        {"id": "water-na", "name": "Water", "kind": "water",
+         "status": "MISSING", "severity": "white", "bytes": 2 * GB,
+         "installed_bytes": 5 * GB, "cycle": None, "available_cycle": "1",
+         "tracked": False, "installed": False},
+    ],
+}
+
+
+def _strip_installed(doc):
+    return {**doc, "packs": [{k: v for k, v in p.items() if k != "installed_bytes"}
+                             for p in doc["packs"]]}
+
+
+def test_row_text_shows_both_sizes():
+    p = SIZED["packs"][2]
+    assert data_status.pack_size_text(p) == "4.0 GB download, 10.0 GB installed"
+
+
+def test_row_text_without_field_is_download_alone():
+    p = _strip_installed(SIZED)["packs"][2]
+    assert data_status.pack_size_text(p) == "4.0 GB"
+    # A malformed value is treated as absent, never shown.
+    assert data_status.pack_size_text({**p, "installed_bytes": "big"}) == "4.0 GB"
+    assert data_status.pack_size_text({**p, "installed_bytes": True}) == "4.0 GB"
+
+
+def test_picker_row_label_carries_both_sizes(app):
+    pk = data_status.PackPicker(doc=SIZED)
+    texts = [w.text() for w in pk.rows["terrain-us-east"].findChildren(
+        data_status.QLabel)]
+    assert any(t.startswith("4.0 GB download, 10.0 GB installed") for t in texts)
+    pk = data_status.PackPicker(doc=_strip_installed(SIZED))
+    texts = [w.text() for w in pk.rows["terrain-us-east"].findChildren(
+        data_status.QLabel)]
+    assert any(t.startswith("4.0 GB    ") for t in texts)
+
+
+def test_room_needed_counts_installed_size_plus_largest_held_download():
+    east, water = SIZED["packs"][2], SIZED["packs"][3]
+    # 10 + 5 installed, plus the 4 GB terrain zip held while it unpacks.
+    assert data_status.room_needed([east, water]) == 19 * GB
+
+
+def test_room_needed_skips_packs_already_current():
+    assert data_status.room_needed(SIZED["packs"][:2]) == 0
+    # ... but not when installing to a different drive.
+    assert data_status.room_needed(SIZED["packs"][:2], fresh_root=True) == \
+        (100 << 20) + 7 * GB + 3 * GB
+
+
+def test_room_needed_same_sizes_holds_nothing_extra():
+    p = {"bytes": 100, "installed_bytes": 100}
+    assert data_status.room_needed([p]) == 100
+
+
+def test_room_needed_without_field_is_download_sum():
+    packs = _strip_installed(SIZED)["packs"][2:]
+    assert data_status.room_needed(packs) == 6 * GB
+
+
+def test_picker_total_and_warning_use_installed_size(app):
+    pk = data_status.PackPicker(doc=SIZED)
+    pk.resize(800, 480)
+    assert pk.summary.text() == "2 selected  -  already installed"
+    assert pk.btn_install.isEnabled()
+    pk.checks["terrain-us-east"].setChecked(True)        # 10 + 4 held = 14 GB
+    assert pk.summary.text() == "3 selected  -  needs 14.0 GB"
+    assert pk.btn_install.isEnabled()
+    pk.checks["water-na"].setChecked(True)               # 15 + 4 = 19 GB of 30
+    assert pk.btn_install.isEnabled()
+    tight = {**SIZED, "storage": {**SIZED["storage"], "free_bytes": 12 * GB}}
+    pk = data_status.PackPicker(doc=tight)
+    pk.checks["terrain-us-east"].setChecked(True)
+    # The 4 GB download fits in 12 GB free; the 14 GB it needs does not.
+    assert pk.summary.text() == "3 selected  -  needs 14.0 GB, more than the 12.0 GB free"
+    assert pk.btn_install.isEnabled() is False
+
+
+def test_picker_warning_without_field_uses_download(app):
+    tight = {**_strip_installed(SIZED),
+             "storage": {**SIZED["storage"], "free_bytes": 12 * GB}}
+    pk = data_status.PackPicker(doc=tight)
+    pk.checks["terrain-us-east"].setChecked(True)
+    assert pk.summary.text() == "3 selected  -  needs 4.0 GB"
+    assert pk.btn_install.isEnabled()
+
+
+def test_storage_line_shows_installed_total(app):
+    pk = data_status.PackPicker(doc=SIZED, on_change_storage=lambda: None)
+    assert pk.storage_label.text().endswith("installed data uses 7.1 GB")
+    # A newly chosen drive holds none of it: the figure goes.
+    pk._apply_storage(DRIVES["drives"][1])
+    assert "installed data" not in pk.storage_label.text()
+
+
+def test_storage_line_without_field_omits_installed_total(app):
+    pk = data_status.PackPicker(doc=_strip_installed(SIZED))
+    assert "installed data" not in pk.storage_label.text()
+    assert data_status.installed_total(_strip_installed(SIZED)["packs"]) is None
+
+
 def _stub_run(w):
     """Replace DataStatus._run with a capture that records (args, on_finish)."""
     calls = []
