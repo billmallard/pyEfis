@@ -11,7 +11,7 @@ aircraft.
 `dev` at 82eec384 and fix-gateway `dev` at d0400e93 (both 2026-12-28). Rows RA-9, RA-12, RA-14,
 RA-25, RA-32 and RA-33 to RA-38 updated 2026-12-29 against fix-gateway `dev` at 947485c5, the
 provider monitoring contract (ILMON1). The functional hazard
-assessment, `fha_avionics_stack.md`, links its autopilot rows (AP-1 to AP-13) and its trim rows
+assessment, `fha_avionics_stack.md`, links its autopilot rows (AP-1 to AP-13; AP-14 has no trace row yet) and its trim rows
 (TRIM-1, TRIM-2) to the rows here (section 6).
 
 ---
