@@ -47,6 +47,57 @@ near the ground. The measured basis and what is left to show are in
 fix-gateway's
 [flight guidance design, section 9.12](https://github.com/billmallard/fix-gateway/blob/dev/doc/flight_guidance.md#912-limitations-the-minimum-use-heights-apmuh1).
 
+### What your servo controller brings
+
+The guidance computer works out the pitch and bank. The servo controller (the
+box that drives the servos) flies them. Every servo controller says what
+protection of its own it brings: limits it holds whatever it is told, an
+attitude sensor of its own, air data of its own, a check of its air data
+against a source no air pressure moves. One that says nothing is treated as
+bringing nothing. The monitors in the guidance computer are the same whatever
+the box brings.
+
+When you press `AP` or `LVL`, the guidance computer checks two things before it
+engages a servo controller that flies pitch and bank:
+
+| If the servo controller... | You see | The autopilot |
+|---|---|---|
+| has no limits of its own | **AP refused: servo controller has no limits of its own** | stays off |
+| has limits, but no attitude sensor of its own | **AP refused: servo controller has no attitude sensor of its own** | stays off |
+
+A press of `LVL` says `LVL refused: ...`. The first case leaves nothing between
+a wrong command and the control surfaces. The second may be flying on the
+display's own attitude, so a failing attitude source could fool the display,
+the flight director and the autopilot together, with only your standby
+instrument to show it. A simulator's servo controller is not refused. A
+servo controller that flies to targets, such as ArduPlane, keeps its own
+limits and attitude, and is not affected.
+
+**Your installation's setting.** You set once, in fix-gateway's guidance
+settings (`monitoring_tier`), what your installation is built for. It is never
+changed in flight. It changes no protection; it sets which of the heights of
+fix-gateway's design section 9.13 apply to you, as a personal minimum.
+
+| Setting | Built for | What it asks of the servo controller |
+|---|---|---|
+| `sim` | a simulator panel | nothing |
+| `soft_ifr` (the default) | one fix-gateway computer, day VFR included | its own limits |
+| `hard_ifr` | two fix-gateway computers, each a backup for the other | its own limits, attitude sensor and air data, and the air data cross-check |
+
+If your installation is short of what its setting asks, the autopilot still
+engages, and the message line says once what is short:
+
+- **AP on, not Hard IFR equipped: no backup computer, ...** names what the
+  installation lacks. No installation has a second computer yet, so a
+  `hard_ifr` installation always says this, and uses the `soft_ifr` heights.
+- **AP on: config says simulator, servo controller is real** means the
+  setting is `sim` on an installation that is not a simulator.
+
+**The heights for each setting are not published yet.** They have been
+measured on a simulator model, and are held until the autopilot has an early
+caution that warns when the airplane drifts from what you asked for, and that
+caution is measured. Until then, use the limitation at the top of this page.
+
 ## The autopilot panel
 
 ![The autopilot panel, layout full: HDG 271, VS +500 with a green label and border, IAS 110 and ALT SEL 6500 in the boxes; AP, FD, YD, NAV and VS keys with solid green bars, ALT with a white outline bar, and LVL in blue](../images/autopilot/autopilot_panel.png)
