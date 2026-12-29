@@ -28,4 +28,4 @@ Decision: the MAP's suspend, at 2102 ft.
 - Pilot actions after the decision: 8, the last at 23.5 s.
 - Lowest IAS in the first 120 s: 85 kt.
 - NAV flying a missed leg from: 20.6 s.
-- In the hold from: 402 s.
+- The engine in its hold phase (FPLPHASE HOLD) from: 402 s.
