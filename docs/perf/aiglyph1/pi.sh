@@ -13,6 +13,7 @@ set -u
 filter=${1:-.}
 D=${D:-/data/bench-scratch/aer9373}
 CFG=${CFG:-$HOME/bench-scratch/aer8918/cfg}
+PFX=${PFX:-}   # run-label prefix: round 2 (the label warm-up) used PFX=v2-
 here=$D/fix/docs/perf/aiglyph1
 exec 9>/tmp/pyefis-bench.lock
 flock -w 7200 9 || { echo "LOCK TIMEOUT"; exit 7; }
@@ -38,10 +39,13 @@ export DISPLAY_ENV="QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-0 XDG_RUNTIM
 for t in dev fix; do echo "$t $(git -C $D/$t rev-parse --short HEAD) $(git -C $D/$t log -1 --format=%s | head -c 70)"; done
 
 # 1. Frames. heading pitch roll; "t" = with terrain (KSBA), else symbology only.
+# On the Pi's aarch64, dev's old rotate-back left the label matrix off identity
+# at rolls 28 (m22 1+ulp), -20.7 (m11 1+2ulp), -17.4 (1+2ulp), -29.9 (1-ulp):
+# the cases that used a second glyph cache. The other rolls stayed identity.
 if echo frames | grep -qE "^($filter)"; then
   for t in dev fix; do for rep in 1 2; do
     while read -r name hd pt rl mode; do
-      out=$D/frames/$t-r$rep/$name.png; mkdir -p "$(dirname "$out")"
+      out=$D/frames/$PFX$t-r$rep/$name.png; mkdir -p "$(dirname "$out")"
       extra="--symbology-only"
       [ "$mode" = t ] && extra="--tiles /data/makerplane-data/terrain/tiles --range 15"
       # shellcheck disable=SC2086
@@ -56,6 +60,9 @@ bank-087-l22 87 3 -22.5 s
 bank-213-r7 213.4 -2 7.3 s
 bank-213-l13 213.4 -2 -12.9 s
 bank-311-r28 311 5 28 s
+ulp-087-l21 87 3 -20.7 s
+ulp-213-l17 213.4 -2 -17.4 s
+ulp-311-l30 311 5 -29.9 s
 terrain-level-087 87 3 0 t
 terrain-bank-087-r15 87 3 15 t
 POSES
@@ -81,7 +88,7 @@ fix-1win|fix|$one
 LIST
 }
 matrix | grep -E "^($filter)" | while IFS='|' read -r label tree penv; do
-  d=$D/runs/pi5-$label
+  d=$D/runs/pi5-$PFX$label
   rm -rf "$d"
   echo "$(date -Is) start $label"
   case $label in
@@ -89,7 +96,7 @@ matrix | grep -E "^($filter)" | while IFS='|' read -r label tree penv; do
   esac
   # shellcheck disable=SC2086
   env REPO=$D/$tree EXTRA_META="{\"bench\": \"pi5\", \"issue\": \"AER-9373\", \"tree\": \"$tree\"}" \
-    sh $D/$tree/tools/dual_display_bench.sh "$d" "pi5-$label" -- $penv
+    sh $D/$tree/tools/dual_display_bench.sh "$d" "pi5-$PFX$label" -- $penv
   wait
   echo "$(date -Is) done $label: $(tail -1 $d/run.log) blocks=$(grep -c 'Blocking on' $d/journal1.txt 2>/dev/null) gdb=$(grep -c '=== block' $d/gdb.txt 2>/dev/null)"
   sleep 5
