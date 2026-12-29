@@ -1,12 +1,17 @@
 """SECT7 (pyEfis #819): the moving map's VFR chart layer
 (map/layers/charts.py). Packs are built in the test, as in
-test_map_chart_tiles."""
+test_map_chart_tiles. CHARTSMOOTH1 (pyEfis #1102): the window is built at
+screen resolution and blitted smooth."""
+import math
+
 import numpy as np
 from PyQt6.QtGui import QImage, QPainter
 
 from pyefis.instruments import map as moving_map
+from pyefis.instruments.ai.camera import M_PER_DEG_LAT
 from pyefis.instruments.map import chart_tiles
 from pyefis.instruments.map.chart_tiles import level_for
+from pyefis.instruments.map.layers import charts as charts_mod
 from pyefis.instruments.map.layers import window_grid
 from pyefis.instruments.map.layers.charts import ChartsLayer
 from tests.instruments.test_map_chart_tiles import (CLEAR, K2, RED, centre,
@@ -31,10 +36,16 @@ def _layer(path, **opts):
     return lay
 
 
-def _xf(lat, lon, range_nm, w=400, h=400):
-    x = moving_map.MapTransform(lat, lon, range_nm, 0.0, w, h, 0.5)
+def _xf(lat, lon, range_nm, w=400, h=400, rot=0.0):
+    x = moving_map.MapTransform(lat, lon, range_nm, rot, w, h, 0.5)
     x.defer_render = True
     return x
+
+
+def _grid(x):
+    """The chart layer's window for *x*: screen resolution, exact."""
+    return window_grid(x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
+                       x.range_px, max_n=ChartsLayer._MAX_N, exact=True)
 
 
 def test_layer_is_registered_off_by_default_between_terrain_and_rivers(fix, qtbot):
@@ -69,19 +80,61 @@ def test_layer_renders_the_window_from_the_tiles(qapp, tmp_path):
     x = _xf(lat0, lon0, 5.0)
     job = (lay._key(x), x.lat0, x.lon0, x.range_nm, x.w, x.cover_h, x.range_px)
     img, meta = lay._work(job)
-    n, mpp, _c, lats, lons = window_grid(x.lat0, x.lon0, x.range_nm, x.w,
-                                         x.cover_h, x.range_px)
+    n, mpp, _c, lats, lons = _grid(x)
     assert (img.width(), img.height()) == (n, n) and meta == (lat0, lon0, mpp)
+    # One window pixel to a screen pixel (CHARTSMOOTH1).
+    assert math.isclose(mpp * x._px_per_m, 1.0)
+    assert n >= math.hypot(x.w, x.cover_h) * 1.25
     # The k=2 tile spans 0.25 deg (~15 NM): it fills the 5 NM window's
     # centre; pixels off the tile, where the pack has nothing, are clear.
+    assert img.format() == QImage.Format.Format_ARGB32_Premultiplied
     assert img.pixelColor(n // 2, n // 2).rgba() == RED
-    inside = (((lats > K2[0] / 4.0) & (lats < (K2[0] + 1) / 4.0))[:, None]
-              & ((lons > K2[1] / 4.0) & (lons < (K2[1] + 1) / 4.0))[None, :])
-    assert inside.any() and not inside.all()
+    # A pixel's centre a pixel or more inside the tile's edge is chart,
+    # a pixel or more outside is clear (the edge pixel itself blends).
+    dlat, dlon = lats[0] - lats[1], lons[1] - lons[0]
+
+    def band(v, lo, hi, d):
+        return (v > lo + d) & (v < hi - d), (v < lo - d) | (v > hi + d)
+    r_in, r_out = band(lats, K2[0] / 4.0, (K2[0] + 1) / 4.0, dlat)
+    c_in, c_out = band(lons, K2[1] / 4.0, (K2[1] + 1) / 4.0, dlon)
+    inside = r_in[:, None] & c_in[None, :]
+    outside = r_out[:, None] | c_out[None, :]
+    assert inside.any() and outside.any()
     alpha = np.array([[img.pixelColor(c, r).alpha() for c in range(0, n, 37)]
                       for r in range(0, n, 37)])
     assert (alpha[inside[::37, ::37]] == 255).all()
-    assert (alpha[~inside[::37, ::37]] == 0).all()
+    assert (alpha[outside[::37, ::37]] == 0).all()
+
+
+def test_a_window_inside_the_chart_is_opaque_rgb32(qapp, tmp_path):
+    # Every window pixel covered: blitted as RGB32, which Qt copies.
+    lat0, lon0 = centre(2, *K2, 320, 320)
+    lay = _layer(write_pack(tmp_path / "p.pack", _tiles_k2()))
+    x = _xf(lat0, lon0, 1.0)
+    img, _meta = lay._work((lay._key(x), x.lat0, x.lon0, x.range_nm, x.w,
+                            x.cover_h, x.range_px))
+    assert img.format() == QImage.Format.Format_RGB32
+    assert img.pixelColor(3, 3).rgba() == RED
+
+
+def test_the_window_is_built_for_the_range_it_is_shown_at(qapp, tmp_path):
+    # Within one range bucket the window is still rebuilt, so a settled
+    # map blits it unscaled (CHARTSMOOTH1); the bucket still decides which
+    # history entries replace each other.
+    lay = _layer(write_pack(tmp_path / "p.pack", _tiles_k2()))
+    a, b = _xf(39.6, -104.9, 10.0), _xf(39.6, -104.9, 10.2)
+    assert lay._key(a) != lay._key(b)
+    assert lay._key(a)[2][0] == lay._key(b)[2][0]
+
+
+def test_the_layer_blits_smooth(qapp, tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(charts_mod, "paint_window_images",
+                        lambda *a, **kw: seen.append(kw))
+    lat0, lon0 = centre(2, *K2, 320, 320)
+    lay = _layer(write_pack(tmp_path / "p.pack", _tiles_k2()))
+    lay.paint(None, _xf(lat0, lon0, 5.0, rot=0.4))
+    assert seen == [{"smooth": True}]
 
 
 def test_layer_hides_above_its_range_gate(qapp, tmp_path):
@@ -114,10 +167,34 @@ def test_window_level_follows_range(qapp):
     # The level the layer reads at each range on a 400 px panel: the
     # window's metres per pixel picked through level_for, TAC when close.
     def k_at(nm):
-        x = _xf(39.6, -104.9, nm)
-        mpp = window_grid(x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
-                          x.range_px)[1]
-        return level_for(mpp)
+        return level_for(_grid(_xf(39.6, -104.9, nm))[1])
     ks = [k_at(nm) for nm in (1, 2, 5, 10, 20, 40)]
     assert ks == sorted(ks, reverse=True)
     assert ks[0] == chart_tiles.TAC_LEVEL and ks[-1] == 0
+
+
+def test_window_level_follows_the_screen_not_a_capped_window(qapp):
+    # CHARTSMOOTH1: on an 1880 x 1000 map the old 1024 px cap made the
+    # window three screen px a pixel and read k=1 at 10 NM, k=0 from
+    # 20 NM. At screen resolution it reads the level the screen shows.
+    x = _xf(40.45, -105.01, 10.0, w=1880, h=1000)
+    capped = window_grid(x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
+                         x.range_px)[1]
+    assert level_for(capped) == 1
+    assert level_for(_grid(x)[1]) == 2
+    x = _xf(40.45, -105.01, 20.0, w=1880, h=1000)
+    assert level_for(_grid(x)[1]) == 1
+
+
+def test_window_grid_exact_and_its_cap():
+    # exact: one window pixel is 1/res screen px, the side rounded up.
+    n, mpp, _c, lats, lons = window_grid(40.0, -105.0, 10.0, 800, 480, 240,
+                                         exact=True, max_n=4096)
+    px_per_m = 240 / (10.0 * 1852.0)
+    assert math.isclose(mpp, 1.0 / px_per_m)
+    assert n == math.ceil(math.hypot(800, 480) * 1.25)
+    assert math.isclose((lats[0] - lats[1]) * M_PER_DEG_LAT, mpp)
+    # Past max_n it is the capped window, as without exact.
+    assert window_grid(40.0, -105.0, 10.0, 800, 480, 240, exact=True,
+                       max_n=1024)[:2] == window_grid(
+                           40.0, -105.0, 10.0, 800, 480, 240, max_n=1024)[:2]

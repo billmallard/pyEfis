@@ -7,12 +7,21 @@
 #  has no projection code of its own: the window is the terrain layer's
 #  (window_grid), built north-up on a worker and rotate-blitted by
 #  paint_window_images, the same as terrain. The tiles are already on the
-#  map's lat/lon grid, so the worker's job is a nearest gather through a
+#  map's lat/lon grid, so the worker's job is a smooth resample through a
 #  palette-index tile cache (map/chart_tiles.py).
+#
+#  CHARTSMOOTH1 (pyEfis #1102): the window was a nearest gather into at
+#  most 1024 px a side, blitted by nearest pixel. On a 1880 x 1000 map that
+#  window spans about 3000 screen px, so each of its pixels showed as a
+#  3 x 3 block, and the level was picked for that coarse window (k=1 at
+#  10 NM, k=0 from 20 NM). Now the window is built at screen resolution
+#  (one window pixel per screen pixel, up to _MAX_N) with the level picked
+#  for the screen's pitch, resampled bilinearly from the tiles, and
+#  blitted smooth where it is rotated or scaled. A north-up blit at its own
+#  range is a copy.
 
 import logging
 
-from PyQt6.QtGui import QImage
 
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
 from pyefis.instruments.map.chart_tiles import ChartTiles, level_for
@@ -42,6 +51,11 @@ class ChartsLayer(JobWorkerLayer):
     #: decoded-tile cache cap (``charts_cache_mb``). A tile is 0.4 MB as
     #: palette indices, so 32 MB holds about 80, five windows' worth.
     _CACHE_MB = 32.0
+    #: largest window side, px (CHARTSMOOTH1). A window covers 1.25x the
+    #: map's diagonal: 3119 px on a 1880 x 1000 map in ND EXPANDED. An
+    #: image is 4 bytes a pixel and the layer keeps up to three, so this
+    #: holds the layer under about 125 MB; a larger map is scaled up to it.
+    _MAX_N = 3200
 
     def __init__(self):
         super().__init__()
@@ -71,10 +85,12 @@ class ChartsLayer(JobWorkerLayer):
     # --- window key: snapped centre + range bucket ------------------------
     def _key(self, x):
         snap = x.range_nm * 1852.0 * 2.0 * self._SNAP_FRAC
+        # The exact range beside its bucket: a window is built for the
+        # range it is shown at, so it blits unscaled (CHARTSMOOTH1).
         return (round(x.lat0 * M_PER_DEG_LAT / snap),
                 round(x.lon0 * M_PER_DEG_LAT / snap),
-                range_bucket(x.range_nm), round(x.w), round(x.cover_h),
-                round(x.range_px))
+                (range_bucket(x.range_nm), round(x.range_nm, 4)),
+                round(x.w), round(x.cover_h), round(x.range_px))
 
     def is_settled(self, x):
         if not self._shown(x):
@@ -94,16 +110,15 @@ class ChartsLayer(JobWorkerLayer):
         if not have and not getattr(x, "defer_render", False):
             self._post((key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
                         x.range_px))
-        paint_window_images(p, x, img, self._history, key)
+        paint_window_images(p, x, img, self._history, key, smooth=True)
 
     # --- async build (JobWorkerLayer: newest wins) ------------------------
     def _work(self, job):
         _key, lat0, lon0, range_nm, w, cover_h, range_px = job
-        n, mpp, _lat_cos, lats, lons = window_grid(lat0, lon0, range_nm, w,
-                                                   cover_h, range_px)
-        px = self._tiles.compose(lats, lons, level_for(mpp))
-        img = QImage(px.data, n, n, 4 * n,
-                     QImage.Format.Format_RGBA8888).copy()
+        n, mpp, _lat_cos, lats, lons = window_grid(
+            lat0, lon0, range_nm, w, cover_h, range_px, max_n=self._MAX_N,
+            exact=True)
+        img, _opaque = self._tiles.render(lats, lons, level_for(mpp))
         return img, (lat0, lon0, mpp)
 
     def _store(self, job, result):
