@@ -59,6 +59,14 @@ DDB_WAITS             1 (with DDB_ATTRIB=1): sample the GUI thread's state and
                       2 ms, and charge each sleeping sample to the open key.
                       Off by default; the sampler takes the GIL 500 times a
                       second, so read rates from runs without it.
+DDB_MAP_LAYERS        1 (with DDB_ATTRIB=1): MAPPAINT2 (pyEfis#1094). Split
+                      the moving map's paint into named sections, each
+                      'map:...': every layer's paint and overlay (by layer
+                      id), the ND, the zoom rail, the layer panel, the
+                      pointer, the perf chip, and the layer image's fill and
+                      blit (kept apart for a redraw and a reuse). What is
+                      left in 'paint: MovingMap' is ownship, the status chip
+                      and the painter's own setup.
 
 What a probe record holds
 -------------------------
@@ -325,7 +333,8 @@ def _round(v, n=2):
 # a flush is Qt's backing store and composition; compose+swap is Qt's GL
 # composition and the driver's swap. Blocked time is split separately.
 OWNER_PREFIX = (("paint:", "ours"), ("svs_draw", "ours"), ("fix_drain", "ours"),
-                ("ai_frame_step", "ours"), ("metacall:", "ours"), ("timer:", "ours"),
+                ("ai_frame_step", "ours"), ("map:", "ours"), ("metacall:", "ours"),
+                ("timer:", "ours"),
                 ("compose_swap:", "Qt + driver"), ("flush:", "Qt"), ("probe", "probe"),
                 ("event:", "Qt"))
 
@@ -1215,15 +1224,17 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
           "data_seq": 0, "drains": 0, "inst_seq": {}, "probe_objs": set(),
           "compose": {}}
 
-    def _section(name, fn):
+    def _section(name, fn, pre=None):
         """Charge *fn*'s exclusive time to *name*, and take it out of the
-        event (or section) it runs inside."""
+        event (or section) it runs inside. With *pre*, *name* is a function
+        of what ``pre(*args)`` returned before the call, read after it."""
         def w(*a, **k):
             if not ATTRIB:
                 return fn(*a, **k)
             child.append(0)
             ccpu.append(0)
-            kstack.append(name)
+            tok = pre(*a) if pre else None
+            kstack.append(name if not pre else "map")
             c0 = tt()
             t0 = pn()
             try:
@@ -1231,9 +1242,10 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             finally:
                 dt = pn() - t0
                 dc = tt() - c0
-                at["wall"][name] += dt - child.pop()
-                at["cpu"][name] += dc - ccpu.pop()
-                at["n"][name] += 1
+                key = name(tok, *a) if pre else name
+                at["wall"][key] += dt - child.pop()
+                at["cpu"][key] += dc - ccpu.pop()
+                at["n"][key] += 1
                 kstack.pop()
                 child[-1] += dt
                 ccpu[-1] += dc
@@ -1252,6 +1264,37 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                 at["drains"] += 1
             return _orig_drain(self, clock)
         _fc.Coalescer.drain = _section("fix_drain", _drain)
+
+    if ATTRIB and env("DDB_MAP_LAYERS", "") == "1":
+        # MAPPAINT2: the map's paint split by layer. Layers are built on the
+        # first paint, so each instance is wrapped the first time the layer
+        # image is asked for.
+        from pyefis.instruments.map import nd as _mnd
+        _MM = _map.MovingMap
+
+        def _wrap_map_layers(m):
+            for layer in m._layers:
+                if getattr(layer, "_ddb_wrapped", False):
+                    continue
+                layer._ddb_wrapped = True
+                layer.paint = _section("map:layer " + layer.id, layer.paint)
+                layer.paint_off = _section("map:layer off " + layer.id, layer.paint_off)
+                layer.paint_overlay = _section("map:overlay " + layer.id, layer.paint_overlay)
+
+        _orig_pl = _MM._paint_layers
+
+        def _pre_pl(self, p):
+            _wrap_map_layers(self)
+            return self.perf.layer_reuses
+
+        _MM._paint_layers = _section(
+            lambda reuses, self, p: "map:image " + (
+                "reuse (blit)" if self.perf.layer_reuses != reuses else "redraw (fill, blit)"),
+            _orig_pl, pre=_pre_pl)
+        _mnd.paint = _section("map:nd", _mnd.paint)
+        for _meth, _nm in (("_paint_zoom_rail", "rail"), ("_paint_layer_panel", "layer panel"),
+                           ("_paint_pointer", "pointer"), ("_paint_perf_overlay", "perf chip")):
+            setattr(_MM, _meth, _section("map:" + _nm, getattr(_MM, _meth)))
 
     patch = env("DDB_PATCH", "")
     if patch:
