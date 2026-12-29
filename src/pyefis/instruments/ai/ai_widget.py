@@ -1727,7 +1727,7 @@ class AI(QGraphicsView):
             self._heading_glyphs_warm = warm
             p.save()
             p.resetTransform()
-            p.setPen(QColor(0, 0, 0, 0))
+            p.setPen(Qt.GlobalColor.transparent)
             for mk in range(0, 360, label_iv):
                 lbl = self._heading_label(mk)
                 p.drawText(QPointF(-fm.horizontalAdvance(lbl) / 2.0, -3.0), lbl)
