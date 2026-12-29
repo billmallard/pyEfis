@@ -268,3 +268,106 @@ def test_flag_latency_reads_the_measured_changes_only():
     assert got["flag_to_frame_max_ms"] == pytest.approx(70.0)
     assert got["flag_frames_late"] == 1
     assert ddb.flag_latency([{"ev": "rate"}]) == {}
+
+
+# ---- FRAME1 attribution (pyEfis#1077) ------------------------------------
+def _attrib_rec(s, wall, cpu, n, busy, gui_cpu, svs=10.0, nodata=None):
+    return {"ev": "rate", "s": s, "feed_live": True, "svs_fps": svs,
+            "attrib": {"wall": wall, "cpu": cpu, "n": n, "nodata": nodata or {},
+                       "busy": busy, "gui_cpu": gui_cpu, "drains": 10.0}}
+
+
+def test_paint_is_charged_to_the_view_that_owns_the_viewport():
+    assert ddb.paint_label("QOpenGLWidget", "AI") == "AI"
+    assert ddb.paint_label("MovingMap") == "MovingMap"
+    assert ddb.paint_label("HSI", frame=True) == "HSI/frame"
+
+
+def test_driver_kind_reads_mesa_perf_lines_only():
+    assert ddb.driver_kind("Blocking on resource BO for bo map\n") == "block:bo map"
+    assert ddb.driver_kind("Flushing job with ... \n") == "flushing"
+    assert ddb.driver_kind("qt.qpa.wayland: something") is None
+
+
+def test_owner_of_each_key_family():
+    assert ddb.owner_of("paint:HSI") == "ours"
+    assert ddb.owner_of("svs_draw") == "ours"
+    assert ddb.owner_of("flush:EFIS") == "Qt"
+    assert ddb.owner_of("compose_swap:EFIS") == "Qt + driver"
+    assert ddb.owner_of("probe") == "probe"
+
+
+def test_summarize_attrib_partitions_busy_and_reports_the_remainder():
+    recs = [{"ev": "rate", "s": 10.0}]  # start-up record, dropped
+    for _ in range(3):
+        recs.append(_attrib_rec(10.0, {"paint:HSI": 100.0, "flush:EFIS": 50.0},
+                                {"paint:HSI": 80.0, "flush:EFIS": 10.0},
+                                {"paint:HSI": 20.0, "flush:EFIS": 20.0, "compose_unnested:EFIS": 1.0},
+                                busy=160.0, gui_cpu=100.0, nodata={"HSI": 4.0}))
+    a = ddb.summarize_attrib(recs)
+    assert a["seconds"] == 30.0
+    k = a["keys"]["paint:HSI"]
+    assert k["ms_per_s"] == 100.0 and k["blocked_ms_per_s"] == 20.0
+    assert k["ms_per_call"] == 5.0 and k["owner"] == "ours"
+    assert a["keys_ms_per_s"] == 150.0
+    assert a["unexplained_busy_ms_per_s"] == 10.0     # never hidden
+    assert a["cpu_outside_events_ms_per_s"] == 10.0   # 100 - (80 + 10)
+    assert a["idle_ms_per_s"] == 840.0
+    assert a["nodata_paints_per_s"] == {"HSI": 4.0}
+    assert a["unnested_per_s"] == {"compose_unnested:EFIS": 1.0}
+    assert a["records_with_stack_leak"] == 0
+
+
+def test_summarize_attrib_counts_records_whose_stack_leaked():
+    recs = [{"ev": "rate", "s": 10.0}]
+    for stack in (["probe"], ["metacall:QGraphicsScene", "probe"]):
+        recs.append(_attrib_rec(10.0, {"probe": 1.0}, {"probe": 1.0}, {"probe": 1.0}, busy=1.0, gui_cpu=1.0))
+        recs[-1]["attrib"]["stack_at_flush"] = stack
+    assert ddb.summarize_attrib(recs)["records_with_stack_leak"] == 1
+
+
+def test_summarize_attrib_without_attribution_is_empty():
+    assert ddb.summarize_attrib([{"ev": "rate", "s": 10.0}, {"ev": "rate", "s": 10.0}]) == {}
+
+
+def test_summarize_driver_counts_by_innermost_key_and_frame():
+    recs = [{"ev": "driver_msg", "kind": "block:bo map", "ctx": ["flush:EFIS", "paint:AI"],
+             "py": ["hsi.py:10:paintEvent", "x.py:1:f"], "live": True}] * 3
+    recs += [{"ev": "driver_msg", "kind": "block:bo map", "ctx": [], "py": [], "live": False}]
+    d = ddb.summarize_driver(recs)
+    assert d["messages"] == 4 and d["measured_window"] == 3
+    assert d["by_key"][0] == ["block:bo map", "paint:AI", 3]
+    assert d["by_site"][0] == ["block:bo map", "paint:AI", "hsi.py:10:paintEvent", 3]
+    assert d["by_key"][1] == ["block:bo map", "(no event open)", 1]
+
+
+def test_parse_traceback_reads_one_thread_innermost_first():
+    dump = ("Thread 0x00007f0000000002 (most recent call first):\n"
+            '  File "/x/other.py", line 5 in run\n\n'
+            "Current thread 0x00007f0000000001 (most recent call first):\n"
+            '  File "/t/dual_display_bench.py", line 900 in w\n'
+            '  File "/s/hsi/__init__.py", line 1211 in paintEvent\n'
+            '  File "/s/main.py", line 519 in main\n\n')
+    assert ddb.parse_traceback(dump, 0x7f0000000001) == ["__init__.py:1211:paintEvent", "main.py:519:main"]
+    assert ddb.parse_traceback(dump, 0x7f0000000002) == ["other.py:5:run"]
+    assert ddb.parse_traceback(dump, 0x7f0000000003) == []
+
+
+def test_faulthandler_dump_parses_for_this_thread(tmp_path):
+    import faulthandler
+    import threading
+    with open(tmp_path / "tb", "w+") as f:
+        faulthandler.dump_traceback(f, all_threads=True)
+        f.seek(0)
+        out = ddb.parse_traceback(f.read(), threading.get_ident(), skip_file="nothing-matches.py")
+    assert out and out[0].endswith(":test_faulthandler_dump_parses_for_this_thread")
+
+
+def test_summarize_waits_ranks_sleep_by_key_and_wait_function():
+    recs = [{"ev": "rate", "s": 10.0}]
+    for _ in range(2):
+        recs.append(_attrib_rec(10.0, {}, {}, {}, busy=0.0, gui_cpu=0.0))
+        recs[-1]["attrib"]["waits"] = {"flush:EFIS|futex_wait_queue": 120.0, "paint:AI|v3d_wait_bo_ioctl": 30.0}
+    assert ddb.summarize_waits(recs) == [["flush:EFIS", "futex_wait_queue", 120.0],
+                                         ["paint:AI", "v3d_wait_bo_ioctl", 30.0]]
+    assert ddb.summarize_waits([{"ev": "rate", "s": 10.0}]) == []

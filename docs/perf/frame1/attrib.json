@@ -1,0 +1,7554 @@
+{
+ "runs/pi5-attrib-1win-r1": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.1,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.56,
+      "cpu_ms_per_s": 0.56,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 15.15,
+      "ms_per_call": 0.037,
+      "owner": "probe"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 1.97,
+      "cpu_ms_per_s": 1.78,
+      "blocked_ms_per_s": 0.19,
+      "per_s": 62.04,
+      "ms_per_call": 0.032,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.09,
+      "cpu_ms_per_s": 0.08,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 2.0,
+      "ms_per_call": 0.047,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.44,
+      "cpu_ms_per_s": 0.33,
+      "blocked_ms_per_s": 0.11,
+      "per_s": 4.0,
+      "ms_per_call": 0.111,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 2.74,
+      "cpu_ms_per_s": 2.51,
+      "blocked_ms_per_s": 0.23,
+      "per_s": 55.96,
+      "ms_per_call": 0.049,
+      "owner": "ours"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.28,
+      "cpu_ms_per_s": 0.24,
+      "blocked_ms_per_s": 0.04,
+      "per_s": 10.32,
+      "ms_per_call": 0.027,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 8.74,
+      "cpu_ms_per_s": 9.4,
+      "blocked_ms_per_s": -0.66,
+      "per_s": 484.52,
+      "ms_per_call": 0.018,
+      "owner": "ours"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.39,
+      "cpu_ms_per_s": 0.83,
+      "blocked_ms_per_s": 0.56,
+      "per_s": 20.44,
+      "ms_per_call": 0.068,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 0.59,
+      "cpu_ms_per_s": 0.5,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 15.05,
+      "ms_per_call": 0.039,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 60.92,
+      "cpu_ms_per_s": 56.72,
+      "blocked_ms_per_s": 4.2,
+      "per_s": 15.05,
+      "ms_per_call": 4.049,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 108.08,
+      "cpu_ms_per_s": 48.88,
+      "blocked_ms_per_s": 59.2,
+      "per_s": 15.05,
+      "ms_per_call": 7.184,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 3.02,
+      "cpu_ms_per_s": 1.99,
+      "blocked_ms_per_s": 1.02,
+      "per_s": 15.05,
+      "ms_per_call": 0.201,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 30.4,
+      "cpu_ms_per_s": 28.67,
+      "blocked_ms_per_s": 1.74,
+      "per_s": 15.05,
+      "ms_per_call": 2.021,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 2.41,
+      "cpu_ms_per_s": 1.71,
+      "blocked_ms_per_s": 0.7,
+      "per_s": 30.09,
+      "ms_per_call": 0.08,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.53,
+      "cpu_ms_per_s": 1.25,
+      "blocked_ms_per_s": 0.28,
+      "per_s": 30.09,
+      "ms_per_call": 0.051,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 13.61,
+      "cpu_ms_per_s": 13.37,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 30.09,
+      "ms_per_call": 0.452,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 17.36,
+      "cpu_ms_per_s": 15.29,
+      "blocked_ms_per_s": 2.08,
+      "per_s": 30.09,
+      "ms_per_call": 0.577,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 7.98,
+      "cpu_ms_per_s": 7.79,
+      "blocked_ms_per_s": 0.19,
+      "per_s": 15.05,
+      "ms_per_call": 0.53,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.48,
+      "cpu_ms_per_s": 1.19,
+      "blocked_ms_per_s": 0.29,
+      "per_s": 15.05,
+      "ms_per_call": 0.098,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 21.71,
+      "cpu_ms_per_s": 20.31,
+      "blocked_ms_per_s": 1.4,
+      "per_s": 15.05,
+      "ms_per_call": 1.443,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 0.57,
+      "cpu_ms_per_s": 0.48,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 15.05,
+      "ms_per_call": 0.038,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 83.07,
+      "cpu_ms_per_s": 54.44,
+      "blocked_ms_per_s": 28.62,
+      "per_s": 15.05,
+      "ms_per_call": 5.521,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.55,
+      "cpu_ms_per_s": 0.91,
+      "blocked_ms_per_s": 0.65,
+      "per_s": 15.05,
+      "ms_per_call": 0.103,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 18.91,
+      "cpu_ms_per_s": 17.27,
+      "blocked_ms_per_s": 1.64,
+      "per_s": 15.05,
+      "ms_per_call": 1.257,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 156.39,
+      "cpu_ms_per_s": 128.21,
+      "blocked_ms_per_s": 28.18,
+      "per_s": 9.9,
+      "ms_per_call": 15.789,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 18.05,
+      "cpu_ms_per_s": 17.44,
+      "blocked_ms_per_s": 0.62,
+      "per_s": 5.4,
+      "ms_per_call": 3.346,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 10.57,
+      "cpu_ms_per_s": 10.02,
+      "blocked_ms_per_s": 0.55,
+      "per_s": 15.05,
+      "ms_per_call": 0.703,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 67.84,
+      "cpu_ms_per_s": 67.86,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 15.05,
+      "ms_per_call": 4.509,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 262.9,
+      "cpu_ms_per_s": 83.83,
+      "blocked_ms_per_s": 179.06,
+      "per_s": 29.98,
+      "ms_per_call": 8.769,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 4.45,
+      "cpu_ms_per_s": 4.06,
+      "blocked_ms_per_s": 0.39,
+      "per_s": 49.96,
+      "ms_per_call": 0.089,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.39,
+      "cpu_ms_per_s": 2.04,
+      "blocked_ms_per_s": 0.34,
+      "per_s": 28.61,
+      "ms_per_call": 0.083,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 1.7,
+      "cpu_ms_per_s": 1.57,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 60.09,
+      "ms_per_call": 0.028,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.04,
+      "owner": "Qt"
+     },
+     "timer:QObject": {
+      "ms_per_s": 0.72,
+      "cpu_ms_per_s": 0.72,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 14.66,
+      "ms_per_call": 0.049,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 2.04,
+      "cpu_ms_per_s": 2.03,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 90.21,
+      "ms_per_call": 0.023,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.15,
+      "cpu_ms_per_s": 0.17,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 7.67,
+      "ms_per_call": 0.019,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.08,
+      "cpu_ms_per_s": 0.1,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 7.67,
+      "ms_per_call": 0.01,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 48.53,
+      "cpu_ms_per_s": 47.12,
+      "blocked_ms_per_s": 1.42,
+      "per_s": 15.03,
+      "ms_per_call": 3.228,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 12.0,
+      "cpu_ms_per_s": 11.88,
+      "blocked_ms_per_s": 0.12,
+      "per_s": 15.03,
+      "ms_per_call": 0.798,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.66,
+      "cpu_ms_per_s": 0.44,
+      "blocked_ms_per_s": 0.22,
+      "per_s": 15.03,
+      "ms_per_call": 0.044,
+      "owner": "ours"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 4.0,
+      "ms_per_call": 0.007,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.02,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 3.66,
+      "ms_per_call": 0.006,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.02,
+      "cpu_ms_per_s": 0.02,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.66,
+      "ms_per_call": 0.006,
+      "owner": "Qt"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.3,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.32,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 978.0,
+    "keys_ms_per_s": 977.9,
+    "unexplained_busy_ms_per_s": 0.0,
+    "gui_cpu_ms_per_s": 682.0,
+    "cpu_outside_events_ms_per_s": 17.9,
+    "idle_ms_per_s": 22.0,
+    "svs_fps": 15.05,
+    "drains_per_s": 15.02,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {
+     "Screen": 0.01,
+     "AI/frame": 0.01,
+     "AI": 0.01,
+     "Altimeter_Tape/frame": 0.01,
+     "Altimeter_Tape": 0.01,
+     "NumericalDisplay/frame": 0.02,
+     "NumericalDisplay": 0.02,
+     "NumericalScrollDisplay/frame": 0.02,
+     "NumericalScrollDisplay": 0.02,
+     "AltSelBox": 0.01,
+     "Airspeed_Tape/frame": 0.01,
+     "Airspeed_Tape": 0.01,
+     "HSI/frame": 0.01,
+     "HSI": 0.01,
+     "Alt_Trend_Tape/frame": 0.01,
+     "Alt_Trend_Tape": 0.01,
+     "DescribedInstrument": 0.01
+    },
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ },
+ "runs/pi5-attrib-1win-r2": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 89.9,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.58,
+      "cpu_ms_per_s": 0.57,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 15.15,
+      "ms_per_call": 0.038,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.05,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 4.0,
+      "ms_per_call": 0.013,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 3.67,
+      "ms_per_call": 0.011,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.3,
+      "cpu_ms_per_s": 0.25,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 10.31,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.1,
+      "cpu_ms_per_s": 0.09,
+      "blocked_ms_per_s": 0.02,
+      "per_s": 2.0,
+      "ms_per_call": 0.051,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 2.02,
+      "cpu_ms_per_s": 1.78,
+      "blocked_ms_per_s": 0.25,
+      "per_s": 62.04,
+      "ms_per_call": 0.033,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.39,
+      "cpu_ms_per_s": 0.31,
+      "blocked_ms_per_s": 0.08,
+      "per_s": 4.0,
+      "ms_per_call": 0.098,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 2.07,
+      "cpu_ms_per_s": 1.99,
+      "blocked_ms_per_s": 0.08,
+      "per_s": 90.37,
+      "ms_per_call": 0.023,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.14,
+      "cpu_ms_per_s": 0.17,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 7.72,
+      "ms_per_call": 0.018,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.09,
+      "cpu_ms_per_s": 0.1,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 7.72,
+      "ms_per_call": 0.011,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 50.23,
+      "cpu_ms_per_s": 48.62,
+      "blocked_ms_per_s": 1.61,
+      "per_s": 15.06,
+      "ms_per_call": 3.334,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 12.0,
+      "cpu_ms_per_s": 11.88,
+      "blocked_ms_per_s": 0.12,
+      "per_s": 15.06,
+      "ms_per_call": 0.797,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.67,
+      "cpu_ms_per_s": 0.43,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 15.06,
+      "ms_per_call": 0.045,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 2.45,
+      "cpu_ms_per_s": 2.4,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 56.07,
+      "ms_per_call": 0.044,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.119,
+      "owner": "Qt"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 9.26,
+      "cpu_ms_per_s": 9.81,
+      "blocked_ms_per_s": -0.55,
+      "per_s": 498.58,
+      "ms_per_call": 0.019,
+      "owner": "ours"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.38,
+      "cpu_ms_per_s": 0.83,
+      "blocked_ms_per_s": 0.55,
+      "per_s": 20.55,
+      "ms_per_call": 0.067,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 0.55,
+      "cpu_ms_per_s": 0.5,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 15.05,
+      "ms_per_call": 0.037,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 60.88,
+      "cpu_ms_per_s": 56.93,
+      "blocked_ms_per_s": 3.95,
+      "per_s": 15.05,
+      "ms_per_call": 4.045,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 102.53,
+      "cpu_ms_per_s": 48.43,
+      "blocked_ms_per_s": 54.1,
+      "per_s": 15.05,
+      "ms_per_call": 6.812,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.88,
+      "cpu_ms_per_s": 1.96,
+      "blocked_ms_per_s": 0.92,
+      "per_s": 15.05,
+      "ms_per_call": 0.192,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 30.3,
+      "cpu_ms_per_s": 28.59,
+      "blocked_ms_per_s": 1.7,
+      "per_s": 15.05,
+      "ms_per_call": 2.013,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 2.35,
+      "cpu_ms_per_s": 1.75,
+      "blocked_ms_per_s": 0.61,
+      "per_s": 30.1,
+      "ms_per_call": 0.078,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.45,
+      "cpu_ms_per_s": 1.23,
+      "blocked_ms_per_s": 0.22,
+      "per_s": 30.1,
+      "ms_per_call": 0.048,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 13.61,
+      "cpu_ms_per_s": 13.38,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 30.1,
+      "ms_per_call": 0.452,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 17.14,
+      "cpu_ms_per_s": 15.09,
+      "blocked_ms_per_s": 2.05,
+      "per_s": 30.1,
+      "ms_per_call": 0.569,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 7.98,
+      "cpu_ms_per_s": 7.77,
+      "blocked_ms_per_s": 0.2,
+      "per_s": 15.05,
+      "ms_per_call": 0.53,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.46,
+      "cpu_ms_per_s": 1.19,
+      "blocked_ms_per_s": 0.27,
+      "per_s": 15.05,
+      "ms_per_call": 0.097,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 21.7,
+      "cpu_ms_per_s": 20.34,
+      "blocked_ms_per_s": 1.36,
+      "per_s": 15.05,
+      "ms_per_call": 1.442,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 0.59,
+      "cpu_ms_per_s": 0.48,
+      "blocked_ms_per_s": 0.11,
+      "per_s": 15.05,
+      "ms_per_call": 0.039,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 84.63,
+      "cpu_ms_per_s": 55.76,
+      "blocked_ms_per_s": 28.87,
+      "per_s": 15.05,
+      "ms_per_call": 5.623,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.69,
+      "cpu_ms_per_s": 0.98,
+      "blocked_ms_per_s": 0.71,
+      "per_s": 15.05,
+      "ms_per_call": 0.112,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 19.03,
+      "cpu_ms_per_s": 17.46,
+      "blocked_ms_per_s": 1.57,
+      "per_s": 15.05,
+      "ms_per_call": 1.264,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 18.77,
+      "cpu_ms_per_s": 18.0,
+      "blocked_ms_per_s": 0.77,
+      "per_s": 5.5,
+      "ms_per_call": 3.417,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 10.69,
+      "cpu_ms_per_s": 10.1,
+      "blocked_ms_per_s": 0.59,
+      "per_s": 15.05,
+      "ms_per_call": 0.71,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 69.29,
+      "cpu_ms_per_s": 69.31,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 15.05,
+      "ms_per_call": 4.603,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 261.07,
+      "cpu_ms_per_s": 84.27,
+      "blocked_ms_per_s": 176.79,
+      "per_s": 30.0,
+      "ms_per_call": 8.702,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 4.74,
+      "cpu_ms_per_s": 4.14,
+      "blocked_ms_per_s": 0.59,
+      "per_s": 49.85,
+      "ms_per_call": 0.095,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.48,
+      "cpu_ms_per_s": 2.15,
+      "blocked_ms_per_s": 0.33,
+      "per_s": 28.54,
+      "ms_per_call": 0.087,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 2.11,
+      "cpu_ms_per_s": 1.77,
+      "blocked_ms_per_s": 0.34,
+      "per_s": 60.18,
+      "ms_per_call": 0.035,
+      "owner": "ours"
+     },
+     "timer:QObject": {
+      "ms_per_s": 0.69,
+      "cpu_ms_per_s": 0.69,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 14.58,
+      "ms_per_call": 0.048,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 156.66,
+      "cpu_ms_per_s": 128.28,
+      "blocked_ms_per_s": 28.39,
+      "per_s": 9.86,
+      "ms_per_call": 15.895,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.3,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.28,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 977.1,
+    "keys_ms_per_s": 977.1,
+    "unexplained_busy_ms_per_s": 0.0,
+    "gui_cpu_ms_per_s": 688.0,
+    "cpu_outside_events_ms_per_s": 18.2,
+    "idle_ms_per_s": 22.9,
+    "svs_fps": 15.05,
+    "drains_per_s": 15.05,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {
+     "Screen": 0.01,
+     "AI/frame": 0.01,
+     "AI": 0.01,
+     "Altimeter_Tape/frame": 0.01,
+     "Altimeter_Tape": 0.01,
+     "NumericalDisplay/frame": 0.02,
+     "NumericalDisplay": 0.02,
+     "NumericalScrollDisplay/frame": 0.02,
+     "NumericalScrollDisplay": 0.02,
+     "AltSelBox": 0.01,
+     "Airspeed_Tape/frame": 0.01,
+     "Airspeed_Tape": 0.01,
+     "HSI/frame": 0.01,
+     "HSI": 0.01,
+     "Alt_Trend_Tape/frame": 0.01,
+     "Alt_Trend_Tape": 0.01,
+     "DescribedInstrument": 0.01
+    },
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ },
+ "runs/pi5-attrib-map-r1": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 89.9,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.89,
+      "cpu_ms_per_s": 0.7,
+      "blocked_ms_per_s": 0.19,
+      "per_s": 9.36,
+      "ms_per_call": 0.095,
+      "owner": "probe"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.14,
+      "cpu_ms_per_s": 0.11,
+      "blocked_ms_per_s": 0.03,
+      "per_s": 2.0,
+      "ms_per_call": 0.072,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 3.19,
+      "cpu_ms_per_s": 2.36,
+      "blocked_ms_per_s": 0.84,
+      "per_s": 49.45,
+      "ms_per_call": 0.065,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.7,
+      "cpu_ms_per_s": 0.41,
+      "blocked_ms_per_s": 0.28,
+      "per_s": 4.01,
+      "ms_per_call": 0.174,
+      "owner": "ours"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.5,
+      "cpu_ms_per_s": 0.35,
+      "blocked_ms_per_s": 0.16,
+      "per_s": 9.31,
+      "ms_per_call": 0.054,
+      "owner": "ours"
+     },
+     "timer:QObject": {
+      "ms_per_s": 1.1,
+      "cpu_ms_per_s": 0.84,
+      "blocked_ms_per_s": 0.26,
+      "per_s": 9.87,
+      "ms_per_call": 0.111,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 3.36,
+      "cpu_ms_per_s": 2.9,
+      "blocked_ms_per_s": 0.46,
+      "per_s": 53.66,
+      "ms_per_call": 0.063,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 2.79,
+      "cpu_ms_per_s": 1.85,
+      "blocked_ms_per_s": 0.93,
+      "per_s": 55.54,
+      "ms_per_call": 0.05,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.23,
+      "cpu_ms_per_s": 0.25,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 7.8,
+      "ms_per_call": 0.03,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.11,
+      "cpu_ms_per_s": 0.13,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 7.8,
+      "ms_per_call": 0.014,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 46.52,
+      "cpu_ms_per_s": 42.52,
+      "blocked_ms_per_s": 4.0,
+      "per_s": 9.26,
+      "ms_per_call": 5.026,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 8.51,
+      "cpu_ms_per_s": 8.37,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 9.26,
+      "ms_per_call": 0.919,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.59,
+      "cpu_ms_per_s": 0.34,
+      "blocked_ms_per_s": 0.26,
+      "per_s": 9.26,
+      "ms_per_call": 0.064,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 14.83,
+      "cpu_ms_per_s": 14.49,
+      "blocked_ms_per_s": 0.34,
+      "per_s": 695.69,
+      "ms_per_call": 0.021,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.05,
+      "owner": "Qt"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.57,
+      "cpu_ms_per_s": 0.86,
+      "blocked_ms_per_s": 0.71,
+      "per_s": 22.75,
+      "ms_per_call": 0.069,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 0.42,
+      "cpu_ms_per_s": 0.37,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 9.24,
+      "ms_per_call": 0.045,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 38.05,
+      "cpu_ms_per_s": 35.35,
+      "blocked_ms_per_s": 2.69,
+      "per_s": 9.24,
+      "ms_per_call": 4.115,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 70.64,
+      "cpu_ms_per_s": 30.54,
+      "blocked_ms_per_s": 40.1,
+      "per_s": 9.24,
+      "ms_per_call": 7.641,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 1.79,
+      "cpu_ms_per_s": 1.28,
+      "blocked_ms_per_s": 0.51,
+      "per_s": 9.24,
+      "ms_per_call": 0.194,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 18.92,
+      "cpu_ms_per_s": 17.85,
+      "blocked_ms_per_s": 1.07,
+      "per_s": 9.24,
+      "ms_per_call": 2.047,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.54,
+      "cpu_ms_per_s": 1.13,
+      "blocked_ms_per_s": 0.41,
+      "per_s": 18.49,
+      "ms_per_call": 0.083,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 0.99,
+      "cpu_ms_per_s": 0.8,
+      "blocked_ms_per_s": 0.19,
+      "per_s": 18.49,
+      "ms_per_call": 0.054,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 8.42,
+      "cpu_ms_per_s": 8.27,
+      "blocked_ms_per_s": 0.15,
+      "per_s": 18.49,
+      "ms_per_call": 0.456,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 10.75,
+      "cpu_ms_per_s": 9.44,
+      "blocked_ms_per_s": 1.31,
+      "per_s": 18.49,
+      "ms_per_call": 0.582,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 5.13,
+      "cpu_ms_per_s": 5.01,
+      "blocked_ms_per_s": 0.12,
+      "per_s": 9.24,
+      "ms_per_call": 0.555,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.06,
+      "cpu_ms_per_s": 0.79,
+      "blocked_ms_per_s": 0.27,
+      "per_s": 9.24,
+      "ms_per_call": 0.115,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 13.76,
+      "cpu_ms_per_s": 12.88,
+      "blocked_ms_per_s": 0.88,
+      "per_s": 9.24,
+      "ms_per_call": 1.489,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 0.37,
+      "cpu_ms_per_s": 0.31,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 9.24,
+      "ms_per_call": 0.04,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 51.65,
+      "cpu_ms_per_s": 33.97,
+      "blocked_ms_per_s": 17.69,
+      "per_s": 9.24,
+      "ms_per_call": 5.587,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.0,
+      "cpu_ms_per_s": 0.64,
+      "blocked_ms_per_s": 0.36,
+      "per_s": 9.24,
+      "ms_per_call": 0.108,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 11.68,
+      "cpu_ms_per_s": 10.68,
+      "blocked_ms_per_s": 1.01,
+      "per_s": 9.24,
+      "ms_per_call": 1.264,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 405.61,
+      "cpu_ms_per_s": 288.62,
+      "blocked_ms_per_s": 116.98,
+      "per_s": 16.13,
+      "ms_per_call": 25.144,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 19.79,
+      "cpu_ms_per_s": 18.63,
+      "blocked_ms_per_s": 1.16,
+      "per_s": 5.44,
+      "ms_per_call": 3.638,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 6.8,
+      "cpu_ms_per_s": 6.45,
+      "blocked_ms_per_s": 0.34,
+      "per_s": 9.24,
+      "ms_per_call": 0.735,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 44.05,
+      "cpu_ms_per_s": 43.98,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 9.24,
+      "ms_per_call": 4.765,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 129.87,
+      "cpu_ms_per_s": 57.16,
+      "blocked_ms_per_s": 72.71,
+      "per_s": 18.48,
+      "ms_per_call": 7.028,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 3.12,
+      "cpu_ms_per_s": 2.74,
+      "blocked_ms_per_s": 0.37,
+      "per_s": 34.37,
+      "ms_per_call": 0.091,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 1.7,
+      "cpu_ms_per_s": 1.37,
+      "blocked_ms_per_s": 0.32,
+      "per_s": 17.9,
+      "ms_per_call": 0.095,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 1.43,
+      "cpu_ms_per_s": 1.17,
+      "blocked_ms_per_s": 0.25,
+      "per_s": 36.98,
+      "ms_per_call": 0.039,
+      "owner": "ours"
+     },
+     "flush:SECOND": {
+      "ms_per_s": 28.37,
+      "cpu_ms_per_s": 26.12,
+      "blocked_ms_per_s": 2.26,
+      "per_s": 8.07,
+      "ms_per_call": 3.518,
+      "owner": "Qt"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.06,
+      "cpu_ms_per_s": 0.05,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 4.01,
+      "ms_per_call": 0.014,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.01,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.32,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.01,
+      "cpu_ms_per_s": 0.01,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.56,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 962.1,
+    "keys_ms_per_s": 962.1,
+    "unexplained_busy_ms_per_s": 0.0,
+    "gui_cpu_ms_per_s": 717.0,
+    "cpu_outside_events_ms_per_s": 24.8,
+    "idle_ms_per_s": 37.9,
+    "svs_fps": 9.24,
+    "drains_per_s": 9.25,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {},
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ },
+ "runs/pi5-attrib-map-r2": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.0,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.91,
+      "cpu_ms_per_s": 0.65,
+      "blocked_ms_per_s": 0.26,
+      "per_s": 9.38,
+      "ms_per_call": 0.097,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 4.0,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.02,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 3.67,
+      "ms_per_call": 0.006,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 3.67,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.43,
+      "cpu_ms_per_s": 0.29,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 9.38,
+      "ms_per_call": 0.046,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.14,
+      "cpu_ms_per_s": 0.11,
+      "blocked_ms_per_s": 0.03,
+      "per_s": 2.0,
+      "ms_per_call": 0.069,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 3.24,
+      "cpu_ms_per_s": 2.31,
+      "blocked_ms_per_s": 0.93,
+      "per_s": 49.71,
+      "ms_per_call": 0.065,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.67,
+      "cpu_ms_per_s": 0.4,
+      "blocked_ms_per_s": 0.27,
+      "per_s": 4.0,
+      "ms_per_call": 0.168,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 3.32,
+      "cpu_ms_per_s": 2.8,
+      "blocked_ms_per_s": 0.52,
+      "per_s": 54.08,
+      "ms_per_call": 0.061,
+      "owner": "ours"
+     },
+     "timer:QObject": {
+      "ms_per_s": 1.1,
+      "cpu_ms_per_s": 0.85,
+      "blocked_ms_per_s": 0.25,
+      "per_s": 10.06,
+      "ms_per_call": 0.109,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 14.56,
+      "cpu_ms_per_s": 13.54,
+      "blocked_ms_per_s": 1.01,
+      "per_s": 667.93,
+      "ms_per_call": 0.022,
+      "owner": "ours"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.33,
+      "cpu_ms_per_s": 0.87,
+      "blocked_ms_per_s": 0.46,
+      "per_s": 22.91,
+      "ms_per_call": 0.058,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 0.46,
+      "cpu_ms_per_s": 0.4,
+      "blocked_ms_per_s": 0.06,
+      "per_s": 9.28,
+      "ms_per_call": 0.05,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 36.67,
+      "cpu_ms_per_s": 33.62,
+      "blocked_ms_per_s": 3.06,
+      "per_s": 9.28,
+      "ms_per_call": 3.951,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 76.05,
+      "cpu_ms_per_s": 30.45,
+      "blocked_ms_per_s": 45.6,
+      "per_s": 9.28,
+      "ms_per_call": 8.193,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.0,
+      "cpu_ms_per_s": 1.3,
+      "blocked_ms_per_s": 0.7,
+      "per_s": 9.28,
+      "ms_per_call": 0.216,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 18.76,
+      "cpu_ms_per_s": 17.75,
+      "blocked_ms_per_s": 1.01,
+      "per_s": 9.28,
+      "ms_per_call": 2.022,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.55,
+      "cpu_ms_per_s": 1.1,
+      "blocked_ms_per_s": 0.45,
+      "per_s": 18.56,
+      "ms_per_call": 0.083,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 0.94,
+      "cpu_ms_per_s": 0.77,
+      "blocked_ms_per_s": 0.17,
+      "per_s": 18.56,
+      "ms_per_call": 0.051,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 8.43,
+      "cpu_ms_per_s": 8.28,
+      "blocked_ms_per_s": 0.15,
+      "per_s": 18.56,
+      "ms_per_call": 0.454,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 10.69,
+      "cpu_ms_per_s": 9.38,
+      "blocked_ms_per_s": 1.31,
+      "per_s": 18.56,
+      "ms_per_call": 0.576,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 5.15,
+      "cpu_ms_per_s": 5.01,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 9.28,
+      "ms_per_call": 0.555,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.05,
+      "cpu_ms_per_s": 0.82,
+      "blocked_ms_per_s": 0.23,
+      "per_s": 9.28,
+      "ms_per_call": 0.113,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 13.72,
+      "cpu_ms_per_s": 12.86,
+      "blocked_ms_per_s": 0.86,
+      "per_s": 9.28,
+      "ms_per_call": 1.478,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 0.37,
+      "cpu_ms_per_s": 0.31,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 9.28,
+      "ms_per_call": 0.04,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 51.01,
+      "cpu_ms_per_s": 33.41,
+      "blocked_ms_per_s": 17.6,
+      "per_s": 9.28,
+      "ms_per_call": 5.496,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.1,
+      "cpu_ms_per_s": 0.62,
+      "blocked_ms_per_s": 0.48,
+      "per_s": 9.28,
+      "ms_per_call": 0.118,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 11.61,
+      "cpu_ms_per_s": 10.62,
+      "blocked_ms_per_s": 1.0,
+      "per_s": 9.28,
+      "ms_per_call": 1.251,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 402.17,
+      "cpu_ms_per_s": 284.32,
+      "blocked_ms_per_s": 117.86,
+      "per_s": 16.36,
+      "ms_per_call": 24.579,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 18.65,
+      "cpu_ms_per_s": 17.61,
+      "blocked_ms_per_s": 1.04,
+      "per_s": 5.45,
+      "ms_per_call": 3.423,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 6.78,
+      "cpu_ms_per_s": 6.47,
+      "blocked_ms_per_s": 0.31,
+      "per_s": 9.28,
+      "ms_per_call": 0.73,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 45.03,
+      "cpu_ms_per_s": 44.96,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 9.28,
+      "ms_per_call": 4.852,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 135.03,
+      "cpu_ms_per_s": 58.18,
+      "blocked_ms_per_s": 76.85,
+      "per_s": 18.55,
+      "ms_per_call": 7.279,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 2.97,
+      "cpu_ms_per_s": 2.66,
+      "blocked_ms_per_s": 0.31,
+      "per_s": 34.46,
+      "ms_per_call": 0.086,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 1.7,
+      "cpu_ms_per_s": 1.4,
+      "blocked_ms_per_s": 0.3,
+      "per_s": 18.01,
+      "ms_per_call": 0.095,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 1.13,
+      "cpu_ms_per_s": 1.05,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 37.13,
+      "ms_per_call": 0.03,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.04,
+      "owner": "Qt"
+     },
+     "flush:SECOND": {
+      "ms_per_s": 29.43,
+      "cpu_ms_per_s": 27.31,
+      "blocked_ms_per_s": 2.12,
+      "per_s": 8.18,
+      "ms_per_call": 3.597,
+      "owner": "Qt"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 3.03,
+      "cpu_ms_per_s": 1.97,
+      "blocked_ms_per_s": 1.06,
+      "per_s": 55.69,
+      "ms_per_call": 0.054,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.23,
+      "cpu_ms_per_s": 0.26,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 7.73,
+      "ms_per_call": 0.03,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.1,
+      "cpu_ms_per_s": 0.12,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 7.73,
+      "ms_per_call": 0.013,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 44.6,
+      "cpu_ms_per_s": 41.03,
+      "blocked_ms_per_s": 3.57,
+      "per_s": 9.28,
+      "ms_per_call": 4.805,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 8.56,
+      "cpu_ms_per_s": 8.39,
+      "blocked_ms_per_s": 0.16,
+      "per_s": 9.28,
+      "ms_per_call": 0.922,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.61,
+      "cpu_ms_per_s": 0.35,
+      "blocked_ms_per_s": 0.26,
+      "per_s": 9.28,
+      "ms_per_call": 0.066,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.303,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.283,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 965.4,
+    "keys_ms_per_s": 965.4,
+    "unexplained_busy_ms_per_s": 0.0,
+    "gui_cpu_ms_per_s": 707.5,
+    "cpu_outside_events_ms_per_s": 22.8,
+    "idle_ms_per_s": 34.6,
+    "svs_fps": 9.28,
+    "drains_per_s": 9.28,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {},
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ },
+ "runs/pi5-attrib-six-r1": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.0,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.88,
+      "cpu_ms_per_s": 0.7,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 10.65,
+      "ms_per_call": 0.083,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 4.0,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.05,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": 0.02,
+      "per_s": 3.67,
+      "ms_per_call": 0.014,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.39,
+      "cpu_ms_per_s": 0.3,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 9.9,
+      "ms_per_call": 0.039,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 2.72,
+      "cpu_ms_per_s": 2.26,
+      "blocked_ms_per_s": 0.47,
+      "per_s": 51.8,
+      "ms_per_call": 0.053,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.12,
+      "cpu_ms_per_s": 0.11,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 2.0,
+      "ms_per_call": 0.059,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.63,
+      "cpu_ms_per_s": 0.44,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 4.0,
+      "ms_per_call": 0.156,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 3.38,
+      "cpu_ms_per_s": 3.01,
+      "blocked_ms_per_s": 0.38,
+      "per_s": 55.55,
+      "ms_per_call": 0.061,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 10.17,
+      "cpu_ms_per_s": 10.13,
+      "blocked_ms_per_s": 0.04,
+      "per_s": 503.97,
+      "ms_per_call": 0.02,
+      "owner": "ours"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.92,
+      "cpu_ms_per_s": 1.23,
+      "blocked_ms_per_s": 0.68,
+      "per_s": 26.45,
+      "ms_per_call": 0.072,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 1.18,
+      "cpu_ms_per_s": 0.92,
+      "blocked_ms_per_s": 0.25,
+      "per_s": 21.1,
+      "ms_per_call": 0.056,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 43.39,
+      "cpu_ms_per_s": 40.2,
+      "blocked_ms_per_s": 3.18,
+      "per_s": 10.55,
+      "ms_per_call": 4.113,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 112.43,
+      "cpu_ms_per_s": 63.74,
+      "blocked_ms_per_s": 48.69,
+      "per_s": 21.1,
+      "ms_per_call": 5.33,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.0,
+      "cpu_ms_per_s": 1.36,
+      "blocked_ms_per_s": 0.64,
+      "per_s": 10.55,
+      "ms_per_call": 0.19,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 21.55,
+      "cpu_ms_per_s": 20.28,
+      "blocked_ms_per_s": 1.27,
+      "per_s": 10.55,
+      "ms_per_call": 2.043,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.87,
+      "cpu_ms_per_s": 1.29,
+      "blocked_ms_per_s": 0.58,
+      "per_s": 21.1,
+      "ms_per_call": 0.088,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.08,
+      "cpu_ms_per_s": 0.88,
+      "blocked_ms_per_s": 0.19,
+      "per_s": 21.1,
+      "ms_per_call": 0.051,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 9.49,
+      "cpu_ms_per_s": 9.34,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 21.1,
+      "ms_per_call": 0.45,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 12.09,
+      "cpu_ms_per_s": 10.49,
+      "blocked_ms_per_s": 1.6,
+      "per_s": 21.1,
+      "ms_per_call": 0.573,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 5.68,
+      "cpu_ms_per_s": 5.48,
+      "blocked_ms_per_s": 0.21,
+      "per_s": 10.55,
+      "ms_per_call": 0.539,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.15,
+      "cpu_ms_per_s": 0.86,
+      "blocked_ms_per_s": 0.28,
+      "per_s": 10.55,
+      "ms_per_call": 0.109,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 15.51,
+      "cpu_ms_per_s": 14.52,
+      "blocked_ms_per_s": 0.98,
+      "per_s": 10.55,
+      "ms_per_call": 1.47,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 1.49,
+      "cpu_ms_per_s": 0.91,
+      "blocked_ms_per_s": 0.58,
+      "per_s": 21.1,
+      "ms_per_call": 0.071,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 113.39,
+      "cpu_ms_per_s": 73.36,
+      "blocked_ms_per_s": 40.03,
+      "per_s": 21.1,
+      "ms_per_call": 5.375,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.09,
+      "cpu_ms_per_s": 0.68,
+      "blocked_ms_per_s": 0.41,
+      "per_s": 10.55,
+      "ms_per_call": 0.104,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 13.27,
+      "cpu_ms_per_s": 12.19,
+      "blocked_ms_per_s": 1.09,
+      "per_s": 10.55,
+      "ms_per_call": 1.258,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 147.89,
+      "cpu_ms_per_s": 121.3,
+      "blocked_ms_per_s": 26.59,
+      "per_s": 9.29,
+      "ms_per_call": 15.916,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 19.03,
+      "cpu_ms_per_s": 17.95,
+      "blocked_ms_per_s": 1.08,
+      "per_s": 5.36,
+      "ms_per_call": 3.552,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 7.7,
+      "cpu_ms_per_s": 7.24,
+      "blocked_ms_per_s": 0.46,
+      "per_s": 10.55,
+      "ms_per_call": 0.73,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 49.04,
+      "cpu_ms_per_s": 49.02,
+      "blocked_ms_per_s": 0.02,
+      "per_s": 10.55,
+      "ms_per_call": 4.649,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 146.41,
+      "cpu_ms_per_s": 63.27,
+      "blocked_ms_per_s": 83.14,
+      "per_s": 21.1,
+      "ms_per_call": 6.94,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 3.13,
+      "cpu_ms_per_s": 2.9,
+      "blocked_ms_per_s": 0.23,
+      "per_s": 36.73,
+      "ms_per_call": 0.085,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.48,
+      "cpu_ms_per_s": 2.3,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 43.7,
+      "ms_per_call": 0.057,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 2.51,
+      "cpu_ms_per_s": 2.3,
+      "blocked_ms_per_s": 0.21,
+      "per_s": 84.34,
+      "ms_per_call": 0.03,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.05,
+      "owner": "Qt"
+     },
+     "paint:Airspeed": {
+      "ms_per_s": 28.06,
+      "cpu_ms_per_s": 28.14,
+      "blocked_ms_per_s": -0.07,
+      "per_s": 10.55,
+      "ms_per_call": 2.661,
+      "owner": "ours"
+     },
+     "paint:Altimeter": {
+      "ms_per_s": 18.45,
+      "cpu_ms_per_s": 18.34,
+      "blocked_ms_per_s": 0.11,
+      "per_s": 10.55,
+      "ms_per_call": 1.749,
+      "owner": "ours"
+     },
+     "paint:TurnCoordinator": {
+      "ms_per_s": 10.47,
+      "cpu_ms_per_s": 10.39,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 10.54,
+      "ms_per_call": 0.993,
+      "owner": "ours"
+     },
+     "paint:HeadingDisplay": {
+      "ms_per_s": 2.26,
+      "cpu_ms_per_s": 2.08,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 10.55,
+      "ms_per_call": 0.214,
+      "owner": "ours"
+     },
+     "paint:VSI_Dial": {
+      "ms_per_s": 12.83,
+      "cpu_ms_per_s": 12.89,
+      "blocked_ms_per_s": -0.05,
+      "per_s": 10.55,
+      "ms_per_call": 1.217,
+      "owner": "ours"
+     },
+     "paint:CASMarker": {
+      "ms_per_s": 5.0,
+      "cpu_ms_per_s": 4.88,
+      "blocked_ms_per_s": 0.12,
+      "per_s": 10.55,
+      "ms_per_call": 0.474,
+      "owner": "ours"
+     },
+     "flush:SECOND": {
+      "ms_per_s": 64.42,
+      "cpu_ms_per_s": 59.37,
+      "blocked_ms_per_s": 5.05,
+      "per_s": 10.55,
+      "ms_per_call": 6.108,
+      "owner": "Qt"
+     },
+     "timer:QObject": {
+      "ms_per_s": 1.57,
+      "cpu_ms_per_s": 1.33,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 21.57,
+      "ms_per_call": 0.073,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.21,
+      "cpu_ms_per_s": 0.25,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 5.92,
+      "ms_per_call": 0.036,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.1,
+      "cpu_ms_per_s": 0.1,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 5.92,
+      "ms_per_call": 0.016,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 55.99,
+      "cpu_ms_per_s": 53.34,
+      "blocked_ms_per_s": 2.65,
+      "per_s": 21.09,
+      "ms_per_call": 2.654,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 14.22,
+      "cpu_ms_per_s": 14.15,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 21.09,
+      "ms_per_call": 0.674,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 2.88,
+      "cpu_ms_per_s": 2.31,
+      "blocked_ms_per_s": 0.57,
+      "per_s": 63.29,
+      "ms_per_call": 0.046,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.49,
+      "cpu_ms_per_s": 0.32,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 10.55,
+      "ms_per_call": 0.047,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.31,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.28,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 972.1,
+    "keys_ms_per_s": 972.1,
+    "unexplained_busy_ms_per_s": -0.0,
+    "gui_cpu_ms_per_s": 770.2,
+    "cpu_outside_events_ms_per_s": 21.2,
+    "idle_ms_per_s": 27.9,
+    "svs_fps": 10.55,
+    "drains_per_s": 11.95,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {},
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ },
+ "runs/pi5-attrib-six-r2": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 89.9,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.75,
+      "cpu_ms_per_s": 0.68,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 10.7,
+      "ms_per_call": 0.07,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 4.0,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.38,
+      "cpu_ms_per_s": 0.29,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 9.92,
+      "ms_per_call": 0.038,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 2.66,
+      "cpu_ms_per_s": 2.19,
+      "blocked_ms_per_s": 0.47,
+      "per_s": 51.95,
+      "ms_per_call": 0.051,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.12,
+      "cpu_ms_per_s": 0.1,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 2.0,
+      "ms_per_call": 0.058,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.58,
+      "cpu_ms_per_s": 0.44,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 4.0,
+      "ms_per_call": 0.144,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.23,
+      "cpu_ms_per_s": 0.25,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 6.04,
+      "ms_per_call": 0.037,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.07,
+      "cpu_ms_per_s": 0.09,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 6.04,
+      "ms_per_call": 0.012,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 56.71,
+      "cpu_ms_per_s": 54.13,
+      "blocked_ms_per_s": 2.58,
+      "per_s": 21.22,
+      "ms_per_call": 2.673,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 14.23,
+      "cpu_ms_per_s": 14.19,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 21.22,
+      "ms_per_call": 0.671,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 2.76,
+      "cpu_ms_per_s": 2.29,
+      "blocked_ms_per_s": 0.47,
+      "per_s": 63.65,
+      "ms_per_call": 0.043,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.41,
+      "cpu_ms_per_s": 0.3,
+      "blocked_ms_per_s": 0.11,
+      "per_s": 10.61,
+      "ms_per_call": 0.038,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 3.28,
+      "cpu_ms_per_s": 3.08,
+      "blocked_ms_per_s": 0.2,
+      "per_s": 55.73,
+      "ms_per_call": 0.059,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 10.37,
+      "cpu_ms_per_s": 10.54,
+      "blocked_ms_per_s": -0.16,
+      "per_s": 518.16,
+      "ms_per_call": 0.02,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.05,
+      "owner": "Qt"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.84,
+      "cpu_ms_per_s": 1.24,
+      "blocked_ms_per_s": 0.6,
+      "per_s": 26.52,
+      "ms_per_call": 0.069,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 1.21,
+      "cpu_ms_per_s": 0.92,
+      "blocked_ms_per_s": 0.29,
+      "per_s": 21.2,
+      "ms_per_call": 0.057,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 41.83,
+      "cpu_ms_per_s": 38.87,
+      "blocked_ms_per_s": 2.96,
+      "per_s": 10.6,
+      "ms_per_call": 3.947,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 116.05,
+      "cpu_ms_per_s": 62.67,
+      "blocked_ms_per_s": 53.38,
+      "per_s": 21.2,
+      "ms_per_call": 5.475,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.15,
+      "cpu_ms_per_s": 1.41,
+      "blocked_ms_per_s": 0.74,
+      "per_s": 10.6,
+      "ms_per_call": 0.203,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 21.43,
+      "cpu_ms_per_s": 20.13,
+      "blocked_ms_per_s": 1.3,
+      "per_s": 10.6,
+      "ms_per_call": 2.022,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.84,
+      "cpu_ms_per_s": 1.32,
+      "blocked_ms_per_s": 0.52,
+      "per_s": 21.2,
+      "ms_per_call": 0.087,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.03,
+      "cpu_ms_per_s": 0.86,
+      "blocked_ms_per_s": 0.17,
+      "per_s": 21.2,
+      "ms_per_call": 0.049,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 9.63,
+      "cpu_ms_per_s": 9.45,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 21.2,
+      "ms_per_call": 0.454,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 11.96,
+      "cpu_ms_per_s": 10.53,
+      "blocked_ms_per_s": 1.43,
+      "per_s": 21.2,
+      "ms_per_call": 0.564,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 5.76,
+      "cpu_ms_per_s": 5.59,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 10.6,
+      "ms_per_call": 0.544,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.0,
+      "cpu_ms_per_s": 0.85,
+      "blocked_ms_per_s": 0.15,
+      "per_s": 10.6,
+      "ms_per_call": 0.094,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 15.49,
+      "cpu_ms_per_s": 14.5,
+      "blocked_ms_per_s": 0.98,
+      "per_s": 10.6,
+      "ms_per_call": 1.461,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 1.42,
+      "cpu_ms_per_s": 0.9,
+      "blocked_ms_per_s": 0.53,
+      "per_s": 21.2,
+      "ms_per_call": 0.067,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 111.15,
+      "cpu_ms_per_s": 70.62,
+      "blocked_ms_per_s": 40.53,
+      "per_s": 21.2,
+      "ms_per_call": 5.244,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.23,
+      "cpu_ms_per_s": 0.71,
+      "blocked_ms_per_s": 0.52,
+      "per_s": 10.6,
+      "ms_per_call": 0.116,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 13.37,
+      "cpu_ms_per_s": 12.2,
+      "blocked_ms_per_s": 1.17,
+      "per_s": 10.6,
+      "ms_per_call": 1.262,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 141.16,
+      "cpu_ms_per_s": 114.86,
+      "blocked_ms_per_s": 26.3,
+      "per_s": 9.23,
+      "ms_per_call": 15.294,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 18.1,
+      "cpu_ms_per_s": 17.11,
+      "blocked_ms_per_s": 0.99,
+      "per_s": 5.33,
+      "ms_per_call": 3.398,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 7.49,
+      "cpu_ms_per_s": 7.12,
+      "blocked_ms_per_s": 0.37,
+      "per_s": 10.6,
+      "ms_per_call": 0.707,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 49.84,
+      "cpu_ms_per_s": 49.84,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 10.6,
+      "ms_per_call": 4.703,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 153.96,
+      "cpu_ms_per_s": 63.63,
+      "blocked_ms_per_s": 90.33,
+      "per_s": 21.17,
+      "ms_per_call": 7.272,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 3.21,
+      "cpu_ms_per_s": 2.95,
+      "blocked_ms_per_s": 0.26,
+      "per_s": 36.96,
+      "ms_per_call": 0.087,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.63,
+      "cpu_ms_per_s": 2.36,
+      "blocked_ms_per_s": 0.27,
+      "per_s": 44.95,
+      "ms_per_call": 0.059,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 2.47,
+      "cpu_ms_per_s": 2.32,
+      "blocked_ms_per_s": 0.15,
+      "per_s": 84.67,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "paint:Airspeed": {
+      "ms_per_s": 27.04,
+      "cpu_ms_per_s": 27.1,
+      "blocked_ms_per_s": -0.07,
+      "per_s": 10.6,
+      "ms_per_call": 2.551,
+      "owner": "ours"
+     },
+     "paint:Altimeter": {
+      "ms_per_s": 18.2,
+      "cpu_ms_per_s": 18.09,
+      "blocked_ms_per_s": 0.1,
+      "per_s": 10.6,
+      "ms_per_call": 1.717,
+      "owner": "ours"
+     },
+     "paint:TurnCoordinator": {
+      "ms_per_s": 10.48,
+      "cpu_ms_per_s": 10.43,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 10.6,
+      "ms_per_call": 0.989,
+      "owner": "ours"
+     },
+     "paint:HeadingDisplay": {
+      "ms_per_s": 2.28,
+      "cpu_ms_per_s": 2.09,
+      "blocked_ms_per_s": 0.2,
+      "per_s": 10.6,
+      "ms_per_call": 0.215,
+      "owner": "ours"
+     },
+     "paint:VSI_Dial": {
+      "ms_per_s": 12.87,
+      "cpu_ms_per_s": 12.91,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 10.6,
+      "ms_per_call": 1.215,
+      "owner": "ours"
+     },
+     "paint:CASMarker": {
+      "ms_per_s": 4.87,
+      "cpu_ms_per_s": 4.8,
+      "blocked_ms_per_s": 0.06,
+      "per_s": 10.6,
+      "ms_per_call": 0.459,
+      "owner": "ours"
+     },
+     "flush:SECOND": {
+      "ms_per_s": 64.73,
+      "cpu_ms_per_s": 59.62,
+      "blocked_ms_per_s": 5.11,
+      "per_s": 10.6,
+      "ms_per_call": 6.108,
+      "owner": "Qt"
+     },
+     "timer:QObject": {
+      "ms_per_s": 1.76,
+      "cpu_ms_per_s": 1.36,
+      "blocked_ms_per_s": 0.39,
+      "per_s": 21.67,
+      "ms_per_call": 0.081,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.01,
+      "cpu_ms_per_s": 0.01,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.66,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.3,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 972.1,
+    "keys_ms_per_s": 972.1,
+    "unexplained_busy_ms_per_s": -0.0,
+    "gui_cpu_ms_per_s": 759.6,
+    "cpu_outside_events_ms_per_s": 21.5,
+    "idle_ms_per_s": 27.9,
+    "svs_fps": 10.6,
+    "drains_per_s": 12.12,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {},
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ },
+ "runs/pi5-drv-1win": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 89.9,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.6,
+      "cpu_ms_per_s": 0.59,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 15.32,
+      "ms_per_call": 0.039,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 4.0,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 3.67,
+      "ms_per_call": 0.011,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.33,
+      "cpu_ms_per_s": 0.25,
+      "blocked_ms_per_s": 0.08,
+      "per_s": 10.32,
+      "ms_per_call": 0.032,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.09,
+      "cpu_ms_per_s": 0.09,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 2.0,
+      "ms_per_call": 0.046,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 2.04,
+      "cpu_ms_per_s": 1.77,
+      "blocked_ms_per_s": 0.27,
+      "per_s": 62.4,
+      "ms_per_call": 0.033,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.37,
+      "cpu_ms_per_s": 0.31,
+      "blocked_ms_per_s": 0.06,
+      "per_s": 4.0,
+      "ms_per_call": 0.093,
+      "owner": "ours"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.26,
+      "cpu_ms_per_s": 0.82,
+      "blocked_ms_per_s": 0.43,
+      "per_s": 20.66,
+      "ms_per_call": 0.061,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 0.58,
+      "cpu_ms_per_s": 0.5,
+      "blocked_ms_per_s": 0.08,
+      "per_s": 15.22,
+      "ms_per_call": 0.038,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 61.69,
+      "cpu_ms_per_s": 57.63,
+      "blocked_ms_per_s": 4.07,
+      "per_s": 15.22,
+      "ms_per_call": 4.053,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 99.66,
+      "cpu_ms_per_s": 50.2,
+      "blocked_ms_per_s": 49.46,
+      "per_s": 15.22,
+      "ms_per_call": 6.546,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 3.58,
+      "cpu_ms_per_s": 1.96,
+      "blocked_ms_per_s": 1.62,
+      "per_s": 15.22,
+      "ms_per_call": 0.235,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 30.21,
+      "cpu_ms_per_s": 28.23,
+      "blocked_ms_per_s": 1.98,
+      "per_s": 15.22,
+      "ms_per_call": 1.985,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 2.43,
+      "cpu_ms_per_s": 1.69,
+      "blocked_ms_per_s": 0.74,
+      "per_s": 30.45,
+      "ms_per_call": 0.08,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.41,
+      "cpu_ms_per_s": 1.18,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 30.45,
+      "ms_per_call": 0.046,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 13.44,
+      "cpu_ms_per_s": 13.27,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 30.45,
+      "ms_per_call": 0.442,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 17.08,
+      "cpu_ms_per_s": 14.87,
+      "blocked_ms_per_s": 2.21,
+      "per_s": 30.45,
+      "ms_per_call": 0.561,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 7.77,
+      "cpu_ms_per_s": 7.61,
+      "blocked_ms_per_s": 0.16,
+      "per_s": 15.22,
+      "ms_per_call": 0.51,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.49,
+      "cpu_ms_per_s": 1.16,
+      "blocked_ms_per_s": 0.33,
+      "per_s": 15.22,
+      "ms_per_call": 0.098,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 21.39,
+      "cpu_ms_per_s": 20.0,
+      "blocked_ms_per_s": 1.39,
+      "per_s": 15.22,
+      "ms_per_call": 1.405,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 0.59,
+      "cpu_ms_per_s": 0.5,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 15.22,
+      "ms_per_call": 0.038,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 82.33,
+      "cpu_ms_per_s": 53.02,
+      "blocked_ms_per_s": 29.31,
+      "per_s": 15.22,
+      "ms_per_call": 5.409,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.54,
+      "cpu_ms_per_s": 0.96,
+      "blocked_ms_per_s": 0.58,
+      "per_s": 15.22,
+      "ms_per_call": 0.101,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 19.15,
+      "cpu_ms_per_s": 17.43,
+      "blocked_ms_per_s": 1.73,
+      "per_s": 15.22,
+      "ms_per_call": 1.258,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 151.35,
+      "cpu_ms_per_s": 122.09,
+      "blocked_ms_per_s": 29.26,
+      "per_s": 9.92,
+      "ms_per_call": 15.258,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 17.56,
+      "cpu_ms_per_s": 16.95,
+      "blocked_ms_per_s": 0.61,
+      "per_s": 5.44,
+      "ms_per_call": 3.229,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 10.47,
+      "cpu_ms_per_s": 10.03,
+      "blocked_ms_per_s": 0.45,
+      "per_s": 15.22,
+      "ms_per_call": 0.688,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 70.04,
+      "cpu_ms_per_s": 69.92,
+      "blocked_ms_per_s": 0.12,
+      "per_s": 15.22,
+      "ms_per_call": 4.601,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 276.15,
+      "cpu_ms_per_s": 83.9,
+      "blocked_ms_per_s": 192.26,
+      "per_s": 30.3,
+      "ms_per_call": 9.113,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 4.49,
+      "cpu_ms_per_s": 4.09,
+      "blocked_ms_per_s": 0.4,
+      "per_s": 50.43,
+      "ms_per_call": 0.089,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.23,
+      "cpu_ms_per_s": 1.98,
+      "blocked_ms_per_s": 0.26,
+      "per_s": 28.86,
+      "ms_per_call": 0.077,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 1.72,
+      "cpu_ms_per_s": 1.56,
+      "blocked_ms_per_s": 0.16,
+      "per_s": 60.8,
+      "ms_per_call": 0.028,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.05,
+      "owner": "Qt"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 8.42,
+      "cpu_ms_per_s": 9.17,
+      "blocked_ms_per_s": -0.75,
+      "per_s": 483.65,
+      "ms_per_call": 0.017,
+      "owner": "ours"
+     },
+     "timer:QObject": {
+      "ms_per_s": 0.69,
+      "cpu_ms_per_s": 0.71,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 14.77,
+      "ms_per_call": 0.047,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 2.03,
+      "cpu_ms_per_s": 1.96,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 91.34,
+      "ms_per_call": 0.022,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.14,
+      "cpu_ms_per_s": 0.17,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 7.75,
+      "ms_per_call": 0.018,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.07,
+      "cpu_ms_per_s": 0.09,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 7.75,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 49.02,
+      "cpu_ms_per_s": 47.59,
+      "blocked_ms_per_s": 1.43,
+      "per_s": 15.22,
+      "ms_per_call": 3.22,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 11.99,
+      "cpu_ms_per_s": 11.89,
+      "blocked_ms_per_s": 0.1,
+      "per_s": 15.22,
+      "ms_per_call": 0.788,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.57,
+      "cpu_ms_per_s": 0.4,
+      "blocked_ms_per_s": 0.17,
+      "per_s": 15.22,
+      "ms_per_call": 0.038,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 2.6,
+      "cpu_ms_per_s": 2.45,
+      "blocked_ms_per_s": 0.16,
+      "per_s": 55.89,
+      "ms_per_call": 0.047,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.32,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.32,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 978.7,
+    "keys_ms_per_s": 978.7,
+    "unexplained_busy_ms_per_s": 0.0,
+    "gui_cpu_ms_per_s": 676.3,
+    "cpu_outside_events_ms_per_s": 17.2,
+    "idle_ms_per_s": 21.3,
+    "svs_fps": 15.22,
+    "drains_per_s": 15.2,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {
+     "Screen": 0.02,
+     "AI/frame": 0.02,
+     "AI": 0.02,
+     "Altimeter_Tape/frame": 0.02,
+     "Altimeter_Tape": 0.02,
+     "NumericalDisplay/frame": 0.04,
+     "NumericalDisplay": 0.04,
+     "NumericalScrollDisplay/frame": 0.04,
+     "NumericalScrollDisplay": 0.04,
+     "AltSelBox": 0.02,
+     "Airspeed_Tape/frame": 0.02,
+     "Airspeed_Tape": 0.02,
+     "HSI/frame": 0.02,
+     "HSI": 0.02,
+     "Alt_Trend_Tape/frame": 0.02,
+     "Alt_Trend_Tape": 0.02,
+     "DescribedInstrument": 0.02
+    },
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 180,
+    "measured_window": 119,
+    "by_kind": {
+     "block:bo map": 180
+    },
+    "by_key": [
+     [
+      "block:bo map",
+      "flush:EFIS",
+      121
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      43
+     ],
+     [
+      "block:bo map",
+      "paint:Altimeter_Tape/frame",
+      16
+     ]
+    ],
+    "by_site": [
+     [
+      "block:bo map",
+      "flush:EFIS",
+      "main.py:632:main",
+      121
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      "main.py:632:main",
+      37
+     ],
+     [
+      "block:bo map",
+      "paint:Altimeter_Tape/frame",
+      "main.py:632:main",
+      16
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      "ai_widget.py:1724:_draw_horizon_heading",
+      5
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      "ai_widget.py:1956:_paint_overlays",
+      1
+     ]
+    ]
+   },
+   "waits": []
+  }
+ },
+ "runs/pi5-drv-map": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.0,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.79,
+      "cpu_ms_per_s": 0.62,
+      "blocked_ms_per_s": 0.17,
+      "per_s": 9.32,
+      "ms_per_call": 0.085,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.05,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 4.0,
+      "ms_per_call": 0.012,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.01,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.05,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": 0.02,
+      "per_s": 3.67,
+      "ms_per_call": 0.014,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.38,
+      "cpu_ms_per_s": 0.28,
+      "blocked_ms_per_s": 0.1,
+      "per_s": 9.42,
+      "ms_per_call": 0.04,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.12,
+      "cpu_ms_per_s": 0.1,
+      "blocked_ms_per_s": 0.02,
+      "per_s": 2.0,
+      "ms_per_call": 0.062,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 2.79,
+      "cpu_ms_per_s": 2.17,
+      "blocked_ms_per_s": 0.62,
+      "per_s": 49.69,
+      "ms_per_call": 0.056,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.49,
+      "cpu_ms_per_s": 0.36,
+      "blocked_ms_per_s": 0.13,
+      "per_s": 3.99,
+      "ms_per_call": 0.124,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 2.64,
+      "cpu_ms_per_s": 1.78,
+      "blocked_ms_per_s": 0.86,
+      "per_s": 55.31,
+      "ms_per_call": 0.048,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.23,
+      "cpu_ms_per_s": 0.25,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 7.76,
+      "ms_per_call": 0.03,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.09,
+      "cpu_ms_per_s": 0.12,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 7.76,
+      "ms_per_call": 0.012,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 42.54,
+      "cpu_ms_per_s": 39.0,
+      "blocked_ms_per_s": 3.54,
+      "per_s": 9.22,
+      "ms_per_call": 4.615,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 8.28,
+      "cpu_ms_per_s": 8.17,
+      "blocked_ms_per_s": 0.11,
+      "per_s": 9.22,
+      "ms_per_call": 0.898,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.51,
+      "cpu_ms_per_s": 0.3,
+      "blocked_ms_per_s": 0.21,
+      "per_s": 9.22,
+      "ms_per_call": 0.056,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.05,
+      "owner": "Qt"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.61,
+      "cpu_ms_per_s": 0.91,
+      "blocked_ms_per_s": 0.7,
+      "per_s": 23.05,
+      "ms_per_call": 0.07,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 0.46,
+      "cpu_ms_per_s": 0.37,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 9.22,
+      "ms_per_call": 0.05,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 36.65,
+      "cpu_ms_per_s": 33.91,
+      "blocked_ms_per_s": 2.74,
+      "per_s": 9.22,
+      "ms_per_call": 3.976,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 73.51,
+      "cpu_ms_per_s": 31.19,
+      "blocked_ms_per_s": 42.32,
+      "per_s": 9.22,
+      "ms_per_call": 7.974,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.68,
+      "cpu_ms_per_s": 1.29,
+      "blocked_ms_per_s": 1.39,
+      "per_s": 9.22,
+      "ms_per_call": 0.291,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 19.08,
+      "cpu_ms_per_s": 17.85,
+      "blocked_ms_per_s": 1.23,
+      "per_s": 9.22,
+      "ms_per_call": 2.07,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.61,
+      "cpu_ms_per_s": 1.05,
+      "blocked_ms_per_s": 0.56,
+      "per_s": 18.44,
+      "ms_per_call": 0.087,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 0.89,
+      "cpu_ms_per_s": 0.74,
+      "blocked_ms_per_s": 0.15,
+      "per_s": 18.44,
+      "ms_per_call": 0.048,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 8.33,
+      "cpu_ms_per_s": 8.14,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 18.44,
+      "ms_per_call": 0.452,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 10.5,
+      "cpu_ms_per_s": 9.18,
+      "blocked_ms_per_s": 1.32,
+      "per_s": 18.44,
+      "ms_per_call": 0.57,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 5.08,
+      "cpu_ms_per_s": 4.94,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 9.22,
+      "ms_per_call": 0.551,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 0.92,
+      "cpu_ms_per_s": 0.75,
+      "blocked_ms_per_s": 0.17,
+      "per_s": 9.22,
+      "ms_per_call": 0.1,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 13.26,
+      "cpu_ms_per_s": 12.45,
+      "blocked_ms_per_s": 0.81,
+      "per_s": 9.22,
+      "ms_per_call": 1.438,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 0.34,
+      "cpu_ms_per_s": 0.29,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 9.22,
+      "ms_per_call": 0.037,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 51.69,
+      "cpu_ms_per_s": 33.97,
+      "blocked_ms_per_s": 17.72,
+      "per_s": 9.22,
+      "ms_per_call": 5.607,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 0.97,
+      "cpu_ms_per_s": 0.6,
+      "blocked_ms_per_s": 0.37,
+      "per_s": 9.22,
+      "ms_per_call": 0.105,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 11.6,
+      "cpu_ms_per_s": 10.62,
+      "blocked_ms_per_s": 0.98,
+      "per_s": 9.22,
+      "ms_per_call": 1.259,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 416.69,
+      "cpu_ms_per_s": 297.24,
+      "blocked_ms_per_s": 119.45,
+      "per_s": 16.53,
+      "ms_per_call": 25.213,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 19.89,
+      "cpu_ms_per_s": 18.9,
+      "blocked_ms_per_s": 1.0,
+      "per_s": 5.56,
+      "ms_per_call": 3.575,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 6.75,
+      "cpu_ms_per_s": 6.4,
+      "blocked_ms_per_s": 0.35,
+      "per_s": 9.22,
+      "ms_per_call": 0.732,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 42.64,
+      "cpu_ms_per_s": 42.57,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 9.22,
+      "ms_per_call": 4.625,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 127.37,
+      "cpu_ms_per_s": 58.96,
+      "blocked_ms_per_s": 68.41,
+      "per_s": 18.41,
+      "ms_per_call": 6.917,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 3.12,
+      "cpu_ms_per_s": 2.73,
+      "blocked_ms_per_s": 0.4,
+      "per_s": 34.41,
+      "ms_per_call": 0.091,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 1.48,
+      "cpu_ms_per_s": 1.31,
+      "blocked_ms_per_s": 0.16,
+      "per_s": 17.87,
+      "ms_per_call": 0.083,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 1.35,
+      "cpu_ms_per_s": 1.18,
+      "blocked_ms_per_s": 0.17,
+      "per_s": 36.81,
+      "ms_per_call": 0.037,
+      "owner": "ours"
+     },
+     "flush:SECOND": {
+      "ms_per_s": 30.7,
+      "cpu_ms_per_s": 28.65,
+      "blocked_ms_per_s": 2.05,
+      "per_s": 8.26,
+      "ms_per_call": 3.716,
+      "owner": "Qt"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 14.33,
+      "cpu_ms_per_s": 13.02,
+      "blocked_ms_per_s": 1.31,
+      "per_s": 657.44,
+      "ms_per_call": 0.022,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 3.11,
+      "cpu_ms_per_s": 2.65,
+      "blocked_ms_per_s": 0.47,
+      "per_s": 54.03,
+      "ms_per_call": 0.058,
+      "owner": "ours"
+     },
+     "timer:QObject": {
+      "ms_per_s": 1.02,
+      "cpu_ms_per_s": 0.84,
+      "blocked_ms_per_s": 0.19,
+      "per_s": 10.8,
+      "ms_per_call": 0.095,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.35,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.39,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 966.7,
+    "keys_ms_per_s": 966.6,
+    "unexplained_busy_ms_per_s": 0.0,
+    "gui_cpu_ms_per_s": 718.2,
+    "cpu_outside_events_ms_per_s": 22.3,
+    "idle_ms_per_s": 33.3,
+    "svs_fps": 9.22,
+    "drains_per_s": 9.22,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {},
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 148,
+    "measured_window": 99,
+    "by_kind": {
+     "block:bo map": 148
+    },
+    "by_key": [
+     [
+      "block:bo map",
+      "flush:EFIS",
+      98
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      34
+     ],
+     [
+      "block:bo map",
+      "paint:Altimeter_Tape/frame",
+      16
+     ]
+    ],
+    "by_site": [
+     [
+      "block:bo map",
+      "flush:EFIS",
+      "main.py:632:main",
+      98
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      "main.py:632:main",
+      24
+     ],
+     [
+      "block:bo map",
+      "paint:Altimeter_Tape/frame",
+      "main.py:632:main",
+      16
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      "ai_widget.py:1724:_draw_horizon_heading",
+      9
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      "ai_widget.py:1956:_paint_overlays",
+      1
+     ]
+    ]
+   },
+   "waits": []
+  }
+ },
+ "runs/pi5-drv-six": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.0,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.7,
+      "cpu_ms_per_s": 0.65,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 10.6,
+      "ms_per_call": 0.066,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 4.0,
+      "ms_per_call": 0.007,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.02,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 3.67,
+      "ms_per_call": 0.006,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.02,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.006,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.37,
+      "cpu_ms_per_s": 0.28,
+      "blocked_ms_per_s": 0.08,
+      "per_s": 9.78,
+      "ms_per_call": 0.037,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.12,
+      "cpu_ms_per_s": 0.11,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 2.0,
+      "ms_per_call": 0.058,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 2.63,
+      "cpu_ms_per_s": 2.24,
+      "blocked_ms_per_s": 0.39,
+      "per_s": 51.35,
+      "ms_per_call": 0.051,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.55,
+      "cpu_ms_per_s": 0.42,
+      "blocked_ms_per_s": 0.13,
+      "per_s": 4.0,
+      "ms_per_call": 0.138,
+      "owner": "ours"
+     },
+     "timer:QObject": {
+      "ms_per_s": 1.66,
+      "cpu_ms_per_s": 1.37,
+      "blocked_ms_per_s": 0.3,
+      "per_s": 21.65,
+      "ms_per_call": 0.077,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.22,
+      "cpu_ms_per_s": 0.26,
+      "blocked_ms_per_s": -0.04,
+      "per_s": 5.97,
+      "ms_per_call": 0.037,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.08,
+      "cpu_ms_per_s": 0.1,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 5.97,
+      "ms_per_call": 0.013,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 55.38,
+      "cpu_ms_per_s": 52.83,
+      "blocked_ms_per_s": 2.55,
+      "per_s": 20.99,
+      "ms_per_call": 2.638,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 13.96,
+      "cpu_ms_per_s": 13.93,
+      "blocked_ms_per_s": 0.03,
+      "per_s": 20.99,
+      "ms_per_call": 0.665,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 2.93,
+      "cpu_ms_per_s": 2.37,
+      "blocked_ms_per_s": 0.56,
+      "per_s": 62.98,
+      "ms_per_call": 0.046,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.39,
+      "cpu_ms_per_s": 0.3,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 10.5,
+      "ms_per_call": 0.037,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 3.19,
+      "cpu_ms_per_s": 2.95,
+      "blocked_ms_per_s": 0.23,
+      "per_s": 55.57,
+      "ms_per_call": 0.057,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 10.02,
+      "cpu_ms_per_s": 10.34,
+      "blocked_ms_per_s": -0.32,
+      "per_s": 505.44,
+      "ms_per_call": 0.02,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.05,
+      "owner": "Qt"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.77,
+      "cpu_ms_per_s": 1.18,
+      "blocked_ms_per_s": 0.6,
+      "per_s": 26.23,
+      "ms_per_call": 0.068,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 1.27,
+      "cpu_ms_per_s": 0.94,
+      "blocked_ms_per_s": 0.33,
+      "per_s": 20.97,
+      "ms_per_call": 0.06,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 43.33,
+      "cpu_ms_per_s": 40.43,
+      "blocked_ms_per_s": 2.9,
+      "per_s": 10.48,
+      "ms_per_call": 4.133,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 113.93,
+      "cpu_ms_per_s": 64.63,
+      "blocked_ms_per_s": 49.29,
+      "per_s": 20.97,
+      "ms_per_call": 5.433,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.54,
+      "cpu_ms_per_s": 1.41,
+      "blocked_ms_per_s": 1.13,
+      "per_s": 10.48,
+      "ms_per_call": 0.243,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 21.73,
+      "cpu_ms_per_s": 20.33,
+      "blocked_ms_per_s": 1.39,
+      "per_s": 10.48,
+      "ms_per_call": 2.072,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.87,
+      "cpu_ms_per_s": 1.25,
+      "blocked_ms_per_s": 0.62,
+      "per_s": 20.97,
+      "ms_per_call": 0.089,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.04,
+      "cpu_ms_per_s": 0.89,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 20.97,
+      "ms_per_call": 0.05,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 9.65,
+      "cpu_ms_per_s": 9.49,
+      "blocked_ms_per_s": 0.16,
+      "per_s": 20.97,
+      "ms_per_call": 0.46,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 12.18,
+      "cpu_ms_per_s": 10.7,
+      "blocked_ms_per_s": 1.48,
+      "per_s": 20.97,
+      "ms_per_call": 0.581,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 5.85,
+      "cpu_ms_per_s": 5.72,
+      "blocked_ms_per_s": 0.13,
+      "per_s": 10.48,
+      "ms_per_call": 0.558,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.09,
+      "cpu_ms_per_s": 0.89,
+      "blocked_ms_per_s": 0.2,
+      "per_s": 10.48,
+      "ms_per_call": 0.104,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 15.34,
+      "cpu_ms_per_s": 14.34,
+      "blocked_ms_per_s": 1.0,
+      "per_s": 10.48,
+      "ms_per_call": 1.463,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 1.47,
+      "cpu_ms_per_s": 0.93,
+      "blocked_ms_per_s": 0.54,
+      "per_s": 20.97,
+      "ms_per_call": 0.07,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 113.99,
+      "cpu_ms_per_s": 73.43,
+      "blocked_ms_per_s": 40.56,
+      "per_s": 20.97,
+      "ms_per_call": 5.436,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.13,
+      "cpu_ms_per_s": 0.72,
+      "blocked_ms_per_s": 0.41,
+      "per_s": 10.48,
+      "ms_per_call": 0.107,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 13.39,
+      "cpu_ms_per_s": 12.25,
+      "blocked_ms_per_s": 1.14,
+      "per_s": 10.48,
+      "ms_per_call": 1.277,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 144.97,
+      "cpu_ms_per_s": 118.05,
+      "blocked_ms_per_s": 26.92,
+      "per_s": 9.11,
+      "ms_per_call": 15.92,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 18.85,
+      "cpu_ms_per_s": 17.94,
+      "blocked_ms_per_s": 0.92,
+      "per_s": 5.26,
+      "ms_per_call": 3.585,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 7.76,
+      "cpu_ms_per_s": 7.33,
+      "blocked_ms_per_s": 0.43,
+      "per_s": 10.48,
+      "ms_per_call": 0.74,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 48.9,
+      "cpu_ms_per_s": 48.84,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 10.48,
+      "ms_per_call": 4.664,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 147.24,
+      "cpu_ms_per_s": 63.33,
+      "blocked_ms_per_s": 83.91,
+      "per_s": 20.96,
+      "ms_per_call": 7.025,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 3.16,
+      "cpu_ms_per_s": 2.9,
+      "blocked_ms_per_s": 0.26,
+      "per_s": 36.54,
+      "ms_per_call": 0.086,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.57,
+      "cpu_ms_per_s": 2.25,
+      "blocked_ms_per_s": 0.32,
+      "per_s": 43.67,
+      "ms_per_call": 0.059,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 2.25,
+      "cpu_ms_per_s": 2.16,
+      "blocked_ms_per_s": 0.1,
+      "per_s": 83.81,
+      "ms_per_call": 0.027,
+      "owner": "ours"
+     },
+     "paint:Airspeed": {
+      "ms_per_s": 27.17,
+      "cpu_ms_per_s": 27.23,
+      "blocked_ms_per_s": -0.06,
+      "per_s": 10.48,
+      "ms_per_call": 2.591,
+      "owner": "ours"
+     },
+     "paint:Altimeter": {
+      "ms_per_s": 18.66,
+      "cpu_ms_per_s": 18.48,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 10.48,
+      "ms_per_call": 1.78,
+      "owner": "ours"
+     },
+     "paint:TurnCoordinator": {
+      "ms_per_s": 10.41,
+      "cpu_ms_per_s": 10.32,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 10.48,
+      "ms_per_call": 0.993,
+      "owner": "ours"
+     },
+     "paint:HeadingDisplay": {
+      "ms_per_s": 2.36,
+      "cpu_ms_per_s": 2.13,
+      "blocked_ms_per_s": 0.23,
+      "per_s": 10.48,
+      "ms_per_call": 0.226,
+      "owner": "ours"
+     },
+     "paint:VSI_Dial": {
+      "ms_per_s": 12.95,
+      "cpu_ms_per_s": 12.98,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 10.48,
+      "ms_per_call": 1.236,
+      "owner": "ours"
+     },
+     "paint:CASMarker": {
+      "ms_per_s": 4.94,
+      "cpu_ms_per_s": 4.82,
+      "blocked_ms_per_s": 0.11,
+      "per_s": 10.48,
+      "ms_per_call": 0.471,
+      "owner": "ours"
+     },
+     "flush:SECOND": {
+      "ms_per_s": 65.58,
+      "cpu_ms_per_s": 60.19,
+      "blocked_ms_per_s": 5.38,
+      "per_s": 10.48,
+      "ms_per_call": 6.255,
+      "owner": "Qt"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.01,
+      "cpu_ms_per_s": 0.01,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.56,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.28,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 971.6,
+    "keys_ms_per_s": 971.6,
+    "unexplained_busy_ms_per_s": -0.0,
+    "gui_cpu_ms_per_s": 768.3,
+    "cpu_outside_events_ms_per_s": 21.6,
+    "idle_ms_per_s": 28.4,
+    "svs_fps": 10.48,
+    "drains_per_s": 11.91,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {},
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 162,
+    "measured_window": 106,
+    "by_kind": {
+     "block:bo map": 162
+    },
+    "by_key": [
+     [
+      "block:bo map",
+      "flush:EFIS",
+      101
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      46
+     ],
+     [
+      "block:bo map",
+      "paint:Altimeter_Tape/frame",
+      15
+     ]
+    ],
+    "by_site": [
+     [
+      "block:bo map",
+      "flush:EFIS",
+      "main.py:632:main",
+      101
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      "main.py:632:main",
+      39
+     ],
+     [
+      "block:bo map",
+      "paint:Altimeter_Tape/frame",
+      "main.py:632:main",
+      15
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      "ai_widget.py:1724:_draw_horizon_heading",
+      6
+     ],
+     [
+      "block:bo map",
+      "paint:AI",
+      "gui.py:1074:initialize",
+      1
+     ]
+    ]
+   },
+   "waits": []
+  }
+ },
+ "runs/pi5-wait-1win": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.0,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.6,
+      "cpu_ms_per_s": 0.57,
+      "blocked_ms_per_s": 0.03,
+      "per_s": 15.36,
+      "ms_per_call": 0.039,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 4.0,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 3.67,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 3.67,
+      "ms_per_call": 0.01,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.33,
+      "cpu_ms_per_s": 0.26,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 10.32,
+      "ms_per_call": 0.032,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 2.01,
+      "cpu_ms_per_s": 1.77,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 62.48,
+      "ms_per_call": 0.032,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.08,
+      "cpu_ms_per_s": 0.07,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 2.0,
+      "ms_per_call": 0.042,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.4,
+      "cpu_ms_per_s": 0.31,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 4.0,
+      "ms_per_call": 0.1,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 8.32,
+      "cpu_ms_per_s": 8.95,
+      "blocked_ms_per_s": -0.62,
+      "per_s": 478.84,
+      "ms_per_call": 0.017,
+      "owner": "ours"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.36,
+      "cpu_ms_per_s": 0.77,
+      "blocked_ms_per_s": 0.59,
+      "per_s": 20.74,
+      "ms_per_call": 0.065,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 0.61,
+      "cpu_ms_per_s": 0.49,
+      "blocked_ms_per_s": 0.12,
+      "per_s": 15.26,
+      "ms_per_call": 0.04,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 62.08,
+      "cpu_ms_per_s": 57.0,
+      "blocked_ms_per_s": 5.09,
+      "per_s": 15.26,
+      "ms_per_call": 4.068,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 101.62,
+      "cpu_ms_per_s": 48.28,
+      "blocked_ms_per_s": 53.34,
+      "per_s": 15.26,
+      "ms_per_call": 6.658,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.99,
+      "cpu_ms_per_s": 1.91,
+      "blocked_ms_per_s": 1.09,
+      "per_s": 15.26,
+      "ms_per_call": 0.196,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 29.45,
+      "cpu_ms_per_s": 27.71,
+      "blocked_ms_per_s": 1.75,
+      "per_s": 15.26,
+      "ms_per_call": 1.93,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 2.51,
+      "cpu_ms_per_s": 1.7,
+      "blocked_ms_per_s": 0.81,
+      "per_s": 30.53,
+      "ms_per_call": 0.082,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.3,
+      "cpu_ms_per_s": 1.15,
+      "blocked_ms_per_s": 0.15,
+      "per_s": 30.53,
+      "ms_per_call": 0.043,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 13.54,
+      "cpu_ms_per_s": 13.35,
+      "blocked_ms_per_s": 0.19,
+      "per_s": 30.53,
+      "ms_per_call": 0.444,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 16.8,
+      "cpu_ms_per_s": 14.88,
+      "blocked_ms_per_s": 1.92,
+      "per_s": 30.53,
+      "ms_per_call": 0.55,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 7.84,
+      "cpu_ms_per_s": 7.64,
+      "blocked_ms_per_s": 0.2,
+      "per_s": 15.26,
+      "ms_per_call": 0.514,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.45,
+      "cpu_ms_per_s": 1.16,
+      "blocked_ms_per_s": 0.3,
+      "per_s": 15.26,
+      "ms_per_call": 0.095,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 21.36,
+      "cpu_ms_per_s": 19.94,
+      "blocked_ms_per_s": 1.42,
+      "per_s": 15.26,
+      "ms_per_call": 1.4,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 0.53,
+      "cpu_ms_per_s": 0.45,
+      "blocked_ms_per_s": 0.08,
+      "per_s": 15.26,
+      "ms_per_call": 0.034,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 79.75,
+      "cpu_ms_per_s": 51.88,
+      "blocked_ms_per_s": 27.87,
+      "per_s": 15.26,
+      "ms_per_call": 5.225,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.5,
+      "cpu_ms_per_s": 0.93,
+      "blocked_ms_per_s": 0.57,
+      "per_s": 15.26,
+      "ms_per_call": 0.098,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 18.73,
+      "cpu_ms_per_s": 17.15,
+      "blocked_ms_per_s": 1.58,
+      "per_s": 15.26,
+      "ms_per_call": 1.227,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 146.62,
+      "cpu_ms_per_s": 117.42,
+      "blocked_ms_per_s": 29.21,
+      "per_s": 9.91,
+      "ms_per_call": 14.803,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 17.95,
+      "cpu_ms_per_s": 17.22,
+      "blocked_ms_per_s": 0.74,
+      "per_s": 5.48,
+      "ms_per_call": 3.276,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 10.29,
+      "cpu_ms_per_s": 9.81,
+      "blocked_ms_per_s": 0.49,
+      "per_s": 15.26,
+      "ms_per_call": 0.674,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 75.14,
+      "cpu_ms_per_s": 75.09,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 15.26,
+      "ms_per_call": 4.923,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 276.63,
+      "cpu_ms_per_s": 82.41,
+      "blocked_ms_per_s": 194.22,
+      "per_s": 30.45,
+      "ms_per_call": 9.085,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 4.46,
+      "cpu_ms_per_s": 4.07,
+      "blocked_ms_per_s": 0.4,
+      "per_s": 50.64,
+      "ms_per_call": 0.088,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.11,
+      "cpu_ms_per_s": 1.93,
+      "blocked_ms_per_s": 0.17,
+      "per_s": 28.99,
+      "ms_per_call": 0.073,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 1.77,
+      "cpu_ms_per_s": 1.59,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 61.01,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.11,
+      "owner": "Qt"
+     },
+     "timer:QObject": {
+      "ms_per_s": 0.7,
+      "cpu_ms_per_s": 0.71,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 14.77,
+      "ms_per_call": 0.047,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 2.05,
+      "cpu_ms_per_s": 1.99,
+      "blocked_ms_per_s": 0.06,
+      "per_s": 91.58,
+      "ms_per_call": 0.022,
+      "owner": "ours"
+     },
+     "fix_drain": {
+      "ms_per_s": 49.9,
+      "cpu_ms_per_s": 48.07,
+      "blocked_ms_per_s": 1.82,
+      "per_s": 15.26,
+      "ms_per_call": 3.269,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 12.13,
+      "cpu_ms_per_s": 11.89,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 15.26,
+      "ms_per_call": 0.795,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.75,
+      "cpu_ms_per_s": 0.45,
+      "blocked_ms_per_s": 0.3,
+      "per_s": 15.26,
+      "ms_per_call": 0.049,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 2.63,
+      "cpu_ms_per_s": 2.4,
+      "blocked_ms_per_s": 0.23,
+      "per_s": 56.03,
+      "ms_per_call": 0.047,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.13,
+      "cpu_ms_per_s": 0.15,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 7.8,
+      "ms_per_call": 0.017,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.09,
+      "cpu_ms_per_s": 0.1,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 7.8,
+      "ms_per_call": 0.011,
+      "owner": "Qt"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.3,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.19,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 978.6,
+    "keys_ms_per_s": 978.6,
+    "unexplained_busy_ms_per_s": 0.0,
+    "gui_cpu_ms_per_s": 670.9,
+    "cpu_outside_events_ms_per_s": 17.2,
+    "idle_ms_per_s": 21.4,
+    "svs_fps": 15.26,
+    "drains_per_s": 15.24,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {
+     "Screen": 0.02,
+     "AI/frame": 0.02,
+     "AI": 0.02,
+     "Altimeter_Tape/frame": 0.02,
+     "Altimeter_Tape": 0.02,
+     "NumericalDisplay/frame": 0.04,
+     "NumericalDisplay": 0.04,
+     "NumericalScrollDisplay/frame": 0.04,
+     "NumericalScrollDisplay": 0.04,
+     "AltSelBox": 0.02,
+     "Airspeed_Tape/frame": 0.02,
+     "Airspeed_Tape": 0.02,
+     "HSI/frame": 0.02,
+     "HSI": 0.02,
+     "Alt_Trend_Tape/frame": 0.02,
+     "Alt_Trend_Tape": 0.02,
+     "DescribedInstrument": 0.02,
+     "MovingMap": 0.01
+    },
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": [
+    [
+     "flush:EFIS",
+     "drm_syncobj_array_wait_timeout.constprop.0",
+     272.7
+    ],
+    [
+     "flush:EFIS",
+     "0",
+     5.4
+    ],
+    [
+     "paint:MovingMap",
+     "0",
+     1.7
+    ],
+    [
+     "svs_draw",
+     "0",
+     1.3
+    ],
+    [
+     "fix_drain",
+     "0",
+     1.1
+    ],
+    [
+     "(no event open)",
+     "0",
+     0.7
+    ],
+    [
+     "svs_draw",
+     "futex_do_wait",
+     0.6
+    ],
+    [
+     "fix_drain",
+     "futex_do_wait",
+     0.4
+    ],
+    [
+     "paint:MovingMap",
+     "futex_do_wait",
+     0.4
+    ],
+    [
+     "(no event open)",
+     "futex_do_wait",
+     0.4
+    ],
+    [
+     "flush:EFIS",
+     "futex_do_wait",
+     0.4
+    ],
+    [
+     "paint:DescribedInstrument",
+     "0",
+     0.3
+    ],
+    [
+     "paint:DescribedInstrument",
+     "futex_do_wait",
+     0.3
+    ],
+    [
+     "paint:Alt_Trend_Tape/frame",
+     "0",
+     0.3
+    ],
+    [
+     "ai_frame_step",
+     "0",
+     0.3
+    ],
+    [
+     "paint:AI",
+     "0",
+     0.2
+    ],
+    [
+     "paint:NumericalDisplay",
+     "0",
+     0.2
+    ],
+    [
+     "paint:FlightPlan",
+     "0",
+     0.2
+    ],
+    [
+     "timer:QTimer<MovingMap",
+     "0",
+     0.2
+    ],
+    [
+     "paint:Altimeter_Tape/frame",
+     "0",
+     0.2
+    ],
+    [
+     "paint:Airspeed_Tape/frame",
+     "0",
+     0.2
+    ],
+    [
+     "timer:QTimer<CASMarker",
+     "0",
+     0.2
+    ],
+    [
+     "paint:HSI",
+     "0",
+     0.1
+    ],
+    [
+     "metacall:QGraphicsScene",
+     "0",
+     0.1
+    ],
+    [
+     "timer:QTimer<Coalescer",
+     "0",
+     0.1
+    ],
+    [
+     "metacall:HSI",
+     "0",
+     0.1
+    ],
+    [
+     "paint:NumericalDisplay/frame",
+     "0",
+     0.1
+    ],
+    [
+     "timer:QTimer<CASMarker",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:Altimeter_Tape",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "timer:QTimer<MovingMap",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:FlightPlan",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:NumericalDisplay/frame",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "timer:QTimer<FrameMonitor",
+     "0",
+     0.1
+    ],
+    [
+     "timer:QTimer<Coalescer",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:Alt_Trend_Tape/frame",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:AI/frame",
+     "0",
+     0.1
+    ],
+    [
+     "paint:AI",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "probe",
+     "0",
+     0.1
+    ],
+    [
+     "timer:QTimer<AI",
+     "0",
+     0.1
+    ],
+    [
+     "metacall:AI",
+     "0",
+     0.1
+    ],
+    [
+     "paint:Screen",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:NumericalScrollDisplay/frame",
+     "0",
+     0.1
+    ],
+    [
+     "paint:NumericalDisplay",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "metacall:QGraphicsScene",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "timer:QTimer<NoneType",
+     "0",
+     0.1
+    ],
+    [
+     "paint:Screen",
+     "0",
+     0.1
+    ],
+    [
+     "paint:HSI/frame",
+     "0",
+     0.0
+    ],
+    [
+     "timer:QTimer<AI",
+     "futex_do_wait",
+     0.0
+    ],
+    [
+     "paint:Altimeter_Tape",
+     "0",
+     0.0
+    ],
+    [
+     "paint:Airspeed_Tape/frame",
+     "futex_do_wait",
+     0.0
+    ],
+    [
+     "paint:NumericalScrollDisplay",
+     "futex_do_wait",
+     0.0
+    ],
+    [
+     "paint:Altimeter_Tape/frame",
+     "futex_do_wait",
+     0.0
+    ],
+    [
+     "timer:QObject",
+     "futex_do_wait",
+     0.0
+    ]
+   ]
+  }
+ },
+ "runs/pi5-wait-six": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 89.9,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.78,
+      "cpu_ms_per_s": 0.72,
+      "blocked_ms_per_s": 0.06,
+      "per_s": 10.62,
+      "ms_per_call": 0.073,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 4.0,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 3.67,
+      "ms_per_call": 0.007,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.43,
+      "cpu_ms_per_s": 0.3,
+      "blocked_ms_per_s": 0.13,
+      "per_s": 9.86,
+      "ms_per_call": 0.043,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.15,
+      "cpu_ms_per_s": 0.12,
+      "blocked_ms_per_s": 0.03,
+      "per_s": 2.0,
+      "ms_per_call": 0.073,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 2.87,
+      "cpu_ms_per_s": 2.34,
+      "blocked_ms_per_s": 0.53,
+      "per_s": 51.63,
+      "ms_per_call": 0.056,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.67,
+      "cpu_ms_per_s": 0.44,
+      "blocked_ms_per_s": 0.23,
+      "per_s": 4.0,
+      "ms_per_call": 0.168,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.25,
+      "cpu_ms_per_s": 0.27,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 5.96,
+      "ms_per_call": 0.042,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.1,
+      "cpu_ms_per_s": 0.11,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 5.96,
+      "ms_per_call": 0.016,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 59.09,
+      "cpu_ms_per_s": 56.08,
+      "blocked_ms_per_s": 3.01,
+      "per_s": 21.06,
+      "ms_per_call": 2.806,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 14.11,
+      "cpu_ms_per_s": 14.1,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 21.06,
+      "ms_per_call": 0.67,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 3.21,
+      "cpu_ms_per_s": 2.43,
+      "blocked_ms_per_s": 0.78,
+      "per_s": 63.19,
+      "ms_per_call": 0.051,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.5,
+      "cpu_ms_per_s": 0.35,
+      "blocked_ms_per_s": 0.15,
+      "per_s": 10.53,
+      "ms_per_call": 0.048,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 3.59,
+      "cpu_ms_per_s": 3.32,
+      "blocked_ms_per_s": 0.26,
+      "per_s": 55.19,
+      "ms_per_call": 0.065,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 9.4,
+      "cpu_ms_per_s": 9.52,
+      "blocked_ms_per_s": -0.12,
+      "per_s": 488.46,
+      "ms_per_call": 0.019,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.04,
+      "owner": "Qt"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.99,
+      "cpu_ms_per_s": 1.25,
+      "blocked_ms_per_s": 0.75,
+      "per_s": 26.39,
+      "ms_per_call": 0.076,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 1.23,
+      "cpu_ms_per_s": 0.92,
+      "blocked_ms_per_s": 0.32,
+      "per_s": 21.04,
+      "ms_per_call": 0.059,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 41.99,
+      "cpu_ms_per_s": 38.5,
+      "blocked_ms_per_s": 3.49,
+      "per_s": 10.52,
+      "ms_per_call": 3.992,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 110.75,
+      "cpu_ms_per_s": 63.53,
+      "blocked_ms_per_s": 47.22,
+      "per_s": 21.04,
+      "ms_per_call": 5.264,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.15,
+      "cpu_ms_per_s": 1.41,
+      "blocked_ms_per_s": 0.74,
+      "per_s": 10.52,
+      "ms_per_call": 0.204,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 21.24,
+      "cpu_ms_per_s": 19.99,
+      "blocked_ms_per_s": 1.25,
+      "per_s": 10.52,
+      "ms_per_call": 2.019,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 2.04,
+      "cpu_ms_per_s": 1.33,
+      "blocked_ms_per_s": 0.71,
+      "per_s": 21.04,
+      "ms_per_call": 0.097,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.08,
+      "cpu_ms_per_s": 0.86,
+      "blocked_ms_per_s": 0.22,
+      "per_s": 21.04,
+      "ms_per_call": 0.051,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 9.69,
+      "cpu_ms_per_s": 9.48,
+      "blocked_ms_per_s": 0.22,
+      "per_s": 21.04,
+      "ms_per_call": 0.461,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 12.2,
+      "cpu_ms_per_s": 10.61,
+      "blocked_ms_per_s": 1.59,
+      "per_s": 21.04,
+      "ms_per_call": 0.58,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 5.9,
+      "cpu_ms_per_s": 5.68,
+      "blocked_ms_per_s": 0.22,
+      "per_s": 10.52,
+      "ms_per_call": 0.561,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.12,
+      "cpu_ms_per_s": 0.88,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 10.52,
+      "ms_per_call": 0.107,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 15.52,
+      "cpu_ms_per_s": 14.46,
+      "blocked_ms_per_s": 1.06,
+      "per_s": 10.52,
+      "ms_per_call": 1.475,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 1.61,
+      "cpu_ms_per_s": 0.95,
+      "blocked_ms_per_s": 0.67,
+      "per_s": 21.04,
+      "ms_per_call": 0.077,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 111.22,
+      "cpu_ms_per_s": 71.13,
+      "blocked_ms_per_s": 40.09,
+      "per_s": 21.04,
+      "ms_per_call": 5.286,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.25,
+      "cpu_ms_per_s": 0.73,
+      "blocked_ms_per_s": 0.52,
+      "per_s": 10.52,
+      "ms_per_call": 0.119,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 13.44,
+      "cpu_ms_per_s": 12.32,
+      "blocked_ms_per_s": 1.12,
+      "per_s": 10.52,
+      "ms_per_call": 1.278,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 18.64,
+      "cpu_ms_per_s": 17.76,
+      "blocked_ms_per_s": 0.87,
+      "per_s": 5.35,
+      "ms_per_call": 3.484,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 7.95,
+      "cpu_ms_per_s": 7.4,
+      "blocked_ms_per_s": 0.55,
+      "per_s": 10.52,
+      "ms_per_call": 0.756,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 50.11,
+      "cpu_ms_per_s": 50.04,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 10.52,
+      "ms_per_call": 4.763,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 154.99,
+      "cpu_ms_per_s": 63.47,
+      "blocked_ms_per_s": 91.52,
+      "per_s": 21.01,
+      "ms_per_call": 7.378,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 3.26,
+      "cpu_ms_per_s": 3.01,
+      "blocked_ms_per_s": 0.25,
+      "per_s": 36.7,
+      "ms_per_call": 0.089,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.65,
+      "cpu_ms_per_s": 2.42,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 44.56,
+      "ms_per_call": 0.06,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 2.37,
+      "cpu_ms_per_s": 2.3,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 84.14,
+      "ms_per_call": 0.028,
+      "owner": "ours"
+     },
+     "paint:Airspeed": {
+      "ms_per_s": 26.98,
+      "cpu_ms_per_s": 27.04,
+      "blocked_ms_per_s": -0.06,
+      "per_s": 10.52,
+      "ms_per_call": 2.565,
+      "owner": "ours"
+     },
+     "paint:Altimeter": {
+      "ms_per_s": 18.8,
+      "cpu_ms_per_s": 18.49,
+      "blocked_ms_per_s": 0.31,
+      "per_s": 10.52,
+      "ms_per_call": 1.787,
+      "owner": "ours"
+     },
+     "paint:TurnCoordinator": {
+      "ms_per_s": 10.69,
+      "cpu_ms_per_s": 10.44,
+      "blocked_ms_per_s": 0.25,
+      "per_s": 10.52,
+      "ms_per_call": 1.016,
+      "owner": "ours"
+     },
+     "paint:HeadingDisplay": {
+      "ms_per_s": 2.52,
+      "cpu_ms_per_s": 2.26,
+      "blocked_ms_per_s": 0.26,
+      "per_s": 10.52,
+      "ms_per_call": 0.24,
+      "owner": "ours"
+     },
+     "paint:VSI_Dial": {
+      "ms_per_s": 13.07,
+      "cpu_ms_per_s": 13.01,
+      "blocked_ms_per_s": 0.06,
+      "per_s": 10.52,
+      "ms_per_call": 1.242,
+      "owner": "ours"
+     },
+     "paint:CASMarker": {
+      "ms_per_s": 5.1,
+      "cpu_ms_per_s": 4.82,
+      "blocked_ms_per_s": 0.28,
+      "per_s": 10.52,
+      "ms_per_call": 0.485,
+      "owner": "ours"
+     },
+     "flush:SECOND": {
+      "ms_per_s": 65.33,
+      "cpu_ms_per_s": 59.9,
+      "blocked_ms_per_s": 5.43,
+      "per_s": 10.52,
+      "ms_per_call": 6.21,
+      "owner": "Qt"
+     },
+     "timer:QObject": {
+      "ms_per_s": 1.66,
+      "cpu_ms_per_s": 1.34,
+      "blocked_ms_per_s": 0.33,
+      "per_s": 21.5,
+      "ms_per_call": 0.077,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 138.61,
+      "cpu_ms_per_s": 112.48,
+      "blocked_ms_per_s": 26.14,
+      "per_s": 9.2,
+      "ms_per_call": 15.072,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.31,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.01,
+      "cpu_ms_per_s": 0.01,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.55,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 972.4,
+    "keys_ms_per_s": 972.4,
+    "unexplained_busy_ms_per_s": 0.0,
+    "gui_cpu_ms_per_s": 761.7,
+    "cpu_outside_events_ms_per_s": 21.3,
+    "idle_ms_per_s": 27.6,
+    "svs_fps": 10.52,
+    "drains_per_s": 11.89,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {},
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": [
+    [
+     "flush:EFIS",
+     "drm_syncobj_array_wait_timeout.constprop.0",
+     125.0
+    ],
+    [
+     "flush:EFIS",
+     "0",
+     4.7
+    ],
+    [
+     "fix_drain",
+     "0",
+     2.4
+    ],
+    [
+     "flush:EFIS",
+     "futex_do_wait",
+     1.5
+    ],
+    [
+     "(no event open)",
+     "0",
+     1.5
+    ],
+    [
+     "flush:SECOND",
+     "0",
+     1.2
+    ],
+    [
+     "svs_draw",
+     "0",
+     1.2
+    ],
+    [
+     "paint:MovingMap",
+     "0",
+     1.1
+    ],
+    [
+     "paint:MovingMap",
+     "futex_do_wait",
+     0.9
+    ],
+    [
+     "fix_drain",
+     "futex_do_wait",
+     0.9
+    ],
+    [
+     "(no event open)",
+     "futex_do_wait",
+     0.8
+    ],
+    [
+     "timer:QTimer<AI",
+     "futex_do_wait",
+     0.6
+    ],
+    [
+     "paint:DescribedInstrument",
+     "0",
+     0.5
+    ],
+    [
+     "timer:QTimer<AI",
+     "0",
+     0.5
+    ],
+    [
+     "svs_draw",
+     "futex_do_wait",
+     0.4
+    ],
+    [
+     "paint:HSI/frame",
+     "0",
+     0.3
+    ],
+    [
+     "timer:QTimer<Coalescer",
+     "0",
+     0.3
+    ],
+    [
+     "flush:SECOND",
+     "futex_do_wait",
+     0.3
+    ],
+    [
+     "paint:HSI",
+     "0",
+     0.3
+    ],
+    [
+     "timer:QTimer<CASMarker",
+     "0",
+     0.3
+    ],
+    [
+     "paint:AI",
+     "0",
+     0.3
+    ],
+    [
+     "paint:DescribedInstrument",
+     "futex_do_wait",
+     0.3
+    ],
+    [
+     "paint:NumericalDisplay/frame",
+     "0",
+     0.3
+    ],
+    [
+     "paint:Altimeter_Tape/frame",
+     "0",
+     0.3
+    ],
+    [
+     "timer:QTimer<MovingMap",
+     "0",
+     0.3
+    ],
+    [
+     "metacall:QObject",
+     "0",
+     0.3
+    ],
+    [
+     "metacall:HSI",
+     "0",
+     0.2
+    ],
+    [
+     "paint:FlightPlan",
+     "0",
+     0.2
+    ],
+    [
+     "paint:HeadingDisplay",
+     "0",
+     0.2
+    ],
+    [
+     "paint:HSI",
+     "futex_do_wait",
+     0.2
+    ],
+    [
+     "paint:Screen",
+     "0",
+     0.2
+    ],
+    [
+     "paint:NumericalDisplay",
+     "0",
+     0.2
+    ],
+    [
+     "paint:Airspeed_Tape/frame",
+     "0",
+     0.2
+    ],
+    [
+     "timer:QTimer<MovingMap",
+     "futex_do_wait",
+     0.2
+    ],
+    [
+     "timer:QTimer<FrameMonitor",
+     "0",
+     0.1
+    ],
+    [
+     "metacall:QGraphicsScene",
+     "0",
+     0.1
+    ],
+    [
+     "paint:NumericalScrollDisplay/frame",
+     "0",
+     0.1
+    ],
+    [
+     "timer:QObject",
+     "0",
+     0.1
+    ],
+    [
+     "metacall:AI",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:CASMarker",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "timer:QTimer<Coalescer",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:NumericalScrollDisplay",
+     "0",
+     0.1
+    ],
+    [
+     "paint:HeadingDisplay",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:Screen",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:Altimeter_Tape",
+     "0",
+     0.1
+    ],
+    [
+     "paint:FlightPlan",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:TurnCoordinator",
+     "0",
+     0.1
+    ],
+    [
+     "metacall:QGraphicsScene",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "metacall:QObject",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "metacall:AI",
+     "0",
+     0.1
+    ],
+    [
+     "paint:Altimeter_Tape/frame",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:Altimeter",
+     "0",
+     0.1
+    ],
+    [
+     "paint:Alt_Trend_Tape/frame",
+     "0",
+     0.1
+    ],
+    [
+     "paint:Alt_Trend_Tape/frame",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:CASMarker",
+     "0",
+     0.1
+    ],
+    [
+     "timer:QTimer<FrameMonitor",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "timer:QObject",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "probe",
+     "0",
+     0.1
+    ],
+    [
+     "metacall:HSI",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "timer:QTimer<NoneType",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "timer:QTimer<CASMarker",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:HSI/frame",
+     "futex_do_wait",
+     0.1
+    ],
+    [
+     "paint:VSI_Dial",
+     "0",
+     0.0
+    ],
+    [
+     "paint:Alt_Trend_Tape",
+     "0",
+     0.0
+    ],
+    [
+     "paint:AI/frame",
+     "0",
+     0.0
+    ],
+    [
+     "paint:TurnCoordinator",
+     "futex_do_wait",
+     0.0
+    ],
+    [
+     "paint:AltSelBox",
+     "futex_do_wait",
+     0.0
+    ],
+    [
+     "paint:Altimeter",
+     "futex_do_wait",
+     0.0
+    ],
+    [
+     "paint:VSI_Dial",
+     "futex_do_wait",
+     0.0
+    ],
+    [
+     "paint:Airspeed_Tape/frame",
+     "futex_do_wait",
+     0.0
+    ],
+    [
+     "paint:AltSelBox",
+     "0",
+     0.0
+    ],
+    [
+     "event:ChildAdded",
+     "0",
+     0.0
+    ],
+    [
+     "timer:QTimer<NoneType",
+     "0",
+     0.0
+    ]
+   ]
+  }
+ },
+ "bl/runs/beelink-attrib-1win-r1": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.0,
+    "keys": {
+     "probe": {
+      "ms_per_s": 1.08,
+      "cpu_ms_per_s": 1.09,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 36.79,
+      "ms_per_call": 0.029,
+      "owner": "probe"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 4.24,
+      "cpu_ms_per_s": 4.27,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 105.37,
+      "ms_per_call": 0.04,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.08,
+      "cpu_ms_per_s": 0.08,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 2.0,
+      "ms_per_call": 0.039,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.35,
+      "cpu_ms_per_s": 0.3,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 4.0,
+      "ms_per_call": 0.086,
+      "owner": "ours"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.31,
+      "cpu_ms_per_s": 0.27,
+      "blocked_ms_per_s": 0.04,
+      "per_s": 10.33,
+      "ms_per_call": 0.03,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.05,
+      "owner": "Qt"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 114.31,
+      "cpu_ms_per_s": 102.99,
+      "blocked_ms_per_s": 11.33,
+      "per_s": 56.46,
+      "ms_per_call": 2.025,
+      "owner": "Qt"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 4.06,
+      "cpu_ms_per_s": 4.04,
+      "blocked_ms_per_s": 0.02,
+      "per_s": 180.75,
+      "ms_per_call": 0.022,
+      "owner": "ours"
+     },
+     "fix_drain": {
+      "ms_per_s": 56.0,
+      "cpu_ms_per_s": 55.06,
+      "blocked_ms_per_s": 0.94,
+      "per_s": 30.13,
+      "ms_per_call": 1.859,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 19.52,
+      "cpu_ms_per_s": 19.43,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 30.13,
+      "ms_per_call": 0.648,
+      "owner": "ours"
+     },
+     "paint:Screen": {
+      "ms_per_s": 0.97,
+      "cpu_ms_per_s": 1.06,
+      "blocked_ms_per_s": -0.09,
+      "per_s": 34.65,
+      "ms_per_call": 0.028,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 0.83,
+      "cpu_ms_per_s": 0.74,
+      "blocked_ms_per_s": 0.09,
+      "per_s": 28.91,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 83.77,
+      "cpu_ms_per_s": 79.58,
+      "blocked_ms_per_s": 4.19,
+      "per_s": 30.13,
+      "ms_per_call": 2.781,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 53.45,
+      "cpu_ms_per_s": 53.3,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 30.13,
+      "ms_per_call": 1.774,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.23,
+      "cpu_ms_per_s": 1.79,
+      "blocked_ms_per_s": 0.44,
+      "per_s": 28.91,
+      "ms_per_call": 0.077,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 29.65,
+      "cpu_ms_per_s": 27.27,
+      "blocked_ms_per_s": 2.38,
+      "per_s": 28.91,
+      "ms_per_call": 1.025,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.75,
+      "cpu_ms_per_s": 1.5,
+      "blocked_ms_per_s": 0.25,
+      "per_s": 57.83,
+      "ms_per_call": 0.03,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.5,
+      "cpu_ms_per_s": 1.36,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 57.83,
+      "ms_per_call": 0.026,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 14.81,
+      "cpu_ms_per_s": 14.54,
+      "blocked_ms_per_s": 0.27,
+      "per_s": 57.83,
+      "ms_per_call": 0.256,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 22.48,
+      "cpu_ms_per_s": 17.74,
+      "blocked_ms_per_s": 4.74,
+      "per_s": 57.83,
+      "ms_per_call": 0.389,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 10.24,
+      "cpu_ms_per_s": 9.39,
+      "blocked_ms_per_s": 0.85,
+      "per_s": 28.91,
+      "ms_per_call": 0.354,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.35,
+      "cpu_ms_per_s": 1.16,
+      "blocked_ms_per_s": 0.19,
+      "per_s": 28.91,
+      "ms_per_call": 0.047,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 25.67,
+      "cpu_ms_per_s": 22.99,
+      "blocked_ms_per_s": 2.68,
+      "per_s": 28.91,
+      "ms_per_call": 0.888,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 0.66,
+      "cpu_ms_per_s": 0.58,
+      "blocked_ms_per_s": 0.08,
+      "per_s": 28.91,
+      "ms_per_call": 0.023,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 115.97,
+      "cpu_ms_per_s": 84.27,
+      "blocked_ms_per_s": 31.7,
+      "per_s": 28.91,
+      "ms_per_call": 4.011,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 2.01,
+      "cpu_ms_per_s": 1.16,
+      "blocked_ms_per_s": 0.84,
+      "per_s": 28.91,
+      "ms_per_call": 0.069,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 24.98,
+      "cpu_ms_per_s": 23.4,
+      "blocked_ms_per_s": 1.58,
+      "per_s": 28.91,
+      "ms_per_call": 0.864,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 148.16,
+      "cpu_ms_per_s": 123.33,
+      "blocked_ms_per_s": 24.83,
+      "per_s": 9.99,
+      "ms_per_call": 14.836,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 18.37,
+      "cpu_ms_per_s": 17.53,
+      "blocked_ms_per_s": 0.83,
+      "per_s": 5.73,
+      "ms_per_call": 3.204,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 13.38,
+      "cpu_ms_per_s": 13.25,
+      "blocked_ms_per_s": 0.13,
+      "per_s": 28.91,
+      "ms_per_call": 0.463,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 78.64,
+      "cpu_ms_per_s": 74.45,
+      "blocked_ms_per_s": 4.18,
+      "per_s": 30.13,
+      "ms_per_call": 2.61,
+      "owner": "Qt + driver"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 4.14,
+      "cpu_ms_per_s": 3.73,
+      "blocked_ms_per_s": 0.42,
+      "per_s": 62.12,
+      "ms_per_call": 0.067,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.12,
+      "cpu_ms_per_s": 1.72,
+      "blocked_ms_per_s": 0.4,
+      "per_s": 37.31,
+      "ms_per_call": 0.057,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 3.18,
+      "cpu_ms_per_s": 2.47,
+      "blocked_ms_per_s": 0.71,
+      "per_s": 120.35,
+      "ms_per_call": 0.026,
+      "owner": "ours"
+     },
+     "timer:QObject": {
+      "ms_per_s": 0.68,
+      "cpu_ms_per_s": 0.66,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 22.53,
+      "ms_per_call": 0.03,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 2.35,
+      "cpu_ms_per_s": 2.38,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 55.99,
+      "ms_per_call": 0.042,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.58,
+      "cpu_ms_per_s": 0.53,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 20.12,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.13,
+      "cpu_ms_per_s": 0.15,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 7.42,
+      "ms_per_call": 0.017,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.07,
+      "cpu_ms_per_s": 0.09,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 7.42,
+      "ms_per_call": 0.01,
+      "owner": "Qt"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 5.34,
+      "cpu_ms_per_s": 5.3,
+      "blocked_ms_per_s": 0.03,
+      "per_s": 323.41,
+      "ms_per_call": 0.017,
+      "owner": "ours"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 4.0,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.007,
+      "owner": "Qt"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.25,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.13,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 869.5,
+    "keys_ms_per_s": 869.5,
+    "unexplained_busy_ms_per_s": -0.0,
+    "gui_cpu_ms_per_s": 795.1,
+    "cpu_outside_events_ms_per_s": 20.1,
+    "idle_ms_per_s": 130.5,
+    "svs_fps": 30.13,
+    "drains_per_s": 20.95,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {
+     "Screen": 8.09,
+     "AI/frame": 8.05,
+     "AI": 9.18,
+     "Altimeter_Tape/frame": 8.05,
+     "Altimeter_Tape": 8.05,
+     "NumericalDisplay/frame": 16.11,
+     "NumericalDisplay": 16.11,
+     "NumericalScrollDisplay/frame": 16.11,
+     "NumericalScrollDisplay": 16.11,
+     "AltSelBox": 8.05,
+     "Airspeed_Tape/frame": 8.05,
+     "Airspeed_Tape": 8.05,
+     "HSI/frame": 8.05,
+     "HSI": 8.05,
+     "Alt_Trend_Tape/frame": 8.05,
+     "Alt_Trend_Tape": 8.05,
+     "DescribedInstrument": 8.05,
+     "FlightPlan": 0.03,
+     "MovingMap": 0.01
+    },
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ },
+ "bl/runs/beelink-attrib-1win-r2": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.0,
+    "keys": {
+     "probe": {
+      "ms_per_s": 1.08,
+      "cpu_ms_per_s": 1.1,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 35.87,
+      "ms_per_call": 0.03,
+      "owner": "probe"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.09,
+      "cpu_ms_per_s": 0.09,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 2.0,
+      "ms_per_call": 0.044,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 4.2,
+      "cpu_ms_per_s": 4.23,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 103.53,
+      "ms_per_call": 0.041,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.33,
+      "cpu_ms_per_s": 0.3,
+      "blocked_ms_per_s": 0.04,
+      "per_s": 4.0,
+      "ms_per_call": 0.083,
+      "owner": "ours"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.3,
+      "cpu_ms_per_s": 0.27,
+      "blocked_ms_per_s": 0.03,
+      "per_s": 10.33,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.05,
+      "owner": "Qt"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 116.02,
+      "cpu_ms_per_s": 104.32,
+      "blocked_ms_per_s": 11.71,
+      "per_s": 54.92,
+      "ms_per_call": 2.113,
+      "owner": "Qt"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 3.85,
+      "cpu_ms_per_s": 3.91,
+      "blocked_ms_per_s": -0.07,
+      "per_s": 180.47,
+      "ms_per_call": 0.021,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.12,
+      "cpu_ms_per_s": 0.14,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 7.47,
+      "ms_per_call": 0.015,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.07,
+      "cpu_ms_per_s": 0.08,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 7.47,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "fix_drain": {
+      "ms_per_s": 56.8,
+      "cpu_ms_per_s": 55.7,
+      "blocked_ms_per_s": 1.09,
+      "per_s": 30.08,
+      "ms_per_call": 1.888,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 19.84,
+      "cpu_ms_per_s": 19.73,
+      "blocked_ms_per_s": 0.11,
+      "per_s": 30.08,
+      "ms_per_call": 0.66,
+      "owner": "ours"
+     },
+     "paint:Screen": {
+      "ms_per_s": 0.96,
+      "cpu_ms_per_s": 1.05,
+      "blocked_ms_per_s": -0.1,
+      "per_s": 34.63,
+      "ms_per_call": 0.028,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 0.77,
+      "cpu_ms_per_s": 0.67,
+      "blocked_ms_per_s": 0.1,
+      "per_s": 28.98,
+      "ms_per_call": 0.026,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 84.86,
+      "cpu_ms_per_s": 80.31,
+      "blocked_ms_per_s": 4.55,
+      "per_s": 30.08,
+      "ms_per_call": 2.821,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 53.91,
+      "cpu_ms_per_s": 53.77,
+      "blocked_ms_per_s": 0.14,
+      "per_s": 30.08,
+      "ms_per_call": 1.793,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.38,
+      "cpu_ms_per_s": 1.84,
+      "blocked_ms_per_s": 0.54,
+      "per_s": 28.98,
+      "ms_per_call": 0.082,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 29.94,
+      "cpu_ms_per_s": 27.54,
+      "blocked_ms_per_s": 2.4,
+      "per_s": 28.98,
+      "ms_per_call": 1.033,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.87,
+      "cpu_ms_per_s": 1.53,
+      "blocked_ms_per_s": 0.33,
+      "per_s": 57.96,
+      "ms_per_call": 0.032,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.53,
+      "cpu_ms_per_s": 1.36,
+      "blocked_ms_per_s": 0.17,
+      "per_s": 57.96,
+      "ms_per_call": 0.026,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 15.09,
+      "cpu_ms_per_s": 14.73,
+      "blocked_ms_per_s": 0.36,
+      "per_s": 57.96,
+      "ms_per_call": 0.26,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 23.18,
+      "cpu_ms_per_s": 17.88,
+      "blocked_ms_per_s": 5.3,
+      "per_s": 57.96,
+      "ms_per_call": 0.4,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 10.26,
+      "cpu_ms_per_s": 9.48,
+      "blocked_ms_per_s": 0.78,
+      "per_s": 28.98,
+      "ms_per_call": 0.354,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.49,
+      "cpu_ms_per_s": 1.21,
+      "blocked_ms_per_s": 0.27,
+      "per_s": 28.98,
+      "ms_per_call": 0.051,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 25.79,
+      "cpu_ms_per_s": 23.18,
+      "blocked_ms_per_s": 2.61,
+      "per_s": 28.98,
+      "ms_per_call": 0.89,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 0.61,
+      "cpu_ms_per_s": 0.57,
+      "blocked_ms_per_s": 0.04,
+      "per_s": 28.98,
+      "ms_per_call": 0.021,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 116.23,
+      "cpu_ms_per_s": 84.39,
+      "blocked_ms_per_s": 31.84,
+      "per_s": 28.98,
+      "ms_per_call": 4.011,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 2.18,
+      "cpu_ms_per_s": 1.21,
+      "blocked_ms_per_s": 0.97,
+      "per_s": 28.98,
+      "ms_per_call": 0.075,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 25.07,
+      "cpu_ms_per_s": 23.33,
+      "blocked_ms_per_s": 1.75,
+      "per_s": 28.98,
+      "ms_per_call": 0.865,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 145.92,
+      "cpu_ms_per_s": 120.96,
+      "blocked_ms_per_s": 24.96,
+      "per_s": 10.0,
+      "ms_per_call": 14.592,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 17.73,
+      "cpu_ms_per_s": 16.97,
+      "blocked_ms_per_s": 0.75,
+      "per_s": 5.66,
+      "ms_per_call": 3.135,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 13.43,
+      "cpu_ms_per_s": 13.23,
+      "blocked_ms_per_s": 0.19,
+      "per_s": 28.98,
+      "ms_per_call": 0.463,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 78.41,
+      "cpu_ms_per_s": 74.46,
+      "blocked_ms_per_s": 3.96,
+      "per_s": 30.08,
+      "ms_per_call": 2.607,
+      "owner": "Qt + driver"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 3.88,
+      "cpu_ms_per_s": 3.68,
+      "blocked_ms_per_s": 0.2,
+      "per_s": 62.02,
+      "ms_per_call": 0.063,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.05,
+      "cpu_ms_per_s": 1.67,
+      "blocked_ms_per_s": 0.38,
+      "per_s": 37.24,
+      "ms_per_call": 0.055,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 2.66,
+      "cpu_ms_per_s": 2.27,
+      "blocked_ms_per_s": 0.39,
+      "per_s": 120.16,
+      "ms_per_call": 0.022,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 5.1,
+      "cpu_ms_per_s": 5.13,
+      "blocked_ms_per_s": -0.04,
+      "per_s": 324.25,
+      "ms_per_call": 0.016,
+      "owner": "ours"
+     },
+     "timer:QObject": {
+      "ms_per_s": 0.6,
+      "cpu_ms_per_s": 0.62,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 22.32,
+      "ms_per_call": 0.027,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.59,
+      "cpu_ms_per_s": 0.5,
+      "blocked_ms_per_s": 0.08,
+      "per_s": 20.13,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 2.32,
+      "cpu_ms_per_s": 2.35,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 56.0,
+      "ms_per_call": 0.042,
+      "owner": "ours"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 4.0,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.03,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.008,
+      "owner": "Qt"
+     },
+     "event:DeferredDelete": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.03,
+      "owner": "Qt"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.29,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.22,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 871.6,
+    "keys_ms_per_s": 871.6,
+    "unexplained_busy_ms_per_s": -0.0,
+    "gui_cpu_ms_per_s": 795.5,
+    "cpu_outside_events_ms_per_s": 19.7,
+    "idle_ms_per_s": 128.4,
+    "svs_fps": 30.08,
+    "drains_per_s": 20.7,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {
+     "Screen": 8.38,
+     "AI/frame": 8.36,
+     "AI": 9.38,
+     "Altimeter_Tape/frame": 8.36,
+     "Altimeter_Tape": 8.36,
+     "NumericalDisplay/frame": 16.71,
+     "NumericalDisplay": 16.71,
+     "NumericalScrollDisplay/frame": 16.71,
+     "NumericalScrollDisplay": 16.71,
+     "AltSelBox": 8.36,
+     "Airspeed_Tape/frame": 8.36,
+     "Airspeed_Tape": 8.36,
+     "HSI/frame": 8.36,
+     "HSI": 8.36,
+     "Alt_Trend_Tape/frame": 8.36,
+     "Alt_Trend_Tape": 8.36,
+     "DescribedInstrument": 8.36,
+     "FlightPlan": 0.02
+    },
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ },
+ "bl/runs/beelink-attrib-six-r1": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.0,
+    "keys": {
+     "probe": {
+      "ms_per_s": 0.97,
+      "cpu_ms_per_s": 0.91,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 20.14,
+      "ms_per_call": 0.048,
+      "owner": "probe"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 4.14,
+      "cpu_ms_per_s": 3.8,
+      "blocked_ms_per_s": 0.34,
+      "per_s": 72.08,
+      "ms_per_call": 0.057,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.11,
+      "cpu_ms_per_s": 0.09,
+      "blocked_ms_per_s": 0.02,
+      "per_s": 2.0,
+      "ms_per_call": 0.056,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.53,
+      "cpu_ms_per_s": 0.36,
+      "blocked_ms_per_s": 0.17,
+      "per_s": 4.0,
+      "ms_per_call": 0.132,
+      "owner": "ours"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.35,
+      "cpu_ms_per_s": 0.31,
+      "blocked_ms_per_s": 0.04,
+      "per_s": 10.34,
+      "ms_per_call": 0.033,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.64,
+      "cpu_ms_per_s": 0.47,
+      "blocked_ms_per_s": 0.18,
+      "per_s": 19.34,
+      "ms_per_call": 0.033,
+      "owner": "ours"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.34,
+      "cpu_ms_per_s": 1.43,
+      "blocked_ms_per_s": -0.09,
+      "per_s": 45.53,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 1.69,
+      "cpu_ms_per_s": 1.18,
+      "blocked_ms_per_s": 0.51,
+      "per_s": 38.24,
+      "ms_per_call": 0.044,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 59.28,
+      "cpu_ms_per_s": 55.1,
+      "blocked_ms_per_s": 4.19,
+      "per_s": 19.95,
+      "ms_per_call": 2.972,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 89.5,
+      "cpu_ms_per_s": 80.72,
+      "blocked_ms_per_s": 8.79,
+      "per_s": 38.38,
+      "ms_per_call": 2.332,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.13,
+      "cpu_ms_per_s": 1.32,
+      "blocked_ms_per_s": 0.8,
+      "per_s": 19.82,
+      "ms_per_call": 0.107,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 19.69,
+      "cpu_ms_per_s": 18.46,
+      "blocked_ms_per_s": 1.23,
+      "per_s": 19.82,
+      "ms_per_call": 0.994,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.38,
+      "cpu_ms_per_s": 1.08,
+      "blocked_ms_per_s": 0.3,
+      "per_s": 39.63,
+      "ms_per_call": 0.035,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.16,
+      "cpu_ms_per_s": 0.94,
+      "blocked_ms_per_s": 0.22,
+      "per_s": 39.63,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 10.46,
+      "cpu_ms_per_s": 10.14,
+      "blocked_ms_per_s": 0.33,
+      "per_s": 39.63,
+      "ms_per_call": 0.264,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 14.85,
+      "cpu_ms_per_s": 12.28,
+      "blocked_ms_per_s": 2.56,
+      "per_s": 39.63,
+      "ms_per_call": 0.375,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 6.7,
+      "cpu_ms_per_s": 6.4,
+      "blocked_ms_per_s": 0.3,
+      "per_s": 19.82,
+      "ms_per_call": 0.338,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.02,
+      "cpu_ms_per_s": 0.84,
+      "blocked_ms_per_s": 0.19,
+      "per_s": 19.82,
+      "ms_per_call": 0.052,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 17.05,
+      "cpu_ms_per_s": 15.68,
+      "blocked_ms_per_s": 1.37,
+      "per_s": 19.82,
+      "ms_per_call": 0.86,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 1.53,
+      "cpu_ms_per_s": 1.08,
+      "blocked_ms_per_s": 0.45,
+      "per_s": 38.52,
+      "ms_per_call": 0.04,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 171.86,
+      "cpu_ms_per_s": 116.96,
+      "blocked_ms_per_s": 54.89,
+      "per_s": 38.52,
+      "ms_per_call": 4.462,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.6,
+      "cpu_ms_per_s": 0.83,
+      "blocked_ms_per_s": 0.77,
+      "per_s": 19.82,
+      "ms_per_call": 0.081,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 17.04,
+      "cpu_ms_per_s": 15.94,
+      "blocked_ms_per_s": 1.1,
+      "per_s": 19.82,
+      "ms_per_call": 0.86,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 141.59,
+      "cpu_ms_per_s": 118.75,
+      "blocked_ms_per_s": 22.85,
+      "per_s": 9.91,
+      "ms_per_call": 14.283,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 19.42,
+      "cpu_ms_per_s": 18.79,
+      "blocked_ms_per_s": 0.63,
+      "per_s": 6.26,
+      "ms_per_call": 3.104,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 9.22,
+      "cpu_ms_per_s": 9.15,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 19.82,
+      "ms_per_call": 0.465,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 52.89,
+      "cpu_ms_per_s": 51.61,
+      "blocked_ms_per_s": 1.28,
+      "per_s": 19.95,
+      "ms_per_call": 2.651,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 79.56,
+      "cpu_ms_per_s": 70.8,
+      "blocked_ms_per_s": 8.76,
+      "per_s": 37.74,
+      "ms_per_call": 2.108,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 3.78,
+      "cpu_ms_per_s": 3.37,
+      "blocked_ms_per_s": 0.41,
+      "per_s": 57.77,
+      "ms_per_call": 0.065,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.82,
+      "cpu_ms_per_s": 2.29,
+      "blocked_ms_per_s": 0.53,
+      "per_s": 68.64,
+      "ms_per_call": 0.041,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 3.3,
+      "cpu_ms_per_s": 2.82,
+      "blocked_ms_per_s": 0.49,
+      "per_s": 153.32,
+      "ms_per_call": 0.022,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.03,
+      "owner": "Qt"
+     },
+     "paint:Airspeed": {
+      "ms_per_s": 42.8,
+      "cpu_ms_per_s": 42.85,
+      "blocked_ms_per_s": -0.05,
+      "per_s": 18.68,
+      "ms_per_call": 2.291,
+      "owner": "ours"
+     },
+     "paint:Altimeter": {
+      "ms_per_s": 24.99,
+      "cpu_ms_per_s": 24.78,
+      "blocked_ms_per_s": 0.2,
+      "per_s": 17.79,
+      "ms_per_call": 1.404,
+      "owner": "ours"
+     },
+     "paint:TurnCoordinator": {
+      "ms_per_s": 8.36,
+      "cpu_ms_per_s": 8.34,
+      "blocked_ms_per_s": 0.03,
+      "per_s": 17.88,
+      "ms_per_call": 0.468,
+      "owner": "ours"
+     },
+     "paint:HeadingDisplay": {
+      "ms_per_s": 3.19,
+      "cpu_ms_per_s": 3.02,
+      "blocked_ms_per_s": 0.17,
+      "per_s": 17.87,
+      "ms_per_call": 0.179,
+      "owner": "ours"
+     },
+     "paint:VSI_Dial": {
+      "ms_per_s": 10.33,
+      "cpu_ms_per_s": 10.33,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 17.87,
+      "ms_per_call": 0.578,
+      "owner": "ours"
+     },
+     "paint:CASMarker": {
+      "ms_per_s": 7.98,
+      "cpu_ms_per_s": 7.97,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 18.68,
+      "ms_per_call": 0.427,
+      "owner": "ours"
+     },
+     "flush:SECOND": {
+      "ms_per_s": 38.74,
+      "cpu_ms_per_s": 30.94,
+      "blocked_ms_per_s": 7.8,
+      "per_s": 19.46,
+      "ms_per_call": 1.991,
+      "owner": "Qt"
+     },
+     "timer:QObject": {
+      "ms_per_s": 1.7,
+      "cpu_ms_per_s": 1.33,
+      "blocked_ms_per_s": 0.37,
+      "per_s": 37.34,
+      "ms_per_call": 0.046,
+      "owner": "ours"
+     },
+     "fix_drain": {
+      "ms_per_s": 63.69,
+      "cpu_ms_per_s": 61.82,
+      "blocked_ms_per_s": 1.88,
+      "per_s": 39.9,
+      "ms_per_call": 1.596,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 21.42,
+      "cpu_ms_per_s": 21.09,
+      "blocked_ms_per_s": 0.33,
+      "per_s": 39.9,
+      "ms_per_call": 0.537,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 4.52,
+      "cpu_ms_per_s": 3.92,
+      "blocked_ms_per_s": 0.6,
+      "per_s": 119.69,
+      "ms_per_call": 0.038,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 2.72,
+      "cpu_ms_per_s": 2.59,
+      "blocked_ms_per_s": 0.13,
+      "per_s": 56.01,
+      "ms_per_call": 0.048,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 5.72,
+      "cpu_ms_per_s": 5.83,
+      "blocked_ms_per_s": -0.1,
+      "per_s": 321.7,
+      "ms_per_call": 0.018,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.22,
+      "cpu_ms_per_s": 0.25,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 7.95,
+      "ms_per_call": 0.028,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.11,
+      "cpu_ms_per_s": 0.11,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 7.95,
+      "ms_per_call": 0.014,
+      "owner": "Qt"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 4.0,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.03,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 3.67,
+      "ms_per_call": 0.009,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.01,
+      "owner": "Qt"
+     },
+     "event:DeferredDelete": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.02,
+      "owner": "Qt"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.32,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.12,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 974.2,
+    "keys_ms_per_s": 974.2,
+    "unexplained_busy_ms_per_s": 0.0,
+    "gui_cpu_ms_per_s": 868.5,
+    "cpu_outside_events_ms_per_s": 19.3,
+    "idle_ms_per_s": 25.8,
+    "svs_fps": 19.95,
+    "drains_per_s": 21.04,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {
+     "Screen": 1.39,
+     "AI/frame": 1.06,
+     "AI": 1.12,
+     "Altimeter_Tape/frame": 0.86,
+     "Altimeter_Tape": 0.86,
+     "NumericalDisplay/frame": 1.71,
+     "NumericalDisplay": 1.71,
+     "NumericalScrollDisplay/frame": 1.71,
+     "NumericalScrollDisplay": 1.71,
+     "AltSelBox": 0.86,
+     "Airspeed_Tape/frame": 0.86,
+     "Airspeed_Tape": 0.86,
+     "HSI/frame": 0.86,
+     "HSI": 0.86,
+     "Alt_Trend_Tape/frame": 0.86,
+     "Alt_Trend_Tape": 0.86,
+     "DescribedInstrument": 0.86,
+     "Airspeed": 0.39,
+     "CASMarker": 0.39
+    },
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ },
+ "bl/runs/beelink-attrib-six-r2": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.0,
+    "keys": {
+     "probe": {
+      "ms_per_s": 1.03,
+      "cpu_ms_per_s": 0.95,
+      "blocked_ms_per_s": 0.08,
+      "per_s": 20.12,
+      "ms_per_call": 0.051,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.05,
+      "cpu_ms_per_s": 0.05,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 4.0,
+      "ms_per_call": 0.011,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.01,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.01,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.36,
+      "cpu_ms_per_s": 0.32,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 10.34,
+      "ms_per_call": 0.035,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.1,
+      "cpu_ms_per_s": 0.1,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 2.0,
+      "ms_per_call": 0.052,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 4.01,
+      "cpu_ms_per_s": 3.85,
+      "blocked_ms_per_s": 0.16,
+      "per_s": 72.04,
+      "ms_per_call": 0.056,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.47,
+      "cpu_ms_per_s": 0.34,
+      "blocked_ms_per_s": 0.13,
+      "per_s": 4.0,
+      "ms_per_call": 0.118,
+      "owner": "ours"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 2.79,
+      "cpu_ms_per_s": 2.64,
+      "blocked_ms_per_s": 0.15,
+      "per_s": 56.01,
+      "ms_per_call": 0.05,
+      "owner": "ours"
+     },
+     "fix_drain": {
+      "ms_per_s": 67.17,
+      "cpu_ms_per_s": 64.95,
+      "blocked_ms_per_s": 2.22,
+      "per_s": 39.7,
+      "ms_per_call": 1.692,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 21.69,
+      "cpu_ms_per_s": 21.39,
+      "blocked_ms_per_s": 0.3,
+      "per_s": 39.7,
+      "ms_per_call": 0.546,
+      "owner": "ours"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 4.48,
+      "cpu_ms_per_s": 3.86,
+      "blocked_ms_per_s": 0.61,
+      "per_s": 119.1,
+      "ms_per_call": 0.038,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.68,
+      "cpu_ms_per_s": 0.48,
+      "blocked_ms_per_s": 0.2,
+      "per_s": 19.46,
+      "ms_per_call": 0.035,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 5.68,
+      "cpu_ms_per_s": 5.85,
+      "blocked_ms_per_s": -0.17,
+      "per_s": 323.57,
+      "ms_per_call": 0.018,
+      "owner": "ours"
+     },
+     "event:DeferredDelete": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.02,
+      "owner": "Qt"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.31,
+      "cpu_ms_per_s": 1.43,
+      "blocked_ms_per_s": -0.12,
+      "per_s": 45.13,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 1.57,
+      "cpu_ms_per_s": 1.14,
+      "blocked_ms_per_s": 0.42,
+      "per_s": 38.22,
+      "ms_per_call": 0.041,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 59.03,
+      "cpu_ms_per_s": 54.84,
+      "blocked_ms_per_s": 4.18,
+      "per_s": 19.85,
+      "ms_per_call": 2.974,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 89.59,
+      "cpu_ms_per_s": 80.83,
+      "blocked_ms_per_s": 8.76,
+      "per_s": 38.35,
+      "ms_per_call": 2.336,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.11,
+      "cpu_ms_per_s": 1.33,
+      "blocked_ms_per_s": 0.77,
+      "per_s": 19.72,
+      "ms_per_call": 0.107,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 19.69,
+      "cpu_ms_per_s": 18.49,
+      "blocked_ms_per_s": 1.2,
+      "per_s": 19.72,
+      "ms_per_call": 0.999,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.51,
+      "cpu_ms_per_s": 1.08,
+      "blocked_ms_per_s": 0.43,
+      "per_s": 39.43,
+      "ms_per_call": 0.038,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.14,
+      "cpu_ms_per_s": 0.93,
+      "blocked_ms_per_s": 0.21,
+      "per_s": 39.43,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 10.73,
+      "cpu_ms_per_s": 10.42,
+      "blocked_ms_per_s": 0.31,
+      "per_s": 39.43,
+      "ms_per_call": 0.272,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 15.19,
+      "cpu_ms_per_s": 12.45,
+      "blocked_ms_per_s": 2.74,
+      "per_s": 39.43,
+      "ms_per_call": 0.385,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 6.75,
+      "cpu_ms_per_s": 6.43,
+      "blocked_ms_per_s": 0.32,
+      "per_s": 19.72,
+      "ms_per_call": 0.342,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.09,
+      "cpu_ms_per_s": 0.85,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 19.72,
+      "ms_per_call": 0.055,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 16.99,
+      "cpu_ms_per_s": 15.63,
+      "blocked_ms_per_s": 1.36,
+      "per_s": 19.72,
+      "ms_per_call": 0.862,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 1.66,
+      "cpu_ms_per_s": 1.1,
+      "blocked_ms_per_s": 0.56,
+      "per_s": 38.22,
+      "ms_per_call": 0.044,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 171.3,
+      "cpu_ms_per_s": 116.34,
+      "blocked_ms_per_s": 54.95,
+      "per_s": 38.22,
+      "ms_per_call": 4.482,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.63,
+      "cpu_ms_per_s": 0.86,
+      "blocked_ms_per_s": 0.76,
+      "per_s": 19.72,
+      "ms_per_call": 0.083,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 17.04,
+      "cpu_ms_per_s": 15.91,
+      "blocked_ms_per_s": 1.13,
+      "per_s": 19.72,
+      "ms_per_call": 0.864,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 140.42,
+      "cpu_ms_per_s": 117.54,
+      "blocked_ms_per_s": 22.88,
+      "per_s": 9.92,
+      "ms_per_call": 14.148,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 19.25,
+      "cpu_ms_per_s": 18.8,
+      "blocked_ms_per_s": 0.45,
+      "per_s": 6.23,
+      "ms_per_call": 3.088,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 9.14,
+      "cpu_ms_per_s": 9.09,
+      "blocked_ms_per_s": 0.04,
+      "per_s": 19.72,
+      "ms_per_call": 0.463,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 52.15,
+      "cpu_ms_per_s": 51.14,
+      "blocked_ms_per_s": 1.0,
+      "per_s": 19.85,
+      "ms_per_call": 2.627,
+      "owner": "Qt + driver"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 79.78,
+      "cpu_ms_per_s": 70.98,
+      "blocked_ms_per_s": 8.8,
+      "per_s": 37.68,
+      "ms_per_call": 2.118,
+      "owner": "Qt"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 3.7,
+      "cpu_ms_per_s": 3.34,
+      "blocked_ms_per_s": 0.37,
+      "per_s": 57.89,
+      "ms_per_call": 0.064,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.44,
+      "cpu_ms_per_s": 2.19,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 68.77,
+      "ms_per_call": 0.035,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 3.15,
+      "cpu_ms_per_s": 2.78,
+      "blocked_ms_per_s": 0.37,
+      "per_s": 153.26,
+      "ms_per_call": 0.021,
+      "owner": "ours"
+     },
+     "paint:Airspeed": {
+      "ms_per_s": 42.27,
+      "cpu_ms_per_s": 42.34,
+      "blocked_ms_per_s": -0.06,
+      "per_s": 18.56,
+      "ms_per_call": 2.278,
+      "owner": "ours"
+     },
+     "paint:Altimeter": {
+      "ms_per_s": 25.02,
+      "cpu_ms_per_s": 24.9,
+      "blocked_ms_per_s": 0.12,
+      "per_s": 17.75,
+      "ms_per_call": 1.41,
+      "owner": "ours"
+     },
+     "paint:TurnCoordinator": {
+      "ms_per_s": 8.07,
+      "cpu_ms_per_s": 8.05,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 17.8,
+      "ms_per_call": 0.453,
+      "owner": "ours"
+     },
+     "paint:HeadingDisplay": {
+      "ms_per_s": 3.22,
+      "cpu_ms_per_s": 3.07,
+      "blocked_ms_per_s": 0.16,
+      "per_s": 17.8,
+      "ms_per_call": 0.181,
+      "owner": "ours"
+     },
+     "paint:VSI_Dial": {
+      "ms_per_s": 10.43,
+      "cpu_ms_per_s": 10.42,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 17.8,
+      "ms_per_call": 0.586,
+      "owner": "ours"
+     },
+     "paint:CASMarker": {
+      "ms_per_s": 7.96,
+      "cpu_ms_per_s": 7.98,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 18.56,
+      "ms_per_call": 0.429,
+      "owner": "ours"
+     },
+     "flush:SECOND": {
+      "ms_per_s": 37.72,
+      "cpu_ms_per_s": 30.59,
+      "blocked_ms_per_s": 7.13,
+      "per_s": 19.18,
+      "ms_per_call": 1.966,
+      "owner": "Qt"
+     },
+     "timer:QObject": {
+      "ms_per_s": 1.83,
+      "cpu_ms_per_s": 1.39,
+      "blocked_ms_per_s": 0.44,
+      "per_s": 36.96,
+      "ms_per_call": 0.05,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.22,
+      "cpu_ms_per_s": 0.26,
+      "blocked_ms_per_s": -0.04,
+      "per_s": 8.0,
+      "ms_per_call": 0.028,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.1,
+      "cpu_ms_per_s": 0.11,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 8.0,
+      "ms_per_call": 0.013,
+      "owner": "Qt"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.25,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.13,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 973.8,
+    "keys_ms_per_s": 973.8,
+    "unexplained_busy_ms_per_s": -0.0,
+    "gui_cpu_ms_per_s": 869.2,
+    "cpu_outside_events_ms_per_s": 19.3,
+    "idle_ms_per_s": 26.2,
+    "svs_fps": 19.85,
+    "drains_per_s": 21.05,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {
+     "Screen": 1.33,
+     "AI/frame": 1.14,
+     "AI": 1.2,
+     "Altimeter_Tape/frame": 0.86,
+     "Altimeter_Tape": 0.86,
+     "NumericalDisplay/frame": 1.71,
+     "NumericalDisplay": 1.71,
+     "NumericalScrollDisplay/frame": 1.71,
+     "NumericalScrollDisplay": 1.71,
+     "AltSelBox": 0.86,
+     "Airspeed_Tape/frame": 0.86,
+     "Airspeed_Tape": 0.86,
+     "HSI/frame": 0.86,
+     "HSI": 0.86,
+     "Alt_Trend_Tape/frame": 0.86,
+     "Alt_Trend_Tape": 0.86,
+     "DescribedInstrument": 0.86,
+     "Airspeed": 0.32,
+     "CASMarker": 0.32,
+     "FlightPlan": 0.01
+    },
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ },
+ "bl/runs/beelink-drv-1win": {
+  "probe1.jsonl": {
+   "attrib": {
+    "seconds": 90.0,
+    "keys": {
+     "probe": {
+      "ms_per_s": 1.07,
+      "cpu_ms_per_s": 1.1,
+      "blocked_ms_per_s": -0.02,
+      "per_s": 36.72,
+      "ms_per_call": 0.029,
+      "owner": "probe"
+     },
+     "event:Hide": {
+      "ms_per_s": 0.06,
+      "cpu_ms_per_s": 0.05,
+      "blocked_ms_per_s": 0.02,
+      "per_s": 4.0,
+      "ms_per_call": 0.015,
+      "owner": "Qt"
+     },
+     "event:HideToParent": {
+      "ms_per_s": 0.05,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 3.67,
+      "ms_per_call": 0.013,
+      "owner": "Qt"
+     },
+     "event:ShowToParent": {
+      "ms_per_s": 0.04,
+      "cpu_ms_per_s": 0.04,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 3.67,
+      "ms_per_call": 0.01,
+      "owner": "Qt"
+     },
+     "timer:QTimer<NoneType": {
+      "ms_per_s": 0.42,
+      "cpu_ms_per_s": 0.3,
+      "blocked_ms_per_s": 0.11,
+      "per_s": 10.33,
+      "ms_per_call": 0.041,
+      "owner": "ours"
+     },
+     "timer:QTimer<FixLinkWatchdog": {
+      "ms_per_s": 0.13,
+      "cpu_ms_per_s": 0.1,
+      "blocked_ms_per_s": 0.03,
+      "per_s": 2.0,
+      "ms_per_call": 0.066,
+      "owner": "ours"
+     },
+     "timer:QTimer<MovingMap": {
+      "ms_per_s": 4.42,
+      "cpu_ms_per_s": 4.36,
+      "blocked_ms_per_s": 0.06,
+      "per_s": 105.25,
+      "ms_per_call": 0.042,
+      "owner": "ours"
+     },
+     "timer:QTimer<FrameMonitor": {
+      "ms_per_s": 0.42,
+      "cpu_ms_per_s": 0.32,
+      "blocked_ms_per_s": 0.1,
+      "per_s": 4.0,
+      "ms_per_call": 0.104,
+      "owner": "ours"
+     },
+     "event:LayoutRequest": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.05,
+      "owner": "Qt"
+     },
+     "flush:EFIS": {
+      "ms_per_s": 112.66,
+      "cpu_ms_per_s": 102.26,
+      "blocked_ms_per_s": 10.39,
+      "per_s": 57.36,
+      "ms_per_call": 1.964,
+      "owner": "Qt"
+     },
+     "timer:QTimer<AI": {
+      "ms_per_s": 3.9,
+      "cpu_ms_per_s": 3.93,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 180.94,
+      "ms_per_call": 0.022,
+      "owner": "ours"
+     },
+     "fix_drain": {
+      "ms_per_s": 55.96,
+      "cpu_ms_per_s": 55.18,
+      "blocked_ms_per_s": 0.78,
+      "per_s": 30.16,
+      "ms_per_call": 1.855,
+      "owner": "ours"
+     },
+     "ai_frame_step": {
+      "ms_per_s": 19.63,
+      "cpu_ms_per_s": 19.5,
+      "blocked_ms_per_s": 0.13,
+      "per_s": 30.16,
+      "ms_per_call": 0.651,
+      "owner": "ours"
+     },
+     "paint:Screen": {
+      "ms_per_s": 1.02,
+      "cpu_ms_per_s": 1.07,
+      "blocked_ms_per_s": -0.05,
+      "per_s": 34.78,
+      "ms_per_call": 0.029,
+      "owner": "ours"
+     },
+     "paint:AI/frame": {
+      "ms_per_s": 0.79,
+      "cpu_ms_per_s": 0.67,
+      "blocked_ms_per_s": 0.13,
+      "per_s": 28.92,
+      "ms_per_call": 0.027,
+      "owner": "ours"
+     },
+     "svs_draw": {
+      "ms_per_s": 85.36,
+      "cpu_ms_per_s": 80.11,
+      "blocked_ms_per_s": 5.25,
+      "per_s": 30.16,
+      "ms_per_call": 2.831,
+      "owner": "ours"
+     },
+     "paint:AI": {
+      "ms_per_s": 53.88,
+      "cpu_ms_per_s": 53.64,
+      "blocked_ms_per_s": 0.24,
+      "per_s": 30.16,
+      "ms_per_call": 1.787,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape/frame": {
+      "ms_per_s": 2.62,
+      "cpu_ms_per_s": 1.86,
+      "blocked_ms_per_s": 0.76,
+      "per_s": 28.92,
+      "ms_per_call": 0.09,
+      "owner": "ours"
+     },
+     "paint:Altimeter_Tape": {
+      "ms_per_s": 29.68,
+      "cpu_ms_per_s": 27.2,
+      "blocked_ms_per_s": 2.48,
+      "per_s": 28.92,
+      "ms_per_call": 1.026,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay/frame": {
+      "ms_per_s": 1.9,
+      "cpu_ms_per_s": 1.51,
+      "blocked_ms_per_s": 0.4,
+      "per_s": 57.85,
+      "ms_per_call": 0.033,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay/frame": {
+      "ms_per_s": 1.49,
+      "cpu_ms_per_s": 1.36,
+      "blocked_ms_per_s": 0.13,
+      "per_s": 57.85,
+      "ms_per_call": 0.026,
+      "owner": "ours"
+     },
+     "paint:NumericalScrollDisplay": {
+      "ms_per_s": 14.92,
+      "cpu_ms_per_s": 14.77,
+      "blocked_ms_per_s": 0.15,
+      "per_s": 57.85,
+      "ms_per_call": 0.258,
+      "owner": "ours"
+     },
+     "paint:NumericalDisplay": {
+      "ms_per_s": 22.28,
+      "cpu_ms_per_s": 17.75,
+      "blocked_ms_per_s": 4.53,
+      "per_s": 57.85,
+      "ms_per_call": 0.385,
+      "owner": "ours"
+     },
+     "paint:AltSelBox": {
+      "ms_per_s": 10.17,
+      "cpu_ms_per_s": 9.36,
+      "blocked_ms_per_s": 0.81,
+      "per_s": 28.92,
+      "ms_per_call": 0.352,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape/frame": {
+      "ms_per_s": 1.46,
+      "cpu_ms_per_s": 1.19,
+      "blocked_ms_per_s": 0.26,
+      "per_s": 28.92,
+      "ms_per_call": 0.05,
+      "owner": "ours"
+     },
+     "paint:Airspeed_Tape": {
+      "ms_per_s": 25.63,
+      "cpu_ms_per_s": 23.02,
+      "blocked_ms_per_s": 2.62,
+      "per_s": 28.92,
+      "ms_per_call": 0.886,
+      "owner": "ours"
+     },
+     "paint:HSI/frame": {
+      "ms_per_s": 0.56,
+      "cpu_ms_per_s": 0.55,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 28.92,
+      "ms_per_call": 0.019,
+      "owner": "ours"
+     },
+     "paint:HSI": {
+      "ms_per_s": 114.9,
+      "cpu_ms_per_s": 83.62,
+      "blocked_ms_per_s": 31.28,
+      "per_s": 28.92,
+      "ms_per_call": 3.973,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape/frame": {
+      "ms_per_s": 1.48,
+      "cpu_ms_per_s": 1.04,
+      "blocked_ms_per_s": 0.43,
+      "per_s": 28.92,
+      "ms_per_call": 0.051,
+      "owner": "ours"
+     },
+     "paint:Alt_Trend_Tape": {
+      "ms_per_s": 24.69,
+      "cpu_ms_per_s": 23.09,
+      "blocked_ms_per_s": 1.59,
+      "per_s": 28.92,
+      "ms_per_call": 0.854,
+      "owner": "ours"
+     },
+     "paint:MovingMap": {
+      "ms_per_s": 145.75,
+      "cpu_ms_per_s": 121.5,
+      "blocked_ms_per_s": 24.24,
+      "per_s": 9.98,
+      "ms_per_call": 14.607,
+      "owner": "ours"
+     },
+     "paint:FlightPlan": {
+      "ms_per_s": 18.53,
+      "cpu_ms_per_s": 17.65,
+      "blocked_ms_per_s": 0.88,
+      "per_s": 5.86,
+      "ms_per_call": 3.165,
+      "owner": "ours"
+     },
+     "paint:DescribedInstrument": {
+      "ms_per_s": 13.36,
+      "cpu_ms_per_s": 13.21,
+      "blocked_ms_per_s": 0.15,
+      "per_s": 28.92,
+      "ms_per_call": 0.462,
+      "owner": "ours"
+     },
+     "compose_swap:EFIS": {
+      "ms_per_s": 78.79,
+      "cpu_ms_per_s": 74.55,
+      "blocked_ms_per_s": 4.23,
+      "per_s": 30.16,
+      "ms_per_call": 2.613,
+      "owner": "Qt + driver"
+     },
+     "metacall:QGraphicsScene": {
+      "ms_per_s": 4.05,
+      "cpu_ms_per_s": 3.74,
+      "blocked_ms_per_s": 0.31,
+      "per_s": 61.95,
+      "ms_per_call": 0.065,
+      "owner": "ours"
+     },
+     "metacall:HSI": {
+      "ms_per_s": 2.08,
+      "cpu_ms_per_s": 1.71,
+      "blocked_ms_per_s": 0.37,
+      "per_s": 37.22,
+      "ms_per_call": 0.056,
+      "owner": "ours"
+     },
+     "metacall:AI": {
+      "ms_per_s": 3.06,
+      "cpu_ms_per_s": 2.35,
+      "blocked_ms_per_s": 0.71,
+      "per_s": 120.47,
+      "ms_per_call": 0.025,
+      "owner": "ours"
+     },
+     "metacall:QObject": {
+      "ms_per_s": 5.29,
+      "cpu_ms_per_s": 5.3,
+      "blocked_ms_per_s": -0.01,
+      "per_s": 322.31,
+      "ms_per_call": 0.016,
+      "owner": "ours"
+     },
+     "timer:QObject": {
+      "ms_per_s": 0.68,
+      "cpu_ms_per_s": 0.67,
+      "blocked_ms_per_s": 0.01,
+      "per_s": 22.88,
+      "ms_per_call": 0.03,
+      "owner": "ours"
+     },
+     "timer:QTimer<Coalescer": {
+      "ms_per_s": 0.56,
+      "cpu_ms_per_s": 0.51,
+      "blocked_ms_per_s": 0.05,
+      "per_s": 20.12,
+      "ms_per_call": 0.028,
+      "owner": "ours"
+     },
+     "event:ChildRemoved": {
+      "ms_per_s": 0.12,
+      "cpu_ms_per_s": 0.15,
+      "blocked_ms_per_s": -0.03,
+      "per_s": 7.27,
+      "ms_per_call": 0.017,
+      "owner": "Qt"
+     },
+     "event:ChildAdded": {
+      "ms_per_s": 0.08,
+      "cpu_ms_per_s": 0.08,
+      "blocked_ms_per_s": -0.0,
+      "per_s": 7.27,
+      "ms_per_call": 0.011,
+      "owner": "Qt"
+     },
+     "timer:QTimer<CASMarker": {
+      "ms_per_s": 2.44,
+      "cpu_ms_per_s": 2.37,
+      "blocked_ms_per_s": 0.07,
+      "per_s": 56.0,
+      "ms_per_call": 0.044,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataStatus": {
+      "ms_per_s": 0.0,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.29,
+      "owner": "ours"
+     },
+     "timer:QTimer<DataAnnunciation": {
+      "ms_per_s": 0.01,
+      "cpu_ms_per_s": 0.0,
+      "blocked_ms_per_s": 0.0,
+      "per_s": 0.01,
+      "ms_per_call": 0.56,
+      "owner": "ours"
+     }
+    },
+    "busy_ms_per_s": 866.4,
+    "keys_ms_per_s": 866.4,
+    "unexplained_busy_ms_per_s": -0.0,
+    "gui_cpu_ms_per_s": 792.9,
+    "cpu_outside_events_ms_per_s": 20.1,
+    "idle_ms_per_s": 133.6,
+    "svs_fps": 30.16,
+    "drains_per_s": 21.02,
+    "offthread_events_per_s": 13.0,
+    "records_with_stack_leak": 0,
+    "nodata_paints_per_s": {
+     "Screen": 7.96,
+     "AI/frame": 7.93,
+     "AI": 9.13,
+     "Altimeter_Tape/frame": 7.93,
+     "Altimeter_Tape": 7.93,
+     "NumericalDisplay/frame": 15.87,
+     "NumericalDisplay": 15.87,
+     "NumericalScrollDisplay/frame": 15.87,
+     "NumericalScrollDisplay": 15.87,
+     "AltSelBox": 7.93,
+     "Airspeed_Tape/frame": 7.93,
+     "Airspeed_Tape": 7.93,
+     "HSI/frame": 7.93,
+     "HSI": 7.93,
+     "Alt_Trend_Tape/frame": 7.93,
+     "Alt_Trend_Tape": 7.93,
+     "DescribedInstrument": 7.93,
+     "FlightPlan": 0.02,
+     "MovingMap": 0.01
+    },
+    "unnested_per_s": {}
+   },
+   "driver": {
+    "messages": 0,
+    "measured_window": 0,
+    "by_kind": {},
+    "by_key": [],
+    "by_site": []
+   },
+   "waits": []
+  }
+ }
+}

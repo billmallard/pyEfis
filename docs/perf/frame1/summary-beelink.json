@@ -1,0 +1,641 @@
+[
+ {
+  "config": "beelink-1win",
+  "meta": {
+   "config": "beelink-1win",
+   "processes": 1,
+   "second_content": null,
+   "feed_hz": 20.0,
+   "secs": 90.0,
+   "host": "beelinkpyefis",
+   "rev": "8f10fc8dc9f3285d25b96aa54bc91e7fd77bbb80",
+   "started": "2026-12-28T22:00:23+0000",
+   "platform": {
+    "board": "AZW MINI S",
+    "cpu_model": "Intel(R) N150",
+    "cpu_stepping": "0",
+    "microcode": "0x21",
+    "cpus_online": "0-3",
+    "cpus_online_count": 4,
+    "cpufreq": [
+     {
+      "policy": "policy0",
+      "cpus": "0",
+      "driver": "intel_pstate",
+      "governor": "powersave",
+      "min_khz": 700000,
+      "max_khz": 3600000,
+      "hw_min_khz": 700000,
+      "hw_max_khz": 3600000,
+      "cur_khz": 2906020
+     },
+     {
+      "policy": "policy1",
+      "cpus": "1",
+      "driver": "intel_pstate",
+      "governor": "powersave",
+      "min_khz": 700000,
+      "max_khz": 3600000,
+      "hw_min_khz": 700000,
+      "hw_max_khz": 3600000,
+      "cur_khz": 700000
+     },
+     {
+      "policy": "policy2",
+      "cpus": "2",
+      "driver": "intel_pstate",
+      "governor": "powersave",
+      "min_khz": 700000,
+      "max_khz": 3600000,
+      "hw_min_khz": 700000,
+      "hw_max_khz": 3600000,
+      "cur_khz": 3478328
+     },
+     {
+      "policy": "policy3",
+      "cpus": "3",
+      "driver": "intel_pstate",
+      "governor": "powersave",
+      "min_khz": 700000,
+      "max_khz": 3600000,
+      "hw_min_khz": 700000,
+      "hw_max_khz": 3600000,
+      "cur_khz": 2992964
+     }
+    ],
+    "governor": "powersave",
+    "intel_pstate": {
+     "status": "active",
+     "no_turbo": 0,
+     "min_perf_pct": 19,
+     "max_perf_pct": 100
+    },
+    "affinity": "0-3",
+    "affinity_count": 4,
+    "throttle": {
+     "core_throttle_count": [
+      6304,
+      6304,
+      6304,
+      6304
+     ],
+     "package_throttle_count": 6304
+    },
+    "temperature_c": {
+     "acpitz": 27.8,
+     "x86_pkg_temp": 48.0
+    },
+    "soc_temp_c": 48.0,
+    "kernel_cmdline": "BOOT_IMAGE=/vmlinuz-7.0.0-30-generic root=/dev/mapper/ubuntu--vg-ubuntu--lv ro"
+   },
+   "bench": "beelink",
+   "issue": "AER-9297",
+   "feed_keys": "all"
+  },
+  "repeats": 2,
+  "second_content": null,
+  "main_attitude": {
+   "min": 30.1,
+   "max": 30.14,
+   "mean": 30.12,
+   "n": 2
+  },
+  "main_air": {
+   "min": 28.67,
+   "max": 28.71,
+   "mean": 28.69,
+   "n": 2
+  },
+  "second_metric": null,
+  "gap_p95_ms": {
+   "min": 48.4,
+   "max": 49.13,
+   "mean": 48.77,
+   "n": 2
+  },
+  "gui_busy": {
+   "min": 0.86,
+   "max": 0.87,
+   "mean": 0.86,
+   "n": 2
+  },
+  "gui_cpu": {
+   "min": 77.96,
+   "max": 78.48,
+   "mean": 78.22,
+   "n": 2
+  },
+  "proc_cpu": {
+   "min": 100.02,
+   "max": 100.81,
+   "mean": 100.41,
+   "n": 2
+  },
+  "gpu_render": {
+   "min": 43.51,
+   "max": 43.68,
+   "mean": 43.59,
+   "n": 2
+  },
+  "gpu_all": {
+   "min": 43.51,
+   "max": 43.68,
+   "mean": 43.59,
+   "n": 2
+  },
+  "metacall_ms_per_s": {
+   "min": 13.27,
+   "max": 13.51,
+   "mean": 13.39,
+   "n": 2
+  },
+  "timer_ms_per_s": {
+   "min": 89.96,
+   "max": 92.2,
+   "mean": 91.08,
+   "n": 2
+  },
+  "svs_fps": {
+   "min": 30.1,
+   "max": 30.14,
+   "mean": 30.12,
+   "n": 2
+  },
+  "touch_press_to_frame_ms": null,
+  "gap_max_ms": {
+   "min": 72.26,
+   "max": 80.03,
+   "mean": 76.15,
+   "n": 2
+  },
+  "touch_inject_to_press_ms": null,
+  "touch_inject_to_frame_ms": null,
+  "touch_inject_to_frame_max_ms": null,
+  "touch_missed": null,
+  "flag_changes": null,
+  "flag_missed": null,
+  "flag_to_frame_ms": null,
+  "flag_to_frame_p95_ms": null,
+  "flag_to_frame_max_ms": null,
+  "flag_frames_late": null,
+  "main_air_slowest": "Airspeed_Tape",
+  "second_slowest": null,
+  "windows": {
+   "EFIS": {
+    "fps": {
+     "min": 56.48,
+     "max": 56.79,
+     "mean": 56.63,
+     "n": 2
+    },
+    "frame_ms": {
+     "min": 13.32,
+     "max": 13.46,
+     "mean": 13.39,
+     "n": 2
+    },
+    "paint_ms": {
+     "min": 10.3,
+     "max": 10.45,
+     "mean": 10.38,
+     "n": 2
+    },
+    "compose_swap_ms": {
+     "min": 1.38,
+     "max": 1.4,
+     "mean": 1.39,
+     "n": 2
+    },
+    "flush_other_ms": {
+     "min": 1.62,
+     "max": 1.62,
+     "mean": 1.62,
+     "n": 2
+    }
+   }
+  },
+  "sys": {
+   "cpu_mhz": {
+    "min": 2521.0,
+    "max": 2605.0,
+    "mean": 2563.0,
+    "n": 2
+   },
+   "gpu_mhz": {
+    "min": 225.0,
+    "max": 252.0,
+    "mean": 238.5,
+    "n": 2
+   },
+   "temp_c": {
+    "min": 57.2,
+    "max": 62.7,
+    "mean": 59.95,
+    "n": 2
+   },
+   "system_cpu": {
+    "min": 31.3,
+    "max": 32.2,
+    "mean": 31.75,
+    "n": 2
+   },
+   "server_cpu": {
+    "min": 0.9,
+    "max": 1.0,
+    "mean": 0.95,
+    "n": 2
+   },
+   "server_gpu": {
+    "min": 3.2,
+    "max": 3.2,
+    "mean": 3.2,
+    "n": 2
+   },
+   "throttled_any": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 2
+   }
+  },
+  "threads": {
+   "GUI": 78.5,
+   "Thread (pooled)": 14.7,
+   "python": 6.9,
+   "python:gdrv0": 0.5,
+   "ScheduleThread": 0.1,
+   "QXcbEventQueue": 0.1,
+   "QDBusConnection": 0.0,
+   "python:disk$0": 0.0
+  },
+  "excl_ms_per_s": {
+   "Paint": 573.0,
+   "UpdateRequest": 186.3,
+   "Timer:QTimer": 91.5,
+   "MetaCall:QObject": 5.2,
+   "MetaCall:AI": 3.2,
+   "MetaCall:QGraphicsScene": 3.0,
+   "MetaCall:HSI": 1.8,
+   "Timer:QObject": 0.7,
+   "ChildRemoved": 0.1,
+   "ChildAdded": 0.1,
+   "Hide": 0.1,
+   "HideToParent": 0.1
+  },
+  "verdict": {
+   "main_attitude": {
+    "level": "target",
+    "margin": 2.01
+   },
+   "main_air": {
+    "level": "floor (target not testable)",
+    "margin": 1.91
+   },
+   "gap_p95": {
+    "level": "target",
+    "margin": 5.09
+   },
+   "overall": "floor"
+  }
+ },
+ {
+  "config": "beelink-six",
+  "meta": {
+   "config": "beelink-six",
+   "processes": 1,
+   "second_content": "SIXPACK",
+   "feed_hz": 20.0,
+   "secs": 90.0,
+   "host": "beelinkpyefis",
+   "rev": "8f10fc8dc9f3285d25b96aa54bc91e7fd77bbb80",
+   "started": "2026-12-28T22:05:07+0000",
+   "platform": {
+    "board": "AZW MINI S",
+    "cpu_model": "Intel(R) N150",
+    "cpu_stepping": "0",
+    "microcode": "0x21",
+    "cpus_online": "0-3",
+    "cpus_online_count": 4,
+    "cpufreq": [
+     {
+      "policy": "policy0",
+      "cpus": "0",
+      "driver": "intel_pstate",
+      "governor": "powersave",
+      "min_khz": 700000,
+      "max_khz": 3600000,
+      "hw_min_khz": 700000,
+      "hw_max_khz": 3600000,
+      "cur_khz": 3103310
+     },
+     {
+      "policy": "policy1",
+      "cpus": "1",
+      "driver": "intel_pstate",
+      "governor": "powersave",
+      "min_khz": 700000,
+      "max_khz": 3600000,
+      "hw_min_khz": 700000,
+      "hw_max_khz": 3600000,
+      "cur_khz": 3081565
+     },
+     {
+      "policy": "policy2",
+      "cpus": "2",
+      "driver": "intel_pstate",
+      "governor": "powersave",
+      "min_khz": 700000,
+      "max_khz": 3600000,
+      "hw_min_khz": 700000,
+      "hw_max_khz": 3600000,
+      "cur_khz": 3404881
+     },
+     {
+      "policy": "policy3",
+      "cpus": "3",
+      "driver": "intel_pstate",
+      "governor": "powersave",
+      "min_khz": 700000,
+      "max_khz": 3600000,
+      "hw_min_khz": 700000,
+      "hw_max_khz": 3600000,
+      "cur_khz": 3589508
+     }
+    ],
+    "governor": "powersave",
+    "intel_pstate": {
+     "status": "active",
+     "no_turbo": 0,
+     "min_perf_pct": 19,
+     "max_perf_pct": 100
+    },
+    "affinity": "0-3",
+    "affinity_count": 4,
+    "throttle": {
+     "core_throttle_count": [
+      6304,
+      6304,
+      6304,
+      6304
+     ],
+     "package_throttle_count": 6304
+    },
+    "temperature_c": {
+     "acpitz": 27.8,
+     "x86_pkg_temp": 62.0
+    },
+    "soc_temp_c": 62.0,
+    "kernel_cmdline": "BOOT_IMAGE=/vmlinuz-7.0.0-30-generic root=/dev/mapper/ubuntu--vg-ubuntu--lv ro"
+   },
+   "bench": "beelink",
+   "issue": "AER-9297",
+   "feed_keys": "all"
+  },
+  "repeats": 2,
+  "second_content": "SIXPACK",
+  "main_attitude": {
+   "min": 20.02,
+   "max": 20.46,
+   "mean": 20.24,
+   "n": 2
+  },
+  "main_air": {
+   "min": 19.94,
+   "max": 20.25,
+   "mean": 20.09,
+   "n": 2
+  },
+  "second_metric": {
+   "min": 17.77,
+   "max": 18.29,
+   "mean": 18.03,
+   "n": 2
+  },
+  "gap_p95_ms": {
+   "min": 63.36,
+   "max": 64.62,
+   "mean": 63.99,
+   "n": 2
+  },
+  "gui_busy": {
+   "min": 0.98,
+   "max": 0.98,
+   "mean": 0.98,
+   "n": 2
+  },
+  "gui_cpu": {
+   "min": 86.54,
+   "max": 86.87,
+   "mean": 86.71,
+   "n": 2
+  },
+  "proc_cpu": {
+   "min": 115.64,
+   "max": 116.1,
+   "mean": 115.87,
+   "n": 2
+  },
+  "gpu_render": {
+   "min": 37.24,
+   "max": 40.57,
+   "mean": 38.91,
+   "n": 2
+  },
+  "gpu_all": {
+   "min": 37.24,
+   "max": 40.57,
+   "mean": 38.91,
+   "n": 2
+  },
+  "metacall_ms_per_s": {
+   "min": 13.99,
+   "max": 14.42,
+   "mean": 14.21,
+   "n": 2
+  },
+  "timer_ms_per_s": {
+   "min": 97.48,
+   "max": 102.25,
+   "mean": 99.87,
+   "n": 2
+  },
+  "svs_fps": {
+   "min": 20.02,
+   "max": 20.46,
+   "mean": 20.24,
+   "n": 2
+  },
+  "touch_press_to_frame_ms": null,
+  "gap_max_ms": {
+   "min": 82.93,
+   "max": 91.3,
+   "mean": 87.12,
+   "n": 2
+  },
+  "touch_inject_to_press_ms": null,
+  "touch_inject_to_frame_ms": null,
+  "touch_inject_to_frame_max_ms": null,
+  "touch_missed": null,
+  "flag_changes": null,
+  "flag_missed": null,
+  "flag_to_frame_ms": null,
+  "flag_to_frame_p95_ms": null,
+  "flag_to_frame_max_ms": null,
+  "flag_frames_late": null,
+  "main_air_slowest": "Airspeed_Tape",
+  "second_slowest": "Altimeter",
+  "windows": {
+   "EFIS": {
+    "fps": {
+     "min": 38.37,
+     "max": 38.38,
+     "mean": 38.38,
+     "n": 2
+    },
+    "frame_ms": {
+     "min": 15.12,
+     "max": 15.27,
+     "mean": 15.2,
+     "n": 2
+    },
+    "paint_ms": {
+     "min": 12.04,
+     "max": 12.15,
+     "mean": 12.09,
+     "n": 2
+    },
+    "compose_swap_ms": {
+     "min": 1.38,
+     "max": 1.42,
+     "mean": 1.4,
+     "n": 2
+    },
+    "flush_other_ms": {
+     "min": 1.7,
+     "max": 1.7,
+     "mean": 1.7,
+     "n": 2
+    }
+   },
+   "SECOND": {
+    "fps": {
+     "min": 19.6,
+     "max": 19.62,
+     "mean": 19.61,
+     "n": 2
+    },
+    "frame_ms": {
+     "min": 14.21,
+     "max": 14.35,
+     "mean": 14.28,
+     "n": 2
+    },
+    "paint_ms": {
+     "min": 12.35,
+     "max": 12.49,
+     "mean": 12.42,
+     "n": 2
+    },
+    "compose_swap_ms": {
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0,
+     "n": 2
+    },
+    "flush_other_ms": {
+     "min": 1.86,
+     "max": 1.86,
+     "mean": 1.86,
+     "n": 2
+    }
+   }
+  },
+  "sys": {
+   "cpu_mhz": {
+    "min": 2765.0,
+    "max": 2852.0,
+    "mean": 2808.5,
+    "n": 2
+   },
+   "gpu_mhz": {
+    "min": 128.0,
+    "max": 192.0,
+    "mean": 160.0,
+    "n": 2
+   },
+   "temp_c": {
+    "min": 63.2,
+    "max": 64.7,
+    "mean": 63.95,
+    "n": 2
+   },
+   "system_cpu": {
+    "min": 37.4,
+    "max": 37.4,
+    "mean": 37.4,
+    "n": 2
+   },
+   "server_cpu": {
+    "min": 7.0,
+    "max": 8.1,
+    "mean": 7.55,
+    "n": 2
+   },
+   "server_gpu": {
+    "min": 3.9,
+    "max": 4.6,
+    "mean": 4.25,
+    "n": 2
+   },
+   "throttled_any": {
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0,
+    "n": 2
+   }
+  },
+  "threads": {
+   "GUI": 86.9,
+   "Thread (pooled)": 21.6,
+   "python": 7.1,
+   "python:gdrv0": 0.3,
+   "ScheduleThread": 0.1,
+   "QXcbEventQueue": 0.1,
+   "QDBusConnection": 0.0,
+   "python:disk$0": 0.0
+  },
+  "excl_ms_per_s": {
+   "Paint": 694.9,
+   "UpdateRequest": 166.9,
+   "Timer:QTimer": 100.3,
+   "MetaCall:QObject": 5.6,
+   "MetaCall:HSI": 3.1,
+   "MetaCall:QGraphicsScene": 3.1,
+   "MetaCall:AI": 2.7,
+   "Timer:QObject": 2.0,
+   "ChildRemoved": 0.2,
+   "ChildAdded": 0.1,
+   "Hide": 0.0,
+   "HideToParent": 0.0
+  },
+  "verdict": {
+   "main_attitude": {
+    "level": "floor",
+    "margin": 1.33
+   },
+   "main_air": {
+    "level": "floor (target not testable)",
+    "margin": 1.33
+   },
+   "gap_p95": {
+    "level": "target",
+    "margin": 3.87
+   },
+   "second": {
+    "level": "floor (target not testable)",
+    "margin": 1.18
+   },
+   "overall": "floor"
+  }
+ }
+]

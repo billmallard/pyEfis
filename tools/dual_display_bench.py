@@ -42,6 +42,23 @@ DDB_MAIN_TITLE        the main window's title (default DDB-MAIN; the second
 DDB_TIMING            0 disables the per-event timing (overhead control)
 DDB_PATCH             a Python file exec'd before pyEfis starts (throwaway
                       experiments live there, never in pyEfis)
+DDB_ATTRIB            1: FRAME1 (pyEfis#1077) attribution, off by default.
+                      Every GUI-thread event and a few named sections (the
+                      SVS draw, the FIX drain, the AI frame step, GL
+                      compose+swap) get exclusive wall AND thread-CPU time
+                      under one key each, so the keys partition the busy
+                      time and wall minus CPU is the blocked time per key.
+                      Paints are keyed by widget class (a viewport by its
+                      view's class). Counts paints that no new FIX data
+                      could have caused. With V3D_DEBUG=perf (Mesa V3D) or
+                      INTEL_DEBUG=perf (Mesa iris) in the probe's environment, stderr goes through a pipe: each
+                      driver message is logged with the GUI thread's open
+                      keys and Python stack at that moment, and passed on.
+DDB_WAITS             1 (with DDB_ATTRIB=1): sample the GUI thread's state and
+                      kernel wait function (/proc/self/task/<tid>/wchan) every
+                      2 ms, and charge each sleeping sample to the open key.
+                      Off by default; the sampler takes the GIL 500 times a
+                      second, so read rates from runs without it.
 
 What a probe record holds
 -------------------------
@@ -298,6 +315,124 @@ def flag_latency(records):
 
 def _round(v, n=2):
     return None if v is None else round(v, n)
+
+
+# --------------------------------------------------------------------------
+# FRAME1 attribution (DDB_ATTRIB=1): pure helpers, tested without Qt.
+# --------------------------------------------------------------------------
+# Who owns each key's cost: our code, Qt, or the GPU driver. A paint key is
+# our widget's paintEvent (Qt's own painting inside it is counted with it);
+# a flush is Qt's backing store and composition; compose+swap is Qt's GL
+# composition and the driver's swap. Blocked time is split separately.
+OWNER_PREFIX = (("paint:", "ours"), ("svs_draw", "ours"), ("fix_drain", "ours"),
+                ("ai_frame_step", "ours"), ("metacall:", "ours"), ("timer:", "ours"),
+                ("compose_swap:", "Qt + driver"), ("flush:", "Qt"), ("probe", "probe"),
+                ("event:", "Qt"))
+
+
+def owner_of(key):
+    for p, o in OWNER_PREFIX:
+        if key.startswith(p):
+            return o
+    return "?"
+
+
+def paint_label(cls_name, view_cls_name=None, frame=False):
+    """The widget class a paint is charged to: a scroll-area viewport (a
+    bare QWidget or QOpenGLWidget inside a QGraphicsView) is charged to the
+    view that owns it, so the AI's GL viewport reads as AI. The view gets a
+    paint of its own for its frame, kept apart as '<class>/frame' so the
+    class's paints/s counts each repaint once."""
+    if view_cls_name:
+        return view_cls_name
+    return cls_name + "/frame" if frame else cls_name
+
+
+def driver_kind(line):
+    """A short class for one Mesa V3D_DEBUG=perf line, or None when it is
+    not a driver message (anything else on stderr)."""
+    s = line.strip()
+    if s.startswith("Blocking on"):
+        return "block:" + s.split(" for ", 1)[-1] if " for " in s else "block"
+    for k in ("Flushing", "Flush", "Stalling", "Resolving", "Disabling", "Falling back"):
+        if s.startswith(k):
+            return k.lower()
+    return None
+
+
+def summarize_attrib(records):
+    """Time-weighted ms/s, CPU ms/s, blocked ms/s and calls/s per attribution
+    key over the steady records, plus the partition check: the keys must sum
+    to the busy time (the remainder is reported, never hidden)."""
+    rates = [r for r in steady_records(records) if r.get("attrib")]
+    tot = sum(r["s"] for r in rates)
+    if not tot:
+        return {}
+    wall = collections.defaultdict(float)
+    cpu = collections.defaultdict(float)
+    n = collections.defaultdict(float)
+    nodata = collections.defaultdict(float)
+    busy = gui_cpu = svs = drains = off = 0.0
+    leaks = 0
+    for r in rates:
+        a = r["attrib"]
+        s = r["s"]
+        for k, v in a["wall"].items():
+            wall[k] += v * s
+        for k, v in a["cpu"].items():
+            cpu[k] += v * s
+        for k, v in a["n"].items():
+            n[k] += v * s
+        for k, v in a.get("nodata", {}).items():
+            nodata[k] += v * s
+        busy += a["busy"] * s
+        gui_cpu += a["gui_cpu"] * s
+        drains += a.get("drains", 0) * s
+        off += a.get("offthread_events", 0) * s
+        if a.get("stack_at_flush", ["probe"]) != ["probe"]:
+            leaks += 1
+        svs += (r.get("svs_fps") or 0) * s
+    keys = {}
+    for k in wall:
+        w, c = wall[k] / tot, cpu[k] / tot
+        keys[k] = {"ms_per_s": round(w, 2), "cpu_ms_per_s": round(c, 2),
+                   "blocked_ms_per_s": round(w - c, 2), "per_s": round(n[k] / tot, 2),
+                   "ms_per_call": round(w / (n[k] / tot), 3) if n[k] else None,
+                   "owner": owner_of(k)}
+    in_keys = sum(v["ms_per_s"] for v in keys.values())
+    in_keys_cpu = sum(v["cpu_ms_per_s"] for v in keys.values())
+    out = {"seconds": round(tot, 1), "keys": keys, "busy_ms_per_s": round(busy / tot, 1),
+           "keys_ms_per_s": round(in_keys, 1),
+           "unexplained_busy_ms_per_s": round(busy / tot - in_keys, 1),
+           "gui_cpu_ms_per_s": round(gui_cpu / tot, 1),
+           "cpu_outside_events_ms_per_s": round(gui_cpu / tot - in_keys_cpu, 1),
+           "idle_ms_per_s": round(1000.0 - busy / tot, 1),
+           "svs_fps": round(svs / tot, 2), "drains_per_s": round(drains / tot, 2),
+           "offthread_events_per_s": round(off / tot, 1),
+           "records_with_stack_leak": leaks,
+           "nodata_paints_per_s": {k: round(v / tot, 2) for k, v in nodata.items()},
+           # compose+swap that did not run inside its window's flush: not in
+           # the partition (counted, so a non-zero value is visible)
+           "unnested_per_s": {k: round(n[k] / tot, 2) for k in n if k not in wall}}
+    return out
+
+
+def summarize_driver(records):
+    """Driver messages over the whole run, counted by kind and by the call
+    site that was open on the GUI thread: the innermost attribution key and
+    the innermost Python frame outside the harness."""
+    msgs = [r for r in records if r.get("ev") == "driver_msg"]
+    by = collections.Counter()
+    sites = collections.Counter()
+    for m in msgs:
+        key = (m.get("ctx") or ["(no event open)"])[-1]
+        by[(m["kind"], key)] += 1
+        sites[(m["kind"], key, (m.get("py") or ["(no Python frame)"])[0])] += 1
+    live = [m for m in msgs if m.get("live")]
+    return {"messages": len(msgs), "measured_window": len(live),
+            "by_kind": dict(collections.Counter(m["kind"] for m in msgs)),
+            "by_key": [[k, key, c] for (k, key), c in by.most_common()],
+            "by_site": [[k, key, py, c] for (k, key, py), c in sites.most_common(40)]}
 
 
 def judge(run, feed_hz=20.0, second_content=None):
@@ -782,6 +917,148 @@ def _inst_rates(counter, dt):
     return {c: [len(v), round(min(v), 2), round(max(v), 2)] for c, v in by.items()}
 
 
+def parse_traceback(text, thread_ident, skip_file="dual_display_bench.py", depth=8):
+    """Innermost-first 'file:line:function' frames of one thread from a
+    ``faulthandler.dump_traceback(all_threads=True)`` dump, leaving out the
+    harness's own wrappers."""
+    want = "0x%016x" % thread_ident
+    out = []
+    mine = False
+    for line in text.splitlines():
+        if line.startswith(("Thread 0x", "Current thread 0x")):
+            mine = want in line
+            continue
+        if not mine:
+            continue
+        s = line.strip()
+        if not s.startswith("File "):
+            if not s:
+                mine = False
+            continue
+        try:
+            path = s.split('"', 2)[1]
+            rest = s.split('"', 2)[2]
+            lineno = rest.split("line ", 1)[1].split()[0]
+            func = rest.rsplit(" in ", 1)[1]
+        except IndexError:
+            continue
+        if path.endswith(skip_file):
+            continue
+        out.append("%s:%s:%s" % (os.path.basename(path), lineno, func))
+        if len(out) >= depth:
+            break
+    return out
+
+
+def _start_driver_reader(emit, gui_ident, ctx, feed_flag):  # pragma: no cover - needs Mesa
+    """FRAME1: route fd 2 through a pipe. Each driver message is logged with
+    the GUI thread's open attribution keys and Python stack, then passed on
+    to the real stderr (the journal still gets every line).
+
+    PyQt releases the GIL inside every Qt call, so while Mesa blocks the GUI
+    thread in the driver this thread runs and sees the exact call site. The
+    stack comes from faulthandler, which reads another thread's frames
+    safely; walking sys._current_frames() from here crashed the process.
+    """
+    import faulthandler
+    import tempfile
+    saved = os.dup(2)
+    tb = tempfile.TemporaryFile()
+    r, w = os.pipe()
+    os.dup2(w, 2)
+    os.close(w)
+
+    def reader():
+        buf = b""
+        while True:
+            try:
+                d = os.read(r, 65536)
+            except OSError:
+                return
+            if not d:
+                return
+            os.write(saved, d)
+            buf += d
+            lines = buf.split(b"\n")
+            buf = lines.pop()
+            for i, raw in enumerate(lines):
+                s = raw.decode(errors="replace")
+                kind = driver_kind(s)
+                if kind is None:
+                    continue
+                try:
+                    keys = ctx()
+                except NameError:
+                    keys = []
+                tb.seek(0)
+                tb.truncate()
+                faulthandler.dump_traceback(tb, all_threads=True)
+                tb.seek(0)
+                stack = parse_traceback(tb.read().decode(errors="replace"), gui_ident)
+                emit({"ev": "driver_msg", "kind": kind, "msg": s.strip()[:160], "ctx": keys,
+                      "py": stack, "batch": i,
+                      "live": os.path.exists(feed_flag) if feed_flag else None})
+    threading.Thread(target=reader, name="ddb-stderr", daemon=True).start()
+
+
+def _start_wait_sampler(tid, waits, key, period=0.002):  # pragma: no cover - needs /proc
+    """FRAME1: every *period* s, read thread *tid*'s state; when it sleeps,
+    count (open key, kernel wait function). A count over the samples taken
+    is that wait's share of the wall clock. Each sample also charges the
+    scheduler's own deltas since the last one (schedstat: time on CPU, time
+    runnable but waiting for a CPU) to the open key, so a key's off-CPU time
+    splits into sleeping and waiting for a CPU."""
+    fs = os.open("/proc/self/task/%d/stat" % tid, os.O_RDONLY)
+    fw = os.open("/proc/self/task/%d/wchan" % tid, os.O_RDONLY)
+    try:
+        fq = os.open("/proc/self/task/%d/schedstat" % tid, os.O_RDONLY)
+    except OSError:
+        fq = None
+    last = [None]
+
+    def loop():
+        while True:
+            time.sleep(period)
+            try:
+                state = os.pread(fs, 512, 0).decode().rsplit(")", 1)[1].split()[0]
+                q = None
+                if fq is not None:
+                    ex, rd = (int(x) for x in os.pread(fq, 128, 0).split()[:2])
+                    now = time.perf_counter_ns()
+                    if last[0] is not None:
+                        q = (now - last[0][0], ex - last[0][1], rd - last[0][2])
+                    last[0] = (now, ex, rd)
+                k = key()
+                waits["n"] += 1
+                if state in ("S", "D"):
+                    w = os.pread(fw, 128, 0).decode().strip() or "?"
+                    waits["c"]["%s|%s" % (k, w)] += 1
+                if q is not None:
+                    sq = waits.setdefault("sched", collections.defaultdict(lambda: [0, 0, 0]))[k]
+                    sq[0] += q[0]
+                    sq[1] += q[1]
+                    sq[2] += q[2]
+            except (OSError, IndexError, ValueError):
+                pass
+    threading.Thread(target=loop, name="ddb-waits", daemon=True).start()
+
+
+def summarize_waits(records):
+    """Time-weighted ms/s the GUI thread slept, by open key and kernel wait
+    function, over the steady records of a DDB_WAITS run."""
+    rates = [r for r in steady_records(records) if (r.get("attrib") or {}).get("waits") is not None]
+    tot = sum(r["s"] for r in rates)
+    acc = collections.defaultdict(float)
+    for r in rates:
+        for k, v in r["attrib"]["waits"].items():
+            acc[k] += v * r["s"]
+    out = []
+    for k, v in sorted(acc.items(), key=lambda kv: -kv[1]):
+        key, _, wchan = k.rpartition("|")
+        out.append([key, wchan, round(v / tot, 1)])
+    return out if tot else []
+
+
 # --------------------------------------------------------------------------
 # probe
 # --------------------------------------------------------------------------
@@ -805,6 +1082,8 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     FEED_FLAG = env("DDB_FEED_FLAG", "")
     FLAG_KEY = env("DDB_FLAG_KEY", "")
     MAIN_TITLE = env("DDB_MAIN_TITLE", "DDB-MAIN")
+    ATTRIB = TIMING and env("DDB_ATTRIB", "") == "1"
+    WAITS = ATTRIB and env("DDB_WAITS", "") == "1"
 
     if env("DDB_SWAP_INTERVAL", "") != "":
         fmt = QSurfaceFormat.defaultFormat()
@@ -817,6 +1096,9 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
         rec["t"] = round(time.time(), 3)
         with open(OUT, "a") as f:
             f.write(json.dumps(rec) + "\n")
+
+    if ATTRIB and ("perf" in env("V3D_DEBUG", "") or "perf" in env("INTEL_DEBUG", "")):
+        _start_driver_reader(emit, threading.get_ident(), lambda: list(kstack), FEED_FLAG)
 
     def find_screen(name):
         for s in QApplication.screens():
@@ -920,6 +1202,57 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
         return _orig_mpe(self, ev)
     _map.MovingMap.paintEvent = _mpe
 
+    # ---- FRAME1 attribution state (DDB_ATTRIB=1) -------------------------
+    # child/ccpu: nested wall/CPU inside each open event or section (the
+    # bottom element is the "nothing open" base); kstack: the open keys,
+    # innermost last, read by the driver-message reader thread.
+    tt = time.thread_time_ns
+    child = [0]
+    ccpu = [0]
+    kstack = []
+    at = {"wall": collections.Counter(), "cpu": collections.Counter(),
+          "n": collections.Counter(), "nodata": collections.Counter(),
+          "data_seq": 0, "drains": 0, "inst_seq": {}, "probe_objs": set(),
+          "compose": {}}
+
+    def _section(name, fn):
+        """Charge *fn*'s exclusive time to *name*, and take it out of the
+        event (or section) it runs inside."""
+        def w(*a, **k):
+            if not ATTRIB:
+                return fn(*a, **k)
+            child.append(0)
+            ccpu.append(0)
+            kstack.append(name)
+            c0 = tt()
+            t0 = pn()
+            try:
+                return fn(*a, **k)
+            finally:
+                dt = pn() - t0
+                dc = tt() - c0
+                at["wall"][name] += dt - child.pop()
+                at["cpu"][name] += dc - ccpu.pop()
+                at["n"][name] += 1
+                kstack.pop()
+                child[-1] += dt
+                ccpu[-1] += dc
+        return w
+
+    if ATTRIB:
+        _svs.SVSRenderer.paint_frame = _section("svs_draw", _svs.SVSRenderer.paint_frame)
+        _orig_step = _aiw.AI._frame_step
+        _aiw.AI._frame_step = _section("ai_frame_step", _orig_step)
+        from pyefis import fix_coalesce as _fc
+        _orig_drain = _fc.Coalescer.drain
+
+        def _drain(self, clock=False):
+            if self._pending:
+                at["data_seq"] += 1
+                at["drains"] += 1
+            return _orig_drain(self, clock)
+        _fc.Coalescer.drain = _section("fix_drain", _drain)
+
     patch = env("DDB_PATCH", "")
     if patch:
         exec(compile(open(patch).read(), patch, "exec"), {"__name__": "ddb_patch", "st": st})
@@ -928,17 +1261,60 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     PAINT = QEvent.Type.Paint
     META = QEvent.Type.MetaCall
     TIMER = QEvent.Type.Timer
-    child = [0]             # stack: nested event time inside each open event
     cur_frame = [None]      # window name of the UpdateRequest in progress
     painted_in_frame = []   # widgets painted in the frame in progress
     pn = time.perf_counter_ns
+    from PyQt6.QtWidgets import QAbstractScrollArea
+
+    def _akey(obj, t):
+        """FRAME1: the attribution key of one event (see DDB_ATTRIB)."""
+        if t == PAINT and isinstance(obj, QWidget):
+            par = QObject.parent(obj)  # gui.Main shadows parent()
+            view = None
+            if isinstance(par, QAbstractScrollArea) and par.viewport() is obj:
+                view = type(par).__name__
+            label = paint_label(type(obj).__name__, view, isinstance(obj, QAbstractScrollArea))
+            seq = at["data_seq"]
+            if at["inst_seq"].get(id(obj)) == seq:
+                at["nodata"][label] += 1
+            at["inst_seq"][id(obj)] = seq
+            return "paint:" + label
+        if t == UR and isinstance(obj, QWidget) and obj.isWindow():
+            return "flush:" + (obj.objectName() or type(obj).__name__)
+        if t == META:
+            return "metacall:" + type(obj).__name__
+        if t == TIMER:
+            if id(obj) in at["probe_objs"]:
+                return "probe"
+            name = type(obj).__name__
+            if name == "QTimer":
+                name += "<" + type(QObject.parent(obj)).__name__
+            return "timer:" + name
+        return "event:" + t.name
+
+    gui_ident = threading.get_ident()
+    get_ident = threading.get_ident
+    offthread = collections.Counter()
 
     class TimedApp(QApplication):
         def notify(self, obj, ev):
             if not TIMING:
                 return super().notify(obj, ev)
+            # notify() runs for events in every thread with an event loop
+            # (Qt's Wayland and D-Bus threads among them). Only the GUI
+            # thread's events are timed: the nesting stacks below are the GUI
+            # thread's, and another thread's push or pop would land in them
+            # (FRAME1 found a key stuck at the stack's bottom that way).
+            if get_ident() != gui_ident:
+                offthread[get_ident()] += 1
+                return super().notify(obj, ev)
             t = ev.type()
             child.append(0)
+            if ATTRIB:
+                key = _akey(obj, t)
+                ccpu.append(0)
+                kstack.append(key)
+                c0 = tt()
             t0 = pn()
             is_frame = t == UR and isinstance(obj, QWidget) and obj.isWindow()
             if is_frame:
@@ -956,6 +1332,14 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                     child[-1] += dt
                 else:
                     st["busy_ns"] += dt
+                if ATTRIB:
+                    dc = tt() - c0
+                    at["wall"][key] += excl
+                    at["cpu"][key] += dc - ccpu.pop()
+                    at["n"][key] += 1
+                    kstack.pop()
+                    if len(ccpu) > 1:
+                        ccpu[-1] += dc
                 # Exclusive time (nested events subtracted) by event type,
                 # and by receiver class for queued calls and timers, so the
                 # categories add up to the busy time.
@@ -1136,14 +1520,34 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                         wn = win_name(glw)
                         if compose_t.get(wn) is None:
                             compose_t[wn] = pn()
+                            if ATTRIB:
+                                at["compose"][wn] = (tt(), child[-1], ccpu[-1], len(kstack))
 
                     def swapped(glw=glw):
                         wn = win_name(glw)
                         t0 = compose_t.get(wn)
                         if t0 is not None:
-                            st["swap_ns"][wn] += pn() - t0
+                            dw = pn() - t0
+                            st["swap_ns"][wn] += dw
                             st["rhi"][wn] += 1
                             compose_t[wn] = None
+                            a = at["compose"].pop(wn, None) if ATTRIB else None
+                            if a is not None:
+                                # Charge compose+swap to its own key and take
+                                # it out of the flush it ran inside (less any
+                                # events nested in it, already taken out).
+                                dc = tt() - a[0]
+                                key = "compose_swap:" + wn
+                                if len(kstack) == a[3]:
+                                    w_ex = dw - (child[-1] - a[1])
+                                    c_ex = dc - (ccpu[-1] - a[2])
+                                    at["wall"][key] += w_ex
+                                    at["cpu"][key] += c_ex
+                                    at["n"][key] += 1
+                                    child[-1] += w_ex
+                                    ccpu[-1] += c_ex
+                                else:
+                                    at["n"]["compose_unnested:" + wn] += 1
                     glw.aboutToCompose.connect(about)
                     glw.frameSwapped.connect(swapped)
             emit({"ev": "gl_hooked", "n": len(hooked),
@@ -1165,8 +1569,12 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
 
         hz = os.sysconf("SC_CLK_TCK")
         gui_tid = os.getpid()
+        waits = {"c": collections.Counter(), "n": 0}
+        if WAITS:
+            _start_wait_sampler(gui_tid, waits, lambda: kstack[-1] if kstack else "(no event open)")
         snap = {"t": time.monotonic(), "tasks": tasks(), "gpu": drm_engine_ns(os.getpid()),
-                "svs": 0, "ai": 0}
+                "svs": 0, "ai": 0, "cpu": tt()}
+        at["probe_objs"].add(id(gt))
 
         def flush():
             now = time.monotonic()
@@ -1221,6 +1629,31 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                    "gaps_ms": st["gaps"]}
             if FEED_FLAG:
                 rec["feed_live"] = os.path.exists(FEED_FLAG)
+            if ATTRIB:
+                cpu_now = tt()
+                per = lambda c, scale: {k: round(v / scale / dt, 3) for k, v in c.items()}
+                rec["attrib"] = {"offthread_events": round(sum(offthread.values()) / dt, 1),
+                                 # self-check: from the probe's own timer this
+                                 # reads ["probe"]; anything else is a stack leak
+                                 "stack_at_flush": list(kstack),
+                                 "wall": per(at["wall"], 1e6), "cpu": per(at["cpu"], 1e6),
+                                 "n": per(at["n"], 1.0), "nodata": per(at["nodata"], 1.0),
+                                 "busy": round(st["busy_ns"] / 1e6 / dt, 2),
+                                 "gui_cpu": round((cpu_now - snap["cpu"]) / 1e6 / dt, 2),
+                                 "drains": round(at["drains"] / dt, 2)}
+                for k in ("wall", "cpu", "n", "nodata"):
+                    at[k] = collections.Counter()
+                at["drains"] = 0
+                offthread.clear()
+                snap["cpu"] = cpu_now
+                if WAITS:
+                    c, n = waits["c"], waits["n"]
+                    sq = waits.pop("sched", {})
+                    waits["c"], waits["n"] = collections.Counter(), 0
+                    rec["attrib"]["waits"] = {k: round(1000.0 * v / n, 2) for k, v in c.items()} if n else {}
+                    rec["attrib"]["wait_samples"] = n
+                    # per key: [wall, on CPU, waiting for a CPU] ms/s (schedstat)
+                    rec["attrib"]["sched"] = {k: [round(x / 1e6 / dt, 2) for x in v] for k, v in sq.items()}
             emit(rec)
             for k in ("frames", "frame_ns", "paint_ns", "swap_ns", "rhi", "map_paint", "excl"):
                 st[k] = collections.Counter()
@@ -1236,6 +1669,7 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
         timer = QTimer(app)
         timer.timeout.connect(flush)
         timer.start(int(PERIOD * 1000))
+        at["probe_objs"].add(id(timer))
 
         class _Press(QObject):
             def eventFilter(self, obj, ev):
@@ -1353,6 +1787,9 @@ def main(argv=None):
     m.add_argument("seconds", type=float)
     m.add_argument("--threads", type=int, default=2)
     m.add_argument("--mb", type=float, default=64)
+    za = sub.add_parser("attrib", help="FRAME1: per-key attribution and driver messages of runs")
+    za.add_argument("dirs", nargs="+")
+    za.add_argument("--json", default=None)
     z = sub.add_parser("summarize")
     z.add_argument("dirs", nargs="+")
     z.add_argument("--json", default=None)
@@ -1367,6 +1804,20 @@ def main(argv=None):
         cmd_touch(a)
     elif a.cmd == "membw":
         cmd_membw(a)
+    elif a.cmd == "attrib":
+        out = {}
+        for d in a.dirs:
+            out[d] = {}
+            for p in sorted(glob.glob(os.path.join(d, "probe*.jsonl"))):
+                recs = load_jsonl(p)
+                out[d][os.path.basename(p)] = {"attrib": summarize_attrib(recs),
+                                               "driver": summarize_driver(recs),
+                                               "waits": summarize_waits(recs)}
+        txt = json.dumps(out, indent=1)
+        if a.json:
+            with open(a.json, "w") as fh:
+                fh.write(txt)
+        print(txt)
     elif a.cmd == "summarize":
         rows = summarize_dirs(a.dirs)
         if a.json:
