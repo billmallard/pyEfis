@@ -1,0 +1,103 @@
+cc9c658a66847f9bd9641650797d6984c1b26e6e
+947485c5 Merge pull request #843 from billmallard/aer-9300/ilmon1-provider-contract
+fix-gateway has #800
+2026-12-29T16:03:34Z sitlbench in attitude
+hold asked
+2026-12-29T16:04:09Z bench lock held: 2026-12-29T16:04:02Z lock held
+2026-12-29T16:04:09Z submit: {
+ "id": "e581eda5dd6a",
+ "position": 1,
+ "blocked_now": null
+}
+2026-12-29T16:04:10Z session e581eda5dd6a
+e581eda5dd6a
+2026-12-29T16:05:51Z holding
+started
+{"apcaps": "AP,FD,LVL,HDG,NAV,VS,ALT,DISC", "ilcaps": "HDG,TRK,ALT,VS,PATT,RATT", "fplstate": "2", "gpssrc": "0", "mode": "map"}
+2026-12-29T16:05:54Z release: {
+ "id": "e581eda5dd6a",
+ "phase": "holding",
+ "released": true
+}
+2026-12-29T16:05:54Z GO written
+2026-12-29T16:05:56Z state=flying phase=flying | 2026-12-29T16:05:55Z page {"t": 1798560356.0, "event": "approach loaded", "slots": [["BOYVA", "HF", "+4600"], ["CODAM", "TF", "+3400"], ["RW09", "TF", "@1559"], ["", "CA", "+2000"], ["BOYVA", "DF", "+4600"], ["BOYVA", "H
+2026-12-29T16:06:13Z state=flying phase=flying | 2026-12-29T16:06:13Z press LVL
+2026-12-29T16:06:32Z state=flying phase=flying | 2026-12-29T16:06:26Z press ALT
+2026-12-29T16:06:51Z state=flying phase=flying | 2026-12-29T16:06:46Z record {'t': 1798560406.413, 'step': 'nav', 'captured_after_s': 0.0, 'xtk': '0.06892718073667657', 'air': {'pitch': 0.34, 'roll': 2.14, 'hdg_mag': 88.63, 'ias': 119.59, 'alt': 3295.65, 'trim': 0.11, 
+2026-12-29T16:07:10Z state=flying phase=flying | 2026-12-29T16:06:46Z record {'t': 1798560406.413, 'step': 'nav', 'captured_after_s': 0.0, 'xtk': '0.06892718073667657', 'air': {'pitch': 0.34, 'roll': 2.14, 'hdg_mag': 88.63, 'ias': 119.59, 'alt': 3295.65, 'trim': 0.11, 
+2026-12-29T16:07:30Z state=flying phase=flying | 2026-12-29T16:06:46Z record {'t': 1798560406.413, 'step': 'nav', 'captured_after_s': 0.0, 'xtk': '0.06892718073667657', 'air': {'pitch': 0.34, 'roll': 2.14, 'hdg_mag': 88.63, 'ias': 119.59, 'alt': 3295.65, 'trim': 0.11, 
+2026-12-29T16:07:52Z state=flying phase=flying | 2026-12-29T16:06:46Z record {'t': 1798560406.413, 'step': 'nav', 'captured_after_s': 0.0, 'xtk': '0.06892718073667657', 'air': {'pitch': 0.34, 'roll': 2.14, 'hdg_mag': 88.63, 'ias': 119.59, 'alt': 3295.65, 'trim': 0.11, 
+2026-12-29T16:08:12Z state=flying phase=flying | 2026-12-29T16:06:46Z record {'t': 1798560406.413, 'step': 'nav', 'captured_after_s': 0.0, 'xtk': '0.06892718073667657', 'air': {'pitch': 0.34, 'roll': 2.14, 'hdg_mag': 88.63, 'ias': 119.59, 'alt': 3295.65, 'trim': 0.11, 
+2026-12-29T16:08:30Z state=flying phase=flying | 2026-12-29T16:06:46Z record {'t': 1798560406.413, 'step': 'nav', 'captured_after_s': 0.0, 'xtk': '0.06892718073667657', 'air': {'pitch': 0.34, 'roll': 2.14, 'hdg_mag': 88.63, 'ias': 119.59, 'alt': 3295.65, 'trim': 0.11, 
+2026-12-29T16:08:50Z state=flying phase=flying | 2026-12-29T16:08:42Z record {'t': 1798560522.343, 'step': 'descent', 'to_ft': 2120, 'wp': 'RW09', 'air': {'pitch': -0.68, 'roll': -0.41, 'hdg_mag': 96.41, 'ias': 129.06, 'alt': 3106.26, 'trim': 0.04, 'servos': 1.0, 'ov_f
+2026-12-29T16:09:09Z state=flying phase=flying | 2026-12-29T16:08:42Z record {'t': 1798560522.343, 'step': 'descent', 'to_ft': 2120, 'wp': 'RW09', 'air': {'pitch': -0.68, 'roll': -0.41, 'hdg_mag': 96.41, 'ias': 129.06, 'alt': 3106.26, 'trim': 0.04, 'servos': 1.0, 'ov_f
+2026-12-29T16:09:29Z state=flying phase=flying | 2026-12-29T16:08:42Z record {'t': 1798560522.343, 'step': 'descent', 'to_ft': 2120, 'wp': 'RW09', 'air': {'pitch': -0.68, 'roll': -0.41, 'hdg_mag': 96.41, 'ias': 129.06, 'alt': 3106.26, 'trim': 0.04, 'servos': 1.0, 'ov_f
+2026-12-29T16:09:48Z state=flying phase=flying | 2026-12-29T16:08:42Z record {'t': 1798560522.343, 'step': 'descent', 'to_ft': 2120, 'wp': 'RW09', 'air': {'pitch': -0.68, 'roll': -0.41, 'hdg_mag': 96.41, 'ias': 129.06, 'alt': 3106.26, 'trim': 0.04, 'servos': 1.0, 'ov_f
+2026-12-29T16:10:07Z state=flying phase=flying | 2026-12-29T16:08:42Z record {'t': 1798560522.343, 'step': 'descent', 'to_ft': 2120, 'wp': 'RW09', 'air': {'pitch': -0.68, 'roll': -0.41, 'hdg_mag': 96.41, 'ias': 129.06, 'alt': 3106.26, 'trim': 0.04, 'servos': 1.0, 'ov_f
+2026-12-29T16:10:24Z state=flying phase=flying | 2026-12-29T16:08:42Z record {'t': 1798560522.343, 'step': 'descent', 'to_ft': 2120, 'wp': 'RW09', 'air': {'pitch': -0.68, 'roll': -0.41, 'hdg_mag': 96.41, 'ias': 129.06, 'alt': 3106.26, 'trim': 0.04, 'servos': 1.0, 'ov_f
+2026-12-29T16:10:42Z state=flying phase=flying | 2026-12-29T16:08:42Z record {'t': 1798560522.343, 'step': 'descent', 'to_ft': 2120, 'wp': 'RW09', 'air': {'pitch': -0.68, 'roll': -0.41, 'hdg_mag': 96.41, 'ias': 129.06, 'alt': 3106.26, 'trim': 0.04, 'servos': 1.0, 'ov_f
+2026-12-29T16:11:00Z state=flying phase=flying | 2026-12-29T16:08:42Z record {'t': 1798560522.343, 'step': 'descent', 'to_ft': 2120, 'wp': 'RW09', 'air': {'pitch': -0.68, 'roll': -0.41, 'hdg_mag': 96.41, 'ias': 129.06, 'alt': 3106.26, 'trim': 0.04, 'servos': 1.0, 'ov_f
+2026-12-29T16:11:17Z state=flying phase=flying | 2026-12-29T16:08:42Z record {'t': 1798560522.343, 'step': 'descent', 'to_ft': 2120, 'wp': 'RW09', 'air': {'pitch': -0.68, 'roll': -0.41, 'hdg_mag': 96.41, 'ias': 129.06, 'alt': 3106.26, 'trim': 0.04, 'servos': 1.0, 'ov_f
+2026-12-29T16:11:34Z state=flying phase=flying | 2026-12-29T16:08:42Z record {'t': 1798560522.343, 'step': 'descent', 'to_ft': 2120, 'wp': 'RW09', 'air': {'pitch': -0.68, 'roll': -0.41, 'hdg_mag': 96.41, 'ias': 129.06, 'alt': 3106.26, 'trim': 0.04, 'servos': 1.0, 'ov_f
+2026-12-29T16:11:51Z state=flying phase=flying | 2026-12-29T16:11:50Z ACTION {"t": 1798560710.53, "since_decision_s": 14.3, "action": "VS rate +700", "state": {"APENG": "True", "APLAT": "LVL", "APVERT": "LVL", "APVERTARM": "", "APALTCAP": "False", "APMSG": "", "ILENG":
+2026-12-29T16:12:08Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:12:25Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:12:42Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:12:59Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:13:16Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:13:33Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:13:49Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:14:06Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:14:23Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:14:39Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:14:56Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:15:12Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:15:29Z state=flying phase=flying | 2026-12-29T16:11:59Z ACTION {"t": 1798560719.77, "since_decision_s": 23.5, "action": "ALT SEL 4600 (the missed's top altitude)", "state": {"APENG": "True", "APLAT": "GPS", "APVERT": "VS", "APVERTARM": "", "APALTCAP": "Fa
+2026-12-29T16:15:45Z state=flying phase=flying | 2026-12-29T16:15:29Z engine {"t": 1798560929.4, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BOYVA", "alt": 4601, "hdg": 281, "roll
+2026-12-29T16:16:02Z state=flying phase=flying | 2026-12-29T16:15:29Z engine {"t": 1798560929.4, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BOYVA", "alt": 4601, "hdg": 281, "roll
+2026-12-29T16:16:18Z state=flying phase=flying | 2026-12-29T16:15:29Z engine {"t": 1798560929.4, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BOYVA", "alt": 4601, "hdg": 281, "roll
+2026-12-29T16:16:36Z state=flying phase=flying | 2026-12-29T16:15:29Z engine {"t": 1798560929.4, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BOYVA", "alt": 4601, "hdg": 281, "roll
+2026-12-29T16:16:52Z state=flying phase=flying | 2026-12-29T16:15:29Z engine {"t": 1798560929.4, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BOYVA", "alt": 4601, "hdg": 281, "roll
+2026-12-29T16:17:08Z state=flying phase=flying | 2026-12-29T16:15:29Z engine {"t": 1798560929.4, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BOYVA", "alt": 4601, "hdg": 281, "roll
+2026-12-29T16:17:26Z state=flying phase=flying | 2026-12-29T16:15:29Z engine {"t": 1798560929.4, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BOYVA", "alt": 4601, "hdg": 281, "roll
+2026-12-29T16:17:43Z state=flying phase=flying | 2026-12-29T16:15:29Z engine {"t": 1798560929.4, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BOYVA", "alt": 4601, "hdg": 281, "roll
+2026-12-29T16:18:01Z state=flying phase=flying | 2026-12-29T16:15:29Z engine {"t": 1798560929.4, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BOYVA", "alt": 4601, "hdg": 281, "roll
+2026-12-29T16:18:18Z state=flying phase=flying | 2026-12-29T16:18:18Z page error TypeError("main.<locals>.ev() got multiple values for argument 'name'")
+2026-12-29T16:18:35Z state=flying phase=flying | 2026-12-29T16:18:18Z page error TypeError("main.<locals>.ev() got multiple values for argument 'name'")
+2026-12-29T16:18:52Z state=flying phase=flying | 2026-12-29T16:18:18Z page error TypeError("main.<locals>.ev() got multiple values for argument 'name'")
+2026-12-29T16:19:10Z state=flying phase=flying | 2026-12-29T16:18:18Z page error TypeError("main.<locals>.ev() got multiple values for argument 'name'")
+2026-12-29T16:19:28Z state=flying phase=flying | 2026-12-29T16:19:20Z record {'t': 1798561160.829, 'step': 'end', 'result': 'FINISHED', 'air': {'pitch': -1.57, 'roll': 3.78, 'hdg_mag': 276.26, 'ias': 178.61, 'alt': 4599.91, 'trim': -0.2, 'servos': 0.0, 'ov_fd': 0.0, 't
+2026-12-29T16:19:29Z flight done: ending the session
+2026-12-29T16:19:30Z cancel: {
+ "id": "e581eda5dd6a",
+ "state": "flying"
+}
+2026-12-29T16:19:30Z final: {
+ "id": "e581eda5dd6a",
+ "requester": "AVIONICS",
+ "issue": "AER-9376",
+ "profile": "D:/Users/wpballard/Documents/github/xplane-bench/runs\inline_profiles\d7869302-gomiss1-r09.yaml",
+ "aircraft": "sr22",
+ "estimate_s": 2880.0,
+ "state": "flying",
+ "controller": {
+  "kind": "external",
+  "data_out": "10.110.10.241:49001",
+  "hold_s": 600.0,
+  "data_out_slot": 42,
+  "data_rate_hz": 50
+ },
+ "guard": null,
+ "phase": "flying",
+ "any_time": true,
+ "submitted": "2026-12-29T16:04:08+00:00",
+ "run_dir": "D:\Users\wpballard\Documents\github\xplane-bench\runs\20261229T160412Z-gomiss1-r09",
+ "result": null,
+ "blocked": null,
+ "started": "2026-12-29T16:04:12+00:00"
+}
+flythrough: 764cec2a1edb
+2026-12-29T16:04:02Z lock held
+2026-12-29T16:19:25Z flight ended: actions.jsonl bench_hold.log bench_hold.out DONE fix.jsonl flight.log flight.out fpl.before.json GO legs.jsonl LOCKED manual.log page.jsonl READY shots steps.jsonl truth.jsonl 
+2026-12-29T16:19:31Z fixgw up with the bench's own plan
+2026-12-29T16:19:43Z collected into /paperclip/instances/default/workspaces/0508322b-8f58-4fd4-8ed3-8cf49de65b52/AER-9376/pyEfis/docs/evidence/gomiss1/m1

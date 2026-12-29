@@ -3,7 +3,7 @@
 stack flies one today, every pilot action timed, on the Beelink, by the
 bench's own gateway.
 
-    python gomiss1_flight.py --mode map|early|turn --out DIR --pyefis PYEFIS_TREE --fgw FGW_TREE
+    python gomiss1_flight.py --mode map|early|turn|late --out DIR --pyefis PYEFIS_TREE --fgw FGW_TREE
 
 Modes:
 
@@ -14,6 +14,7 @@ Modes:
 - ``early``: the same approach, decided 2.0 nm before the MAP. The same
   presses, in the same order, as far as today's controls allow them; Fly the
   missed is offered only at the MAP's suspend, so it waits for it.
+- ``late``: ``map`` with NAV pressed 45 s after VS, as after a call to ATC.
 - ``turn``: KTRI RNAV (GPS) RWY 5, LNAV MDA 1,998: its missed starts with a
   course to 1,698 ft, below the MDA, so it turns for BUYBA at once. The same
   presses, the first climb altitude 5,200.
@@ -65,7 +66,10 @@ APPROACHES = {
     "R05": dict(ident="R05", trans="HOSEM", faf="AYABU", step=("YETPO", 2200), mda=2000, first=5200,
                 top=5200, hold="BUYBA", rwy="RW05"),
 }
-MODE_APPROACH = {"map": "R09", "early": "R09", "turn": "R05"}
+MODE_APPROACH = {"map": "R09", "early": "R09", "turn": "R05", "late": "R09"}
+# late: the same as map, with NAV pressed this long after VS, the time of a
+# call to ATC (the Instrument Flying Handbook's order puts it after the turn).
+LATE_NAV_S = 45.0
 EARLY_NM = 2.0
 
 
@@ -253,6 +257,15 @@ def main():
             self.log("ACTION", json.dumps(row))
             self.idle(STEP_S, what)
 
+        def descend(self, rate):
+            """VS at `rate`. A VS press while in VS re-syncs VS to the
+            current rate (m1: the descent went back to -100), so in VS only
+            the rate is set."""
+            self.set("VSSEL", rate)
+            time.sleep(0.5)
+            if self.bus.get("APVERT") != "VS":
+                self.press("VS")
+
         # ---- the approach ------------------------------------------------------
         def approach(self):
             self.tag("approach")
@@ -268,18 +281,14 @@ def main():
                     attexit1_flight.THROTTLE = THR_APPROACH
                     self.set("ALTSEL", tgt)
                     time.sleep(0.5)
-                    self.set("VSSEL", -700)
-                    time.sleep(0.5)
-                    self.press("VS")
+                    self.descend(-700)
                     descending = tgt
                     self.record("descent", to_ft=tgt, wp=wp)
                 if apr["step"] and descending == apr["step"][1] and wp == apr["rwy"]:
                     self.wait(lambda: self.bus.get("APVERT") == "ALT", 120.0, "level at the step-down")
                     self.set("ALTSEL", apr["mda"])
                     time.sleep(0.5)
-                    self.set("VSSEL", -500)
-                    time.sleep(0.5)
-                    self.press("VS")
+                    self.descend(-500)
                     descending = apr["mda"]
                     self.record("descent", to_ft=apr["mda"], wp=wp)
                 if a.mode == "early" and wp == apr["rwy"]:
@@ -316,6 +325,10 @@ def main():
                     "Fly the missed", lambda w: (grab(w, "before_fly_missed"), w._menu_suspend_resume())))
             self.act("VS rate +700", lambda: self.set("VSSEL", 700))
             self.act("VS", lambda: self.press("VS"))
+            if a.mode == "late":
+                actions_row("busy: %d s (a call to ATC)" % LATE_NAV_S, state=self.state(),
+                            alt=round(self.v().get("alt", 0)))
+                self.idle(LATE_NAV_S, "late NAV")
             self.act("NAV", lambda: self.press("NAV"))
             self.page("grab", lambda w: grab(w, "after_presses"))
             if a.mode == "early":
@@ -417,7 +430,10 @@ def main():
                     pass
                 self.flying("lvl")
                 self.tag("alt")
-                self.press("ALT")
+                if self.bus.get("APVERT") != "ALT":
+                    # A second ALT press in ALT re-syncs to VS at the current
+                    # rate (m1 descended at -100 from here).
+                    self.press("ALT")
                 self.wait(lambda: self.bus.get("APVERT") == "ALT", 5.0, "ALT taken")
                 t0 = time.time()
                 while not page_dto.is_set():
@@ -488,7 +504,7 @@ def main():
                 try:
                     r = fn(w)
                     res.append(r)
-                    ev("page action", name=name, result=repr(r)[:200])
+                    ev("page action", action=name, result=repr(r)[:200])
                 finally:
                     done.set()
             step, now = st["step"], time.time()
