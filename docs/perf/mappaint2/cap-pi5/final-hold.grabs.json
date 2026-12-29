@@ -1,0 +1,49 @@
+{
+ "seq": true,
+ "hold": true,
+ "size": [
+  662,
+  545
+ ],
+ "range_nm": 10.0,
+ "font": "B612",
+ "rev": "c198e0844fcaf33890633872d276dfb40d813dcd",
+ "map_module": "/data/bench-scratch/aer9374/final/src/pyefis/instruments/map/__init__.py",
+ "frames": [
+  {
+   "t": 0.0,
+   "png": "t000.00.png",
+   "settled": true,
+   "layer_redraws": 5,
+   "layer_reuses": 7
+  },
+  {
+   "t": 2.0,
+   "png": "t002.00.png",
+   "settled": true,
+   "layer_redraws": 5,
+   "layer_reuses": 10
+  },
+  {
+   "t": 4.0,
+   "png": "t004.00.png",
+   "settled": true,
+   "layer_redraws": 5,
+   "layer_reuses": 13
+  },
+  {
+   "t": 6.0,
+   "png": "t006.00.png",
+   "settled": true,
+   "layer_redraws": 5,
+   "layer_reuses": 16
+  },
+  {
+   "t": 8.0,
+   "png": "t008.00.png",
+   "settled": true,
+   "layer_redraws": 5,
+   "layer_reuses": 19
+  }
+ ]
+}

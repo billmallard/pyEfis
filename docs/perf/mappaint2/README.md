@@ -127,7 +127,19 @@ BEELINK_PLACEHOLDER
 
 ## Captures: identical before and after
 
-CAPTURES_PLACEHOLDER
+`mapbench.py --grab` on each bench, base (`6446933c`) against the branch, the same map on the bench's packs and
+fonts; `compare_grabs.py` compares decoded pixels. Every capture records the revision and the map module that drew it.
+
+| Bench | Frames | Pixels | Layer image through the turn (`hold`), base / branch |
+|---|---|---|---|
+| Pi 5 | 5 fresh (t = 0, 5, 12.5, 20, 40 s) + 5 in one widget through a turn | **all 10 identical** (same PNG bytes) | base redraws every frame (7 to 11), branch reuses it (5 throughout) |
+| Beelink | BEELINK_CAP |  |  |
+
+- `cap-pi5/compare.md` has every frame's sha256; `cap-pi5/*.grabs.json` the revisions and modules. The two PNGs in
+  `cap-pi5/` are the `hold` frame at t = 4 s from each tree: a turn in place, where base redrew the layers and the
+  branch drew them from the cached image.
+- **The frames of a run differ from each other** (the turn moves ownship), so "identical" is not two blank captures.
+- A sandbox run (DejaVu fonts, a regional copy of the packs) gave the same: 10 of 10 identical.
 
 ## Method
 
