@@ -190,9 +190,13 @@ def driver_table(rs):
     return "\n".join(out)
 
 
+def _named_frames(bt):
+    return [n for _, n in re.findall(r"^#(\d+)\s+(?:0x[0-9a-f]+ in )?([A-Za-z_][^\s(]*)", bt, flags=re.M)]
+
+
 def gdb_table(rs):
-    """Native frames of each block from gdbstack.sh: the first Qt/PyQt frame
-    above the driver, and the whole stack's library sequence."""
+    """Native frames of each block from gdbstack.sh: the innermost three Qt
+    functions above the driver, and the widget-side path that reached them."""
     out = []
     for r in rs:
         p = os.path.join(r["dir"], "gdb.txt")
@@ -203,22 +207,84 @@ def gdb_table(rs):
         sites = collections.Counter()
         for b in blocks:
             head, _, bt = b.partition("\n")
-            frames = re.findall(r"^#\d+\s+(?:0x[0-9a-f]+ in )?(\S+)", bt, flags=re.M)
-            qt = next((f for f in frames if f.startswith(("Q", "_ZN", "sip")) or "Qt" in f
-                       or f.startswith("Py")), "?")
-            sites[(head.strip(), qt)] += 1
-        out.append("**%s**: %d blocks caught under gdb." % (r["name"], len(blocks)))
+            q = [n for n in _named_frames(bt) if n.startswith("Q")]
+            via = "a QGraphicsView viewport's paintEvent" if "sendThroughObjectEventFilters" in bt else \
+                "QGraphicsTextItem::paint" if "QGraphicsTextItem::paint" in bt else "other"
+            sites[(head.strip(), " < ".join(q[:3]), via)] += 1
+        jr = os.path.join(r["dir"], "journal1.txt")
+        journal = sum(1 for line in open(jr, errors="replace") if line.startswith("Blocking on")) \
+            if os.path.exists(jr) else None
+        out.append("**%s**: %d of the run's %s `Blocking on` messages caught under gdb "
+                   "(gdb attaches when the measured window opens; the rest printed before)." % (
+                       r["name"], len(blocks), journal))
         if sites:
-            out += ["", "| Block | First Qt/Python frame above the driver | Count |", "|---|---|---|"]
-            for (h, q), c in sites.most_common(30):
-                out.append("| %s | `%s` | %d |" % (h, q, c))
+            out += ["", "| Block | Innermost Qt frames | Reached through | Count |", "|---|---|---|---|"]
+            for (h, q, via), c in sites.most_common(30):
+                out.append("| %s | `%s` | %s | %d |" % (h, q, via, c))
+        out.append("")
+    return "\n".join(out)
+
+
+def pmp_table(rs):
+    """gdb poor man's profiler: where the GUI thread was, by the innermost
+    Qt/driver frames, over every sample."""
+    out = []
+    for r in rs:
+        p = os.path.join(r["dir"], "pmp.txt")
+        if not os.path.exists(p):
+            continue
+        samples = re.split(r"^=== sample \d+ [\d.]+\n", open(p, errors="replace").read(), flags=re.M)[1:]
+        chain = collections.Counter()
+        for smp in samples:
+            names = _named_frames(smp)
+            if not names:
+                continue
+            q = [n for n in names if n.startswith(("Q", "drm", "ioctl"))]
+            chain[" < ".join(q[:4]) or names[0]] += 1
+        n = sum(chain.values())
+        out.append("**%s**: %d native backtraces of the GUI thread (each attach stops the process; "
+                   "shares, not rates)." % (r["name"], n))
+        out += ["", "| Innermost frames | Samples | Share |", "|---|---|---|"]
+        for k, c in chain.most_common(20):
+            out.append("| `%s` | %d | %.0f%% |" % (k, c, 100.0 * c / n))
+        out.append("")
+    return "\n".join(out)
+
+
+def waits_table(rs):
+    """DDB_WAITS: the kernel wait functions the GUI thread slept in, and the
+    scheduler's exact split of its time (schedstat)."""
+    out = []
+    for r in rs:
+        w = ddb.summarize_waits(r["recs"])
+        if not w:
+            continue
+        by = collections.defaultdict(float)
+        for _, wchan, v in w:
+            by[wchan or "?"] += v
+        rates = [x for x in ddb.steady_records(r["recs"]) if (x.get("attrib") or {}).get("sched")]
+        tot = sum(x["s"] for x in rates)
+        line = ""
+        if tot:
+            acc = [0.0, 0.0, 0.0]
+            for x in rates:
+                for v in x["attrib"]["sched"].values():
+                    for i in range(3):
+                        acc[i] += v[i] * x["s"]
+            wall, cpu, runq = (a / tot for a in acc)
+            line = (" Scheduler (schedstat, exact): on CPU %.0f ms/s, runnable but waiting for a CPU %.1f ms/s, "
+                    "asleep %.0f ms/s." % (cpu, runq, wall - cpu - runq))
+        out.append("**%s**: sampled sleep by kernel wait function, ms/s.%s" % (r["name"], line))
+        out += ["", "| Kernel wait function | ms/s (sampled) |", "|---|---|"]
+        for k, v in sorted(by.items(), key=lambda kv: -kv[1])[:8]:
+            out.append("| `%s` | %.1f |" % (k, v))
         out.append("")
     return "\n".join(out)
 
 
 def main(dirs):
     runs = load_runs(dirs)
-    plain = [r for r in runs if not re.search(r"-(attrib|drv|gdb)-", r["config"] + "-")]
+    plain = [r for r in runs if not re.search(r"-(attrib|drv|gdb|wait|pmp)-", r["config"] + "-")]
     print("# FRAME1 tables\n\nBuilt by `make_tables.py` from the run directories in `raw-*.tgz`.\n")
     print("## Frame rates\n")
     print(rates_table(plain + [r for r in runs if "attrib" in r["config"]]))
@@ -234,11 +300,23 @@ def main(dirs):
         print(attrib_table(a))
         print("\n### %s: widgets\n" % cfg)
         print(widget_table(a))
-    drv = [r for r in runs if re.search(r"-(drv|gdb)-", r["config"] + "-")]
-    if drv:
+    drv = [r for r in runs if re.search(r"-drv-", r["config"] + "-")]
+    gdbr = [r for r in runs if re.search(r"-gdb-", r["config"] + "-")]
+    if drv or gdbr:
         print("\n## Driver messages\n")
+        print("In-process (the stderr reader; it can see the GUI thread a little after the block, "
+              "so read the call site from gdb below):\n")
         print(driver_table(drv))
-        print(gdb_table(drv))
+        print("Native stack at each block (gdb):\n")
+        print(gdb_table(gdbr))
+    waits = [r for r in runs if re.search(r"-wait-", r["config"] + "-")]
+    if waits:
+        print("\n## What the GUI thread sleeps in\n")
+        print(waits_table(waits))
+    pmp = [r for r in runs if re.search(r"-pmp-", r["config"] + "-")]
+    if pmp:
+        print("\n## Where the GUI thread is (gdb samples)\n")
+        print(pmp_table(pmp))
 
 
 if __name__ == "__main__":
