@@ -15,7 +15,8 @@
 #   entries.jsonl   one ledger entry per scene (tools/frame2.py entries)
 #
 # Environment: D (default ~/bench-scratch/frame2-<date>), PY (the bench's
-# pyEfis venv python), REPEATS (default 2), MEASURED_REV (the commit the
+# pyEfis venv python), REPEATS (default 2), WAIT_H (hours to wait for a busy
+# bench, default 0), MEASURED_REV (the commit the
 # entries name; default HEAD. Allowed only when its src/ tree is HEAD's, so a
 # branch that adds tools can measure the dev commit it sits on).
 set -u
@@ -38,6 +39,13 @@ src_tree=$(git -C "$REPO" rev-parse HEAD:src)
 git -C "$REPO" diff --quiet HEAD -- src || { echo "UNCOMMITTED CHANGES under src/"; exit 2; }
 idle_sim() { curl -s -m 10 http://10.110.10.167:8770/health | python3 -c "import json,sys;j=json.load(sys.stdin);sys.exit(0 if j.get('flying') is None and not j.get('queue') and not j.get('xplane_running') else 1)"; }
 
+# WAIT_H: wait up to this many hours for a bench hold to clear (and, on the
+# Beelink, the sim bench to go idle) before taking the lock. 0 = refuse now.
+until=$(( $(date +%s) + ${WAIT_H:-0} * 3600 ))
+while [ -s "$HOME/.bench-session" ] || { [ "$bench" = beelink ] && ! idle_sim; }; do
+  [ "$(date +%s)" -lt "$until" ] || break
+  sleep 120
+done
 exec 9>>/tmp/pyefis-bench.lock
 flock -w 900 9 || { echo "LOCK TIMEOUT"; exit 7; }
 echo "$(date -Is) lock held, rev $(git -C "$REPO" rev-parse HEAD)"

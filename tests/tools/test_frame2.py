@@ -302,3 +302,14 @@ def test_entries_refuse_repeats_at_different_revisions(tmp_path):
             _run_dir(tmp_path, "b", "pi5", "pfd-apt", 2, rev="2" * 40)]
     with pytest.raises(ValueError):
         frame2.make_entries(dirs, {"packs": {}}, "2026-12-29")
+
+
+def test_store_reads_only_its_authors_comments_in_time_order(tmp_path):
+    mine, theirs = entry("a", accepted=True), entry("z", accepted=True)
+    later = entry("b", accepted=True)
+    dump = [{"authorAgentId": "qa", "createdAt": "2026-12-30", "body": frame2.fence([later])},
+            {"authorAgentId": "someone", "createdAt": "2026-12-31", "body": "e.g.\n" + frame2.fence([theirs])},
+            {"authorAgentId": "qa", "createdAt": "2026-12-29", "body": frame2.fence([mine])}]
+    (tmp_path / "c.json").write_text(json.dumps(dump))
+    assert [r["rev"] for r in frame2.load_ledger([str(tmp_path / "c.json")], "qa")] == ["a", "b"]
+    assert len(frame2.load_ledger([str(tmp_path / "c.json")])) == 3

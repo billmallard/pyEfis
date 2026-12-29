@@ -303,18 +303,25 @@ def parse_ledger_text(text):
     return out
 
 
-def load_ledger(paths):
+def load_ledger(paths, author=None):
+    """Records from each path. A ``.json`` path is a board comments dump (a
+    JSON list of comments, oldest first); with *author*, only that agent's
+    comments are the store, so a record pasted into anyone else's comment (an
+    example, a quote) is never read as a baseline."""
     out = []
     for p in paths:
         with open(p) as fh:
             text = fh.read()
         if p.endswith(".json"):
-            # A board comments dump: a JSON list of {"body": ...}.
             try:
                 items = json.loads(text)
-                text = "\n".join(c.get("body", "") for c in items if isinstance(c, dict))
             except ValueError:
-                pass
+                items = None
+            if isinstance(items, list):
+                items = [c for c in items if isinstance(c, dict)
+                         and (author is None or c.get("authorAgentId") == author)]
+                items.sort(key=lambda c: c.get("createdAt", ""))
+                text = "\n".join(c.get("body", "") for c in items)
         out.extend(parse_ledger_text(text))
     return out
 
@@ -586,14 +593,18 @@ def main(argv=None):
     j = sub.add_parser("judge")
     j.add_argument("entries")
     j.add_argument("--ledger", nargs="*", default=[])
+    j.add_argument("--store-author", default=None, help="only this agent's comments are the store")
     j.add_argument("--prs", default="", help="JSON from 'prs'; required when a baseline exists")
     j.add_argument("--out", default="", help="write the judged entries (JSON lines) here")
+    j.add_argument("--emit-store", default="", help="write a ready-to-POST store comment here")
     r = sub.add_parser("report")
     r.add_argument("rev_from")
     r.add_argument("rev_to")
     r.add_argument("--ledger", nargs="+", required=True)
+    r.add_argument("--store-author", default=None)
     s = sub.add_parser("spread")
     s.add_argument("--ledger", nargs="+", required=True)
+    s.add_argument("--store-author", default=None)
     a = ap.parse_args(argv)
 
     if a.cmd == "matrix":
@@ -624,7 +635,7 @@ def main(argv=None):
                         "declarations": parse_declarations(j.get("body"), n)})
         print(json.dumps(out, indent=1))
     elif a.cmd == "judge":
-        ledger = load_ledger(a.ledger)
+        ledger = load_ledger(a.ledger, a.store_author)
         base = baselines(ledger)
         prs_all = json.load(open(a.prs)) if a.prs else None
         new = parse_ledger_text(open(a.entries).read())
@@ -641,11 +652,16 @@ def main(argv=None):
         if a.out:
             with open(a.out, "w") as fh:
                 fh.write("".join(json.dumps(x, sort_keys=True) + "\n" for x in judged))
+        if a.emit_store:
+            head = "FRAME2 ledger: %d entries, %s.\n\n" % (len(judged), ", ".join(
+                "%s %s %s" % (v["bench"], v["scene"], v["status"]) for v in verdicts))
+            with open(a.emit_store, "w") as fh:
+                json.dump({"body": head + fence(judged)}, fh)
         sys.exit(1 if any(v["issues"] for v in verdicts) else 0)
     elif a.cmd == "report":
-        print(cost_report(load_ledger(a.ledger), a.rev_from, a.rev_to))
+        print(cost_report(load_ledger(a.ledger, a.store_author), a.rev_from, a.rev_to))
     elif a.cmd == "spread":
-        print(spread_table(load_ledger(a.ledger)))
+        print(spread_table(load_ledger(a.ledger, a.store_author)))
 
 
 if __name__ == "__main__":
