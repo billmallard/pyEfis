@@ -333,6 +333,20 @@ def test_storage_line_shows_installed_total(app):
     assert "installed data" not in pk.storage_label.text()
 
 
+def test_storage_line_prefers_measured_use(app):
+    # Overlapping packs: the measured tree is smaller than the manifest sum.
+    doc = {**SIZED, "storage": {**SIZED["storage"], "used_bytes": 5 * GB}}
+    pk = data_status.PackPicker(doc=doc, on_change_storage=lambda: None)
+    assert pk.storage_label.text().endswith("installed data uses 5.0 GB")
+    # It also stands in when the manifest entries lack the field.
+    pk = data_status.PackPicker(doc={**_strip_installed(SIZED),
+                                     "storage": doc["storage"]})
+    assert pk.storage_label.text().endswith("installed data uses 5.0 GB")
+    pk = data_status.PackPicker(doc=doc, on_change_storage=lambda: None)
+    pk._apply_storage(DRIVES["drives"][1])
+    assert "installed data" not in pk.storage_label.text()
+
+
 def test_storage_line_without_field_omits_installed_total(app):
     pk = data_status.PackPicker(doc=_strip_installed(SIZED))
     assert "installed data" not in pk.storage_label.text()

@@ -678,7 +678,14 @@ class PackPicker(QWidget):
         st = self.storage
         # The installed packs live on the catalog's drive; a newly chosen
         # drive holds none of them, so the line drops the figure there.
-        used = installed_total(self.packs) if self.chosen_root is None else None
+        used = None
+        if self.chosen_root is None:
+            # The updater's measured use of the data tree wins: neighbouring
+            # terrain packs share boundary tiles, so summing their manifest
+            # sizes counts those tiles twice.
+            used = installed_bytes({"installed_bytes": st.get("used_bytes")})
+            if used is None:
+                used = installed_total(self.packs)
         tail = f"  -  installed data uses {fmt_bytes(used)}" if used is not None else ""
         if st.get("free_bytes") is not None:
             return (f"Installing to {st.get('root')}  -  "
