@@ -11,6 +11,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
 
 from pyefis.instruments import data_status
@@ -19,6 +20,18 @@ from pyefis.instruments import data_status
 @pytest.fixture(scope="module")
 def app():
     return QApplication.instance() or QApplication([])
+
+
+ROOT = "/data/makerplane-data"
+
+
+@pytest.fixture(autouse=True)
+def _data_root(tmp_path_factory, monkeypatch):
+    """Every page reads its data root from a test data.yaml, never the
+    host's own updater config."""
+    cfg = tmp_path_factory.mktemp("datacfg") / "data.yaml"
+    cfg.write_text(f"root: {ROOT}\n")
+    monkeypatch.setattr(data_status, "DEFAULT_DATA_CONFIG_PATH", str(cfg))
 
 
 SAMPLE = {
@@ -785,7 +798,9 @@ def test_terrain_region_from_regions_field():
 def test_bench_pack_list_fits_above_the_buttons_at_full_size(app, tmp_path, size,
                                                               pending):
     # Under the banner the bench's 12 packs used to run behind
-    # Continue/About/Update. Collapsed, they fit at the normal row height.
+    # Continue/About/Update. Collapsed, they keep the normal row height,
+    # each with its path line (DATAPATH1), and the list stops above the
+    # buttons (scrolling when it is taller).
     doc = dict(SAMPLE, packs=_bench_packs())
     if pending:
         doc = dict(doc, panel_change=_pending()["panel_change"])
@@ -794,7 +809,10 @@ def test_bench_pack_list_fits_above_the_buttons_at_full_size(app, tmp_path, size
     w.show()
     w.grab()
     top, bottom = w._pack_span
-    assert bottom - top == 7 * w.row_h               # full rows, no shrink
+    tops = [r.top() for _t, r in w._painted_paths]
+    assert len(tops) == 7
+    assert {round(b - a) for a, b in zip(tops, tops[1:])} == {
+        w.row_h + w._path_step()}                    # full rows, no shrink
     assert bottom <= w.btn_continue.y()
     if pending:
         assert top >= w._banner_rect.bottom()
@@ -806,7 +824,7 @@ def test_short_pack_list_keeps_full_row_height(app, tmp_path):
     w.show()
     w.grab()
     top, bottom = w._pack_span
-    assert bottom - top == 2 * w.row_h
+    assert bottom - top == 2 * (w.row_h + w._path_step())
 
 
 # --- PFD DATA flag lights for a pending panel change (Bill, AER-5481) ---
@@ -975,10 +993,238 @@ def test_the_caution_is_painted_whole_under_the_row(app, tmp_path):
     w.resize(800, 480)
     w.show()
     w.grab()
+    assert w._max_scroll > 0                        # the list scrolls here
+    w.scroll_list(10 ** 6)                          # to its end
+    w.grab()
     assert len(w._painted_cautions) == 1
     text, rect = w._painted_cautions[0]
     assert text == data_status.CHARTS_CAUTION       # wrapped, never elided
     top, bottom = w._pack_span
-    assert rect.top() >= top + 8 * w.row_h          # under the eighth row
-    assert bottom >= rect.bottom()                  # the list ends below it
+    charts_path = w._painted_paths[-1][1]
+    assert rect.top() >= charts_path.bottom()       # under the charts row
+    assert top <= rect.top() and rect.bottom() <= bottom   # all in view
     assert bottom <= w.btn_continue.y()             # above the buttons
+
+
+# --- DATAPATH1: each row shows the path a builder enters in the editor -------
+
+@pytest.mark.parametrize("kind, path", [
+    ("navdata", ROOT + "/navdata/current/airports.sqlite"),
+    ("obstacles", ROOT + "/obstacles/current/obstacles.sqlite"),
+    ("water", ROOT + "/water/current/water.sqlite"),
+    ("highways", ROOT + "/highways/current/highways.sqlite"),
+    ("rivers", ROOT + "/rivers/current/rivers.sqlite"),
+    ("navaids", ROOT + "/navaids/current/navaids.sqlite"),
+    ("airspace", ROOT + "/airspace/current/airspace.sqlite"),
+    ("procedures", ROOT + "/procedures/current/procedures.sqlite"),
+    ("gnss", ROOT + "/gnss/current/gnss.json"),
+    ("magmodel", ROOT + "/magmodel/current/magmodel.json"),
+    # Region-split kinds: the one directory that covers every region.
+    ("terrain", ROOT + "/terrain/tiles"),
+    ("charts", ROOT + "/charts"),
+    ("plates", ROOT + "/plates"),
+    ("airports", ROOT + "/airports"),
+    # No install layout (cifp is never installed) or unknown: no path line.
+    ("cifp", None), ("bogus", None), (None, None),
+])
+def test_pack_path_per_kind(kind, path):
+    assert data_status.pack_path(kind, ROOT) == path
+
+
+def test_pack_path_tolerates_a_trailing_slash():
+    assert data_status.pack_path("charts", ROOT + "/") == ROOT + "/charts"
+
+
+def test_data_root_reads_the_updater_config(tmp_path):
+    cfg = tmp_path / "data.yaml"
+    cfg.write_text("packs: [airports-conus]\nroot: /mnt/usb/makerplane-data\n")
+    assert data_status.data_root(str(cfg)) == "/mnt/usb/makerplane-data"
+
+
+@pytest.mark.parametrize("text", [None, "packs: [a]\n", "root: [1, 2]\n",
+                                  ": not yaml : [\n", "- a list\n"],
+                         ids=["missing", "no-root", "root-not-str",
+                              "malformed", "not-a-mapping"])
+def test_data_root_falls_back_to_the_updater_default(tmp_path, text):
+    cfg = tmp_path / "data.yaml"
+    if text is not None:
+        cfg.write_text(text)
+    assert data_status.data_root(str(cfg)) == os.path.expanduser("~/makerplane-data")
+
+
+def _pi5_packs():
+    """The Pi 5's status.json kinds, 2026-12-29: a Canada airports provider,
+    one charts region, seven terrain regions."""
+    packs = [{"id": i, "name": n, "kind": k, "status": "current",
+              "severity": "none", "detail": "x"}
+             for i, n, k in [
+                 ("airports-canada", "airports-canada", "airports"),
+                 ("airports-conus", "Airports & Runways", "navdata"),
+                 ("airspace-conus", "Airspace", "airspace"),
+                 ("charts-us-west", "VFR Charts", "charts"),
+                 ("gnss-global", "GPS Almanac & NANUs", "gnss"),
+                 ("highways-conus", "Roads & Highways", "highways"),
+                 ("navaids-conus", "Navaids & Airways", "navaids"),
+                 ("obstacles-conus", "Obstacles", "obstacles"),
+                 ("procedures-conus", "SIDs, STARs & Approaches", "procedures")]]
+    packs += [{"id": f"terrain-{r}", "name": "Terrain", "kind": "terrain",
+               "status": "current", "severity": "none", "detail": "2024edr5"}
+              for r in ["canada-east", "mosaic", "us-central", "us-east"]]
+    packs.append({"id": "water-na", "name": "Water", "kind": "water",
+                  "status": "current", "severity": "none", "detail": "2026q4r2"})
+    return packs
+
+
+def _paths_through_scroll(w):
+    """Every path line, scrolling the list through to its end."""
+    seen = []
+    w.grab()
+    while True:
+        top, bottom = w._list_view
+        for text, r in w._painted_paths:
+            if r.top() >= top and r.bottom() <= bottom and text not in seen:
+                seen.append(text)
+        if w._scroll >= w._max_scroll:
+            return seen
+        w.scroll_list(bottom - top - w.row_h)
+        w.grab()
+
+
+@pytest.mark.parametrize("size", [(800, 480), (1920, 1080)])
+def test_every_row_shows_its_path_in_view(app, tmp_path, size):
+    doc = dict(SAMPLE, packs=_pi5_packs(), panel_change=_pending()["panel_change"])
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)))
+    w.resize(*size)
+    w.show()
+    assert _paths_through_scroll(w) == [
+        ROOT + "/airports",
+        ROOT + "/navdata/current/airports.sqlite",
+        ROOT + "/airspace/current/airspace.sqlite",
+        ROOT + "/charts",                         # one row, every region
+        ROOT + "/gnss/current/gnss.json",
+        ROOT + "/highways/current/highways.sqlite",
+        ROOT + "/navaids/current/navaids.sqlite",
+        ROOT + "/obstacles/current/obstacles.sqlite",
+        ROOT + "/procedures/current/procedures.sqlite",
+        ROOT + "/terrain/tiles",                  # one row, every region
+        ROOT + "/water/current/water.sqlite",
+    ]
+
+
+def test_path_line_uses_the_configured_root(app, tmp_path):
+    cfg = tmp_path / "data.yaml"
+    cfg.write_text("root: /home/pyefis/makerplane-data\n")
+    doc = dict(SAMPLE, packs=[_charts("us-west")])
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)),
+                               data_config_path=str(cfg))
+    w.resize(1920, 1080)
+    w.show()
+    w.grab()
+    assert [t for t, _r in w._painted_paths] == ["/home/pyefis/makerplane-data/charts"]
+
+
+def test_long_path_is_elided_in_the_middle(app, tmp_path):
+    cfg = tmp_path / "data.yaml"
+    cfg.write_text("root: /media/" + "a-very-long-mount-name/" * 6 + "makerplane-data\n")
+    doc = dict(SAMPLE, packs=_bench_packs()[:1])
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)),
+                               data_config_path=str(cfg))
+    w.resize(800, 480)
+    w.show()
+    w.grab()
+    text, rect = w._painted_paths[0]
+    assert text.startswith("/media/") and text.endswith("airports.sqlite")
+    assert "…" in text
+    from PyQt6.QtGui import QFontMetrics
+    assert QFontMetrics(w._small_font()).horizontalAdvance(text) <= rect.width()
+
+
+def _ink_rows(w, y0, y1):
+    """Rows of the page image between y0 and y1 holding any non-black pixel."""
+    img = w.grab().toImage()
+    rows = []
+    for y in range(int(y0), int(y1)):
+        if any(img.pixelColor(x, y).value() > 40 for x in range(0, img.width(), 2)):
+            rows.append(y)
+    return rows
+
+
+def test_long_list_never_paints_between_the_list_and_the_buttons(app, tmp_path):
+    # Before DATAPATH1 a bench list under the banner painted behind the
+    # buttons; now it stops at its viewport, scrolled or not.
+    doc = dict(SAMPLE, packs=_pi5_packs(), panel_change=_pending()["panel_change"])
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)))
+    pal = w.palette()
+    from PyQt6.QtGui import QPalette, QColor
+    pal.setColor(QPalette.ColorRole.Window, QColor(0, 0, 0))
+    w.setPalette(pal)
+    w.setAutoFillBackground(True)
+    w.resize(1920, 1080)
+    w.show()
+    w.grab()
+    assert w._max_scroll > 0
+    for s in (0, w._max_scroll // 2, w._max_scroll):
+        w._scroll = s
+        w.grab()
+        _top, bottom = w._list_view
+        assert _ink_rows(w, bottom + 1, w.btn_continue.y()) == []
+
+
+def _mouse(w, kind, y, buttons=True):
+    from PyQt6.QtCore import QPointF, QEvent
+    from PyQt6.QtGui import QMouseEvent
+    btn = Qt.MouseButton.LeftButton
+    ev = QMouseEvent(kind, QPointF(w.width() / 2, y), QPointF(w.width() / 2, y),
+                     btn if kind != QEvent.Type.MouseMove else Qt.MouseButton.NoButton,
+                     btn if buttons else Qt.MouseButton.NoButton,
+                     Qt.KeyboardModifier.NoModifier)
+    QApplication.sendEvent(w, ev)
+
+
+
+def test_drag_scrolls_the_list_and_clamps(app, tmp_path):
+    from PyQt6.QtCore import QEvent
+    doc = dict(SAMPLE, packs=_pi5_packs())
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)))
+    w.resize(800, 480)
+    w.show()
+    w.grab()
+    assert w._scroll == 0 and w._max_scroll > 0
+    _mouse(w, QEvent.Type.MouseButtonPress, 300)
+    _mouse(w, QEvent.Type.MouseMove, 250)
+    assert w._scroll == 50                         # finger up, list up
+    _mouse(w, QEvent.Type.MouseMove, -10 ** 5)
+    assert w._scroll == w._max_scroll              # clamped at the end
+    _mouse(w, QEvent.Type.MouseMove, 10 ** 5)
+    assert w._scroll == 0                          # and at the start
+    _mouse(w, QEvent.Type.MouseButtonRelease, 10 ** 5, buttons=False)
+    _mouse(w, QEvent.Type.MouseMove, 0)
+    assert w._scroll == 0                          # released: no drag
+
+
+def test_wheel_scrolls_the_list(app, tmp_path):
+    from PyQt6.QtCore import QPoint, QPointF
+    from PyQt6.QtGui import QWheelEvent
+    doc = dict(SAMPLE, packs=_pi5_packs())
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)))
+    w.resize(800, 480)
+    w.show()
+    w.grab()
+    ev = QWheelEvent(QPointF(400, 300), QPointF(400, 300), QPoint(0, 0),
+                     QPoint(0, -120), Qt.MouseButton.NoButton,
+                     Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase,
+                     False)
+    QApplication.sendEvent(w, ev)
+    assert w._scroll == w.row_h
+
+
+def test_short_list_does_not_scroll(app, tmp_path):
+    from PyQt6.QtCore import QEvent
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, SAMPLE)))
+    w.resize(1920, 1080)
+    w.show()
+    w.grab()
+    assert w._max_scroll == 0
+    _mouse(w, QEvent.Type.MouseButtonPress, 600)
+    _mouse(w, QEvent.Type.MouseMove, 100)
+    assert w._scroll == 0
