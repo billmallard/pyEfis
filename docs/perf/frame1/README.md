@@ -212,7 +212,7 @@ Same code, configs and feed (`bl.sh`). Beelink N150, X11, one display: SVS 30.1/
 | Item | Removes row | ms/s now |
 |---|---|---|
 | GLFIN1: the Pi's flush waits for the GPU in Qt's `glFinish` | 1 | 262 (178 waiting) |
-| MAPPAINT1: the moving map's paint, 15 ms each at 10/s | 2 | 157 |
+| MAPPAINT2: the moving map's paint, 15 ms each at 10/s | 2 | 157 |
 | AIGLYPH1: the AI's overlay text refills the glyph cache (every V3D block) | 3 | 106 (57 waiting) |
 | HSIPAINT1: the HSI's rose redraw and Qt's thread-pool wait | 4 | 84 |
 | COMPOSE1: the main window's GL compose + swap on the Pi | 5 | 69 |
