@@ -1,0 +1,3 @@
+{"t": 1798564133.0, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "NAV lost: SUSP", "fplmsg": "SEQ ALT -> BOYVA", "alt": 2534, "hdg": 98, "roll": 8.9}
+{"t": 1798564312.8, "leg": "5", "phase": "TERM", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BOYVA", "alt": 4601, "hdg": 283, "roll": -0.5}
+{"t": 1798564507.8, "leg": "6", "phase": "HOLD", "wp": "BOYVA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BOYVA -> BOYVA", "alt": 4600, "hdg": 283, "roll": -0.9}
