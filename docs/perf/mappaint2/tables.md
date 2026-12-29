@@ -2,6 +2,9 @@
 
 Built by `make_tables.py` from the run directories in `raw-*.tgz`. Repeats min-max.
 
+- Left out: `beelink-lay-fix4-b`: the gateway's MAPNDMODE was 0 for this run (no ND drawn); another writer, fix-gateway not restarted; rerun as -c and -d.
+- Left out: `beelink-lay-final-b`: as beelink-lay-fix4-b, the next run.
+
 ## Pi 5: map paint per step (per-layer probe runs)
 
 | Step | Runs | Map paint ms/s | ms a paint | Paints/s | Layer redraws/s | SVS /s |
@@ -53,37 +56,37 @@ Built by `make_tables.py` from the run directories in `raw-*.tgz`. Repeats min-m
 
 | Step | Runs | Map paint ms/s | ms a paint | Paints/s | Layer redraws/s | SVS /s |
 |---|---|---|---|---|---|---|
-| `dev` + the probe (`6446933c`) | 2 | 126.0-126.6 | 12.60-12.66 | 10.00 | 10.00 | 30.15-30.17 |
+| `dev` + the probe (`6446933c`) | 3 | 126.0-132.2 | 12.60-13.22 | 10.00 | 10.00 | 30.12-30.17 |
 | 1. north-up turn reuses the layer image (`b97ca4df`) | 2 | 104.9-105.5 | 10.50-10.57 | 9.98-9.99 | 7.38-7.47 | 30.19-30.25 |
 | 2. fixes layer allocations (`d3c9fa77`) | 2 | 99.1-101.0 | 9.91-10.10 | 10.00 | 7.37-7.38 | 30.22-30.24 |
-| 3. north-up turn repaints only ownship (`29bfbf0d`) | 2 | 102.3-103.0 | 10.23-10.30 | 10.00 | 7.08-7.52 | 30.17-30.22 |
-| 4. radar halo cached (`75aaa326`) | 2 | 70.3-99.9 | 7.03-10.00 | 9.99 | 7.16-7.48 | 30.24-30.25 |
-| 5. a pose already drawn is not drawn again (`c1517224`) | 2 | 64.7-92.9 | 6.47-9.29 | 10.00 | 6.12-6.30 | 30.25-30.26 |
+| 3. north-up turn repaints only ownship (`29bfbf0d`) | 3 | 102.3-104.5 | 10.23-10.45 | 10.00 | 7.07-7.52 | 30.13-30.22 |
+| 4. radar halo cached (`75aaa326`) | 3 | 99.9-104.4 | 10.00-10.46 | 9.98-9.99 | 7.24-7.48 | 30.06-30.24 |
+| 5. a pose already drawn is not drawn again (`c1517224`) | 3 | 92.9-98.4 | 9.29-9.84 | 10.00 | 6.25-6.37 | 30.14-30.26 |
 
 ## Beelink: per layer, base and final (mean of the repeats)
 
 | Section | base ms/s | base calls/s | final ms/s | final calls/s |
 |---|---|---|---|---|
-| layer fixes | 33.5 | 10.00 | 15.2 | 6.21 |
-| nd | 23.3 | 10.00 | 23.3 | 10.00 |
-| layer airways | 17.3 | 10.00 | 10.7 | 6.21 |
-| image redraw (fill, blit) | 6.9 | 10.00 | 4.3 | 6.21 |
-| overlay nexrad | 6.8 | 10.00 | 6.7 | 10.00 |
+| layer fixes | 33.4 | 10.00 | 16.4 | 6.31 |
+| nd | 23.7 | 10.00 | 23.1 | 10.00 |
+| layer airways | 17.3 | 10.00 | 11.2 | 6.31 |
+| image redraw (fill, blit) | 6.9 | 10.00 | 4.5 | 6.31 |
+| overlay nexrad | 6.8 | 10.00 | 6.8 | 10.00 |
 | rest of the paint (ownship, chip, painter) | 6.5 | 10.00 | 4.9 | 10.00 |
-| layer airports | 4.9 | 10.00 | 2.7 | 6.21 |
-| layer terrain | 4.1 | 10.00 | 2.6 | 6.21 |
-| layer flight_plan | 4.1 | 10.00 | 2.6 | 6.21 |
-| overlay flight_category | 3.9 | 10.00 | 3.7 | 10.00 |
-| layer nexrad | 3.8 | 10.00 | 2.5 | 6.21 |
-| layer range_rings | 3.7 | 10.00 | 2.5 | 6.21 |
+| layer airports | 4.9 | 10.00 | 3.1 | 6.31 |
+| layer traffic | 2.9 | 10.00 | 4.5 | 6.31 |
+| layer terrain | 4.1 | 10.00 | 2.7 | 6.31 |
+| layer flight_plan | 4.1 | 10.00 | 2.6 | 6.31 |
+| overlay flight_category | 3.9 | 10.00 | 3.8 | 10.00 |
+| layer nexrad | 3.8 | 10.00 | 2.5 | 6.31 |
+| layer range_rings | 3.7 | 10.00 | 2.4 | 6.31 |
 | perf chip | 2.5 | 10.00 | 3.2 | 10.00 |
-| overlay traffic | 1.7 | 10.00 | 1.5 | 10.00 |
-| layer traffic | 1.0 | 10.00 | 1.6 | 6.21 |
-| overlay glide | 1.2 | 10.00 | 1.1 | 10.00 |
-| image reuse (blit) | - | - | 0.7 | 3.79 |
-| layer flight_category | 0.7 | 10.00 | 0.4 | 6.21 |
-| layer glide | 0.1 | 10.00 | 0.1 | 6.21 |
-| **Total** | **126.1** | | **90.2** | |
+| overlay traffic | 1.6 | 10.00 | 1.4 | 10.00 |
+| overlay glide | 1.1 | 10.00 | 1.1 | 10.00 |
+| image reuse (blit) | - | - | 1.1 | 3.70 |
+| layer flight_category | 0.7 | 10.00 | 0.5 | 6.31 |
+| layer glide | 0.1 | 10.00 | 0.1 | 6.31 |
+| **Total** | **128.1** | | **95.6** | |
 
 ## What forced each layer redraw (`why_patch.py`)
 

@@ -123,7 +123,35 @@ FRAME1 read 156.5 ms/s (16.0%) for this row on 2026-12-28; base here reads 160.6
   `glFinish` wait in the window flush and the GPU behind it (FRAME1 rows 1 and 5), so a faster map paint does not by
   itself buy SVS frames. That is FRAME1's GLFIN1 and the GPU's own frame time, not this item.
 
-BEELINK_PLACEHOLDER
+### Beelink: the same steps, a north-up map with the ND
+
+The Beelink's gateway holds `MAPNDMODE` 1 (the Pi's holds 0), and the FRAME1 config binds the map's ND mode to it, so
+the Beelink measures the same map **with the ND on**, north up (`MAPORIENT` 1 on both). That is a second case, not a
+repeat: step 3 does not apply with the ND (its rose and TRK box read the track), and the ND itself costs 2.3 ms on every
+paint. Its gateway also has a flight plan active and network traffic, radar and METAR, which the Pi's does not.
+
+| Step | Runs | Map paint ms/s | ms a paint | Layer redraws/s |
+|---|---|---|---|---|
+| base | 3 | 126.0-132.2 | 12.60-13.22 | 10.00 |
+| 1. north-up turn reuses the layer image | 2 | 104.9-105.5 | 10.50-10.57 | 7.38-7.47 |
+| 2. fixes layer allocations | 2 | 99.1-101.0 | 9.91-10.10 | 7.37-7.38 |
+| 3. north-up turn repaints only ownship | 3 | 102.3-104.5 | 10.23-10.45 | 7.07-7.52 |
+| 4. radar halo cached | 3 | 99.9-104.4 | 10.00-10.46 | 7.24-7.48 |
+| 5. a pose already drawn is not drawn again | 3 | **92.9-98.4** | **9.29-9.84** | 6.25-6.37 |
+
+- **Per call, the same moves as on the Pi:** the fixes layer 3.33-3.37 to 2.53-2.62 ms a redraw (step 2), the paint's rest
+  0.63-0.66 to 0.48-0.50 ms (step 4). Step 3 changes nothing here, as it should with the ND on.
+- **Base read 132.2 in its third run, an hour after 126.0-126.6.** The bench drifted up about 5% over the batch; each
+  step's repeats span both batches.
+- **Two runs are left out of the tables** (kept in `raw-beelink.tgz`): `MAPNDMODE` read 0 on the gateway during
+  `lay-fix4-b` and `lay-final-b` (no ND drawn, 70.3 and 64.7 ms/s), from another writer (fix-gateway was not restarted).
+  Both steps were rerun twice with the keys logged before and after every run (`-c`, `-d`), all reading 1.
+- **Why the Beelink keeps more redraws:** after step 5, 426 of its 761 redraws in 135 s were asked for by the
+  flight-plan layer alone (707 frame requests, 5.2 a second, `why_patch.py`): its drawn engine outputs change on the
+  Beelink's active plan as the feed's aircraft circles. Whether each one moves a pixel was not checked; it is the next
+  thing to look at on this bench.
+- **The traffic layer rose** (2.9 to 4.5 ms/s): it draws the gateway's live network traffic, whose count varies through
+  the hour, and no step touches it.
 
 ## Captures: identical before and after
 
@@ -133,11 +161,11 @@ fonts; `compare_grabs.py` compares decoded pixels. Every capture records the rev
 | Bench | Frames | Pixels | Layer image through the turn (`hold`), base / branch |
 |---|---|---|---|
 | Pi 5 | 5 fresh (t = 0, 5, 12.5, 20, 40 s) + 5 in one widget through a turn | **all 10 identical** (same PNG bytes) | base redraws every frame (7 to 11), branch reuses it (5 throughout) |
-| Beelink | BEELINK_CAP |  |  |
+| Beelink | the same 10 | **all 10 identical** (same PNG bytes) | base redraws every frame (9 to 13), branch reuses it (6 throughout) |
 
-- `cap-pi5/compare.md` has every frame's sha256; `cap-pi5/*.grabs.json` the revisions and modules. The two PNGs in
-  `cap-pi5/` are the `hold` frame at t = 4 s from each tree: a turn in place, where base redrew the layers and the
-  branch drew them from the cached image.
+- `cap-pi5/compare.md` and `cap-beelink/compare.md` have every frame's sha256, and `*.grabs.json` the revisions and
+  modules that drew them. The two PNGs in `cap-pi5/` are the `hold` frame at t = 4 s from each tree: a turn in place,
+  where base redrew the layers and the branch drew them from the cached image.
 - **The frames of a run differ from each other** (the turn moves ownship), so "identical" is not two blank captures.
 - A sandbox run (DejaVu fonts, a regional copy of the packs) gave the same: 10 of 10 identical.
 
@@ -152,7 +180,9 @@ fonts; `compare_grabs.py` compares decoded pixels. Every capture records the rev
   per layer redraw, which element of the image key changed. Diagnostic runs only; not timed.
 - **Runs:** FRAME1's method on each bench (`pi.sh`, `bl.sh`): 30 s warm-up, 90 s measured, the full 20 Hz feed, the
   DSP3j configs FRAME1 used, one tree per run, two repeats interleaved. Each tree is the branch at one commit; `base`
-  is `dev` (`cc9c658a`) plus the probe only.
+  is `dev` (`cc9c658a`) plus the probe only. DSP3j's scratch copy of the configs is gone from the Beelink, so `bl.sh`
+  builds them from the committed base tree, as FRAME2's runner does (`docs/perf/dsp3j/build_config.py`). Both runners
+  log the gateway's map control keys before and after each run (added after the Beelink's first batch).
 - **Captures** (`mapbench.py --grab`, under the same bench lock, offscreen): the same map widget, size, layers and packs
   on the bench's own data and fonts, the feed written into an in-memory FIX database. `fresh` renders each time in a new
   widget; `hold` is one widget repainted through a turn at a fixed position, so every frame after the first reuses the
@@ -168,11 +198,12 @@ fonts; `compare_grabs.py` compares decoded pixels. Every capture records the rev
   map's cost there was not measured.
 - **Track up, a turn still redraws every layer**, as it must (the layers turn). Steps 2, 4 and 5 apply there; steps 1
   and 3 do not. Not measured track up.
-- **The ND:** step 3 does not apply with the ND on (its rose and TRK box read the track). Not measured with the ND.
+- **The ND** was measured on the Beelink only, north up; step 3 does not apply with it.
 - **The two-display case** (FRAME1: two maps, 404 ms/s) was not re-measured. The second display's map is the same
   block, north up, so the same paths apply.
 - **The radar and METAR legends are now the largest per-paint cost** (12.5 ms/s on the Pi). Caching them changes edge
   pixels (above); making them cheaper means drawing them differently.
 - **The SVS rate on the Pi barely moved** (about +0.3 frames/s): the frame is bound elsewhere (FRAME1 rows 1 and 5).
 - **The captures are offscreen renders** of the same widget on each bench's packs and fonts, not photographs of the
-  glass, and they have no gateway (no traffic, radar or METAR data, no flight plan).
+  glass. Their FIX database is the feed alone (no flight plan, traffic or glide data); the radar and METAR layers ask the
+  bench's gateway, and both answered the same way for base and branch.

@@ -27,6 +27,12 @@ STEP = {
     "fix4": "4. radar halo cached (`75aaa326`)",
     "final": "5. a pose already drawn is not drawn again (`c1517224`)",
 }
+# Runs kept in the raw archive but left out of the tables, with the reason.
+EXCLUDE = {
+    "beelink-lay-fix4-b": "the gateway's MAPNDMODE was 0 for this run (no ND drawn); another writer, "
+                          "fix-gateway not restarted; rerun as -c and -d",
+    "beelink-lay-final-b": "as beelink-lay-fix4-b, the next run",
+}
 NAME = re.compile(r"^(pi5|beelink)-(lay|att|why)-([a-z0-9]+)(?:-([a-z]))?$")
 
 
@@ -36,6 +42,8 @@ def load(dirs):
     for top in dirs:
         for d in sorted(glob.glob(os.path.join(top, "*"))):
             m = NAME.match(os.path.basename(d))
+            if os.path.basename(d) in EXCLUDE:
+                continue
             if not m or not os.path.exists(os.path.join(d, "probe1.jsonl")):
                 continue
             bench, kind, tree, _rep = m.groups()
@@ -149,6 +157,9 @@ def main(dirs):
     runs, whys = load(dirs)
     print("# MAPPAINT2 tables\n")
     print("Built by `make_tables.py` from the run directories in `raw-*.tgz`. Repeats min-max.\n")
+    for k, why in EXCLUDE.items():
+        print("- Left out: `%s`: %s." % (k, why))
+    print()
     for bench, title in (("pi5", "Pi 5"), ("beelink", "Beelink")):
         st = step_table(runs, bench)
         if len(st) > 2:
