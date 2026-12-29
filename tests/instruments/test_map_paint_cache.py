@@ -15,7 +15,8 @@ import random
 import numpy as np
 import pytest
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF
+from PyQt6.QtGui import (QColor, QFont, QImage, QPainter, QPen, QPolygonF,
+                         QRegion)
 
 from pyefis.instruments import map as moving_map
 from pyefis.instruments.map import nd
@@ -512,3 +513,115 @@ def test_frame_clock_turn_redraws_only_track_up(plain_map, qapp, monkeypatch,
     m._frame_tick()
     assert m._layer_gen == gen + redraw
     assert len(repaints) == n + 1
+
+
+def _clock_region(m, monkeypatch):
+    """What the frame clock asks QWidget.update to repaint on its next
+    tick: None for the whole widget, else the QRegion."""
+    asked = []
+    monkeypatch.setattr(moving_map.QWidget, "update",
+                        lambda self, *a: asked.append(a[0] if a else None))
+    m.isVisible = lambda: True
+    m._frame_tick()
+    monkeypatch.undo()
+    return asked[-1] if asked else "none"
+
+
+@pytest.mark.parametrize("radar", [False, True])
+def test_north_up_turn_repaints_only_ownship(plain_map, qapp, monkeypatch,
+                                            radar):
+    """Without the ND a turn changes only ownship's arrow (and its radar
+    halo), so the clock repaints its square alone; that region painted over
+    the frame on screen is exactly the frame a whole repaint gives."""
+    m, _fix = plain_map
+    for layer in m._layers:
+        if layer.id == "nexrad":
+            layer.enabled = radar
+    m.isVisible = lambda: True
+    m._frame_tick()
+    m.update()
+    before = _grab(m)
+    _turn(m, 40.0)
+    region = _clock_region(m, monkeypatch)
+    assert region is not None and region != "none"
+    assert region.boundingRect().width() < W / 4
+    partial = QImage(before)
+    # render() puts the region's top left at the target offset.
+    m.render(partial, region.boundingRect().topLeft(), region)
+    m.update()
+    full = _grab(m)
+    assert partial == full
+    assert full != before                     # the turn reached the screen
+
+
+def test_ownship_repaint_falls_back_to_the_whole_widget(plain_map, qapp,
+                                                        monkeypatch):
+    """The ND reads the track in more places than ownship, and the CTR
+    chip's countdown while panned is repainted by whatever repaints the
+    map: both repaint the whole widget on a turn."""
+    m, _fix = plain_map
+    m.isVisible = lambda: True
+    m._frame_tick()
+    _grab(m)
+    _turn(m, 10.0)
+    assert _clock_region(m, monkeypatch) not in (None, "none")
+    m._pan_e = 500.0
+    _turn(m, 10.0)
+    assert _clock_region(m, monkeypatch) is None
+    m._pan_e = 0.0
+    m.nd_mode = "ctr"
+    _grab(m)
+    _turn(m, 10.0)
+    assert _clock_region(m, monkeypatch) is None
+
+
+def test_perf_chip_region_holds_its_widest_numbers(plain_map, qapp,
+                                                   monkeypatch):
+    """With map_perf_overlay on, an ownship repaint also covers the chip,
+    whose numbers change every paint: the region is the box the chip's lines
+    fill with every number at its widest."""
+    m, _fix = plain_map
+    m.map_perf_overlay = True
+    m.isVisible = lambda: True
+    m._frame_tick()
+    _grab(m)
+    _turn(m, 10.0)
+    region = _clock_region(m, monkeypatch)
+    for v in (1.5, 88888.8):
+        m.perf.paint_ms._buf.clear()
+        m.perf.paint_ms.add(v)
+        m.perf.settle_latency_ms = v
+        drawn = []
+        orig = QPainter.drawRoundedRect
+        monkeypatch.setattr(QPainter, "drawRoundedRect",
+                            lambda p, r, *a: (drawn.append(QRectF(r)),
+                                              orig(p, r, *a)))
+        img = QImage(W, H, QImage.Format.Format_RGB32)
+        painter = QPainter(img)
+        m._paint_perf_overlay(painter)
+        painter.end()
+        monkeypatch.undo()
+        assert QRegion(drawn[-1].toAlignedRect()).subtracted(region).isEmpty()
+
+
+def test_a_partial_repaint_under_the_nd_redraws_a_moved_keep_out(
+        nd_map, qapp, monkeypatch):
+    """With the ND on a partial repaint (an expose) still checks the TRK
+    box keep-out, as a whole repaint does: a cached image with the old
+    keep-out would show a ring label the box now hides, or hide one."""
+    m, _fix = nd_map
+    m.nd_mode = "expanded"
+
+    def keep_out(widget, x, own=None):
+        return (QRectF(100.0 + widget._track, 50.0, 120.0, 400.0),)
+
+    monkeypatch.setattr(nd, "keep_out", keep_out)
+    m.update()
+    before = _grab(m)
+    m._track = 330.0
+    region = QRegion(0, 0, W, H // 2)
+    partial = QImage(before)
+    m.render(partial, region.boundingRect().topLeft(), region)
+    m.update()
+    full = _grab(m)
+    assert partial.copy(0, 0, W, H // 2) == full.copy(0, 0, W, H // 2)

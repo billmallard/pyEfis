@@ -6,12 +6,13 @@
 
 import itertools
 import math
+import re
 import time
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter,
                          QPainterPath, QPainterPathStroker, QPen,
-                         QPolygonF)
+                         QPolygonF, QRegion)
 from PyQt6.QtWidgets import QPinchGesture, QWidget
 
 import pyavtools.fix as fix
@@ -539,6 +540,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._layer_x = None
         self._layer_own = None
         self._layer_key = None
+        self._partial_paint = False
         self._frame_timer = QTimer(self)
         self._frame_timer.timeout.connect(self._frame_tick)
         self._frame_timer.start(int(round(1000.0 / self._frame_rate)))
@@ -551,6 +553,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.perf = MapPerfStats()
         self._map_perf_log = False
         self._map_perf_overlay = False
+        self._perf_chip_rect = None             # where the chip was drawn
         self._perf_last_gesture_ns = None
         self._perf_settle_pending = False
 
@@ -829,8 +832,40 @@ class MovingMap(LiveBindingMixin, QWidget):
             self.update()
         elif overlay != self._frame_last_overlay:
             self._frame_last_overlay = overlay
-            # Not self.update(): the layer image stays valid.
-            QWidget.update(self)
+            # Not self.update(): the layer image stays valid. Without the ND
+            # the overlay key is the track alone, which only ownship's arrow
+            # reads, so only its square (and the perf chip's numbers) is
+            # repainted (MAPPAINT2).
+            region = None if self.nd_active() else self._ownship_dirty_region()
+            if region is None:
+                QWidget.update(self)
+            else:
+                QWidget.update(self, region)
+
+    def _ownship_dirty_region(self):
+        """The part of the widget an ownship turn repaints, or None for the
+        whole widget: the square the arrow and its radar halo can reach at
+        any angle, about where the layer image has it (the next paint reuses
+        that image), and while the perf chip is drawn the box its numbers can
+        fill at their widest. None until a layer image exists, and while the
+        view is offset: the CTR chip's countdown is redrawn by whatever
+        repaints the map."""
+        if self._layer_img is None or self._layer_x is None or self.is_offset:
+            return None
+        s = max(8.0, self.width() * 0.025)
+        # The arrow's points lie within s of its centre; the halo ring
+        # reaches max(2, 0.15 s) past them, the outline half a px, and
+        # antialiasing one more.
+        r = s + max(2.0, 0.15 * s) + 3.0
+        c = self._layer_x.to_screen(*self._layer_own)
+        region = QRegion(QRectF(c.x() - r, c.y() - r, 2.0 * r, 2.0 * r)
+                         .toAlignedRect().adjusted(-1, -1, 1, 1))
+        if self._map_perf_overlay:
+            if self._perf_chip_rect is None:
+                return None
+            region += QRegion(self._perf_chip_rect.toAlignedRect()
+                              .adjusted(-1, -1, 1, 1))
+        return region
 
     def _clock_pose(self):
         """The view, quantized to what moves pixels: position to half a
@@ -2061,6 +2096,9 @@ class MovingMap(LiveBindingMixin, QWidget):
             QTimer.singleShot(0, self._init_live_bindings_once)
         self._sync_style()
         self._ui_targets = []
+        # Less than the whole widget: an ownship turn (_frame_tick), or an
+        # expose; the screen outside the region keeps the last frame.
+        self._partial_paint = event.region().boundingRect() != self.rect()
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         x = self._paint_layers(p)
@@ -2193,6 +2231,16 @@ class MovingMap(LiveBindingMixin, QWidget):
         copy."""
         key = self._layer_image_key()
         img, x = self._layer_img, self._layer_x
+        if (img is not None and self._partial_paint and not self.nd_active()
+                and key[0] == self._layer_key[0]
+                and key[2:] == self._layer_key[2:]):
+            # A partial repaint goes over the frame on screen, drawn from
+            # this image: a layer publish since (request_frame, key[1]) is
+            # the next tick's whole-widget repaint, as it would be without
+            # this one. update() repaints the whole widget (key[0]).
+            p.drawImage(QPointF(0.0, 0.0), img)
+            self.perf.layer_reuses += 1
+            return x
         if img is not None and key == self._layer_key:
             keep = map_nd.keep_out(self, x, self._layer_own) \
                 if self.nd_active() else ()
@@ -2654,6 +2702,15 @@ class MovingMap(LiveBindingMixin, QWidget):
             + 2 * pad
         bh = lh * len(lines) + 2 * pad
         box = QRectF(6.0, self.height() - bh - 6.0, bw, bh)
+        # The most these lines can fill, every number at 8 digits and the
+        # settle line shown: what an ownship-only repaint must cover of the
+        # chip (_ownship_dirty_region).
+        widest = max(p.fontMetrics().horizontalAdvance(
+            re.sub(r"[0-9.]+", "8888888.8", s))
+            for s in lines + ["settle 0 ms"]) + 2 * pad
+        tallest = lh * 3 + 2 * pad
+        self._perf_chip_rect = QRectF(box.x(), self.height() - tallest - 6.0,
+                                      max(bw, widest), max(bh, tallest))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(20, 20, 20, 170)))
         p.drawRoundedRect(box, 4.0, 4.0)
