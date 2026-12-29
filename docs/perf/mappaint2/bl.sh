@@ -2,7 +2,10 @@
 # MAPPAINT2 (AER-9374, pyEfis#1094): FRAME1's one-display run on the Beelink,
 # per tree, in FRAME1's bench mode (pyefis.service stopped, a transient X on
 # :0, HDMI-2 forced on at 1920x1200). Holds the bench lock; refuses a hold or
-# a busy sim bench, and restores everything at the end (FRAME1's bl-down.sh).
+# a busy sim bench, and restores everything on exit, also when it dies
+# (FRAME1's bl-down.sh, from a trap). Builds DSP3j's configs from the
+# committed base tree and writes the X hold itself, as FRAME2's
+# tools/frame2_bench.sh does: nothing outside $D is needed.
 #
 #   setsid nohup sh bl.sh "<label>=<tree> ..." [extra probe env] > bl.log 2>&1 < /dev/null &
 #
@@ -10,7 +13,6 @@
 set -u
 runs=$1; shift
 D=${D:-$HOME/bench-scratch/aer9374}
-A=$HOME/bench-scratch/aer8845          # DSP3j's xhold.sh, bl_force.sh and cfg/
 PY=$HOME/pyefis-venv/bin/python
 # Idle: no flight, X-Plane off, and no flight queued that may start: a queued
 # flight blocked until the flying window counts as idle until 21:00 Central,
@@ -27,14 +29,41 @@ echo "$(date -Is) lock held"
 [ -s $HOME/.bench-session ] && { echo "HOLD PRESENT:"; cat $HOME/.bench-session; exit 9; }
 idle || { echo "SIM BENCH BUSY"; exit 10; }
 live_before=$(git -C $HOME/src/pyEfis rev-parse HEAD); echo "live checkout $live_before"
-printf 'AER-9374 MAPPAINT2 (AVIONICS): pyefis.service stopped, X on :0 held by ddb-x.service, HDMI-2 forced on. Restore: sh %s/base/docs/perf/frame1/bl-down.sh\n' "$D" > $HOME/.bench-session
+# DSP3j's config variants over the committed base tree (the Pi's live config
+# of 2026-12-24), the tree FRAME1 measured.
+rm -rf "$D/cfgbase" "$D/cfg"; mkdir -p "$D/cfgbase"
+tar xzf "$D/base/docs/perf/dsp3j/base-config-pi5-20261224.tgz" -C "$D/cfgbase"
+python3 "$D/base/docs/perf/dsp3j/build_config.py" "$D/cfgbase/config" "$D/cfg" > "$D/build_config.log" 2>&1 \
+  || { echo "CONFIG BUILD FAILED"; cat "$D/build_config.log"; exit 3; }
+restore() {
+  sh $D/base/docs/perf/frame1/bl-down.sh
+  echo "live checkout after $(git -C $HOME/src/pyEfis rev-parse HEAD) (before $live_before)"
+}
+trap 'restore; trap - EXIT; exit' EXIT INT TERM HUP
+printf 'AER-9374 MAPPAINT2 (AVIONICS): pyefis.service stopped, X on :0 held by ddb-x.service, HDMI-2 forced on. Restores itself on exit; if it died: sh %s/base/docs/perf/frame1/bl-down.sh\n' "$D" > $HOME/.bench-session
 systemctl --user stop pyefis.service; sleep 3
-systemd-run --user --quiet --unit=ddb-x xinit $A/xhold.sh -- :0 vt1 -nolisten tcp
+# A transient X on :0 that runs nothing, and the empty HDMI-2 forced on at the
+# Pi's 1920x1200 (DSP3j answer 4).
+cat > "$D/xhold.sh" <<'XH'
+#!/bin/sh
+xset s off -dpms s noblank 2>/dev/null
+xsetroot -solid black 2>/dev/null
+exec sleep 86400
+XH
+systemd-run --user --quiet --unit=ddb-x xinit /bin/sh "$D/xhold.sh" -- :0 vt1 -nolisten tcp
 sleep 4
-systemctl --user is-active ddb-x
-sh $A/bl_force.sh > $D/force.log 2>&1; tail -3 $D/force.log
+echo "ddb-x $(systemctl --user is-active ddb-x)"
+[ "$(systemctl --user is-active ddb-x)" = active ] || { echo "NO X"; exit 4; }
+(export DISPLAY=:0
+ echo on | sudo -n tee /sys/class/drm/card1-HDMI-A-2/status >/dev/null; sleep 2
+ xrandr --newmode ddb1920x1200 154.00 1920 1968 2000 2080 1200 1203 1209 1235 +hsync -vsync 2>&1
+ xrandr --addmode HDMI-2 ddb1920x1200 2>&1
+ xrandr --output HDMI-2 --mode ddb1920x1200 --right-of HDMI-1 2>&1; sleep 2
+ xrandr | grep -E " connected|\*") > "$D/force.log" 2>&1
+tail -3 "$D/force.log"
+grep -q "HDMI-2 connected" "$D/force.log" || { echo "HDMI-2 NOT FORCED"; exit 4; }
 export PY SERVER=Xorg DISPLAY_ENV="DISPLAY=:0 QT_QPA_PLATFORM=xcb"
-one="DDB_CONFIG=$A/cfg/main-1920x1200/default.yaml DDB_MAIN_OUTPUT=HDMI-2"
+one="DDB_CONFIG=$D/cfg/main-1920x1200/default.yaml DDB_MAIN_OUTPUT=HDMI-2"
 for run in $runs; do
   label=${run%%=*} tree=${run#*=}
   d=$D/runs/beelink-$label
@@ -65,6 +94,4 @@ for tree in ${GRABS:-}; do
     echo "$(date -Is) grabs $tree $mode: $(tail -c 300 "$o.log")"
   done
 done
-sh $D/base/docs/perf/frame1/bl-down.sh
-echo "live checkout after $(git -C $HOME/src/pyEfis rev-parse HEAD) (before $live_before)"
 echo "$(date -Is) ALLDONE"
