@@ -16,7 +16,7 @@ right-hand tab column. The instrument type is `moving_map`.
 | **Terrain** | Shaded relief coloured by elevation, from green at sea level to white at 14,000 ft, lit from the north-west. Water is blue. |
 | **Roads** | Grey, wider and bolder for bigger roads. |
 | **Rivers** | Thin blue lines. |
-| **VFR charts** | The FAA Sectional, with the TAC where one covers the area at close range, over the relief and under everything else. Off by default; shown at 40 nm and below. Needs the charts pack (`charts_path`). |
+| **VFR charts** | The FAA Sectional, with the TAC where one covers the area at close range, over the relief and under everything else. Shown in the VFR map style, at 40 nm and below; above that the map is the standard map. Needs the charts pack (`charts_path`) and `layer_charts`. |
 | **Airports** | Magenta. A hard-surface airport is a circle with its runways drawn inside at their real orientation. A field with a runway over 8,069 ft shows the runways alone, and a soft field is a plain circle. Zoomed in far enough, runways draw to true size. |
 | **Navaids** | A VOR is a hexagon with a centre dot, an NDB a stippled disc. The label is the ident, with the frequency at 40 nm and below. |
 | **Waypoints** | Open triangles with idents, at 20 nm and below, when the layer is on. |
@@ -238,7 +238,7 @@ to your track. The ND mode is kept, so track up brings the arc back.
   Each writes one shared key (`MAPAIRPORTS` ... `MAPRIVERS`, `MAPSTYLE`,
   `MAPRADAR`, `MAPMETAR`, `MAPTRAFFIC`, `MAPAIRSPACE`, `MAPORIENT`,
   `MAPNDMODE`, `MAPGLIDE`). A
-  toggle lights green while it is on; the style button reads STD or NAV, the
+  toggle lights green while it is on; the style button reads STD, NAV or VFR, the
   orientation button TRK UP or N UP, the ND button ND OFF, ND ARC or ND CTR.
   In north up the ND button skips the arc, which the map draws as the
   centred rose: off, centred, off, and a held ND ARC reads grey. A
@@ -259,7 +259,10 @@ to your track. The ND mode is kept, so track up brings the arc back.
   roads, rivers, glide and traffic. A filled key is on, an outline is off, and a dimmed key
   tagged `DCLTR` is on but hidden by the declutter level. With
   `layer_keys: MAP` the panel writes the same keys as the map buttons. The
-  route and terrain have no toggle; traffic off shows `TFC OFF`.
+  route and terrain have no toggle; traffic off shows `TFC OFF`. On a map
+  with the charts, a last **VFR CHARTS** key is the VFR style: on switches the
+  map to VFR, off back to the style it had, and it reads whatever the STYLE
+  button set.
 - **Radar on the map:** with `nexrad_control` on, a tap on the radar legend
   turns the radar off and leaves a **RADAR OFF** key that turns it back on.
 
@@ -330,8 +333,8 @@ used, with defaults and the bench panel's value where it differs:
 | Touch gestures (`touch_gestures`) | on | | Off ignores every touch and the wheel. |
 | Gesture auto-revert (`gesture_timeout`) | 30 s | | 0 stays where you leave it. |
 | Ownship position (`ownship_position`) | 50 | | Percent up from the bottom; 30 shows more ahead. |
-| Map style (`map_style`) | `standard` | | `nav_only` drops the relief for a black background. |
-| Map style control key (`map_style_key`) | | | A FIX key: 0 standard, 1 nav only, normally `MAPSTYLE`. The STYLE button (`buttons/map-style.yaml`) cycles it, and the map repaints in the new style at once. |
+| Map style (`map_style`) | `standard` | | `nav_only` drops the relief for a black background. `vfr` is the standard map with the VFR chart; a map that cannot draw the chart takes `standard`. |
+| Map style control key (`map_style_key`) | | | A FIX key: 0 standard, 1 nav only, 2 VFR, normally `MAPSTYLE`. The STYLE button (`buttons/map-style.yaml`) cycles it, and the map repaints in the new style at once. A map with no chart to draw steps over VFR. |
 | Terrain mode (`terrain_mode`) | `relief` | | `caution` lays the synthetic vision's hazard bands over the relief: amber within 1,000 ft below you, red within 500 ft, magenta above you. Near an airport, the runway environment gets no band. The height is the GPS altitude (`TALT`), never the altimeter, so the baro setting does not move the bands. Without a GPS altitude the bands are not drawn: the plain relief stays and the map shows TERR UNAVAIL. |
 | Terrain hazard palette (`terrain_palette`) | `clearance` | `subdued`, `high_contrast` | The band colours in `caution` mode, the same schemes as the synthetic vision palette. |
 | Caution and warning clearance (`clearance_green_ft`, `clearance_yellow_ft`) | 1,000 ft, 500 ft | | The band thresholds in `caution` mode, the same defaults as the synthetic vision. |
@@ -340,7 +343,7 @@ used, with defaults and the bench panel's value where it differs:
 | Layer: waypoints (`layer_fixes`) | off | on | |
 | Layer: airways (`layer_airways`) | off | on | |
 | Procedures db path (`procedures_db_path`) | | the installed pack | The airways layer draws the CIFP airways from this pack, the same legs the flight plan inserts and flies. Empty, or a pack that will not open: the NASR airways from the navaid db. The published pack covers the lower 48 only, so with it set the Alaska, Hawaii and oceanic airways are not drawn. |
-| Layer: VFR charts (`layer_charts`) | off | | The FAA Sectional and TAC charts. No button or layer-panel key switches them. |
+| Layer: VFR charts (`layer_charts`) | off | | Allows the VFR style, which draws the FAA Sectional and TAC charts. The STYLE button and the layer panel's VFR CHARTS key switch it; with this off, or no charts pack, the STYLE button skips VFR and the panel has no VFR CHARTS key. |
 | VFR charts path (`charts_path`), max range (`charts_max_nm`) | , 40 nm | | Where the charts packs are installed: on the device the `charts` directory under the data root (`/data/makerplane-data/charts`), which covers every installed region. The Data Status page shows the path under the VFR Charts row. The max range is the range above which the charts are hidden. |
 | Range ring fractions (`range_ring_fractions`) | `0.5,1` | | |
 | Terrain tile path, Airport db path, Airport provider packs dir, Navaid db path, Airspace db path (`airspace_db_path`), Roads db path, Water db path | | the installed packs | Where each navdata pack is installed. Extra airport packs (for example Canada) under the provider packs dir draw with the NASR airports, as they do in the synthetic vision. |

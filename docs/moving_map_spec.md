@@ -334,7 +334,8 @@ background, the substrate for the Navigation Display mode (#134):
   device check is the glass.
 - **On a key (MAPCTL2, #755).** `map_style_key` (default empty) binds the
   style to a FIX key holding its index in `map_layers.MAP_STYLES`, normally
-  `MAPSTYLE` (0 standard, 1 nav only; fix-gateway MAPCTL1, persisted). A
+  `MAPSTYLE` (0 standard, 1 nav only, 2 VFR, 5.15; fix-gateway MAPCTL1,
+  persisted). A
   write sets `map_style` on the FIX thread, a plain attribute; the style
   is part of the frame clock's pose, and the next paint restyles the built
   layers (`MapLayer.restyle`: the terrain layer's relief or flat water,
@@ -641,7 +642,9 @@ One-tap toggles beside the declutter levels, ForeFlight's quick-filter
 pattern. A layer class that sets `pilot_toggle` gets one: `airports`,
 `airspace` (AIRSP4, second in the panel, 5.14), `fixes` (shown as
 WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`, `glide` (GLIDE5,
-5.16), and `traffic` (MAPCTL3, last in the panel).
+5.16), and `traffic` (MAPCTL3), then `charts` (CHARTSTYLE1, 5.15) last,
+where the map can draw a chart. The chart's key is the VFR style: it has no
+layer key of its own.
 The route and terrain never get a toggle (MAP-DCL-001), and the radar keeps
 its own RADAR key (5.9). Traffic is the one essential layer with a toggle:
 a level never hides it, its toggle can, and then `TFC OFF` and its alerts
@@ -696,7 +699,7 @@ for each key the panel's maps follow, so a panel without a map carries
 none. A hand-made panel copies the entries listed in the wiki's "The map
 page's keys" into `databindings/default.yaml`; without them the button
 still acts while it shows. Each button writes only its key, never a layer, and shows the key's
-state (green on, grey off; STYLE shows STD or NAV, ORIENT TRK UP or N UP,
+state (green on, grey off; STYLE shows STD, NAV or VFR, ORIENT TRK UP or N UP,
 ND the mode set: ND OFF, ND ARC or ND CTR).
 A map follows a key only if its screen binds it (`layer_keys: MAP`,
 `map_style_key`, `nexrad_key`, `flight_category_key`, `orientation_key`,
@@ -711,7 +714,7 @@ all six.
 | 56 | `map-airways.yaml` | `MAPAIRWAYS` | toggle |
 | 57 | `map-roads.yaml` | `MAPROADS` | toggle |
 | 58 | `map-rivers.yaml` | `MAPRIVERS` | toggle |
-| 59 | `map-style.yaml` | `MAPSTYLE` | cycle STD, NAV |
+| 59 | `map-style.yaml` | `MAPSTYLE` | cycle STD, NAV, VFR (CHARTSTYLE1); a map with no chart steps over VFR |
 | 60 | `map-radar.yaml` | `MAPRADAR` | toggle |
 | 61 | `map-metar.yaml` | `MAPMETAR` | toggle |
 | 62 | `map-traffic.yaml` (MAPCTL3) | `MAPTRAFFIC` | toggle |
@@ -836,8 +839,9 @@ worker's job is a nearest gather.
   RGBA seam tile is reduced to its own colours on decode. PNGs decode with Qt.
 - Props `layer_charts` (default **off**), `charts_path`, `charts_max_nm`
   (default 40: a chart read at k=0 is a picture, SECT1 brief 2.2),
-  `charts_cache_mb` (default 32). No pilot toggle and no FIX key yet. Declutter
-  level 1 hides it with the other land data (5.10).
+  `charts_cache_mb` (default 32). The chart is the VFR map style
+  (CHARTSTYLE1, below): `layer_charts` allows the style, the style turns the
+  chart on. Declutter level 1 hides it with the other land data (5.10).
 - **Data Status:** the chart packs collapse to one "VFR Charts" row, as terrain's
   regions do, with the FAA caution from the charts' metadata under it.
 
@@ -852,6 +856,51 @@ worker's job is a nearest gather.
 
 Bench evidence (Pi 5, GuiProbe A/B beside the SVS, airport symbols against the
 chart at 2 to 40 NM): `docs/images/aer-8474/`.
+
+#### The VFR style (CHARTSTYLE1, billmallard/pyEfis#1101)
+
+A third `map_style`, `vfr`, `MAPSTYLE` 2 (fix-gateway CHARTSTYLE1): the
+standard map with the chart on. The STYLE key steps STD, NAV, VFR, STD, on the
+glass and from a head, and reads VFR (5.13). The chart is a row in the LAYERS
+panel, last (5.12). Settled here, with the reasons:
+
+- **The chart is on exactly in VFR; STD and NAV never draw it.** One fact,
+  one key: the row switches the style (on is VFR, off is the style the map
+  had before VFR, standard if none), so the panel shows what STYLE set and
+  STYLE never says VFR with the chart off. A `MAPCHARTS` layer key beside
+  `MAPSTYLE` would hold the same fact twice, with two writers to keep in step.
+  STD is the relief the opaque chart covers, and NAV is a plain black
+  background the chart contradicts.
+- **In VFR every one of our layers keeps its own switch;** the style turns
+  none off. The chart prints airports, navaids and airspace, but ours are what
+  a tap selects (the map pointer, 7.1, and the flight plan) and what carries
+  live state (the METAR dots, the route, traffic, the glide ring); the print
+  is a picture. A pilot drops a duplicate with its own key or DCLTR. A style
+  that turned layers off would write their keys too, and move head lamps that
+  nobody pressed.
+- **Above `charts_max_nm` (40 NM) VFR is the standard map:** the chart draws
+  nothing there, so the relief under it shows with every layer as set, and
+  STYLE still reads VFR. Zooming back in brings the chart back without a
+  press. A chart at k=0 is a picture (SECT1 brief 2.2), and a blank map would
+  be worse than the standard one. The range is not the pilot's style choice.
+- **A map that cannot draw a chart skips VFR:** `layer_charts` off, or no
+  chart pack opened. It offers no row, a configured `map_style: vfr` builds
+  as standard, and a `MAPSTYLE` write of 2 lands on standard and is written
+  back, so STYLE reads STD (on the head too, after one key update).
+- Declutter is unchanged: level 1 hides the chart in VFR too, and the row
+  then reads on but hidden (`DCLTR`).
+- Known wrong cases: two maps on one `MAPSTYLE`, one without a chart: that one
+  steps the key off VFR for both. A map binds its keys on its first paint, so
+  one never shown does not step over VFR until it is.
+- Known residual: in terrain `caution` mode the opaque chart covers the
+  caution bands, as it did under `layer_charts` before this style.
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-CHT-007** | `MAP_STYLES` is standard, nav only, VFR, and VFR takes the standard palette; the chart draws exactly in VFR, written on the key from any thread with no Qt call; a restored VFR wins over the screen. | `tests/instruments/test_map_vfr_style.py::test_vfr_is_the_third_style_on_the_standard_palette`, `::test_the_chart_draws_exactly_in_the_vfr_style`, `::test_a_style_write_off_the_gui_thread_makes_no_qt_call`, `::test_a_restored_vfr_wins_over_the_screen` |
+| **MAP-CHT-008** | A map with no chart pack, or with `layer_charts` off, steps over VFR: a write of 2 lands on standard and writes 0 back, a configured or restored VFR is standard, and the STYLE press steps STD, NAV, STD; with a pack it keeps VFR. | `tests/instruments/test_map_vfr_style.py::test_a_map_with_no_chart_pack_steps_over_vfr`, `::test_a_map_with_layer_charts_off_steps_over_vfr`, `::test_the_style_button_skips_vfr_on_a_map_with_no_chart`, `::test_a_configured_vfr_style_with_no_chart_is_standard`, `::test_a_restored_vfr_on_a_map_with_no_chart_is_written_back`, `::test_a_map_with_a_chart_pack_offers_vfr` |
+| **MAP-CHT-009** | The chart is the last LAYERS row, with no key of its own; a tap switches the style to VFR and back to the style before it and publishes `MAPSTYLE`, with or without a style key; the row reads what the style set. | `tests/instruments/test_map_vfr_style.py::test_the_chart_row_is_last_and_has_no_key_of_its_own`, `::test_the_chart_row_switches_the_style_and_publishes_it`, `::test_the_chart_row_works_with_no_style_key`, `::test_the_chart_row_reads_what_the_style_set` |
+| **MAP-CHT-010** | The STYLE button steps `MAPSTYLE` 0, 1, 2, 0 and reads STD, NAV, VFR. | `tests/hmi/test_panel_bindings.py::test_style_pulse_cycles_standard_nav_only_and_vfr`, `::test_style_button_names_the_style_set` |
 
 ### 5.16 Glide ring (`glide`, z=28, default off, GLIDE5, CAP-505)
 

@@ -264,12 +264,15 @@ class MovingMap(LiveBindingMixin, QWidget):
         # G12 (#135): "standard" (terrain map) or "nav_only" -- terrain
         # relief off whatever layer_terrain says, nav layers repainted for
         # a plain black background, water drawn flat under layer_water.
+        # CHARTSTYLE1: "vfr" is the standard map with the VFR chart on;
+        # a map with no chart to draw takes standard instead.
         self.map_style = "standard"
         # MAPCTL2: map_style_key names a FIX key (MAPSTYLE) holding the
         # style's index in map_layers.MAP_STYLES; a write restyles the map
         # on the next frame (_sync_style), with no screen reload.
         self.map_style_key = ""
         self._style_applied = None             # the style the layers hold
+        self._plain_style = "standard"         # the chart row's way back
         self.layer_water = True                # nav_only only (see above)
         self.layer_range_rings = True
         # Range-ring options (G13, #136); defaults = the original half/full
@@ -920,7 +923,16 @@ class MovingMap(LiveBindingMixin, QWidget):
             layer.enabled = self.layer_enabled(lid, cls.default_on)
             layer.configure(self)
             self._layers.append(layer)
+        # CHARTSTYLE1: a configured VFR style with no chart to draw is the
+        # standard map; the chart layer is on exactly in its style.
+        if not self.style_available(map_layers.map_style(self)):
+            self.map_style = "standard"
+        for layer in self._layers:
+            if layer.style is not None:
+                layer.enabled = self.layer_enabled(layer.id)
         self._style_applied = map_layers.map_style(self)
+        if self.style_layer(self._style_applied) is None:
+            self._plain_style = self._style_applied
         # MAPWORK1: the layer workers sleep on an Event; end them with the
         # widget. The slot holds the list, not the widget it outlives.
         layers = list(self._layers)
@@ -931,11 +943,43 @@ class MovingMap(LiveBindingMixin, QWidget):
         """Whether layer *layer_id* starts enabled: its ``layer_<id>``
         option, except under ``map_style: nav_only``, where the terrain
         layer draws water only and so follows ``layer_water`` instead of
-        ``layer_terrain`` (G12). Every other layer keeps its own key."""
+        ``layer_terrain`` (G12), and a layer a style is the whole of (the
+        VFR chart, CHARTSTYLE1), which is on exactly in that style, if its
+        ``layer_<id>`` allows it. Every other layer keeps its own key."""
         if (layer_id == "terrain"
                 and map_layers.map_style(self) == "nav_only"):
             return bool(self.layer_water)
-        return bool(getattr(self, "layer_" + layer_id, default_on))
+        own = bool(getattr(self, "layer_" + layer_id, default_on))
+        cls = map_layers.LAYER_REGISTRY.get(layer_id)
+        if cls is not None and cls.style is not None:
+            return own and map_layers.map_style(self) == cls.style
+        return own
+
+    def style_layer(self, style):
+        """The built layer *style* is the whole of (``MapLayer.style``), or
+        None: the chart layer for ``vfr``, none for standard or nav only."""
+        for layer in self._layers:
+            if layer.style is not None and layer.style == style:
+                return layer
+        return None
+
+    def style_available(self, style):
+        """Whether this map can draw *style* (CHARTSTYLE1). A style that is
+        the whole of a layer needs that layer allowed by its ``layer_<id>``
+        (``layer_charts``) and able to draw (a chart pack opened); every
+        other style always can. Before the layers are built, every style
+        can: the build settles it."""
+        if not self._layers:
+            return True
+        layer = self.style_layer(style)
+        if layer is None:
+            return True
+        return (bool(getattr(self, "layer_" + layer.id, False))
+                and layer.can_draw())
+
+    def available_styles(self):
+        """The styles this map can draw, in MAPSTYLE order."""
+        return [s for s in map_layers.MAP_STYLES if self.style_available(s)]
 
     def _sync_style(self):
         """Restyle the built layers when ``map_style`` has changed since
@@ -946,18 +990,71 @@ class MovingMap(LiveBindingMixin, QWidget):
         style = map_layers.map_style(self)
         if not self._layers_built or style == self._style_applied:
             return
+        if not self.style_available(style):
+            self.map_style = style = "standard"     # CHARTSTYLE1
+            if style == self._style_applied:
+                return
         self._style_applied = style
+        if self.style_layer(style) is None:
+            self._plain_style = style
         for layer in self._layers:
             layer.restyle(self)
-            if layer.id == "terrain":
-                layer.enabled = self.layer_enabled("terrain")
+            if layer.id == "terrain" or layer.style is not None:
+                layer.enabled = self.layer_enabled(layer.id)
+
+    def _apply_style_key(self, style):
+        """A ``map_style_key`` write. Runs on the FIX thread: the plain
+        attribute only, which the frame clock's pose carries, and paint
+        applies (_sync_style). A style this map cannot draw (VFR with no
+        chart, CHARTSTYLE1) steps on to standard, the next in the STYLE
+        cycle, and the key is written back, so the STYLE key never reads
+        VFR over a map that changed nothing."""
+        if not self.style_available(style):
+            style = "standard"
+            _b, item = self._live_bind_and_item("map_style")
+            if item is None and self.map_style_key:
+                # A restored VFR applies in the start-up seed, before the
+                # bind is listed (live_binding._seed).
+                try:
+                    item = fix.db.get_item(str(self.map_style_key))
+                except Exception:              # noqa: BLE001
+                    item = None
+            if item is not None:
+                self._live_writeback("map_style", item,
+                                     map_layers.MAP_STYLES.index(style))
+        self.map_style = style
+
+    def set_style(self, style):
+        """Set the map style from the glass (the LAYERS panel's chart row)
+        and publish it to a bound ``map_style_key``, as range_nm does to
+        range_key. GUI thread. False for a style this map cannot draw."""
+        if style not in map_layers.MAP_STYLES or not self.style_available(
+                style):
+            return False
+        self.map_style = style
+        _b, item = self._live_bind_and_item("map_style")
+        if item is not None:
+            self._live_writeback("map_style", item,
+                                 map_layers.MAP_STYLES.index(style))
+        self._sync_style()
+        self.update()
+        return True
 
     def set_layer(self, layer_id, on=None):
         """HMI hook: toggle (or set) a layer at runtime. A layer with a bound
         key publishes its new state there, as range_nm does to range_key:
         a pilot-toggle layer to ``<layer_keys><ID>``, the radar to
-        ``nexrad_key`` (its RADAR key on the map comes here, MAPCTL2)."""
+        ``nexrad_key`` (its RADAR key on the map comes here, MAPCTL2). A
+        layer a style is the whole of (the VFR chart) switches the style
+        instead: on is that style, off the style the map had before it
+        (CHARTSTYLE1), so the panel and the STYLE key always agree."""
         for layer in self._layers:
+            if layer.id == layer_id and layer.style is not None:
+                on = (not layer.enabled) if on is None else bool(on)
+                if on == bool(layer.enabled):
+                    return True
+                return self.set_style(layer.style if on
+                                      else self._plain_style)
             if layer.id == layer_id:
                 layer.on_toggle((not layer.enabled) if on is None else on)
                 _b, item = self._live_bind_and_item("layer_" + layer_id)
@@ -984,9 +1081,14 @@ class MovingMap(LiveBindingMixin, QWidget):
         """The layers the panel offers, in panel order: each layer that
         declares ``pilot_toggle``. Of the essential layers only traffic
         declares it (MAP-DCL-001 as rewritten by MAPCTL3): declutter still
-        never hides it, but the pilot may turn it off."""
+        never hides it, but the pilot may turn it off. A layer a style is
+        the whole of is offered only where the map can draw that style:
+        the VFR chart row needs ``layer_charts`` and a chart pack
+        (CHARTSTYLE1)."""
         order = {lid: i for i, lid in enumerate(self.PILOT_TOGGLE_ORDER)}
-        found = [layer for layer in self._layers if layer.pilot_toggle]
+        found = [layer for layer in self._layers if layer.pilot_toggle
+                 and (layer.style is None
+                      or self.style_available(layer.style))]
         return sorted(found, key=lambda la: order.get(la.id, len(order)))
 
     def layer_hidden_by_declutter(self, layer):
@@ -998,7 +1100,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         the plain ``enabled`` attribute only, no Qt call and no on_toggle;
         the frame clock's pose carries the layer set and repaints."""
         for layer in self._layers:
-            if layer.id == layer_id and layer.pilot_toggle:
+            if (layer.id == layer_id and layer.pilot_toggle
+                    and layer.style is None):
                 layer.enabled = bool(on)
                 return
 
@@ -1238,8 +1341,11 @@ class MovingMap(LiveBindingMixin, QWidget):
             # MAPCTL2 (fix-gateway MAPCTL1): MAPSTYLE's initial is 0,
             # standard; MAPRADAR's and MAPMETAR's are off, each layer's
             # default_on. A key holding anything else was restored and wins.
+            # CHARTSTYLE1: MAPSTYLE 2 is VFR; a map with no chart to draw
+            # steps on to standard and writes the key back.
             LiveBind("map_style", "enum", "map_style_key",
-                     enum=map_layers.MAP_STYLES, initial=0),
+                     enum=map_layers.MAP_STYLES, initial=0,
+                     apply=lambda w, style: w._apply_style_key(style)),
             LiveBind("layer_nexrad", "bool", "nexrad_key", initial=False,
                      apply=lambda w, on:
                          w._apply_worker_layer_key("nexrad", on)),
@@ -1252,12 +1358,13 @@ class MovingMap(LiveBindingMixin, QWidget):
             # MAP -> MAPAIRPORTS ... MAPRIVERS, MAPGLIDE (GLIDE5, initial
             # off) and MAPTRAFFIC (MAPCTL3, initial on). The key's initial is the
             # layer's default_on (fix-gateway DCLTR8), so a key holding
-            # anything else was restored or set elsewhere and wins.
+            # anything else was restored or set elsewhere and wins. The VFR
+            # chart has no key of its own: MAPSTYLE carries it (CHARTSTYLE1).
             LiveBind("layer_" + layer.id, "bool", "layer_keys",
                      key_suffix=layer.id.upper(), initial=layer.default_on,
                      apply=lambda w, on, lid=layer.id:
                          w._apply_layer_key(lid, on))
-            for layer in self.pilot_toggle_layers()
+            for layer in self.pilot_toggle_layers() if layer.style is None
         ]
 
     # --- ND mode (G11a, billmallard/pyEfis#134) ------------------------------
@@ -2272,11 +2379,22 @@ class MovingMap(LiveBindingMixin, QWidget):
         img.setDevicePixelRatio(dpr)
         lp = QPainter(img)
         lp.setRenderHint(QPainter.RenderHint.Antialiasing)
-        lp.fillRect(self.rect(), map_layers.qcolor(x.palette["background"]))
+        # A layer opaque over the whole view (the VFR chart) hides the
+        # background and every layer under it: those skip their blits
+        # (CHARTSMOOTH1), and only keep their windows current.
+        cover = max((layer.z for layer in self._layers
+                     if self.layer_visible(layer) and layer.covers(x)),
+                    default=None)
+        if cover is None:
+            lp.fillRect(self.rect(),
+                        map_layers.qcolor(x.palette["background"]))
         for layer in self._layers:
             if self.layer_visible(layer):
                 lp.save()
-                layer.paint(lp, x)
+                if cover is not None and layer.z < cover:
+                    layer.paint_hidden(lp, x)
+                else:
+                    layer.paint(lp, x)
                 lp.restore()
             elif not layer.enabled:
                 # Off by the pilot: a layer may still owe the frame

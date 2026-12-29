@@ -46,7 +46,7 @@ BOUND = {"map_style_key": "MAPSTYLE", "nexrad_key": "MAPRADAR",
 def _define_keys(fix, **values):
     for key, (typ, initial) in KEYS.items():
         if typ == "int":
-            fix.db.define_item(key, key, "int", 0, 1, "index", 50000, "")
+            fix.db.define_item(key, key, "int", 0, 2, "index", 50000, "")
         else:
             fix.db.define_item(key, key, "bool", 0, 1, "", 50000, "")
         fix.db.set_value(key, values.get(key, initial))
@@ -63,6 +63,7 @@ def _bound(qtbot, fix, values=None, **opts):
     """A map bound to the three keys, at their initials or at *values*. The
     weather layers start off, as on a stock screen."""
     _define_keys(fix, **(values or {}))
+    opts.setdefault("map_style", "standard")
     m = _new_map(qtbot, layer_nexrad=False, layer_flight_category=False,
                  **dict(BOUND, **opts))
     m.init_live_bindings(m._live_binding_specs())

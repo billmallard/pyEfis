@@ -1,0 +1,3 @@
+{"t": 1798563291.5, "leg": "6", "phase": "TERM", "wp": "BUYBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "", "fplmsg": "SEQ ALT -> BUYBA", "alt": 2056, "hdg": 50, "roll": 0.5}
+{"t": 1798563563.2, "leg": "6", "phase": "TERM", "wp": "BUYBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ ALT -> BUYBA", "alt": 5201, "hdg": 50, "roll": -0.8}
+{"t": 1798563633.7, "leg": "7", "phase": "HOLD", "wp": "BUYBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BUYBA -> BUYBA", "alt": 5200, "hdg": 50, "roll": -1.1}

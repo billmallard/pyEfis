@@ -83,7 +83,7 @@ FIX keys it reads by default: `IAS`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
-| `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | 0 = transparent (show what's behind), 100 = solid |
+| `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | how solid the instrument's background is: 100 is solid, 0 is clear, so the synthetic vision or map behind it shows through. Lower it on an instrument laid over another view |
 
 Values it reads from the FIX item, set in fix-gateway (the aircraft parameters), not on the panel:
 
@@ -193,7 +193,7 @@ FIX keys it reads by default: `ALT`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
-| `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | 0 = transparent (show what's behind), 100 = solid |
+| `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | how solid the instrument's background is: 100 is solid, 0 is clear, so the synthetic vision or map behind it shows through. Lower it on an instrument laid over another view |
 | `altitude` | Altitude in ft/m (Units button switches) | off | on / off | ticked: the readout starts in feet (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, feet, and does not switch |
 
 <!-- /generated -->
@@ -214,7 +214,7 @@ FIX keys it reads by default: `VS`.
 | `minorDiv` | Tick interval (ft/min) | `100` | 25 to 1000, step 25 | minor tick mark every N ft/min |
 | `numberedDiv` | Numbered interval (ft/min) | `200` | 50 to 2000, step 50 | numbered graduation every N ft/min (labels print in hundreds: 2400 ft/min prints as 24) |
 | `bg_color` | Background | `#000000` | colour | tape face colour |
-| `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | 0 = transparent (show what's behind), 100 = solid |
+| `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | how solid the instrument's background is: 100 is solid, 0 is clear, so the synthetic vision or map behind it shows through. Lower it on an instrument laid over another view |
 | `vs_box` | VSSEL box | on | on / off | a box at the top of the tape showing the autopilot's selected vertical speed (dashes when not set); turn off on a narrow layout |
 | `touch_edit` | Touch to set VSSEL | on | on / off | touch the VSSEL box, then turn the knob to set the autopilot's target vertical speed: inner ring 100 fpm, outer ring 500 fpm, push syncs to the current vertical speed |
 | `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
@@ -290,36 +290,36 @@ FIX keys it reads by default: `COURSE`, `CDI`, `GSI`, `HEAD`, `BRG1`, `BRG2`, `B
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
-| `cdi_enabled` | CDI | on | on / off | show the lateral course-deviation needle (CDI) |
-| `gsi_enabled` | Glideslope | on | on / off | show the vertical glideslope needle (GSI) |
-| `fg_color` | Foreground | `#ffffff` | colour | compass card, ring and text colour |
-| `bg_color` | Background | `#000000` | colour | compass-disc fill colour |
-| `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | 0 = transparent (show what's behind), 100 = solid |
-| `needle_color` | Needle color | `#ffff00` | colour | colour of the CDI/GSI deviation needles |
-| `needle_width` | Needle width | `3` | 1 to 10, step 1 | width of the CDI/GSI deviation needles (px) |
-| `course_color` | Course pointer color | `#ff00ff` | colour | selected-course pointer (the magenta CRS triangle) |
-| `source_auto_color` | Source auto-color | on | on / off | colour the course pointer and CDI by nav source -- magenta for GPS, the VOR/LOC colour for a VOR/LOC source (from NAVSRC) |
-| `vloc_color` | VOR/LOC color | `#00ff00` | colour | course pointer / CDI colour for a VOR or localizer source when source auto-color is on |
-| `source_label_enabled` | Source label | on | on / off | show the nav-source annunciation (GPS / VLOC1 / VLOC2, or VOR/LOC when NAVTYPE is available) on the rose face |
-| `heading_bug_enabled` | Heading bug | off | on / off | show the cyan heading bug at the selected heading (HEADBUG) |
-| `heading_bug_color` | Heading bug color | `#00ffff` | colour | heading-bug colour |
+| `cdi_enabled` | CDI | on | on / off | draws the course pointer and the deviation bar that shows how far you are off the selected course, with its NAV flag; turn it off for a heading-only compass |
+| `gsi_enabled` | Glideslope | on | on / off | draws the vertical scale and diamond on the right of the rose when the source has a glideslope or glidepath, with its GS flag; turn it off on a panel with no vertical guidance source |
+| `fg_color` | Foreground | `#ffffff` | colour | colour of the compass rose, its ticks and numerals, the lubber line, the aircraft symbol and the readout text |
+| `bg_color` | Background | `#000000` | colour | fill colour of the round compass face; the corners outside the rose are never filled |
+| `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | how solid the instrument's background is: 100 is solid, 0 is clear, so the synthetic vision or map behind it shows through. Lower it on an instrument laid over another view |
+| `needle_color` | Needle color | `#ffff00` | colour | colour of the glideslope diamond when the nav-source colour is off or no source is known; the deviation bar always takes the course pointer colour |
+| `needle_width` | Needle width | `3` | 1 to 10, step 1 | line width of the course pointer, the deviation bar and the bearing pointers; anything under 2 px draws as 2 px. Thinner suits a small HSI |
+| `course_color` | Course pointer color | `#ff00ff` | colour | colour of the course pointer and deviation bar on a GPS source, and on every source when the nav-source colour is off |
+| `source_auto_color` | Source auto-color | on | on / off | colours the course pointer, deviation bar, glideslope diamond and source tab by the nav source the pilot selected (NAVSRC): magenta for GPS, green for a VOR or localizer. Off: always the course pointer colour |
+| `vloc_color` | VOR/LOC color | `#00ff00` | colour | colour of the course pointer, deviation bar and source tab when a VOR or localizer receiver is the nav source |
+| `source_label_enabled` | Source label | on | on / off | shows which nav source the HSI is following (GPS, VLOC1, VOR2, LOC1 and so on): a tab on the readout panel, or plain text in a corner on the other layouts. Tapping it steps to the next source |
+| `heading_bug_enabled` | Heading bug | off | on / off | draws a bug on the rose at the selected heading (HEADBUG), greyed when that value is stale. Turn it on once an autopilot or this display publishes a selected heading |
+| `heading_bug_color` | Heading bug color | `#00ffff` | colour | colour of the selected-heading bug on the rose; a stale selected heading draws it grey whatever this is |
 | `touch_edit` | Touch to set HDG / CRS | on | on / off | touch the HDG or CRS readout, then turn the knob to set it: HDG sets HEADBUG, CRS sets NAV1CRS or NAV2CRS for the selected VLOC source. On GPS, CRS is editable only while the flight plan is in OBS: it sets the OBS course, and push syncs it to the bearing to the waypoint. Inner ring 1 deg, outer ring 10 deg; push syncs HDG to the heading or centres the CDI on CRS |
-| `track_indicator_enabled` | Track diamond | on | on / off | show the magenta GPS ground-track diamond (TRACK), above the speed gate |
-| `track_color` | Track diamond color | `#ff00ff` | colour | GPS ground-track diamond colour |
-| `track_min_speed` | Track min speed (kt) | `5` | 0 to 50, step 1 | hide the track diamond below this groundspeed (kt) |
-| `turn_rate_enabled` | Turn-rate trend | on | on / off | show the magenta turn-rate trend arc from the lubber line to the heading in 6 s at the present rate of turn (ROT), with marks at half and standard rate; hidden when ROT is absent, old, bad or failed |
-| `turn_rate_color` | Turn-rate trend color | `#ff00ff` | colour | turn-rate trend arc colour |
-| `center_symbol` | Center symbol | `aircraft` | `aircraft`, `none` | fixed ownship symbol at the rose centre; 'aircraft' is a silhouette (deliberately not a triangle -- a triangle reads as the TO/FROM / course indicator) |
-| `readout_layout` | Readout layout | `top_panel` | `top_panel`, `corners`, `split`, `inside`, `none` | placement of the integral actual-heading (HEAD), selected-heading (HEADBUG) and course (COURSE) readouts. top_panel = one sectioned panel across the top (outside the rose); corners = selected-heading + course boxes in the top corners; split = heading box above the rose, course/bug in the bottom corners; inside = every readout inside the rose (heading window at the top, selected heading and course in the upper quadrants, nav source and bearing labels in the lower ones), for a round face |
-| `numeral_scale` | Numeral size | `1.5` | 0.5 to 3, step 0.1 | compass-rose numeral/letter size as a multiple of the base tick font (larger = bigger rose numbers) |
-| `depth_rings` | Depth rings | off | on / off | faint concentric rings inside the rose (a light structural cue; real depth comes from the translucent face over the map, so these are off by default) |
-| `shadow_enabled` | Drop shadow | off | on / off | soft drop shadow on the static elements -- the rose disc and the readout panel -- for a raised, layered look; off by default |
-| `bearing1_enabled` | Bearing pointer 1 | off | on / off | make the single-bar RMI bearing needle (BRG1) available. It points at its one source, VOR1 or the ADF (Bearing pointer 1 source). It starts Off; the BRG tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own source |
-| `bearing1_source` | Bearing pointer 1 source | `vor1` | `vor1`, `adf1` | what the single-bar pointer points at, fixed for this installation: VOR1 (NAV1), or ADF1 for an aircraft with an ADF. An ADF pointer's readout shows ADF, the tuned frequency and the NDB ident looked up from the navaid db (not decoded); ANT mode shows ANT and no needle |
-| `bearing2_enabled` | Bearing pointer 2 | off | on / off | make the double-bar RMI bearing needle (BRG2) available. It points at its one source, VOR2 or the ADF (Bearing pointer 2 source). It starts Off; the BRG tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own source |
+| `track_indicator_enabled` | Track diamond | on | on / off | draws a diamond on the rose at the GPS ground track (TRACKM), so the gap from the lubber line shows the wind correction; it hides itself without a live track |
+| `track_color` | Track diamond color | `#ff00ff` | colour | colour of the GPS ground-track diamond on the rose |
+| `track_min_speed` | Track min speed (kt) | `5` | 0 to 50, step 1 | hides the track diamond below this groundspeed, where a GPS track wanders; raise it if the diamond swings while taxiing |
+| `turn_rate_enabled` | Turn-rate trend | on | on / off | draws an arc from the lubber line to the heading you will reach in 6 s at the present rate of turn (ROT), with marks at half and standard rate; hidden while that rate is missing or invalid |
+| `turn_rate_color` | Turn-rate trend color | `#ff00ff` | colour | colour of the turn-rate trend arc and its rate marks |
+| `center_symbol` | Center symbol | `aircraft` | `aircraft`, `none` | the fixed symbol at the centre of the rose: aircraft is a small aircraft outline, none leaves the centre clear (for a face over the moving map) |
+| `readout_layout` | Readout layout | `top_panel` | `top_panel`, `corners`, `split`, `inside`, `none` | where the heading, selected-heading and course readouts go. top_panel: one HDG \| MAG \| CRS panel above the rose, with the source and BRG tabs. corners: HDG and CRS boxes in the top corners. split: the heading above the rose, course and selected heading in the bottom corners. inside: every readout inside the rose, for a round face. none: no readouts |
+| `numeral_scale` | Numeral size | `1.5` | 0.5 to 3, step 0.1 | size of the heading numbers and N, E, S, W on the rose, against the tick-label size (1.5 = standard); raise it on a large HSI read from far away |
+| `depth_rings` | Depth rings | off | on / off | draws two faint rings inside the rose; a styling cue only, they mark no distance |
+| `shadow_enabled` | Drop shadow | off | on / off | draws a soft dark glow around the rose and under the readout panel so the HSI stands off a busy map or terrain behind it |
+| `bearing1_enabled` | Bearing pointer 1 | off | on / off | makes the single-bar bearing pointer (BRG1) available. It points at its one source, VOR1 or the ADF (Bearing pointer 1 source). It starts Off; the BRG tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own source |
+| `bearing1_source` | Bearing pointer 1 source | `vor1` | `vor1`, `adf1` | what the single-bar pointer points at, fixed for this installation: VOR1 (NAV1), or ADF1 for an aircraft with an ADF. An ADF pointer's readout shows ADF, the tuned frequency and the NDB ident from the navaid database; ANT mode shows ANT and no needle |
+| `bearing2_enabled` | Bearing pointer 2 | off | on / off | makes the double-bar bearing pointer (BRG2) available. It points at its one source, VOR2 or the ADF (Bearing pointer 2 source). It starts Off; the BRG tab steps NONE, BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own source |
 | `bearing2_source` | Bearing pointer 2 source | `vor2` | `vor2`, `adf1` | what the double-bar pointer points at, fixed for this installation: VOR2 (NAV2), or ADF1 -- the usual choice for a panel with one NAV and one ADF |
 | `bearing_color` | Bearing pointer color | `#00ffff` | colour | colour of both bearing needles, their labels and the BRG tab, whatever the source (source colour is the CDI's) |
-| `navaid_db_path` | Navaid db path | empty |  | navaids.sqlite (tools/build_navaid_db.py; on the Pi /data/makerplane-data/navaids/current/navaids.sqlite), for the ident of the NDB an ADF pointer is tuned to: the nearest NDB on that frequency within 75 NM. Empty: no ident is shown |
+| `navaid_db_path` | Navaid db path | empty |  | the navaid database from the navaids pack on the device, for the ident of the NDB an ADF pointer is tuned to: the nearest NDB on that frequency within 75 NM. Empty: the ADF readout shows no ident |
 
 <!-- /generated -->
 
@@ -360,7 +360,7 @@ FIX keys it reads by default: `HEAD`.
 |---|---|---|---|---|
 | `fg_color` | Foreground | `#ffffff` | colour | heading-text colour |
 | `bg_color` | Background | `#000000` | colour | background-box fill colour |
-| `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | 0 = transparent (show what's behind), 100 = solid |
+| `bg_opacity` | Background opacity (%) | `100` | 0 to 100, step 1 | how solid the instrument's background is: 100 is solid, 0 is clear, so the synthetic vision or map behind it shows through. Lower it on an instrument laid over another view |
 
 <!-- /generated -->
 

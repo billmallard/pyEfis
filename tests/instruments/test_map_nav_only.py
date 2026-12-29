@@ -396,5 +396,5 @@ def test_schema_exports_map_style_and_layer_water():
     from pyefis.editor import schema as sch
     opts = sch.build_schema()["instruments"]["moving_map"]["options"]
     assert opts["map_style"]["default"] == "standard"
-    assert opts["map_style"]["enum"] == ["standard", "nav_only"]
+    assert opts["map_style"]["enum"] == ["standard", "nav_only", "vfr"]
     assert opts["layer_water"]["default"] is True

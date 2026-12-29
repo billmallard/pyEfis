@@ -61,8 +61,8 @@ MAP_BUTTONS = {
     68: ("map-glide.yaml", "MAPGLIDE"),
 }
 #: Presses that bring a map key back to where it started: two for a toggle,
-#: three for the ND's off, arc, centred.
-MAP_CYCLE = {67: 3}
+#: three for the ND's off, arc, centred and the style's STD, NAV, VFR.
+MAP_CYCLE = {67: 3, 59: 3}
 #: fix-gateway's initial for each map key (DCLTR8, MAPCTL1, AIRSP4,
 #: map.yaml's MAPORIENT and MAPNDMODE, GLIDE2's MAPGLIDE).
 MAP_KEY_INITIAL = {
@@ -147,7 +147,8 @@ def panel_keys(fix):
     # its style, radar and METAR keys (MAPCTL1), at their initials.
     for key, initial in MAP_KEY_INITIAL.items():
         if key == "MAPSTYLE":
-            fix.db.define_item(key, key, "int", 0, 1, "index", 0, "")
+            # fix-gateway database/map.yaml: 0 to 2, VFR (CHARTSTYLE1).
+            fix.db.define_item(key, key, "int", 0, 2, "index", 0, "")
         elif key == "MAPORIENT":
             # fix-gateway database/map.yaml: 0 to 1, as shipped (BRF38).
             fix.db.define_item(key, key, "int", 0, 1, "index", 0, "")
@@ -316,10 +317,13 @@ def test_the_map_page_entries_are_the_old_stock_ones():
     # A hand-made panel that copies the wiki's list gets the commands stock
     # gave its keys up to BINDPANEL1: each of 53 to 63 as a stock release
     # before the split had it (66 to 68 came after it, and the button-file
-    # test above holds them to their buttons).
+    # test above holds them to their buttons). 59 changed after the split:
+    # CHARTSTYLE1 added VFR, so STYLE steps "MAPSTYLE, 1, 3", which no stock
+    # release had; the button-file test holds it to map-style.yaml.
     from pyefis.hmi.stock_bindings_history import STOCK_KEY_HISTORY
+    changed = {"TSBTN{id}59"}
     for b in _map_page_bindings():
-        if b["key"] in STOCK_KEY_HISTORY:
+        if b["key"] in STOCK_KEY_HISTORY and b["key"] not in changed:
             assert [b] in STOCK_KEY_HISTORY[b["key"]], b["key"]
     assert sum(b["key"] in STOCK_KEY_HISTORY for b in _map_page_bindings()) == 11
 
@@ -390,15 +394,28 @@ def test_each_map_button_file_writes_only_its_key(panel_keys, qtbot, slot):
     assert _changed(before, _watched(panel_keys)) == {key}
 
 
-def test_style_pulse_cycles_standard_and_nav_only(panel_keys):
-    # MAPSTYLE runs 0 to 1; the explicit span 2 makes the press leave 0.
+def test_style_pulse_cycles_standard_nav_only_and_vfr(panel_keys):
+    # CHARTSTYLE1: MAPSTYLE runs 0 to 2; the explicit span 3 steps STD,
+    # NAV, VFR and back to STD.
     _start_map_panel()
     style = panel_keys.db.get_item("MAPSTYLE")
     seen = []
-    for _ in range(3):
+    for _ in range(4):
         _pulse("TSBTN159")
         seen.append(style.value)
-    assert seen == [1, 0, 1]
+    assert seen == [1, 2, 0, 1]
+
+
+def test_style_button_names_the_style_set(panel_keys, qtbot):
+    # CHARTSTYLE1: the glass button reads the style the key holds, as the
+    # Tessera STYLE key does: STD, NAV, VFR.
+    hmi.initialize({"main": {"nodeID": 1}})
+    w = _button(qtbot, "map-style.yaml", visible=True)
+    style = panel_keys.db.get_item("MAPSTYLE")
+    for value, text in ((1, "NAV"), (2, "VFR"), (0, "STD")):
+        style.value = value
+        style.output_value()
+        assert w._button.text() == text
 
 
 def test_orientation_pulse_steps_track_up_and_north_up(panel_keys):
