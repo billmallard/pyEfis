@@ -1170,3 +1170,75 @@ def test_main_logs_the_three_build_lines_at_startup(
         "Build: fix-gateway 2.3.0, baseline-2026-12-03",
         "Build: pyefis-data 0.9.0, v0.9.0",
     ]
+
+
+# GLFIN1 (pyEfis#1093): name a vendor Qt syncs with glFlush, on the V3D only.
+def _drm(tmp_path, **cards):
+    """A fake /sys/class/drm: one entry per card, its device/driver a symlink
+    to a directory named after the kernel driver."""
+    root = tmp_path / "drm"
+    for card, driver in cards.items():
+        target = tmp_path / "drivers" / driver
+        target.mkdir(parents=True, exist_ok=True)
+        (root / card / "device").mkdir(parents=True)
+        (root / card / "device" / "driver").symlink_to(target)
+    return str(root)
+
+
+def test_v3d_flush_sync_sets_a_vendor_qt_flushes_for(tmp_path):
+    env = {}
+    note = main_module.v3d_flush_sync(
+        env, _drm(tmp_path, card0="v3d", card1="vc4-drm"))
+    assert env == {"force_gl_vendor": main_module.V3D_GL_VENDOR}
+    assert "GLFIN1" in note
+    # Qt's list (qopenglfunctions.cpp, flushShared): a substring match.
+    assert any(v in env["force_gl_vendor"]
+               for v in ("Apple", "ATI", "Intel", "NVIDIA"))
+    assert env["force_gl_vendor"].startswith("Broadcom")
+
+
+def test_v3d_flush_sync_leaves_other_gpus_alone(tmp_path):
+    env = {}
+    assert main_module.v3d_flush_sync(
+        env, _drm(tmp_path, card0="i915", card1="vc4-drm")) is None
+    assert env == {}
+
+
+def test_v3d_flush_sync_keeps_an_existing_force_gl_vendor(tmp_path):
+    env = {"force_gl_vendor": "mine"}
+    assert main_module.v3d_flush_sync(env, _drm(tmp_path, card0="v3d")) is None
+    assert env == {"force_gl_vendor": "mine"}
+
+
+def test_v3d_flush_sync_opt_out_keeps_glfinish(tmp_path):
+    env = {"PYEFIS_GL_FINISH": "1"}
+    assert main_module.v3d_flush_sync(env, _drm(tmp_path, card0="v3d")) is None
+    assert "force_gl_vendor" not in env
+
+
+def test_v3d_flush_sync_without_drm_sysfs(tmp_path):
+    env = {}
+    assert main_module.v3d_flush_sync(env, str(tmp_path / "none")) is None
+    assert env == {}
+
+
+def test_main_sets_the_gl_vendor_before_the_app_and_logs_it(
+    monkeypatch, config_files, patched_runtime, caplog
+):
+    # Mesa reads force_gl_vendor when the first GL display opens, so it must be
+    # in the environment before QApplication exists.
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    order = []
+    monkeypatch.setattr(main_module, "v3d_flush_sync",
+                        lambda: order.append("sync") or "GLFIN1 note")
+    real_init = FakeApp.__init__
+    monkeypatch.setattr(FakeApp, "__init__",
+                        lambda self, argv: (order.append("app"), real_init(self, argv))[1])
+
+    with caplog.at_level(logging.INFO), pytest.raises(SystemExit):
+        main_module.main()
+
+    assert order == ["sync", "app"]
+    assert "GLFIN1 note" in caplog.messages

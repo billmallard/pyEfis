@@ -362,9 +362,51 @@ def save_screenshot(target, path):
             glw.update()
     return ok
 
+# GLFIN1 (pyEfis#1093): the GL_VENDOR the V3D (Pi 5) reports to Qt.
+#
+# Before Qt composes a repainted QOpenGLWidget (the AI's viewport) it syncs
+# the widget's context with the window's (QOpenGLExtensions::flushShared,
+# qopenglfunctions.cpp in Qt 6.8).  It calls glFlush when GL_VENDOR contains
+# "Apple", "ATI", "Intel" or "NVIDIA", and glFinish for any other vendor:
+# on the V3D, which says "Broadcom", the GUI thread waited for the GPU to
+# finish every SVS frame, 12 ms of each (FRAME1, docs/perf/frame1).  On
+# Mesa's V3D a glFlush is enough: it submits the widget's jobs, and both
+# contexts submit on one DRM fd to the kernel's render queue, which runs one
+# job at a time in submission order (v3d_sched.c, credit_limit 1), so the
+# window's later read of that texture runs after them.  So we name a
+# vendor Qt flushes for, through Mesa's driconf option force_gl_vendor,
+# which must be in the environment before the first GL display opens.
+# Only GL_VENDOR changes; GL_RENDERER still says V3D.
+V3D_GL_VENDOR = "Broadcom (synced like Intel, pyEfis GLFIN1)"
+
+
+def v3d_flush_sync(environ=None, drm_root="/sys/class/drm"):
+    """Set force_gl_vendor for the V3D in *environ* (os.environ by default)
+    and return a line to log, or None when nothing was set.  Leaves
+    another GPU, an existing force_gl_vendor and PYEFIS_GL_FINISH=1 (keep
+    Qt's glFinish) alone."""
+    environ = os.environ if environ is None else environ
+    if environ.get("PYEFIS_GL_FINISH") == "1" or "force_gl_vendor" in environ:
+        return None
+    try:
+        cards = sorted(os.listdir(drm_root))
+    except OSError:
+        return None
+    for card in cards:
+        driver = os.path.join(drm_root, card, "device", "driver")
+        if os.path.basename(os.path.realpath(driver)) == "v3d":
+            environ["force_gl_vendor"] = V3D_GL_VENDOR
+            return ("V3D GPU: GL_VENDOR set to %r so Qt syncs the AI's GL "
+                    "widget with glFlush, not glFinish (GLFIN1; "
+                    "PYEFIS_GL_FINISH=1 turns it off)" % V3D_GL_VENDOR)
+    return None
+
+
 def main():
     global config_path
     global preferences
+    # GLFIN1: before QApplication, so Mesa reads it when the display opens.
+    gl_sync_note = v3d_flush_sync()
     # Share GL contexts app-wide (P5): the AI's QOpenGLWidget viewport
     # and any future GL surfaces resolve resources from one share group.
     QApplication.setAttribute(
@@ -482,6 +524,8 @@ def main():
         log.warning(note)
     seed_notes.clear()
     log.info("Starting pyEFIS")
+    if gl_sync_note:
+        log.info(gl_sync_note)
 
     # NFX1: send each write's quality flags in the Net-FIX order.
     fix_watchdog.use_spec_flag_order()
