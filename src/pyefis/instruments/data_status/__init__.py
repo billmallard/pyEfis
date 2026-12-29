@@ -266,6 +266,62 @@ def fmt_bytes(n):
     return f"{n} B" if n else "-"
 
 
+def installed_bytes(p):
+    """A catalog row's size once installed (PACKSIZE1), or None when its
+    manifest entry predates the ``installed_bytes`` field."""
+    v = p.get("installed_bytes")
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        return None
+    return v
+
+
+def pack_size_text(p):
+    """Row size text: both sizes when the manifest gives the installed one,
+    else the download size alone (as before the field existed)."""
+    dl = fmt_bytes(p.get("bytes", 0))
+    inst = installed_bytes(p)
+    if inst is None:
+        return dl
+    return f"{dl} download, {fmt_bytes(inst)} installed"
+
+
+def _already_current(p):
+    """The updater skips a selected pack whose installed cycle is the one it
+    would install, so that pack needs no new room."""
+    cyc = p.get("cycle")
+    return bool(p.get("installed") and cyc and cyc == p.get("available_cycle"))
+
+
+def room_needed(packs, *, fresh_root=False):
+    """Room the updater needs to install ``packs`` (catalog rows): each
+    pack's installed size (its download size when the manifest has none),
+    plus the largest download among the packs that unpack, since a zip stays
+    on disk until its unpack finishes and the updater installs one pack at a
+    time. A pack whose two sizes match is moved into place, so holds nothing
+    extra. Packs already at the available cycle are skipped, unless the
+    install goes to a different drive (``fresh_root``), where nothing is."""
+    total = held = 0
+    for p in packs:
+        if not fresh_root and _already_current(p):
+            continue
+        dl = p.get("bytes", 0) or 0
+        inst = installed_bytes(p)
+        total += dl if inst is None else inst
+        if inst is not None and inst != dl:
+            held = max(held, dl)
+    return total + held
+
+
+def installed_total(packs):
+    """Disk the installed packs take, from their manifest installed sizes,
+    or None when any installed pack's entry lacks the field (its download
+    size would understate the disk in use, which is what PACKSIZE1 fixes)."""
+    sizes = [installed_bytes(p) for p in packs if p.get("installed")]
+    if not sizes or any(s is None for s in sizes):
+        return None
+    return sum(sizes)
+
+
 # Pack kinds collapsed into display groups for the picker, in display order.
 _KIND_GROUP = {
     "navdata": "Navigation Data", "obstacles": "Navigation Data",
@@ -357,7 +413,6 @@ class PackPicker(QWidget):
         self.checks = {}                                  # id -> QCheckBox
         self.rows = {}                                     # id -> _PackRow
         self._chooser = None                               # drive-chooser overlay
-        self.bytes_by_id = {p["id"]: p.get("bytes", 0) for p in self.packs}
         # Opaque overlay: the picker is raised over the live data-status screen,
         # so its background must fully block what's behind it. A plain QWidget
         # ignores a stylesheet background unless WA_StyledBackground is set —
@@ -490,7 +545,7 @@ class PackPicker(QWidget):
         name.setFont(self._f(15))
         sev = p.get("severity", "white")
         col = {"amber": "#FFB000", "white": "#DDDDDD", "none": "#78BE78"}.get(sev, "#DDDDDD")
-        meta = QLabel(f"{fmt_bytes(p.get('bytes', 0))}    {p.get('status', '')}")
+        meta = QLabel(f"{pack_size_text(p)}    {p.get('status', '')}")
         meta.setStyleSheet(f"color:{col};")
         meta.setFont(self._f(13))
         # The whole row is the touch target; children must not intercept taps.
@@ -512,16 +567,23 @@ class PackPicker(QWidget):
         return [pid for pid, cb in self.checks.items() if cb.isChecked()]
 
     def _selected_bytes(self):
-        return sum(self.bytes_by_id.get(pid, 0) for pid in self.selected_ids())
+        """Room the selection needs on the target drive (see room_needed)."""
+        ids = set(self.selected_ids())
+        return room_needed([p for p in self.packs if p.get("id") in ids],
+                           fresh_root=self.chosen_root is not None)
 
     def _update_summary(self, *_):
         ids = self.selected_ids()
         total = self._selected_bytes()
         free = self.storage.get("free_bytes")
         over = free is not None and total > free
-        msg = f"{len(ids)} selected  -  {fmt_bytes(total)}"
         if over:
-            msg += f"   needs more than the {fmt_bytes(free)} free"
+            msg = (f"{len(ids)} selected  -  needs {fmt_bytes(total)}, "
+                   f"more than the {fmt_bytes(free)} free")
+        elif ids and not total:
+            msg = f"{len(ids)} selected  -  already installed"
+        else:
+            msg = f"{len(ids)} selected  -  needs {fmt_bytes(total)}"
         self.summary.setText(msg)
         self.summary.setStyleSheet("color:#FFB000;" if over else "color:#CCCCCC;")
         self.btn_install.setEnabled(bool(ids) and not over)
@@ -533,10 +595,15 @@ class PackPicker(QWidget):
     # --- storage chooser ---
     def _storage_text(self):
         st = self.storage
+        # The installed packs live on the catalog's drive; a newly chosen
+        # drive holds none of them, so the line drops the figure there.
+        used = installed_total(self.packs) if self.chosen_root is None else None
+        tail = f"  -  installed data uses {fmt_bytes(used)}" if used is not None else ""
         if st.get("free_bytes") is not None:
             return (f"Installing to {st.get('root')}  -  "
-                    f"{fmt_bytes(st['free_bytes'])} free of {fmt_bytes(st.get('total_bytes'))}")
-        return f"Installing to {st.get('root', '(default location)')}"
+                    f"{fmt_bytes(st['free_bytes'])} free of "
+                    f"{fmt_bytes(st.get('total_bytes'))}{tail}")
+        return f"Installing to {st.get('root', '(default location)')}{tail}"
 
     def open_drive_chooser(self, drives):
         """Overlay a list of candidate storage drives (from `drives --json`).
