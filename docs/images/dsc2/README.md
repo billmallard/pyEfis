@@ -1,0 +1,44 @@
+# DSC2 evidence: descriptor work changes no render
+
+DSC2 (pyEfis#1073) gives every option of the moving map, the synthetic-vision
+view and the attitude indicator a group, a tier, a unit, a range and a
+builder-facing help. None of that reaches the widget, so a render of each
+instrument must be identical before and after.
+
+- `moving_map_before_after.png`, `atitude_indicator_before_after.png`: left
+  `origin/dev`, right this branch, `tools/render_instrument.py` with no options.
+  The two halves are pixel-identical; so are renders with every attr option set
+  to its declared default.
+- `virtual_vfr_before_after.png`: the synthetic-vision view does not render
+  offscreen (it needs GL), so the tool draws its placeholder on both sides.
+  The option diff is the evidence for it.
+- `option_diff.txt`: every option's descriptor fields compared between the two
+  trees. Only presentation fields and ranges moved.
+
+## Regenerate
+
+From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`:
+
+```bash
+export QT_QPA_PLATFORM=offscreen
+for t in moving_map atitude_indicator virtual_vfr; do
+  PYTHONPATH=src python3 tools/render_instrument.py $t -o after_$t.png
+  (cd $DEV && PYTHONPATH=src python3 tools/render_instrument.py $t -o before_$t.png)
+done
+```
+
+The option diff dumps each `Prop` of `REGISTRY` from both trees and compares
+them field by field:
+
+```python
+import json, sys
+from pyefis.screens.screenbuilder_factory import REGISTRY
+out = {}
+for t, spec in sorted(REGISTRY.items()):
+    for p in spec.properties:
+        out[f"{t}.{p.name}"] = {k: repr(getattr(p, k)) for k in (
+            "kind", "default", "enum", "apply", "bindable", "token", "source",
+            "multi", "resolves", "label", "help", "minimum", "maximum", "step",
+            "group", "tier", "unit", "depends_on", "doc")}
+json.dump(out, open(sys.argv[1], "w"), indent=0, sort_keys=True)
+```
