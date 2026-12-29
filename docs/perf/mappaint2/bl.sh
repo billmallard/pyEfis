@@ -46,6 +46,7 @@ for run in $runs; do
   echo "$(date -Is) done $label: $(tail -1 $d/run.log)"
   sleep 5
 done
+mkdir -p $D/grabs
 for tree in ${GRABS:-}; do
   for mode in fresh hold; do
     o=$D/grabs/$tree-$mode; rm -rf "$o"
