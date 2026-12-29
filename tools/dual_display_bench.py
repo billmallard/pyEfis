@@ -612,10 +612,25 @@ ENGINE_KEYS = ("TACH1", "MAP1", "OILP1", "OILT1", "H2OT1", "VOLT", "CURRNT", "OA
 CYL = ("CHT11", "CHT12", "CHT13", "CHT14", "EGT11", "EGT12", "EGT13", "EGT14")
 
 
-def feed_values(t):
+# Where the feed starts: KSBA's area at 4500 ft (DSP3j's route). FRAME2
+# (pyEfis#1078) moves it with ``feed --origin`` to put the same flight
+# somewhere else, for example where no airport is in view.
+FEED_ORIGIN = (34.392858, -119.841493, 4500.0)
+
+
+def parse_origin(text):
+    """'LAT,LON[,ALT]' -> (lat, lon, alt); ALT defaults to FEED_ORIGIN's."""
+    parts = [float(x) for x in text.split(",")]
+    if len(parts) not in (2, 3):
+        raise ValueError("origin is LAT,LON[,ALT]: %r" % text)
+    return (parts[0], parts[1], parts[2] if len(parts) == 3 else FEED_ORIGIN[2])
+
+
+def feed_values(t, origin=FEED_ORIGIN):
     """The moving state at t seconds: every value changes every tick."""
-    v = {"LAT": 34.392858 + 0.0004 * t, "LONG": -119.841493 - 0.0004 * t,
-         "ALT": 4500 + 200 * math.sin(t / 7), "TALT": 4500,
+    lat0, lon0, alt0 = origin
+    v = {"LAT": lat0 + 0.0004 * t, "LONG": lon0 - 0.0004 * t,
+         "ALT": alt0 + 200 * math.sin(t / 7), "TALT": alt0,
          "PITCH": 3 * math.sin(t / 3), "ROLL": 20 * math.sin(t / 4),
          "HEAD": (270 + 10 * t) % 360, "TRACK": (270 + 10 * t) % 360,
          "IAS": 110 + 5 * math.sin(t / 5), "TAS": 118 + 5 * math.sin(t / 5), "GS": 120,
@@ -643,9 +658,9 @@ PARKED_KEYS = ("LAT", "LONG", "ALT", "TALT", "PITCH", "ROLL", "HEAD", "TRACK", "
                "GS", "VS", "ALAT")
 
 
-def parked_values(t):
-    v = feed_values(t)
-    v.update({k: feed_values(0.0)[k] for k in PARKED_KEYS})
+def parked_values(t, origin=FEED_ORIGIN):
+    v = feed_values(t, origin)
+    v.update({k: feed_values(0.0, origin)[k] for k in PARKED_KEYS})
     return v
 
 
@@ -669,11 +684,12 @@ def cmd_feed(a):
     n = 0
     period = 1.0 / a.hz
     flag_n = 0
+    origin = parse_origin(a.origin) if a.origin else FEED_ORIGIN
     while True:
         t = time.time() - t0
         if t > secs:
             break
-        vals = parked_values(t) if a.keys == "parked" else feed_values(t)
+        vals = parked_values(t, origin) if a.keys == "parked" else feed_values(t, origin)
         if a.keys == "attitude":
             vals = {k: vals[k] for k in ATTITUDE_KEYS}
         out = feed_lines(vals)
@@ -1812,6 +1828,8 @@ def main(argv=None):
     f.add_argument("--keys", choices=("all", "attitude", "parked"), default="all",
                    help="all: attitude, air data and engine; attitude: DSP3h's 13 keys; "
                         "parked: all, with attitude and position held still")
+    f.add_argument("--origin", default="",
+                   help="FRAME2: LAT,LON[,ALT] where the feed starts (default KSBA at 4500 ft)")
     f.add_argument("--flag-key", default="",
                    help="FIXCOAL1: toggle this key's fail flag every --flag-every seconds")
     f.add_argument("--flag-every", type=float, default=0.0)
