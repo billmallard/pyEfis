@@ -201,6 +201,8 @@ def build_data_status(
         kwargs["update_command"] = opts["update_command"]
     if "about_screen" in opts:
         kwargs["about_screen"] = opts["about_screen"]
+    if "data_config_path" in opts:
+        kwargs["data_config_path"] = opts["data_config_path"]
     return instrument("DataStatus")(**kwargs)
 
 
@@ -1683,9 +1685,11 @@ _register(InstrumentSpec(
              help="the charts are hidden above this range"),
         Prop("charts_path", "string", default="",
              label="VFR charts path",
-             help="the installed charts pack: a .pack file, a directory of "
-                  "them, or an extracted pack (on the Pi "
-                  "/data/makerplane-data/charts/current/)"),
+             help="the installed charts packs: a .pack file, a directory of "
+                  "them, or an extracted pack. On the device, the charts "
+                  "directory under the data root (/data/makerplane-data/"
+                  "charts), which covers every installed region; the Data "
+                  "Status page shows it under the VFR Charts row"),
         Prop("charts_cache_mb", "number", default=32.0, minimum=4,
              maximum=512, step=4, label="VFR charts: tile cache (MB)",
              help="decoded chart tiles kept in memory, about 0.4 MB each"),
@@ -2847,7 +2851,7 @@ _register(InstrumentSpec(
     # not a user-placed instrument, so hide it from the configurator palette.
     hidden=True,
     # The builder also accepts optional status_path / continue_screen /
-    # update_command; left out of the panel (they default sensibly) until there
+    # update_command / data_config_path; left out of the panel (they default sensibly) until there
     # is a reason to expose host-path plumbing in the editor.
 ))
 
