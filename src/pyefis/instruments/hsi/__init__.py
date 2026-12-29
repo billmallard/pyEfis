@@ -1192,6 +1192,80 @@ class HSI(QGraphicsView):
             del cache[next(iter(cache))]
         return img
 
+    # Cropped blits of the paint's widget-sized cache images (HSIPAINT1,
+    # pyEfis#1096). The rose, the overlay and the readout shadow are each a
+    # full-widget image that is mostly transparent; copying only the part
+    # that holds pixels is the same per-pixel blend on fewer pixels, so the
+    # frame is pixel-identical (helpers.opaque_rect). Only a 1:1 blit may be
+    # cropped: a scaled one (an image whose pixel ratio is not the screen's)
+    # is drawn whole, as before.
+
+    def _blit_is_1to1(self, pos, img, size=None):
+        dpr = float(self.devicePixelRatioF())
+        if img is None or img.isNull() or float(img.devicePixelRatio()) != dpr:
+            return False
+        if size is not None and (img.width() != round(size.width() * dpr)
+                                 or img.height() != round(size.height() * dpr)):
+            return False
+        x, y = pos.x() * dpr, pos.y() * dpr
+        return x == round(x) and y == round(y)
+
+    def _blit_cropped(self, c, pos, img, box):
+        """Draw `img` with its top-left at `pos`, copying only `box` (image
+        pixels; None: nothing in it to draw) when the blit is 1:1."""
+        if not self._blit_is_1to1(pos, img):
+            c.drawImage(pos, img)
+            return
+        if box is None:
+            return
+        dpr = float(img.devicePixelRatio())
+        c.drawImage(QPointF(pos.x() + box.x() / dpr, pos.y() + box.y() / dpr),
+                    img, QRectF(box))
+
+    def _opaque_box(self, img):
+        """helpers.opaque_rect of a cache image, kept by its cacheKey()."""
+        cache = getattr(self, "_opaque_box_cache", None)
+        if cache is None:
+            cache = self._opaque_box_cache = {}
+        key = img.cacheKey()
+        if key not in cache:
+            if len(cache) >= 8:
+                cache.clear()
+            cache[key] = helpers.opaque_rect(img)
+        return cache[key]
+
+    def _rose_reach_box(self, dpr):
+        """The square (image pixels at `dpr`) that holds every pixel of the
+        rotated rose at any heading: the bake's farthest drawn pixel from the
+        card centre, plus two pixels for the rotation's bilinear footprint.
+        Rotation keeps distances from the centre, so one box serves every
+        heading. Measured from the bake, so the shadow, ring and ticks need
+        no constants here; cached with it."""
+        base = self._rose_image()
+        key = (base.cacheKey(), dpr, self.width(), self.height())
+        cached = getattr(self, "_rose_reach_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        ss = base.width() / float(max(1, self.width()))
+        reach = None
+        for y, x0, x1 in helpers.opaque_rows(base):
+            for x in (x0, x1 + 1):
+                for yy in (y, y + 1):
+                    d = math.hypot(x / ss - self.cx, yy / ss - self.cy)
+                    reach = d if reach is None else max(reach, d)
+        box = None
+        if reach is not None:
+            reach += 2.0
+            left = max(0, int(math.floor((self.cx - reach) * dpr)))
+            top = max(0, int(math.floor((self.cy - reach) * dpr)))
+            right = min(int(round(self.width() * dpr)),
+                        int(math.ceil((self.cx + reach) * dpr)))
+            bottom = min(int(round(self.height() * dpr)),
+                         int(math.ceil((self.cy + reach) * dpr)))
+            box = QRect(left, top, right - left, bottom - top)
+        self._rose_reach_cache = (key, box)
+        return box
+
     def paintEvent(self, event):
         # The rose is static art on a rotating card: blit a cached
         # pre-rotated bake instead of having QGraphicsView re-render
@@ -1208,7 +1282,10 @@ class HSI(QGraphicsView):
         c.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         # 1:1 blit of the pre-rotated rose (#126); the rotation filter cost
         # lives in _rotated_rose_image and is paid only on step crossings.
-        c.drawImage(self.rect(), self._rotated_rose_image())
+        # Only the square the rose can reach is copied (HSIPAINT1).
+        rose = self._rotated_rose_image()
+        self._blit_cropped(c, QPointF(0, 0), rose,
+                           self._rose_reach_box(rose.devicePixelRatio()))
         c.save()
         c.translate(self.cx, self.cy)
         c.rotate(-self._heading)
@@ -1235,8 +1312,13 @@ class HSI(QGraphicsView):
         if self._turn_trend_shown():
             self._draw_turn_trend_rose(c)
 
-        # Put the static overlay image on the view
-        c.drawImage(self.rect(), self.overlay)
+        # Put the static overlay image on the view: its drawn part only
+        # (HSIPAINT1), or the whole image where it is not a 1:1 blit.
+        if self._blit_is_1to1(QPointF(0, 0), self.overlay, self.rect().size()):
+            self._blit_cropped(c, QPointF(0, 0), self.overlay,
+                               self._opaque_box(self.overlay))
+        else:
+            c.drawImage(self.rect(), self.overlay)
 
         # Compass numerals/letters drawn screen-upright at their (count - heading)
         # positions so they stay HORIZONTAL as the card rotates (Bill 2026-08-02),
@@ -1458,7 +1540,7 @@ class HSI(QGraphicsView):
         if baked is None:
             return
         img, pad = baked
-        c.drawImage(QPointF(-pad, -pad), img)
+        self._blit_cropped(c, QPointF(-pad, -pad), img, self._opaque_box(img))
 
     def _draw_readout_box(self, c, ax, ay, anchor, label, value, color,
                           value_color=None, fill_alpha=0.55):
