@@ -94,9 +94,10 @@ engages, and the message line says once what is short:
   setting is `sim` on an installation that is not a simulator.
 
 **The heights for each setting are not published yet.** They have been
-measured on a simulator model, and are held until the autopilot has an early
-caution that warns when the airplane drifts from what you asked for, and that
-caution is measured. Until then, use the limitation at the top of this page.
+measured on a simulator model, counting from the autopilot's early caution
+when the airplane drifts from what you asked for. They are under review, and
+are published here only once they are approved. Until then, use the
+limitation at the top of this page.
 
 ## The autopilot panel
 
