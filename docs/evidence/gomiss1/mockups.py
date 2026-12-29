@@ -145,6 +145,8 @@ def head(p, y, keys, lit=(), new=()):
     h = 46
     kw = (W - 20) / len(keys)
     for i, k in enumerate(keys):
+        if not k:
+            continue
         r = (10 + i * kw + 3, y + 4, kw - 6, h - 8)
         p.setBrush(QColor("#202020"))
         p.setPen(QPen(CYAN if k in new else (GREEN if k in lit else GREY), 3 if k in new or k in lit else 1))
@@ -191,32 +193,38 @@ def scenes(out):
     ])
 
     words_at_map = B(STRIP_H, fpl_strip, "MAP: STRAIGHT AHEAD 096\u00b0",
-                     "The plan holds 096\u00b0 until you choose", "Fly the missed")
+                     "Fly the missed: right turn to BOYVA", "Fly the missed")
+    # From either KTRI MDA the coded climb leg (096 to 2000) ends at the press,
+    # so the first leg flown is the turn (m1). The climb leg is drawn only for
+    # a go-around from below 2,000 ft (Design review, AER-9397, finding 1).
+    turn_leg = B(LEG_H, leg_line, "RIGHT TURN DIRECT BOYVA", "then hold at BOYVA, 4600 FT")
+    climb_leg = B(LEG_H, leg_line, "096\u00b0 TO 2000 FT", "then RIGHT turn direct BOYVA")
+    missed_ahead = B(LEG_H, leg_line, "STRAIGHT AHEAD 096\u00b0", "Missed: RIGHT to BOYVA, 4600 FT")
     # Option 1: the words, a leg line, and NAV kept through the MAP's suspend.
     panel(out, "option1.png", "Option 1: say it plainly, keep NAV on (no new mode)", [
         ("At the MAP: NAV stays on the final course; the strip says what the airplane does", [
             B(FMA_H, fma, "AP", "GPS", "", "ALT 2120", ""),
-            B(LEG_H, leg_line, "STRAIGHT AHEAD 096\u00b0", "Missed: 2000, then R turn BOYVA"),
+            missed_ahead,
             words_at_map]),
-        ("After the pilot's climb and Fly the missed: still coupled, the leg line says what ends the leg", [
+        ("After the pilot's climb and Fly the missed: still coupled, the right turn starts at once (as in m1)", [
             B(FMA_H, fma, "AP", "GPS", "", "VS +700", "ALT"),
-            B(LEG_H, leg_line, "096\u00b0 TO 2000 FT", "then R turn direct BOYVA, 4600")]),
-        ("At 2,000 ft: the turn", [
+            turn_leg]),
+        ("Only from below 2,000 ft (a balked landing): the climb leg first", [
             B(FMA_H, fma, "AP", "GPS", "", "VS +700", "ALT"),
-            B(LEG_H, leg_line, "R TURN DIRECT BOYVA", "then hold at BOYVA, R turns")]),
+            climb_leg]),
     ])
 
     # Option 2: option 1, and Fly the missed also loads the missed approach
-    # altitude into ALT SEL.
+    # altitude into ALT SEL, at or past the MAP and never while descending.
     panel(out, "option2.png", "Option 2: Fly the missed also sets the missed approach altitude", [
-        ("At the MAP: as option 1", [
+        ("At the MAP: as option 1, and the strip says what the button sets", [
             B(FMA_H, fma, "AP", "GPS", "", "ALT 2120", ""),
-            B(LEG_H, leg_line, "STRAIGHT AHEAD 096\u00b0", "Missed: 2000, then R turn BOYVA"),
+            missed_ahead,
             B(STRIP_H, fpl_strip, "MAP: STRAIGHT AHEAD 096\u00b0",
-              "Fly the missed sets ALT SEL 4600", "Fly the missed")]),
-        ("Fly the missed: ALT SEL reads 4600 and the PFD says who set it; the pilot climbs (VS)", [
+              "Fly the missed: right turn, ALT SEL 4600", "Fly the missed")]),
+        ("Fly the missed: ALT SEL reads 4600 and the PFD says who set it; the turn starts at once", [
             B(FMA_H, fma, "AP", "GPS", "", "VS +700", "ALT 4600"),
-            B(LEG_H, leg_line, "096\u00b0 TO 2000 FT", "then R turn direct BOYVA, 4600"),
+            turn_leg,
             B(MSG_H, message, "ALT SEL 4600: the missed approach altitude", CYAN)]),
         ("Pressed while descending: ALT SEL is not changed; the airplane levels at the MDA", [
             B(FMA_H, fma, "AP", "GPS", "", "VS -700", "ALT 2120"),
@@ -224,18 +232,21 @@ def scenes(out):
     ])
 
     # Option 3: one GO AROUND key: the climb, the missed and the altitude.
-    panel(out, "option3.png", "Option 3: one GO AROUND key (a new mode)", [
-        ("The control head gains a key (and a throttle switch may be wired to it)", [
-            B(HEAD_H, head, KEYS + ("GO AROUND",), lit=("AP", "NAV", "ALT"), new=("GO AROUND",))]),
+    # The key is drawn apart from the mode keys and in no proposed colour:
+    # its place and look are Bill's (Design review, finding 6).
+    panel(out, "option3.png", "Option 3: one GO AROUND key (a new mode, after IAS mode)", [
+        ("A GO AROUND key, apart from the mode keys (place and look not proposed here)", [
+            B(HEAD_H, head, KEYS, lit=("AP", "NAV", "ALT")),
+            B(HEAD_H, head, ("", "", "", "", "", "GO AROUND"))]),
         ("Pressed at the MAP: power is still the pilot's; everything else starts", [
-            B(FMA_H, fma, "AP", "GPS", "", "CLIMB +700", "ALT 4600", boxed=("vert",)),
-            B(LEG_H, leg_line, "096\u00b0 TO 2000 FT", "then R turn direct BOYVA, 4600"),
-            B(MSG_H, message, "GOING MISSED: ADD POWER", AMBER)]),
+            B(FMA_H, fma, "AP", "GPS", "", "CLIMB 90 KT", "ALT 4600", boxed=("vert",)),
+            turn_leg,
+            B(MSG_H, message, "GOING MISSED: ADD POWER (until power is set)", AMBER)]),
         ("Pressed 2 nm early: it climbs at once; the missed starts at the MAP, once climbing above the MDA", [
-            B(FMA_H, fma, "AP", "GPS", "", "CLIMB +700", "ALT 4600", boxed=("vert",)),
-            B(LEG_H, leg_line, "TO RW09 (MAP), NO TURN", "then 096\u00b0 to 2000, R turn BOYVA")]),
+            B(FMA_H, fma, "AP", "GPS", "", "CLIMB 90 KT", "ALT 4600", boxed=("vert",)),
+            B(LEG_H, leg_line, "TO RW09 (MAP), NO TURN", "then RIGHT turn BOYVA, 4600 FT")]),
         ("With the autopilot off: the flight director comes on in the same modes; AP not engaged", [
-            B(FMA_H, fma, "FD", "GPS", "", "CLIMB +700", "ALT 4600", boxed=("vert",))]),
+            B(FMA_H, fma, "FD", "GPS", "", "CLIMB 90 KT", "ALT 4600", boxed=("vert",))]),
     ])
 
     # The word for the MAP strip, side by side.

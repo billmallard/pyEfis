@@ -65,6 +65,16 @@ not the widgets.
 QT_QPA_PLATFORM=offscreen python mockups.py mock
 ```
 
+`strip_real.py` (from the Design review, AER-9397) draws only the FPL page's
+MAP strip, at the page's real geometry (649 px, 72 px banner, a 316 px text
+box), in DejaVu Sans, which is wider than the page's DejaVu Sans Condensed:
+a line that fits here fits on the page. It prints each line's width.
+`mock/strip_real_2x.png` is the same picture enlarged 2x, nearest-neighbour.
+
+```sh
+QT_QPA_PLATFORM=offscreen python strip_real.py <path to DejaVuSans.ttf> mock
+```
+
 ## Regenerate
 
 ```sh
