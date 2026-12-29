@@ -451,7 +451,11 @@ def _bg_opacity_prop():
     the editor's decimal-input limitation. apply='attr' -> widget.bg_opacity."""
     return Prop("bg_opacity", "integer", default=100, minimum=0, maximum=100,
                 step=1, label="Background opacity (%)",
-                help="0 = transparent (show what's behind), 100 = solid")
+                help="how solid the instrument's background is: 100 is "
+                     "solid, 0 is clear, so the synthetic vision or map "
+                     "behind it shows through. Lower it on an instrument "
+                     "laid over another view",
+                group="colour", tier="advanced", unit="%")
 
 
 def _ai_overlay_props(pitch_degrees_shown=50):
@@ -1233,45 +1237,76 @@ _register(InstrumentSpec(
     # direct FIX keys (no aux), so no fix_values.
     properties=[
         Prop("cdi_enabled", "boolean", default=True, label="CDI",
-             help="show the lateral course-deviation needle (CDI)"),
+             help="draws the course pointer and the deviation bar that "
+                  "shows how far you are off the selected course, with its "
+                  "NAV flag; turn it off for a heading-only compass",
+             group="display", tier="basic"),
         Prop("gsi_enabled", "boolean", default=True, label="Glideslope",
-             help="show the vertical glideslope needle (GSI)"),
+             help="draws the vertical scale and diamond on the right of the "
+                  "rose when the source has a glideslope or glidepath, with "
+                  "its GS flag; turn it off on a panel with no vertical "
+                  "guidance source",
+             group="display", tier="basic"),
         Prop("fg_color", "color", default="#ffffff", label="Foreground",
-             help="compass card, ring and text colour",
-             token="ink.primary"),
+             help="colour of the compass rose, its ticks and numerals, the "
+                  "lubber line, the aircraft symbol and the readout text",
+             token="ink.primary", group="colour", tier="advanced"),
         Prop("bg_color", "color", default="#000000", label="Background",
-             help="compass-disc fill colour",
-             token="surface.base"),
+             help="fill colour of the round compass face; the corners "
+                  "outside the rose are never filled",
+             token="surface.base", group="colour", tier="advanced"),
         # Fills the compass disc (not the box); 0 = transparent over the SVS/PFD.
         _bg_opacity_prop(),
         Prop("needle_color", "color", default="#ffff00", label="Needle color",
-             help="colour of the CDI/GSI deviation needles",
-             token="nav.ownship"),
+             help="colour of the glideslope diamond when the nav-source "
+                  "colour is off or no source is known; the deviation bar "
+                  "always takes the course pointer colour",
+             token="nav.ownship", group="colour", tier="advanced",
+             depends_on="gsi_enabled"),
         Prop("needle_width", "integer", default=3, minimum=1, maximum=10,
              step=1, label="Needle width",
-             help="width of the CDI/GSI deviation needles (px)"),
+             help="line width of the course pointer, the deviation bar and "
+                  "the bearing pointers; anything under 2 px draws as 2 px. "
+                  "Thinner suits a small HSI",
+             group="display", tier="advanced", unit="px"),
         Prop("course_color", "color", default="#ff00ff",
              label="Course pointer color",
-             help="selected-course pointer (the magenta CRS triangle)",
-             token="nav.course"),
+             help="colour of the course pointer and deviation bar on a GPS "
+                  "source, and on every source when the nav-source colour "
+                  "is off",
+             token="nav.course", group="colour", tier="advanced"),
         Prop("source_auto_color", "boolean", default=True,
              label="Source auto-color",
-             help="colour the course pointer and CDI by nav source -- magenta "
-                  "for GPS, the VOR/LOC colour for a VOR/LOC source (from NAVSRC)"),
+             help="colours the course pointer, deviation bar, glideslope "
+                  "diamond and source tab by the nav source the pilot "
+                  "selected (NAVSRC): magenta for GPS, green for a VOR or "
+                  "localizer. Off: always the course pointer colour",
+             group="colour", tier="advanced", doc="The-HSI#nav-sources"),
         Prop("vloc_color", "color", default="#00ff00", label="VOR/LOC color",
-             help="course pointer / CDI colour for a VOR or localizer source "
-                  "when source auto-color is on",
-             token="state.valid"),
+             help="colour of the course pointer, deviation bar and source "
+                  "tab when a VOR or localizer receiver is the nav source",
+             token="state.valid", group="colour", tier="advanced",
+             depends_on="source_auto_color"),
         Prop("source_label_enabled", "boolean", default=True,
              label="Source label",
-             help="show the nav-source annunciation (GPS / VLOC1 / VLOC2, or "
-                  "VOR/LOC when NAVTYPE is available) on the rose face"),
+             help="shows which nav source the HSI is following (GPS, VLOC1, "
+                  "VOR2, LOC1 and so on): a tab on the readout panel, or "
+                  "plain text in a corner on the other layouts. Tapping it "
+                  "steps to the next source",
+             group="display", tier="advanced", doc="The-HSI#nav-sources"),
         Prop("heading_bug_enabled", "boolean", default=False,
              label="Heading bug",
-             help="show the cyan heading bug at the selected heading (HEADBUG)"),
+             help="draws a bug on the rose at the selected heading "
+                  "(HEADBUG), greyed when that value is stale. Turn it on "
+                  "once an autopilot or this display publishes a selected "
+                  "heading",
+             group="display", tier="basic"),
         Prop("heading_bug_color", "color", default="#00ffff",
-             label="Heading bug color", help="heading-bug colour",
-             token="nav.reference"),
+             label="Heading bug color",
+             help="colour of the selected-heading bug on the rose; a stale "
+                  "selected heading draws it grey whatever this is",
+             token="nav.reference", group="colour", tier="advanced",
+             depends_on="heading_bug_enabled"),
         Prop("touch_edit", "boolean", default=True,
              label="Touch to set HDG / CRS",
              help="touch the HDG or CRS readout, then turn the knob to set it: "
@@ -1280,92 +1315,114 @@ _register(InstrumentSpec(
                   "the flight plan is in OBS: it sets the OBS course, and push "
                   "syncs it to the bearing to the waypoint. Inner ring 1 "
                   "deg, outer ring 10 deg; push syncs HDG to the heading or "
-                  "centres the CDI on CRS"),
+                  "centres the CDI on CRS",
+             group="controls", tier="advanced",
+             doc="The-HSI#setting-heading-and-course"),
         Prop("track_indicator_enabled", "boolean", default=True,
              label="Track diamond",
-             help="show the magenta GPS ground-track diamond (TRACK), "
-                  "above the speed gate"),
+             help="draws a diamond on the rose at the GPS ground track "
+                  "(TRACKM), so the gap from the lubber line shows the wind "
+                  "correction; it hides itself without a live track",
+             group="display", tier="advanced"),
         Prop("track_color", "color", default="#ff00ff",
-             label="Track diamond color", help="GPS ground-track diamond colour",
-             token="nav.course"),
+             label="Track diamond color",
+             help="colour of the GPS ground-track diamond on the rose",
+             token="nav.course", group="colour", tier="advanced",
+             depends_on="track_indicator_enabled"),
         Prop("track_min_speed", "integer", default=5, minimum=0, maximum=50,
              step=1, label="Track min speed (kt)",
-             help="hide the track diamond below this groundspeed (kt)"),
+             help="hides the track diamond below this groundspeed, where a "
+                  "GPS track wanders; raise it if the diamond swings while "
+                  "taxiing",
+             group="behaviour", tier="advanced", unit="kt",
+             depends_on="track_indicator_enabled"),
         Prop("turn_rate_enabled", "boolean", default=True,
              label="Turn-rate trend",
-             help="show the magenta turn-rate trend arc from the lubber line "
-                  "to the heading in 6 s at the present rate of turn (ROT), "
-                  "with marks at half and standard rate; hidden when ROT is "
-                  "absent, old, bad or failed"),
+             help="draws an arc from the lubber line to the heading you will "
+                  "reach in 6 s at the present rate of turn (ROT), with marks "
+                  "at half and standard rate; hidden while that rate is "
+                  "missing or invalid",
+             group="display", tier="advanced", doc="The-HSI#turn-rate"),
         Prop("turn_rate_color", "color", default="#ff00ff",
-             label="Turn-rate trend color", help="turn-rate trend arc colour",
-             token="nav.course"),
+             label="Turn-rate trend color",
+             help="colour of the turn-rate trend arc and its rate marks",
+             token="nav.course", group="colour", tier="advanced",
+             depends_on="turn_rate_enabled"),
         Prop("center_symbol", "enum", default="aircraft",
              enum=["aircraft", "none"], label="Center symbol",
-             help="fixed ownship symbol at the rose centre; 'aircraft' is a "
-                  "silhouette (deliberately not a triangle -- a triangle reads "
-                  "as the TO/FROM / course indicator)"),
+             help="the fixed symbol at the centre of the rose: aircraft is a "
+                  "small aircraft outline, none leaves the centre clear "
+                  "(for a face over the moving map)",
+             group="display", tier="advanced"),
         Prop("readout_layout", "enum", default="top_panel",
              enum=["top_panel", "corners", "split", "inside", "none"],
              label="Readout layout",
-             help="placement of the integral actual-heading (HEAD), selected-"
-                  "heading (HEADBUG) and course (COURSE) readouts. top_panel = one "
-                  "sectioned panel across the top (outside the rose); corners = "
-                  "selected-heading + course boxes in the top corners; split = "
-                  "heading box above the rose, course/bug in the bottom corners; "
-                  "inside = every readout inside the rose (heading window at the "
-                  "top, selected heading and course in the upper quadrants, nav "
-                  "source and bearing labels in the lower ones), for a round "
-                  "face"),
+             help="where the heading, selected-heading and course readouts "
+                  "go. top_panel: one HDG | MAG | CRS panel above the rose, "
+                  "with the source and BRG tabs. corners: HDG and CRS boxes "
+                  "in the top corners. split: the heading above the rose, "
+                  "course and selected heading in the bottom corners. "
+                  "inside: every readout inside the rose, for a round face. "
+                  "none: no readouts",
+             group="display", tier="basic", doc="The-HSI#in-the-configurator"),
         Prop("numeral_scale", "number", default=1.5, minimum=0.5, maximum=3.0,
              step=0.1, label="Numeral size",
-             help="compass-rose numeral/letter size as a multiple of the base "
-                  "tick font (larger = bigger rose numbers)"),
+             help="size of the heading numbers and N, E, S, W on the rose, "
+                  "against the tick-label size (1.5 = standard); raise it on "
+                  "a large HSI read from far away",
+             group="text", tier="advanced", unit="none"),
         Prop("depth_rings", "boolean", default=False, label="Depth rings",
-             help="faint concentric rings inside the rose (a light structural "
-                  "cue; real depth comes from the translucent face over the map, "
-                  "so these are off by default)"),
+             help="draws two faint rings inside the rose; a styling cue "
+                  "only, they mark no distance",
+             group="display", tier="advanced"),
         Prop("shadow_enabled", "boolean", default=False, label="Drop shadow",
-             help="soft drop shadow on the static elements -- the rose disc "
-                  "and the readout panel -- for a raised, layered look; off "
-                  "by default"),
+             help="draws a soft dark glow around the rose and under the "
+                  "readout panel so the HSI stands off a busy map or "
+                  "terrain behind it",
+             group="display", tier="advanced"),
         Prop("bearing1_enabled", "boolean", default=False,
              label="Bearing pointer 1",
-             help="make the single-bar RMI bearing needle (BRG1) available. "
+             help="makes the single-bar bearing pointer (BRG1) available. "
                   "It points at its one source, VOR1 or the ADF (Bearing "
                   "pointer 1 source). It starts Off; the BRG tab steps NONE, "
                   "BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own "
-                  "source"),
+                  "source",
+             group="display", tier="basic", doc="The-HSI#reading-it"),
         Prop("bearing1_source", "enum", default="vor1",
              enum=["vor1", "adf1"], label="Bearing pointer 1 source",
              help="what the single-bar pointer points at, fixed for this "
                   "installation: VOR1 (NAV1), or ADF1 for an aircraft with an "
                   "ADF. An ADF pointer's readout shows ADF, the tuned "
-                  "frequency and the NDB ident looked up from the navaid db "
-                  "(not decoded); ANT mode shows ANT and no needle"),
+                  "frequency and the NDB ident from the navaid database; "
+                  "ANT mode shows ANT and no needle",
+             group="data", tier="basic", depends_on="bearing1_enabled",
+             doc="The-HSI#adf"),
         Prop("bearing2_enabled", "boolean", default=False,
              label="Bearing pointer 2",
-             help="make the double-bar RMI bearing needle (BRG2) available. "
+             help="makes the double-bar bearing pointer (BRG2) available. "
                   "It points at its one source, VOR2 or the ADF (Bearing "
                   "pointer 2 source). It starts Off; the BRG tab steps NONE, "
                   "BRG 1, BRG 2, BOTH, skipping a pointer on the CDI's own "
-                  "source"),
+                  "source",
+             group="display", tier="basic", doc="The-HSI#reading-it"),
         Prop("bearing2_source", "enum", default="vor2",
              enum=["vor2", "adf1"], label="Bearing pointer 2 source",
              help="what the double-bar pointer points at, fixed for this "
                   "installation: VOR2 (NAV2), or ADF1 -- the usual choice for "
-                  "a panel with one NAV and one ADF"),
+                  "a panel with one NAV and one ADF",
+             group="data", tier="basic", depends_on="bearing2_enabled",
+             doc="The-HSI#adf"),
         Prop("bearing_color", "color", default="#00ffff",
              label="Bearing pointer color",
              help="colour of both bearing needles, their labels and the BRG "
                   "tab, whatever the source (source colour is the CDI's)",
-             token="nav.reference"),
+             token="nav.reference", group="colour", tier="advanced"),
         Prop("navaid_db_path", "string", default="", label="Navaid db path",
-             help="navaids.sqlite (tools/build_navaid_db.py; on the Pi "
-                  "/data/makerplane-data/navaids/current/navaids.sqlite), for "
-                  "the ident of the NDB an ADF pointer is tuned to: the "
-                  "nearest NDB on that frequency within 75 NM. Empty: no "
-                  "ident is shown"),
+             help="the navaid database from the navaids pack on the device, "
+                  "for the ident of the NDB an ADF pointer is tuned to: the "
+                  "nearest NDB on that frequency within 75 NM. Empty: the "
+                  "ADF readout shows no ident",
+             group="data", tier="advanced", doc="The-HSI#in-yaml"),
     ],
     encoder=EncoderSupport(editable=True, outer_ring=True),
     preview={"heading": 87, "course": 110, "track": 78, "gs": 120,
