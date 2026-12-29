@@ -22,12 +22,14 @@
 
 import logging
 
+from PyQt6.QtGui import QImage
 
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
 from pyefis.instruments.map.chart_tiles import ChartTiles, level_for
 from pyefis.instruments.map.layers import (JobWorkerLayer, RenderHistory,
                                            paint_window_images, range_bucket,
                                            range_gate, register_layer,
+                                           window_covers_viewport,
                                            window_grid)
 
 log = logging.getLogger(__name__)
@@ -61,6 +63,7 @@ class ChartsLayer(JobWorkerLayer):
         super().__init__()
         self._tiles = None          # ChartTiles
         self._img = None            # (QImage, key, meta)
+        self._cover = None          # the entry covers() judged opaque
         self._history = RenderHistory()
         self._max_nm = self._MAX_NM
 
@@ -100,12 +103,29 @@ class ChartsLayer(JobWorkerLayer):
             img = self._img
         return img is not None and img[1] == key
 
+    def covers(self, x):
+        # Opaque over the viewport: the window for this very key, every
+        # pixel charted (RGB32), and its square reaching every corner. The
+        # entry is kept for paint(), so a window the worker publishes in
+        # between cannot leave a hole over the skipped layers.
+        self._cover = None
+        if not self._shown(x):
+            return False
+        with self._lock:
+            img = self._img
+        if (img is not None and img[1] == self._key(x)
+                and img[0].format() == QImage.Format.Format_RGB32
+                and window_covers_viewport(x, img)):
+            self._cover = img
+        return self._cover is not None
+
     def paint(self, p, x):
         if not self._shown(x):
             return
         key = self._key(x)
         with self._lock:
-            img = self._img
+            img = self._img if self._cover is None else self._cover
+            self._cover = None
             have = img is not None and img[1] == key
         if not have and not getattr(x, "defer_render", False):
             self._post((key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,

@@ -5,7 +5,7 @@ screen resolution and blitted smooth."""
 import math
 
 import numpy as np
-from PyQt6.QtGui import QImage, QPainter
+from PyQt6.QtGui import QColor, QImage, QPainter
 
 from pyefis.instruments import map as moving_map
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
@@ -198,3 +198,94 @@ def test_window_grid_exact_and_its_cap():
     assert window_grid(40.0, -105.0, 10.0, 800, 480, 240, exact=True,
                        max_n=1024)[:2] == window_grid(
                            40.0, -105.0, 10.0, 800, 480, 240, max_n=1024)[:2]
+
+
+# --- an opaque chart hides what is under it (CHARTSMOOTH1) ---------------------
+
+class _Under(moving_map.layers.MapLayer):
+    """A layer under the chart that paints green and records its calls."""
+    id = "under_probe"
+    z = 0
+
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def paint(self, p, x):
+        self.calls.append("paint")
+        p.fillRect(0, 0, int(x.w), int(x.h), QColor(0, 255, 0))
+
+    def paint_hidden(self, p, x):
+        self.calls.append("hidden")
+
+
+def _chart_map(qtbot, tiles, range_nm=1.0):
+    lat0, lon0 = centre(2, *K2, 320, 320)
+    m = moving_map.MovingMap()
+    qtbot.addWidget(m)
+    m.layer_charts = True
+    m.charts_path = str(tiles)
+    m.range_nm = range_nm
+    m.resize(400, 300)
+    m._lat, m._lon, m._track = lat0, lon0, 30.0
+    m._build_layers()
+    lay = {layer.id: layer for layer in m._layers}["charts"]
+    x = m._transform()
+    job = (lay._key(x), x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
+           x.range_px)
+    lay._store(job, lay._work(job))           # the window, published
+    under = _Under()
+    m._layers.insert(0, under)
+    return m, lay, under
+
+
+def _paint(m):
+    img = QImage(m.width(), m.height(), QImage.Format.Format_RGB32)
+    p = QPainter(img)
+    m._layer_gen += 1                          # a fresh layer image
+    m._paint_layers(p)
+    p.end()
+    return img
+
+
+def test_an_opaque_chart_skips_the_layers_under_it(fix, qtbot, tmp_path,
+                                                   monkeypatch):
+    m, lay, under = _chart_map(qtbot, write_pack(tmp_path / "p.pack",
+                                                 _tiles_k2()))
+    assert lay.covers(m._transform())
+    skipped = _paint(m)
+    assert under.calls == ["hidden"]           # kept current, not blitted
+    # The same frame with the skip off: the green under it never shows.
+    monkeypatch.setattr(lay, "covers", lambda x: False)
+    under.calls.clear()
+    drawn = _paint(m)
+    assert under.calls == ["paint"]
+    assert skipped == drawn
+    assert skipped.pixelColor(5, 5).rgba() == RED
+
+
+def test_a_chart_with_a_hole_skips_nothing(fix, qtbot, tmp_path):
+    # Range wide enough that the window runs off the one tile: clear
+    # pixels, so the window is not RGB32 and hides nothing.
+    m, lay, under = _chart_map(qtbot, write_pack(tmp_path / "p.pack",
+                                                 _tiles_k2()), range_nm=20.0)
+    assert not lay.covers(m._transform())
+    _paint(m)
+    assert under.calls == ["paint"]
+
+
+def test_terrain_under_a_chart_keeps_requesting_its_window(qapp):
+    # Hidden, the relief still asks for the window at the new pose, so it
+    # is there the moment the chart stops covering (zoomed past its gate).
+    from types import SimpleNamespace
+
+    from pyefis.instruments.map.layers.terrain import TerrainLayer
+    t = TerrainLayer()
+    t._cache = object()                         # a tile source
+    t._owner = SimpleNamespace(_alt_ft=1000.0, terrain_mode="relief")
+    posted = []
+    t._post = posted.append
+    x = _xf(39.6, -104.9, 5.0)
+    x.defer_render = False
+    t.paint_hidden(None, x)                     # no painter is touched
+    assert len(posted) == 1 and posted[0][0] == t._key(x)

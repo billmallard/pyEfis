@@ -463,6 +463,20 @@ class MapLayer:
     def on_toggle(self, on):
         self.enabled = on
 
+    def covers(self, xform):
+        """True when this layer's paint at *xform* is opaque over the whole
+        viewport (CHARTSMOOTH1). The map then skips the background and the
+        layers under this one, calling their ``paint_hidden`` instead: they
+        would be painted over pixel for pixel. Asked once a layer paint,
+        just before it. Default False."""
+        return False
+
+    def paint_hidden(self, painter, xform):
+        """Called in place of ``paint`` while a layer above ``covers`` the
+        viewport: whatever the layer still owes with nothing to show, such
+        as keeping its async window current for when it shows again.
+        Default: nothing."""
+
     def paint_off(self, painter, xform):
         """What the layer still draws into the layer image while the pilot
         has it off (MAPCTL3: the traffic layer's alerted targets,
