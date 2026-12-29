@@ -541,6 +541,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._layer_own = None
         self._layer_key = None
         self._partial_paint = False
+        self._halo_cache = None                 # (s, ownship halo path)
         self._frame_timer = QTimer(self)
         self._frame_timer.timeout.connect(self._frame_tick)
         self._frame_timer.start(int(round(1000.0 / self._frame_rate)))
@@ -2125,7 +2126,11 @@ class MovingMap(LiveBindingMixin, QWidget):
         if self._radar_drawn():
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QBrush(self._OWNSHIP_RADAR_HALO))
-            p.drawPath(self.ownship_halo_ring(arrow, s))
+            # The ring depends on s alone; the stroke and the two boolean
+            # path operations are made once per size (MAPPAINT2).
+            if self._halo_cache is None or self._halo_cache[0] != s:
+                self._halo_cache = (s, self.ownship_halo_ring(arrow, s))
+            p.drawPath(self._halo_cache[1])
         p.setPen(QPen(QColor(Qt.GlobalColor.black), 1))
         p.setBrush(QBrush(col))
         p.drawPolygon(arrow)
