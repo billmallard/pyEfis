@@ -5,7 +5,7 @@
 # (it holds XPBENCH_TOKEN). Adapted from NOPT1's kit (docs/evidence/nopt1,
 # AER-9190). GOMISS1 is under the autopilot epic (pyEfis#651), so it asks for
 # the any-time pass (sim_bench.md).
-#   KEY=<beelink key> sh orchestrate.sh RUN map|early|turn
+#   KEY=<beelink key> sh orchestrate.sh RUN map|early|turn|late
 # Before: this tree with this kit at ~/bench-scratch/AER-9376/pyefis
 # on the Beelink (push.sh). Nothing is staged: the page runs offscreen from
 # that scratch tree beside the kiosk, on the same bus.
@@ -21,7 +21,7 @@
 #    gateway's journal for the flight and the session record are collected.
 set -u
 RUN=${1:?run name, e.g. s1}
-MODE=${2:?map, early or turn}
+MODE=${2:?map, early, turn or late}
 case "$MODE" in turn) PROF=profile_r05.yaml;; *) PROF=profile_r09.yaml;; esac
 D=$(cd "$(dirname "$0")" && pwd)
 B=http://10.110.10.167:8770
@@ -54,7 +54,7 @@ done
 say "sitlbench in attitude"
 
 # 1. the bench lock
-$BL "cd $R; rm -rf $RUN; mkdir -p $RUN; setsid nohup timeout 3000 flock -w 900 /tmp/pyefis-bench.lock sh $KIT/bench_hold.sh $RUN > $RUN/bench_hold.out 2>&1 < /dev/null & echo hold asked" | tee -a "$LOG"
+$BL "cd $R; rm -rf $RUN; mkdir -p $RUN; setsid nohup timeout 6000 flock -w 900 /tmp/pyefis-bench.lock sh $KIT/bench_hold.sh $RUN > $RUN/bench_hold.out 2>&1 < /dev/null & echo hold asked" | tee -a "$LOG"
 n=0
 until $BL "test -f $R/$RUN/LOCKED"; do
   n=$((n+1))
@@ -100,7 +100,7 @@ while :; do
   case "$ST" in queued|flying) ;; *) say "session ended before the hold: $S"; exit 1;; esac
   [ "$PH" = holding ] && break
   n=$((n+1))
-  [ $n -gt 180 ] && { say "not holding after 30 min (outside the window?): $S"; cancel; exit 1; }
+  [ $n -gt 360 ] && { say "not holding after 60 min: $S"; cancel; exit 1; }
   sleep 10
 done
 say "holding"
