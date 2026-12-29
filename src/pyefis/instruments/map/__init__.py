@@ -6,12 +6,13 @@
 
 import itertools
 import math
+import re
 import time
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter,
                          QPainterPath, QPainterPathStroker, QPen,
-                         QPolygonF)
+                         QPolygonF, QRegion)
 from PyQt6.QtWidgets import QPinchGesture, QWidget
 
 import pyavtools.fix as fix
@@ -539,6 +540,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._layer_x = None
         self._layer_own = None
         self._layer_key = None
+        self._partial_paint = False
+        self._halo_cache = None                 # (s, ownship halo path)
         self._frame_timer = QTimer(self)
         self._frame_timer.timeout.connect(self._frame_tick)
         self._frame_timer.start(int(round(1000.0 / self._frame_rate)))
@@ -551,6 +554,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.perf = MapPerfStats()
         self._map_perf_log = False
         self._map_perf_overlay = False
+        self._perf_chip_rect = None             # where the chip was drawn
         self._perf_last_gesture_ns = None
         self._perf_settle_pending = False
 
@@ -813,29 +817,71 @@ class MovingMap(LiveBindingMixin, QWidget):
         still call update() directly.
 
         What only the overlay draws -- the ND data blocks and scales
-        (``nd.signature``) and the magnetic track in the TRK box -- repaints
-        without redrawing the layers (MAPPAINT1): see _paint_layers."""
+        (``nd.signature``), the magnetic track in the TRK box and, north up,
+        the ownship arrow's heading -- repaints without redrawing the layers
+        (MAPPAINT1, MAPPAINT2): see _paint_layers."""
         if not self.isVisible():
             return
         pose = self._clock_pose()
-        overlay = (round(self._track * 4.0),
+        overlay = (round(self._track * 4.0), round(self.view_track() * 4.0),
                    map_nd.signature(self, self._nd_read)
                    if self.nd_active() else None)
         if pose != self._frame_last_pose or self._frame_dirty:
             self._frame_last_pose = pose
-            self._frame_last_overlay = overlay
             self._frame_dirty = False
-            self.update()
-        elif overlay != self._frame_last_overlay:
+            if self._layer_key is None \
+                    or self._layer_image_key() != self._layer_key:
+                self._frame_last_overlay = overlay
+                self.update()
+                return
+            # A whole repaint since the last tick (an ND or overlay repaint
+            # that found the pose moved) has drawn the layers here already;
+            # another would reuse that image and draw what is on screen
+            # (MAPPAINT2). The overlay is checked as on any other tick.
+        if overlay != self._frame_last_overlay:
             self._frame_last_overlay = overlay
-            # Not self.update(): the layer image stays valid.
-            QWidget.update(self)
+            # Not self.update(): the layer image stays valid. Without the ND
+            # the overlay key is the track alone, which only ownship's arrow
+            # reads, so only its square (and the perf chip's numbers) is
+            # repainted (MAPPAINT2).
+            region = None if self.nd_active() else self._ownship_dirty_region()
+            if region is None:
+                QWidget.update(self)
+            else:
+                QWidget.update(self, region)
+
+    def _ownship_dirty_region(self):
+        """The part of the widget an ownship turn repaints, or None for the
+        whole widget: the square the arrow and its radar halo can reach at
+        any angle, about where the layer image has it (the next paint reuses
+        that image), and while the perf chip is drawn the box its numbers can
+        fill at their widest. None until a layer image exists, and while the
+        view is offset: the CTR chip's countdown is redrawn by whatever
+        repaints the map."""
+        if self._layer_img is None or self._layer_x is None or self.is_offset:
+            return None
+        s = max(8.0, self.width() * 0.025)
+        # The arrow's points lie within s of its centre; the halo ring
+        # reaches max(2, 0.15 s) past them, the outline half a px, and
+        # antialiasing one more.
+        r = s + max(2.0, 0.15 * s) + 3.0
+        c = self._layer_x.to_screen(*self._layer_own)
+        region = QRegion(QRectF(c.x() - r, c.y() - r, 2.0 * r, 2.0 * r)
+                         .toAlignedRect().adjusted(-1, -1, 1, 1))
+        if self._map_perf_overlay:
+            if self._perf_chip_rect is None:
+                return None
+            region += QRegion(self._perf_chip_rect.toAlignedRect()
+                              .adjusted(-1, -1, 1, 1))
+        return region
 
     def _clock_pose(self):
         """The view, quantized to what moves pixels: position to half a
         screen px, track to 0.25 deg, altitude to 100 ft. The frame clock
         repaints the layers when it changes; between changes they stay
-        where they were drawn."""
+        where they were drawn. The track is the one the rotation is built
+        from, so north up a turn moves only ownship (MAPPAINT2): no layer
+        reads the track but through the transform's rotation."""
         # Metres per screen px as the transform draws them: range_nm spans
         # range_px (the compass radius in ND mode, about 280 px on a
         # 650x1000 portrait panel), not half the height, which made the
@@ -844,7 +890,7 @@ class MovingMap(LiveBindingMixin, QWidget):
             1.0, self._range_px(self.height()))
         q = max(1e-7, (0.5 * m_per_px) / M_PER_DEG_LAT)  # deg per half-px
         return (round(self._lat / q), round(self._lon / q),
-                round(self.view_track() * 4.0),
+                round(self.view_rotation_track() * 4.0),
                 round(self._alt_ft / 100.0),
                 self.view_orientation(), float(self.range_nm),
                 round(self._pan_e), round(self._pan_n),
@@ -1259,6 +1305,13 @@ class MovingMap(LiveBindingMixin, QWidget):
         minus the screen rotation)."""
         return self.view_track() - math.degrees(x.rot)
 
+    def view_rotation_track(self):
+        """The track the map's rotation is built from: ``view_track`` while
+        the view is track up, 0 while it is north up (the manual rotation
+        offset comes on top of either)."""
+        return self.view_track() if self.view_orientation() == "track_up" \
+            else 0.0
+
     def view_orientation(self):
         """The orientation on screen: the ND is track-up whatever
         ``orientation`` says, which is kept for when the ND is switched off,
@@ -1496,9 +1549,7 @@ class MovingMap(LiveBindingMixin, QWidget):
             return (self._pan_e, self._pan_n)
         px = (max(1.0, self._range_px(self.height() or 1))
               / max(1.0, float(self.range_nm) * NM_M))      # screen px / metre
-        track = self.view_track() if self.view_orientation() == "track_up" \
-            else 0.0
-        rot = math.radians(track + self._rot_offset)
+        rot = math.radians(self.view_rotation_track() + self._rot_offset)
         c, s = math.cos(rot), math.sin(rot)
         # View centre moves opposite the finger drag, un-rotated to world ENU.
         self._pan_e += (-dx * c + dy * s) / px
@@ -1999,9 +2050,7 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     # --- painting ----------------------------------------------------------
     def _transform(self):
-        track = self.view_track() if self.view_orientation() == "track_up" \
-            else 0.0
-        rot = track + self._rot_offset
+        rot = self.view_rotation_track() + self._rot_offset
         anchor = self._anchor_frac()
         # View centre = ownship + the manual pan offset (east/north metres).
         # Feeding the OFFSET centre as the transform origin keeps every layer
@@ -2055,6 +2104,9 @@ class MovingMap(LiveBindingMixin, QWidget):
             QTimer.singleShot(0, self._init_live_bindings_once)
         self._sync_style()
         self._ui_targets = []
+        # Less than the whole widget: an ownship turn (_frame_tick), or an
+        # expose; the screen outside the region keeps the last frame.
+        self._partial_paint = event.region().boundingRect() != self.rect()
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         x = self._paint_layers(p)
@@ -2081,7 +2133,11 @@ class MovingMap(LiveBindingMixin, QWidget):
         if self._radar_drawn():
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QBrush(self._OWNSHIP_RADAR_HALO))
-            p.drawPath(self.ownship_halo_ring(arrow, s))
+            # The ring depends on s alone; the stroke and the two boolean
+            # path operations are made once per size (MAPPAINT2).
+            if self._halo_cache is None or self._halo_cache[0] != s:
+                self._halo_cache = (s, self.ownship_halo_ring(arrow, s))
+            p.drawPath(self._halo_cache[1])
         p.setPen(QPen(QColor(Qt.GlobalColor.black), 1))
         p.setBrush(QBrush(col))
         p.drawPolygon(arrow)
@@ -2187,6 +2243,18 @@ class MovingMap(LiveBindingMixin, QWidget):
         copy."""
         key = self._layer_image_key()
         img, x = self._layer_img, self._layer_x
+        if (img is not None and self._partial_paint and not self.nd_active()
+                and key[0] == self._layer_key[0]
+                and key[3:] == self._layer_key[3:]):
+            # A partial repaint goes over the frame on screen, so it is drawn
+            # from the image that frame was: a pose or a layer publish since
+            # (key[2], key[1]) is the next tick's whole-widget repaint, as it
+            # would be without this one. Redrawing the layers here would
+            # leave the screen outside the region a step behind them.
+            # update() repaints the whole widget (key[0]).
+            p.drawImage(QPointF(0.0, 0.0), img)
+            self.perf.layer_reuses += 1
+            return x
         if img is not None and key == self._layer_key:
             keep = map_nd.keep_out(self, x, self._layer_own) \
                 if self.nd_active() else ()
@@ -2648,6 +2716,15 @@ class MovingMap(LiveBindingMixin, QWidget):
             + 2 * pad
         bh = lh * len(lines) + 2 * pad
         box = QRectF(6.0, self.height() - bh - 6.0, bw, bh)
+        # The most these lines can fill, every number at 8 digits and the
+        # settle line shown: what an ownship-only repaint must cover of the
+        # chip (_ownship_dirty_region).
+        widest = max(p.fontMetrics().horizontalAdvance(
+            re.sub(r"[0-9.]+", "8888888.8", s))
+            for s in lines + ["settle 0 ms"]) + 2 * pad
+        tallest = lh * 3 + 2 * pad
+        self._perf_chip_rect = QRectF(box.x(), self.height() - tallest - 6.0,
+                                      max(bw, widest), max(bh, tallest))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(20, 20, 20, 170)))
         p.drawRoundedRect(box, 4.0, 4.0)

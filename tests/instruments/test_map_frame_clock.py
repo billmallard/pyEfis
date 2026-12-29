@@ -163,6 +163,10 @@ def test_lone_rotate_by_outside_gesture_paints_within_one_tick(fix, qtbot):
     w.resize(300, 300)
     w.show()
     qtbot.waitExposed(w)
+    # Let the first (expose) paint land before the stub: one that lands
+    # after rotate_by draws the rotated view itself, and the clock then
+    # rightly asks for no other (MAPPAINT2).
+    qtbot.waitUntil(lambda: w._layer_key is not None, timeout=1000)
     paints = []
     w.update = lambda: paints.append(1)
     w.rotate_by(5.0)
@@ -181,6 +185,7 @@ def test_rotate_by_burst_in_gesture_paints_at_most_4_in_100ms(fix, qtbot):
     w.resize(300, 300)
     w.show()
     qtbot.waitExposed(w)
+    qtbot.waitUntil(lambda: w._layer_key is not None, timeout=1000)
     assert w.gesture_frame_rate == 30.0
     paints = []
     w.update = lambda: paints.append(1)
@@ -232,6 +237,7 @@ def test_rapid_pinch_updates_do_not_starve_the_frame_clock(fix, qtbot):
     w.resize(300, 300)
     w.show()
     qtbot.waitExposed(w)
+    qtbot.waitUntil(lambda: w._layer_key is not None, timeout=1000)
     assert w.gesture_frame_rate == 30.0
     paints = []
     w.update = lambda: paints.append(1)

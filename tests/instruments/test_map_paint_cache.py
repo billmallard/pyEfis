@@ -15,7 +15,8 @@ import random
 import numpy as np
 import pytest
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF
+from PyQt6.QtGui import (QColor, QFont, QImage, QPainter, QPen, QPolygonF,
+                         QRegion)
 
 from pyefis.instruments import map as moving_map
 from pyefis.instruments.map import nd
@@ -441,3 +442,236 @@ def test_overlay_frames_draw_ownship_where_the_map_was_drawn(nd_map, qapp):
     again = _grab(m)                          # a repaint without update()
     assert m.perf.layer_reuses >= 1
     assert again == drawn
+
+
+# --- MAPPAINT2: north up, a turn moves only ownship -----------------------
+
+@pytest.fixture
+def plain_map(nd_map):
+    """The fixture's map without the ND, north up: FRAME1's panel."""
+    m, fix = nd_map
+    m.nd_mode = "off"
+    m.orientation = "north_up"
+    return m, fix
+
+
+def _turn(m, deg):
+    m._track = (m._track + deg) % 360.0
+    m._track_true = (m._track_true + deg) % 360.0
+
+
+def test_north_up_turn_reuses_the_layer_image(plain_map, qapp):
+    """North up the layers are drawn unrotated whatever the track, so a turn
+    repaints over the cached layer image, and the frame (ownship turned) is
+    exactly what redrawing every layer gives (MAPPAINT2)."""
+    m, _fix = plain_map
+    m.update()
+    _grab(m)
+    renders, reuses = m.perf.layer_renders, m.perf.layer_reuses
+    _turn(m, 30.0)
+    reused = _grab(m)
+    assert (m.perf.layer_renders, m.perf.layer_reuses) == (renders,
+                                                           reuses + 1)
+    m.update()
+    full = _grab(m)
+    assert m.perf.layer_renders == renders + 1
+    assert reused == full
+    # Companion: the turn did reach the screen (ownship's arrow).
+    _turn(m, -30.0)
+    m.update()
+    assert _grab(m) != full
+
+
+def test_track_up_turn_redraws_the_layers(plain_map, qapp):
+    """Track up the layers turn with the track, so a turn redraws them."""
+    m, _fix = plain_map
+    m.orientation = "track_up"
+    m.update()
+    _grab(m)
+    renders = m.perf.layer_renders
+    _turn(m, 1.0)
+    _grab(m)
+    assert m.perf.layer_renders == renders + 1
+
+
+@pytest.mark.parametrize("orientation, redraw", [("north_up", 0),
+                                                 ("track_up", 1)])
+def test_frame_clock_turn_redraws_only_track_up(plain_map, qapp, monkeypatch,
+                                                orientation, redraw):
+    """The frame clock repaints a turn either way (ownship turns), and marks
+    the layer image stale only when the layers turn with it. A true-track
+    change alone still repaints north up: ownship turns by TRACK."""
+    m, _fix = plain_map
+    m.orientation = orientation
+    m.isVisible = lambda: True
+    repaints = []
+    monkeypatch.setattr(moving_map.QWidget, "update",
+                        lambda self, *a: repaints.append(1))
+    m._frame_tick()
+    gen, n = m._layer_gen, len(repaints)
+    m._track_true = (m._track_true + 2.0) % 360.0
+    m._frame_tick()
+    assert m._layer_gen == gen + redraw
+    assert len(repaints) == n + 1
+
+
+def _clock_region(m, monkeypatch):
+    """What the frame clock asks QWidget.update to repaint on its next
+    tick: None for the whole widget, else the QRegion."""
+    asked = []
+    monkeypatch.setattr(moving_map.QWidget, "update",
+                        lambda self, *a: asked.append(a[0] if a else None))
+    m.isVisible = lambda: True
+    m._frame_tick()
+    monkeypatch.undo()
+    return asked[-1] if asked else "none"
+
+
+@pytest.mark.parametrize("radar", [False, True])
+def test_north_up_turn_repaints_only_ownship(plain_map, qapp, monkeypatch,
+                                            radar):
+    """Without the ND a turn changes only ownship's arrow (and its radar
+    halo), so the clock repaints its square alone; that region painted over
+    the frame on screen is exactly the frame a whole repaint gives."""
+    m, _fix = plain_map
+    for layer in m._layers:
+        if layer.id == "nexrad":
+            layer.enabled = radar
+            # Its gateway poll would change the legend between the frames
+            # compared (a publish is the next tick's whole repaint).
+            layer.stop()
+    m.isVisible = lambda: True
+    m._frame_tick()
+    m.update()
+    before = _grab(m)
+    _turn(m, 40.0)
+    region = _clock_region(m, monkeypatch)
+    assert region is not None and region != "none"
+    assert region.boundingRect().width() < W / 4
+    partial = QImage(before)
+    # render() puts the region's top left at the target offset.
+    m.render(partial, region.boundingRect().topLeft(), region)
+    m.update()
+    full = _grab(m)
+    assert partial == full
+    assert full != before                     # the turn reached the screen
+
+
+def test_ownship_repaint_falls_back_to_the_whole_widget(plain_map, qapp,
+                                                        monkeypatch):
+    """The ND reads the track in more places than ownship, and the CTR
+    chip's countdown while panned is repainted by whatever repaints the
+    map: both repaint the whole widget on a turn."""
+    m, _fix = plain_map
+    m.isVisible = lambda: True
+    m._frame_tick()
+    _grab(m)
+    _turn(m, 10.0)
+    assert _clock_region(m, monkeypatch) not in (None, "none")
+    m._pan_e = 500.0
+    _turn(m, 10.0)
+    assert _clock_region(m, monkeypatch) is None
+    m._pan_e = 0.0
+    m.nd_mode = "ctr"
+    _grab(m)
+    _turn(m, 10.0)
+    assert _clock_region(m, monkeypatch) is None
+
+
+def test_perf_chip_region_holds_its_widest_numbers(plain_map, qapp,
+                                                   monkeypatch):
+    """With map_perf_overlay on, an ownship repaint also covers the chip,
+    whose numbers change every paint: the region is the box the chip's lines
+    fill with every number at its widest."""
+    m, _fix = plain_map
+    m.map_perf_overlay = True
+    m.isVisible = lambda: True
+    m._frame_tick()
+    _grab(m)
+    _turn(m, 10.0)
+    region = _clock_region(m, monkeypatch)
+    for v in (1.5, 88888.8):
+        m.perf.paint_ms._buf.clear()
+        m.perf.paint_ms.add(v)
+        m.perf.settle_latency_ms = v
+        drawn = []
+        orig = QPainter.drawRoundedRect
+        monkeypatch.setattr(QPainter, "drawRoundedRect",
+                            lambda p, r, *a: (drawn.append(QRectF(r)),
+                                              orig(p, r, *a)))
+        img = QImage(W, H, QImage.Format.Format_RGB32)
+        painter = QPainter(img)
+        m._paint_perf_overlay(painter)
+        painter.end()
+        monkeypatch.undo()
+        assert QRegion(drawn[-1].toAlignedRect()).subtracted(region).isEmpty()
+
+
+def test_a_partial_repaint_under_the_nd_redraws_a_moved_keep_out(
+        nd_map, qapp, monkeypatch):
+    """With the ND on a partial repaint (an expose) still checks the TRK
+    box keep-out, as a whole repaint does: a cached image with the old
+    keep-out would show a ring label the box now hides, or hide one."""
+    m, _fix = nd_map
+    m.nd_mode = "expanded"
+
+    def keep_out(widget, x, own=None):
+        return (QRectF(100.0 + widget._track, 50.0, 120.0, 400.0),)
+
+    monkeypatch.setattr(nd, "keep_out", keep_out)
+    m.update()
+    before = _grab(m)
+    m._track = 330.0
+    region = QRegion(0, 0, W, H // 2)
+    partial = QImage(before)
+    m.render(partial, region.boundingRect().topLeft(), region)
+    m.update()
+    full = _grab(m)
+    assert partial.copy(0, 0, W, H // 2) == full.copy(0, 0, W, H // 2)
+
+
+def test_a_pose_already_drawn_is_not_drawn_again(plain_map, qapp,
+                                                monkeypatch):
+    """A whole repaint that found the aircraft half a px on (an overlay
+    repaint after the step) draws the layers there; the clock's next tick
+    sees the step too, and must not draw them again: that repaint would
+    reuse the image and draw what is on screen (MAPPAINT2)."""
+    m, _fix = plain_map
+    m.isVisible = lambda: True
+    m._frame_tick()
+    _grab(m)
+    m._lat += 3 * _half_px_deg(m)
+    renders = m.perf.layer_renders
+    _grab(m)                                  # the repaint that finds it
+    assert m.perf.layer_renders == renders + 1
+    gen = m._layer_gen
+    assert _clock_region(m, monkeypatch) == "none"
+    assert m._layer_gen == gen
+    # Companion: with no repaint between, the tick redraws the layers.
+    m._lat += 3 * _half_px_deg(m)
+    assert _clock_region(m, monkeypatch) is None
+    assert m._layer_gen == gen + 1
+
+
+def test_a_partial_repaint_never_redraws_the_layers(plain_map, qapp,
+                                                    monkeypatch):
+    """A partial repaint draws over the frame on screen, so it uses that
+    frame's image even when the aircraft has moved since: redrawing the
+    layers for the region alone would leave the rest of the screen a step
+    behind. The next tick redraws them for the whole widget."""
+    m, _fix = plain_map
+    for layer in m._layers:
+        if layer.id == "nexrad":
+            layer.stop()
+    m.isVisible = lambda: True
+    m._frame_tick()
+    m.update()
+    before = _grab(m)
+    renders = m.perf.layer_renders
+    _turn(m, 30.0)
+    region = _clock_region(m, monkeypatch)
+    m._lat += 3 * _half_px_deg(m)             # moved before the paint
+    partial = QImage(before)
+    m.render(partial, region.boundingRect().topLeft(), region)
+    assert m.perf.layer_renders == renders
+    assert _clock_region(m, monkeypatch) is None
