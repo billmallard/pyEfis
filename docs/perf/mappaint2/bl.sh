@@ -12,7 +12,15 @@ runs=$1; shift
 D=${D:-$HOME/bench-scratch/aer9374}
 A=$HOME/bench-scratch/aer8845          # DSP3j's xhold.sh, bl_force.sh and cfg/
 PY=$HOME/pyefis-venv/bin/python
-idle() { curl -s -m 10 http://10.110.10.167:8770/health | python3 -c "import json,sys;j=json.load(sys.stdin);sys.exit(0 if j.get('flying') is None and not j.get('queue') and not j.get('xplane_running') else 1)"; }
+# Idle: no flight, X-Plane off, and no flight queued that may start: a queued
+# flight blocked until the flying window counts as idle until 21:00 Central,
+# two hours before that window opens.
+idle() { curl -s -m 10 http://10.110.10.167:8770/health | TZ=America/Chicago python3 -c "
+import json, sys, time
+j = json.load(sys.stdin)
+q = j.get('queue') or []
+waiting = all('flying window' in str(i.get('blocked') or '') for i in q) and time.localtime().tm_hour < 21
+sys.exit(0 if j.get('flying') is None and not j.get('xplane_running') and (not q or waiting) else 1)"; }
 exec 9>/tmp/pyefis-bench.lock
 flock -w ${LOCK_WAIT:-900} 9 || { echo "LOCK TIMEOUT"; exit 7; }
 echo "$(date -Is) lock held"
