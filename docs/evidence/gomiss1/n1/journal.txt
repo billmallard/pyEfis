@@ -1,0 +1,59 @@
+2026-12-29T16:21:06+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:21:06:database - FIX key MAGVAR has a second writer: xplane now writes it, compute already did
+2026-12-29T16:21:07+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:21:07:fixgw.wx_online - radar: fetching after 2 failed tries since the start
+2026-12-29T16:26:12+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:26:12:fixgw.wx_online - radar: fetch failed (timed out (tried 129.186.90.1: timed out; 2610:130:108:480::81ba:5a01: [Errno 101] Network is unreachable)); retrying in 15 s, keeping what is held until it ages out
+2026-12-29T16:26:30+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:26:30:fixgw.wx_online - radar: fetching again after 1 failed try, 326 s since the last success
+2026-12-29T16:26:57+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:26:57:fixgw.xplane - xplane: crossfill: link to 10.110.10.167:49820 lost ([Errno 104] Connection reset by peer)
+2026-12-29T16:26:58+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:26:58:fixgw.tfcnet - no valid ownship position (LAT/LONG); not polling until there is one
+2026-12-29T16:27:05+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:27:05:fixgw.tfcnet - no successful traffic poll for 8 s; traffic source failed
+2026-12-29T16:28:17+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:17:fixgw.guidance - guidance: Speed protection: AOA cross-check off: no AOA.0g and Stall of this airplane's
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:fixgw.guidance - guidance: the inner loop clips the pitch command by -4.4 deg: the trim follows it
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:database - FIX key FPL1ID has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:database - FIX key FPL1LAT has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:database - FIX key FPL1LON has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:database - FIX key FPL1TYPE has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:database - FIX key FPL1PT has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:database - FIX key FPL1CRS has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:database - FIX key FPL1DST has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:database - FIX key FPL1ALT has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:database - FIX key FPL1SPD has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:18+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:18:database - FIX key FPL1SGI has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:19+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:19:fixgw.guidance - guidance: the inner loop clips the pitch command by -4.8 deg: the trim follows it
+2026-12-29T16:28:20+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:20:database - suppressed 98 repeats (over 10 in 1 s) of: FIX key FPL1FLAGS has a second writer: netfix now writes it, flightplan already did
+2026-12-29T16:28:20+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:20:fixgw.guidance - guidance: the inner loop clips the pitch command by -0.7 deg: the trim follows it
+2026-12-29T16:28:24+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:24:fixgw.guidance - guidance: air data lost: VS +2046 fpm in 7 s, flight path +2724
+2026-12-29T16:28:24+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:24:fixgw.guidance - guidance: autopilot disconnected: Air data lost
+2026-12-29T16:28:37+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:28:37:database - FIX key HEADBUG has a second writer: netfix now writes it, xplane already did
+2026-12-29T16:29:55+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:29:55:fixgw.cas - CAS TEST cleared unacknowledged at the 600 s backstop
+2026-12-29T16:31:00+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:31:00:database - FIX key ALTSEL has a second writer: netfix now writes it, xplane already did
+2026-12-29T16:31:38+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:31:38:fixgw.wx_online - radar: fetch failed (timed out (tried 129.186.90.1: timed out; 2610:130:108:480::81ba:5a01: [Errno 101] Network is unreachable)); retrying in 15 s, keeping what is held until it ages out
+2026-12-29T16:31:55+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:31:55:fixgw.wx_online - radar: fetching again after 1 failed try, 326 s since the last success
+2026-12-29T16:33:34+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:33:34:fixgw.guidance - guidance: Speed low: add power
+2026-12-29T16:33:37+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:33:37:fixgw.guidance - guidance: Min speed: holding 85 kt
+2026-12-29T16:33:37+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:33:37:fixgw.guidance - guidance: Speed low: add power
+2026-12-29T16:33:37+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:33:37:fixgw.guidance - guidance: Min speed: holding 85 kt
+2026-12-29T16:33:55+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:33:55:fixgw.guidance - guidance: NAV lost: SUSP: ROL
+2026-12-29T16:33:58+00:00 beelinkpyefis fixgw[3611926]: WARNING:20261229-16:33:58:fixgw.guidance - guidance: Speed low: add power
+2026-12-29T16:38:41+00:00 beelinkpyefis systemd[1]: Stopping fixgw.service - FIX Gateway (CAN-FIX bus)...
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3611926]: Replacing file: /home/pyefis/makerplane/fixgw/config/connections/aircraft_page.yaml
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3611926]: Replacing file: /home/pyefis/makerplane/fixgw/config/default.yaml
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3611926]: Replacing file: /home/pyefis/makerplane/fixgw/config/init_data/custom.ini
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3611926]: Replacing file: /home/pyefis/makerplane/fixgw/config/preferences.yaml.custom
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3611926]: None
+2026-12-29T16:38:43+00:00 beelinkpyefis systemd[1]: fixgw.service: Deactivated successfully.
+2026-12-29T16:38:43+00:00 beelinkpyefis systemd[1]: Stopped fixgw.service - FIX Gateway (CAN-FIX bus).
+2026-12-29T16:38:43+00:00 beelinkpyefis systemd[1]: fixgw.service: Consumed 7min 17.067s CPU time.
+2026-12-29T16:38:43+00:00 beelinkpyefis systemd[1]: Started fixgw.service - FIX Gateway (CAN-FIX bus).
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:43:cfg - Config overlay applied: '/home/pyefis/makerplane/fixgw/config/preferences.yaml.custom'
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:43:cfg - Config overlay applied: '/home/pyefis/makerplane/fixgw/config/connections/xplane.yaml.custom'; it replaces these lists in full: xplane.recv.3, xplane.recv.4, xplane.recv.17, xplane.recv.18, xplane.recv.20
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:43:cfg - Config overlay applied: '/home/pyefis/makerplane/fixgw/config/connections/mavlink.yaml.custom'
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:43:cfg - Config overlay applied: '/home/pyefis/makerplane/fixgw/config/connections/tessera.yaml.custom'
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:43:cfg - Config overlay applied: '/home/pyefis/makerplane/fixgw/config/connections/xplane_inner.yaml.custom'
+2026-12-29T16:38:43+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:43:cfg - Config overlay applied: '/home/pyefis/makerplane/fixgw/config/connections/tfcnet.yaml.custom'
+2026-12-29T16:38:44+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:44:fixgw.xplane - xplane: recv/datarefs name GS, LAT, LONG, TRACK, which only compute's position select writes; written to position slot 1 instead (GPS1LAT and the rest). Rename them in xplane.yaml (doc/position_source.md)
+2026-12-29T16:38:44+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:44:fixgw.xplane - xplane: position from RPOS at 20 Hz; not also written from GPS1TALT (datarefs: sim/flightmodel/position/elevation), GPS1LAT (datarefs: sim/flightmodel/position/latitude), GPS1LONG (datarefs: sim/flightmodel/position/longitude)
+2026-12-29T16:38:46+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:46:fixgw.wx_online - advisory: fetch failed (unreadable: no element found: line 1, column 0); retrying in 15 s, keeping what is held until it ages out
+2026-12-29T16:38:46+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:46:fixgw.tfcnet - poll of adsb.fi failed (HTTP 429)
+2026-12-29T16:38:51+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:51:fixgw.xplane - xplane: crossfill: link to 10.110.10.167:49820 lost ([Errno 104] Connection reset by peer)
+2026-12-29T16:38:51+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:51:fixgw.tfcnet - no valid ownship position (LAT/LONG); not polling until there is one
+2026-12-29T16:38:51+00:00 beelinkpyefis fixgw[3645674]: WARNING:20261229-16:38:51:fixgw.tfcnet - no successful traffic poll for 7 s; traffic source failed
+2026-12-29T16:39:02+00:00 beelinkpyefis systemd[1]: Stopping fixgw.service - FIX Gateway (CAN-FIX bus)...
