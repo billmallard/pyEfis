@@ -101,7 +101,7 @@ def analyze(d):
         len(pilot), (pilot[-1]["t"] - t0) if pilot else 0),
         "- Lowest IAS in the first 120 s: %s kt." % (round(ias_min) if ias_min else "n/a"),
         "- NAV flying a missed leg from: %s." % ("%.1f s" % nav_take if nav_take is not None else "never"),
-        "- In the hold from: %s." % ("%.0f s" % hold if hold is not None else "never")]
+        "- The engine in its hold phase (FPLPHASE HOLD) from: %s." % ("%.0f s" % hold if hold is not None else "never")]
     with open(os.path.join(d, "timeline.md"), "w") as f:
         f.write("\n".join(out) + "\n")
 
