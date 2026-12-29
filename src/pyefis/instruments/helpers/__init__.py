@@ -220,8 +220,8 @@ def darken_to_contrast(color, target_ratio=SOURCE_LABEL_MIN_CONTRAST, step=0.01)
     Memoised (HSIPAINT1, pyEfis#1096): the HSI calls it on every paint, and
     the walk is about 70 contrast_ratio calls in Python each time. The key is
     every input the walk reads (the fill's HSV-F and 8-bit RGB, the target and
-    the step), so a hit returns exactly what the walk would; callers get a
-    copy they may mutate.
+    the step), and the memo holds the walk's fromHsvF arguments, so a hit
+    builds exactly the colour the walk would, a fresh one callers may mutate.
     """
     bg = QColor(color)
     hsv = bg.getHsvF()
@@ -231,7 +231,7 @@ def darken_to_contrast(color, target_ratio=SOURCE_LABEL_MIN_CONTRAST, step=0.01)
         if len(_DARKEN_CACHE) >= _DARKEN_CACHE_MAX:
             _DARKEN_CACHE.clear()
         hit = _DARKEN_CACHE[key] = _darken_walk(bg, hsv, target_ratio, step)
-    return QColor(hit)
+    return QColor.fromHsvF(*hit)
 
 
 #: darken_to_contrast's memo. A panel uses a handful of fills; the bound only
@@ -293,14 +293,15 @@ def opaque_rows(img):
 
 
 def _darken_walk(bg, hsv, target_ratio, step):
+    """The fromHsvF arguments of darken_to_contrast's answer."""
     h, s, v, a = hsv
     vv = v
     while vv > 0.0:
         candidate = QColor.fromHsvF(h, s, vv, a)
         if contrast_ratio(candidate, bg) >= target_ratio:
-            return candidate
+            return (h, s, vv, a)
         vv -= step
-    return QColor.fromHsvF(h, s, 0.0, a)
+    return (h, s, 0.0, a)
 
 
 #: Shared static-element drop-shadow tokens (AER-392 / pyEfis#142).

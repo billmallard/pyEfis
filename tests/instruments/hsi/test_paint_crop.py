@@ -89,11 +89,23 @@ def test_opaque_rect_matches_a_pixel_scan():
             assert helpers.opaque_rect(img) == _brute_rect(img), (w, hgt)
 
 
+def _dev_darken(color, target_ratio, step=0.01):
+    # darken_to_contrast before the memo, verbatim.
+    bg = QColor(color)
+    h, s, v, a = bg.getHsvF()
+    vv = v
+    while vv > 0.0:
+        candidate = QColor.fromHsvF(h, s, vv, a)
+        if helpers.contrast_ratio(candidate, bg) >= target_ratio:
+            return candidate
+        vv -= step
+    return QColor.fromHsvF(h, s, 0.0, a)
+
+
 def test_darken_memo_returns_what_the_walk_returns():
     for col in ("#ff00ff", "#00ff00", "#00ffff", QColor(200, 120, 40, 128)):
-        bg = QColor(col)
-        want = helpers._darken_walk(bg, bg.getHsvF(),
-                                    helpers.SOURCE_LABEL_MIN_CONTRAST, 0.01)
+        want = _dev_darken(col, helpers.SOURCE_LABEL_MIN_CONTRAST)
+        assert helpers.darken_to_contrast(col).getHsvF() == want.getHsvF()
         assert helpers.darken_to_contrast(col) == want
         assert helpers.darken_to_contrast(col) == want     # the memo's hit
     got = helpers.darken_to_contrast("#ff00ff")
