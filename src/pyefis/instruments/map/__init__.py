@@ -813,12 +813,13 @@ class MovingMap(LiveBindingMixin, QWidget):
         still call update() directly.
 
         What only the overlay draws -- the ND data blocks and scales
-        (``nd.signature``) and the magnetic track in the TRK box -- repaints
-        without redrawing the layers (MAPPAINT1): see _paint_layers."""
+        (``nd.signature``), the magnetic track in the TRK box and, north up,
+        the ownship arrow's heading -- repaints without redrawing the layers
+        (MAPPAINT1, MAPPAINT2): see _paint_layers."""
         if not self.isVisible():
             return
         pose = self._clock_pose()
-        overlay = (round(self._track * 4.0),
+        overlay = (round(self._track * 4.0), round(self.view_track() * 4.0),
                    map_nd.signature(self, self._nd_read)
                    if self.nd_active() else None)
         if pose != self._frame_last_pose or self._frame_dirty:
@@ -835,7 +836,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         """The view, quantized to what moves pixels: position to half a
         screen px, track to 0.25 deg, altitude to 100 ft. The frame clock
         repaints the layers when it changes; between changes they stay
-        where they were drawn."""
+        where they were drawn. The track is the one the rotation is built
+        from, so north up a turn moves only ownship (MAPPAINT2): no layer
+        reads the track but through the transform's rotation."""
         # Metres per screen px as the transform draws them: range_nm spans
         # range_px (the compass radius in ND mode, about 280 px on a
         # 650x1000 portrait panel), not half the height, which made the
@@ -844,7 +847,7 @@ class MovingMap(LiveBindingMixin, QWidget):
             1.0, self._range_px(self.height()))
         q = max(1e-7, (0.5 * m_per_px) / M_PER_DEG_LAT)  # deg per half-px
         return (round(self._lat / q), round(self._lon / q),
-                round(self.view_track() * 4.0),
+                round(self.view_rotation_track() * 4.0),
                 round(self._alt_ft / 100.0),
                 self.view_orientation(), float(self.range_nm),
                 round(self._pan_e), round(self._pan_n),
@@ -1259,6 +1262,13 @@ class MovingMap(LiveBindingMixin, QWidget):
         minus the screen rotation)."""
         return self.view_track() - math.degrees(x.rot)
 
+    def view_rotation_track(self):
+        """The track the map's rotation is built from: ``view_track`` while
+        the view is track up, 0 while it is north up (the manual rotation
+        offset comes on top of either)."""
+        return self.view_track() if self.view_orientation() == "track_up" \
+            else 0.0
+
     def view_orientation(self):
         """The orientation on screen: the ND is track-up whatever
         ``orientation`` says, which is kept for when the ND is switched off,
@@ -1496,9 +1506,7 @@ class MovingMap(LiveBindingMixin, QWidget):
             return (self._pan_e, self._pan_n)
         px = (max(1.0, self._range_px(self.height() or 1))
               / max(1.0, float(self.range_nm) * NM_M))      # screen px / metre
-        track = self.view_track() if self.view_orientation() == "track_up" \
-            else 0.0
-        rot = math.radians(track + self._rot_offset)
+        rot = math.radians(self.view_rotation_track() + self._rot_offset)
         c, s = math.cos(rot), math.sin(rot)
         # View centre moves opposite the finger drag, un-rotated to world ENU.
         self._pan_e += (-dx * c + dy * s) / px
@@ -1999,9 +2007,7 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     # --- painting ----------------------------------------------------------
     def _transform(self):
-        track = self.view_track() if self.view_orientation() == "track_up" \
-            else 0.0
-        rot = track + self._rot_offset
+        rot = self.view_rotation_track() + self._rot_offset
         anchor = self._anchor_frac()
         # View centre = ownship + the manual pan offset (east/north metres).
         # Feeding the OFFSET centre as the transform origin keeps every layer

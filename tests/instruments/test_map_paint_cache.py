@@ -441,3 +441,74 @@ def test_overlay_frames_draw_ownship_where_the_map_was_drawn(nd_map, qapp):
     again = _grab(m)                          # a repaint without update()
     assert m.perf.layer_reuses >= 1
     assert again == drawn
+
+
+# --- MAPPAINT2: north up, a turn moves only ownship -----------------------
+
+@pytest.fixture
+def plain_map(nd_map):
+    """The fixture's map without the ND, north up: FRAME1's panel."""
+    m, fix = nd_map
+    m.nd_mode = "off"
+    m.orientation = "north_up"
+    return m, fix
+
+
+def _turn(m, deg):
+    m._track = (m._track + deg) % 360.0
+    m._track_true = (m._track_true + deg) % 360.0
+
+
+def test_north_up_turn_reuses_the_layer_image(plain_map, qapp):
+    """North up the layers are drawn unrotated whatever the track, so a turn
+    repaints over the cached layer image, and the frame (ownship turned) is
+    exactly what redrawing every layer gives (MAPPAINT2)."""
+    m, _fix = plain_map
+    m.update()
+    _grab(m)
+    renders, reuses = m.perf.layer_renders, m.perf.layer_reuses
+    _turn(m, 30.0)
+    reused = _grab(m)
+    assert (m.perf.layer_renders, m.perf.layer_reuses) == (renders,
+                                                           reuses + 1)
+    m.update()
+    full = _grab(m)
+    assert m.perf.layer_renders == renders + 1
+    assert reused == full
+    # Companion: the turn did reach the screen (ownship's arrow).
+    _turn(m, -30.0)
+    m.update()
+    assert _grab(m) != full
+
+
+def test_track_up_turn_redraws_the_layers(plain_map, qapp):
+    """Track up the layers turn with the track, so a turn redraws them."""
+    m, _fix = plain_map
+    m.orientation = "track_up"
+    m.update()
+    _grab(m)
+    renders = m.perf.layer_renders
+    _turn(m, 1.0)
+    _grab(m)
+    assert m.perf.layer_renders == renders + 1
+
+
+@pytest.mark.parametrize("orientation, redraw", [("north_up", 0),
+                                                 ("track_up", 1)])
+def test_frame_clock_turn_redraws_only_track_up(plain_map, qapp, monkeypatch,
+                                                orientation, redraw):
+    """The frame clock repaints a turn either way (ownship turns), and marks
+    the layer image stale only when the layers turn with it. A true-track
+    change alone still repaints north up: ownship turns by TRACK."""
+    m, _fix = plain_map
+    m.orientation = orientation
+    m.isVisible = lambda: True
+    repaints = []
+    monkeypatch.setattr(moving_map.QWidget, "update",
+                        lambda self, *a: repaints.append(1))
+    m._frame_tick()
+    gen, n = m._layer_gen, len(repaints)
+    m._track_true = (m._track_true + 2.0) % 360.0
+    m._frame_tick()
+    assert m._layer_gen == gen + redraw
+    assert len(repaints) == n + 1
