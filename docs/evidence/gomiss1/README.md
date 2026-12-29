@@ -37,8 +37,8 @@ done by hand during a run.
   bench gateway's flight plan state kept aside and put back after.
 - `gomiss1_flight.py` (on the Beelink): the FPL page (the FlightPlan widget,
   offscreen, on the live bus) loads the approach through its own PROC page,
-  goes Direct-To the FAF, answers the course reversal question Cleared
-  Straight In, and presses Fly the missed and Activate Leg when the flight
+  goes Direct-To the FAF (so no course reversal question is asked; the kit
+  would answer Cleared Straight In), and presses Fly the missed and Activate Leg when the flight
   asks. The flight flies the bench's guidance computer through fix-gateway's
   attx1/attexit1 kit, commanded only by `APCMD`, `ALTSEL`, `VSSEL` and
   `HEADBUG`; the throttle is written to X-Plane. On final it descends in VS
