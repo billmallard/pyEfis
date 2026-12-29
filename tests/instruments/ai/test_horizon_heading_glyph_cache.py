@@ -30,7 +30,8 @@ class _Recorder(QPainter):
 
     def drawText(self, *args):
         if isinstance(args[0], QPointF):
-            self.texts.append((self.transform(), QPointF(args[0]), args[1]))
+            self.texts.append((self.transform(), QPointF(args[0]), args[1],
+                               self.pen().color().alpha()))
         return super().drawText(*args)
 
 
@@ -66,7 +67,7 @@ def test_every_label_draws_with_an_exact_identity_linear_part(fix, qtbot):
     w = _widget(fix, qtbot)
     drawn = 0
     for roll in ROLLS:
-        for t, _pt, lbl in _labels(w, roll):
+        for t, _pt, lbl, _alpha in _labels(w, roll):
             drawn += 1
             assert (t.m11(), t.m12(), t.m21(), t.m22()) == (1.0, 0.0, 0.0, 1.0), (
                 roll, lbl)
@@ -82,12 +83,12 @@ def test_labels_land_where_the_rotate_back_put_them(fix, qtbot):
     w = _widget(fix, qtbot)
     w_px, h_px = w.width(), w.height()
     for roll in (-25.0, -7.3, 0.0, 12.9, 30.0):
-        labels = _labels(w, roll)
+        labels = [x for x in _labels(w, roll) if x[3]]   # the visible ones
         assert labels
         rolled = QTransform()
         rolled.translate(w_px / 2.0, h_px / 2.0 - w._horizon_offset_px())
         rolled.rotate(-roll)
-        for t, pt, lbl in labels:
+        for t, pt, lbl, _alpha in labels:
             new = t.map(pt)
             # Invert the anchor out of the new transform, rebuild the old one.
             anchor = QPointF(t.dx(), t.dy())
@@ -104,3 +105,24 @@ def test_labels_land_where_the_rotate_back_put_them(fix, qtbot):
             was = old.map(pt)
             assert math.hypot(new.x() - was.x(), new.y() - was.y()) < 1e-9, lbl
 
+
+
+def test_every_label_is_warmed_once_transparently(fix, qtbot):
+    """A label turning into view for the first time must not fill the glyph
+    texture mid-flight: the first draw puts every label in the cache, in a
+    transparent pen, at the same local point the visible draw uses (Qt keys a
+    cached glyph on its local position, not the translate)."""
+    w = _widget(fix, qtbot)
+    first = _labels(w, 12.9)
+    warm = {(lbl, pt.x(), pt.y()) for _t, pt, lbl, alpha in first if alpha == 0}
+    assert len(warm) == 360 // w.horizon_heading_label_interval
+    seen = set()
+    for heading in range(0, 360, 7):
+        w._fpm_head = float(heading)
+        for _t, pt, lbl, alpha in _labels(w, -8.0):
+            assert alpha, "warmed again"
+            seen.add((lbl, pt.x(), pt.y()))
+    assert seen and seen <= warm
+    # A new label font warms again.
+    w.fontSize += 4
+    assert any(alpha == 0 for *_x, alpha in _labels(w, 0.0))
