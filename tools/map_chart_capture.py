@@ -4,8 +4,9 @@
 layer paint (CHARTSMOOTH1, pyEfis #1102).
 
 The real ``MovingMap`` widget, fed a mock FIX pose and rendered offscreen
-(QPainter only), once the chart layer's worker has published the window
-for that pose. ``--source`` also writes the chart tile under ownship at
+(QPainter only), once every layer's worker (the chart's, and with
+``--tiles`` the terrain relief's under it) has published its window for
+that pose. ``--source`` also writes the chart tile under ownship at
 its own pitch, cropped to the same ground span, for a side-by-side.
 ``--paints N`` then redraws the layer image N times, moving ownship a
 little each time (and turning it in track up, as in flight), and prints
@@ -60,6 +61,8 @@ def parse_args(argv=None):
                    choices=("track_up", "north_up"))
     p.add_argument("--max-nm", type=float, default=100.0,
                    help="charts_max_nm (the layer's range gate)")
+    p.add_argument("--tiles", default="",
+                   help="terrain tiles: the relief drawn under the chart")
     p.add_argument("--airspace", default="", help="airspace.sqlite")
     p.add_argument("--nasr", default="", help="airports.sqlite")
     p.add_argument("--source", default="",
@@ -126,6 +129,8 @@ def main(argv=None):
     w.layer_charts = True
     w.charts_path = args.charts
     w.charts_max_nm = args.max_nm
+    w.tile_path = args.tiles
+    w.terrain_mode = "relief"
     w.airspace_db_path = args.airspace
     w.nasr_db_path = args.nasr
     w.nd_mode = args.nd_mode
@@ -151,7 +156,7 @@ def main(argv=None):
     while time.monotonic() < deadline:
         app.processEvents()
         x = w._layer_x
-        if x is not None and charts.is_settled(x):
+        if x is not None and all(lay.is_settled(x) for lay in w._layers):
             build_s = time.monotonic() - t0
             time.sleep(0.5)          # let the other layers land too
             app.processEvents()
