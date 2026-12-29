@@ -1,0 +1,2 @@
+geom-1win||@ONE@ DDB_PATCH=@HERE@/geom.py
+comptime-1win||@ONE@ DDB_PATCH=@HERE@/comptime.py
