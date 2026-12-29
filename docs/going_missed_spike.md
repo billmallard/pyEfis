@@ -6,6 +6,13 @@ design record. It builds nothing, mints no key and adds no mode. Anything new
 it proposes is a proposal, for Bill to choose between, and each build item it
 drafts waits for him.
 
+**Decision (Bill, 2026-12-29, on the GOMISS1 option card): option 2**, as
+restricted after review. Option 3, the GO AROUND key, is important to him
+and is kept as its own item (GOMISS7). It waits for IAS mode and his ruling
+on the autopilot's height on the missed, and it must serve a pilot
+hand-flying the missed as well as a coupled one. The build items are drafted
+`needs-Bill` in the workspace backlog (section 7).
+
 Nothing in the avionics stack is certified, approved or compliant. The
 guidance computer is an experimental autopilot. Its documented limitation
 stands whatever is chosen here: disengage it below 200 ft AGL on an approach
@@ -45,7 +52,7 @@ and below 500 ft AGL in all other operations, and nothing enforces that
 - **Reviewed** by AERO (flight behaviour), Safety and Compliance (hazards
   and the FAA texts) and Design (the pilot's view); their corrections are
   in this revision
-  (section 10). Option 2 as first drafted could be pressed early and fill
+  (section 11). Option 2 as first drafted could be pressed early and fill
   ALT SEL during a descent; Safety and Compliance found that this removes
   the MDA floor (GM-11), so both are gone.
 - **Nothing is built.** Six build items are drafted for Bill (section 7),
@@ -810,7 +817,17 @@ with "Fly the missed: right turn to BOYVA" under it.
 
 ![The strip at the missed approach point, today: SUSP AT MAP; proposed: MAP: STRAIGHT AHEAD 096 degrees, Fly the missed: right turn to BOYVA; both with Fly the missed](evidence/gomiss1/mock/map_words.png)
 
-## 10. Reviews
+## 10. Decision
+
+Bill chose **option 2** on 2026-12-29. Build items drafted `needs-Bill` in
+the workspace backlog, smallest first: GOMISS8 (the defect, whatever the
+option), GOMISS2, GOMISS3, GOMISS4, GOMISS5. GOMISS7 (option 3) is drafted
+too, so it is not lost: Bill added that it must serve a hand-flown missed,
+with the flight director, as well as a coupled one. Two rulings stay his,
+each asked when its item is promoted: GOMISS8's words, delay and scope, and
+the autopilot's minimum height on the missed (GOMISS7).
+
+## 11. Reviews
 
 - **AERO (flight behaviour), 2026-12-29**, at e2ec54b9: the diagnosis
   holds, confirmed independently from the raw bus (FPLXTK opening
