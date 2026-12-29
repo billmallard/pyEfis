@@ -1,0 +1,23 @@
+name: trimpal1-saved-trim-entries
+description: >
+  AER-9391 (TRIMPAL1): an external-controller session held paused; nothing
+  flies it. During the hold the Beelink sets each trim dataref by DREF and
+  grabs a frame of the panel editor's saved trim screen at each value. The
+  hold is never released, so the session ends on hold_s.
+
+departure: KSBA
+destination: KSMX
+
+cifp:
+  cycle: "2611"
+  file: cifp/FAACIFP18-2611-V27-GVO-AVOLS
+
+aircraft: {tas_kt: 110}
+
+start: {fix: HENER, before_nm: 3.0, alt_ft: 7000, heading: on_course}
+
+route:
+  - waypoint: GVO
+  - airway: {id: V27, exit: AVOLS}
+
+end: {after_fix: DOYLE, max_s: 900}
