@@ -361,11 +361,12 @@ def _register(spec: InstrumentSpec) -> InstrumentSpec:
 # real widget's enc_* methods.
 
 def _encoder_order_prop():
-    return Prop(ENCODER_ORDER, "integer", step=1,
+    return Prop(ENCODER_ORDER, "integer", step=1, minimum=0, maximum=999,
                 apply="special", label="Knob order",
                 help="place on the screen's knob walk: turning the knob "
                      "visits instruments in ascending order, and push gives "
-                     "the highlighted one the knob; blank = not on the walk")
+                     "the highlighted one the knob; blank = not on the walk",
+                group="controls", tier="advanced", unit="none")
 
 
 # What each AbstractGauge-based widget (arc, bar and numeric gauges) does with
@@ -464,108 +465,172 @@ def _ai_overlay_props(pitch_degrees_shown=50):
     builder sets the widget to match (SVSFOV2)."""
     return [
         Prop("pitchDegreesShown", "number", default=pitch_degrees_shown,
+             minimum=10, maximum=90,
              label="Pitch field of view (deg)",
-             help="total vertical pitch span shown (30 is the default on "
-                  "the synthetic-vision view, 50 on the Attitude "
-                  "Indicator). Terrain is drawn true to shape at 30; above "
-                  "30 it keeps its width and loses height (75% at 40, 60% "
-                  "at 50). The terrain's view width comes from the "
-                  "widget's width and height, not from this setting"),
-        Prop("minorDiv", "integer", default=1, label="Minor division (deg)",
-             help="pitch interval between the smallest ladder ticks"),
-        Prop("majorDiv", "integer", default=5, label="Major division (deg)",
-             help="pitch interval between the longer ladder ticks"),
-        Prop("numberedDiv", "integer", default=10,
+             help="how many degrees of pitch fit between the top and "
+                  "bottom of the view: 30 is the default with synthetic "
+                  "vision, 50 on the plain attitude indicator. Terrain is "
+                  "drawn true to shape at 30; above 30 it keeps its width "
+                  "and loses height (75% at 40, 60% at 50)",
+             group="scale", tier="advanced", unit="deg",
+             doc="Attitude-and-Synthetic-Vision#pitch-field-of-view-and-the-terrain"),
+        Prop("minorDiv", "integer", default=1, minimum=1, maximum=90,
+             label="Minor division (deg)",
+             help="degrees of pitch between the shortest pitch ladder "
+                  "marks",
+             group="scale", tier="advanced", unit="deg"),
+        Prop("majorDiv", "integer", default=5, minimum=1, maximum=90,
+             label="Major division (deg)",
+             help="degrees of pitch between the longer, unnumbered pitch "
+                  "ladder lines",
+             group="scale", tier="advanced", unit="deg"),
+        Prop("numberedDiv", "integer", default=10, minimum=1, maximum=90,
              label="Numbered division (deg)",
-             help="pitch interval at which ladder lines get a number"),
+             help="degrees of pitch between the pitch ladder lines that "
+                  "carry a number",
+             group="scale", tier="advanced", unit="deg"),
         Prop("visiblePitchAngle", "integer",
-             default=int(pitch_degrees_shown / 2),
+             default=int(pitch_degrees_shown / 2), minimum=1, maximum=90,
              label="Pitch label range (deg)",
-             help="ladder marks fade out beyond this from current pitch"),
+             help="pitch ladder lines more than this many degrees from "
+                  "the current pitch are hidden; by default half the "
+                  "pitch field of view",
+             group="scale", tier="advanced", unit="deg"),
         Prop("pitchOpacity", "number", default=0.6, minimum=0.0, maximum=1.0,
              label="Pitch ladder opacity",
-             help="pitch-ladder opacity (0 = invisible, 1 = solid)"),
+             help="how solid the pitch ladder is drawn over the sky and "
+                  "terrain: 0 = invisible, 1 = solid",
+             group="colour", tier="advanced", unit="none"),
         Prop("bankOpacity", "number", default=1.0, minimum=0.0, maximum=1.0,
              label="Bank display opacity",
-             help="bank scale, roll pointer, standard-rate diamonds and "
-                  "slip/skid ball together (0 = hidden, 1 = solid)"),
+             help="how solid the bank scale, roll pointer, standard-rate "
+                  "marks and slip ball are drawn: 0 = hidden, 1 = solid",
+             group="colour", tier="advanced", unit="none"),
         Prop("horizonOpacity", "number", default=1.0, minimum=0.0,
              maximum=1.0, label="Horizon line opacity",
-             help="the white zero-pitch reference line "
-                  "(0 = hidden, 1 = solid)"),
+             help="how solid the white zero-pitch horizon line is drawn: "
+                  "0 = hidden, 1 = solid",
+             group="colour", tier="advanced", unit="none"),
         Prop("tick_autoscale", "boolean", default=True,
              label="Auto-scale tick widths to font",
-             help="off = use the explicit tick-width / bank-size pixels below"),
-        Prop("minorDivWidth", "integer", default=10,
+             help="on: the pitch ladder marks and bank scale ticks are "
+                  "sized from the text size. Off: they take the tick "
+                  "widths and bank tick size set below",
+             group="display", tier="advanced"),
+        Prop("minorDivWidth", "integer", default=10, minimum=0, maximum=500,
              label="Minor tick width (px)",
-             help="length of the minor pitch ticks (auto-scale off)"),
-        Prop("majorDivWidth", "integer", default=40,
+             help="length of the shortest pitch ladder marks, used only "
+                  "when auto-scale is off",
+             group="display", tier="advanced", unit="px"),
+        Prop("majorDivWidth", "integer", default=40, minimum=0, maximum=500,
              label="Major tick width (px)",
-             help="length of the major pitch ticks (auto-scale off)"),
-        Prop("numberedDivWidth", "integer", default=50,
-             label="Numbered tick width (px)",
-             help="length of the numbered pitch ticks (auto-scale off)"),
+             help="length of the unnumbered pitch ladder lines, used only "
+                  "when auto-scale is off",
+             group="display", tier="advanced", unit="px"),
+        Prop("numberedDivWidth", "integer", default=50, minimum=0,
+             maximum=500, label="Numbered tick width (px)",
+             help="length of the numbered pitch ladder lines, used only "
+                  "when auto-scale is off",
+             group="display", tier="advanced", unit="px"),
         Prop("drawBankMarkers", "boolean", default=True,
              label="Standard-rate bank markers",
-             help="show the bank-angle tick arc across the top"),
-        Prop("bankAngleMaximum", "integer", default=25,
-             label="Max indicated bank (deg)",
-             help="largest bank angle marked on the bank arc"),
+             help="two open diamonds on the bank scale at the bank for a "
+                  "standard-rate turn at the current true airspeed; hidden "
+                  "at an unusual attitude",
+             group="display", tier="advanced"),
+        Prop("bankAngleMaximum", "integer", default=25, minimum=0,
+             maximum=90, label="Max indicated bank (deg)",
+             help="the most bank the standard-rate marks ever show, "
+                  "however fast the aircraft: at 25 they stop moving at "
+                  "about 170 knots true",
+             group="scale", tier="advanced", unit="deg",
+             depends_on="drawBankMarkers"),
         Prop("excessiveBankDeg", "integer", default=60, minimum=30,
              maximum=65, step=1, label="Excessive-bank caution (deg)",
              help="the bank scale and pointer turn amber past this bank; "
                   "set it above the steepest turn this aircraft is flown "
-                  "in on purpose (60 clears the 45 and 50 deg steep turns)"),
+                  "in on purpose (60 clears the 45 and 50 deg steep turns)",
+             group="scale", tier="basic", unit="deg",
+             doc="Attitude-and-Synthetic-Vision#flying-training-turns"),
         Prop("bankBugTolerance", "number", default=5, minimum=1, maximum=10,
              step=1, label="Bank bug tolerance (+/- deg)",
-             help="half-width of the cyan band around the target-bank bug "
-                  "(BANKBUG); the ACS steep turns are flown to +/-5"),
+             help="half-width of the cyan band around the target-bank bug; "
+                  "the ACS steep turns are flown to +/-5",
+             group="scale", tier="advanced", unit="deg",
+             doc="Attitude-and-Synthetic-Vision#bank-bug"),
         Prop("touch_edit", "boolean", default=True,
              label="Touch to set bank bug",
              help="touch the bank scale, then turn the knob to set the "
-                  "target-bank bug (BANKBUG) in 5 deg steps, from off up to "
-                  "60 or the excessive-bank caution if lower; push or the "
-                  "timeout ends the edit"),
-        Prop("bankMarkSize", "integer", default=10, label="Bank tick size (px)",
-             help="length of the bank-arc ticks (auto-scale off)"),
+                  "target-bank bug in 5 deg steps, from off up to 60 or "
+                  "the excessive-bank caution if lower; push or the "
+                  "timeout ends the edit",
+             group="controls", tier="advanced",
+             doc="Attitude-and-Synthetic-Vision#bank-bug"),
+        Prop("bankMarkSize", "integer", default=10, minimum=1, maximum=100,
+             label="Bank tick size (px)",
+             help="size of the bank scale ticks and pointers, used only "
+                  "when auto-scale is off",
+             group="display", tier="advanced", unit="px"),
         Prop("bank_position", "number", default=50, minimum=0, maximum=100,
              label="Bank scale position (%)",
-             help="vertical position of the bank-arc centre, percent up "
-                  "from the bottom (50 = centred, the classic look); the "
-                  "whole cluster incl. pointer and slip ball moves with it"),
+             help="height of the bank scale's centre, in percent up from "
+                  "the bottom (50 = centred, the classic look); the "
+                  "pointer and slip ball move with it",
+             group="display", tier="advanced", unit="%"),
         Prop("bank_radius", "number", default=100.0 / 3.0, minimum=10,
              maximum=60, step=0.1, label="Bank scale radius (% height)",
-             help="radius of the bank arc as a percent of widget height "
-                  "(33.3 = the classic height/3); an explicit "
-                  "bankAngleRadius px in YAML overrides it"),
+             help="radius of the bank scale as a percent of the "
+                  "instrument's height (33.3 = the classic third); a "
+                  "radius set in pixels in a hand-written screen file "
+                  "wins over it",
+             group="display", tier="advanced", unit="%"),
         Prop("fd_style", "enum", default="single_cue",
              enum=["single_cue", "cross_pointer", "off"],
              label="Flight director style",
              help="single_cue: a magenta command chevron the aircraft symbol "
                   "flies into; cross_pointer: separate pitch and roll bars; "
-                  "off: no flight director. Drawn only while FDENG is on and "
-                  "FDPITCH/FDROLL are current"),
+                  "off: no flight director. Drawn only while the "
+                  "autopilot's flight director is on and its commands "
+                  "are current",
+             group="display", tier="basic",
+             doc="Attitude-and-Synthetic-Vision#flight-director"),
         Prop("pitch_ladder_avoid_bank", "boolean", default=False,
              label="Ladder stops below bank arc",
-             help="G1000-style declutter: the ladder climbs into the bank "
-                  "arch but stops below the slip/skid ball"),
+             help="on: the pitch ladder reaches up inside the bank scale "
+                  "but stops short of the slip ball, so the two never "
+                  "overlap",
+             group="display", tier="advanced"),
         # Compass heading scale on the white horizon line.
         Prop("horizon_heading_marks", "boolean", default=False,
              label="Horizon heading marks",
-             help="tick marks + labels for compass heading along the horizon"),
+             help="draws compass heading ticks and numbers along the "
+                  "horizon line, so a heading can be read against the "
+                  "terrain",
+             group="display", tier="basic"),
         Prop("horizon_heading_interval", "integer", default=10, minimum=1,
              maximum=45, step=1, label="Heading tick interval (deg)",
-             help="degrees of heading between the horizon ticks"),
+             help="degrees of heading between the ticks on the horizon "
+                  "line",
+             group="scale", tier="advanced", unit="deg",
+             depends_on="horizon_heading_marks"),
         Prop("horizon_heading_label_interval", "integer", default=20, minimum=5,
              maximum=90, step=5, label="Heading label interval (deg)",
-             help="degrees of heading between the numeric labels"),
+             help="degrees of heading between the numbers on the horizon "
+                  "line",
+             group="scale", tier="advanced", unit="deg",
+             depends_on="horizon_heading_marks"),
         Prop("horizon_heading_tick_length", "integer", default=5, minimum=1,
              maximum=30, step=1, label="Heading tick length (px)",
-             help="length of the horizon heading ticks (px)"),
+             help="how far the heading ticks reach above the horizon "
+                  "line",
+             group="display", tier="advanced", unit="px",
+             depends_on="horizon_heading_marks"),
         Prop("horizon_heading_color", "color", default="#ffffff",
              label="Heading mark colour",
-             help="colour of the horizon heading ticks and labels",
-             token="ink.primary"),
+             help="colour of the heading ticks and numbers on the horizon "
+                  "line",
+             token="ink.primary", group="colour", tier="advanced",
+             depends_on="horizon_heading_marks"),
     ]
 
 
@@ -573,34 +638,60 @@ def _svs_props():
     """Synthetic-vision (terrain) options for virtual_vfr. apply='special':
     build_virtual_vfr strips the ``svs_`` prefix and assembles these into the
     dict handed to ``set_svs_config``. They render on the device's GL terrain and
-    are NOT shown in the editor twin preview (config-only; makerplane-data#7)."""
-    dev = " (rendered on the device; not shown in the editor preview)"
+    are NOT shown in the editor twin preview (config-only; makerplane-data#7).
+    Each is read only while synthetic vision is on, so all depend on
+    ``svs_enabled``."""
+    dev = "; drawn on the device only, not in the editor preview"
+    on = {"depends_on": "svs_enabled"}
+    svs = "Attitude-and-Synthetic-Vision#synthetic-vision"
+    paths = "Attitude-and-Synthetic-Vision#in-yaml"
     return [
         Prop("svs_enabled", "boolean", default=False, apply="special",
              label="Synthetic vision enabled",
-             help="master on/off" + dev + ". Off shows the plain "
-                  "sky/ground attitude view"),
+             help="draws terrain, water, runways, obstacles and traffic "
+                  "behind the attitude display" + dev + ". Off shows the "
+                  "plain sky and ground",
+             group="display", tier="basic", doc=svs),
         Prop("svs_tile_path", "string", default="", apply="special",
              label="Terrain tile path",
-             help="SRTM3 HGT tile directory on the device"),
-        Prop("svs_range_nm", "number", default=50, apply="special",
-             label="Range (NM)", help=dev.strip()),
+             help="the folder of terrain elevation tiles on the device, "
+                  "the same one the moving map reads. Synthetic vision "
+                  "needs it to draw anything",
+             group="data", tier="basic", doc=paths, **on),
+        Prop("svs_range_nm", "number", default=50, minimum=1, maximum=200,
+             apply="special", label="Range (NM)",
+             help="how far ahead terrain is drawn; with auto range on, "
+                  "this is the farthest it reaches" + dev,
+             group="scale", tier="advanced", unit="NM", **on),
         Prop("svs_auto_range", "boolean", default=True, apply="special",
-             label="Auto range by altitude", help=dev.strip()),
-        Prop("svs_min_range_nm", "number", default=8, apply="special",
-             label="Min auto range (NM)", help=dev.strip()),
+             label="Auto range by altitude",
+             help="on: terrain is drawn out to the visible horizon for "
+                  "the height above the ground, between the min auto "
+                  "range and the range. Off: always to the range" + dev,
+             group="behaviour", tier="advanced", **on),
+        Prop("svs_min_range_nm", "number", default=8, minimum=0,
+             maximum=200, apply="special", label="Min auto range (NM)",
+             help="the shortest distance auto range draws terrain to, "
+                  "however low the aircraft" + dev,
+             group="scale", tier="advanced", unit="NM",
+             depends_on="svs_auto_range"),
         Prop("svs_palette", "enum", default="clearance",
              enum=["clearance", "subdued", "high_contrast"], apply="special",
              label="Terrain palette",
-             help="clearance-band colour scheme" + dev),
+             help="the colour scheme for terrain close below or above the "
+                  "aircraft: clearance is the standard set, subdued is "
+                  "darker, high_contrast is brighter" + dev,
+             group="colour", tier="advanced", **on),
         # SVSSHADE2: defaults mirror pyefis.instruments.ai.terrain_shading
         # (screens/ is core and may not import it); a test pins them equal.
         Prop("svs_terrain_shading", "enum", default="relief",
              enum=["relief", "clearance"], apply="special",
              label="Terrain shading",
-             help="relief = the moving map's elevation colours, with amber, "
-                  "red and magenta only where clearance is low; clearance = "
-                  "every patch coloured by its clearance" + dev),
+             help="relief = terrain coloured by elevation, like the "
+                  "moving map, with amber, red and magenta only where "
+                  "clearance is low; clearance = all terrain coloured by "
+                  "its clearance below the aircraft" + dev,
+             group="display", tier="basic", **on),
         # SVSNIGHT1: defaults mirror terrain_shading.DEFAULT_SCENE_PALETTE
         # and SCENE_PALETTES; a test pins them equal.
         Prop("svs_scene_palette", "enum", default="day",
@@ -608,48 +699,90 @@ def _svs_props():
              label="Scene palette",
              help="night = a dark sky and darker terrain, water and roads "
                   "for night flying; the terrain alert colours do not "
-                  "change"),
+                  "change",
+             group="colour", tier="basic", **on),
         Prop("svs_follow_dimmer", "boolean", default=True, apply="special",
              label="Scene follows panel dimmer",
              help="the panel dimmer (DIM) also dims the sky, terrain, water "
                   "and roads; the terrain alert colours stay at full "
-                  "brightness"),
-        Prop("svs_clearance_green_ft", "number", default=1000, apply="special",
+                  "brightness",
+             group="behaviour", tier="advanced", **on),
+        Prop("svs_clearance_green_ft", "number", default=1000, minimum=0,
+             maximum=10000, apply="special",
              label="Safe clearance (ft)",
-             help="amber below this height over terrain (green at/above "
-                  "it under clearance shading)"),
-        Prop("svs_clearance_yellow_ft", "number", default=500, apply="special",
-             label="Caution clearance (ft)", help="amber above this; red below"),
-        Prop("svs_terrain_grid", "number", default=0.35, minimum=0.0, maximum=1.0,
-             apply="special", label="Terrain grid", help=dev.strip()),
+             help="terrain less than this far below the aircraft turns "
+                  "amber; at or above it, it is green under clearance "
+                  "shading" + dev,
+             group="scale", tier="advanced", unit="ft", **on),
+        Prop("svs_clearance_yellow_ft", "number", default=500, minimum=0,
+             maximum=10000, apply="special",
+             label="Caution clearance (ft)",
+             help="terrain less than this far below the aircraft turns "
+                  "red instead of amber" + dev,
+             group="scale", tier="advanced", unit="ft", **on),
+        Prop("svs_terrain_grid", "number", default=0.35, minimum=0.0,
+             maximum=1.0, apply="special", label="Terrain grid",
+             help="strength of a grid laid on the ground near the "
+                  "aircraft, fading out by about 2 NM, that shows slope "
+                  "and closure: 0 = off, 1 = strongest" + dev,
+             group="display", tier="advanced", unit="none", **on),
         Prop("svs_terrain_texture", "number", default=0.35, minimum=0.0,
              maximum=1.0, apply="special", label="Terrain texture",
-             help=dev.strip()),
+             help="strength of a fine surface texture on nearby terrain, "
+                  "fading out by about 4 NM, that shows motion over "
+                  "flat ground: 0 = off, 1 = strongest" + dev,
+             group="display", tier="advanced", unit="none", **on),
         Prop("svs_safe_gradient", "boolean", default=True, apply="special",
-             label="Safe-band gradient", help=dev.strip()),
+             label="Safe-band gradient",
+             help="under clearance shading, green terrain warms toward "
+                  "tan as it nears the amber clearance, so rising ground "
+                  "shows before it turns amber" + dev,
+             group="display", tier="advanced", **on),
         Prop("svs_earth_curvature", "boolean", default=True, apply="special",
-             label="Earth curvature", help=dev.strip()),
+             label="Earth curvature",
+             help="drops distant terrain for the curve of the earth, "
+                  "about 2,100 ft at 50 NM, so far ridges sit at their "
+                  "true height against the horizon" + dev,
+             group="display", tier="advanced", **on),
         Prop("svs_haze", "boolean", default=True, apply="special",
-             label="Distance haze", help=dev.strip()),
-        Prop("svs_haze_distance_nm", "number", default=40, apply="special",
-             label="Haze distance (NM)", help=dev.strip()),
+             label="Distance haze",
+             help="fades distant terrain and water toward a pale horizon "
+                  "tone, which helps judge distance" + dev,
+             group="display", tier="advanced", **on),
+        Prop("svs_haze_distance_nm", "number", default=40, minimum=1,
+             maximum=200, apply="special", label="Haze distance (NM)",
+             help="how far away the haze is fully thick; a shorter "
+                  "distance gives a hazier scene" + dev,
+             group="display", tier="advanced", unit="NM",
+             depends_on="svs_haze"),
         Prop("svs_nasr_db_path", "string", default="", apply="special",
              label="Airport db path",
-             help="NASR airports.sqlite on the device: runways, PAPI and "
-                  "airport flags (the moving map's nasr_db_path)"),
+             help="the airport database on the device, the same one the "
+                  "moving map reads: runways, PAPI lights and airport "
+                  "flags. Empty: no runways are drawn",
+             group="data", tier="basic", doc=paths, **on),
         Prop("svs_airport_provider_dir", "string", default="",
              apply="special", label="Airport provider packs dir",
-             help="directory of extra airport packs, found automatically "
-                  "(the moving map's airport_provider_dir)"),
+             help="a folder of extra airport packs, for example Canada's, "
+                  "the same one the moving map reads; every pack in it is "
+                  "found automatically",
+             group="data", tier="advanced", doc=paths, **on),
         Prop("svs_dof_db_path", "string", default="", apply="special",
              label="Obstacle DB path",
-             help="FAA DOF database on the device (optional)"),
+             help="the obstacle database on the device: towers and other "
+                  "charted obstacles drawn as poles. Empty: no obstacles",
+             group="data", tier="advanced", doc=paths, **on),
         Prop("svs_water_db_path", "string", default="", apply="special",
              label="Water DB path",
-             help="water-polygon database on the device (optional)"),
+             help="the water database on the device, the same one the "
+                  "moving map reads: lakes and coastline drawn on the "
+                  "terrain. Empty: no water outlines",
+             group="data", tier="advanced", doc=paths, **on),
         Prop("svs_highway_db_path", "string", default="", apply="special",
              label="Highway DB path",
-             help="highway database on the device (optional)"),
+             help="the roads database on the device, the same one the "
+                  "moving map reads. Empty: no roads are drawn",
+             group="data", tier="advanced", doc=paths, **on),
         # Road ribbons (RD1, issue #161): the highways overlay draws as an
         # extruded true-scale casing + fill ribbon instead of a 1 px line.
         # Defaults reproduce today's class/tier/20 NM behaviour -- these
@@ -657,56 +790,74 @@ def _svs_props():
         # metres per OSM way) is config-only (a dict has no simple editor
         # widget); see docs/wiki/Widgets-Attitude-and-SVS.md.
         Prop("svs_road_color", "color", default="#535353", apply="special",
-             label="Road colour", help="ribbon fill colour" + dev),
+             label="Road colour",
+             help="fill colour of the roads drawn on the terrain" + dev,
+             group="colour", tier="advanced", **on),
         Prop("svs_road_casing_color", "color", default="#4a4a4a",
              apply="special", label="Road casing colour",
-             help="darker outline drawn under the fill" + dev),
+             help="the darker edge drawn along each side of a road" + dev,
+             group="colour", tier="advanced", **on),
         Prop("svs_road_casing_m", "number", default=2.5, minimum=0.0,
              maximum=20.0, apply="special", label="Road casing width (m)",
-             help="casing half-width add-on over the class width" + dev),
+             help="how much wider than the road its darker edge is, on "
+                  "each side" + dev,
+             group="display", tier="advanced", unit="m", **on),
         Prop("svs_road_min_px", "number", default=1.5, minimum=0.5,
              maximum=10.0, step=0.1, apply="special",
              label="Road minimum width (px)",
-             help="screen-space floor so distant ribbons never drop below "
-                  "this many pixels wide" + dev),
+             help="the narrowest a distant road is drawn on the screen, "
+                  "so it does not vanish" + dev,
+             group="display", tier="advanced", unit="px", **on),
         Prop("svs_road_subdivide_m", "number", default=150.0, minimum=20.0,
              maximum=1000.0, apply="special",
              label="Road subdivide length (m)",
-             help="segments longer than this, within subdivide range, are "
-                  "split so the ribbon follows rolling terrain" + dev),
+             help="nearby road pieces longer than this are split so the "
+                  "road follows rolling terrain; shorter is smoother and "
+                  "costs more drawing" + dev,
+             group="behaviour", tier="advanced", unit="m", **on),
         Prop("svs_road_subdivide_nm", "number", default=4.0, minimum=0.0,
              maximum=20.0, apply="special",
              label="Road subdivide range (NM)",
-             help="subdivision only applies this close to the aircraft" +
-                  dev),
+             help="how close to the aircraft roads are split to follow "
+                  "the terrain; farther roads are drawn straight" + dev,
+             group="behaviour", tier="advanced", unit="NM", **on),
         Prop("svs_road_lift_ft", "number", default=2.0, minimum=0.0,
              maximum=50.0, apply="special", label="Road lift (ft)",
-             help="height above sampled terrain the ribbon is drawn at" +
-                  dev),
+             help="how far above the terrain surface roads are drawn, so "
+                  "the ground does not cover them" + dev,
+             group="display", tier="advanced", unit="ft", **on),
         Prop("svs_road_max_vertices", "integer", default=400_000,
              minimum=10_000, maximum=1_000_000, apply="special",
              label="Road vertex cap",
-             help="hard cap on extruded vertices per array (casing/fill "
-                  "each); over the cap, far-tier ramps are dropped first, "
-                  "then far-tier trunks" + dev),
+             help="a limit on how much road is drawn at once; past it the "
+                  "smallest distant roads are dropped first. Lower it if "
+                  "the scene stutters over a city" + dev,
+             group="behaviour", tier="advanced", unit="none", **on),
         Prop("svs_papi", "boolean", default=True, apply="special",
              label="PAPI lights",
-             help="draw the installed PAPI at its published glide path angle "
-                  "and side, from the NASR airports pack (only where one is "
-                  "installed)" + dev),
+             help="draws a runway's PAPI lights at their published glide "
+                  "path angle and side, only where the airport database "
+                  "says one is installed" + dev,
+             group="display", tier="advanced",
+             doc=svs, **on),
         Prop("svs_traffic", "boolean", default=True, apply="special",
              label="Traffic",
-             help="draw ADS-B traffic from the TFC block in the scene, "
-                  "with the moving map's symbols, relative-altitude tag "
-                  "and climb/descent arrow; never hidden by terrain" + dev),
+             help="draws ADS-B traffic in the scene with the moving map's "
+                  "symbols, relative altitude and climb or descent arrow; "
+                  "terrain never hides it" + dev,
+             group="display", tier="basic", **on),
         Prop("svs_traffic_range_nm", "number", default=10.0, minimum=1.0,
              maximum=50.0, apply="special", label="Traffic range (NM)",
-             help="targets farther than this are left to the map" + dev),
+             help="traffic farther than this is left to the moving "
+                  "map" + dev,
+             group="scale", tier="advanced", unit="NM",
+             depends_on="svs_traffic"),
         Prop("svs_perf_log", "boolean", default=False, apply="special",
              label="Perf: log summary",
-             help="print an SVS per-frame profiler summary every 2s "
-                  "(collector/draw timings) to the log -- mirrors "
-                  "map_perf_log. Dev/bench diagnostic; off by default" + dev),
+             help="writes a summary of drawing times to the log every 2 "
+                  "seconds, to diagnose a slow scene on a bench. Leave it "
+                  "off in the aircraft",
+             group="behaviour", tier="advanced", **on),
     ]
 
 
@@ -722,19 +873,28 @@ _register(InstrumentSpec(
         Prop("aircraft_symbol", "enum", default="classic",
              enum=["classic", "garmin", "brackets", "none"],
              label="Aircraft symbol",
-             help="classic split-wing bars + dot; garmin G3X-style two-tone "
-                  "bat wing + horizon barbs; brackets GRT-style L-brackets; "
-                  "none hides the symbol (SVS-as-background) "
-                  "(g1000/gi275 remain accepted in YAML for back-compat)"),
+             help="the fixed symbol pitch and bank are read against: "
+                  "classic = split wing bars and a centre dot; garmin = "
+                  "two-tone wings sloping down and out from the centre, "
+                  "with short bars on the horizon; brackets "
+                  "= two L-shaped brackets; none = no symbol, for a view "
+                  "used only as a background",
+             group="display", tier="basic"),
         Prop("symbol_color", "color", default="#ffff00", label="Symbol colour",
-             help="colour of the fixed aircraft reference symbol",
-             token="nav.ownship"),
+             help="colour of the fixed aircraft reference symbol in the "
+                  "middle of the display",
+             token="nav.ownship", group="colour", tier="advanced"),
         Prop("symbol_scale", "number", default=1.0, minimum=0.3, maximum=3.0,
              step=0.05, label="Symbol scale",
-             help="multiplies the reference symbol size -- wingspan and "
-                  "proportions together (1 = standard)"),
+             help="makes the aircraft reference symbol larger or smaller, "
+                  "wingspan and proportions together (1 = standard)",
+             group="display", tier="advanced", unit="none"),
         Prop("show_fpm", "boolean", default=True, label="Flight-path marker",
-             help="GPS flight-path marker (needs VS/GS/TRACK/HEAD)"),
+             help="a circle with wings where the aircraft is actually "
+                  "going, from GPS track and groundspeed and vertical "
+                  "speed; needs VS, GS, TRACK and HEAD",
+             group="display", tier="basic",
+             doc="Attitude-and-Synthetic-Vision#flight-path-marker"),
         *_ai_overlay_props(),
         _encoder_order_prop(),
     ],
@@ -3023,17 +3183,22 @@ _register(InstrumentSpec(
         Prop("aircraft_symbol", "enum", default="classic",
              enum=["classic", "garmin", "brackets", "none"],
              label="Aircraft symbol",
-             help="classic split-wing bars + dot; garmin G3X-style two-tone "
-                  "bat wing + horizon barbs; brackets GRT-style L-brackets; "
-                  "none hides the symbol (SVS-as-background) "
-                  "(g1000/gi275 remain accepted in YAML for back-compat)"),
+             help="the fixed symbol pitch and bank are read against: "
+                  "classic = split wing bars and a centre dot; garmin = "
+                  "two-tone wings sloping down and out from the centre, "
+                  "with short bars on the horizon; brackets "
+                  "= two L-shaped brackets; none = no symbol, for a view "
+                  "used only as a background",
+             group="display", tier="basic"),
         Prop("symbol_color", "color", default="#ffff00", label="Symbol colour",
-             help="colour of the fixed aircraft reference symbol",
-             token="nav.ownship"),
+             help="colour of the fixed aircraft reference symbol in the "
+                  "middle of the display",
+             token="nav.ownship", group="colour", tier="advanced"),
         Prop("symbol_scale", "number", default=1.0, minimum=0.3, maximum=3.0,
              step=0.05, label="Symbol scale",
-             help="multiplies the reference symbol size -- wingspan and "
-                  "proportions together (1 = standard)"),
+             help="makes the aircraft reference symbol larger or smaller, "
+                  "wingspan and proportions together (1 = standard)",
+             group="display", tier="advanced", unit="none"),
         # SVS-only: raise the level-flight horizon so the ground area expands
         # (more room for instruments like the HSI in the lower third). The whole
         # attitude reference -- horizon, ladder, symbol, terrain -- shifts up
@@ -3041,16 +3206,26 @@ _register(InstrumentSpec(
         # which leaves the plain Attitude Indicator unchanged.
         Prop("horizon_position", "integer", default=50, minimum=40, maximum=80,
              step=1, label="Horizon position (% up)",
-             help="50 = centred (default); ~67 = two-thirds up the screen"),
+             help="how far up the screen the horizon sits in level flight, "
+                  "in percent from the bottom: 50 = centred, about 67 = "
+                  "two-thirds up, which leaves more ground below for an "
+                  "HSI. Everything on the display moves up together",
+             group="display", tier="basic", unit="%"),
         # Editor preview only: the device renders real SVS terrain; this picks
         # which stylised backdrop the configurator twin shows for layout.
         Prop("preview_scene", "enum", default="mountains",
              enum=["mountains", "approach", "final"],
              label="Preview scene (editor)", apply="special",
-             help="which stylised backdrop the editor twin shows (preview "
-                  "only; the device renders real terrain)"),
+             help="which sample terrain the editor shows behind the "
+                  "instrument while you lay out the panel. The device "
+                  "always draws the real terrain",
+             group="display", tier="advanced"),
         Prop("show_fpm", "boolean", default=True, label="Flight-path marker",
-             help="GPS flight-path marker (needs VS/GS/TRACK/HEAD)"),
+             help="a circle with wings where the aircraft is actually "
+                  "going, from GPS track and groundspeed and vertical "
+                  "speed; needs VS, GS, TRACK and HEAD",
+             group="display", tier="basic",
+             doc="Attitude-and-Synthetic-Vision#flight-path-marker"),
         *_ai_overlay_props(SVS_PITCH_DEGREES_SHOWN),
         *_svs_props(),
         _encoder_order_prop(),
