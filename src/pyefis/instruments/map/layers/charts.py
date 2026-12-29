@@ -24,6 +24,7 @@ import logging
 import math
 
 import numpy as np
+from PyQt6.QtGui import QPainter
 
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
 from pyefis.instruments.map.chart_tiles import (CLEAR_BLOCK, ChartTiles,
@@ -130,12 +131,18 @@ class ChartsLayer(JobWorkerLayer):
             return
         key = self._key(x)
         with self._lock:
-            img = self._img if self._cover is None else self._cover
+            covered = self._cover is not None
+            img = self._cover if covered else self._img
             self._cover = None
             have = img is not None and img[1] == key
         if not have and not getattr(x, "defer_render", False):
             self._post((key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
                         x.range_px))
+        if covered:
+            # Every pixel under the view is opaque, so copying them is
+            # drawing them: skip the blend, which costs a window with clear
+            # pixels off the view about 3 ms a turned blit on the Pi 5.
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         paint_window_images(p, x, img, self._history, key, smooth=True)
 
     # --- async build (JobWorkerLayer: newest wins) ------------------------
