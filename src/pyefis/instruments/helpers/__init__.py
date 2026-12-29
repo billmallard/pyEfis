@@ -216,9 +216,33 @@ def darken_to_contrast(color, target_ratio=SOURCE_LABEL_MIN_CONTRAST, step=0.01)
     HSV value down in `step` increments rather than solving analytically --
     the contrast formula isn't trivially invertible through sRGB gamma, and a
     coarse deterministic walk is easier to reason about than a solver here.
+
+    Memoised (HSIPAINT1, pyEfis#1096): the HSI calls it on every paint, and
+    the walk is about 70 contrast_ratio calls in Python each time. The key is
+    every input the walk reads (the fill's HSV-F and 8-bit RGB, the target and
+    the step), so a hit returns exactly what the walk would; callers get a
+    copy they may mutate.
     """
     bg = QColor(color)
-    h, s, v, a = bg.getHsvF()
+    hsv = bg.getHsvF()
+    key = (hsv, bg.rgb(), target_ratio, step)
+    hit = _DARKEN_CACHE.get(key)
+    if hit is None:
+        if len(_DARKEN_CACHE) >= _DARKEN_CACHE_MAX:
+            _DARKEN_CACHE.clear()
+        hit = _DARKEN_CACHE[key] = _darken_walk(bg, hsv, target_ratio, step)
+    return QColor(hit)
+
+
+#: darken_to_contrast's memo. A panel uses a handful of fills; the bound only
+#: stops a pathological caller (a colour animated through every value) from
+#: growing it without end.
+_DARKEN_CACHE = {}
+_DARKEN_CACHE_MAX = 256
+
+
+def _darken_walk(bg, hsv, target_ratio, step):
+    h, s, v, a = hsv
     vv = v
     while vv > 0.0:
         candidate = QColor.fromHsvF(h, s, vv, a)
