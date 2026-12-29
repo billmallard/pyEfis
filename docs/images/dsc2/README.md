@@ -15,13 +15,26 @@ instrument must be identical before and after.
 - `option_diff.txt`: every option's descriptor fields compared between the two
   trees. Only presentation fields and ranges moved.
 
+## Part 2: the HSI
+
+The second DSC2 PR sorts the HSI's 30 options, and gives the shared
+background-opacity option (on the HSI and four other instruments) a group,
+tier, unit and a builder-facing help.
+
+- `horizontal_situation_indicator_before_after.png`: left `origin/dev`,
+  right the branch, `tools/render_instrument.py` with no options. The two
+  halves are pixel-identical; so are the airspeed dial, altimeter dial,
+  altimeter trend tape and heading display, which share background opacity.
+- `option_diff_hsi.txt`: the same field-by-field comparison. Only
+  presentation fields moved, and no option gained a range.
+
 ## Regenerate
 
 From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`:
 
 ```bash
 export QT_QPA_PLATFORM=offscreen
-for t in moving_map atitude_indicator virtual_vfr; do
+for t in moving_map atitude_indicator virtual_vfr horizontal_situation_indicator; do
   PYTHONPATH=src python3 tools/render_instrument.py $t -o after_$t.png
   (cd $DEV && PYTHONPATH=src python3 tools/render_instrument.py $t -o before_$t.png)
 done
