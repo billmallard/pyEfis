@@ -34,16 +34,20 @@ and below 500 ft AGL in all other operations, and nothing enforces that
 - **Three options** (section 5), each with pictures and a count: (1) plain
   words, a leg line on the PFD, and NAV kept on through the MAP's suspend:
   5 actions, no new mode; (2) the same, and Fly the missed also fills ALT
-  SEL with the missed approach altitude and can be pressed early, the
-  missed then starting at the MAP: 4 actions, two new rules; (3) one GO
-  AROUND key, a new climb mode: 2 actions, about seven rules.
+  SEL with the missed approach altitude, at or past the MAP and never while
+  descending: 4 actions, one new rule; (3) one GO AROUND key, a new climb
+  mode: 2 actions, about eight rules, and only after IAS mode.
 - **Recommendation: option 2 now, option 3 after IAS mode** (section 9).
   `SUSP AT MAP` becomes `MAP: STRAIGHT AHEAD 096°`.
 - **A defect to fix whatever is chosen:** NAV armed on a path it is not
-  closing should say so (GOMISS8, hazard GM-0).
-- **Nothing is built.** Eight build items are drafted for Bill (section 7),
-  the smallest first; the hazards each option adds are in section 6 for
-  Safety and Compliance.
+  closing should say so (GOMISS8, hazard GM-0, logged as FHA AP-14).
+- **Reviewed** by AERO (flight behaviour) and Safety and Compliance
+  (hazards and the FAA texts); their corrections are in this revision
+  (section 10). Option 2 as first drafted could be pressed early and fill
+  ALT SEL during a descent; Safety and Compliance found that this removes
+  the MDA floor (GM-11), so both are gone.
+- **Nothing is built.** Six build items are drafted for Bill (section 7),
+  the smallest first; the hazards each option adds are in section 6.
 
 ## 1. How a missed approach is flown today
 
@@ -209,18 +213,39 @@ So AC 25.1329-1C is read here for its reasons, not as a rule.
   power.** "most autopilots are not capable of manipulating power settings
   ... Leveling off from a descent, without restoring a cruise power setting
   results in a stall" (FAA-H-8083-6, p. 4-13).
+- **The climb speed is a go-around speed, and the test is gradient.** After
+  65.b(2)'s "safe speed during climbout": "Typically, a safe speed for
+  go-around climb is V2". Thrust may be reduced "when a safe climb gradient
+  has been established" (65.b(3)(b)). For a single-engine airplane the
+  analogue of V2 is the flight manual's balked-landing climb speed, flaps
+  still down, with Vy after the cleanup (AERO's reading).
 
 ### 2.4 Heights
 
-- **No FAA source searched sets a height for a go-around.** AC 25.1329-1C
-  sets a minimum use height for the approach (88.b, 101.b(4)(d)) and a
-  minimum engage height after takeoff ("typically 100 feet or greater",
-  101.b(3)(d)1). AC 23-17C sets the approach height from the altitude lost
-  in a malfunction (23.1329 section, 3b(3) and its note). None names a
-  go-around. Searched: AC 25.1329-1C Chg 2, AC 23-17C, 14 CFR parts 23, 25
-  and 91 (2025-01-01), AC 20-138D Chg 2, AC 90-105A, AC 120-71B, AIM
-  2026-07-09, FAA-H-8083-3C, -6, -15B, -16B. AC 23.1329-2 could not be
-  fetched (faa.gov returns 404).
+- **No FAA source searched sets a minimum height at which an autopilot
+  may start or fly a go-around in a small airplane.** Go-around height loss
+  is a demonstrated flight manual figure, not a set one. The sources name
+  the go-around's height in four places, none of them a limit:
+  - AC 25.1329-1C 99.d(4)(b)1(gg) lists "Initiation altitude (for example,
+    in ground effect, not in ground effect ...)" among the go-around
+    demonstration factors.
+  - 99.d(4)(b)3, "Go-around initiation heights": "demonstrated values for
+    various initiation heights should be included in the AFM".
+  - 88.b: "close to the ground can be assumed to be less than 500 feet
+    above the liftoff point or touchdown zone on a runway", for any FGS
+    operation, a go-around included.
+  - AC 20-138D Chg 2, 15-9.1c (GBAS Cat I): "Safe go-around should be
+    demonstrated at this minimum altitude."
+
+  AC 25.1329-1C also sets a minimum use height for the approach (88.b,
+  101.b(4)(d)) and a minimum engage height after takeoff ("typically 100
+  feet or greater", 101.b(3)(d)1). AC 23-17C sets the approach height from
+  the altitude lost in a malfunction (23.1329 section, 3b(3) and its note).
+  Searched: AC 25.1329-1C Chg 2, AC 23-17C, 14 CFR parts 23, 25 and 91
+  (2025-01-01), AC 20-138D Chg 2, AC 90-105A, AC 120-71B, AIM 2026-07-09,
+  FAA-H-8083-3C, -6, -15B, -16B. AC 23.1329-2 was not read: faa.gov's
+  current-document URL for it leads to its Cancelled ACs listing, and no
+  cancellation notice was read.
 - **Ours.** Bill's limitation (APMUH1) reads the climb after takeoff as
   "all other operations": not engaged below 500 ft AGL. A go-around from an
   LNAV MDA (KTRI RNAV 09: 601 ft above the touchdown zone) is above both
@@ -228,6 +253,15 @@ So AC 25.1329-1C is read here for its reasons, not as a rule.
   is off by then, and the go-around is hand-flown until 500 ft AGL. The
   IPH describes the same habit for transports: "The initial missed approach
   is normally hand flown with FD guidance" (FAA-H-8083-16B, PDF p. 176).
+- **Not settled: is the missed part of the approach?** An MDA between 200
+  and 500 ft above the touchdown zone is common. APMUH1 lets the autopilot
+  fly the approach down to 200 ft, but does not say which of its heights
+  governs the missed. If the missed is "all other operations", a go-around
+  begun with the autopilot on at a 400 ft MDA keeps it flying below its
+  500 ft limitation. AERO recommends that the missed count as part of the
+  approach (the autopilot may stay on above 200 ft) and that no go-around
+  press ever changes the autopilot's state. The limitation is Bill's, so
+  this is a question for him (section 8).
 
 ## 3. The baseline: the missed flown as the stack flies it today
 
@@ -248,8 +282,16 @@ first climb altitude").
 
 ### 3.1 m1: at the MAP, Bill's presses at a pilot's pace
 
-KTRI RNAV (GPS) RWY 9, descended in VS to the LNAV MDA (2,120 ft), level at
-the MAP at approach power. Full table: `evidence/gomiss1/m1/timeline.md`.
+KTRI RNAV (GPS) RWY 9, descended in VS to the LNAV MDA (2,120 ft). **The
+starting state was not level at approach power** (AERO, from the bus): at
+throttle 0.45 the airplane slowed in ALT, and from 10 s before the decision
+the speed protection read "Min speed: holding 85 kt" and gave up altitude
+to hold that floor. At the decision it was at 86 kt sinking 126 fpm; 3.4 s
+later it was at 2,094 ft, 26 ft below the MDA (n1: 2,090 ft). That is the
+protection working as designed, speed before altitude, but m1 and n1 start
+at the floor speed, below the MDA, descending. t1 starts level at its MDA
+at 100 kt, and e1 in a 670 fpm descent at 129 kt (section 3.5). Full
+table: `evidence/gomiss1/m1/timeline.md`.
 
 | t from the decision (s) | Pilot | What the box did |
 |---|---|---|
@@ -259,13 +301,27 @@ the MAP at approach power. Full table: `evidence/gomiss1/m1/timeline.md`.
 | 8.0 | ALT SEL 2,000 (the first climb altitude) | none: ALT SEL is below the airplane |
 | 11.3 | Fly the missed | the climb leg ended at once (2,127 ft is above 2,000); direct BOYVA, right turn, active (13.9 s) |
 | 14.3, 17.3 | VS rate +700, VS | VS +700 |
-| 20.3 | NAV | NAV captured at once (20.6 s); the right turn began (28 s, 1.0 nm past the MAP) |
+| 20.3 | NAV | NAV captured at once (20.6 s); the right turn began at once (bank 7° at 22.8 s, 21° by 27 s; 0.65 nm past the MAP at 20.6 s) |
 | 23.5 | ALT SEL 4,600 (the missed's altitude) | ALT armed; 4,600 captured at 233 s |
 | | | the hold at BOYVA entered at 402 s, coupled |
 
 **8 actions in 23.5 s.** The climb began 20 s after the decision: until VS
 was pressed the airplane was held level (LVL). It worked, because NAV was
 pressed 9 s after Fly the missed.
+
+**The 700 fpm climb is low for full power, so m1's turn is wide** (AERO,
+from the bus). Full power was never reduced, and the airplane kept
+accelerating: 136 kt by 25 s, 155 kt by 55 s, 163 kt at the top of the
+climb. The direct-BOYVA turn was flown at 136-162 KIAS and 21-22° of bank:
+about 205° of track in 80 s at 162 kt ground speed, a radius of about
+1.0 nm, against about 0.56 nm at a typical Vy (about 105 KIAS) and standard
+rate. The airplane went 1.57 nm east of the MAP before it came back. Order
+8260.3G Table 2-8-1 assumes 1.30 nm for Category A (that is the
+conventional criterion, not the RNAV one; only the order of magnitude was
+checked). 700 fpm at 173 kt is 243 ft/nm: enough for the 200 ft/nm
+standard, not for a published 300-400 ft/nm missed. The rate was the kit's
+choice; Bill's was not recorded. A pilot at Vy flies a tighter turn and a
+steeper gradient than m1 did (hazard GM-14).
 
 ![m1: altitude, IAS and heading for 300 s from the decision, the presses marked](evidence/gomiss1/m1/timeline.png)
 
@@ -361,6 +417,23 @@ allow: Fly the missed is not offered before the MAP. Full table:
   decision; LVL held the airplane level until then.
 - From either MDA at KTRI, the coded climb leg ended at once; "until 2,000"
   never applied.
+- **Starting states.** m1 and n1 begin at the speed protection's floor,
+  just below the MDA and sinking (3.1). t1 begins level at its MDA at
+  100 kt, at approach power. e1 begins in a 670 fpm descent at 129 kt,
+  about 45 ft above the MDA, which is the nearest of the four to AC 25.1329-1C
+  65.b(1)'s "arrest the rate of descent". Not flown: a go-around from an
+  LPV DA or a balked landing, a 500-700 fpm descent at 200 ft, which is
+  flight-director-only under APMUH1 and is where option 3's pitch command
+  would matter most. It is a test for GOMISS7, before that item is built.
+- **Not addressed by any option** (AERO): NAV re-armed on a DF leg it can
+  no longer capture. The engine fixes the direct leg's turn circle where
+  Fly the missed is pressed. Options 1 to 3 close that window at the MAP,
+  but the same trap returns whenever the pilot leaves NAV on the missed
+  (HDG for a vector) and later presses NAV to "resume the published
+  missed". GOMISS8 only says so. Whether NAV, pressed on an active DF leg it
+  cannot capture, should rebuild the leg from present position is an
+  engine and Safety question (the coded turn direction may make no sense
+  far from the MAP), listed in section 7 and not recommended here.
 ## 4. How other systems do it
 
 Read in each maker's published pilot's guide or flight manual supplement.
@@ -426,11 +499,11 @@ widgets' colours and font (`evidence/gomiss1/mockups.py`), not the widgets.
 
 ### Option 1: say it plainly, and keep NAV on (no new mode)
 
-![Option 1: at the MAP the mode strip keeps GPS, a leg line reads STRAIGHT AHEAD 096 degrees with the missed in words, the FPL strip reads MAP: STRAIGHT AHEAD 096 degrees, Nothing turns until you choose, Fly the missed; then 096 TO 2000 FT, then R turn direct BOYVA; then R TURN DIRECT BOYVA, then hold](evidence/gomiss1/mock/option1.png)
+![Option 1: at the MAP the mode strip keeps GPS, a leg line reads STRAIGHT AHEAD 096 degrees with the missed in words, the FPL strip reads MAP: STRAIGHT AHEAD 096 degrees, The plan holds 096 degrees until you choose, Fly the missed; then 096 TO 2000 FT, then R turn direct BOYVA; then R TURN DIRECT BOYVA, then hold](evidence/gomiss1/mock/option1.png)
 
 - **The strip at the MAP says what the airplane is doing.** `SUSP AT MAP`
-  becomes **`MAP: STRAIGHT AHEAD 096°`**, with "Nothing turns until you
-  choose" under it, and the same **Fly the missed** button. "Suspend" goes
+  becomes **`MAP: STRAIGHT AHEAD 096°`**, with "The plan holds 096° until
+  you choose" under it, and the same **Fly the missed** button. "Suspend" goes
   from the pilot's view. The course is the final course the engine already
   flies past the MAP (the guidance table's MAP row).
 - **A leg line under the mode strip** says the leg being flown, what ends
@@ -447,67 +520,107 @@ widgets' colours and font (`evidence/gomiss1/mockups.py`), not the widgets.
   measures from, and it is still on when Fly the missed sequences, so it
   flies the missed's first turn from where that turn starts. That removes
   n1's trap: no NAV press left to make late. The other suspends (the
-  pilot's SUSP, vectors) stay refused.
+  pilot's SUSP, vectors) stay refused, and a press of HDG takes over as
+  today.
+- **It makes the coded turn routine, at the MDA if the chart allows it**
+  (AERO). With NAV still coupled, Fly the missed turns the airplane as soon
+  as the coded legs allow. Where the climb leg ends below the MDA (KTRI
+  RNAV 05, and RNAV 09 itself from its LNAV MDA), the turn starts at the
+  press, at MDA height. That is what the procedure is coded to allow; the
+  400 ft minimum turn altitude of Order 8260.3G 2-8-6 is the procedure
+  designer's, not the box's. A GOMISS3 test flies t1 and m1 coupled and
+  shows each turn starting where the chart says it may.
 - **Pilot actions: 5.** Power; VS rate; VS; ALT SEL to the missed's
   altitude; Fly the missed. LVL and NAV are no longer needed.
 - **Rules it costs: 1 changed, 0 added.** NAV's refusal on SUSP gains one
   exception, the MAP's suspend. The words and the leg line are a wording
   table, not behaviour.
 
-### Option 2: Fly the missed also sets the altitude, and can be pressed early
+### Option 2: Fly the missed also sets the altitude
 
-![Option 2: at the MAP as option 1, the strip says Fly the missed sets ALT SEL 4600; after the press the mode strip shows VS +700 with ALT 4600 armed and a line says ALT SEL 4600: the missed approach altitude](evidence/gomiss1/mock/option2.png)
+![Option 2: at the MAP as option 1, the strip says Fly the missed sets ALT SEL 4600; after the press the mode strip shows VS +700 with ALT 4600 armed and a line says ALT SEL 4600: the missed approach altitude; pressed while descending, VS -700 with ALT 2120 armed and a line says Descending: ALT SEL left at 2120](evidence/gomiss1/mock/option2.png)
 
 Option 1, and:
 
 - **Fly the missed fills ALT SEL with the missed approach altitude** (the
-  highest altitude coded in the missed segment, 4,600 at KTRI), when ALT SEL
-  is not already above the airplane, and says so in one line. Above the
-  airplane means the pilot has set something for the climb (ATC's
-  altitude), and it is left alone. On a VS-flown LNAV approach ALT SEL holds
-  the MDA until the MAP, so the go-around is the first moment it can take
-  the missed altitude. The first climb altitude (2,000 at KTRI) is not
-  loaded: the climb leg ends on it by itself, and loading it would level the
-  airplane there and need another press for 4,600 (m1 needed that press).
-- **Fly the missed is offered from the FAF on.** Pressed early, it changes
-  nothing lateral: guidance stays on the final course to the MAP, and the
-  missed starts at the MAP by itself (AIM 1-1-17: "the receiver will
-  continue to navigate to the MAWP ... Turns should not begin prior to the
-  MAWP"). Until then the strip reads `MISSED: STARTS AT RW09`, with a
-  Cancel for a pilot who decides to land after all. This is the GTN's
-  "Activate Missed Approach" and Avidyne's "Enable Missed".
-- **Pilot actions: 4.** Power; VS rate; VS; Fly the missed.
-- **Rules it costs: 2 added.** The ALT SEL fill and its one condition; the
-  early press, its one effect (the missed starts at the MAP) and its
-  Cancel.
+  highest altitude coded in the missed segment, 4,600 at KTRI), and says so
+  in one line, with the value and where it came from. It fills only when
+  all of these hold:
+  - the airplane is at or past the MAP (Fly the missed is offered only
+    there, as today);
+  - the vertical mode is not a descent (ALT, LVL, or a climb);
+  - ALT SEL is not already above the airplane. Above the airplane means
+    the pilot has set something for the climb (ATC's altitude), and it is
+    left alone.
+
+  Pressed while descending, it leaves ALT SEL alone and says so: the
+  airplane still levels at the MDA, and the pilot sets the altitude by hand
+  once climbing. On a VS-flown LNAV approach ALT SEL holds the MDA until the
+  MAP, so the go-around is the first moment it can take the missed
+  altitude. The first climb altitude (2,000 at KTRI) is not loaded: the
+  climb leg ends on it by itself, and loading it would level the airplane
+  there and need another press for 4,600 (m1 needed that press).
+- **Why not while descending** (Safety and Compliance, GM-11): on a
+  VS-flown approach ALT SEL is the MDA, below the airplane, so an
+  unconditional fill would set 4,600 during the descent. A VS descent with
+  ALT SEL above the airplane has nothing to capture ahead of it, so it
+  would go on through the MDA with nothing said.
+- **Not offered before the MAP.** The first draft offered Fly the missed
+  from the FAF on, the missed then starting at the MAP by itself (the GTN's
+  "Activate Missed Approach"). Safety and Compliance found two hazards in
+  it (GM-11, GM-12: a pilot who breaks out, lands and forgets Cancel has the
+  missed sequence by itself at the threshold) and no action saved: the
+  count is 4 either way. It is dropped. If Bill wants it anyway, the armed
+  missed sequences only on a positive climb and above the MDA or DA (the G3X
+  wording in section 4: "once the aircraft has established a positive
+  climb rate away from the ground").
+- **Pilot actions: 4.** Power; VS rate; VS; Fly the missed (5 if pressed
+  while still descending: ALT SEL by hand).
+- **Rules it costs: 1 added.** The ALT SEL fill, with its three conditions
+  and its one line.
 
 ### Option 3: one GO AROUND key (a new mode)
 
-![Option 3: a GO AROUND key on the control head; pressed at the MAP the mode strip shows AP, GPS and a boxed CLIMB +700 with ALT 4600 armed, the leg line 096 TO 2000 FT, and GOING MISSED: ADD POWER; pressed 2 nm early it reads TO RW09 (MAP), NO TURN; with the autopilot off the strip reads FD](evidence/gomiss1/mock/option3.png)
+![Option 3: a GO AROUND key on the control head; pressed at the MAP the mode strip shows AP, GPS and a boxed CLIMB +700 with ALT 4600 armed, the leg line 096 TO 2000 FT, and GOING MISSED: ADD POWER; pressed 2 nm early it reads TO RW09 (MAP), NO TURN, the missed starting at the MAP once climbing above the MDA; with the autopilot off the strip reads FD](evidence/gomiss1/mock/option3.png)
 
 Option 2, and a **GO AROUND** key on the control head (a throttle switch may
-be wired to the same request):
+be wired to the same request). **Built only after IAS mode (ILOOP5,
+fix-gateway#761)**: a hard dependency, not a preference (AERO, section 8).
 
 - **One press stops the descent, starts the climb and flies the missed.**
-  The vertical mode becomes `CLIMB`: before IAS mode exists, a VS at the
-  aircraft profile's go-around rate, under the existing speed protection;
-  once ILOOP5 is built, IAS at the profile's best-rate speed. The lateral
-  mode stays NAV, so it flies the final course and then the missed; with NAV
-  off it holds the current track. The press does what Fly the missed does
-  (option 2): at or past the MAP it sequences, before it the missed starts at
-  the MAP. It fills ALT SEL as option 2 does, and climbs whatever ALT SEL
-  says, as AC 25.1329-1C 65.b(4) asks.
-- **It never engages the autopilot.** With the autopilot on, the autopilot
-  flies it. With the flight director alone, the bars show it. With neither,
-  the flight director comes on in it, and the autopilot stays off: the
-  500 ft limitation (APMUH1) stays the pilot's.
+  The vertical mode becomes `CLIMB`: IAS at the aircraft profile's
+  go-around speed (the flight manual's balked-landing climb speed, not Vy;
+  AC 25.1329-1C 65.b(2)), under the existing speed protection. The picture
+  shows a rate because that is all the bench has today. The lateral mode
+  stays NAV, so it flies the final course and then the missed; with NAV
+  off it holds the current track. At or past the MAP the press sequences
+  the missed, as Fly the missed does. Before the MAP it climbs at once, and
+  the missed starts at the MAP only on a positive climb above the MDA or DA
+  (GM-12's mitigation; a new engine command). It fills ALT SEL under
+  option 2's conditions, and climbs whatever ALT SEL says, as AC 25.1329-1C
+  65.b(4) asks.
+- **It never engages the autopilot, and never changes its state.** With
+  the autopilot on, the autopilot flies it. With the flight director alone,
+  the bars show it. With neither, the flight director comes on in it, and
+  the autopilot stays off. Which of APMUH1's heights governs the missed is
+  Bill's question (2.4); until the limitation is enforced, or Bill accepts
+  that it is not, option 3 is not built (Safety and Compliance).
 - **It ends** when ALT SEL is captured (ALT), another vertical mode is
-  pressed, or the pilot moves the pitch.
+  pressed, or the pilot moves the pitch. A pitch input ends it into a mode
+  that keeps the climb (VS at the present rate), never ALT at the present
+  altitude. ALT SEL below the airplane at the press does not end it.
+- **It warns when it is not climbing.** At idle the speed protection gives
+  up altitude to hold its floor, so GO AROUND without power would descend
+  while the strip reads `CLIMB` (GM-7). An IAS climb at idle descends too,
+  so IAS mode does not remove this. An aural and CAS warning fires when GO
+  AROUND is active and the vertical speed stays negative beyond a stated
+  time.
 - **Pilot actions: 2.** Power; GO AROUND.
-- **Rules it costs: about 7, and a new mode.** The three engage states; the
-  lateral choice; the climb law, and its change when IAS mode arrives; the
-  end conditions; the annunciation and `GOING MISSED: ADD POWER`. Each needs
-  its own hazard rows and tests (section 6).
+- **Rules it costs: about 8, and a new mode.** The three engage states; the
+  lateral choice; the early press and its sequencing condition; the climb
+  law; the end conditions and the mode each ends into; the annunciation and
+  `GOING MISSED: ADD POWER`; the not-climbing warning. Each needs its own
+  hazard rows and tests (section 6).
 
 ### The counts
 
@@ -516,48 +629,63 @@ be wired to the same request):
 | Pilot actions, decision to established | 7 to 9 (n1: 12, and 8 nm off the path) | 5 | 4 | 2 |
 | LVL needed | yes | no | no | no |
 | NAV pressed again | yes | no | no | no |
-| ALT SEL set by hand | twice (2,000, then 4,600) | once | no | no |
+| ALT SEL set by hand | twice (2,000, then 4,600) | once | no (once if pressed while descending) | no |
 | What says where the airplane goes next | the FPL page only | the PFD's leg line | the same | the same |
-| New behaviour rules | | 1 changed | +2 | about +7, a new mode |
-| New keys or requests | | none | none | a GO AROUND request; an engine "missed" command (proposed, not minted) |
+| New behaviour rules | | 1 changed | +1 | about +8, a new mode |
+| New keys or requests | | none | none | a GO AROUND request; an engine "missed" command for the early press (proposed, not minted) |
 | Climb starts (m1: 20 s after the decision) | 20 s | when the pilot sets VS | the same | at the press |
+| Waits on | | nothing | nothing | ILOOP5; Bill's ruling on the missed's minimum height |
 
 ## 6. Hazards each option adds
 
-For Safety and Compliance, in the form of `docs/safety/fha_avionics_stack.md`
-(L = loss, M = misleading without warning). Severities are provisional,
-pending Safety and Compliance's own reading against AC 23.1309-1E Appendix
-1. None is credited: nothing here is built, and a mitigation is not credited
-until it has a test.
+In the form of `docs/safety/fha_avionics_stack.md` (L = loss, M =
+misleading without warning). Severities are Safety and Compliance's reading
+against AC 23.1309-1E Appendix 1, IFR Class I: provisional, and nothing
+credited. Nothing here is built, and a mitigation is not credited until it
+has a test that fails without it. GM-11 to GM-13 are Safety and
+Compliance's rows; GM-14 is AERO's.
 
-| ID | Option | Function | Mode | Sev. (provisional) | Mechanism | Proposed mitigation, and its test |
+| ID | Option | Function | Mode | Sev. (provisional) | Mechanism | Mitigation, and its test |
 |---|---|---|---|---|---|---|
-| GM-0 | today | NAV armed on the missed | M | Haz (provisional: leaves the missed approach's protected area near terrain) | NAV armed on a path it is not closing (n1: the direct leg's turn started at the MAP, NAV pressed 54 s later) waits forever and says nothing; the airplane flies straight on in LVL or ROL. A second NAV press disarms it | Not today's hazard log: it is a found defect. GOMISS8 below says it on `APMSG`, as AC 25.1329-1C 44.e asks ("The failure of a mode to engage or arm when selected by the pilot should be apparent"); GOMISS3 removes the window on the missed. Test: n1's geometry, armed and moving away, says so within a stated time |
-| GM-1 | 1 | The leg line | M | Maj | It shows a leg or an end altitude the engine is not flying: a stale slot, a slot table changed under it, a leg type it words wrongly | Built only from the active slot the engine names (`FPLACTLEG`) and that slot's own keys, greyed or removed on any old or bad flag; a test per path terminator, and a test that a changed slot table changes the line |
-| GM-2 | 1 | NAV through the MAP's suspend | M | Maj | The pilot reads "NAV" as "the missed is being flown" while the plan is still suspended, and waits for a turn that never comes | The strip's words: `STRAIGHT AHEAD 096°` and "Nothing turns until you choose"; the leg line says the same. Test: the words and the leg line while `FPLSUSPMAP` is 1 |
-| GM-3 | 1 | NAV through the MAP's suspend | M | Min | NAV keeps tracking the final course's extension when the pilot meant to fly something else | Unchanged from today: HDG, or any lateral mode, takes over at a press |
-| GM-4 | 2 | ALT SEL fill | M | Maj | The fill sets the published altitude when ATC gave another, and the pilot does not notice: a climb through the assigned altitude | It fills only when ALT SEL is not above the airplane, and says `ALT SEL 4600: the missed approach altitude`; the ALT SEL box shows the value as now. Test: a pilot-set ALT SEL above the airplane is never changed |
-| GM-5 | 2 | ALT SEL fill | M | Haz | A wrong altitude from the nav data (a coding error, the wrong procedure): a climb that stops short of terrain | The chart is the authority, as for every coded altitude; the value is shown and said at the press. The nav-data checks that already guard the plan's altitudes (guardrails of the flight plan brief) |
-| GM-6 | 2 | Early Fly the missed | M | Haz | A turn before the MAP | The engine keeps the MAP as the active fix until it is reached, and sequences only there. Test: pressed 2 nm early, no leg change and no course change before the MAP; flown in X-Plane (e1) |
-| GM-7 | 3 | GO AROUND climb | M | Haz | The pilot does not add power; a VS climb with no power slows toward a stall | `GOING MISSED: ADD POWER` at the press; the speed protection (FGCSPD) lowers the climb at its floor, as it did in m1 ("Speed low: add power"). After ILOOP5 the climb is on airspeed. Test: GO AROUND at idle power flies at the floor, never below it |
-| GM-8 | 3 | GO AROUND | M | Haz | Pressed by mistake on short final or in the flare: an unexpected pitch-up near the ground | A deliberate key away from the others, never on a soft key; DISC or any pitch input ends it. Whether a throttle switch is fitted is an installation choice (Bill) |
+| GM-0 | today | NAV armed on the missed | M | Haz (leaves the missed approach's protected area near terrain; raw data is the only detection) | NAV armed on a path it is not closing (n1: the direct leg's turn started at the MAP, NAV pressed 54 s later) waits forever and says nothing; the airplane flies straight on in LVL or ROL. A second NAV press disarms it, silently | **In the hazard log now: FHA AP-14, with O23** (pyEfis PR 1122). The white `GPS` promised a capture that could not happen: AC 25.1329-1C 44.c(1) (an armed mode conveys "what it will be doing") and 63.c(2) (LNAV engages "at a point where the lateral flight path can be smoothly acquired"); the silent disarm is a 44.d(1) "operationally relevant mode change". GOMISS8 says it; GOMISS3 removes the window on the missed. Test: n1's geometry says so within the stated time; a vector in HDG does not (GM-13) |
+| GM-1 | 1 | The leg line | M | Maj (A1-4, misleading primary navigation display) | It shows a leg or an end altitude the engine is not flying: a stale slot, a slot table changed under it, a leg type it words wrongly | Built only from the active slot the engine names (`FPLACTLEG`) and that slot's own keys, greyed or removed on any old or bad flag; a test per path terminator, and a test that a changed slot table changes the line |
+| GM-2 | 1 | NAV through the MAP's suspend | M | Maj | The pilot reads "NAV" as "the missed is being flown" while the plan is still suspended, and waits for a turn that never comes | The strip's words: `STRAIGHT AHEAD 096°` and "The plan holds 096° until you choose" (not "Nothing turns until you choose", which is false in HDG with the bug off the course); the leg line says the same. Test: the words and the leg line while `FPLSUSPMAP` is 1 |
+| GM-3 | 1 | NAV through the MAP's suspend | M | Min | NAV keeps tracking the final course's extension when the pilot meant to fly something else | Unchanged from today: HDG, or any lateral mode, takes over at a press. Test: with `FPLSUSPMAP` 1 and NAV coupled, HDG takes over |
+| GM-4 | 2 | ALT SEL fill | M | Maj (as FHA AP-8, an altitude bust) | The fill sets the published altitude when ATC gave another, and the pilot does not notice: a climb through the assigned altitude | It fills only when ALT SEL is not above the airplane, and says `ALT SEL 4600: the missed approach altitude`; the ALT SEL box shows the value as now. Test: a pilot-set ALT SEL above the airplane is never changed |
+| GM-5 | 2 | ALT SEL fill | M | Haz | A wrong altitude from the nav data (a coding error, the wrong procedure): a climb that stops short of terrain. Not a new failure class (the pilot's entry can be wrong too), but it removes the pilot's chart read | The chart is the authority, as for every coded altitude; the value is shown with its source at the press. The nav-data checks that already guard the plan's altitudes (guardrails of the flight plan brief) |
+| GM-6 | 3 (and option 2's early press, if Bill wants it) | Early press | M | Haz | A turn before the MAP | The engine keeps the MAP as the active fix until it is reached, and sequences only there. Test: pressed 2 nm early, no leg change and no course change before the MAP. e1 flies the geometry, but no early press exists to fly; not credited until one does |
+| GM-7 | 3 | GO AROUND climb | M | Haz; **Cat without a descent warning** | The pilot does not add power. At idle the speed protection gives up altitude to hold its floor (FHA AP-7), so GO AROUND at idle from the MDA descends while the strip reads `CLIMB`. An IAS climb at idle descends too: ILOOP5 does not remove this | `GOING MISSED: ADD POWER` at the press, and an aural and CAS warning when GO AROUND is active and the vertical speed stays negative beyond a stated time. Test: GO AROUND at idle from the MDA raises the warning (a test that it "flies at the floor" passes while the airplane goes down, and is not enough) |
+| GM-8 | 3 | GO AROUND | M | Haz | Pressed by mistake on short final or in the flare: an unexpected pitch-up near the ground. Worse with the autopilot left on below 200 ft, a limitation nothing enforces (APMUH1) | A deliberate key away from the others, never on a soft key; DISC or any pitch input ends it. Whether a throttle switch is fitted is an installation choice (Bill). Option 3 is built only after the minimum-use height is enforced or Bill accepts that it is not |
 | GM-9 | 3 | GO AROUND | L | Min | Pressed and refused (no attitude, no air data) | Said on `APMSG`, as every refused request is (AC 25.1329-1C 44.e). Test |
-| GM-10 | 3 | GO AROUND | M | Maj | Mode confusion: the pilot does not know which climb, or when it ends | Annunciated `CLIMB`, boxed and flashing 10 s (44.d); the end is ALT capture, shown as ALT armed, as today |
+| GM-10 | 3 | GO AROUND | M | Maj | Mode confusion: the pilot does not know which climb, or when it ends | Annunciated `CLIMB`, boxed and flashing 10 s (44.d); the end is ALT capture, shown as ALT armed, as today; a pitch input ends into VS at the present rate, never ALT |
+| GM-11 | 2 as first drafted | ALT SEL fill during a descent | M | **Cat** | On a VS-flown approach ALT SEL (the MDA) is below the airplane, so an unconditional fill during the descent sets 4,600. The VS law then has no capture ahead (fix-gateway `computer.py` `_vs_target`) and the descent goes on through the MDA, `ALT` armed gone, nothing said. Inside the capture it is safe ("ALT SEL behind: holding altitude"); before it, it is not | **Designed out, not accepted:** the fill never changes ALT SEL while the vertical mode is a descent, and only at or past the MAP. Test: VS -700 toward ALT SEL = MDA, Fly the missed pressed at the MAP: ALT SEL unchanged, level-off at the MDA |
+| GM-12 | 2 as first drafted (early press); 3 | An early-armed missed left armed | M | Haz | The pilot breaks out, lands and forgets Cancel. At the MAP, often the threshold, the missed sequences by itself; under option 1 NAV is still coupled, so an autopilot left on below 200 ft is commanded into the missed's turn near the ground | Option 2's early press is dropped. Option 3's early press sequences only on a positive climb and above the MDA or DA. Test: an armed missed with the airplane descending through the MAP does not turn |
+| GM-13 | GOMISS8 | The not-closing cue | M | Maj (as CAS-3, systematic nuisance) | Scoped to every lateral mode, "not closing" fires on most radar vectors in HDG, where a heading away from the course is normal | Said in LVL or ROL wings level, and whenever the plan is in the missed; not in HDG. Test: a vector in HDG does not raise it |
+| GM-14 | all | The climb rate | M | Maj (provisional, AVIONICS; for Safety and Compliance) | A VS climb at full power, at a rate below the airplane's capability, accelerates it: the missed's turns widen and its gradient falls (m1: about 1.0 nm radius at 162 kt, 243 ft/nm) | The climb on airspeed (ILOOP5) for option 3; for options 1 and 2, a suggested go-around rate in the aircraft profile, shown on the leg line. Test: m1's geometry at the profile rate stays within the turn radius for the airplane's category |
 
 ## 7. Build items, smallest useful one first
 
 Each is drafted `needs-Bill`, for the workspace backlog, after his choice.
-None is built before it.
+None is built before it. Each carries the mitigations and tests of its
+rows in section 6.
 
 | Item | Size | Repo | What | Option |
 |---|---|---|---|---|
-| GOMISS8 | S | fix-gateway | A defect, whatever is chosen: NAV armed on a path it is not closing says so on `APMSG` ("NAV armed: not closing on the path") after a stated time, and the mode strip shows it as it shows a refusal. Found in n1 (GM-0) | all |
-| GOMISS2 | S | pyEfis | The MAP strip's words: `MAP: STRAIGHT AHEAD <final course>`, "Nothing turns until you choose", Fly the missed unchanged. Wiki and widget doc with it | 1 |
-| GOMISS3 | S | fix-gateway | NAV flies the final course's extension through the MAP's suspend, and stays on through Fly the missed; the pilot's SUSP and vectors stay refused. The guidance table's MAP row gains "NAV stays coupled" | 1 |
+| GOMISS8 | S | fix-gateway | A defect, whatever is chosen (GM-0, FHA AP-14): NAV armed on a path it is not closing says so on `APMSG` ("NAV armed: not closing on the path") after a stated time, in LVL or ROL wings level and whenever the plan is in the missed, never in HDG (GM-13); and a second NAV press that disarms says so. The time, the words and the scope are a safety cue, so they are Bill's to rule on, separately from the option choice | all |
+| GOMISS2 | S | pyEfis | The MAP strip's words: `MAP: STRAIGHT AHEAD <final course>`, "The plan holds <final course> until you choose", Fly the missed unchanged. Wiki and widget doc with it | 1 |
+| GOMISS3 | S | fix-gateway | NAV flies the final course's extension through the MAP's suspend, and stays on through Fly the missed; the pilot's SUSP and vectors stay refused, and HDG takes over at a press. The guidance table's MAP row gains "NAV stays coupled". Tests fly t1 and m1 coupled (the turn starts where the chart allows) | 1 |
 | GOMISS4 | M | pyEfis | The leg line: the active leg, what ends it and what comes next, under the mode strip (a new instrument or `nav_status`'s second line), from the plan's slot keys. Bill's look | 1 |
-| GOMISS5 | S | pyEfis | Fly the missed fills ALT SEL with the missed approach altitude when ALT SEL is not above the airplane, and says so. The FPL page joins the altimeter as an ALTSEL writer in fix-gateway's `writers.yaml` | 2 |
-| GOMISS6 | M | fix-gateway, pyEfis | Fly the missed from the FAF on: pressed early, the missed starts at the MAP by itself. A new engine command, proposed here and not minted (a 9.1 record first); the MAP row of the guidance table changes | 2 |
-| GOMISS7 | L | fix-gateway, pyEfis | GO AROUND: a request and a `CLIMB` vertical mode, its lateral rule, its engage states and its end; the control head key and the mode strip. Waits on ILOOP5 (fix-gateway#761) for the climb on airspeed, and on a 9.1 record | 3 |
+| GOMISS5 | S | pyEfis | Fly the missed fills ALT SEL with the missed approach altitude, at or past the MAP, never while descending, and only when ALT SEL is not above the airplane; it says so, with the value's source. The FPL page joins the altimeter as an ALTSEL writer in fix-gateway's `writers.yaml` | 2 |
+| GOMISS7 | L | fix-gateway, pyEfis | GO AROUND: a request and a `CLIMB` vertical mode at the profile's go-around speed, its lateral rule, its early press, its engage states, its end and the not-climbing warning; the control head key and the mode strip. Waits on ILOOP5 (fix-gateway#761), on Bill's ruling on the missed's minimum height, and on a 9.1 record. Its tests include a go-around from a 200 ft DA in a 600 fpm descent | 3 |
+
+Dropped: **GOMISS6** (Fly the missed from the FAF on, option 2's early
+press). It saved no action and carried GM-11 and GM-12. If Bill wants it
+anyway it comes back with GM-12's mitigation.
+
+An open engine question, not a build item (AERO): should NAV, pressed on an
+active DF leg it cannot capture, rebuild the leg from present position
+(section 3.5)? It is for the engine's owner and Safety and Compliance, and
+is not recommended here.
 
 ## 8. The questions, answered
 
@@ -569,11 +697,11 @@ None is built before it.
 - **One press: stop the descent, climb, arm the missed.** Possible, and it
   is option 3. With the autopilot on it flies it; with the flight director
   alone it shows it; with neither it turns the flight director on and leaves
-  the autopilot off. It needs a new mode and about seven rules, and its climb
-  is only on airspeed once IAS mode exists.
+  the autopilot off. It needs a new mode and about eight rules, it waits for
+  IAS mode, and it needs a warning when it is not climbing (GM-7).
 - **Load the missed altitudes by themselves?** The missed approach altitude,
-  yes, at the go-around, and only when ALT SEL is not already above the
-  airplane (option 2). Not before: on a VS-flown approach ALT SEL holds the
+  yes, at the go-around: at or past the MAP, never while descending, and
+  only when ALT SEL is not already above the airplane (option 2, GM-11). Not before: on a VS-flown approach ALT SEL holds the
   MDA until the end. Once a coupled glidepath exists ALT SEL is free on final,
   and it can be offered then (AC 25.1329-1C 67.a). The first climb altitude
   is not loaded: the climb leg ends on it by itself. If ATC gives another
@@ -583,41 +711,97 @@ None is built before it.
   else.
 - **Going missed before the MAP.** The climb may start at once, within any
   published climb limit (FAA-H-8083-16B p. 4-41). Nothing may turn before
-  the MAP (AIM 5-4-21b, 1-1-17). Option 2's early press does exactly that:
-  the missed starts at the MAP by itself. Today there is no early press; the
-  pilot climbs and presses Fly the missed at the MAP.
+  the MAP (AIM 5-4-21b, 1-1-17). Under options 1 and 2, as today, the pilot
+  climbs on the final course and presses Fly the missed at the MAP; e1 flew
+  that. An early press that starts the missed at the MAP by itself carries
+  a hazard of its own (GM-12, a missed left armed through a landing), so it
+  comes only with option 3, and sequences only on a positive climb above
+  the MDA or DA. Our receiver holds the 0.3 nm approach scale to the MAP;
+  the AIM 1-1-17 text in 2.2 says receivers go to ±1 nm on an early
+  activation. Ours is the tighter, and a pilot trained on a GTN should
+  expect the difference.
 - **What the pilot sees, at a glance.** The leg line under the mode strip:
   the leg, what ends it, what is next (option 1). Today none of that is on
   the PFD.
 - **Which climb mode, at what speed.** Before IAS mode: VS, at a rate the
-  airplane holds at full power near its best-rate speed, which the aircraft
-  profile states (a go-around rate, beside `ap_max_climb_fpm`), under the
-  speed protection's floor. After ILOOP5: IAS at the best-rate speed, which
-  needs no rate at all and cannot slow the airplane down. Bill prefers the
-  airspeed climb; that is a reason to wait for ILOOP5 before option 3.
+  pilot chooses (options 1 and 2), with a suggested go-around rate from the
+  aircraft profile (beside `ap_max_climb_fpm`) on the leg line. No one rate
+  suits every weight, density altitude and configuration: set low, the
+  airplane accelerates and widens the turns (m1, GM-14); set high, it
+  decays to the protection's floor and the protection becomes the control
+  law. So option 3 is not built with a VS climb (AERO). After ILOOP5: IAS at
+  the profile's go-around speed, the flight manual's balked-landing climb
+  speed (AC 25.1329-1C 65.b(2): "Typically, a safe speed for go-around
+  climb is V2"), not Vy. The test is the gradient, not the rate
+  (65.b(3)(b)). At idle an IAS climb descends too (GM-7).
 - **The minimum heights.** An LNAV go-around (KTRI: 601 ft above the
   touchdown zone) is above both of APMUH1's heights, so the autopilot may
   fly it. From an LPV DA of 200 ft the autopilot is already off by the
   limitation, and nothing here engages it: option 3 turns on the flight
   director only, and the pilot engages the autopilot at or above 500 ft AGL.
-  No FAA source searched sets a go-around height (section 2.4).
+  No FAA source searched sets a minimum go-around height for a small
+  airplane (section 2.4). **Open, for Bill:** from an MDA between 200 and
+  500 ft above the touchdown zone, is the missed part of the approach (the
+  autopilot may stay on above 200 ft) or "all other operations" (off below
+  500 ft)? AERO recommends the first, with no go-around press ever changing
+  the autopilot's state. Option 3 waits on the answer.
 
 ## 9. Recommendation
 
-**Option 2.** It brings the go-around from 8 actions to 4 with no new mode:
-the pilot's part is power, the climb, and the button Bill already likes.
-It costs one changed rule and two new ones, against about seven and a new
-mode for option 3. It fixes what went wrong for Bill, as n1 reproduced it:
-NAV falls off at the MAP, a NAV press made late then waits without a word
-while the airplane flies straight on, and nothing says "straight ahead
-until 2,000, then right to BOYVA" where he is looking. GOMISS8, the silent
-armed NAV, is a defect to fix whichever option he picks.
+**Option 2, as restricted after review.** It brings the go-around from 8
+actions to 4 with no new mode: the pilot's part is power, the climb, and
+the button Bill already likes. It costs one changed rule and one new one,
+against about eight and a new mode for option 3. It fixes what went wrong
+for Bill, as n1 reproduced it: NAV falls off at the MAP, a NAV press made
+late then waits without a word while the airplane flies straight on, and
+nothing says "straight ahead until 2,000, then right to BOYVA" where he is
+looking.
+
+The reviews split on option 2. AERO recommends it. Safety and Compliance
+recommends option 1 and GOMISS8 now, and option 2 only as restricted here
+(the fill at or past the MAP, never while descending, no early press). The
+restricted form is what this record now proposes; with it, option 2 adds
+GM-4 and GM-5 to option 1, both mitigated, and no catastrophic row. If
+Bill would rather not have the box touch ALT SEL at all, option 1 alone
+costs one action more.
+
+**GOMISS8, the silent armed NAV, is a defect to fix whichever option he
+picks.** It is in the hazard log already (FHA AP-14). Its words, its delay
+and where it applies are a safety cue, so they are a separate decision for
+Bill.
 
 Option 3 is the right end state, and the vendor survey says why: the
 systems with the fewest actions (GRT, G3X with a GTN) tie the go-around
-press to the navigator. Build it after ILOOP5, so its climb is on airspeed
-and never relies on the pilot remembering power for its speed.
+press to the navigator. It waits on IAS mode, on Bill's ruling on the
+missed's minimum height, and on a warning when it is not climbing.
 
-The words, for Bill's eye: `SUSP AT MAP` becomes `MAP: STRAIGHT AHEAD 096°`.
+The words, for Bill's eye: `SUSP AT MAP` becomes `MAP: STRAIGHT AHEAD 096°`,
+with "The plan holds 096° until you choose" under it.
 
-![The strip at the missed approach point, today: SUSP AT MAP; proposed: MAP: STRAIGHT AHEAD 096 degrees, Nothing turns until you choose; both with Fly the missed](evidence/gomiss1/mock/map_words.png)
+![The strip at the missed approach point, today: SUSP AT MAP; proposed: MAP: STRAIGHT AHEAD 096 degrees, The plan holds 096 degrees until you choose; both with Fly the missed](evidence/gomiss1/mock/map_words.png)
+
+## 10. Reviews
+
+- **AERO (flight behaviour), 2026-12-29**, at e2ec54b9: the diagnosis
+  holds, confirmed independently from the raw bus (FPLXTK opening
+  monotonically from -1.72 nm at n1's NAV press to -7.43 nm). Recommends
+  option 2; option 3 only after ILOOP5, as a dependency. Changes made:
+  m1's starting state and climb rate (3.1), the turn's start (3.1, from
+  the bus: bank begins at 21 s, 0.65 nm past the MAP), the starting states
+  of all four flights and the untested descent-arrest case (3.5), the DF
+  re-arm gap (3.5, 7), the go-around speed and gradient (2.3, 8), option 3's
+  end conditions and its dependency on ILOOP5 (5), the missed's minimum
+  height as a question for Bill (2.4, 8), GM-14. Not done: re-flying t1
+  and e1 with power for level flight. t1 already starts level at its MDA at
+  100 kt, and e1 in a 670 fpm descent (3.5); a go-around from a 200 ft DA
+  is a GOMISS7 test.
+- **Safety and Compliance (hazards and the FAA texts), 2026-12-29**, at
+  e2ec54b9: all 27 FAA quotations verbatim. Recommends option 1 and
+  GOMISS8 now, option 2 only restricted. Changes made: 2.4 reworded with
+  the four places the sources name a go-around height; GM-0's citations
+  (44.c(1), 63.c(2), 44.d(1)) and its log entry (FHA AP-14, O23, pyEfis
+  PR 1122); the severities in section 6; GM-11 to GM-13; option 2
+  restricted and its early press dropped (GOMISS6); the GM-2 wording; the
+  not-climbing warning for option 3; GOMISS8's scope; the 0.3 nm scale
+  divergence (8); AC 23.1329-2's status (2.4).
+- **Design (the pilot's view)**: pending.
