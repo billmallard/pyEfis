@@ -1698,6 +1698,15 @@ class AI(QGraphicsView):
         p.translate(w / 2.0, h / 2.0 - self._horizon_offset_px())
         p.rotate(-roll)
         horizon_y = self._pitch_px(self._pitchAngle, ppd)   # the pitch=0 line in this frame
+        # The same rolled frame as a QTransform, to place each label's anchor
+        # (AIGLYPH1). Rotating back by +roll for an upright label leaves m11
+        # 1 +/- an ulp, which Qt's GL engine keys a separate glyph cache on
+        # (QTransform.fromScale compares exactly, four caches a font), so the
+        # labels kept refilling the glyph texture and stalled the V3D. Mapping
+        # the anchor and drawing with a pure translate gives one cache.
+        rolled = QTransform()
+        rolled.translate(w / 2.0, h / 2.0 - self._horizon_offset_px())
+        rolled.rotate(-roll)
 
         pen = QPen(col)
         pen.setWidth(max(1, qRound(self.fontSize * 0.04)))
@@ -1707,6 +1716,22 @@ class AI(QGraphicsView):
         p.setFont(f)
         fm = p.fontMetrics()
         cull = w * 0.75
+
+        # Fill the glyph cache with every label once, in a transparent pen,
+        # so a label turning into view for the first time does not fill the
+        # texture mid-flight either (AIGLYPH1). Qt keys cached glyphs on the
+        # glyph and its position in this local frame, which is the same at
+        # any translate, so this covers every later draw of the same font.
+        warm = (f.key(), label_iv)
+        if getattr(self, "_heading_glyphs_warm", None) != warm:
+            self._heading_glyphs_warm = warm
+            p.save()
+            p.resetTransform()
+            p.setPen(Qt.GlobalColor.transparent)
+            for mk in range(0, 360, label_iv):
+                lbl = self._heading_label(mk)
+                p.drawText(QPointF(-fm.horizontalAdvance(lbl) / 2.0, -3.0), lbl)
+            p.restore()
 
         for mk in range(0, 360, interval):
             d = ((mk - head + 180.0) % 360.0) - 180.0
@@ -1718,9 +1743,10 @@ class AI(QGraphicsView):
             p.drawLine(QPointF(x, horizon_y), QPointF(x, horizon_y - tick_len))
             if mk % label_iv == 0:
                 lbl = self._heading_label(mk)
+                anchor = rolled.map(QPointF(x, horizon_y - tick_len))
                 p.save()
-                p.translate(x, horizon_y - tick_len)
-                p.rotate(roll)   # keep the number upright despite bank
+                p.resetTransform()   # upright despite bank, translate only
+                p.translate(anchor.x(), anchor.y())
                 p.drawText(QPointF(-fm.horizontalAdvance(lbl) / 2.0, -3.0), lbl)
                 p.restore()
         p.restore()
