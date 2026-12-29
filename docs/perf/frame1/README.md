@@ -243,7 +243,9 @@ python3 tools/dual_display_bench.py attrib <run dirs> --json attrib.json
 - **Pi 5, 2026-12-28 16:23-18:07 CST** (four batches under `/tmp/pyefis-bench.lock`, `~/.bench-session` written
   throughout): `pyefis.service` stopped and two labwc window rules added (`rc.xml` backed up first). After each batch,
   `rc.xml` restored, `pyefis.service` active with 0 restarts and the frame monitor armed, `~/.bench-session` removed.
-  The live checkout (`~/pyEfis`) and config were not touched. Scratch on `/data/bench-scratch/aer9297`.
+  The live checkout (`~/pyEfis`) and config were not touched. Scratch on `/data/bench-scratch/aer9297`, deleted at
+  the end. Another run (AER-9299) warm-rebooted the Pi from 15:50 to 16:15 CST and reported done at 16:20, three
+  minutes before the first measured run here.
 - **Beelink, 2026-12-28 21:57-23:31 UTC** (outside the sim bench's flying window; `/health` idle before and after
   every run): `pyefis.service` stopped, a transient X on `:0`, HDMI-2 forced on. Restored after each batch: X stopped,
   the connector back to `detect`, `pyefis.service` active with 0 restarts, the live checkout unchanged at `b55cb9f0`.
