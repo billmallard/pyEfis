@@ -537,6 +537,9 @@ def test_north_up_turn_repaints_only_ownship(plain_map, qapp, monkeypatch,
     for layer in m._layers:
         if layer.id == "nexrad":
             layer.enabled = radar
+            # Its gateway poll would change the legend between the frames
+            # compared (a publish is the next tick's whole repaint).
+            layer.stop()
     m.isVisible = lambda: True
     m._frame_tick()
     m.update()
@@ -625,3 +628,50 @@ def test_a_partial_repaint_under_the_nd_redraws_a_moved_keep_out(
     m.update()
     full = _grab(m)
     assert partial.copy(0, 0, W, H // 2) == full.copy(0, 0, W, H // 2)
+
+
+def test_a_pose_already_drawn_is_not_drawn_again(plain_map, qapp,
+                                                monkeypatch):
+    """A whole repaint that found the aircraft half a px on (an overlay
+    repaint after the step) draws the layers there; the clock's next tick
+    sees the step too, and must not draw them again: that repaint would
+    reuse the image and draw what is on screen (MAPPAINT2)."""
+    m, _fix = plain_map
+    m.isVisible = lambda: True
+    m._frame_tick()
+    _grab(m)
+    m._lat += 3 * _half_px_deg(m)
+    renders = m.perf.layer_renders
+    _grab(m)                                  # the repaint that finds it
+    assert m.perf.layer_renders == renders + 1
+    gen = m._layer_gen
+    assert _clock_region(m, monkeypatch) == "none"
+    assert m._layer_gen == gen
+    # Companion: with no repaint between, the tick redraws the layers.
+    m._lat += 3 * _half_px_deg(m)
+    assert _clock_region(m, monkeypatch) is None
+    assert m._layer_gen == gen + 1
+
+
+def test_a_partial_repaint_never_redraws_the_layers(plain_map, qapp,
+                                                    monkeypatch):
+    """A partial repaint draws over the frame on screen, so it uses that
+    frame's image even when the aircraft has moved since: redrawing the
+    layers for the region alone would leave the rest of the screen a step
+    behind. The next tick redraws them for the whole widget."""
+    m, _fix = plain_map
+    for layer in m._layers:
+        if layer.id == "nexrad":
+            layer.stop()
+    m.isVisible = lambda: True
+    m._frame_tick()
+    m.update()
+    before = _grab(m)
+    renders = m.perf.layer_renders
+    _turn(m, 30.0)
+    region = _clock_region(m, monkeypatch)
+    m._lat += 3 * _half_px_deg(m)             # moved before the paint
+    partial = QImage(before)
+    m.render(partial, region.boundingRect().topLeft(), region)
+    assert m.perf.layer_renders == renders
+    assert _clock_region(m, monkeypatch) is None

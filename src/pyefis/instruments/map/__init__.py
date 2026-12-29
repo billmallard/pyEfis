@@ -828,10 +828,17 @@ class MovingMap(LiveBindingMixin, QWidget):
                    if self.nd_active() else None)
         if pose != self._frame_last_pose or self._frame_dirty:
             self._frame_last_pose = pose
-            self._frame_last_overlay = overlay
             self._frame_dirty = False
-            self.update()
-        elif overlay != self._frame_last_overlay:
+            if self._layer_key is None \
+                    or self._layer_image_key() != self._layer_key:
+                self._frame_last_overlay = overlay
+                self.update()
+                return
+            # A whole repaint since the last tick (an ND or overlay repaint
+            # that found the pose moved) has drawn the layers here already;
+            # another would reuse that image and draw what is on screen
+            # (MAPPAINT2). The overlay is checked as on any other tick.
+        if overlay != self._frame_last_overlay:
             self._frame_last_overlay = overlay
             # Not self.update(): the layer image stays valid. Without the ND
             # the overlay key is the track alone, which only ownship's arrow
@@ -2238,11 +2245,13 @@ class MovingMap(LiveBindingMixin, QWidget):
         img, x = self._layer_img, self._layer_x
         if (img is not None and self._partial_paint and not self.nd_active()
                 and key[0] == self._layer_key[0]
-                and key[2:] == self._layer_key[2:]):
-            # A partial repaint goes over the frame on screen, drawn from
-            # this image: a layer publish since (request_frame, key[1]) is
-            # the next tick's whole-widget repaint, as it would be without
-            # this one. update() repaints the whole widget (key[0]).
+                and key[3:] == self._layer_key[3:]):
+            # A partial repaint goes over the frame on screen, so it is drawn
+            # from the image that frame was: a pose or a layer publish since
+            # (key[2], key[1]) is the next tick's whole-widget repaint, as it
+            # would be without this one. Redrawing the layers here would
+            # leave the screen outside the region a step behind them.
+            # update() repaints the whole widget (key[0]).
             p.drawImage(QPointF(0.0, 0.0), img)
             self.perf.layer_reuses += 1
             return x
