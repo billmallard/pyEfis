@@ -246,22 +246,26 @@ class FixesLayer(_DbLayer):
         p.setBrush(Qt.BrushStyle.NoBrush)
         pal = getattr(x, "palette", STANDARD_PALETTE)
         fix_pen = QPen(qcolor(pal["fix"]), pal["fix_width"])
+        label_pen = QPen(QColor(200, 210, 235, 220))
         lat, lon = self._columns(rows, 1, 2)
         sx, sy = x.to_screen_xy(lat, lon)
         on = np.flatnonzero((sx > 0) & (sx < x.w) & (sy > 0) & (sy < x.h))
+        # Everything a fix's loop pass does not need fresh is made once
+        # (MAPPAINT2); the per-fix arithmetic is the expressions it was, so
+        # every coordinate rounds as before.
+        dx, dy = s * 0.87, s * 0.5
+        px = f.pixelSize()
+        lh = px + 4
+        centre = Qt.AlignmentFlag.AlignHCenter
+        set_pen, draw_polygon, draw_text = p.setPen, p.drawPolygon, p.drawText
         for i, cx, cy in zip(on.tolist(), sx[on].tolist(), sy[on].tolist()):
             fid = rows[i][0]
-            c = QPointF(cx, cy)
-            p.setPen(fix_pen)
-            p.drawPolygon(QPolygonF([
-                QPointF(c.x(), c.y() - s),
-                QPointF(c.x() + s * 0.87, c.y() + s * 0.5),
-                QPointF(c.x() - s * 0.87, c.y() + s * 0.5)]))
-            p.setPen(QPen(QColor(200, 210, 235, 220)))
-            p.drawText(QRectF(c.x() - 50, c.y() + s + 1, 100,
-                              f.pixelSize() + 4),
-                       Qt.AlignmentFlag.AlignHCenter, fid)
-            mark_drawn(x, fid, c, c.y() + s + 1 + f.pixelSize() + 4, True)
+            set_pen(fix_pen)
+            draw_polygon(QPolygonF([QPointF(cx, cy - s), QPointF(cx + dx, cy + dy),
+                                    QPointF(cx - dx, cy + dy)]))
+            set_pen(label_pen)
+            draw_text(QRectF(cx - 50, cy + s + 1, 100, lh), centre, fid)
+            mark_drawn(x, fid, QPointF(cx, cy), cy + s + 1 + px + 4, True)
 
 
 @register_layer
