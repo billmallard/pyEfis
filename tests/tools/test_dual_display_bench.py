@@ -292,6 +292,7 @@ def test_driver_kind_reads_mesa_perf_lines_only():
 def test_owner_of_each_key_family():
     assert ddb.owner_of("paint:HSI") == "ours"
     assert ddb.owner_of("svs_draw") == "ours"
+    assert ddb.owner_of("map:layer fixes") == "ours"
     assert ddb.owner_of("flush:EFIS") == "Qt"
     assert ddb.owner_of("compose_swap:EFIS") == "Qt + driver"
     assert ddb.owner_of("probe") == "probe"
