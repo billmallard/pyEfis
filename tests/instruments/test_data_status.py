@@ -961,12 +961,63 @@ def test_charts_regions_collapse_like_terrain():
     assert len(c) == 1 and len(rows) == 8
     assert c[0]["name"] == "VFR Charts (2 regions)"
     assert (c[0]["status"], c[0]["severity"], c[0]["detail"]) == (
-        "EXPIRED", "amber", "us-central EXPIRED")
+        "EXPIRED", "amber", "US Central EXPIRED")
     assert c[0]["caution"] == data_status.CHARTS_CAUTION
     # Terrain still collapses, and nothing else moved.
     assert [r["id"] for r in rows] == ["airports-conus", "highways-conus",
         "navaids-conus", "obstacles-conus", "procedures-conus", "terrain",
         "water-na", "charts"]
+
+
+# --- Each VFR chart pack names its region (CHARTLBL1, Bill 2026-12-29) ------
+
+@pytest.mark.parametrize("region, label", [
+    ("us-west", "US West"), ("us-central", "US Central"),
+    ("us-east", "US East"), ("alaska", "Alaska"),
+    ("caribbean", "caribbean"),                  # no friendly form: the id
+])
+def test_chart_row_label_names_the_region(region, label):
+    p = dict(_charts(region), name="VFR Charts")
+    assert data_status._row_label(p) == label
+    assert data_status.chart_pack_label(p) == f"VFR Charts {label}"
+
+
+def test_chart_row_label_without_regions_uses_the_id():
+    p = {"id": "charts-us-east", "kind": "charts", "name": "VFR Charts"}
+    assert data_status._row_label(p) == "US East"
+
+
+def test_the_published_chart_rows_are_distinct_and_terrain_is_unchanged():
+    packs = [dict(_charts(r), name="VFR Charts")
+             for r in ("alaska", "us-central", "us-east", "us-west")]
+    labels = [data_status._row_label(p) for p in packs]
+    assert labels == ["Alaska", "US Central", "US East", "US West"]
+    assert data_status._row_label(CATALOG["packs"][1]) == "us-west"
+
+
+def test_picker_shows_four_distinct_charts_rows(app):
+    from PyQt6.QtWidgets import QLabel
+    charts = [{"id": f"charts-{r}", "kind": "charts", "regions": [r],
+               "name": "VFR Charts", "status": "MISSING", "severity": "white",
+               "bytes": 1_000_000, "tracked": False, "installed": False}
+              for r in ("alaska", "us-central", "us-east", "us-west")]
+    doc = dict(CATALOG, packs=CATALOG["packs"] + charts)
+    pk = data_status.PackPicker(doc=doc)
+    texts = {lb.text() for lb in pk.findChildren(QLabel)}
+    assert {"Alaska", "US Central", "US East", "US West"} <= texts
+    assert "VFR Charts" not in texts
+
+
+def test_progress_line_names_the_chart_region(app, tmp_path):
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, SAMPLE)))
+    w._on_progress_line(json.dumps({"event": "pack", "index": 1, "total": 4,
+                                    "id": "charts-us-central",
+                                    "name": "VFR Charts"}))
+    assert w._prog["name"] == "VFR Charts US Central"
+    w._on_progress_line(json.dumps({"event": "pack", "index": 2, "total": 4,
+                                    "id": "charts-nowhere",
+                                    "name": "VFR Charts"}))
+    assert w._prog["name"] == "VFR Charts nowhere"
 
 
 def test_the_caution_is_painted_whole_under_the_row(app, tmp_path):
