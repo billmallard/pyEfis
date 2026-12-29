@@ -45,7 +45,9 @@ def test_layer_is_registered_off_by_default_between_terrain_and_rivers(fix, qtbo
     assert order.index("terrain") < order.index("charts") < order.index("rivers")
     lay = {layer.id: layer for layer in w._layers}["charts"]
     assert lay.enabled is False and lay.tiles is None
-    assert lay.pilot_toggle is False and lay.declutter_essential is False
+    assert lay.declutter_essential is False
+    # CHARTSTYLE1: a LAYERS row that is the VFR style, with no key of its own.
+    assert lay.pilot_toggle is True and lay.style == "vfr"
 
 
 def test_screen_options_reach_the_layer(fix, qtbot, tmp_path):
@@ -56,6 +58,7 @@ def test_screen_options_reach_the_layer(fix, qtbot, tmp_path):
     w.charts_path = str(pack)
     w.charts_max_nm = 25
     w.charts_cache_mb = 8
+    w.map_style = "vfr"          # CHARTSTYLE1: the chart is the VFR style
     w._build_layers()
     lay = {layer.id: layer for layer in w._layers}["charts"]
     assert lay.enabled is True and lay.tiles.ready

@@ -29,8 +29,12 @@ class ChartsLayer(JobWorkerLayer):
     id = "charts"
     label = "VFR charts"
     z = 1                       # over the terrain relief, under everything else
-    default_on = False          # a screen turns it on (layer_charts)
+    default_on = False          # a screen allows it (layer_charts)
     declutter_level = 1         # DCLTR1: land data goes first, with roads
+    #: CHARTSTYLE1: a row in the LAYERS panel, on exactly while the map's
+    #: style is VFR; the row switches the style (MovingMap.set_layer).
+    pilot_toggle = True
+    style = "vfr"
 
     #: fraction of the window's ground span the aircraft travels before the
     #: window re-anchors (the terrain layer's hysteresis)
@@ -64,6 +68,10 @@ class ChartsLayer(JobWorkerLayer):
     @property
     def tiles(self):
         return self._tiles
+
+    def can_draw(self):
+        """A chart pack opened, so the VFR style has something to draw."""
+        return self._tiles is not None
 
     def _shown(self, x):
         return self._tiles is not None and x.range_nm <= self._max_nm

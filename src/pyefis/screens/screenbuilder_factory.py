@@ -1615,16 +1615,19 @@ _register(InstrumentSpec(
              help="colour of the top-down ownship symbol",
              token="nav.ownship"),
         Prop("map_style", "enum", default="standard",
-             enum=["standard", "nav_only"], label="Map style",
+             enum=["standard", "nav_only", "vfr"], label="Map style",
              help="standard = terrain map; nav_only = terrain relief off "
                   "(whatever layer_terrain says) and the nav layers "
                   "repainted for a plain black background. Water follows "
-                  "layer_water, every other layer keeps its own switch",
+                  "layer_water, every other layer keeps its own switch; "
+                  "vfr = the standard map with the VFR chart, if layer "
+                  "charts allows it and a chart pack is installed, "
+                  "otherwise standard",
              bindable=Binding("enum", key_option="map_style_key")),
         Prop("map_style_key", "fixkey", default="",
              label="Map style control key",
              help="optional FIX key that switches the style at runtime "
-                  "(0=standard, 1=nav_only), normally MAPSTYLE: the STYLE "
+                  "(0=standard, 1=nav_only, 2=vfr), normally MAPSTYLE: the STYLE "
                   "button (buttons/map-style.yaml) cycles it and the map "
                   "repaints at once. Empty = fixed"),
         Prop("layer_water", "boolean", default=True,
@@ -1675,9 +1678,12 @@ _register(InstrumentSpec(
                   "/data/makerplane-data/terrain/tiles)"),
         Prop("layer_charts", "boolean", default=False,
              label="Layer: VFR charts",
-             help="FAA Sectional and TAC raster charts under every other "
-                  "layer, ownship on top; the TAC is used where one exists "
-                  "at close range"),
+             help="allows the vfr map style: the FAA Sectional and TAC "
+                  "raster charts under every other layer, ownship on top; "
+                  "the TAC is used where one exists at close range. The "
+                  "chart shows only in the vfr style, which the STYLE "
+                  "button and the layer panel's VFR charts key switch; off, "
+                  "both skip vfr"),
         Prop("charts_max_nm", "number", default=40.0, minimum=0,
              maximum=320, step=5, label="VFR charts: max range (NM)",
              help="the charts are hidden above this range"),
