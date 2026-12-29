@@ -127,14 +127,21 @@ def test_the_window_is_built_for_the_range_it_is_shown_at(qapp, tmp_path):
     assert lay._key(a)[2][0] == lay._key(b)[2][0]
 
 
-def test_the_layer_blits_smooth(qapp, tmp_path, monkeypatch):
+def test_the_layer_blits_smooth_only_where_scaled(qapp, tmp_path, monkeypatch):
+    # At its own range the window is 1:1, turned or not: nearest. Shown at
+    # another range before the rebuild lands, it is scaled: smooth.
     seen = []
     monkeypatch.setattr(charts_mod, "paint_window_images",
-                        lambda *a, **kw: seen.append(kw))
+                        lambda *a, **kw: seen.append(kw["smooth"]))
     lat0, lon0 = centre(2, *K2, 320, 320)
     lay = _layer(write_pack(tmp_path / "p.pack", _tiles_k2()))
-    lay.paint(None, _xf(lat0, lon0, 5.0, rot=0.4))
-    assert seen == [{"smooth": True}]
+    x = _xf(lat0, lon0, 5.0, rot=0.4)
+    lay._store((lay._key(x),), lay._work((lay._key(x), x.lat0, x.lon0,
+                                          x.range_nm, x.w, x.cover_h,
+                                          x.range_px)))
+    lay.paint(None, x)
+    lay.paint(None, _xf(lat0, lon0, 5.3, rot=0.4))
+    assert seen == [False, True]
 
 
 def test_layer_hides_above_its_range_gate(qapp, tmp_path):

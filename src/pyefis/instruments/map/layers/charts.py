@@ -17,8 +17,8 @@
 #  10 NM, k=0 from 20 NM). Now the window is built at screen resolution
 #  (one window pixel per screen pixel, up to _MAX_N) with the level picked
 #  for the screen's pitch, resampled bilinearly from the tiles, and
-#  blitted smooth where it is rotated or scaled. A north-up blit at its own
-#  range is a copy.
+#  blitted smooth where it is scaled. At its own range the blit is 1:1: a
+#  copy north up, a nearest-pixel turn track up.
 
 import logging
 import math
@@ -143,7 +143,12 @@ class ChartsLayer(JobWorkerLayer):
             # drawing them: skip the blend, which costs a window with clear
             # pixels off the view about 3 ms a turned blit on the Pi 5.
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
-        paint_window_images(p, x, img, self._history, key, smooth=True)
+        # Smooth only where the window is scaled (a zoom before its rebuild
+        # lands). At its own range a window pixel is a screen pixel, and a
+        # turned 1:1 blit stays nearest: smoothing it costs 7-10 ms a paint
+        # on the Beelink, more than the skip under the chart pays back.
+        scaled = img is not None and abs(img[2][2] * x._px_per_m - 1.0) > 1e-3
+        paint_window_images(p, x, img, self._history, key, smooth=scaled)
 
     # --- async build (JobWorkerLayer: newest wins) ------------------------
     def _work(self, job):
