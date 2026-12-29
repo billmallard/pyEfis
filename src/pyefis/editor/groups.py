@@ -18,9 +18,11 @@
 
 A group is a cluster of instruments dragged in as one unit -- e.g. a 4-cylinder
 CHT/EGT bar cluster -- that scales as a group and can be ungrouped into its
-individual instruments for editing. Each group has a local grid; the editor
-maps it onto the placed box and (on ungroup) flattens the children to absolute
-positions.
+individual instruments for editing. A one-instrument entry (the trim
+indicators) is a ready-made instrument instead: the editor drops it as an
+ordinary instrument with its options set. Each group has a local grid; the
+editor maps it onto the placed box and (on ungroup) flattens the children to
+absolute positions.
 
 These are hand-authored to match the patterns in the shipped pyEfis includes
 (includes/bars/vertical/4_CHT.yaml etc.). Auto-generating the catalog from
@@ -55,6 +57,24 @@ def _combo(cht, egt):
     return _bars(cht, row=2, height=46) + _bars(egt, row=52, height=46)
 
 
+# Ready-made single instruments: one child filling the local grid. The editor
+# drops one as an ordinary instrument (options editable at once, no ungroup).
+# The trim indicators (TRIMIND1) carry the gauge options of the stock includes
+# in includes/trim/ -- tests/editor/test_groups.py holds them equal -- less
+# bar_width_percent on yaw, which HorizontalBar never reads. defaultSpan is the
+# stock cluster's size on a 110-row screen (pitch-yaw-roll-combined.yaml).
+def _single(type_, options):
+    return [{"type": type_, "row": 0, "column": 0,
+             "span": {"rows": 100, "columns": 100}, "options": options}]
+
+
+def _trim(name, dbkey, high, low, order):
+    return {"name": name, "decimal_places": 0, "show_units": False,
+            "show_value": False, "dbkey": dbkey, "bar_style": "trim",
+            "high_label": high, "low_label": low, "encoder_order": order,
+            "encoder_set_real_time": True}
+
+
 GROUPS = [
     {"id": "cht-4cyl", "label": "CHT — 4 cyl", "category": "engine",
      "grid": _GRID, "defaultSpan": {"rows": 45, "columns": 55},
@@ -72,6 +92,18 @@ GROUPS = [
      "grid": _GRID, "defaultSpan": {"rows": 60, "columns": 55},
      "instruments": _combo(["CHT11", "CHT12", "CHT13", "CHT14"],
                            ["EGT11", "EGT12", "EGT13", "EGT14"])},
+    {"id": "trim-pitch", "label": "Pitch Trim", "category": "trim",
+     "grid": _GRID, "defaultSpan": {"rows": 30, "columns": 13},
+     "instruments": _single("vertical_bar_gauge",
+                            _trim("Pitch", "TRIMP", "UP", "DN", 200010))},
+    {"id": "trim-roll", "label": "Roll Trim", "category": "trim",
+     "grid": _GRID, "defaultSpan": {"rows": 10, "columns": 29},
+     "instruments": _single("horizontal_bar_gauge",
+                            _trim("Roll", "TRIMR", "R", "L", 200020))},
+    {"id": "trim-yaw", "label": "Yaw Trim", "category": "trim",
+     "grid": _GRID, "defaultSpan": {"rows": 10, "columns": 29},
+     "instruments": _single("horizontal_bar_gauge",
+                            _trim("Yaw", "TRIMY", "R", "L", 200030))},
 ]
 
 
