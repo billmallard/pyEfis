@@ -2379,11 +2379,22 @@ class MovingMap(LiveBindingMixin, QWidget):
         img.setDevicePixelRatio(dpr)
         lp = QPainter(img)
         lp.setRenderHint(QPainter.RenderHint.Antialiasing)
-        lp.fillRect(self.rect(), map_layers.qcolor(x.palette["background"]))
+        # A layer opaque over the whole view (the VFR chart) hides the
+        # background and every layer under it: those skip their blits
+        # (CHARTSMOOTH1), and only keep their windows current.
+        cover = max((layer.z for layer in self._layers
+                     if self.layer_visible(layer) and layer.covers(x)),
+                    default=None)
+        if cover is None:
+            lp.fillRect(self.rect(),
+                        map_layers.qcolor(x.palette["background"]))
         for layer in self._layers:
             if self.layer_visible(layer):
                 lp.save()
-                layer.paint(lp, x)
+                if cover is not None and layer.z < cover:
+                    layer.paint_hidden(lp, x)
+                else:
+                    layer.paint(lp, x)
                 lp.restore()
             elif not layer.enabled:
                 # Off by the pilot: a layer may still owe the frame

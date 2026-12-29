@@ -271,6 +271,22 @@ class TerrainLayer(JobWorkerLayer):
     def paint(self, p, x):
         if not self._has_source():
             return
+        img, key = self._prepare(x)
+        # A hard black/blue nav_only coastline shows the window image's
+        # pixel steps (up to ~2 screen px each) that relief texture hides;
+        # the relief blit stays nearest-neighbour (G12).
+        paint_window_images(p, x, img, self._history, key, smooth=self._flat)
+
+    def paint_hidden(self, p, x):
+        # Under an opaque chart (CHARTSMOOTH1): no blit, but the window and
+        # the airport gate stay current for when the relief shows again.
+        if self._has_source():
+            self._prepare(x)
+
+    def _prepare(self, x):
+        """Everything ``paint`` does before the blit: the airport gate,
+        and a request for the window at *x* if the image is not it.
+        Returns ``(image entry, key)``."""
         self._alt_ft = float(getattr(self._owner, "_alt_ft", 0.0) or 0.0)
         if self._caution():
             self._update_airport_gate()
@@ -280,10 +296,7 @@ class TerrainLayer(JobWorkerLayer):
             have = img is not None and img[1] == key
         if not have and not getattr(x, "defer_render", False):
             self._request(key, x)
-        # A hard black/blue nav_only coastline shows the window image's
-        # pixel steps (up to ~2 screen px each) that relief texture hides;
-        # the relief blit stays nearest-neighbour (G12).
-        paint_window_images(p, x, img, self._history, key, smooth=self._flat)
+        return img, key
 
     # --- async build (JobWorkerLayer: newest wins, AER-588) ---------------
     def _request(self, key, x):

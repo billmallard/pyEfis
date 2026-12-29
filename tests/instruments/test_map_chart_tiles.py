@@ -5,6 +5,7 @@ The packs here are built in the test, in the SECT4 layout
 (makerplane-data ``docs/charts.md``): ``<tier>/k<k>/<cell>/<i>_<j>.png``,
 640 px tiles spanning 2^-k degrees, row 0 north."""
 import json
+import math
 import zipfile
 
 import numpy as np
@@ -12,6 +13,7 @@ import pytest
 from PyQt6.QtCore import QBuffer, QIODevice
 from PyQt6.QtGui import QImage
 
+from pyefis.instruments.map import chart_tiles
 from pyefis.instruments.map.chart_tiles import (TILE, ChartTiles, decode_tile,
                                                 find_sources, level_for,
                                                 member_name)
@@ -24,6 +26,8 @@ K3 = (317, -840)
 RED = 0xFFFF0000          # QRgb, 0xAARRGGBB
 GREEN = 0xFF00FF00
 BLUE = 0xFF0000FF
+WHITE = 0xFFFFFFFF
+BLACK = 0xFF000000
 CLEAR = 0x00000000
 
 
@@ -286,6 +290,162 @@ def test_coarse_levels_are_read_at_their_own_level(qapp, tmp_path):
     assert sample(t, lat, lon, 0) == rgba32(GREEN)
     assert sample(t, lat, lon, 1) == rgba32(BLUE)
     assert sample(t, lat, lon, 2) == rgba32(RED)
+
+
+# --- the smooth render (CHARTSMOOTH1, pyEfis #1102) ------------------------------
+
+def grid(k, ty, tx, r0, c0, rows, cols, pitch=1.0):
+    """Window row and column centres starting on tile pixel (r0, c0)'s
+    centre, *pitch* tile pixels apart."""
+    n = 1 << k
+    step = 1.0 / (n * TILE)
+    lat, lon = centre(k, ty, tx, r0, c0)
+    return (lat - np.arange(rows) * pitch * step,
+            lon + np.arange(cols) * pitch * step)
+
+
+def pixels(img):
+    """``(rows, cols, 4)`` uint8 B, G, R, A of a 32-bit QImage."""
+    b = img.constBits()
+    b.setsize(img.sizeInBytes())
+    return np.frombuffer(b, np.uint8).reshape(
+        img.height(), img.bytesPerLine())[:, :img.width() * 4].reshape(
+            img.height(), img.width(), 4).copy()
+
+
+def test_render_at_the_tile_pitch_is_the_tile(qapp, tmp_path):
+    # Window pixels on the tile's own pixel centres take exactly those
+    # pixels: the filter blurs nothing that needs no resampling.
+    marks = [(r, c, 2) for r, c in ((10, 10), (11, 40), (300, 301))]
+    t = ChartTiles(write_pack(tmp_path / "p.pack", {
+        ("sec", 2) + K2: solid(1, [CLEAR, RED, BLUE], marks=marks)}))
+    lats, lons = grid(2, *K2, 0, 0, 400, 400)
+    img, clear = t.render(lats, lons, 2)
+    assert not clear.any() and img.format() == QImage.Format.Format_RGB32
+    for r, c, _i in marks:
+        assert img.pixelColor(c, r).rgba() == BLUE
+    assert img.pixelColor(12, 10).rgba() == RED
+
+
+def test_render_keeps_every_line_nearest_drops(qapp, tmp_path):
+    # One-pixel blue lines every fifth tile column, sampled 1.3 tile px a
+    # window px: the nearest pick (compose) skips whole lines, the smooth
+    # render shows every one at the window column nearest it.
+    idx = np.ones((TILE, TILE), np.uint8)
+    lines = np.arange(2, TILE - 2, 5)
+    idx[:, lines] = 2
+    t = ChartTiles(write_pack(tmp_path / "p.pack", {
+        ("sec", 2) + K2: png8(idx, [CLEAR, RED, BLUE])}))
+    lats, lons = grid(2, *K2, 300, 0, 4, 480, pitch=1.3)
+    near = t.compose(lats, lons, 2)[0]
+    seen = {int(c * 1.3 + 0.5) for c in np.flatnonzero(near == rgba32(BLUE))}
+    assert set(lines.tolist()) - seen          # the defect, pinned
+    img, _clear = t.render(lats, lons, 2)
+    blue = pixels(img)[0, :, 0]                # B of B, G, R, A
+    for line in lines:
+        col = int(round(line / 1.3))           # centre 0.5 + 1.3 col
+        if col < blue.size:
+            assert blue[col] >= 80, (line, col, blue[col])
+
+
+@pytest.mark.parametrize("pitch", [1.9, 2.6, 5.3])
+def test_render_keeps_every_line_where_a_pixel_spans_more(qapp, tmp_path,
+                                                          pitch):
+    # East-west at high latitude (1.9) and past k=0 at long range: a
+    # bilinear pick alone would skip lines, so the tile is halved first
+    # (_shrink) and every line still darkens the window column over it.
+    idx = np.ones((TILE, TILE), np.uint8)
+    lines = np.arange(3, TILE - 3, 7)
+    idx[:, lines] = 2
+    t = ChartTiles(write_pack(tmp_path / "p.pack", {
+        ("sec", 2) + K2: png8(idx, [CLEAR, WHITE, BLACK])}))
+    lats, lons = grid(2, *K2, 300, 0, 4, int((TILE - 1) / pitch), pitch=pitch)
+    img, _clear = t.render(lats, lons, 2)
+    lum = pixels(img)[1, :, 1].astype(int)     # G of B, G, R, A
+    for line in lines:
+        c = line / pitch                       # centre 0.5 + pitch * col
+        if math.ceil(c) < lum.size:
+            # Shrunk f-fold to a span of at most 1.5, the shrunk pixel
+            # holding the line is 1/f of it and weighs at least a quarter
+            # in a column beside it. Bilinear alone can give it no weight.
+            f = chart_tiles._shrink(pitch)
+            near = min(lum[math.floor(c)], lum[math.ceil(c)])
+            assert near <= 255 * (1 - 0.24 / f), (line, near)
+
+
+def test_shrink_keeps_a_pixel_within_one_and_a_half():
+    assert [chart_tiles._shrink(s) for s in (0.7, 1.5, 1.6, 3.0, 3.1, 1e3)] == [
+        1, 1, 2, 2, 4, 64]
+
+
+def test_render_crosses_tile_seams_without_a_gap(qapp, tmp_path):
+    east = (K2[0], K2[1] + 1)
+    south = (K2[0] - 1, K2[1])
+    t = ChartTiles(write_pack(tmp_path / "p.pack", {
+        ("sec", 2) + K2: solid(1, [CLEAR, RED]),
+        ("sec", 2) + east: solid(1, [CLEAR, GREEN]),
+        ("sec", 2) + south: solid(1, [CLEAR, BLUE])}))
+    # 0.83 tile px a pixel, over the corner where the three meet.
+    lats, lons = grid(2, *K2, 400, 400, 500, 300, pitch=0.83)
+    img, clear = t.render(lats, lons, 2)
+    a = pixels(img)
+    edge_c = int(np.searchsorted(lons, east[1] / 4.0))
+    edge_r = int(np.searchsorted(-lats, -K2[0] / 4.0))
+    # Opaque everywhere a tile is (the south-east quarter has none).
+    assert (a[:edge_r - 1, :, 3] == 255).all()
+    assert (a[edge_r + 1:, :edge_c - 1, 3] == 255).all()
+    assert (a[edge_r + 1:, edge_c + 1:, 3] == 0).all()
+    # The map of uncharted blocks marks that quarter and nothing else.
+    b = chart_tiles.CLEAR_BLOCK
+    assert clear.shape == (-(-a.shape[0] // b), -(-a.shape[1] // b))
+    assert clear[(edge_r + b) // b:, (edge_c + b) // b:].all()
+    assert not clear[:(edge_r - b) // b].any()
+    assert not clear[:, :(edge_c - b) // b].any()
+    # Each colour on its own side of each seam, blended only at it.
+    assert img.pixelColor(edge_c - 2, 5).rgba() == RED
+    assert img.pixelColor(edge_c + 1, 5).rgba() == GREEN
+    assert img.pixelColor(5, edge_r + 1).rgba() == BLUE
+
+
+def test_render_lays_the_tac_over_the_sectional(qapp, tmp_path):
+    tac = np.full((TILE, TILE), 1, np.uint8)
+    tac[:320, :320] = 0
+    t = ChartTiles(write_pack(tmp_path / "p.pack", {
+        ("sec", 2) + K2: solid(1, [CLEAR, RED]),
+        ("tac", 3) + K3: png8(tac, [CLEAR, BLUE])}))
+    lats, lons = grid(3, *K3, 0, 0, 640, 640)
+    img, _clear = t.render(lats, lons, 3)
+    assert img.pixelColor(500, 500).rgba() == BLUE
+    assert img.pixelColor(100, 100).rgba() == RED      # through the mask
+    img, _clear = t.render(lats, lons, 2)              # no TAC below k=3
+    assert img.pixelColor(500, 500).rgba() == RED
+
+
+def test_render_draws_in_bounded_calls(qapp, tmp_path, monkeypatch):
+    # PyQt holds the GIL through a QPainter call: no call may fill more
+    # than _CALL_PX window pixels, whatever the scale.
+    areas = []
+
+    class Spy(chart_tiles.QPainter):
+        def drawImage(self, target, img, source):
+            areas.append(target.width() * target.height())
+            super().drawImage(target, img, source)
+    monkeypatch.setattr(chart_tiles, "QPainter", Spy)
+    t = ChartTiles(write_pack(tmp_path / "p.pack", _tiles_k2()))
+    for pitch in (0.25, 0.7, 1.4):
+        side = int((TILE - 1) / pitch)          # inside the tile
+        lats, lons = grid(2, *K2, 0, 0, side, side, pitch=pitch)
+        areas.clear()
+        img, clear = t.render(lats, lons, 2)
+        assert not clear.any() and areas
+        assert max(areas) <= chart_tiles._CALL_PX * 1.01
+        assert sum(areas) >= img.width() * img.height() * 0.99
+
+
+def test_render_without_a_pack_is_clear(qapp, tmp_path):
+    t = ChartTiles(tmp_path / "none")
+    img, clear = t.render(np.array([39.6, 39.5]), np.array([-105.0, -104.9]), 2)
+    assert clear.all() and img.pixelColor(0, 0).alpha() == 0
 
 
 # --- the cache ----------------------------------------------------------------

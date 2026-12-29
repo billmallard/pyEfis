@@ -271,18 +271,28 @@ def _window_transform(x, entry):
 
 
 def window_grid(lat0, lon0, range_nm, w, cover_h, range_px, res=1.0,
-                max_n=1024):
+                max_n=1024, exact=False):
     """The north-up window an image layer renders around ``(lat0, lon0)``:
     ``(n, mpp, lat_cos, lats, lons)``. The window covers the rotated
     viewport (its half-diagonal, oversized 1.25x), ``n`` is its side in
     image pixels, ``mpp`` metres per image pixel, and ``lats`` (row 0
     north) / ``lons`` the centre of each row and column. Shared by the
     terrain and chart layers, so every window image registers the same
-    way under :func:`blit_window_image`."""
+    way under :func:`blit_window_image`.
+
+    With *exact*, an image pixel is exactly ``1 / res`` screen pixels
+    (CHARTSMOOTH1), the side rounded up to a whole pixel, while that side
+    fits *max_n*: a north-up blit at ``res=1`` is then a copy, never a
+    resample."""
     px_per_m = max(1.0, range_px) / max(1.0, range_nm * 1852.0)
     half_diag_m = 0.5 * math.hypot(w, cover_h) / px_per_m * 1.25
-    n = int(min(max_n, max(64, 2 * half_diag_m * px_per_m * res)))
-    mpp = 2 * half_diag_m / n              # metres per image pixel
+    side = 2 * half_diag_m * px_per_m * res
+    if exact and side <= max_n:
+        n = max(64, int(math.ceil(side)))
+        mpp = 1.0 / (px_per_m * res)
+    else:
+        n = int(min(max_n, max(64, side)))
+        mpp = 2 * half_diag_m / n          # metres per image pixel
     lat_cos = math.cos(math.radians(lat0))
     idx = np.arange(n, dtype=np.float64) - (n - 1) / 2.0
     lats = lat0 + (-idx * mpp) / M_PER_DEG_LAT      # row 0 = north
@@ -301,6 +311,20 @@ def window_covers_viewport(x, entry):
         if abs(q.x()) > half or abs(q.y()) > half:
             return False
     return True
+
+
+def viewport_in_window(x, entry):
+    """The bounding box, in *entry*'s image pixels ``(left, top, right,
+    bottom)``, of the viewport of *x* where the image is blitted
+    (CHARTSMOOTH1). A turned view's box is wider than the view itself."""
+    t, half = _window_transform(x, entry)
+    inv, _ok = t.inverted()
+    px = entry[0].width() / (2.0 * half)        # image px per painter unit
+    qs = [inv.map(QPointF(sx, sy))
+          for sx, sy in ((0.0, 0.0), (x.w, 0.0), (0.0, x.h), (x.w, x.h))]
+    cs = [(q.x() + half) * px for q in qs]
+    rs = [(q.y() + half) * px for q in qs]
+    return min(cs), min(rs), max(cs), max(rs)
 
 
 def blit_window_image(p, x, entry, smooth=False):
@@ -460,6 +484,20 @@ class MapLayer:
 
     def on_toggle(self, on):
         self.enabled = on
+
+    def covers(self, xform):
+        """True when this layer's paint at *xform* is opaque over the whole
+        viewport (CHARTSMOOTH1). The map then skips the background and the
+        layers under this one, calling their ``paint_hidden`` instead: they
+        would be painted over pixel for pixel. Asked once a layer paint,
+        just before it. Default False."""
+        return False
+
+    def paint_hidden(self, painter, xform):
+        """Called in place of ``paint`` while a layer above ``covers`` the
+        viewport: whatever the layer still owes with nothing to show, such
+        as keeping its async window current for when it shows again.
+        Default: nothing."""
 
     def paint_off(self, painter, xform):
         """What the layer still draws into the layer image while the pilot
