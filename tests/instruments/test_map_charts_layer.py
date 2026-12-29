@@ -79,7 +79,7 @@ def test_layer_renders_the_window_from_the_tiles(qapp, tmp_path):
     lay = _layer(pack)
     x = _xf(lat0, lon0, 5.0)
     job = (lay._key(x), x.lat0, x.lon0, x.range_nm, x.w, x.cover_h, x.range_px)
-    img, meta = lay._work(job)
+    img, meta, _clear = lay._work(job)
     n, mpp, _c, lats, lons = _grid(x)
     assert (img.width(), img.height()) == (n, n) and meta == (lat0, lon0, mpp)
     # One window pixel to a screen pixel (CHARTSMOOTH1).
@@ -111,8 +111,8 @@ def test_a_window_inside_the_chart_is_opaque_rgb32(qapp, tmp_path):
     lat0, lon0 = centre(2, *K2, 320, 320)
     lay = _layer(write_pack(tmp_path / "p.pack", _tiles_k2()))
     x = _xf(lat0, lon0, 1.0)
-    img, _meta = lay._work((lay._key(x), x.lat0, x.lon0, x.range_nm, x.w,
-                            x.cover_h, x.range_px))
+    img, _meta, _clear = lay._work((lay._key(x), x.lat0, x.lon0, x.range_nm,
+                                    x.w, x.cover_h, x.range_px))
     assert img.format() == QImage.Format.Format_RGB32
     assert img.pixelColor(3, 3).rgba() == RED
 
@@ -262,6 +262,21 @@ def test_an_opaque_chart_skips_the_layers_under_it(fix, qtbot, tmp_path,
     assert under.calls == ["paint"]
     assert skipped == drawn
     assert skipped.pixelColor(5, 5).rgba() == RED
+
+
+def test_a_hole_off_the_view_still_hides_what_is_under(fix, qtbot, tmp_path,
+                                                       monkeypatch):
+    # At 3 NM the turned 400 x 300 view lies inside the one tile, but the
+    # window (1.25x the view's diagonal) runs past its edge: the image has
+    # clear pixels, none of them on screen, so the skip still holds.
+    m, lay, under = _chart_map(qtbot, write_pack(tmp_path / "p.pack",
+                                                 _tiles_k2()), range_nm=3.0)
+    assert lay._img[0].format() == QImage.Format.Format_ARGB32_Premultiplied
+    assert lay._clear.any()
+    skipped = _paint(m)
+    assert under.calls == ["hidden"]
+    monkeypatch.setattr(lay, "covers", lambda x: False)
+    assert _paint(m) == skipped
 
 
 def test_a_chart_with_a_hole_skips_nothing(fix, qtbot, tmp_path):

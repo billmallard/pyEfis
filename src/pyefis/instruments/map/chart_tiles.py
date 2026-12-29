@@ -63,6 +63,9 @@ _PITCH0_M = 111_320.0 / TILE
 #: Window pixels one QPainter call of :meth:`ChartTiles.render` may fill
 #: (about 1 ms on the Pi 5): the most the GUI thread waits on the GIL.
 _CALL_PX = 1 << 17
+#: Side, in window pixels, of a cell of :meth:`ChartTiles.render`'s map of
+#: where the window is not fully charted.
+CLEAR_BLOCK = 32
 #: Byte of the alpha in a Format_ARGB32 pixel in memory.
 _ALPHA_BYTE = 3 if sys.byteorder == "little" else 0
 
@@ -342,11 +345,12 @@ class ChartTiles:
     def render(self, lats: np.ndarray, lons: np.ndarray, k: int):
         """The window image for row centres *lats* (north first) and column
         centres *lons*, both evenly spaced, at level *k*, resampled
-        smoothly (CHARTSMOOTH1): ``(QImage, opaque)``. The image is
-        Format_ARGB32_Premultiplied, clear where no chart reaches; when
-        every pixel is covered (*opaque*) it is Format_RGB32, which Qt
-        blits without blending. The TAC lies over the Sectional as in
-        :meth:`compose`.
+        smoothly (CHARTSMOOTH1): ``(QImage, clear)``. The image is
+        Format_ARGB32_Premultiplied, clear where no chart reaches, or
+        Format_RGB32 (which Qt blits without blending) when every pixel is
+        charted. *clear* is a bool array, one cell per ``CLEAR_BLOCK``
+        square of window pixels, True where any pixel in it is not fully
+        charted. The TAC lies over the Sectional as in :meth:`compose`.
 
         Each tile is drawn into the window by Qt's bilinear filter at the
         affine map that carries its pixels onto their latitudes and
@@ -358,14 +362,16 @@ class ChartTiles:
         tile is square in degrees), and more past k=0 at long range; on
         such an axis the tile is first halved, by area averaging
         (``_shrink``), until a window pixel spans no more than 1.5. Every
-        step works
-        in bands of at most ``_CALL_PX`` window pixels (the clear, each
-        tile, the coverage check), because PyQt holds the GIL through each
-        QPainter call and the GUI thread must not wait on a whole window."""
+        step works in bands of at most ``_CALL_PX`` window pixels (the
+        clear, each tile, the coverage map), because PyQt holds the GIL
+        through each QPainter call and the GUI thread must not wait on a
+        whole window."""
         n_r, n_c = lats.size, lons.size
         img = QImage(max(1, n_c), max(1, n_r),
                      QImage.Format.Format_ARGB32_Premultiplied)
-        strip = max(1, _CALL_PX // max(1, n_c))         # window rows a call
+        b = CLEAR_BLOCK
+        # Window rows a call, whole blocks of them.
+        strip = max(1, _CALL_PX // max(1, n_c) // b) * b
         p = QPainter(img)
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         for y in range(0, img.height(), strip):
@@ -373,7 +379,7 @@ class ChartTiles:
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
         if not self._sources or n_r < 2 or n_c < 2:
             p.end()
-            return img, False
+            return img, np.ones((-(-n_r // b), -(-n_c // b)), bool)
         dlat = float(lats[0] - lats[-1]) / (n_r - 1)    # degrees per row
         dlon = float(lons[-1] - lons[0]) / (n_c - 1)    # degrees per column
         north = float(lats[0]) + 0.5 * dlat             # window edges
@@ -421,11 +427,16 @@ class ChartTiles:
         bits.setsize(img.sizeInBytes())
         alpha = np.frombuffer(bits, np.uint8).reshape(
             n_r, img.bytesPerLine())[:, _ALPHA_BYTE:4 * n_c:4]
-        opaque = all(bool((alpha[y:y + strip] == 255).all())
-                     for y in range(0, n_r, strip))
-        if opaque:
+        clear = np.zeros((-(-n_r // b), -(-n_c // b)), bool)
+        pad = clear.shape[1] * b - n_c
+        for y in range(0, n_r, strip):
+            hole = alpha[y:y + strip] != 255
+            hole = np.pad(hole, ((0, -hole.shape[0] % b), (0, pad)))
+            clear[y // b:y // b + hole.shape[0] // b] = hole.reshape(
+                -1, b, clear.shape[1], b).any(axis=(1, 3))
+        if not clear.any():
             img.reinterpretAsFormat(QImage.Format.Format_RGB32)
-        return img, opaque
+        return img, clear
 
     def _gather(self, out, lats, lons, tier, k):
         n = 1 << k

@@ -310,6 +310,20 @@ def window_covers_viewport(x, entry):
     return True
 
 
+def viewport_in_window(x, entry):
+    """The bounding box, in *entry*'s image pixels ``(left, top, right,
+    bottom)``, of the viewport of *x* where the image is blitted
+    (CHARTSMOOTH1). A turned view's box is wider than the view itself."""
+    t, half = _window_transform(x, entry)
+    inv, _ok = t.inverted()
+    px = entry[0].width() / (2.0 * half)        # image px per painter unit
+    qs = [inv.map(QPointF(sx, sy))
+          for sx, sy in ((0.0, 0.0), (x.w, 0.0), (0.0, x.h), (x.w, x.h))]
+    cs = [(q.x() + half) * px for q in qs]
+    rs = [(q.y() + half) * px for q in qs]
+    return min(cs), min(rs), max(cs), max(rs)
+
+
 def blit_window_image(p, x, entry, smooth=False):
     """Rotate-blit a north-up window image *entry* registered to *x*."""
     t, half = _window_transform(x, entry)

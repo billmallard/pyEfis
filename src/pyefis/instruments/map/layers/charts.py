@@ -21,14 +21,17 @@
 #  range is a copy.
 
 import logging
+import math
 
-from PyQt6.QtGui import QImage
+import numpy as np
 
 from pyefis.instruments.ai.camera import M_PER_DEG_LAT
-from pyefis.instruments.map.chart_tiles import ChartTiles, level_for
+from pyefis.instruments.map.chart_tiles import (CLEAR_BLOCK, ChartTiles,
+                                                level_for)
 from pyefis.instruments.map.layers import (JobWorkerLayer, RenderHistory,
                                            paint_window_images, range_bucket,
                                            range_gate, register_layer,
+                                           viewport_in_window,
                                            window_covers_viewport,
                                            window_grid)
 
@@ -64,6 +67,7 @@ class ChartsLayer(JobWorkerLayer):
         self._tiles = None          # ChartTiles
         self._img = None            # (QImage, key, meta)
         self._cover = None          # the entry covers() judged opaque
+        self._clear = None          # its map of uncharted blocks (render)
         self._history = RenderHistory()
         self._max_nm = self._MAX_NM
 
@@ -104,18 +108,20 @@ class ChartsLayer(JobWorkerLayer):
         return img is not None and img[1] == key
 
     def covers(self, x):
-        # Opaque over the viewport: the window for this very key, every
-        # pixel charted (RGB32), and its square reaching every corner. The
+        # Opaque over the viewport: the window for this very key, reaching
+        # every corner, with every pixel charted under the view. The window
+        # reaches well past the view (1.25x its diagonal), so a hole out
+        # there (a pack's edge, a gap between charts) does not count. The
         # entry is kept for paint(), so a window the worker publishes in
         # between cannot leave a hole over the skipped layers.
         self._cover = None
         if not self._shown(x):
             return False
         with self._lock:
-            img = self._img
+            img, clear = self._img, self._clear
         if (img is not None and img[1] == self._key(x)
-                and img[0].format() == QImage.Format.Format_RGB32
-                and window_covers_viewport(x, img)):
+                and window_covers_viewport(x, img)
+                and not _view_blocks(x, img, clear).any()):
             self._cover = img
         return self._cover is not None
 
@@ -138,10 +144,22 @@ class ChartsLayer(JobWorkerLayer):
         n, mpp, _lat_cos, lats, lons = window_grid(
             lat0, lon0, range_nm, w, cover_h, range_px, max_n=self._MAX_N,
             exact=True)
-        img, _opaque = self._tiles.render(lats, lons, level_for(mpp))
-        return img, (lat0, lon0, mpp)
+        img, clear = self._tiles.render(lats, lons, level_for(mpp))
+        return img, (lat0, lon0, mpp), clear
 
     def _store(self, job, result):
-        img, meta = result
+        img, meta, clear = result
         self._img = (img, job[0], meta)
+        self._clear = clear
         self._history.add(self._img)
+
+
+def _view_blocks(x, entry, clear):
+    """The cells of *clear* (one per CLEAR_BLOCK window pixels) under the
+    viewport of *x* where *entry* is blitted."""
+    if clear is None:
+        return np.ones(1, bool)
+    left, top, right, bottom = viewport_in_window(x, entry)
+    b = CLEAR_BLOCK
+    return clear[max(0, math.floor(top) // b):math.ceil(bottom) // b + 1,
+                 max(0, math.floor(left) // b):math.ceil(right) // b + 1]

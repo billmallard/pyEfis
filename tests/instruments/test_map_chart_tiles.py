@@ -320,8 +320,8 @@ def test_render_at_the_tile_pitch_is_the_tile(qapp, tmp_path):
     t = ChartTiles(write_pack(tmp_path / "p.pack", {
         ("sec", 2) + K2: solid(1, [CLEAR, RED, BLUE], marks=marks)}))
     lats, lons = grid(2, *K2, 0, 0, 400, 400)
-    img, opaque = t.render(lats, lons, 2)
-    assert opaque and img.format() == QImage.Format.Format_RGB32
+    img, clear = t.render(lats, lons, 2)
+    assert not clear.any() and img.format() == QImage.Format.Format_RGB32
     for r, c, _i in marks:
         assert img.pixelColor(c, r).rgba() == BLUE
     assert img.pixelColor(12, 10).rgba() == RED
@@ -340,7 +340,7 @@ def test_render_keeps_every_line_nearest_drops(qapp, tmp_path):
     near = t.compose(lats, lons, 2)[0]
     seen = {int(c * 1.3 + 0.5) for c in np.flatnonzero(near == rgba32(BLUE))}
     assert set(lines.tolist()) - seen          # the defect, pinned
-    img, _opaque = t.render(lats, lons, 2)
+    img, _clear = t.render(lats, lons, 2)
     blue = pixels(img)[0, :, 0]                # B of B, G, R, A
     for line in lines:
         col = int(round(line / 1.3))           # centre 0.5 + 1.3 col
@@ -360,7 +360,7 @@ def test_render_keeps_every_line_where_a_pixel_spans_more(qapp, tmp_path,
     t = ChartTiles(write_pack(tmp_path / "p.pack", {
         ("sec", 2) + K2: png8(idx, [CLEAR, WHITE, BLACK])}))
     lats, lons = grid(2, *K2, 300, 0, 4, int((TILE - 1) / pitch), pitch=pitch)
-    img, _opaque = t.render(lats, lons, 2)
+    img, _clear = t.render(lats, lons, 2)
     lum = pixels(img)[1, :, 1].astype(int)     # G of B, G, R, A
     for line in lines:
         c = line / pitch                       # centre 0.5 + pitch * col
@@ -387,7 +387,7 @@ def test_render_crosses_tile_seams_without_a_gap(qapp, tmp_path):
         ("sec", 2) + south: solid(1, [CLEAR, BLUE])}))
     # 0.83 tile px a pixel, over the corner where the three meet.
     lats, lons = grid(2, *K2, 400, 400, 500, 300, pitch=0.83)
-    img, _opaque = t.render(lats, lons, 2)
+    img, clear = t.render(lats, lons, 2)
     a = pixels(img)
     edge_c = int(np.searchsorted(lons, east[1] / 4.0))
     edge_r = int(np.searchsorted(-lats, -K2[0] / 4.0))
@@ -395,6 +395,12 @@ def test_render_crosses_tile_seams_without_a_gap(qapp, tmp_path):
     assert (a[:edge_r - 1, :, 3] == 255).all()
     assert (a[edge_r + 1:, :edge_c - 1, 3] == 255).all()
     assert (a[edge_r + 1:, edge_c + 1:, 3] == 0).all()
+    # The map of uncharted blocks marks that quarter and nothing else.
+    b = chart_tiles.CLEAR_BLOCK
+    assert clear.shape == (-(-a.shape[0] // b), -(-a.shape[1] // b))
+    assert clear[(edge_r + b) // b:, (edge_c + b) // b:].all()
+    assert not clear[:(edge_r - b) // b].any()
+    assert not clear[:, :(edge_c - b) // b].any()
     # Each colour on its own side of each seam, blended only at it.
     assert img.pixelColor(edge_c - 2, 5).rgba() == RED
     assert img.pixelColor(edge_c + 1, 5).rgba() == GREEN
@@ -408,10 +414,10 @@ def test_render_lays_the_tac_over_the_sectional(qapp, tmp_path):
         ("sec", 2) + K2: solid(1, [CLEAR, RED]),
         ("tac", 3) + K3: png8(tac, [CLEAR, BLUE])}))
     lats, lons = grid(3, *K3, 0, 0, 640, 640)
-    img, _opaque = t.render(lats, lons, 3)
+    img, _clear = t.render(lats, lons, 3)
     assert img.pixelColor(500, 500).rgba() == BLUE
     assert img.pixelColor(100, 100).rgba() == RED      # through the mask
-    img, _opaque = t.render(lats, lons, 2)              # no TAC below k=3
+    img, _clear = t.render(lats, lons, 2)              # no TAC below k=3
     assert img.pixelColor(500, 500).rgba() == RED
 
 
@@ -430,16 +436,16 @@ def test_render_draws_in_bounded_calls(qapp, tmp_path, monkeypatch):
         side = int((TILE - 1) / pitch)          # inside the tile
         lats, lons = grid(2, *K2, 0, 0, side, side, pitch=pitch)
         areas.clear()
-        img, opaque = t.render(lats, lons, 2)
-        assert opaque and areas
+        img, clear = t.render(lats, lons, 2)
+        assert not clear.any() and areas
         assert max(areas) <= chart_tiles._CALL_PX * 1.01
         assert sum(areas) >= img.width() * img.height() * 0.99
 
 
 def test_render_without_a_pack_is_clear(qapp, tmp_path):
     t = ChartTiles(tmp_path / "none")
-    img, opaque = t.render(np.array([39.6, 39.5]), np.array([-105.0, -104.9]), 2)
-    assert not opaque and img.pixelColor(0, 0).alpha() == 0
+    img, clear = t.render(np.array([39.6, 39.5]), np.array([-105.0, -104.9]), 2)
+    assert clear.all() and img.pixelColor(0, 0).alpha() == 0
 
 
 # --- the cache ----------------------------------------------------------------
