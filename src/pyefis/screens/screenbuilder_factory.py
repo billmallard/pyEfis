@@ -273,6 +273,12 @@ def build_nav_status(screen, config, font_percent=None, font_family=None, replac
     return instrument("NavStatus")(screen, font_family=font_family,
                                    font_percent=font_percent)
 
+def build_leg_line(screen, config, font_percent=None, font_family=None, replace=None):
+    # font_percent is a multiplier on the line's height-derived text size,
+    # the reading build_nav_status gives it.
+    return instrument("LegLine")(screen, font_family=font_family,
+                                 font_percent=font_percent)
+
 def build_weather_page(screen, config, font_percent=None, font_family=None,
                        replace=None):
     # font_percent is a multiplier on the page's height-derived text sizes,
@@ -2890,6 +2896,41 @@ _register(InstrumentSpec(
     ],
     preview={"state": "LEG", "from": "KSBA", "to": "GVO", "next": "RZS",
              "dis": "12.4 NM", "ete": "0:06", "phase": "TERM"},
+))
+
+# `leg_line` (GOMISS4, billmallard/pyEfis#1157): one line under the PFD's
+# mode strip -- the leg being flown and what ends it, then what comes next;
+# on the approach, the missed approach in one line. Worded from the active
+# slot's own coding (FPLfPT/CRS/ALT/ID/TURN) and the engine's FPLSTATE,
+# FPLACTLEG, FPLSUSPMAP, FPLCRS, WPNAME and FPLTURN; never writes. The words
+# are docs/leg_line_widget_spec.md's table, one row per path terminator.
+_register(InstrumentSpec(
+    type="leg_line",
+    label="Leg Line",
+    category="navigation",
+    builder=build_leg_line,
+    builds_in_isolation=True,
+    offscreen_renderable=True,
+    dbkeys=["FPLSTATE", "FPLACTLEG", "FPLSUSPMAP", "FPLCRS", "WPNAME",
+            "FPLTURN", "FPLSEQ", "FPLLDSEQ"],
+    properties=[
+        Prop("show_next", "boolean", default=True, label="Show what comes next",
+             help="after the leg being flown, shows the next leg; on an "
+                  "approach, the missed approach in one line. Turn it off "
+                  "where the line is too narrow to read both",
+             group="display", tier="basic"),
+        Prop("active_color", "color", default="#ff00ff",
+             label="Leg colour",
+             help="colour of the leg being flown and what ends it, on the "
+                  "left",
+             group="colour", tier="advanced"),
+        Prop("text_color", "color", default="#ffffff", label="Text colour",
+             help="colour of what comes next, on the right: the next leg, "
+                  "or the missed approach on an approach",
+             group="colour", tier="advanced"),
+    ],
+    preview={"now": "RIGHT TURN DIRECT BOYVA",
+             "then": "then HOLD AT BOYVA, RIGHT TURNS, 4600 FT"},
 ))
 
 # AFC4 (makerplane brief autopilot_control_head_plan.md section 5.5 item 1):
