@@ -15,6 +15,8 @@ Backends (each draws the same picture; see the record for what differs):
   quick-painted Qt Quick, each instrument a QQuickPaintedItem painted from Python
   quick-sg      Qt Quick, the picture as scene-graph items (Image, Rectangle,
                 Text); Python only sets properties
+  quick-widget  quick-sg's scene in a QQuickWidget inside a widget window: how
+                Qt Quick sits beside today's widgets (rendered on the GUI thread)
   rhi           one QRhiWidget for the window, the picture as one textured
                 triangle batch built in Python/numpy (--rhi-api gl|vulkan)
   skia          skia-python on the GPU in a QOpenGLWindow, Python draw calls
@@ -371,6 +373,7 @@ class QuickBase(Base):
     """Shared by the two Qt Quick backends: one QQuickView per window."""
 
     QML_IMPORTS = 'import QtQuick 2.15\n'
+    WIDGET = False
 
     def make_views(self, body_for_cell, header=""):
         from PyQt6.QtQuick import QQuickView
@@ -386,10 +389,19 @@ class QuickBase(Base):
             path = os.path.join(self.tmp, "win%d.qml" % wi)
             with open(path, "w") as f:
                 f.write(qml)
-            v = QQuickView()
-            v.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+            if self.WIDGET:
+                # Qt Quick inside the widget tree: rendered by the GUI thread
+                # into a texture the widget window composes.
+                from PyQt6.QtQuickWidgets import QQuickWidget
+                v = QQuickWidget()
+                v.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
+                ready = QQuickWidget.Status.Ready
+            else:
+                v = QQuickView()
+                v.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+                ready = QQuickView.Status.Ready
             v.setSource(QtCore.QUrl.fromLocalFile(path))
-            if v.status() != QQuickView.Status.Ready:
+            if v.status() != ready:
                 raise SystemExit("QML errors: %s" % [e.toString() for e in v.errors()])
             v.resize(win[0], win[1])
             root = v.rootObject()
@@ -397,7 +409,8 @@ class QuickBase(Base):
                 self.items.append(root.findChild(QtCore.QObject, "inst%d_%d" % (wi, ci)))
             c = [0]
             self.counters.append(c)
-            v.frameSwapped.connect(lambda c=c, v=v: self._swapped(c, v))
+            sig = v.quickWindow().afterRendering if self.WIDGET else v.frameSwapped
+            sig.connect(lambda c=c, v=v: self._swapped(c, v))
             v._fresh = False
             self.windows.append(v)
 
@@ -411,7 +424,8 @@ class QuickBase(Base):
             v._fresh = True
 
     def grab(self, wi):
-        return self.windows[wi].grabWindow()
+        w = self.windows[wi]
+        return w.grabFramebuffer() if self.WIDGET else w.grabWindow()
 
 
 class QuickPaintedBackend(QuickBase):
@@ -547,6 +561,10 @@ class QuickSgBackend(QuickBase):
             it.setProperty("tofrom", st["tofrom"])
             for k, s in enumerate(st["texts"]):
                 it.setProperty("t%d" % k, s)
+
+
+class QuickWidgetBackend(QuickSgBackend):
+    WIDGET = True
 
 
 def _qsb(name):
@@ -1037,7 +1055,8 @@ class CxxThreadsBackend(WidgetBackend):
 
 
 BACKENDS = {"widget": WidgetBackend, "widget-gl": GLWidgetBackend, "dev-hsi": DevHsiBackend,
-            "quick-painted": QuickPaintedBackend, "quick-sg": QuickSgBackend, "rhi": RhiBackend,
+            "quick-painted": QuickPaintedBackend, "quick-sg": QuickSgBackend,
+            "quick-widget": QuickWidgetBackend, "rhi": RhiBackend,
             "skia": SkiaBackend, "wgpu": WgpuBackend, "cxx": CxxBackend, "cxx-threads": CxxThreadsBackend}
 
 

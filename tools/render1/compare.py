@@ -23,7 +23,7 @@ from PyQt6.QtGui import QColor, QFont, QImage, QPainter
 from PyQt6.QtWidgets import QApplication
 
 ORDER = ["sys-widget", "sys-dev-hsi", "sys-widget-gl", "sys-cxx", "sys-cxx-threads", "new-widget",
-         "new-dev-hsi", "new-quick-painted", "new-quick-sg", "new-quick-sg-vk", "new-rhi", "new-rhi-vk",
+         "new-dev-hsi", "new-quick-painted", "new-quick-sg", "new-quick-sg-vk", "new-quick-widget", "new-rhi", "new-rhi-vk",
          "new-skia", "new-wgpu"]
 
 

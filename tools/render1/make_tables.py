@@ -23,7 +23,7 @@ SCENES = [("one", 1, 60.0, "One instrument (432x425), asked for 60/s"),
           ("full", 1, 60.0, "Full window, asked for 60/s"),
           ("full", 2, 30.0, "Two windows (1920x1200 + 1920x1080, twelve instruments), asked for 30/s")]
 ORDER = ["sys-widget", "sys-widget-gl", "sys-dev-hsi", "sys-cxx", "sys-cxx-threads", "new-widget",
-         "new-dev-hsi", "new-quick-painted", "new-quick-sg", "new-quick-sg-vk", "new-rhi", "new-rhi-vk",
+         "new-dev-hsi", "new-quick-painted", "new-quick-sg", "new-quick-sg-vk", "new-quick-widget", "new-rhi", "new-rhi-vk",
          "new-skia", "new-wgpu"]
 
 
