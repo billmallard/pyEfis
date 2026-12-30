@@ -45,7 +45,7 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
 | `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
 | `tank` | Tank | unset |  | Bind to a tank from the aircraft page |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
 | `encoder_multiplier` | Knob step | `1` |  | value change per inner-knob detent |
 | `encoder_coarse_multiplier` | Outer ring step factor | `10` |  | the outer ring steps the value by knob step x this |
@@ -103,7 +103,7 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `temperature_difference` | Temperature difference in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, as a difference (a span), and does not switch |
 | `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
 | `tank` | Tank | unset |  | Bind to a tank from the aircraft page |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
 | `encoder_multiplier` | Knob step | `1` |  | value change per inner-knob detent |
 | `encoder_coarse_multiplier` | Outer ring step factor | `10` |  | the outer ring steps the value by knob step x this |
@@ -205,7 +205,7 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `temperature_difference` | Temperature difference in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, as a difference (a span), and does not switch |
 | `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
 | `tank` | Tank | unset |  | Bind to a tank from the aircraft page |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
 | `encoder_multiplier` | Knob step | `1` |  | value change per inner-knob detent |
 | `encoder_coarse_multiplier` | Outer ring step factor | `10` |  | the outer ring steps the value by knob step x this |
@@ -273,7 +273,7 @@ How it reads and flies: [Engine Monitoring](Engine-Monitoring).
 | `temperature` | Temperature in °F/°C (Units button switches) | off | on / off | ticked: the readout starts in °F (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, °C, and does not switch |
 | `pressure` | Pressure in inHg/hPa (Units button switches) | off | on / off | ticked: the readout starts in inHg (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, inHg, and does not switch |
 | `altitude` | Altitude in ft/m (Units button switches) | off | on / off | ticked: the readout starts in feet (or the unit the preferences units: block names) and the Units button switches it; unticked: it shows the bus units, feet, and does not switch |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 | `encoder_set_key` | Knob writes key | unset | FIX key | FIX key the knob writes; blank = the key this gauge displays |
 | `encoder_multiplier` | Knob step | `1` |  | value change per inner-knob detent |
 | `encoder_coarse_multiplier` | Outer ring step factor | `10` |  | the outer ring steps the value by knob step x this |

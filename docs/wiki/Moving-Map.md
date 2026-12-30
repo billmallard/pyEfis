@@ -370,6 +370,30 @@ Trimmed from the bench panel:
     highway_db_path: /data/makerplane-data/highways/current/highways.sqlite
 ```
 
+Each data option takes the path where `pyefis-data` installs that pack, under
+the updater's data root. The root is `~/makerplane-data` unless `root:` in
+`~/.makerplane/pyefis/data.yaml` names another; the bench panel above uses
+`/data/makerplane-data`. The Data Status page shows the full path under each
+installed pack's row.
+
+| Option | Pack | Path under the data root |
+|---|---|---|
+| `tile_path` | terrain | `terrain/tiles` |
+| `nasr_db_path` | airports (navdata) | `navdata/current/airports.sqlite` |
+| `airport_provider_dir` | airport provider packs | `airports` |
+| `navaid_db_path` | navaids | `navaids/current/navaids.sqlite` |
+| `airspace_db_path` | airspace | `airspace/current/airspace.sqlite` |
+| `procedures_db_path` | procedures | `procedures/current/procedures.sqlite` |
+| `water_db_path` | water | `water/current/water.sqlite` |
+| `highway_db_path` | roads | `highways/current/highways.sqlite` |
+| `river_db_path` | rivers | `rivers/current/rivers.sqlite` |
+| `charts_path` | VFR charts | `charts` |
+
+The airport provider packs and the charts are installed one folder per region;
+point the option at the folder named here and every installed region is found.
+The obstacle database is a synthetic vision option; see
+[Attitude and Synthetic Vision](Attitude-and-Synthetic-Vision#in-yaml).
+
 ### Feeding it
 
 The map reads `LAT`, `LONG`, `TRACK`, `TRACKM`, `GS` (to hold the track when

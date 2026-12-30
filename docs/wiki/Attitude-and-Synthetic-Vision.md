@@ -251,7 +251,7 @@ bench panel's value where it differs.
 | Flight director style (`fd_style`) | `single_cue` | | `single_cue`, `cross_pointer` or `off`. See [Flight director](#flight-director). |
 | Bank scale position (`bank_position`) | 50 | 63 | Percent up the screen for the bank arc's centre. |
 | Bank scale radius (`bank_radius`) | 33.3 | 25 | Percent of the height. |
-| Standard-rate bank markers (`drawBankMarkers`) | on | | |
+| Standard-rate bank markers (`drawBankMarkers`) | on | | The two standard-rate diamonds; see [Flying training turns](#flying-training-turns). |
 | Max indicated bank (`bankAngleMaximum`) | 25 | | Cap for the standard-rate marks. |
 | Excessive-bank caution (`excessiveBankDeg`) | 60 | | The bank scale turns amber past this. Set it per aircraft, above the steepest turn you fly on purpose. |
 | Bank bug tolerance (`bankBugTolerance`) | 5 | | Half-width of the band around the bank bug. |
@@ -389,7 +389,8 @@ Both are also editor options (`svs_nasr_db_path`, `svs_airport_provider_dir`),
 and the moving map has options with the same two names. Each instrument
 reads its own, so set them on both for a pack to draw on both. The
 data paths are where `pyefis-data` installs each pack; see
-[Setting Up a Device](Setting-Up-a-Device#6-install-navigation-data).
+[Setting Up a Device](Setting-Up-a-Device#6-install-navigation-data), and
+[Moving Map](Moving-Map#in-yaml) for every pack's path under the data root.
 
 ### Feeding it
 
