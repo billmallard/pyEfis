@@ -311,6 +311,46 @@ def _demo_fuel_load(instrument_type):
         it.bad = it.fail = it.old = False
 
 
+# The leg line (GOMISS4) reads the route block through flightplan.fixbridge,
+# which needs every slot key, and the engine's outputs with their own dtypes
+# (fix-gateway database/flightplan.yaml), which the generic float
+# auto-define would mistype. The route is KTRI RNAV 09's missed, as the
+# record's preview: flying the right turn direct BOYVA, the hold next.
+_DEMO_LEG_ROUTE = [("RW09", "TF", 0.0, ""), ("", "CA", 96.0, "+2000"),
+                   ("BOYVA", "DF", 0.0, "+4600"), ("BOYVA", "HM", 276.0, "")]
+_DEMO_LEG_ENGINE = {"FPLSTATE": 1, "FPLACTLEG": 3, "FPLTURN": "R", "FPLSEQ": 1,
+                    "FPLLDSEQ": 1, "FPLCOUNT": 4, "FPLSEGCNT": 2}
+
+
+def _demo_leg_line(instrument_type):
+    if instrument_type != "leg_line":
+        return
+    from pyefis.flightplan import fixbridge, vocab
+    strs = {"WPNAME", "WPFROM", "WPNEXT", "FPLPHASE", "FPLTURN"}
+    bools = {"FPLINTEG", "FPLALERT"}
+    floats = {"CDISCALE", "FPLCRS", "FPLXTK", "FPLCDI", "FPLFRLAT", "FPLFRLON",
+              "WPLAT", "WPLON", "WPDIS", "FPLREMDIS", "FPLSEGREM"}
+    keys = [(k, d) for k, d, _ in fixbridge.route_key_specs()]
+    for k in fixbridge.ENGINE_OUTPUT_KEYS + ("FPLSUSPMAP", "FPLLDSEQ", "FPLTURN"):
+        keys.append((k, "str" if k in strs else "bool" if k in bools
+                     else "float" if k in floats else "int"))
+    for key, dtype in keys:
+        lo, hi = (None, None) if dtype in ("str", "bool") else (-1e9, 1e9)
+        fix.db.define_item(key, key, dtype, lo, hi, "", 0, "")
+        it = fix.db.get_item(key)
+        it.bad = it.fail = it.old = False
+    for n, (ident, pt, crs, alt) in enumerate(_DEMO_LEG_ROUTE, 1):
+        for name, value in (("ID", ident), ("PT", pt), ("CRS", crs), ("ALT", alt),
+                            ("TURN", "R" if pt in ("DF", "HM") else "")):
+            fix.db.set_value("FPL%d%s" % (n, name), value)
+    for k, (kind, first, last) in enumerate((("approach", 1, 1), ("missed", 2, 4)), 1):
+        for name, value in (("KIND", vocab.SEGMENT_KINDS.index(kind)), ("ID", "R09"),
+                            ("FIRST", first), ("LAST", last)):
+            fix.db.set_value("FPLS%d%s" % (k, name), value)
+    for key, value in _DEMO_LEG_ENGINE.items():
+        fix.db.set_value(key, value)
+
+
 # Types whose appearance is driven by an external config file (button actions,
 # listbox lists) and whose conditions/state aren't meaningful as a standalone
 # thumbnail -- always shown as a labelled placeholder in previews.
@@ -490,6 +530,7 @@ def render_instrument(instrument_type, options=None, seed=None,
     _demo_com_radio(instrument_type, options)
     _demo_fuel_load(instrument_type)
     _demo_xpdr(instrument_type)
+    _demo_leg_line(instrument_type)
     _demo_audio_panel(instrument_type)
 
     instrument = {"type": instrument_type, "row": 0, "column": 0,
@@ -557,6 +598,7 @@ def render_instrument_svg(instrument_type, options=None, seed=None,
     _demo_com_radio(instrument_type, options)
     _demo_fuel_load(instrument_type)
     _demo_xpdr(instrument_type)
+    _demo_leg_line(instrument_type)
     _demo_audio_panel(instrument_type)
     for key, value in (seed or {}).items():
         it = fix.db.get_item(key)
