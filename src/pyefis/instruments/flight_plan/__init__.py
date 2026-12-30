@@ -91,6 +91,7 @@ from pyefis.flightplan import waypoints as fp_waypoints
 from pyefis.flightplan import xp_import as fp_xp_import
 from pyefis.instruments.flight_plan import plate_render
 from pyefis.instruments.helpers.bugs import BugBinding
+from pyefis.screens import color_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -5040,8 +5041,9 @@ class FlightPlan(QWidget):
         SUSP badge alone is easy to miss at the moment the pilot has to
         decide, so say it and put the continue action under a finger."""
         top = bottom - banner_h
+        amber = QColor(color_tokens.default_value("state.caution"))
         p.setBrush(QBrush(QColor("#302000")))
-        p.setPen(QPen(QColor("#ffaa00"), 2))
+        p.setPen(QPen(amber, 2))
         p.drawRect(QRectF(1, top, w - 2, banner_h - 1))
         left = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         text_w = w * 0.5 - 8
@@ -5055,13 +5057,13 @@ class FlightPlan(QWidget):
             p.setFont(self._fitted_font(p, head, text_w, banner_h * 0.28))
             p.drawText(QRectF(8, top + 4, text_w, banner_h * 0.5), left, head)
             p.setFont(self._fitted_font(p, missed, text_w, banner_h * 0.22))
-            p.setPen(QPen(QColor("#ffffff")))
+            p.setPen(QPen(QColor(color_tokens.default_value("ink.primary"))))
             p.drawText(QRectF(8, top + banner_h * 0.5, text_w, banner_h * 0.45), left, missed)
         f = QFont(self.font_family)
         f.setPixelSize(self._px(int(banner_h * 0.34), 9))
         p.setFont(f)
         btn = (w * 0.5, top + banner_h * 0.12, w * 0.5 - 6, banner_h * 0.76)
-        p.setBrush(QBrush(QColor("#ffaa00")))
+        p.setBrush(QBrush(amber))
         p.drawRect(QRectF(*btn))
         p.setPen(QPen(QColor("#000000")))
         p.drawText(QRectF(*btn), Qt.AlignmentFlag.AlignCenter, self._suspend_label())

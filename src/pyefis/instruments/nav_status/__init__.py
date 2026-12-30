@@ -84,10 +84,11 @@ _EXPIRED = QColor(255, 176, 0)
 # no colour here draws white too: a KeyError in paintEvent ends the display
 # (AER-6293; tests/flightplan/test_engine_enums.py checks every badge has one).
 _BADGE_COLORS = {"LEG": QColor("#ffffff"), "DIRECT": QColor("#ff00ff"),
-                 "SUSP": QColor("#ffff00"), "MAP": QColor("#ffff00"),
-                 "OBS": QColor("#ffffff"),
+                 "SUSP": QColor("#ffff00"), "OBS": QColor("#ffffff"),
                  FAIL_TEXT: _FAIL}
 _BADGE_DEFAULT = QColor("#ffffff")
+# The engine's suspend at the MAP is still a suspend: SUSP's colour.
+_BADGE_COLORS[MAP_BADGE] = _BADGE_COLORS["SUSP"]
 
 
 def format_distance(nm):
