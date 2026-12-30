@@ -9,7 +9,9 @@
 # forwarded to the AI's viewport, so Qt never marks it dirty and a change still
 # reaches the glass on the next frame. A QGraphicsView gauge (the tapes, the
 # HSI) is dirtied by its scene from C++, so it is set to NoViewportUpdate and
-# its scene's changed signal is forwarded. Any other update Qt makes from C++ still dirties
+# its scene's changed signal is forwarded; its transform and scroll calls run
+# with the viewport's updates flagged off and are forwarded too (HSI rotates its
+# view every frame). Any other update Qt makes from C++ still dirties
 # the store; an event filter swallows that raster paint (the store's region is
 # cleared to transparent first, so nothing stale shows) and counts it. The
 # gauges stay visible and updates-enabled: touch and encoder focus still reach
@@ -31,10 +33,12 @@
 # image redraws and reuses, forwarded updates, and any raster paint of a
 # taken-over widget (must stay 0 after the handover).
 import json
+
+from PyQt6 import sip
 import os
 import time
 
-from PyQt6.QtCore import QEvent, QObject, QPoint, QRect, QTimer
+from PyQt6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer
 from PyQt6.QtGui import QImage, QPainter, QRegion
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
 from PyQt6.QtWidgets import QGraphicsView, QWidget
@@ -53,10 +57,11 @@ _DRAW = QWidget.RenderFlag.DrawChildren
 _BG = QWidget.RenderFlag.DrawWindowBackground
 gp = {"mode": MODE, "gauges": [], "renders": 0, "img_redraws": 0, "img_reuses": 0,
       "forwards": 0, "raster_paints_after": 0, "gl_paints": 0, "ai_paints": 0,
-      "handover_t": None, "render_ns": 0, "raster_by": {}}
+      "handover_t": None, "render_ns": 0, "raster_by": {}, "quiet_calls": 0}
 _ais = {}          # id(ai) -> {"ai": ai, "gauges": [top widgets], "img": {}, "dirty": set()}
 _owner = {}        # id(widget in a gauge subtree) -> (ai id, top widget id)
 _in_render = [False]
+_keep = []         # the patched wrappers: a collected wrapper loses its forwarders
 
 
 class _RasterWatch(QObject):
@@ -85,6 +90,25 @@ def _forwarder(aid, gid):
     return fwd
 
 
+_VIEW_CALLS = ("setTransform", "resetTransform", "rotate", "scale", "translate", "shear",
+               "centerOn", "ensureVisible", "fitInView", "setSceneRect")
+_UD = Qt.WidgetAttribute.WA_UpdatesDisabled
+
+
+def _quiet(view, meth, fwd):
+    def call(*a, **k):
+        vp = view.viewport()
+        was = vp.testAttribute(_UD)
+        vp.setAttribute(_UD, True)
+        try:
+            return meth(view, *a, **k)
+        finally:
+            vp.setAttribute(_UD, was)
+            gp["quiet_calls"] += 1
+            fwd()
+    return call
+
+
 def _take_over(ai):
     """Hand every widget stacked above `ai` and overlapping it to its GL pass."""
     rec = _ais.setdefault(id(ai), {"ai": ai, "gauges": [], "img": {}, "dirty": set()})
@@ -106,6 +130,7 @@ def _take_over(ai):
             continue
         for w in [g] + g.findChildren(QWidget):
             _owner[id(w)] = (id(ai), id(g))
+            _keep.append(w)
             f = _forwarder(id(ai), id(g))
             w.update = f      # Python callers find the instance attribute first
             w.repaint = f
@@ -118,9 +143,17 @@ def _take_over(ai):
                 sc = QGraphicsView.scene(w)   # instruments shadow scene()
                 if sc is not None:
                     sc.changed.connect(f)
+                # A view transform or scroll marks the viewport dirty from
+                # C++ whatever the update mode (QGraphicsView::setTransform
+                # -> updateAll). Run those calls with the viewport's updates
+                # flagged off (the attribute, not setUpdatesEnabled, which
+                # would call update() when turned back on), then forward.
+                for name in _VIEW_CALLS:
+                    setattr(w, name, _quiet(w, getattr(QGraphicsView, name), f))
         rec["gauges"].append(g)
         rec["dirty"].add(id(g))
         gp["gauges"].append({"class": type(g).__name__,
+                             "ptrs": [hex(sip.unwrapinstance(w)) for w in [g] + g.findChildren(QWidget)],
                              "rect": [g.x(), g.y(), g.width(), g.height()],
                              "children": len(g.findChildren(QWidget))})
         # Clear what the raster store last held under it.
