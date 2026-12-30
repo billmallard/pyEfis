@@ -32,6 +32,8 @@ ap.add_argument("--data", required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--gl", action="store_true")
 ap.add_argument("--charts-pack", default="charts-us-west")
+ap.add_argument("--live", action="store_true",
+                help="let the radar and METAR layers ask the bench's gateway (they change from minute to minute)")
 ap.add_argument("--turn", action="store_true", help="turn mode: gl_turn_deg 5, gl_pan_px 4")
 ap.add_argument("--smooth", action="store_true")
 ap.add_argument("--style", default="standard", choices=["standard", "vfr"])
@@ -59,6 +61,13 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
 from pyefis.instruments import map as moving_map  # noqa: E402
+if not a.live:
+    # Radar and METAR come from the gateway's network feed, which changes
+    # from minute to minute (a capture batch saw the radar frame move from
+    # 1740Z to 1810Z): a closed port gives both trees the same "no answer"
+    # pictures, which still draw through the radar layer's window image.
+    from pyefis import weather_client  # noqa: E402
+    weather_client.configure("127.0.0.1", 9)
 
 # The us-west charts pack covers FRAME1's feed (Santa Barbara); the first pack
 # by name (charts-alaska) does not, and draws no chart there.
@@ -176,7 +185,7 @@ def rotate(w):
     w._gesture_phase(GS.GestureFinished)
 
 
-out = {"rev": None, "gl": a.gl, "smooth": a.smooth, "turn": a.turn, "style": a.style, "orient": a.orient,
+out = {"rev": None, "gl": a.gl, "smooth": a.smooth, "turn": a.turn, "live": a.live, "style": a.style, "orient": a.orient,
        "platform": None, "map_module": moving_map.__file__, "runs": []}
 import subprocess  # noqa: E402
 out["rev"] = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True,
