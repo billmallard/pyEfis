@@ -86,6 +86,18 @@ switch.
 - `option_diff_part8.txt`: the field-by-field comparison. Only presentation
   fields moved, and no option gained a range.
 
+## Part 9: the autopilot mode annunciator and the button
+
+- `part9_before_after.png`: top the autopilot mode annunciator, 720x70,
+  seeded with an engaged autopilot and yaw damper (unseeded it draws an
+  empty black strip); bottom the button, which the tool draws as its
+  placeholder. Left `origin/dev`, right the branch. Each pair is
+  pixel-identical. The strip was rendered with:
+  `tools/render_instrument.py ap_annunciator --width 720 --height 70 --seed
+  '{"APENG":1,"YDENG":1,"APLAT":"HDG","APLATARM":"GPS","APVERT":"VS","APVERTARM":"ALT","VSSEL":500}'`
+- `option_diff_part9.txt`: the field-by-field comparison; it is the
+  evidence for the button. Only presentation fields moved.
+
 ## Regenerate
 
 From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`:
