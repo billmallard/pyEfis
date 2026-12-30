@@ -15,37 +15,44 @@ because you pressed it.
 
 ## Limitations
 
-When the autopilot is fix-gateway's guidance computer:
+When the autopilot is fix-gateway's guidance computer, on an installation with
+one fix-gateway computer (every installation today):
 
-- **Disengage the autopilot below 200 ft AGL during approach operations, and
-  below 500 ft AGL during all other operations.** "All other operations"
-  includes the climb after takeoff: do not engage it below 500 ft AGL.
+- **Disengage the autopilot below 500 ft AGL on approach, coupled to an
+  altitude or a vertical speed, and below 800 ft AGL in all other
+  operations.** "All other operations" includes the climb after takeoff: do
+  not engage it below 800 ft AGL.
+- **Do not count on `LVL` below 1,500 ft AGL.** If the autopilot itself is at
+  fault, `LVL` pressed from a steep descent may not recover in time below that
+  height. Recover by hand.
 - **Nothing enforces this.** The autopilot does not know your height above the
   ground. It will not refuse to engage, warn you or disconnect when you go
-  below these heights. Watching them is your job.
+  below these heights. Watching them is your job. Use them as a personal
+  minimum; you may hand-fly lower.
 
 **Why these heights.** A certified autopilot publishes the heights below which
 it is not used. They come from how much altitude is lost when it misbehaves,
-counted from when the pilot notices (FAA AC 23-17C, the section on 23.1329,
-paragraphs 2b and 3b(3)). For comparison, a Garmin GFC 500 in a Cessna 172 is
-limited to 200 ft AGL on approach and 800 ft AGL otherwise (AFMS
-190-02291-02 Rev. 9, section 2).
+counted from when the pilot is warned (FAA AC 23-17C, the section on 23.1329,
+paragraphs 2b and 3b(3)). These are twice the loss, measured on a simulator
+model of an SR22, counted from the autopilot's early caution (`AP MISTRACK`
+when the airplane drifts from what you asked for), in modelled moderate
+turbulence: about one fault in a hundred would lose more than half the figure.
+For comparison, a Garmin GFC 500 in a Cessna 172 is limited to 200 ft AGL on
+approach and 800 ft AGL otherwise (AFMS 190-02291-02 Rev. 9, section 2).
 
-**These heights are not yet demonstrated.** On today's simulator model:
-
-- In ALT hold, and after an `LVL` press, a wrong autopilot is announced only
-  when it disconnects itself, about 6 to 11 seconds in. By then about 400 to
-  650 ft can be lost.
-- In descent and on approach, the heights hold only if you notice the vertical
-  speed 500 ft/min off what you asked for within about 3.5 seconds. On
-  approach, when you look outside for the runway, nothing will tell you.
-- `LVL` itself, from a steep descent, can lose about 250 ft before it levels.
-  It is not a low-altitude recovery.
+**What they rest on.** They are planning figures from a model, not shown in an
+airplane. They assume the early caution works: it has no self-check yet, and if
+it failed without a word, the loss would be about 900 ft on approach and
+1,300 ft otherwise. `LVL` itself, from a steep descent, can lose about 250 ft
+before it levels even when nothing is wrong. It is not a low-altitude recovery.
+An installation with two fix-gateway computers would earn lower heights (200 ft
+on approach and 500 ft otherwise is the target); none exists yet.
 
 Keep your eyes on the VSI and altimeter while the autopilot flies, most of all
 near the ground. The measured basis and what is left to show are in
-fix-gateway's
-[flight guidance design, section 9.12](https://github.com/billmallard/fix-gateway/blob/dev/doc/flight_guidance.md#912-limitations-the-minimum-use-heights-apmuh1).
+fix-gateway's flight guidance design,
+[section 9.12](https://github.com/billmallard/fix-gateway/blob/dev/doc/flight_guidance.md#912-limitations-the-minimum-use-heights-apmuh1)
+and [section 9.13](https://github.com/billmallard/fix-gateway/blob/dev/doc/flight_guidance.md#913-the-provider-monitoring-contract-and-the-tiers-ilmon1).
 
 ### What your servo controller brings
 
@@ -93,10 +100,9 @@ engages, and the message line says once what is short:
 - **AP on: config says simulator, servo controller is real** means the
   setting is `sim` on an installation that is not a simulator.
 
-**The heights for each setting are not published yet.** They have been
-measured on a simulator model, and are held until the autopilot has an early
-caution that warns when the airplane drifts from what you asked for, and that
-caution is measured. Until then, use the limitation at the top of this page.
+**The heights for each setting.** `sim` has none. `soft_ifr`, and a
+`hard_ifr` installation until a second computer exists, use the heights under
+[Limitations](#limitations).
 
 ## The autopilot panel
 
