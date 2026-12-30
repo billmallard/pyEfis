@@ -79,6 +79,7 @@ from pyefis.flightplan import catalog as fp_catalog
 from pyefis.flightplan import fixbridge as fp_fixbridge
 from pyefis.flightplan import geo as fp_geo
 from pyefis.flightplan import hold as fp_hold
+from pyefis.flightplan import missed_altsel as fp_missed_altsel
 from pyefis.flightplan import model as fp_model
 from pyefis.flightplan import plates as fp_plates
 from pyefis.flightplan import proc_load as fp_proc
@@ -347,6 +348,8 @@ class FlightPlan(QWidget):
     # An OBS command's refusal text, re-emitted onto the GUI thread: the
     # FPLCMDACK callback runs on the gateway client's thread.
     _obs_refused = pyqtSignal(str)
+    # Fly the missed's RESUME answered (GOMISS5): ok, and the ALT SEL decision.
+    _missed_answered = pyqtSignal(bool, object)
     # Hold at present position (HOLDFIX2): the ACT for the hold slot, sent
     # from the GUI thread once the engine has loaded the route (the engine's
     # answer arrives on the gateway client's thread), and its refusal text.
@@ -626,6 +629,7 @@ class FlightPlan(QWidget):
         self._commit_timer.timeout.connect(self._on_commit_timeout)
         self._arm_commit_timer.connect(self._start_commit_timer)
         self._obs_refused.connect(self._show_obs_refusal)
+        self._missed_answered.connect(self._on_missed_answered)
         self._send_hold_act.connect(self._act_hold_slot)
         self._hold_act_refused.connect(self._show_hold_act_refusal)
         self._act_refused.connect(self._show_act_refusal)
@@ -1487,22 +1491,77 @@ class FlightPlan(QWidget):
                 crs = float(item.value)
             except (TypeError, ValueError):
                 crs = None
-        plan = self._flown_plan if self._flown_plan is not None else self._plan
-        wps = list(plan.waypoints)
-        map_i = next((i for i, wp in enumerate(wps) if wp.role == "map"), None)
         head = "MAP: STRAIGHT AHEAD"
         if crs is not None and math.isfinite(crs):
             head = f"{head} {fp_hold.course_text(crs)}"
-        missed = [wp for seg in plan.segments if seg.kind == "missed" for wp in seg.legs]
-        if not missed and map_i is not None:
-            missed = wps[map_i + 1:]
-        turn = ""
-        for wp in missed:
-            turn = turn or wp.turn
+        turn, fix_id = None, None
+        found = ""
+        for wp in self._missed_legs():
+            found = found or wp.turn
             if wp.pt not in _NO_NAMED_FIX_PTS and wp.id:
-                words = _MISSED_TURN_WORDS.get(turn, "straight to")
-                return head, f"Fly the missed: {words} {wp.id}"
-        return head, None
+                turn, fix_id = found, wp.id
+                break
+        decision, target, _altsel = self._missed_altsel_decision()
+        if decision == fp_missed_altsel.FILL:
+            # Option 2's words: the turn, and what the press sets.
+            return head, fp_missed_altsel.strip_words(turn, target)
+        if fix_id is None:
+            return head, None
+        words = _MISSED_TURN_WORDS.get(turn, "straight to")
+        return head, f"Fly the missed: {words} {fix_id}"
+
+    def _missed_legs(self):
+        """The flown plan's missed approach legs: its ``missed`` segments, or
+        on a flat plan every leg after the MAP."""
+        plan = self._flown_plan if self._flown_plan is not None else self._plan
+        missed = [wp for seg in plan.segments if seg.kind == "missed" for wp in seg.legs]
+        if not missed:
+            wps = list(plan.waypoints)
+            map_i = next((i for i, wp in enumerate(wps) if wp.role == "map"), None)
+            if map_i is not None:
+                missed = wps[map_i + 1:]
+        return missed
+
+    @staticmethod
+    def _bus_number(key, measured=True):
+        """*key*'s value as a finite float, or None when the key is missing,
+        failed or bad, or (for a *measured* key, not a setting) old."""
+        try:
+            item = fix.db.get_item(key)
+        except KeyError:
+            return None
+        if item.fail or item.bad or (measured and item.old):
+            return None
+        try:
+            v = float(item.value)
+        except (TypeError, ValueError):
+            return None
+        return v if math.isfinite(v) else None
+
+    def _missed_altsel_decision(self):
+        """``(decision, target, altsel)``: what Fly the missed would do to ALT
+        SEL now (GOMISS5, :mod:`pyefis.flightplan.missed_altsel`). Only at
+        the MAP's suspend; anywhere else, and with no ``ALTSEL`` on the bus,
+        nothing is coded as far as the press is concerned."""
+        none = (fp_missed_altsel.NO_ALTITUDE, None, None)
+        if not self._suspended_at_map():
+            return none
+        target = fp_missed_altsel.missed_approach_altitude(self._missed_legs())
+        try:
+            fix.db.get_item("ALTSEL")
+        except KeyError:
+            return none
+        altsel = self._bus_number("ALTSEL", measured=False)
+        try:
+            item = fix.db.get_item("APVERT")
+            # An autopilot mode that cannot be read is None: see decide().
+            vert = None if (item.fail or item.bad or item.old) else str(item.value or "")
+        except KeyError:
+            vert = ""   # no autopilot on this bus
+        decision = fp_missed_altsel.decide(
+            target, altsel, self._aircraft_altitude(), vert,
+            self._bus_number("VSSEL", measured=False), self._bus_number("VS"))
+        return decision, target, altsel
 
     def _in_hm_hold(self):
         """Flying a hold the pilot ends (HOLDFIX1): the engine reports
@@ -3019,8 +3078,35 @@ class FlightPlan(QWidget):
         if self._bridge.available:
             state = int(self._engine_value("FPLSTATE", 0) or 0)
             resume = state == _STATE_SUSP or self._in_hm_hold()
-            self._bridge.command("RESUME" if resume else "SUSP")
+            if resume and self._suspended_at_map():
+                # Fly the missed (GOMISS5): ALT SEL is decided at the press
+                # and set only once the engine takes the RESUME, so a refused
+                # press changes nothing.
+                decided = self._missed_altsel_decision()
+                self._bridge.command("RESUME", on_ack=lambda _seq, ok, _msg:
+                                     self._missed_answered.emit(bool(ok), decided))
+            else:
+                self._bridge.command("RESUME" if resume else "SUSP")
         self._menu_open = False
+        self.update()
+
+    @pyqtSlot(bool, object)
+    def _on_missed_answered(self, ok, decided):
+        """The engine answered Fly the missed's RESUME: on a yes, set ALT SEL
+        to the missed approach altitude if the press decided so, and say what
+        was done with ALT SEL and why (GM-4, GM-5, GM-11)."""
+        if not ok:
+            return
+        decision, target, altsel = decided
+        if decision == fp_missed_altsel.FILL:
+            item = fix.db.get_item("ALTSEL")
+            item.bad = False
+            item.fail = False
+            item.value = target.alt_ft
+            item.output_value()
+        text = fp_missed_altsel.message(decision, target, altsel)
+        if text:
+            self._message = text
         self.update()
 
     def _obs_label(self):

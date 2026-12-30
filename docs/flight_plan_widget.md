@@ -320,6 +320,27 @@ segments; Reject drops it. No FIX key is added.
   slots (the `missed` segment, or the slots after the MAP on a gateway
   without segments). Each line steps down in size to fit its half of the
   strip.
+  Fly the missed also sets ALT SEL (GOMISS5, option 2 of the study;
+  `pyefis.flightplan.missed_altsel`). The page writes `ALTSEL` to the
+  highest altitude coded in the missed approach (4600 at KTRI RNAV 09, not
+  the 2000 that ends the climb leg) once the engine takes the RESUME, and
+  says so with its source: `ALT SEL 4600: the missed approach altitude at
+  BOYVA`. While the press would set it, the strip's second line reads
+  `Fly the missed: right turn, ALT SEL 4600` (`left turn`, `straight
+  ahead`). It sets nothing, and says why, when:
+  - the vertical mode is a descent (GM-11): `APVERT` VS with `VSSEL` below
+    0, or GS, GP or VNAV; IAS, PIT or an unreadable mode unless `VS` is a
+    climb of 100 fpm or more; no mode at all (hand-flown) below -100 fpm.
+    ALT and LVL never are. `Descending: ALT SEL left at 2120`, or `Not
+    climbing: ...`;
+  - ALT SEL is more than 50 ft above `ALT` (GM-4): the pilot has set the
+    climb. `ALT SEL left at 5000: above the airplane`;
+  - `ALT`, or for a mode judged by the airplane `VS`, cannot be read.
+  Never before the MAP: the pilot's own SUSP offers Resume, which sets
+  nothing. A refused RESUME sets nothing. With no `ALTSEL` on the bus the
+  strip and the press are as before. The FPL page is an `ALTSEL` writer in
+  fix-gateway's `writers.yaml`, with the altimeter. Hazard rows: FHA NAV-12,
+  NAV-13.
 - **Scrolling the list** (PA15, AER-2087) — rows keep their physical height
   (`row_height_mm`) however long the route; a route taller than the pane
   scrolls under a finger instead of shrinking every row. A press on the list
