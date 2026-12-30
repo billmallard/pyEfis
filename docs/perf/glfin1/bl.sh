@@ -6,9 +6,10 @@
 # there, so this shows the change costs nothing. Waits for an idle sim bench
 # and no hold, takes the lock, and restores the kiosk at the end.
 #
-#   printf 'cd %s; sh bl.sh > bl.log 2>&1\n' "$PWD" > go.sh
+#   printf 'cd %s; sh bl.sh [label-regex] > bl.log 2>&1\n' "$PWD" > go.sh
 #   setsid nohup sh go.sh > /dev/null 2>&1 < /dev/null &
 set -u
+filter=${1:-.}
 D=$HOME/bench-scratch/aer9375
 DEV=$D/dev FIX=$D/fix
 A=$D/a                                 # xhold.sh and cfg/, made below
@@ -63,6 +64,7 @@ LIST
 }
 for r in $DEV $FIX; do echo "rev $r $(git -C $r rev-parse --short HEAD)"; done
 matrix | while IFS='|' read -r label repo renv penv; do
+  echo "$label" | grep -qE "^($filter)" || continue
   d=$D/runs/beelink-$label
   rm -rf "$d"
   idle || echo "WARNING: sim bench not idle at start of $label"

@@ -34,7 +34,9 @@ grab, reads a grid of pixels from each half:
   half's (the compose read the texture before the GPU wrote this frame);
 - partial: the GL half's red is not the raster half's (the quads did not all
   land).  Both halves pass through the same output transform, so each is
-  judged against the other, never against an absolute value.
+  judged against the other, never against an absolute value.  The frame
+  gaps a stale grab records are within one frame on a 16-bit capture (the
+  green channel can round a step down); the verdict itself compares colours.
 
 A grab where both halves agree is good.  ``--lag 1`` (a control) paints the
 raster half one frame ahead, which must read stale on every grab, and
