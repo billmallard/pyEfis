@@ -2521,33 +2521,48 @@ _register(InstrumentSpec(
     offscreen_renderable=False,
     properties=[
         Prop("text", "string", default="", apply="special",
-             label="Text", help="button label (use \\n for two lines)"),
+             label="Text",
+             help="the words on the button; type \\n where a second line "
+                  "should start",
+             group="text", tier="basic"),
         Prop("type", "enum", default="simple",
              enum=["simple", "toggle", "repeat"], apply="special",
              label="Type",
              help="simple = click; toggle = on/off state; repeat = "
-                  "auto-repeat while held"),
+                  "auto-repeat while held",
+             group="behaviour", tier="basic"),
         Prop("dbkey", "fixkey", default="", required=True, apply="special",
              label="FIX key",
              help="backing touchscreen-button key (TSBTN...); the configurator "
-                  "assigns it automatically"),
+                  "assigns it automatically",
+             group="data", tier="advanced"),
         Prop("bg_color", "color", default="#101418", apply="special",
-             label="Background colour", help="button fill colour",
-             token="surface.raised"),
+             label="Background colour",
+             help="fill colour of the button face, unless the background "
+                  "is transparent",
+             token="surface.raised",
+             group="colour", tier="advanced"),
         Prop("fg_color", "color", default="#00ffff", apply="special",
-             label="Text colour", help="button label colour",
-             token="accent"),
+             label="Text colour",
+             help="colour of the words on the button, on its face or over "
+                  "what is behind it",
+             token="accent",
+             group="colour", tier="advanced"),
         Prop("transparent", "boolean", default=False, apply="special",
              label="Transparent background",
-             help="draw no fill so what is behind the button shows through"),
+             help="draw no fill so what is behind the button shows through",
+             group="colour", tier="advanced"),
         Prop("hover_show", "boolean", default=False, apply="special",
              label="Show only on hover",
-             help="hide the button until the pointer is over it"),
+             help="hide the button until the pointer is over it",
+             group="display", tier="advanced"),
         # Legacy: an external button YAML referenced by path (hand-authored
         # panels). Leave blank to use the inline fields above.
         Prop("config", "string", default="", apply="special",
              label="Config file (legacy)",
-             help="path to an external button YAML; blank = use the fields above"),
+             help="legacy: the name of a separate button file from a "
+                  "hand-written panel; leave it empty to use the fields above",
+             group="data", tier="advanced"),
         _encoder_order_prop(),
     ],
     encoder=EncoderSupport(selectable=True),
@@ -2840,31 +2855,47 @@ _register(InstrumentSpec(
         Prop("ap_position", "enum", default="left", enum=["left", "center"],
              label="AP/YD position",
              help="left: AP YD | lateral | vertical; center: lateral | "
-                  "AP YD | vertical, the control head's order"),
+                  "AP YD | vertical, the control head's order",
+             group="display", tier="basic"),
         Prop("mode_flash_s", "number", default=10.0,
              label="Mode change flash (s)",
-             help="how long a new active mode is boxed and flashes"),
+             help="how long a newly active mode is boxed and flashes, in "
+                  "seconds; 0 or less turns the flash off",
+             group="behaviour", tier="advanced", unit="s"),
         Prop("touch_ack", "boolean", default=True,
              label="Tap acknowledges disconnect",
              help="a tap on the strip sends APCMD DISC while a disconnect "
                   "alert (APDISC) is shown and the autopilot is disengaged: "
                   "the fallback to a second press of the disconnect switch. "
-                  "A pilot disconnect clears itself and needs no tap"),
+                  "A pilot disconnect clears itself and needs no tap",
+             group="controls", tier="advanced"),
         Prop("active_color", "color", default="#00ff00",
              label="Active mode colour",
              help="active modes and AP/YD engaged (AC 25-11B Table 5-1: "
-                  "engaged modes green)"),
+                  "engaged modes green)",
+             group="colour", tier="advanced"),
         Prop("armed_color", "color", default="#ffffff",
-             label="Armed mode colour", help="armed modes"),
+             label="Armed mode colour",
+             help="colour of the armed modes, the ones waiting to become "
+                  "active",
+             group="colour", tier="advanced"),
         Prop("warning_color", "color", default="#ff0000",
              label="Disconnect warning colour",
              help="the flashing AP of an automatic disconnect (APDISC with "
                   "APDISCSRC AUTO, empty or absent), held until "
-                  "acknowledged"),
+                  "acknowledged",
+             group="colour", tier="advanced"),
         Prop("background_color", "color", default="#000000",
-             label="Background colour", help="the strip's fill"),
+             label="Background colour",
+             help="fill colour of the strip behind the modes, at the "
+                  "background opacity",
+             group="colour", tier="advanced"),
         Prop("background_opacity", "number", default=0.75,
-             label="Background opacity", help="0 (clear) to 1 (opaque)"),
+             label="Background opacity",
+             help="how solid the strip's fill is, from 0 (clear, the "
+                  "attitude display shows through) to 1 (solid); a value "
+                  "outside that is held at the nearer end",
+             group="colour", tier="advanced", unit="none"),
     ],
     preview={"lat": "HDG", "lat_arm": "GPS", "ap": "AP", "yd": "YD",
              "vert": "VS +500", "vert_arm": "ALT"},
