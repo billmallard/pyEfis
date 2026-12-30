@@ -13,7 +13,9 @@ settled widget in its own top-level window, the aircraft still. Measured over
 the gesture: the map's paint (paint_map: the whole map on dev, the CPU child on
 the prototype), the GL child's paint, paints a second, the GUI thread's CPU a
 second (which holds those paints, the window's compose and swap, and the
-event loop), and the GL child's texture uploads.
+event loop), the whole process's CPU a second (Qt's raster engine does part
+of a transformed image draw on its own thread pool; the layer workers run
+too), and the GL child's texture uploads.
 """
 import argparse
 import json
@@ -190,13 +192,15 @@ for rep in range(a.repeats):
         g0 = gl_stats(w)
         for k in acc:
             acc[k] = 0 if k == "map_n" else 0.0
-        c0, t0 = time.thread_time(), time.perf_counter()
+        c0, p0, t0 = time.thread_time(), time.process_time(), time.perf_counter()
         fn(w)
         dt = time.perf_counter() - t0
         cpu = time.thread_time() - c0
+        pcpu = time.process_time() - p0
         g1 = gl_stats(w)
         r = {"scenario": name, "repeat": rep, "settled": ok, "secs": round(dt, 3),
              "gui_cpu_ms_s": round(cpu * 1000.0 / dt, 1),
+             "proc_cpu_ms_s": round(pcpu * 1000.0 / dt, 1),
              "map_paints_s": round(acc["map_n"] / dt, 2),
              "map_paint_ms_s": round(acc["map_ms"] / dt, 1),
              "map_paint_cpu_ms_s": round(acc["map_cpu"] / dt, 1),
