@@ -13,7 +13,7 @@ reps=${2:-1 2}
 D=${D:-/data/bench-scratch/aer9467}
 R=$D/pyEfis/tools/render1
 exec 9>/tmp/pyefis-bench.lock
-flock -w 5400 9 || { echo "LOCK TIMEOUT"; exit 7; }
+flock -w ${WAIT_SECS:-21600} 9 || { echo "LOCK TIMEOUT"; exit 7; }
 echo "$(date -Is) lock held; rev $(git -C $D/pyEfis rev-parse --short HEAD)"
 sh $R/pi-up.sh
 export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) \

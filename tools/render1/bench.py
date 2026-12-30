@@ -753,8 +753,8 @@ class SkiaBackend(Base):
 
 def skia_typeface(skia):
     """DejaVu Sans Condensed from its file: Skia's own font lookup does not
-    always see the family Qt finds. The Beelink has no Condensed face; Qt falls back to DejaVu Sans there, so
-    Skia does the same."""
+    always see the family Qt finds. The Beelink has no Condensed face; Qt
+    falls back to DejaVu Sans there, so Skia does the same."""
     cands = [os.environ.get("R1_FONT_FILE", ""),
              "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
              "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
