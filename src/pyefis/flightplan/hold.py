@@ -353,6 +353,31 @@ def straight_in(plan: model.FlightPlan, i: int) -> model.Waypoint:
     return legs[j]
 
 
+def is_straight_in_of(wp: model.Waypoint, coded: model.Waypoint) -> bool:
+    """*wp* is what straight_in made of the course reversal *coded*: the
+    plain fix at the same place, still from its procedure."""
+    return (wp.pt == "TF" and bool(wp.flags & FLAG_FROM_PROCEDURE)
+            and is_course_reversal(coded) and model.same_fix(wp, coded))
+
+
+def fly_course_reversal(plan: model.FlightPlan, i: int,
+                        coded: model.Waypoint) -> model.Waypoint:
+    """Fly the course reversal after all (NOPT2, pyEfis #1092): undo
+    straight_in at flat waypoint *i*, the plain fix it left. *coded* is the
+    slot as it was before; its course, leg length and turn come back, so
+    the hold or procedure turn is the one the procedure loaded. Returns the
+    new waypoint."""
+    if not (0 <= i < plan.count):
+        raise model.FlightPlanError(f"index {i} out of range")
+    k, j = plan.locate(i)
+    legs = plan.segments[k].legs
+    wp = legs[j]
+    if not is_straight_in_of(wp, coded):
+        raise model.FlightPlanError(f"NO COURSE REVERSAL AT {wp.id}")
+    legs[j] = wp.copy(pt=coded.pt, crs=coded.crs, dst=coded.dst, turn=coded.turn)
+    return legs[j]
+
+
 def present_position_waypoint(lat: float, lon: float) -> model.Waypoint:
     """The user waypoint a hold at present position holds at: ``PPOS``
     at *lat*, *lon*. It lives in the plan only; the pilot's user waypoint
