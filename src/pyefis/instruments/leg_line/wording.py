@@ -214,7 +214,8 @@ def missed_summary(route, form=LONG) -> str:
             parts.append("HOLD")
         else:
             parts.append(leg_words(slot, form, turn=slot.turn))
-        said_alt = end_altitude(slot.alt) if pt in ("CA", "FA", "VA", "HA") else None
+        ends_on_alt = pt in vocab.ALT_TERM_PTS or pt == "VA" or pt == "HA"
+        said_alt = end_altitude(slot.alt) if ends_on_alt else None
         prev_fix = fix or None
     text = "%s %s" % (MISSED, LEG_SEP.join(parts))
     top = missed_altitude(route)

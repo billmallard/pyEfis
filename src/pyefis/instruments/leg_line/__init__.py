@@ -37,12 +37,16 @@ from pyefis.common import non_finite
 from pyefis.flightplan import fixbridge
 from pyefis.instruments.helpers.bugs import BugBinding
 from pyefis.instruments.leg_line import wording
+from pyefis.screens import color_tokens
 
 logger = logging.getLogger(__name__)
 
 FAIL_TEXT = "XXX"
-_GREY = QColor("#808080")
-_FAIL = QColor("#ff0000")
+# Colour tokens (pyefis.screens.color_tokens): grey for old or bad, red for
+# failed, the panel ground behind the text.
+_GREY = QColor.fromString(color_tokens.default_value("ink.muted"))
+_FAIL = QColor.fromString(color_tokens.default_value("state.warning"))
+_GROUND = QColor.fromString(color_tokens.default_value("surface.base"))
 
 # Engine keys whose writes can change the line. The engine rewrites every
 # output each cycle, so the bridge's listener sees many more.
@@ -66,8 +70,8 @@ class LegLine(QWidget):
         self.font_percent = font_percent
         # Panel options (InstrumentSpec Props in screenbuilder_factory).
         self.show_next = True
-        self.active_color = "#ff00ff"
-        self.text_color = "#ffffff"
+        self.active_color = color_tokens.default_value("nav.course")
+        self.text_color = color_tokens.default_value("ink.primary")
 
         self._route = None
         self._route_key = None
@@ -213,7 +217,7 @@ class LegLine(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-        p.fillRect(self.rect(), QColor("#000000"))
+        p.fillRect(self.rect(), _GROUND)
         w, h = float(self.width()), float(self.height())
         px, now, then, state = self.layout(p.device(), w, h)
         if now:
@@ -222,7 +226,8 @@ class LegLine(QWidget):
             elif state == "stale":
                 now_color = then_color = _GREY
             else:
-                now_color, then_color = QColor(self.active_color), QColor(self.text_color)
+                now_color = QColor.fromString(self.active_color)
+                then_color = QColor.fromString(self.text_color)
             x = h * 0.15
             bold = self._font(px, True)
             p.setFont(bold)
