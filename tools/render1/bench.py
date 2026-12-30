@@ -696,9 +696,16 @@ class SkiaBackend(Base):
                 be.counters.append(self.counter)
 
             def initializeGL(self):
-                self.ctx = skia.GrDirectContext.MakeGL()
+                # Skia's native GL lookup is GLX; under Wayland or eglfs the
+                # context Qt made is EGL, so hand Skia an EGL interface.
+                if QGuiApplication.platformName() in ("wayland", "eglfs"):
+                    self.ctx = skia.GrDirectContext.MakeGL(skia.GrGLInterface.MakeEGL())
+                else:
+                    self.ctx = skia.GrDirectContext.MakeGL()
                 if self.ctx is None:
-                    raise SystemExit("skia: GrDirectContext.MakeGL() failed")
+                    print("skia: GrDirectContext.MakeGL() failed on %s" % QGuiApplication.platformName(),
+                          file=sys.stderr, flush=True)
+                    os._exit(3)
                 self.rose = {}
                 for (_, _, g) in self.parts:
                     key = (g.w, g.h)
