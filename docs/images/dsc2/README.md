@@ -98,6 +98,14 @@ switch.
 - `option_diff_part9.txt`: the field-by-field comparison; it is the
   evidence for the button. Only presentation fields moved.
 
+## Part 10: the airspeed tape and the altimeter trend tape
+
+- `part10_before_after.png`: left to right airspeed tape before, after,
+  altimeter trend tape before, after; `tools/render_instrument.py` with no
+  options against `origin/dev` and the branch. Each pair is pixel-identical.
+- `option_diff_part10.txt`: the field-by-field comparison, with the one
+  option that gained a range listed at the top.
+
 ## Regenerate
 
 From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`:
@@ -108,7 +116,7 @@ for t in moving_map atitude_indicator virtual_vfr horizontal_situation_indicator
          vertical_bar_gauge horizontal_bar_gauge arc_gauge numeric_display \
          altimeter_tape flight_plan com_radio nav_radio \
          annunciator autopilot_panel value_text xpdr \
-         audio_panel nav_status; do
+         audio_panel nav_status airspeed_tape altimeter_trend_tape; do
   PYTHONPATH=src python3 tools/render_instrument.py $t -o after_$t.png
   (cd $DEV && PYTHONPATH=src python3 tools/render_instrument.py $t -o before_$t.png)
 done
