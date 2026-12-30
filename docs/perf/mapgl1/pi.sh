@@ -63,6 +63,13 @@ for run in $runs; do
   esac
   # The prototype's GL child writes its paint and upload counters here.
   penv="$penv MAPGL_STATS=$d/glstats.jsonl"
+  # Cool down first: the Pi reached its 83 C soft limit and throttled from
+  # the second run of the first batch on (FRAME1's runs stayed under 81 C).
+  n=0
+  while [ $(( $(cat /sys/class/thermal/thermal_zone0/temp) / 1000 )) -gt ${COOL_C:-78} ] && [ $n -lt ${COOL_MAX:-300} ]; do
+    sleep 10; n=$((n+10))
+  done
+  echo "$(date -Is) cooled ${n} s to $(( $(cat /sys/class/thermal/thermal_zone0/temp) / 1000 )) C"
   rm -rf "$d"
   export REPO=$D/$tree
   echo "$(date -Is) start $label tree $tree rev $(git -C $REPO rev-parse --short HEAD)"

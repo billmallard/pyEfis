@@ -42,7 +42,14 @@ def load(d):
     p = os.path.join(d, "glstats.jsonl")
     if os.path.exists(p):
         gl = [json.loads(line) for line in open(p) if line.strip()]
-    return meta, run, att, gl
+    sysp = os.path.join(d, "sample.jsonl")
+    sam = [json.loads(line) for line in open(sysp) if line.strip()] if os.path.exists(sysp) else []
+    return meta, run, att, gl, sam
+
+
+def mean_of(rows, k):
+    v = [r[k] for r in rows if isinstance(r.get(k), (int, float))]
+    return sum(v) / len(v) if v else None
 
 
 def gl_rates(gl, secs):
@@ -81,37 +88,44 @@ def main(dirs):
         m = re.match(r"(?P<bench>[a-z0-9]+)-(?P<probe>[a-z]+)-(?P<var>[a-z]+)-(?P<disp>\dd)-(?P<rep>\w+)$", name)
         if not m:
             continue
-        meta, run, att, gl = load(d)
+        meta, run, att, gl, sam = load(d)
         key = (m["bench"], m["probe"], m["var"], m["disp"], meta.get("tree", "?"))
-        groups.setdefault(key, []).append((name, meta, run, att, gl))
+        groups.setdefault(key, []).append((name, meta, run, att, gl, sam))
 
     print("## Rates and the map's cost, per configuration\n")
     print("Repeats as min-max. Map ms/s: every paint key of the map (exclusive, FRAME1's probe), so the prototype's")
-    print("two children are summed. GPU: the process's share of the GPU's busy time (FRAME1's sampler).\n")
+    print("two children and, in a per-layer run, its named sections are summed. GPU: the share of the time the")
+    print("process keeps the GPU's render queue busy (FRAME1's sampler). Temp, throttle and CPU MHz: the run's mean")
+    print("(throttle: the share of samples with any throttle flag).\n")
     print("| Bench | Probe | Variant | Displays | Tree | Runs | Map ms/s | Map paints/s | ms a paint | "
-          "Compose ms/s | GUI busy ms/s | SVS /s | GPU busy % | Second map paints/s |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+          "Compose ms/s | GUI busy ms/s | SVS /s | GPU render % | Second map paints/s | Temp C | Throttled | CPU MHz |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for key in sorted(groups):
         rs = groups[key]
-        mapms, paints, per, comp, busy, svs, gpu, sec = ([] for _ in range(8))
-        for name, meta, run, att, gl in rs:
+        mapms, paints, per, comp, busy, svs, gpu, sec, temp, thr, mhz = ([] for _ in range(11))
+        for name, meta, run, att, gl, sam in rs:
             mp = run["map_paint_fps"]
             paints.append(mp.get("EFIS"))
             sec.append(mp.get("SECOND"))
             svs.append(run["svs_fps"])
-            gpu.append(run["gpu_all"])
-            busy.append(run["gui_busy"])
+            gpu.append(run["gpu_render"])
+            temp.append(mean_of(sam, "temp_c"))
+            mhz.append(mean_of(sam, "cpu_mhz"))
+            thr.append(100.0 * mean_of([{"t": 1.0 if r.get("throttled") else 0.0} for r in sam], "t")
+                       if sam else None)
             if att:
                 k = att["keys"]
-                ms = sum(k.get(x, {}).get("ms_per_s", 0.0) for x in MAP_KEYS)
+                busy.append(att.get("busy_ms_per_s"))
+                ms = sum(v.get("ms_per_s", 0.0) for x, v in k.items()
+                         if x in MAP_KEYS or x.startswith("map:"))
                 mapms.append(ms)
                 n = sum(v for v in mp.values() if v)
                 per.append(ms / n if n else None)
                 comp.append(k.get("compose_swap:EFIS", {}).get("ms_per_s"))
-        print("| %s | %s | %s | %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+        print("| %s | %s | %s | %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
             key[0], key[1], key[2], key[3], key[4], len(rs), rng(mapms), rng(paints, "%.2f"),
             rng(per, "%.2f"), rng(comp), rng(busy, "%.0f"), rng(svs, "%.2f"), rng(gpu, "%.0f"),
-            rng(sec, "%.2f")))
+            rng(sec, "%.2f"), rng(temp), rng(thr, "%.0f%%"), rng(mhz, "%.0f")))
 
     gls = [(key, rs) for key, rs in sorted(groups.items()) if any(r[4] for r in rs)]
     if gls:
@@ -121,7 +135,7 @@ def main(dirs):
         print("|---|---|---|---|---|---|---|---|---|---|---|")
         for key, rs in gls:
             per_w = {}
-            for name, meta, run, att, gl in rs:
+            for name, meta, run, att, gl, sam in rs:
                 for w, v in gl_rates(gl, float(meta.get("secs", 90))).items():
                     per_w.setdefault(w, []).append(v)
             for w, vs in sorted(per_w.items()):
@@ -136,7 +150,7 @@ def main(dirs):
     for key, rs in lays:
         print("\n## Per-layer split: %s %s %s %s (tree %s)\n" % key)
         rows = {}
-        for name, meta, run, att, gl in rs:
+        for name, meta, run, att, gl, sam in rs:
             if not att:
                 continue
             for k, v in att["keys"].items():
