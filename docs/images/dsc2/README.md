@@ -60,6 +60,14 @@ switch.
 - `option_diff_part5.txt`: the field-by-field comparison. Only presentation
   fields moved, and no option gained a range.
 
+## Part 6: the annunciator and the autopilot panel
+
+- `part6_before_after.png`: top the annunciator, bottom the autopilot panel;
+  left `origin/dev`, right the branch, `tools/render_instrument.py` with no
+  options. Each pair is pixel-identical.
+- `option_diff_part6.txt`: the field-by-field comparison. Only presentation
+  fields moved, and no option gained a range.
+
 ## Regenerate
 
 From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`:
@@ -68,7 +76,8 @@ From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`
 export QT_QPA_PLATFORM=offscreen
 for t in moving_map atitude_indicator virtual_vfr horizontal_situation_indicator \
          vertical_bar_gauge horizontal_bar_gauge arc_gauge numeric_display \
-         altimeter_tape flight_plan com_radio nav_radio; do
+         altimeter_tape flight_plan com_radio nav_radio \
+         annunciator autopilot_panel; do
   PYTHONPATH=src python3 tools/render_instrument.py $t -o after_$t.png
   (cd $DEV && PYTHONPATH=src python3 tools/render_instrument.py $t -o before_$t.png)
 done
