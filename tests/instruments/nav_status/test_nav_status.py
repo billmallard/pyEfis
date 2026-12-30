@@ -166,6 +166,37 @@ def test_a_badge_with_no_colour_still_paints(chip, fix, monkeypatch):
     _paint(chip)
 
 
+@pytest.mark.parametrize("susp_map,badge", [(1, "MAP"), (0, "SUSP"), (None, "SUSP")])
+def test_suspended_at_the_map_reads_map(qtbot, fix, susp_map, badge):
+    """GOMISS2: while the engine says it is suspended at the MAP the badge
+    reads MAP; the pilot's own SUSP, and a gateway without FPLSUSPMAP, keep
+    SUSP."""
+    _define_keys(fix)
+    if susp_map is not None:
+        fix.db.define_item("FPLSUSPMAP", "FPLSUSPMAP", "int", 0, 1, "", 0, "")
+        fix.db.set_value("FPLSUSPMAP", susp_map)
+        item = fix.db.get_item("FPLSUSPMAP")
+        item.old = item.bad = item.fail = False
+    widget = nav_status.NavStatus()
+    qtbot.addWidget(widget)
+    widget.resize(400, 40)
+    _leg(fix, state=3)
+    assert widget.fields()[0] == badge
+    assert badge in nav_status._BADGE_COLORS
+    _paint(widget)
+
+
+def test_map_badge_is_only_for_a_suspend(qtbot, fix):
+    # FPLSUSPMAP still 1 for a moment after RESUME: FPLSTATE already LEG.
+    _define_keys(fix)
+    fix.db.define_item("FPLSUSPMAP", "FPLSUSPMAP", "int", 0, 1, "", 0, "")
+    fix.db.set_value("FPLSUSPMAP", 1)
+    widget = nav_status.NavStatus()
+    qtbot.addWidget(widget)
+    _leg(fix, state=1)
+    assert widget.fields()[0] == "LEG"
+
+
 @pytest.mark.parametrize("state", [0, 5, 9])
 def test_no_obs_badge_from_any_other_state(chip, fix, state):
     """OBS is shown from FPLSTATE = 4 only; nothing else reads as OBS."""

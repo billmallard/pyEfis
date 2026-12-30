@@ -22,6 +22,7 @@ a state badge in orange, and the remaining distance and time in cyan.
 | `LEG` | Flying the plan leg by leg. |
 | `DIRECT <fix>` | Flying a Direct-To, for example `DIRECT GSO`. The fix is the engine's TO waypoint (`WPNAME`), or the Direct-To target until the engine has written it. Without room for the fix, the badge reads `DIRECT`. |
 | `SUSP` | Sequencing is suspended: the engine holds the current leg and does not move on. |
+| `MAP` | Suspended at the missed approach point: the airplane flies straight ahead on the final course until you touch **Fly the missed**. Your own suspend still reads `SUSP`. |
 | `OBS` | GPS OBS: you set the course through the waypoint you are flying to. See [the menu](#the-menu). |
 
 **Header, second line**, in green: the approach state, `APR ARM`, `LNAV` or
@@ -69,9 +70,21 @@ and how many more.
 The list scrolls by drag, fling or wheel, and follows the active leg unless you
 scrolled it in the last 20 seconds.
 
-A strip reading **SUSP AT MAP**, with an orange **Fly the missed** button,
-appears when the plan is suspended at the missed approach point. The button
-starts the missed approach.
+At the missed approach point the plan suspends, and a strip with an orange
+**Fly the missed** button appears above the soft keys. It says what the
+airplane is doing and what the button will do first:
+
+![The strip at the missed approach point, 2x nearest-neighbour, at the page's 649 px width: MAP: STRAIGHT AHEAD 096 degrees over Fly the missed: right turn to BOYVA, and the Fly the missed button](../images/flightplan/map_strip_2x.png)
+
+- **`MAP: STRAIGHT AHEAD 096°`**: the airplane flies on along the final
+  course past the missed approach point. Without a current course from the
+  engine the line reads `MAP: STRAIGHT AHEAD`.
+- **`Fly the missed: right turn to BOYVA`** (or `left turn to`, or
+  `straight to` when the missed has no coded turn): the first fix of the
+  missed approach, and the turn the airplane starts as soon as you touch the
+  button.
+
+The button starts the missed approach.
 
 ## Building a plan
 
@@ -393,7 +406,8 @@ The bench panel does not have one.
 
 It reads `[BADGE] FROM > TO > NEXT   distance  time  PHASE`:
 
-- The badge is `LEG` (white), `DIRECT` (magenta), `SUSP` (yellow) or `OBS`
+- The badge is `LEG` (white), `DIRECT` (magenta), `SUSP` (yellow), `MAP`
+  (yellow, suspended at the missed approach point) or `OBS`
   (white). With no
   plan there is no badge and the idents show as `____`.
 - The waypoint you are flying to is magenta.

@@ -91,6 +91,7 @@ from pyefis.flightplan import waypoints as fp_waypoints
 from pyefis.flightplan import xp_import as fp_xp_import
 from pyefis.instruments.flight_plan import plate_render
 from pyefis.instruments.helpers.bugs import BugBinding
+from pyefis.screens import color_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,14 @@ KEYPAD_ROUTE_ROWS = KEYPAD_ROWS + (" .",)
 ROUTE_MAX_LEN = 200
 
 _STATE_BADGES = {0: "", 1: "LEG", 2: "DIRECT", 3: "SUSP", 4: "OBS"}
+# The badge while suspended at the MAP (GOMISS2): the MAP's suspend is not
+# the pilot's, and "SUSP" there said nothing about what the airplane does.
+_MAP_BADGE = "MAP"
+# The MAP strip's second line: what Fly the missed does first (GOMISS2).
+_MISSED_TURN_WORDS = {"R": "right turn to", "L": "left turn to"}
+# Missed legs that end at no fix the strip could name: at an altitude, or
+# on the pilot's or ATC's action.
+_NO_NAMED_FIX_PTS = fp_vocab.NO_FIX_PTS | fp_vocab.VECTOR_PTS | fp_vocab.ALT_TERM_PTS
 _STATE_SUSP = 3
 # GPS OBS (fix-gateway OBS2, pyEfis OBS3): a pilot course through the TO
 # waypoint, set by FPLCMD OBS <deg> and left by FPLCMD OBS OFF.
@@ -1402,6 +1411,8 @@ class FlightPlan(QWidget):
         # A failed FPLSTATE is no state: its value says nothing (IFLAG8).
         if self._engine_quality("FPLSTATE") == "fail":
             return _FAIL_TEXT
+        if self._suspended_at_map():
+            return _MAP_BADGE
         return _STATE_BADGES.get(int(self._engine_value("FPLSTATE", 0) or 0), "")
 
     def _badge_text(self):
@@ -1458,6 +1469,40 @@ class FlightPlan(QWidget):
         still reads 1, and the banner must not flash a "Suspend" button."""
         return (int(self._engine_value("FPLSTATE", 0) or 0) == _STATE_SUSP
                 and int(self._engine_value("FPLSUSPMAP", 0) or 0) == 1)
+
+    def _map_strip_lines(self):
+        """The MAP strip's words (GOMISS2, docs/going_missed_spike.md section
+        5): ``MAP: STRAIGHT AHEAD 096°``, what the airplane does now, over
+        ``Fly the missed: right turn to BOYVA``, what the button does first.
+
+        The course is ``FPLCRS``, the final course the engine flies past the
+        MAP; without a current one the line names no course. The second line is plan data on the bus: the first missed leg
+        that ends at a fix, and the first turn coded up to it. It is None
+        when the flown plan has no missed approach to name."""
+        crs = None
+        self._engine_value("FPLCRS")
+        item = self._engine.get("FPLCRS")
+        if item is not None and not (item.old or item.bad or item.fail):
+            try:
+                crs = float(item.value)
+            except (TypeError, ValueError):
+                crs = None
+        plan = self._flown_plan if self._flown_plan is not None else self._plan
+        wps = list(plan.waypoints)
+        map_i = next((i for i, wp in enumerate(wps) if wp.role == "map"), None)
+        head = "MAP: STRAIGHT AHEAD"
+        if crs is not None and math.isfinite(crs):
+            head = f"{head} {fp_hold.course_text(crs)}"
+        missed = [wp for seg in plan.segments if seg.kind == "missed" for wp in seg.legs]
+        if not missed and map_i is not None:
+            missed = wps[map_i + 1:]
+        turn = ""
+        for wp in missed:
+            turn = turn or wp.turn
+            if wp.pt not in _NO_NAMED_FIX_PTS and wp.id:
+                words = _MISSED_TURN_WORDS.get(turn, "straight to")
+                return head, f"Fly the missed: {words} {wp.id}"
+        return head, None
 
     def _in_hm_hold(self):
         """Flying a hold the pilot ends (HOLDFIX1): the engine reports
@@ -4624,6 +4669,17 @@ class FlightPlan(QWidget):
         legibility floors are kept as they were)."""
         return max(minimum, int(value * self._font_scale()))
 
+    def _fitted_font(self, p, text, width, px):
+        """The page font at nominally *px*, made smaller until *text* fits
+        in *width* on *p*'s device (a narrow page, a long ident)."""
+        f = QFont(self.font_family)
+        size = self._px(int(px), 9)
+        while True:
+            f.setPixelSize(size)
+            if size <= 7 or QFontMetricsF(f, p.device()).horizontalAdvance(text) <= width:
+                return f
+            size -= 1
+
     def paintEvent(self, event):
         try:
             self._paint()
@@ -4985,17 +5041,29 @@ class FlightPlan(QWidget):
         SUSP badge alone is easy to miss at the moment the pilot has to
         decide, so say it and put the continue action under a finger."""
         top = bottom - banner_h
+        amber = QColor(color_tokens.default_value("state.caution"))
         p.setBrush(QBrush(QColor("#302000")))
-        p.setPen(QPen(QColor("#ffaa00"), 2))
+        p.setPen(QPen(amber, 2))
         p.drawRect(QRectF(1, top, w - 2, banner_h - 1))
+        left = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        text_w = w * 0.5 - 8
+        head, missed = self._map_strip_lines()
+        if missed is None:
+            p.setFont(self._fitted_font(p, head, text_w, banner_h * 0.34))
+            p.drawText(QRectF(8, top, text_w, banner_h), left, head)
+        else:
+            # Design's layout (docs/evidence/gomiss1/strip_real.py): the
+            # state in amber, the button's first move in white under it.
+            p.setFont(self._fitted_font(p, head, text_w, banner_h * 0.28))
+            p.drawText(QRectF(8, top + 4, text_w, banner_h * 0.5), left, head)
+            p.setFont(self._fitted_font(p, missed, text_w, banner_h * 0.22))
+            p.setPen(QPen(QColor(color_tokens.default_value("ink.primary"))))
+            p.drawText(QRectF(8, top + banner_h * 0.5, text_w, banner_h * 0.45), left, missed)
         f = QFont(self.font_family)
         f.setPixelSize(self._px(int(banner_h * 0.34), 9))
         p.setFont(f)
-        p.drawText(QRectF(8, top, w * 0.5 - 8, banner_h),
-                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                   "SUSP AT MAP")
         btn = (w * 0.5, top + banner_h * 0.12, w * 0.5 - 6, banner_h * 0.76)
-        p.setBrush(QBrush(QColor("#ffaa00")))
+        p.setBrush(QBrush(amber))
         p.drawRect(QRectF(*btn))
         p.setPen(QPen(QColor("#000000")))
         p.drawText(QRectF(*btn), Qt.AlignmentFlag.AlignCenter, self._suspend_label())
