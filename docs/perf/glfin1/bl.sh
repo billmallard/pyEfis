@@ -11,7 +11,7 @@
 set -u
 D=$HOME/bench-scratch/aer9375
 DEV=$D/dev FIX=$D/fix
-A=$HOME/bench-scratch/aer8845          # DSP3j's xhold.sh, bl_force.sh and cfg/
+A=$D/a                                 # xhold.sh and cfg/, made below
 PY=$HOME/pyefis-venv/bin/python
 idle() { curl -s -m 10 http://10.110.10.167:8770/health | python3 -c "import json,sys;j=json.load(sys.stdin);sys.exit(0 if j.get('flying') is None and not j.get('queue') and not j.get('xplane_running') else 1)"; }
 free() { [ ! -s $HOME/.bench-session ] && idle; }
@@ -27,12 +27,25 @@ while :; do
 done
 echo "$(date -Is) lock held, sim bench idle"
 live_before=$(git -C $HOME/src/pyEfis rev-parse HEAD); echo "live checkout $live_before"
-printf 'AER-9375 GLFIN1 (AVIONICS): pyefis.service stopped, X on :0 held by ddb-x.service, HDMI-2 forced on. Restore: sh %s/pyEfis/docs/perf/frame1/bl-down.sh\n' "$FIX" > $HOME/.bench-session
+printf 'AER-9375 GLFIN1 (AVIONICS): pyefis.service stopped, X on :0 held by ddb-x.service, HDMI-2 forced on. Restore: sh %s/docs/perf/frame1/bl-down.sh\n' "$FIX" > $HOME/.bench-session
+# DSP3j's config variants over the committed base tree, as FRAME2 builds them
+# (tools/frame2_bench.sh), and a transient X that runs nothing.
+rm -rf $A; mkdir -p $A/base
+tar xzf $FIX/docs/perf/dsp3j/base-config-pi5-20261224.tgz -C $A/base
+python3 $FIX/docs/perf/dsp3j/build_config.py $A/base/config $A/cfg > $A/build_config.log 2>&1 || { echo "CONFIG BUILD FAILED"; exit 3; }
+printf '#!/bin/sh\nxset s off -dpms s noblank 2>/dev/null\nxsetroot -solid black 2>/dev/null\nexec sleep 86400\n' > $A/xhold.sh
 systemctl --user stop pyefis.service; sleep 3
-systemd-run --user --quiet --unit=ddb-x xinit $A/xhold.sh -- :0 vt1 -nolisten tcp
+systemd-run --user --quiet --unit=ddb-x xinit /bin/sh $A/xhold.sh -- :0 vt1 -nolisten tcp
 sleep 4
 systemctl --user is-active ddb-x
-sh $A/bl_force.sh > $D/force.log 2>&1; tail -3 $D/force.log
+# The empty HDMI-2 forced on at the Pi's 1920x1200.
+(export DISPLAY=:0
+ echo on | sudo -n tee /sys/class/drm/card1-HDMI-A-2/status >/dev/null; sleep 2
+ xrandr --newmode ddb1920x1200 154.00 1920 1968 2000 2080 1200 1203 1209 1235 +hsync -vsync 2>&1
+ xrandr --addmode HDMI-2 ddb1920x1200 2>&1
+ xrandr --output HDMI-2 --mode ddb1920x1200 --right-of HDMI-1 2>&1; sleep 2
+ xrandr | grep -E " connected|\*") > $D/force.log 2>&1
+tail -3 $D/force.log
 export PY SERVER=Xorg DISPLAY_ENV="DISPLAY=:0 QT_QPA_PLATFORM=xcb"
 one="DDB_CONFIG=$A/cfg/main-1920x1200/default.yaml DDB_MAIN_OUTPUT=HDMI-2"
 two() { echo "$one DDB_SECOND=$1 DDB_SECOND_OUTPUT=HDMI-1 DDB_SECOND_GEOM=1920x1080"; }
