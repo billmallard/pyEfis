@@ -15,8 +15,8 @@
 # Each <tree> is a pyEfis checkout under $D; each label runs once, in the
 # order given, so interleave repeats in the list. The configs are DSP3j's
 # main-1920x1200 variant built from the committed base tree (as the Beelink's
-# runner does) and then orient_cfg.py. GRABS="<tree> ..." then renders
-# mapgl1/mapbench captures of each tree (offscreen, under the same lock).
+# runner does) and then orient_cfg.py (its tags are the orientations here:
+# nu, tu, tug, tuvgs, ...). GRABS (below) then renders mapgrab.py captures.
 set -u
 runs=$1; shift
 D=${D:-/data/bench-scratch/aer9468}
@@ -61,6 +61,8 @@ for run in $runs; do
     lay) penv="$penv DDB_ATTRIB=1 DDB_MAP_LAYERS=1" ;;
     att) penv="$penv DDB_ATTRIB=1" ;;
   esac
+  # The prototype's GL child writes its paint and upload counters here.
+  penv="$penv MAPGL_STATS=$d/glstats.jsonl"
   rm -rf "$d"
   export REPO=$D/$tree
   echo "$(date -Is) start $label tree $tree rev $(git -C $REPO rev-parse --short HEAD)"
@@ -71,11 +73,17 @@ for run in $runs; do
   sleep 5
 done
 mkdir -p $D/grabs
-for tree in ${GRABS:-}; do
-  o=$D/grabs/$tree; rm -rf "$o"
-  QT_QPA_PLATFORM=offscreen PYTHONPATH=$D/$tree/src timeout 900 "$PY" $D/$tree/docs/perf/mapgl1/mapgrab.py \
-    --data /data/makerplane-data --out "$o" > "$o.log" 2>&1
-  echo "$(date -Is) grabs $tree: $(tail -c 300 "$o.log")"
+# GRABS="<name>=<tree>[:<mapgrab flag>,...] ...", e.g. "dev=base gl=proto:--gl".
+# On the bench's display server, not offscreen: the GL child needs a context.
+for g in ${GRABS:-}; do
+  name=${g%%=*} spec=${g#*=}; tree=${spec%%:*} flags=""
+  [ "$tree" != "$spec" ] && flags=$(echo "${spec#*:}" | tr , " ")
+  o=$D/grabs/$name; rm -rf "$o"
+  # shellcheck disable=SC2086
+  env $DISPLAY_ENV PYTHONPATH=$D/$tree/src timeout 1500 "$PY" $D/$tree/docs/perf/mapgl1/mapgrab.py \
+    --data /data/makerplane-data --out "$o" $flags > "$o.log" 2>&1
+  rc=$?
+  echo "$(date -Is) grabs $name ($tree $flags): rc $rc, $(grep -c '^[nt]u-' "$o.log") sets"
 done
 sh $D/base/docs/perf/frame1/pi-down.sh
 echo "$(date -Is) ALLDONE"
