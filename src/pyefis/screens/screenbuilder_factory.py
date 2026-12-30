@@ -387,60 +387,85 @@ def _gauge_encoder_props():
         _encoder_order_prop(),
         Prop("encoder_set_key", "fixkey", label="Knob writes key",
              help="FIX key the knob writes; blank = the key this gauge "
-                  "displays"),
+                  "displays",
+             group="controls", tier="advanced"),
         Prop("encoder_multiplier", "number", default=1, label="Knob step",
-             help="value change per inner-knob detent"),
+             minimum=0.0001, maximum=10000,
+             help="how much one inner-knob detent changes the value, in the "
+                  "key's own units: 0.025 for a 25 kHz radio channel in MHz",
+             group="controls", tier="advanced", unit="none"),
         Prop("encoder_coarse_multiplier", "number", default=10,
              label="Outer ring step factor",
-             help="the outer ring steps the value by knob step x this"),
+             minimum=0.01, maximum=1000,
+             help="the outer ring steps the value by knob step x this"
+                  ", for big moves",
+             group="controls", tier="advanced", unit="none"),
         Prop("encoder_set_scale", "number", default=1,
              label="Knob key scale",
              help="the knob writes the value times this, whole for an int "
-                  "key: 1000 sends a MHz frequency to a kHz key"),
+                  "key: 1000 sends a MHz frequency to a kHz key",
+             minimum=0.001, maximum=1000000,
+             group="controls", tier="advanced", unit="none"),
         Prop("encoder_radio_spacing", "string", default="",
              label="Radio channel spacing",
              help="25 or 8.33: the knob tunes a radio's standby live, outer "
                   "ring 1 MHz wrapping 118-136, inner one channel wrapping "
-                  "in the MHz; it keeps the knob (no timeout). Blank = off"),
+                  "in the MHz; it keeps the knob (no timeout). Blank = off",
+             group="controls", tier="advanced"),
         Prop("encoder_push_command", "fixkey", label="Knob push command key",
              help="radio tuning: the knob's push writes \"<seq> VERB\" to "
-                  "this command key, e.g. COMCMD1"),
+                  "this command key, e.g. COMCMD1",
+             group="controls", tier="advanced"),
         Prop("encoder_push_verb", "string", default="SWAP",
              label="Knob push command",
-             help="radio tuning: the command the push sends"),
+             help="radio tuning: the command word the knob's push sends to "
+                  "the command key, SWAP to swap active and standby",
+             group="controls", tier="advanced"),
         Prop("encoder_set_real_time", "boolean", default=False,
              label="Write while turning",
              help="send each step to the FIX key as the knob turns; a "
                   "timeout before push still reverts it. Ignored with a "
-                  "digit mask"),
+                  "digit mask",
+             group="controls", tier="advanced"),
         Prop("touch_edit", "boolean", default=False, label="Touch to edit",
              help="touch the gauge to give it the knob; it then marks focus "
-                  "with a ring and edit icon"),
+                  "with a ring and edit icon",
+             group="controls", tier="advanced"),
         Prop("encoder_num_mask", "string", label="Digit mask",
              help="set the value one digit at a time, e.g. 000.000 for a "
                   "radio frequency; push moves to the next digit. Blank = "
-                  "step the whole value"),
+                  "step the whole value",
+             group="controls", tier="advanced"),
         Prop("encoder_num_mask_blank_character", "string", default=" ",
              label="Digit mask blank",
-             help="character drawn for the digits not yet set"),
+             help="the character drawn in place of each digit not yet set "
+                  "while entering a value digit by digit",
+             group="controls", tier="advanced"),
         Prop("encoder_num_enforce_multiplier", "boolean", default=False,
              label="Digits follow knob step",
              help="digit entry offers only digits that give a multiple of "
-                  "the knob step within the key's range"),
+                  "the knob step within the key's range",
+             group="controls", tier="advanced"),
         Prop("encoder_num_require_confirm", "boolean", default=False,
              label="Confirm after last digit",
              help="after the last digit the value flashes and one more push "
-                  "saves it"),
+                  "saves it",
+             group="controls", tier="advanced"),
         Prop("encoder_num_8khz_channels", "boolean", default=False,
              label="8.33 kHz channels",
              help="digit entry shows 8.33 kHz channel numbers; use with a "
-                  "knob step of 0.008333333333"),
+                  "knob step of 0.008333333333",
+             group="controls", tier="advanced"),
         Prop("encoder_num_blink_time_on", "integer", default=300,
              label="Digit blink on (ms)",
-             help="how long the digit being set shows in each blink"),
+             minimum=10, maximum=10000,
+             help="how long the digit being set shows in each blink",
+             group="controls", tier="advanced", unit="ms"),
         Prop("encoder_num_blink_time_off", "integer", default=100,
              label="Digit blink off (ms)",
-             help="how long the digit being set is hidden in each blink"),
+             minimum=10, maximum=10000,
+             help="how long the digit being set is hidden in each blink",
+             group="controls", tier="advanced", unit="ms"),
     ]
 
 
@@ -919,7 +944,11 @@ _register(InstrumentSpec(
 def _tank_prop():
     return Prop("tank", "aircraft_ref", source="aircraft.fuel.tanks",
                 resolves={"dbkey": "slot_key", "name": "label"},
-                label="Tank", help="Bind to a tank from the aircraft page")
+                label="Tank",
+                help="binds the gauge to a fuel tank from the aircraft page: "
+                     "it then shows that tank's quantity under the tank's "
+                     "name. Leave it empty to pick the FIX key yourself",
+                group="data", tier="basic")
 
 
 # Unit switching (AER-6586, INS3). screenbuilder_options switches an option's
@@ -950,14 +979,18 @@ def _unit_switch_prop(name):
                 help=f"ticked: the readout starts in {first} (or the unit "
                      f"the preferences units: block names) and the Units "
                      f"button switches it; unticked: it shows the bus "
-                     f"units, {bus}, and does not switch")
+                     f"units, {bus}, and does not switch",
+                group="scale", tier="advanced")
 
 
 def _egt_mode_prop():
     return Prop("egt_mode_switching", "boolean", default=False,
                 apply="special", label="EGT mode buttons",
-                help="respond to the EGT mode buttons (Normalize, Peak, "
-                     "Lean)")
+                help="follows the screen's EGT mode buttons: Normalize shows "
+                     "the change since you pressed it, Peak marks the hottest "
+                     "value and reads the drop from it, Lean does both from a "
+                     "fresh peak. Tick it on each EGT bar",
+                group="controls", tier="advanced")
 
 
 _register(InstrumentSpec(
@@ -971,18 +1004,33 @@ _register(InstrumentSpec(
     properties=[
         Prop("dbkey", "fixkey", default="", label="FIX key",
              apply="setter:setDbkey",
-             help="FIX-database key whose value this gauge displays"),
+             help="the FIX key whose value the gauge shows, such as TACH1 or "
+                  "OILP1; its range and colour bands come from that key in "
+                  "fix-gateway",
+             group="data", tier="basic"),
         Prop("name", "string", default="", label="Name",
-             help="label drawn on the gauge (e.g. OIL P, CHT)"),
+             help="label drawn on the gauge (e.g. OIL P, CHT)",
+             group="text", tier="basic"),
         Prop("decimal_places", "integer", default=1, label="Decimal places",
-             help="digits after the decimal point in the readout"),
+             minimum=0, maximum=6,
+             help="digits after the decimal point in the readout; 0 for a "
+                  "whole number such as RPM or CHT",
+             group="text", tier="basic", unit="none"),
         Prop("show_units", "boolean", default=False, label="Show units",
-             help="append the FIX key's engineering units to the readout"),
+             help="adds the key's units after the readout, such as psi; "
+                  "useful where the name does not already say it",
+             group="text", tier="advanced"),
         Prop("segments", "integer", default=0, label="Segments",
-             help="0 = solid band; >0 draws a segmented (LED-style) band"),
+             minimum=0, maximum=200,
+             help="0 draws a solid arc; a number splits the arc into that "
+                  "many blocks, LED style",
+             group="display", tier="advanced", unit="none"),
         Prop("name_location", "enum", default="top", enum=["top", "right"],
              label="Name location",
-             help="where the name label sits relative to the gauge"),
+             help="where the name goes: top puts it above the arc, right "
+                  "puts it at the right, above the value; right suits a "
+                  "wide, short cell",
+             group="text", tier="advanced"),
         _unit_switch_prop("temperature"),
         _unit_switch_prop("pressure"),
         _tank_prop(),
@@ -1470,28 +1518,42 @@ def _bar_gauge_props():
     return [
         Prop("dbkey", "fixkey", default="", label="FIX key",
              apply="setter:setDbkey",
-             help="FIX-database key whose value this gauge displays"),
+             help="the FIX key whose value the bar shows, such as OILP1 or "
+                  "CHT11; its range and colour bands come from that key in "
+                  "fix-gateway",
+             group="data", tier="basic"),
         Prop("name", "string", default="", label="Name",
-             help="label drawn on the gauge (e.g. OIL P, CHT)"),
+             help="label drawn on the gauge (e.g. OIL P, CHT)",
+             group="text", tier="basic"),
         Prop("decimal_places", "integer", default=1, label="Decimal places",
-             help="digits after the decimal point in the readout"),
+             minimum=0, maximum=6,
+             help="digits after the decimal point in the readout; 0 for a "
+                  "whole number such as RPM or CHT",
+             group="text", tier="basic", unit="none"),
         Prop("show_units", "boolean", default=True, label="Show units",
-             help="append the FIX key's engineering units to the readout"),
+             help="adds the key's units after the readout, such as psi; "
+                  "turn it off where the name already says it",
+             group="text", tier="advanced"),
         Prop("segments", "integer", default=0, label="Segments",
-             help="0 = solid bar; >0 draws a segmented (LED-style) bar"),
+             minimum=0, maximum=200,
+             help="0 draws a solid bar; a number splits the bar into that "
+                  "many blocks, LED style",
+             group="display", tier="advanced", unit="none"),
         Prop("bar_style", "enum", default="bar", enum=["bar", "trim"],
              label="Style",
-             help="bar: the gauge as before; trim: a trim indicator, a dark "
-                  "scale with a neutral mark at 0, the takeoff band from the "
-                  "key's takeoffLow and takeoffHigh, a pointer beside the "
-                  "scale and a red X when the trim position is failed or old "
-                  "(TRIMIND1)"),
+             help="bar: an ordinary bar gauge. trim: a trim indicator, a "
+                  "dark scale with a neutral mark at 0, the takeoff band set "
+                  "on the key in fix-gateway, a pointer beside the scale and "
+                  "a red X when the trim position is failed or old",
+             group="display", tier="basic"),
         Prop("high_label", "string", default="", label="High-end label",
              help="trim style: the word at the scale's high end (top or "
-                  "right), e.g. UP for pitch trim"),
+                  "right), e.g. UP for pitch trim",
+             group="text", tier="advanced"),
         Prop("low_label", "string", default="", label="Low-end label",
              help="trim style: the word at the scale's low end (bottom or "
-                  "left), e.g. DN for pitch trim"),
+                  "left), e.g. DN for pitch trim",
+             group="text", tier="advanced"),
         _unit_switch_prop("temperature"),
         _unit_switch_prop("temperature_difference"),
         _unit_switch_prop("pressure"),
@@ -1547,18 +1609,30 @@ _register(InstrumentSpec(
     properties=[
         Prop("dbkey", "fixkey", default="", label="FIX key",
              apply="setter:setDbkey",
-             help="FIX-database key whose value is displayed"),
+             help="the FIX key whose value the readout shows, such as FUELF1 "
+                  "or ENDUR; its colour bands come from that key in "
+                  "fix-gateway",
+             group="data", tier="basic"),
         Prop("decimal_places", "integer", default=1, label="Decimal places",
-             help="digits after the decimal point in the readout"),
+             minimum=0, maximum=6,
+             help="digits after the decimal point in the readout; 0 for a "
+                  "whole number",
+             group="text", tier="basic", unit="none"),
         Prop("font_mask", "string", default="000", label="Font mask",
-             help="widest string the readout reserves space for (sizing)"),
+             help="the widest readout you expect, as sample characters "
+                  "(000 for three digits, 0:00 for h:mm): the text is sized "
+                  "to fit it in the box and the value is right-aligned to it",
+             group="text", tier="basic"),
         Prop("show_units", "boolean", default=False, label="Show units",
-             help="append the FIX key's engineering units to the readout"),
+             help="adds the key's units after the readout, such as gph; "
+                  "useful where a label beside it does not already say it",
+             group="text", tier="advanced"),
         Prop("value_format", "enum", default="number",
              enum=["number", "h:mm"], label="Value format",
              help="number: the value with its decimal places; h:mm: a key in "
                   "seconds as hours and whole minutes (ENDUR), minutes cut, "
-                  "never rounded up"),
+                  "never rounded up",
+             group="text", tier="advanced"),
         _unit_switch_prop("temperature"),
         _unit_switch_prop("pressure"),
         _unit_switch_prop("altitude"),

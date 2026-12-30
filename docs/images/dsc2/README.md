@@ -28,13 +28,30 @@ tier, unit and a builder-facing help.
 - `option_diff_hsi.txt`: the same field-by-field comparison. Only
   presentation fields moved, and no option gained a range.
 
+## Part 3: the gauge family
+
+The third DSC2 PR sorts the vertical and horizontal bar gauges, the arc gauge
+and the numeric display. Most of their options come from shared helpers (the
+knob options, the fuel tank, the unit switches), so sorting a helper sorts it
+on every gauge at once; the altimeter dial and tape share the altitude unit
+switch.
+
+- `gauges_before_after.png`: rows top to bottom vertical bar, horizontal bar,
+  arc, numeric display; left `origin/dev`, right the branch,
+  `tools/render_instrument.py` with no options. Each pair is pixel-identical;
+  so are the altimeter dial and tape. The numeric display overflows the
+  tool's square box on both sides.
+- `option_diff_gauges.txt`: the field-by-field comparison, with the 27
+  options that gained a range listed at the top.
+
 ## Regenerate
 
 From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`:
 
 ```bash
 export QT_QPA_PLATFORM=offscreen
-for t in moving_map atitude_indicator virtual_vfr horizontal_situation_indicator; do
+for t in moving_map atitude_indicator virtual_vfr horizontal_situation_indicator \
+         vertical_bar_gauge horizontal_bar_gauge arc_gauge numeric_display; do
   PYTHONPATH=src python3 tools/render_instrument.py $t -o after_$t.png
   (cd $DEV && PYTHONPATH=src python3 tools/render_instrument.py $t -o before_$t.png)
 done
