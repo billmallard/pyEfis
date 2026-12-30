@@ -750,6 +750,16 @@ class FixBridge:
                 out.append(0.0)
         return out
 
+    def slot_quality(self, n: int) -> ItemValue | None:
+        """The flags of slot *n*'s fields together: old, bad or failed if
+        any field is (GOMISS4: a display worded from a slot greys it on its
+        own keys). The value is None. None when the bridge is unavailable."""
+        if not self.available:
+            return None
+        row = self._row(_slot_keys(n))
+        return ItemValue(value=None, old=any(i.old for i in row),
+                         bad=any(i.bad for i in row), fail=any(i.fail for i in row))
+
     def read_plan(self):
         """The route on the bus as a ``model.FlightPlan``, segments and all
         -- the bus is the truth (route segments brief, guardrail 1). None
