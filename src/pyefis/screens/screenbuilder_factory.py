@@ -1065,32 +1065,47 @@ _register(InstrumentSpec(
     properties=[
         Prop("edge_fade", "boolean", default=False,
              label="Fade tape edges",
-             help="alpha-fade the top and bottom of the scrolling "
-                  "scale into the background (SVS shows through)"),
+             help="fades the top and bottom of the scrolling scale into "
+                  "the background, so synthetic vision behind the tape "
+                  "shows through at the ends",
+             group="display", tier="advanced"),
         # NOTE: no editable dbkey -- Airspeed_Tape is hard-wired to IAS (it has
         # no setDbkey and reads the V-speed aux off that item). The old curated
         # schema offered a dbkey option that did nothing; dropped.
         Prop("show_tas", "boolean", default=True, label="Show TAS box",
-             help="show the true-airspeed readout box (from TAS)"),
+             help="shows the true airspeed (TAS) in a box under the tape; "
+                  "turn it off on a panel that shows TAS elsewhere",
+             group="display", tier="basic"),
         Prop("show_trend", "boolean", default=True, label="Show trend arrow",
-             help="show the acceleration trend vector along the tape"),
+             help="draws an arrow along the tape from the current airspeed "
+                  "to the airspeed you will have after the look-ahead time "
+                  "at the present acceleration",
+             group="display", tier="advanced"),
         Prop("trend_lookahead", "number", default=6.0,
              label="Trend look-ahead (s)",
-             help="seconds ahead the trend vector projects current accel"),
+             help="how far ahead the trend arrow reaches, in seconds at "
+                  "the present acceleration; 6 is the usual value, 0 "
+                  "draws no arrow",
+             minimum=0, maximum=60,
+             group="behaviour", tier="advanced", unit="s",
+             depends_on="show_trend"),
         # AFC4: the autopilot's selected airspeed.
         Prop("ias_bug", "boolean", default=True, label="IASSEL bug and box",
              help="a target box at the top of the tape, shown whenever the "
                   "IASSEL key exists, and the IASSEL bug, shown while the "
-                  "autopilot reports IAS active or armed"),
+                  "autopilot reports IAS active or armed",
+             group="display", tier="basic"),
         Prop("ias_bug_color", "color", default="#00ffff",
              label="IASSEL bug color",
-             help="colour of the IASSEL bug and the target box value"),
+             help="colour of the IASSEL bug and the target box value",
+             group="colour", tier="advanced", depends_on="ias_bug"),
         Prop("touch_edit", "boolean", default=True,
              label="Touch to set IASSEL",
              help="touch the IASSEL box, then turn the knob to set the "
                   "autopilot's target airspeed: inner ring 1 kt, outer ring "
                   "10 kt, push syncs to the current airspeed. Works in any "
-                  "autopilot mode while the box is shown"),
+                  "autopilot mode while the box is shown",
+             group="controls", tier="advanced", depends_on="ias_bug"),
         _encoder_order_prop(),
     ],
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
@@ -1819,29 +1834,36 @@ _register(InstrumentSpec(
         Prop("maxvs", "integer", default=2500, minimum=500, maximum=10000,
              step=100, label="Range (ft/min)",
              help="full scale, plus and minus; pick to suit the airplane's "
-                  "climb/descent performance (AC 23.1311-1C 8.11)"),
+                  "climb/descent performance (AC 23.1311-1C 8.11)",
+             group="scale", tier="basic", unit="fpm"),
         Prop("minorDiv", "integer", default=100, minimum=25, maximum=1000,
              step=25, label="Tick interval (ft/min)",
-             help="minor tick mark every N ft/min"),
+             help="draws a small tick every this many feet per minute "
+                  "along the scale",
+             group="scale", tier="advanced", unit="fpm"),
         Prop("numberedDiv", "integer", default=200, minimum=50, maximum=2000,
              step=50, label="Numbered interval (ft/min)",
              help="numbered graduation every N ft/min (labels print in "
-                  "hundreds: 2400 ft/min prints as 24)"),
+                  "hundreds: 2400 ft/min prints as 24)",
+             group="scale", tier="advanced", unit="fpm"),
         Prop("bg_color", "color", default="#000000", label="Background",
-             help="tape face colour",
-             token="surface.base"),
+             help="fill colour of the tape face, at the background opacity",
+             token="surface.base",
+             group="colour", tier="advanced"),
         _bg_opacity_prop(),
         # APTGT2: the selected vertical speed as a box above the header.
         Prop("vs_box", "boolean", default=True, label="VSSEL box",
              help="a box at the top of the tape showing the autopilot's "
                   "selected vertical speed (dashes when not set); turn off "
-                  "on a narrow layout"),
+                  "on a narrow layout",
+             group="display", tier="basic"),
         Prop("touch_edit", "boolean", default=True,
              label="Touch to set VSSEL",
              help="touch the VSSEL box, then turn the knob to set the "
                   "autopilot's target vertical speed: inner ring 100 fpm, "
                   "outer ring 500 fpm, push syncs to the current vertical "
-                  "speed"),
+                  "speed",
+             group="controls", tier="advanced", depends_on="vs_box"),
         _encoder_order_prop(),
     ],
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
