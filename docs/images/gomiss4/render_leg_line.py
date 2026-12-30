@@ -125,7 +125,8 @@ def main(out):
     sheet.scaled(sheet.width() * 2, sheet.height() * 2,
                  transformMode=Qt.TransformationMode.FastTransformation).save(
         os.path.join(out, "leg_line_sheet_2x.png"))
-    print("wrote", out)
+    print("wrote", out, flush=True)
+    os._exit(0)  # pyavtools' client threads would hold the process open
 
 
 if __name__ == "__main__":
