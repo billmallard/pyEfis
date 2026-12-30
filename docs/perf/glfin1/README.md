@@ -55,11 +55,12 @@ Plain runs, worst of two repeats (all repeats in `tables-pi5.md` and the Beelink
 - **Pi, two displays:** the 15/s floor is still not met (11.3); the second window's paints and flush dominate there.
 - **Beelink:** no change, as expected. Its Intel `GL_VENDOR` already took Qt's `glFlush`, and `main()` sets
   nothing there (no `v3d` device; no override line in any Beelink journal).
-- **Two Beelink repeats were contaminated and set aside** (`runs-contaminated/` in the raw data): `1win-dev-r2` read
-  6.9/s and `six-fix-r1` 5.5/s. They ran back to back, 13:42-13:47Z, while the sim bench reported busy (a flight for
-  another issue was starting), and in exactly those two runs the Beelink's fix-gateway used 46-48% CPU against 17-22%
-  in every other run, most likely X-Plane traffic reaching its bus (not proven). One hit dev and one hit fix. The
-  table above uses the six clean runs; the two reruns are queued behind that flight (`bl.sh "1win-dev-r2|six-fix-r1"`).
+- **Two Beelink repeats were contaminated and rerun** (the originals are kept in `runs-contaminated/` of the raw
+  data): `1win-dev-r2` read 6.9/s and `six-fix-r1` 5.5/s. They ran back to back, 13:42-13:47Z, while the sim bench
+  reported busy (a flight for another issue was starting), and in exactly those two runs the Beelink's fix-gateway used
+  46-48% CPU against 17-22% in every other run, most likely X-Plane traffic reaching its bus (not proven). One hit dev
+  and one hit fix. The reruns (14:01-14:06Z, sim bench idle throughout) read 30.2 and 21.0, inside their siblings'
+  range; the table uses them.
 
 ## No stale or torn frame
 
@@ -102,5 +103,5 @@ python3 docs/perf/frame1/make_tables.py <runs dir> > tables-pi5.md
 ```
 
 - `raw-pi5.tgz`: `runs/` (the matrix), `sync/` (the record), `sync-v1/` (the void first run), `cap/` (logs and
-  sidecars), `pi-matrix.log`, `pi-sync.log`. `raw-beelink.tgz`: `runs/`, `cap/`, `bl.log`.
+  sidecars), `pi-matrix.log`, `pi-sync.log`. `raw-beelink.tgz`: `runs/`, `runs-contaminated/`, `cap/`, `bl-4-main.log`, `bl-5-rerun.log`.
 - Images (`docs/images/aer-9375/`): one live grab per tree on the Pi, and the Pi's svs_capture frame.
