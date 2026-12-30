@@ -188,6 +188,29 @@ class ProcedureIndex:
             (_norm(airport), _norm(kind).lower(), _norm(ident))).fetchone()
         return self._to_procedure(row) if row else None
 
+    def fixes_by_ident(self, kind: str, ident: str) -> list[tuple[Procedure, frozenset[str]]]:
+        """Every *kind* procedure coded *ident*, at any airport, each with
+        the fix idents its legs name -- for finding which airport's
+        procedure a loaded segment is when it carries only the coded ident
+        (``R25`` is coded at many airports). Ordered by airport. One query;
+        a scan of ``procedures``, so not for a paint path. Empty if not
+        ready or none is coded so."""
+        if not self.ready:
+            return []
+        procs = [self._to_procedure(r) for r in self._con.execute(
+            "SELECT * FROM procedures WHERE kind = ? AND ident = ? ORDER BY airport, id",
+            (_norm(kind).lower(), _norm(ident))).fetchall()]
+        fixes: dict[int, set[str]] = {p.id: set() for p in procs}
+        if procs:
+            marks = ",".join("?" * len(procs))
+            for proc_id, fix_id in self._con.execute(
+                    "SELECT t.proc_id, l.fix_id FROM transitions t "
+                    "JOIN legs l ON l.transition_id = t.id "
+                    f"WHERE t.proc_id IN ({marks}) AND l.fix_id IS NOT NULL",
+                    list(fixes)):
+                fixes[proc_id].add(fix_id.strip().upper())
+        return [(p, frozenset(fixes[p.id])) for p in procs]
+
     def runways_at(self, airport: str, kind: str = "approach") -> list[str]:
         """Sorted distinct runway designators serving *kind* procedures at
         *airport* -- for a SID/STAR this is derived from ``runway``-role

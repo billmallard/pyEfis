@@ -249,9 +249,17 @@ then touch each line to choose:
 - **Approach:** the airport, the approach, then the transition. **VECTORS**
   loads the final approach alone, for vectors to final.
 
-The airport starts as the plan's first airport for a departure and its last
-one otherwise. Touch it to pick another. A line with only one choice is
-filled in for you. Below the lines, the page lists every leg you are about
+With a procedure of that kind already in the plan, the page opens showing
+it: its airport, the procedure, and its transition and runway, so you can
+see it or change one line. An approach loaded on vectors shows **VECTORS**.
+A line the installed database cannot match, for example a procedure that is
+not in the current cycle, is left blank rather than guessed. Opening and
+closing the page changes nothing in the plan; only **LOAD** does.
+
+Otherwise the airport starts as the plan's first airport for a departure and
+its last one otherwise. Touch it to pick another. Changing the airport or the
+procedure clears the lines below it. A line with only one choice is filled in
+for you. Below the lines, the page lists every leg you are about
 to load, with its altitude constraint. The missed approach is in cyan.
 
 Touch **LOAD**. The procedure goes into the plan in the usual order:

@@ -416,7 +416,16 @@ segments; Reject drops it. No FIX key is added.
   Runway and Transition in the order the issue gives: departure -> runway ->
   transition, arrival -> transition -> runway, approach -> transition
   (including `VECTORS`, the final alone). A single choice is taken without
-  asking. The airport offered is the plan's first waypoint for a departure
+  asking. With a procedure of the tab's kind loaded, the page opens on it
+  (PROCSEL1, billmallard/pyEfis#1160; `_loaded_selection`): the row is the
+  segment's coded `pid` wherever the pack codes it
+  (`ProcedureIndex.fixes_by_ident`), or by display name at the plan's
+  airports when `pid` is empty; several matches go to the row whose legs name
+  most of the segment's fixes, and a row naming none is not taken. The
+  transition and runway are the segment's `trn`/`rwy`, else read from its
+  name (`ILS07.VECTORS`, `FLOUT5.RW25` -> `NONE`); anything the pack cannot
+  match is left blank. `_loaded_approach` (Charts) uses the same match.
+  Otherwise the airport offered is the plan's first waypoint for a departure
   and its last airport for an arrival or approach, else the nearest airport.
   Below the keys: what is loaded of this kind, a refusal or the page's
   message, and a preview of every leg the selection loads (ident, role, path
