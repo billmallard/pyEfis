@@ -71,7 +71,8 @@ _POSIX_PATH = re.compile(
     r"(?<![\w.])/(?:home|Users|root|tmp|var|opt|srv|mnt|media|data|paperclip|maos-work|usr|etc|run)"
     r"(?:/[^\s:\"'<>(),]+)*"
 )
-_IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+# A dotted number cited as a paragraph ("para 2.13.3.2", AC 90-89C) is not an address.
+_IPV4 = re.compile(r"(?<!para )(?<!paragraph )\b(?:\d{1,3}\.){3}\d{1,3}\b")
 _IPV6 = re.compile(r"\b(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}\b")
 _USER_AT_HOST = re.compile(r"\b[\w.-]+@[\w-]+(?:\.[\w-]+)*\b")
 _PRIVATE_HOST = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:local|lan|internal|home|corp|localdomain)\b", re.I)
@@ -738,6 +739,10 @@ SAFETY_PAGES = (
     ("tool_inventory.md", "tool_inventory.html",
      "each tool that produces or checks something the project ships to an aircraft, and whether "
      "anything independent of the tool would catch an error in its output.", False),
+    ("autopilot_trim_trace.md", "autopilot_trim_trace.html",
+     "each requirement the FAA's published material states for an autopilot or a trim system, "
+     "the design feature that answers it, the test or bench evidence, and its state. Each source "
+     "copy it names in sources/ links to that file in the repository.", False),
 )
 
 # A hazard-table row ID: PFD-2, GW-3, CAN-1, H1, O3.
@@ -877,11 +882,16 @@ def requirement_anchors(records):
     return anchors
 
 
-def _doc_source(records, rel):
+def _doc_source(records, rel, bare=False):
+    """``rel`` in pyEfis, linked at the record's commit; ``bare`` drops the commit note and
+    shows the name as written (relative to its document)."""
     rec = next((r for r in records if r.get("name") == "pyEfis" and r.get("sha")), None)
+    shown = rel.split("/", 2)[-1] if bare else rel
     if not rec:
-        return f"<code>{_e(rel)}</code>"
+        return f"<code>{_e(shown)}</code>"
     url = f"https://github.com/{rec['repo']}/blob/{rec['sha']}/{rel}"
+    if bare:
+        return f'<a href="{_e(url)}"><code>{_e(shown)}</code></a>'
     return f'<a href="{_e(url)}"><code>{_e(rel)}</code></a> at commit <code>{_e(rec["sha"][:10])}</code>'
 
 
@@ -902,6 +912,9 @@ def render_safety_page(md_text, rel, records, pages, hazard=False):
             return f'<span class=unlisted title="Not in the Requirements table on this site">{ident}</span>'
 
     title, opening, body = render_markdown(md_text, link)
+    body = re.sub(r"<code>(sources/[\w.-]+)</code>",
+                  lambda m: _doc_source(records, f"{pathlib.PurePosixPath(rel).parent}/{m.group(1)}", bare=True),
+                  body)
     h = ["<!doctype html><html lang=en><head><meta charset=utf-8>",
          '<meta name=viewport content="width=device-width,initial-scale=1">',
          f"<title>{_e(title)}</title>",
