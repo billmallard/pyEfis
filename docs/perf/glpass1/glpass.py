@@ -206,9 +206,10 @@ def _initialize(*a, **k):
             json.dump(gp, f, indent=1)
 
     def shot(i):
-        # X11 only: the X server's copy of the screen, GL panels included.
-        from PyQt6.QtGui import QGuiApplication
-        QGuiApplication.primaryScreen().grabWindow(0).save("%s.shot%d.png" % (os.environ["DDB_OUT"], i))
+        # X11 only: the X server's copy of the main window's screen (the
+        # window is full-screen on it), GL panels included.
+        win = _gui.mainWindow.window()
+        win.screen().grabWindow(0).save("%s.shot%d.png" % (os.environ["DDB_OUT"], i))
 
     t = QTimer()
     t.timeout.connect(scan)
