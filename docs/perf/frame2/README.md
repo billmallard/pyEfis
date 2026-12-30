@@ -8,7 +8,38 @@ whose ranked table chose the scenes. Tools: `tools/frame2.py` and `tools/frame2_
 **The baseline records cost. It is not a ratchet** (Bill, 2026-12-28: "The baseline is not always going to go down.
 New functionality we introduce may have a hardware cost. We just need to know what that is.")
 
-<!-- FIRST-ENTRIES -->
+## First entries: `dev` `cc9c658a`, 2026-12-30
+
+Measured `dev` `cc9c658a` (`src/` tree `89cb4569`) on both benches, two interleaved repeats per scene, with the
+tools at `1df8dd61` (`MEASURED_REV`; nothing on the measuring path has changed since). Beelink 05:48-06:17Z, Pi 5
+10:20-10:49Z. Every run read `RESULT ok`. Both benches ran the same config base (`263f42fe`). These are the
+first baselines: the store is the comments of AER-9392, and the entries are also in `first-entries.jsonl`.
+The FRAME1 fix PRs (AER-9371 to AER-9375) merged after `cc9c658a`, so they are not in this baseline. Their cost is
+judged under the declared-cost rule from the first weekly run on.
+
+Worst repeat per scene. Rates are updates a second; the gap is ms.
+
+| Scene | Bench | SVS | Slowest tape/HSI | Second display | Gap p95 | GUI busy | On-CPU share | Driver blocks | Max temp |
+|---|---|---|---|---|---|---|---|---|---|
+| `pfd-apt` | pi5 | 15.10 | 15.10 | - | 98.4 | 0.99 | 0.68 | 209 | 78.8 C |
+| `pfd-noapt` | pi5 | 15.20 | 15.20 | - | 91.7 | 0.99 | 0.59 | 205 | 77.7 C |
+| `pfd-six` | pi5 | 10.54 | 10.54 | 10.54 | 129.9 | 0.98 | 0.78 | 162 | 78.8 C |
+| `pfd-map` | pi5 | 9.22 | 9.22 | 7.69 | 149.1 | 0.98 | 0.71 | 147 | 79.3 C |
+| `pfd-engine` | pi5 | 11.69 | 11.69 | 11.69 | 120.0 | 0.98 | 0.78 | 164 | 78.8 C |
+| `pfd-50hz` | pi5 | 14.73 | 14.73 | - | 103.1 | 0.98 | 0.69 | 197 | 81.0 C |
+| `pfd-apt` | beelink | 30.15 | 29.26 | - | 46.9 | 0.86 | 0.90 | 0 | 71 C |
+| `pfd-noapt` | beelink | 30.28 | 29.15 | - | 41.0 | 0.79 | 0.89 | 0 | 68 C |
+| `pfd-six` | beelink | 20.50 | 20.47 | 18.09 | 63.2 | 0.98 | 0.88 | 0 | 73 C |
+| `pfd-map` | beelink | 16.91 | 16.88 | 9.90 | 85.9 | 0.98 | 0.74 | 0 | 73 C |
+| `pfd-engine` | beelink | 23.12 | 22.93 | 19.22 | 58.5 | 0.98 | 0.90 | 0 | 70 C |
+| `pfd-50hz` | beelink | 29.83 | 29.55 | - | 51.7 | 0.94 | 0.88 | 0 | 68 C |
+
+- **No throttle bit was set during any run** (`throttled_any` 0 on both benches). The Pi's sticky flags read
+  `0x80000` before the run: the soft temperature limit had been reached at some time since boot, not during these runs.
+- On the Pi, every judged instrument on the main display updates at the SVS rate. The GUI thread is the limit there,
+  so `main_air` moves with `main_attitude`.
+- `pfd-apt` against `pfd-noapt`: the airport cost is inside the threshold on the SVS rate on both benches (Pi 0.1/s,
+  Beelink 0.13/s). It shows in the gap p95 (Pi +6.7 ms, Beelink +5.8 ms) and in the on-CPU share on the Pi.
 
 ## The scene set
 
@@ -122,7 +153,24 @@ two repeats is compared with the worst of two other repeats: each side can move 
 The threshold is re-derived from the whole ledger every run, so it widens if a week's repeats disagree more, and
 the table it rests on is printed every run (`tools/frame2.py spread`).
 
-<!-- THRESHOLD -->
+From the first entries (six scenes, two repeats; `second` has three scenes):
+
+| Bench | Metric | Largest repeat spread | Pairs | Threshold | The weekly run detects a change of |
+|---|---|---|---|---|---|
+| pi5 | `main_attitude` | 3.3% | 6 | 6.5% | about 1.0 SVS frame/s at 15/s; 0.6/s at 9.2/s (`pfd-map`) |
+| pi5 | `main_air` | 3.3% | 6 | 6.5% | the same (it moves with the SVS rate on the Pi) |
+| pi5 | `second` | 3.1% | 3 | 6.2% | 0.5 map paints/s; 0.7/s on the six-pack and engine page |
+| pi5 | `gap_p95_ms` | 4.4% | 6 | 8.8% | 8-13 ms |
+| beelink | `main_attitude` | 2.7% | 6 | 5.5% | about 1.6 SVS frames/s at 30/s; 0.9/s at 16.9/s |
+| beelink | `main_air` | 2.7% | 6 | 5.4% | 1.6/s at 29/s; 0.9/s at 16.9/s |
+| beelink | `second` | 0.3% | 3 | 1.0% (floor) | 0.1 map paints/s; 0.2/s on the gauges |
+| beelink | `gap_p95_ms` | 2.6% | 6 | 5.2% | 2-4.5 ms |
+
+**What the weekly run cannot detect.** It cannot see a change smaller than these thresholds: on the Pi, a feature
+that costs half an SVS frame a second passes as `unchanged`. DSP3j saw 1 to 3 updates a second between repeats on
+the Pi. The largest difference this time was 0.46/s on the Pi, so the threshold may widen once between-week runs are in the
+ledger (below). The Beelink's `second` threshold is the 1% floor. It rests on three pairs that agreed to within
+0.3%, and it is the one most likely to widen.
 
 ## Commands
 
@@ -154,6 +202,12 @@ merge. Each run measures current `dev` on both benches, posts one store comment 
 entry per scene and bench) to AER-9392, files each drafted issue on the pyEfis project for Elon, and reports the
 cost table and the threshold table on its run issue. Only QA's own fenced comments are the store: a record pasted
 into anyone else's comment is ignored.
+
+**Dry run of both paths** ([`dry-run.md`](dry-run.md), from `python3 docs/perf/frame2/dry_run.py
+docs/perf/frame2/first-entries.jsonl`): the Pi `pfd-map` baseline, with the map's rate 20% lower in an otherwise
+identical next entry, judged by the routine's own code. With a merged PR declaring `Perf-cost: pfd-map pi5 second
+-1.5`, the baseline moves and the entry names the PR. With no declaration, the baseline holds at `cc9c658a` and an
+issue is drafted that names the commit range, the figures and the PRs merged in it.
 
 <!-- ROUTINE -->
 
