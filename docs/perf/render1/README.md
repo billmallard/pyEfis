@@ -272,13 +272,13 @@ was not installed on the bench and not measured.
 Each prototype's frame at t = 3 s (heading 117, course 070, bug 120), beside dev's real HSI at the same state. Taken
 by each stack's own framebuffer grab. The difference table is in `captures.md`.
 
-![Pi 5: every stack's frame of the spike HSI, and dev's real HSI (second tile), 1:1](https://raw.githubusercontent.com/billmallard/pyEfis/c3494b40c679dd16c1de4416df648d002b23891c/docs/images/aer-9467/pi5-captures.png)
+![Pi 5: every stack's frame of the spike HSI, and dev's real HSI (second tile), 1:1](https://raw.githubusercontent.com/billmallard/pyEfis/d04649b28d241405641a95440fbb7ff60bdfe97a/docs/images/aer-9467/pi5-captures.png)
 
 **What reached the Pi's screen** (`tools/render1/verify-pi.sh`: `grim` grabs of HDMI-A-2 while each stack ran, at
 different moments of the turn; RGB565, so compare them only with each other). Left to right: widgets, Skia, wgpu,
 QRhi on Vulkan, Qt Quick. Skia draws the picture; wgpu drops the needles, the boxes and part of the card.
 
-![Pi 5 screen grabs: widgets, Skia, wgpu, QRhi-Vulkan, Qt Quick](https://raw.githubusercontent.com/billmallard/pyEfis/c3494b40c679dd16c1de4416df648d002b23891c/docs/images/aer-9467/pi5-screen-row.png)
+![Pi 5 screen grabs: widgets, Skia, wgpu, QRhi-Vulkan, Qt Quick](https://raw.githubusercontent.com/billmallard/pyEfis/d04649b28d241405641a95440fbb7ff60bdfe97a/docs/images/aer-9467/pi5-screen-row.png)
 
 Differences from today's raster spike (`sys-widget`), Pi 5, share of pixels off by more than 24/255:
 
