@@ -235,11 +235,13 @@ def _chart_map(qtbot, tiles, range_nm=1.0):
     qtbot.addWidget(m)
     m.layer_charts = True
     m.charts_path = str(tiles)
+    m.map_style = "vfr"          # CHARTSTYLE1: the chart is on only in VFR
     m.range_nm = range_nm
     m.resize(400, 300)
     m._lat, m._lon, m._track = lat0, lon0, 30.0
     m._build_layers()
     lay = {layer.id: layer for layer in m._layers}["charts"]
+    assert m.layer_visible(lay)
     x = m._transform()
     job = (lay._key(x), x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
            x.range_px)
