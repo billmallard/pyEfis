@@ -14,7 +14,8 @@ import os
 import threading
 import time
 
-_why = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mappaint2", "why_patch.py")
+# exec()d by dual_display_bench.py with no __file__: found from $DDB_PATCH.
+_why = os.path.join(os.path.dirname(os.environ["DDB_PATCH"]), "..", "mappaint2", "why_patch.py")
 exec(compile(open(_why).read(), _why, "exec"), {"__name__": "why_patch"})
 
 from pyefis.instruments.map.layers import flight_plan as _fp
