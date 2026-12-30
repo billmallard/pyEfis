@@ -753,15 +753,15 @@ class SkiaBackend(Base):
 
 def skia_typeface(skia):
     """DejaVu Sans Condensed from its file: Skia's own font lookup does not
-    always see the family Qt finds."""
+    always see the family Qt finds. The Beelink has no Condensed face; Qt falls back to DejaVu Sans there, so
+    Skia does the same."""
     cands = [os.environ.get("R1_FONT_FILE", ""),
-             "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf"]
-    cands += glob.glob(os.path.join(os.path.dirname(os.environ.get("FONTCONFIG_FILE", "/x")),
-                                    "**", "DejaVuSansCondensed.ttf"), recursive=True)
+             "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
+             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
     for c in cands:
         if c and os.path.exists(c):
             return skia.Typeface.MakeFromFile(c)
-    return skia.Typeface(spike.FONT_FAMILY)
+    return skia.Typeface.MakeDefault()
 
 
 def skia_paint(skia, c, g, st, rose, tf):
