@@ -259,14 +259,30 @@ TOOLS_MD = textwrap.dedent('''
     | A1 | Builder | **Yes** |
 ''')
 
+TRACE_MD = textwrap.dedent('''
+    # Demo requirements trace
+
+    **Nothing here is certified, approved or compliant.** An engineering trace.
+
+    | ID | Source | Copy |
+    |---|---|---|
+    | S1 | 14 CFR 23.1329 | `sources/14CFR_2016_23.1329.pdf` |
+    | S2 | AC 90-89C para 2.13.3.2 | not copied; cited |
+
+    | ID | Requirement | State |
+    |---|---|---|
+    | RA-1 | Disconnect | Not shown |
+''')
+
 REAL_SAFETY = _ROOT / "docs" / "safety"
 
 
-def _safety_dir(tmp_path, fha=FHA_MD, tools=TOOLS_MD):
+def _safety_dir(tmp_path, fha=FHA_MD, tools=TOOLS_MD, trace=TRACE_MD):
     d = tmp_path / "safety"
     d.mkdir(exist_ok=True)
     (d / "fha_avionics_stack.md").write_text(fha)
     (d / "tool_inventory.md").write_text(tools)
+    (d / "autopilot_trim_trace.md").write_text(trace)
     return d
 
 
@@ -290,6 +306,51 @@ def test_safety_pages_are_rendered_and_linked_from_the_index(record, tmp_path):
         assert 'href="hazard_assessment.html"' in page and 'href="tool_inventory.html"' in page
     assert "<h1>Demo hazard assessment</h1>" in site["hazard_assessment.html"]
     assert '<tr id="A1">' in site["tool_inventory.html"]
+
+
+SAFETY_HTML = ("hazard_assessment.html", "tool_inventory.html", "autopilot_trim_trace.html")
+
+
+def test_the_autopilot_and_trim_trace_is_a_page_of_the_site(record, tmp_path):
+    """APTRACE2: docs/safety/autopilot_trim_trace.md, as committed, is rendered and linked
+    from every page; it is not the hazard page."""
+    entry = next(e for e in vr.SAFETY_PAGES if e[0] == "autopilot_trim_trace.md")
+    assert entry[1] == "autopilot_trim_trace.html" and entry[3] is False
+    rc, site = _site(tmp_path, REAL_SAFETY)
+    assert rc == 0
+    for page in site.values():
+        assert 'href="autopilot_trim_trace.html"' in page
+    trace = site["autopilot_trim_trace.html"]
+    assert "<h1>Autopilot and trim: requirements traced from FAA sources to design and test</h1>" in trace
+    assert '<tr id="RA-1">' in trace and '<tr id="RT-1">' in trace and '<tr id="S1">' in trace
+    assert "id=unlisted" not in trace
+
+
+def test_the_trace_names_its_source_copies_and_links_them_at_the_commit(record, tmp_path):
+    _, site = _site(tmp_path, _safety_dir(tmp_path))
+    # The demo record is not pyEfis, so there is no commit to link: the copy is named.
+    assert "<td><code>sources/14CFR_2016_23.1329.pdf</code></td>" in site["autopilot_trim_trace.html"]
+    rec = json.loads((tmp_path / "out" / "rec.json").read_text())
+    rec.update(name="pyEfis", repo="billmallard/pyEfis", sha="a" * 40)
+    p = tmp_path / "pyEfis.json"
+    p.write_text(json.dumps(rec))
+    _, site = _site(tmp_path, _safety_dir(tmp_path), [str(p)])
+    url = f"https://github.com/billmallard/pyEfis/blob/{'a' * 40}/docs/safety/sources/14CFR_2016_23.1329.pdf"
+    assert f'<a href="{url}"><code>sources/14CFR_2016_23.1329.pdf</code></a>' in site["autopilot_trim_trace.html"]
+
+
+def test_every_source_copy_the_trace_names_is_in_the_repository():
+    text = (REAL_SAFETY / "autopilot_trim_trace.md").read_text()
+    named = set(re.findall(r"`(sources/[\w.-]+)`", text))
+    assert len(named) >= 10
+    for rel in named:
+        assert (REAL_SAFETY / rel).is_file(), rel
+
+
+@pytest.mark.parametrize("text", ["para 2.13.3.2", "paragraph 8.2.1.3"])
+def test_a_cited_paragraph_number_is_not_an_address(text):
+    assert vr.sanitize(text) == text and not vr.find_leaks(text)
+    assert vr.find_leaks(f"bench at {text.split()[-1]}")
 
 
 def test_hazard_ids_link_to_requirement_rows_and_back(record, tmp_path):
@@ -374,7 +435,7 @@ def test_safety_pages_use_the_banned_words_only_in_their_opening_statement(recor
     appear. Nothing on any page mentions a certification effort (D8)."""
     rc, site = _site(tmp_path, REAL_SAFETY)
     assert rc == 0
-    for name in ("hazard_assessment.html", "tool_inventory.html"):
+    for name in SAFETY_HTML:
         page = site[name]
         notice = re.search(r"<div class=notice id=standing-text><p>(.*?)</p></div>", page, re.S).group(1)
         assert re.match(r"<b>Nothing in this stack is certified, approved", notice), name
