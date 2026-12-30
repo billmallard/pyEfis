@@ -3067,22 +3067,33 @@ def _cas_props():
     return [
         Prop("warning_color", "color", default="#ff0000",
              label="Warning colour",
-             help="warning lines (red; AC 25.1322-1 reserves it)"),
+             help="warning lines (red; AC 25.1322-1 reserves it)",
+             group="colour", tier="advanced"),
         Prop("caution_color", "color", default="#ffaa00",
              label="Caution colour",
-             help="caution lines (amber; AC 25.1322-1 reserves it)"),
+             help="caution lines (amber; AC 25.1322-1 reserves it)",
+             group="colour", tier="advanced"),
         Prop("advisory_color", "color", default="#ffffff",
              label="Advisory colour",
-             help="advisory lines (white, as G3X and SkyView)"),
+             help="colour of the advisory lines, the least urgent level; "
+                  "white by default",
+             group="colour", tier="advanced"),
         Prop("background_color", "color", default="#000000",
              label="Background colour",
-             help="the fill behind the lines while any is shown"),
+             help="the fill behind the lines while any is shown",
+             group="colour", tier="advanced"),
         Prop("background_opacity", "number", default=0.75,
              label="Background opacity",
-             help="0 (clear) to 1 (opaque)"),
+             help="how solid the fill behind the lines is, from 0 (clear) "
+                  "to 1 (solid); a value outside that is held at the "
+                  "nearer end",
+             group="colour", tier="advanced", unit="none"),
         Prop("status_path", "string", default="~/.makerplane/pyefis/status.json",
              label="Updater status file",
-             help="the updater's status.json, read for CATALOG REFUSED"),
+             help="the data updater's status file on the device, read so "
+                  "the window can show CATALOG REFUSED; every alerting "
+                  "window on a display reads the first one's file",
+             group="data", tier="advanced"),
     ]
 
 
@@ -3098,7 +3109,8 @@ _register(InstrumentSpec(
         Prop("lines", "integer", default=4, minimum=1, maximum=12, step=1,
              label="Lines",
              help="message lines the window holds; past that the last line "
-                  "is +k, and a touch on it opens the full list"),
+                  "is +k, and a touch on it opens the full list",
+             group="display", tier="basic", unit="none"),
     ] + _cas_props(),
     preview={"lines": ["3|0|APLINK|AP LINK LOST|", "2|0|NAVFAIL|NAV FAIL|",
                        "1|1|CASTEST|CAS TEST|"]},
