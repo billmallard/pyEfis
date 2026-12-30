@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """GLPASS1 (AER-9469): compare the live-window grabs of dev and the prototype.
 
-    python3 compare.py <runs dir> <bench> <out dir> > compare-<bench>.md
+    python3 compare.py <runs dir> <bench> <out dir> [x,y,w,h] > compare-<bench>.md
+
+Only the region x,y,w,h is compared (default 0,0,1248,1200: the AI's rectangle
+on the 1920x1200 PFD, the only area glpass.py changes). The right column (the
+moving map and the flight-plan page) is left out: its live radar and traffic
+differ between runs, and the prototype does not draw it.
 
 Each grab-<variant> run holds 12 grabs of the main window taken 5 s apart on a
 parked feed (attitude and position held; air data and engine still move). A
@@ -66,14 +71,18 @@ def clusters(mask):
     return out
 
 
-def main(top, bench, outdir):
+def main(top, bench, outdir, region="0,0,1248,1200"):
+    rx, ry, rw, rh = (int(v) for v in region.split(","))
     os.makedirs(outdir, exist_ok=True)
     dev, dev_files = load(os.path.join(top, "%s-grab-dev" % bench))
     print("# GLPASS1 grab comparison, %s\n" % bench)
-    print("Built by `compare.py`. dev: %d grabs. A pixel counts only where neither run's own grabs move.\n" % len(dev))
+    print("Built by `compare.py`. dev: %d grabs. Region compared: x %d, y %d, %dx%d. A pixel counts only where "
+          "neither run's own grabs move.\n" % (len(dev), rx, ry, rw, rh))
     if not dev:
         print("No dev grabs.")
         return
+    inside = np.zeros(dev[0].shape[:2], bool)
+    inside[ry:ry + rh, rx:rx + rw] = True
     mdev = moving(dev)
     print("| Variant | Grabs | Moving in dev / in variant (px) | Compared px | Differing px | of them > 8 levels "
           "| > 32 levels | Clusters |")
@@ -84,7 +93,7 @@ def main(top, bench, outdir):
         if not st:
             continue
         mv = moving(st)
-        keep = ~(mdev | mv)
+        keep = ~(mdev | mv) & inside
         d = np.abs(st[0] - dev[0]).max(axis=2)
         diff = (d > 0) & keep
         cl = clusters(diff)
@@ -121,4 +130,4 @@ def main(top, bench, outdir):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])
