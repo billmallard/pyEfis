@@ -6,7 +6,9 @@ one-line chip.
     [LEG] KSBA > GVO > RZS   12.4 NM  0:06  TERM  RNAV 2611  TURN R
 
 ``WPFROM`` -> ``WPNAME`` (the TO waypoint, active colour) -> ``WPNEXT``, a
-``FPLSTATE`` badge (LEG / DIRECT / SUSP / OBS, none while no plan is active),
+``FPLSTATE`` badge (LEG / DIRECT / SUSP / OBS, none while no plan is active;
+``MAP`` for the SUSP while ``FPLSUSPMAP`` says the engine is suspended at the
+missed approach point),
 optional ``WPDIS`` / ``WPETE`` and the flight phase (``FPLPHASE``, green;
 yellow for ``LOI``). A missing ident is drawn as underscores. A tap fires the
 ``flightplan page fpl`` HMI action so the flight_plan instrument opens its FPL
@@ -59,7 +61,10 @@ NAV_KEYS = ("FPLSTATE", "FPLPHASE", "WPFROM", "WPNAME", "WPNEXT", "WPDIS",
             "WPETE")
 # Newer than the chip: read when the gateway has them, never required (an
 # older gateway leaves the chip available and the field blank).
-OPTIONAL_KEYS = ("FPLAPRTYPE", "FPLDBCYC", "FPLTURN")
+OPTIONAL_KEYS = ("FPLAPRTYPE", "FPLDBCYC", "FPLTURN", "FPLSUSPMAP")
+# The badge while the engine is suspended at the MAP (FPLSUSPMAP 1, G49;
+# GOMISS2): the pilot's own SUSP keeps SUSP.
+MAP_BADGE = "MAP"
 
 MISSING_IDENT = "____"
 FAIL_TEXT = "XXX"
@@ -79,7 +84,8 @@ _EXPIRED = QColor(255, 176, 0)
 # no colour here draws white too: a KeyError in paintEvent ends the display
 # (AER-6293; tests/flightplan/test_engine_enums.py checks every badge has one).
 _BADGE_COLORS = {"LEG": QColor("#ffffff"), "DIRECT": QColor("#ff00ff"),
-                 "SUSP": QColor("#ffff00"), "OBS": QColor("#ffffff"),
+                 "SUSP": QColor("#ffff00"), "MAP": QColor("#ffff00"),
+                 "OBS": QColor("#ffffff"),
                  FAIL_TEXT: _FAIL}
 _BADGE_DEFAULT = QColor("#ffffff")
 
@@ -154,6 +160,8 @@ class NavStatus(QWidget):
             badge = FAIL_TEXT
         else:
             badge = STATE_LABELS.get(state) if state is not None else None
+            if badge == "SUSP" and self._read("FPLSUSPMAP")[0] == 1:
+                badge = MAP_BADGE
         # A plan is known to be flown: the fields that describe it are drawn.
         flying = bool(badge) and not state_fail
 
