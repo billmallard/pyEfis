@@ -7,7 +7,9 @@ moving map pinned north up or track up, on both benches alike.
 Writes one variant per tag in TAGS: an orientation, ``nu`` (north up) or
 ``tu`` (track up), then any of ``v`` (the VFR chart style, the us-west charts
 pack), ``g`` (``gl_layers: true``, the prototype) and ``s`` (``gl_smooth:
-true``, the GPU filters every window image). Both maps of the config
+true``, the GPU filters every window image) and ``t`` (turn mode,
+``gl_turn_deg: 5`` and ``gl_pan_px: 4``: the screen-space layers' image is a
+texture too, redrawn every 5 degrees of turn and 4 px of motion). Both maps of the config
 (MAP_CTL_TEST's, in screens/managed.yaml, and the MOVING_MAP screen a second
 display shows, in screens/ddb_moving_map.yaml) get ``orientation`` set and
 lose every gateway key they bind (KEYS): the gateway then cannot change what is measured mid-batch (MAPPAINT2 lost two
@@ -21,7 +23,7 @@ base, out = sys.argv[1], sys.argv[2]
 KEYS = ("orientation_key", "nd_mode_key", "layer_keys", "map_style_key", "nexrad_key",
         "flight_category_key", "range_key")
 CHARTS = "/data/makerplane-data/charts/charts-us-west/current"
-TAGS = ("nu", "tu", "nug", "tug", "tugs", "tuv", "tuvg", "tuvgs", "nuv", "nuvg")
+TAGS = ("nu", "tu", "nug", "tug", "tugs", "tuv", "tuvg", "tuvgs", "nuv", "nuvg", "tugt", "tuvgst")
 for tag in TAGS:
     orient = {"nu": "north_up", "tu": "track_up"}[tag[:2]]
     extra = ""
@@ -31,6 +33,8 @@ for tag in TAGS:
         extra += "      gl_layers: true\n"
     if "s" in tag[2:]:
         extra += "      gl_smooth: true\n"
+    if "t" in tag[2:]:
+        extra += "      gl_turn_deg: 5\n      gl_pan_px: 4\n"
     d = os.path.join(out, tag)
     shutil.rmtree(d, ignore_errors=True)
     shutil.copytree(base, d)

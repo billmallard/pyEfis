@@ -29,6 +29,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--data", required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--gl", action="store_true")
+ap.add_argument("--turn", action="store_true", help="turn mode: gl_turn_deg 5, gl_pan_px 4")
 ap.add_argument("--smooth", action="store_true")
 ap.add_argument("--style", default="standard", choices=["standard", "vfr"])
 ap.add_argument("--orient", default="tu", choices=["nu", "tu"])
@@ -75,7 +76,8 @@ def build():
         range_ladder="2,200,500,1500", layer_fixes=True, layer_airways=True,
         map_perf_overlay=False, orientation={"nu": "north_up", "tu": "track_up"}[a.orient],
         layer_glide=True, layer_nexrad=True, nexrad_control=True, layer_flight_category=True,
-        gl_layers=a.gl, gl_smooth=a.smooth, touch_gestures=True)
+        gl_layers=a.gl, gl_smooth=a.smooth,
+        gl_turn_deg=5.0 if a.turn else 0.0, gl_pan_px=4.0 if a.turn else 0.5, touch_gestures=True)
     if a.style == "vfr":
         opts.update(charts_path=charts, layer_charts=True, map_style="vfr")
     for k, v in opts.items():
@@ -169,7 +171,7 @@ def rotate(w):
     w._gesture_phase(GS.GestureFinished)
 
 
-out = {"rev": None, "gl": a.gl, "smooth": a.smooth, "style": a.style, "orient": a.orient,
+out = {"rev": None, "gl": a.gl, "smooth": a.smooth, "turn": a.turn, "style": a.style, "orient": a.orient,
        "platform": None, "map_module": moving_map.__file__, "runs": []}
 import subprocess  # noqa: E402
 out["rev"] = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True,

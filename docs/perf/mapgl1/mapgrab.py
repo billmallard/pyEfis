@@ -30,6 +30,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--data", required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--gl", action="store_true", help="gl_layers: true (the prototype)")
+ap.add_argument("--turn", action="store_true", help="turn mode: gl_turn_deg 5, gl_pan_px 4")
 ap.add_argument("--smooth", action="store_true", help="gl_smooth: true (filter every window)")
 ap.add_argument("--w", type=int, default=662)
 ap.add_argument("--h", type=int, default=545)
@@ -84,7 +85,8 @@ def build(orient, style):
         range_ladder="2,200,500,1500", layer_fixes=True, layer_airways=True,
         map_perf_overlay=False, orientation={"nu": "north_up", "tu": "track_up"}[orient],
         layer_glide=True, layer_nexrad=True, nexrad_control=True, layer_flight_category=True,
-        gl_layers=a.gl, gl_smooth=a.smooth)
+        gl_layers=a.gl, gl_smooth=a.smooth,
+        gl_turn_deg=5.0 if a.turn else 0.0, gl_pan_px=4.0 if a.turn else 0.5)
     if style == "vfr":
         opts.update(charts_path=charts, layer_charts=True, map_style="vfr")
     for k, v in opts.items():
@@ -110,7 +112,7 @@ def settle(w, secs=25.0):
 
 rev = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 styles = [s for s in a.styles.split(",") if s != "vfr" or charts]
-meta = {"rev": rev, "map_module": moving_map.__file__, "gl": a.gl, "smooth": a.smooth,
+meta = {"rev": rev, "map_module": moving_map.__file__, "gl": a.gl, "smooth": a.smooth, "turn": a.turn,
         "size": [a.w, a.h], "range_nm": a.range, "font": a.font,
         "platform": app.platformName(), "charts": charts, "sets": {}}
 for orient in a.orients.split(","):
