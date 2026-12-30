@@ -84,7 +84,20 @@ airplane is doing and what the button will do first:
   missed approach, and the turn the airplane starts as soon as you touch the
   button.
 
-The button starts the missed approach.
+The button starts the missed approach. It also sets ALT SEL to the missed
+approach altitude, the highest altitude the missed approach is coded to, when
+the airplane is not descending and ALT SEL is not already above you. The
+strip then names the altitude it will set:
+
+![The strip at the missed approach point when the button will also set ALT SEL, 2x nearest-neighbour, at the page's 649 px width: MAP: STRAIGHT AHEAD 096 degrees over Fly the missed: right turn, ALT SEL 4600, and the Fly the missed button](../images/flightplan/map_strip_altsel_2x.png)
+
+After the touch the page says what it did: `ALT SEL 4600: the missed
+approach altitude at BOYVA`. Touched while descending (in VS toward the MDA,
+for example) it leaves ALT SEL where it is, so the airplane still levels at
+the MDA, and says `Descending: ALT SEL left at 2120`: set the altitude
+yourself once you are climbing. An altitude you have set above the airplane
+(ATC's) is never changed: `ALT SEL left at 5000: above the airplane`. Check
+the value against the chart, as for any coded altitude.
 
 ## Building a plan
 
