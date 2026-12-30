@@ -1310,21 +1310,25 @@ _register(InstrumentSpec(
         # AFC4: the autopilot's selected vertical speed.
         Prop("vs_bug", "boolean", default=True, label="VSSEL bug",
              help="the VSSEL bug on the scale while the autopilot reports "
-                  "VS active"),
+                  "VS active",
+             group="display", tier="advanced"),
         Prop("vs_bug_color", "color", default="#00ffff",
              label="VSSEL bug color",
-             help="colour of the VSSEL bug and the target box value"),
+             help="colour of the VSSEL bug and the target box value",
+             group="colour", tier="advanced", depends_on="vs_bug"),
         # APTGT2: the selected vertical speed as a box at the top of the tape.
         Prop("vs_box", "boolean", default=True, label="VSSEL box",
              help="a box at the top of the tape showing the autopilot's "
                   "selected vertical speed (dashes when not set); turn off "
-                  "on a narrow layout"),
+                  "on a narrow layout",
+             group="display", tier="basic"),
         Prop("touch_edit", "boolean", default=True,
              label="Touch to set VSSEL",
              help="touch the VSSEL box, then turn the knob to set the "
                   "autopilot's target vertical speed: inner ring 100 fpm, "
                   "outer ring 500 fpm, push syncs to the current vertical "
-                  "speed"),
+                  "speed",
+             group="controls", tier="advanced", depends_on="vs_box"),
         _encoder_order_prop(),
     ],
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
@@ -1786,12 +1790,19 @@ _register(InstrumentSpec(
     builder=build_static_text,
     properties=[
         Prop("text", "string", default="Text", label="Text", required=True,
-             apply="special", help="the fixed text to display"),
+             apply="special",
+             help="the words the box shows; they never change while the "
+                  "panel runs",
+             group="text", tier="basic"),
         Prop("alignment", "enum", default="AlignLeft",
              enum=["AlignLeft", "AlignCenter", "AlignRight"], label="Alignment",
-             help="horizontal text alignment within the widget"),
+             help="where the text sits across the box: AlignLeft, "
+                  "AlignCenter or AlignRight",
+             group="text", tier="advanced"),
         Prop("font_mask", "string", default="", label="Font mask",
-             help="widest string the text reserves space for (sizing)"),
+             help="the widest text you expect, as sample characters: the "
+                  "text is sized so it fits. Empty: sized to the box height",
+             group="text", tier="advanced"),
     ],
 ))
 
@@ -2518,13 +2529,25 @@ _register(InstrumentSpec(
     builds_in_isolation=False,
     properties=[
         Prop("socket", "string", required=True, apply="special",
-             label="Wayland socket", help="weston -S socket name"),
+             label="Wayland socket",
+             help="the name of the socket the embedded compositor opens; "
+                  "the program inside it connects by this name. Required",
+             group="data", tier="basic"),
         Prop("ini", "string", required=True, apply="special",
-             label="weston.ini", help="path (under the config dir) to weston.ini"),
+             label="weston.ini",
+             help="the compositor's settings file, named relative to the "
+                  "panel's config folder. Required",
+             group="data", tier="basic"),
         Prop("command", "string", required=True, apply="special",
-             label="Command", help="program to launch inside the compositor"),
+             label="Command",
+             help="the program the compositor runs inside this panel cell. "
+                  "Required",
+             group="data", tier="basic"),
         Prop("args", "string", required=True, apply="special",
-             label="Arguments", help="arguments passed to the command"),
+             label="Arguments",
+             help="the arguments passed to that program, written as one "
+                  "line. Required; leave it empty for none",
+             group="data", tier="basic"),
     ],
 ))
 
@@ -2600,7 +2623,11 @@ _register(InstrumentSpec(
         # Structured option (list of {name, file}); represented as a single
         # config value until the Prop model grows an explicit list/object kind.
         Prop("lists", "string", required=True, apply="special",
-             label="Lists", help="selectable lists -- list of {name, file} entries"),
+             label="Lists",
+             help="the lists the box offers: each has a name shown to pick "
+                  "it and a list file read from the panel's config folder",
+             group="data", tier="basic",
+             doc="Widgets-Text-and-Interactive#listbox"),
         _encoder_order_prop(),
     ],
     encoder=EncoderSupport(selectable=True, editable=True),
@@ -2621,33 +2648,40 @@ _register(InstrumentSpec(
     offscreen_renderable=True,
     properties=[
         Prop("checklists", "string", apply="special", label="Checklists",
-             help="inline checklist set: a list of checklist objects, each "
-                  "{id, title, category, sections|items} (challenge/response "
-                  "items). Phase 1 authors this by hand; later the configurator "
-                  "builds it per-aircraft"),
+             help="the checklists this instrument offers, each with a "
+                  "title, a category and its challenge and response items, "
+                  "optionally in sections",
+             group="data", tier="basic",
+             doc="Widgets-Text-and-Interactive#checklist"),
         Prop("hmi_group", "string", default="", label="HMI group",
-             help="optional name so a Button's 'checklist ...' actions can "
-                  "target this checklist; blank = every checklist on the screen"),
+             help="a name screen buttons use to work this checklist when a "
+                  "screen has more than one; blank answers every button",
+             group="controls", tier="advanced"),
         Prop("text_color", "color", default="#ffffff", label="Item colour",
              help="colour of an un-acknowledged item's challenge text",
-             token="ink.primary"),
+             token="ink.primary",
+             group="colour", tier="advanced"),
         Prop("response_color", "color", default="#00ffff",
              label="Response colour",
              help="colour of the challenge-response value (the right-hand text)",
-             token="accent"),
+             token="accent",
+             group="colour", tier="advanced"),
         Prop("done_color", "color", default="#00ff00",
              label="Acknowledged colour",
              help="colour of an item once it has been acknowledged",
-             token="state.valid"),
+             token="state.valid",
+             group="colour", tier="advanced"),
         Prop("current_color", "color", default="#ffaa00",
              label="Current-row colour",
              help="highlight colour of the current row while the encoder is "
                   "controlling the checklist",
-             token="state.caution"),
+             token="state.caution",
+             group="colour", tier="advanced"),
         Prop("section_color", "color", default="#aaaaaa",
              label="Section colour",
              help="colour of section subheaders and the progress line",
-             token="ink.muted"),
+             token="ink.muted",
+             group="colour", tier="advanced"),
         _encoder_order_prop(),
     ],
     encoder=EncoderSupport(selectable=True, editable=True),
@@ -2776,17 +2810,22 @@ _register(InstrumentSpec(
              enum=["nearest", "destination", "typed"], label="Station",
              help="station shown first: the nearest airport, the active "
                   "flight plan's destination airport, or the typed station "
-                  "below; the pilot can change it on the page"),
+                  "below; the pilot can change it on the page",
+             group="data", tier="basic"),
         Prop("station", "string", default="", label="Typed station",
-             help="station identifier used when Station is typed (KSBA)"),
+             help="station identifier used when Station is typed (KSBA)",
+             group="data", tier="basic"),
         Prop("nasr_db_path", "string", default="", label="Airport db path",
-             help="NASR airports.sqlite for the nearest airport (same path "
-                  "as the flight plan's nasr_db_path); blank: NRST shows no "
-                  "station"),
+             help="the airport database from the navdata pack on the "
+                  "device, used to find the nearest airport; the same file "
+                  "the flight plan uses. Empty: NRST shows no station",
+             group="data", tier="basic",
+             doc="Widgets-Navigation#weather_page"),
         Prop("refresh_s", "number", default=30.0, minimum=5.0, maximum=300.0,
              step=5.0, label="Refresh (s)",
              help="how often the page asks the gateway again; the page is "
-                  "drawn old after three periods with no answer"),
+                  "drawn old after three periods with no answer",
+             group="behaviour", tier="advanced", unit="s"),
     ],
     preview={"station": "KCVG"},
 ))
@@ -3146,7 +3185,8 @@ _register(InstrumentSpec(
              label="As of start, by default",
              help="the panel opens with AS OF START on, so FULL, TABS and SET "
                   "apply the load as of engine start (@START) and keep the "
-                  "burn since; the gateway refuses it without a tach"),
+                  "burn since; the gateway refuses it without a tach",
+             group="behaviour", tier="basic"),
     ],
     preview={"status": "LOAD SET", "result": "DONE FULL 48.0"},
 ))
@@ -3592,7 +3632,10 @@ _register(InstrumentSpec(
     hidden=True,
     properties=[
         Prop("back_screen", "string", default="DataStatus",
-             label="Back screen", help="screen the Back button returns to"),
+             label="Back screen",
+             help="the screen the Back key returns to, by its name in the "
+                  "panel; the data status screen unless set",
+             group="behaviour", tier="basic"),
     ],
 ))
 
@@ -3692,11 +3735,15 @@ _register(InstrumentSpec(
         # recomputes it from the box size on resize (fit_to_mask), so it was a
         # no-op option. Use the common font_percent to scale instead.
         Prop("fg_color", "color", default="#ffffff", label="Foreground",
-             help="heading-text colour",
-             token="ink.primary"),
+             help="colour of the heading digits and the degree sign in "
+                  "the box",
+             token="ink.primary",
+             group="colour", tier="advanced"),
         Prop("bg_color", "color", default="#000000", label="Background",
-             help="background-box fill colour",
-             token="surface.base"),
+             help="fill colour of the box behind the heading, at the "
+                  "background opacity",
+             token="surface.base",
+             group="colour", tier="advanced"),
         _bg_opacity_prop(),
     ],
 ))
@@ -3709,13 +3756,16 @@ _register(InstrumentSpec(
     properties=[
         Prop("default_tab", "integer", default=0, minimum=0,
              label="Default tab",
-             help="tab index shown on screen load/power-up -- always this "
-                  "fixed tab, never the last one selected (v1, see "
-                  "pyEfis#131 open question 2)"),
+             help="which tab shows when the screen opens, counting from 0 "
+                  "for the first; it always opens there, not on the tab last "
+                  "used. A number past the last tab opens the first",
+             maximum=20,
+             group="behaviour", tier="basic", unit="none"),
         Prop("tab_position", "enum", default="top",
              enum=["top", "bottom", "left", "right"], label="Tab bar edge",
              help="which edge of the container the tab bar sits on; "
-                  "left/right also rotate the tab labels"),
+                  "left/right also rotate the tab labels",
+             group="display", tier="advanced"),
         # Unset (None) means no override -- the tab bar reads the inherited
         # central-palette legibility floor (screenbuilder.py Screen.__init__)
         # instead. Consistent with how HSI/tapes expose fg_color/bg_color,
@@ -3723,10 +3773,12 @@ _register(InstrumentSpec(
         # panel differ from the floor only when it chooses to.
         Prop("fg_color", "color", default=None, label="Tab bar foreground",
              help="tab label colour; unset inherits the screen's legible "
-                  "default"),
+                  "default",
+             group="colour", tier="advanced"),
         Prop("bg_color", "color", default=None, label="Tab bar background",
              help="tab bar fill colour; unset inherits the screen's "
-                  "legible default"),
+                  "legible default",
+             group="colour", tier="advanced"),
     ],
     containers=[
         ContainerSlot(
