@@ -3088,11 +3088,16 @@ class FlightPlan(QWidget):
     # -- PROC page (PA7, billmallard/pyEfis#238) -------------------------------
     def _open_proc_page(self, kind=None):
         """The PROC page for *kind* (``departure``/``arrival``/``approach``),
-        the approach by default, with the airport the guide would offer:
-        the departure airport for a departure, the destination otherwise."""
+        the approach by default. With a procedure of *kind* loaded, its
+        airport, procedure, transition and runway are selected
+        (:meth:`_loaded_selection`, PROCSEL1); otherwise only the airport
+        the guide would offer: the departure airport for a departure, the
+        destination otherwise. Nothing in the plan changes until Load."""
         kind = kind if kind in fp_proc.PAGE_KINDS else "approach"
-        self._proc = {"kind": kind, "airport": self._proc_default_airport(kind),
-                      "proc": None, "transition": None, "runway": None, "message": ""}
+        sel = self._loaded_selection(kind) or {
+            "airport": self._proc_default_airport(kind), "proc": None, "transition": None,
+            "runway": None}
+        self._proc = {"kind": kind, **sel, "message": ""}
         self._proc_picker = None
         self._page = "proc"
         self.update()
@@ -3298,38 +3303,112 @@ class FlightPlan(QWidget):
         return self._plan.segments[ks[0]].ident if ks else ""
 
     # -- Charts page (PA12) ---------------------------------------------------
-    def _loaded_approach(self):
-        """``(airport, procedure, name)`` for the loaded approach: its name as
-        the FPL page shows it (``ILS07``), the airport it serves and its
-        procedures-pack row. ``(None, None, "")`` with no approach loaded;
-        the airport or the row is None when it cannot be found.
+    def _loaded_procedure(self, kind):
+        """``(airport, procedure, name, segment)`` for the plan's loaded
+        procedure of page *kind*: the airport it serves, its procedures-pack
+        row, its name as the FPL page shows it (``ILS07``) and its segment
+        (an approach's, not its missed approach's). ``(None, None, "",
+        None)`` with none loaded; the airport or the row is None when it
+        cannot be found.
 
-        The segment carries no airport, so the airport is the first one the
-        approach's name is found at, trying the airports the plan flies to
-        after it, then every airport in the plan, then the airports nearest
-        the approach's last fix."""
+        The segment carries no airport. With its coded ident (``pid``) the
+        row is that ident wherever the pack codes it; without one (a plan
+        from before FPLX7), the first row of that name at the airports the
+        plan flies to after it (before it, for a departure), then every
+        airport in the plan, then the airports nearest its fix. ``D`` and
+        ``S`` approaches share a name, so the name is the fallback only.
+        Where several rows match (``R25`` at many airports) the one whose
+        legs name most of the segment's fixes wins, the candidate airports
+        breaking a tie; a row naming none of them is not the loaded one --
+        it stays unfound rather than guessed. The airport of an unfound row
+        is the first candidate."""
         segs = self._plan.segments
-        k = next((n for n, seg in enumerate(segs) if seg.kind == "approach"), None)
+        seg_kind = fp_proc.SEGMENT_KINDS[kind][0]
+        k = next((n for n, seg in enumerate(segs) if seg.kind == seg_kind), None)
         if k is None:
-            return None, None, ""
-        name = (segs[k].ident or "").strip().upper().split(".")[0]
+            return None, None, "", None
+        seg = segs[k]
+        name = (seg.ident or "").strip().upper().split(".")[0]
 
         def airports(seq):
             return [s.legs[0].id for s in seq
                     if s.kind == "waypoint" and s.legs[0].type == "airport"]
 
-        candidates = airports(segs[k + 1:]) + airports(segs)
-        fixed = [wp for wp in segs[k].legs if wp.lat is not None and wp.lon is not None]
+        served = segs[:k][::-1] if kind == "departure" else segs[k + 1:]
+        candidates = airports(served) + airports(segs)
+        fixed = [wp for wp in seg.legs if wp.lat is not None and wp.lon is not None]
         if fixed:
+            at = fixed[0] if kind == "departure" else fixed[-1]
             near = self._ensure_waypoint_index().nearest(
-                fixed[-1].lat, fixed[-1].lon, types=frozenset({"airport"}))
+                at.lat, at.lon, types=frozenset({"airport"}))
             candidates += [entry[0].id for entry in near[:5]]
+        candidates = list(dict.fromkeys(candidates))
         index = self._ensure_procedure_index()
-        for apt in dict.fromkeys(candidates):
-            for proc in index.procedures_at(apt, "approach"):
-                if fp_proc.procedure_name(proc) == name:
-                    return apt, proc, name
-        return (candidates[0] if candidates else None), None, name
+        pack_kind = fp_proc.PACK_KIND[kind]
+        if seg.pid:
+            rows = index.fixes_by_ident(pack_kind, seg.pid)
+        else:
+            rows = [(proc, None) for apt in candidates for proc in index.procedures_at(apt, pack_kind)
+                    if fp_proc.procedure_name(proc) == name]
+        seg_fixes = {fp_vocab.norm(wp.id) for wp in seg.legs if wp.id}
+        rank = {apt: n for n, apt in enumerate(candidates)}
+        best = None
+        for n, (proc, fixes) in enumerate(rows):
+            if fixes is None:
+                fixes = self._procedure_fixes(index, proc)
+            score = len(seg_fixes & fixes)
+            if seg_fixes and not score:
+                continue
+            key = (-score, rank.get(proc.airport, len(rank)), n)
+            if best is None or key < best[0]:
+                best = (key, proc)
+        if best is not None:
+            return best[1].airport, best[1], name, seg
+        return (candidates[0] if candidates else None), None, name, seg
+
+    @staticmethod
+    def _procedure_fixes(index, proc):
+        return frozenset(fp_vocab.norm(leg.fix_id) for t in index.transitions_for(proc.id)
+                         for leg in index.legs_for(t.id) if leg.fix_id)
+
+    def _loaded_approach(self):
+        """``(airport, procedure, name)`` for the loaded approach
+        (:meth:`_loaded_procedure`)."""
+        return self._loaded_procedure("approach")[:3]
+
+    def _loaded_selection(self, kind):
+        """The PROC page's starting fields for the plan's loaded procedure of
+        *kind* (PROCSEL1, billmallard/pyEfis#1160): ``{airport, proc,
+        transition, runway}``, or None with none loaded. A field the
+        installed pack cannot match stays None -- a procedure missing from
+        the cycle keeps only its airport, a missing transition or runway
+        keeps the procedure.
+
+        The segment's coded ``trn``/``rwy`` (FPLX7) name the transition and
+        runway. Vectors to final and a SID or STAR with no transition code
+        none, so those come from the segment's name (``ILS07.VECTORS``,
+        ``FLOUT5.RW07``), as does all of it on a plan from before FPLX7."""
+        airport, proc, _name, seg = self._loaded_procedure(kind)
+        if seg is None:
+            return None
+        sel = {"airport": airport or self._proc_default_airport(kind), "proc": proc,
+               "transition": None, "runway": None}
+        if proc is None:
+            return sel
+        index = self._ensure_procedure_index()
+        transitions = fp_proc.transition_choices(index, proc)
+        runways = fp_proc.runway_choices(index, proc)
+        parts = [fp_vocab.norm(p) for p in (seg.ident or "").split(".")[1:]]
+        runway = fp_proc.runway_label(seg.rwy) if seg.rwy and proc.kind != "approach" else ""
+        if not runway:
+            runway = next((p for p in parts if p in runways), "")
+        transition = fp_vocab.norm(seg.trn) or next(
+            (p for p in parts if p in transitions and p != fp_proc.NO_TRANSITION), "")
+        if not transition and proc.kind != "approach" and not [p for p in parts if p != runway]:
+            transition = fp_proc.NO_TRANSITION
+        sel["runway"] = runway if runway in runways else None
+        sel["transition"] = transition if transition in transitions else None
+        return sel
 
     def _open_charts_page(self):
         """The Charts page: the loaded approach's plate when exactly one

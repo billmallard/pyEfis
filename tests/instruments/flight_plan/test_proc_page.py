@@ -412,3 +412,231 @@ def test_the_preview_and_the_fixes_sheet_name_an_expired_cycle(page, monkeypatch
     assert page._cycle_text("2609") == ("AIRAC 2609 EXPIRED", "#ffb000")
     monkeypatch.setattr(airac, "utc_today", lambda: DURING_2609)
     assert page._cycle_text("2609") == ("AIRAC 2609", "#9a9a9a")
+
+
+# ---------------------------------------------------------------------------
+# PROCSEL1 (billmallard/pyEfis#1160): the page opens on what is loaded
+# ---------------------------------------------------------------------------
+# Synthetic approaches beside KSBA's real ones, for the cases the golden
+# fixture has none of: an RNAV 25 coded R25 at KSBA and at KOXR (one coded
+# ident, two airports), and a VOR/DME 25 coded D25 and S25 at KSBA (one
+# display name, two procedures). Fix names starting Z are made up.
+KOXR = (34.20081, -119.20716)
+
+
+def _leg(trans, seq, pt, fix_id, lat, lon, flags=0, fix_type="waypoint"):
+    return (trans, seq, pt, fix_id, lat, lon, fix_type, None, None, None, None, None, None,
+            None, None, None, None, None, None, flags, None, None, None, None)
+
+
+def _approach(proc_id, trans_id, airport, ident, kind_letter, enroute, fixes, centre):
+    """A procedure row, its en-route and common transitions and their legs:
+    *enroute* -> IAF, then IF, FAF, RW25 (MAP) and a first missed fix."""
+    lat, lon = centre
+    proc = (proc_id, airport, "approach", ident, "25", kind_letter, None, "2609")
+    trans = [(trans_id, proc_id, "enroute", enroute), (trans_id + 1, proc_id, "common", None)]
+    if_, faf, missed = fixes
+    legs = [_leg(trans_id, 10, "IF", enroute, lat + 0.3, lon + 0.3, 2),
+            _leg(trans_id, 20, "TF", if_, lat + 0.1, lon + 0.2),
+            _leg(trans_id + 1, 10, "IF", if_, lat + 0.1, lon + 0.2),
+            _leg(trans_id + 1, 20, "TF", faf, lat + 0.05, lon + 0.1, 4),
+            _leg(trans_id + 1, 30, "TF", "RW25", lat, lon + 0.01, 8, "runway"),
+            _leg(trans_id + 1, 40, "TF", missed, lat - 0.05, lon - 0.1, 32)]
+    return proc, trans, legs
+
+
+_EXTRA = [
+    _approach(4, 20, "KSBA", "R25", "R", "ZSBAT", ("ZSBA1", "ZSBA2", "ZSBA3"),
+              ksba_procedures.KSBA),
+    _approach(5, 30, "KOXR", "R25", "R", "ZOXRT", ("ZOXR1", "ZOXR2", "ZOXR3"), KOXR),
+    _approach(6, 40, "KSBA", "D25", "D", "ZDDDD", ("ZDME1", "ZDME2", "ZDME3"),
+              ksba_procedures.KSBA),
+    _approach(7, 50, "KSBA", "S25", "S", "ZSSSS", ("ZSME1", "ZSME2", "ZSME3"),
+              ksba_procedures.KSBA),
+]
+
+
+def _pack(path, drop_procs=(), drop_transitions=()):
+    procs = ksba_procedures.PROCEDURES + [p for p, _t, _l in _EXTRA]
+    trans = ksba_procedures.TRANSITIONS + [t for _p, ts, _l in _EXTRA for t in ts]
+    legs = ksba_procedures.LEGS + [leg for _p, _t, ls in _EXTRA for leg in ls]
+    procs = [p for p in procs if p[0] not in drop_procs]
+    trans = [t for t in trans if t[0] not in drop_transitions and t[1] not in drop_procs]
+    keep = {t[0] for t in trans}
+    legs = [leg for leg in legs if leg[0] in keep]
+    return str(ksba_procedures.build(path, procedures=procs, transitions=trans, legs=legs))
+
+
+@pytest.fixture()
+def _segment_codes(fix):
+    """A gateway with the segment table's coded fields (FPLX7), defined
+    before the page's bridge probes for them."""
+    for key, dtype, blank in fixbridge.segment_code_key_specs():
+        _define(fix, key, dtype, blank)
+
+
+@pytest.fixture()
+def loaded_page(_segment_codes, page, tmp_path):
+    assert page._bridge.segment_codes
+    page.procedures_db_path = _pack(tmp_path / "procsel1.sqlite")
+    return page
+
+
+def _load_at(w, fix, kind, airport, ident, transition, runway=None):
+    """Load a procedure through the page as a pilot would, then close it."""
+    w._open_proc_page(kind)
+    w._proc_set_airport(airport)
+    w._proc_pick("proc", w._ensure_procedure_index().find(airport, proc_load.PACK_KIND[kind],
+                                                          ident))
+    w._proc_pick("transition", transition)
+    if runway:
+        w._proc_pick("runway", runway)
+    w._proc_load()
+    assert w._page == "fpl", w._proc and w._proc["message"]
+    _engine_loads(w, fix)
+
+
+def _selection(w):
+    st = w._proc
+    proc = st["proc"]
+    return (st["kind"], st["airport"], proc and (proc.airport, proc.ident), st["transition"],
+            st["runway"])
+
+
+def _open_from_footer(w):
+    _press(w, "touch", _by_callback(w._footer_proc))
+
+
+def _open_from_proc_button(w):
+    w._act_page("proc")
+
+
+def _open_from_segment_menu(w):
+    w._open_seg_menu(next(k for k, s in enumerate(w._plan.segments) if s.kind == "approach"))
+    w._seg_menu_select_procedure()
+
+
+@pytest.mark.parametrize("opener", [_open_from_footer, _open_from_proc_button,
+                                    _open_from_segment_menu])
+def test_proc_opens_on_the_loaded_approach_and_its_transition(loaded_page, fix, opener):
+    _load_at(loaded_page, fix, "approach", "KSBA", "I07", "GVO")
+    opener(loaded_page)
+    assert loaded_page._page == "proc"
+    assert _selection(loaded_page) == ("approach", "KSBA", ("KSBA", "I07"), "GVO", None)
+    # Complete as it stands: Load is live, and the preview is the loaded one.
+    assert loaded_page._proc_ready()
+    segments, error = loaded_page._proc_preview()
+    assert error is None and segments[0].ident == "ILS07.GVO"
+
+
+def test_a_vectors_approach_shows_vectors(loaded_page, fix):
+    _load_at(loaded_page, fix, "approach", "KSBA", "I07", "VECTORS")
+    assert [s.trn for s in loaded_page._plan.segments if s.kind == "approach"] == [""]
+    loaded_page._footer_proc()
+    assert _selection(loaded_page) == ("approach", "KSBA", ("KSBA", "I07"), "VECTORS", None)
+
+
+def test_an_approach_at_another_airport_than_the_destination(loaded_page, fix):
+    # Destination KSBA; the pilot picked KOXR's RNAV 25. KSBA codes an R25
+    # too, and the plan names only KSBA: the legs say which R25 is loaded.
+    _load_at(loaded_page, fix, "approach", "KOXR", "R25", "ZOXRT")
+    assert fp_model.destination_airport(loaded_page._plan).id == "KSBA"
+    loaded_page._footer_proc()
+    assert _selection(loaded_page) == ("approach", "KOXR", ("KOXR", "R25"), "ZOXRT", None)
+    assert loaded_page._loaded_approach()[:2] == ("KOXR", loaded_page._proc["proc"])
+
+
+def test_two_approaches_with_one_name_are_told_apart_by_their_code(loaded_page, fix):
+    _load_at(loaded_page, fix, "approach", "KSBA", "S25", "ZSSSS")
+    seg = next(s for s in loaded_page._plan.segments if s.kind == "approach")
+    assert (seg.ident, seg.pid) == ("VORDME25.ZSSSS", "S25")
+    loaded_page._footer_proc()
+    assert _selection(loaded_page) == ("approach", "KSBA", ("KSBA", "S25"), "ZSSSS", None)
+    # The Charts page reads the same answer (it matched by name, D25 first).
+    assert loaded_page._loaded_approach()[1].ident == "S25"
+
+
+def test_a_plan_from_before_the_coded_idents_matches_by_name(loaded_page, fix):
+    _load_at(loaded_page, fix, "approach", "KSBA", "I07", "GVO")
+    for seg in loaded_page._plan.segments:
+        seg.pid = seg.trn = seg.rwy = ""
+    loaded_page._footer_proc()
+    assert _selection(loaded_page) == ("approach", "KSBA", ("KSBA", "I07"), "GVO", None)
+
+
+def test_an_approach_missing_from_the_cycle_keeps_only_the_airport(loaded_page, fix, tmp_path):
+    _load_at(loaded_page, fix, "approach", "KSBA", "I07", "GVO")
+    loaded_page.procedures_db_path = _pack(tmp_path / "no_i07.sqlite", drop_procs={3})
+    loaded_page._footer_proc()
+    assert _selection(loaded_page) == ("approach", "KSBA", None, None, None)
+
+
+def test_a_transition_missing_from_the_cycle_keeps_the_approach(loaded_page, fix, tmp_path):
+    _load_at(loaded_page, fix, "approach", "KSBA", "I07", "GVO")
+    loaded_page.procedures_db_path = _pack(tmp_path / "no_gvo.sqlite", drop_transitions={13})
+    loaded_page._footer_proc()
+    assert _selection(loaded_page) == ("approach", "KSBA", ("KSBA", "I07"), None, None)
+    # Not guessed: GOLET is now the only transition but is not the loaded one.
+    assert not loaded_page._proc_ready()
+
+
+def test_a_loaded_sid_opens_with_its_runway_and_transition(loaded_page, fix):
+    loaded_page._plan = fp_model.FlightPlan(waypoints=[KSBA.copy(), RZS.copy()])
+    _load_at(loaded_page, fix, "departure", "KSBA", "FLOUT5", "VTU", runway="RW07")
+    loaded_page._footer_proc()
+    # PROC opens on Approach; the Departure tab comes up on the SID.
+    assert _selection(loaded_page) == ("approach", "KSBA", None, None, None)
+    _press(loaded_page, "touch", _tab(0))
+    assert _selection(loaded_page) == ("departure", "KSBA", ("KSBA", "FLOUT5"), "VTU", "RW07")
+
+
+def test_a_sid_with_no_transition_opens_on_none(loaded_page, fix):
+    loaded_page._plan = fp_model.FlightPlan(waypoints=[KSBA.copy(), RZS.copy()])
+    _load_at(loaded_page, fix, "departure", "KSBA", "FLOUT5", "NONE", runway="RW25")
+    loaded_page._open_proc_page("departure")
+    assert _selection(loaded_page) == ("departure", "KSBA", ("KSBA", "FLOUT5"), "NONE", "RW25")
+
+
+def test_a_loaded_star_opens_with_its_transition_and_runway(loaded_page, fix):
+    _load_at(loaded_page, fix, "arrival", "KSBA", "PITBL2", "HEC", runway="RW25")
+    loaded_page._open_seg_menu(
+        next(k for k, s in enumerate(loaded_page._plan.segments) if s.kind == "arrival"))
+    loaded_page._seg_menu_select_procedure()
+    assert _selection(loaded_page) == ("arrival", "KSBA", ("KSBA", "PITBL2"), "HEC", "RW25")
+
+
+def test_no_procedure_loaded_opens_as_before(loaded_page):
+    loaded_page._footer_proc()
+    assert _selection(loaded_page) == ("approach", "KSBA", None, None, None)
+    for kind in ("departure", "arrival"):
+        loaded_page._proc_select_kind(kind)
+        assert _selection(loaded_page)[2:] == (None, None, None)
+
+
+def test_opening_and_closing_leaves_the_plan_unchanged(loaded_page, fix):
+    _load_at(loaded_page, fix, "approach", "KSBA", "I07", "GVO")
+    before = loaded_page._plan.to_json()
+    seq = fix.db.get_item("FPLSEQ").value
+    loaded_page._footer_proc()
+    for kind in ("departure", "arrival", "approach"):
+        loaded_page._proc_select_kind(kind)
+    _press(loaded_page, "touch", lambda layer: layer[0])          # the X
+    assert loaded_page._page == "fpl"
+    assert loaded_page._plan.to_json() == before
+    assert fix.db.get_item("FPLSEQ").value == seq
+
+
+def test_changing_the_airport_or_approach_clears_what_is_below(loaded_page, fix):
+    _load_at(loaded_page, fix, "approach", "KSBA", "I07", "GVO")
+    loaded_page._footer_proc()
+    loaded_page._proc_pick("proc", loaded_page._ensure_procedure_index().find(
+        "KSBA", "approach", "R25"))
+    assert _selection(loaded_page) == ("approach", "KSBA", ("KSBA", "R25"), None, None)
+    loaded_page._proc_set_airport("KOXR")
+    assert _selection(loaded_page) == ("approach", "KOXR", None, None, None)
+
+
+def test_the_pack_finds_a_coded_ident_at_every_airport(loaded_page):
+    rows = loaded_page._ensure_procedure_index().fixes_by_ident("approach", "R25")
+    assert [(p.airport, "ZOXR1" in fixes, "RW25" in fixes) for p, fixes in rows] == [
+        ("KOXR", True, True), ("KSBA", False, True)]
