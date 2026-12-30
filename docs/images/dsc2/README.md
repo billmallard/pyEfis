@@ -106,6 +106,18 @@ switch.
 - `option_diff_part10.txt`: the field-by-field comparison, with the one
   option that gained a range listed at the top.
 
+## Part 11: the CAS window and the CAS marker
+
+- `part11_before_after.png`: top the CAS window; middle and bottom the CAS
+  marker in its two flash phases. Left `origin/dev`, right the branch,
+  `tools/render_instrument.py` with no options. Each pair is pixel-identical.
+  The marker flashes on the clock while its demo message is unacknowledged,
+  so a before and an after rendered a moment apart can land in different
+  phases; the two pairs shown were each rendered back to back in one phase,
+  and each tree drew both phases.
+- `option_diff_part11.txt`: the field-by-field comparison. Only presentation
+  fields moved, and no option gained a range.
+
 ## Regenerate
 
 From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`:
@@ -116,7 +128,8 @@ for t in moving_map atitude_indicator virtual_vfr horizontal_situation_indicator
          vertical_bar_gauge horizontal_bar_gauge arc_gauge numeric_display \
          altimeter_tape flight_plan com_radio nav_radio \
          annunciator autopilot_panel value_text xpdr \
-         audio_panel nav_status airspeed_tape altimeter_trend_tape; do
+         audio_panel nav_status airspeed_tape altimeter_trend_tape \
+         cas_window cas_marker; do
   PYTHONPATH=src python3 tools/render_instrument.py $t -o after_$t.png
   (cd $DEV && PYTHONPATH=src python3 tools/render_instrument.py $t -o before_$t.png)
 done
