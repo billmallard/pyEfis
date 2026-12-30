@@ -8,6 +8,10 @@ lock, with every bench restored. Harness and prototypes: `tools/render1/`. Every
 
 ## The answer
 
+Architecture reviewed this record (AER-9500, verdict on pyEfis#1177): the recommendation stands, and the cost of
+moving was understated. Its corrections are applied below: the screen builder, the registry, the frame pipeline, the
+overlays and the single focus in "What moving costs"; the render-thread risk; the deployed runtime; and QUICK1-5.
+
 **Recommendation: move part.** Move the instruments' drawing to Qt Quick's scene graph, one window at a time, starting
 with the second display. Keep Python for the model, the FIX bindings and the screen builder's configuration. In
 parallel, cut the GPU cost of the synthetic vision scene. Neither the stack change nor anything else reaches 30 a second
@@ -34,7 +38,7 @@ The choice is Bill's. These measurements support it:
 | C++ core through the same QPainter (`sys-cxx`) | 30.3, 15.8 | 51.4 | 27.8 | 63 | 0.78 | all paint code, in C++ | yes | ruled out: 11% for a rewrite |
 | C++ core on worker threads (`sys-cxx-threads`) | 30.3, 11.1 | 54.8 | 29.7 | 90 | 1.28 | all paint code, in C++ | yes | ruled out: same gain as the GL engine, 2.5 cores |
 | Qt Quick, items painted from Python (`new-quick-painted`) | 30.3, 20.3 | 40.1 | 22.5 | 49 | 0.86 | little | yes | ruled out: no gain, the GUI thread waits |
-| **Qt Quick scene graph (`new-quick-sg`; Vulkan `-vk` the same)** | **30.3, 1.1** | **58.8** | **30.3 (2.0 ms)** | **901** | **0.09** | **all paint code, as QML items** | **per window; `QQuickWidget` per instrument (next row)** | **recommended** |
+| **Qt Quick scene graph (`new-quick-sg`; Vulkan `-vk` the same)** | **30.3, 1.1** | **58.8** | **30.3 (2.0 ms)** | **901** | **0.09** | **all paint code, as QML items, plus a screen-builder backend** | **per window; `QQuickWidget` per instrument (next row)** | **recommended** |
 | Qt Quick inside the widget tree (`new-quick-widget`) | 30.3, 2.9 | 58.8 | 30.3 (5.7 ms) | 348 | 0.10 | as above | yes | the bridge for a mixed screen |
 | One QRhiWidget scene, geometry from Python (`new-rhi`; `-vk` the same) | 30.3, 4.6 | 58.8 | 30.3 (8.7 ms) | 218 | 0.15 | all paint code, plus our own text and shapes | per window | ruled out: we would write a 2D renderer |
 | Skia on the GPU (`new-skia`) | 30.3, 3.9 | 58.8 | 30.3 (7.3 ms) | 256 | 0.13 | all paint code, to Skia's API | per window | ruled out: still Python on the GUI thread, PyPI only |
@@ -205,7 +209,7 @@ config, feed and method as FRAME1, so the "stay" figures below compare directly 
 ## What moving costs
 
 The inputs, from `dev`:
-- 49 instrument names in `instrument_table.py`, over 31 modules.
+- 47 instrument names in `instrument_table.py`'s `INSTRUMENTS`, over 30 modules.
 - `instruments/` holds 93 Python files (56,407 lines, logic included), with 64 paint methods and 719 QPainter draw
   calls.
 - The AI and synthetic vision: 11,220 lines (`svs.py` 2,885, `svs_gl.py` 2,564). The map: 11,554. The HSI: 3,407.
@@ -213,9 +217,12 @@ The inputs, from `dev`:
 | | QPainter on the GL engine (stay) | Qt Quick scene graph (move) |
 |---|---|---|
 | Paint code | kept; the widget tree over the AI becomes one GL surface (GLPASS1) | every paint method becomes QML items or scene-graph nodes; instrument logic and FIX bindings stay Python and set properties |
-| Screen builder | unchanged config; builds into the GL surface | unchanged config; builds QML items from the same YAML and the same registry |
-| Touch and encoder focus | unchanged | reimplemented on Qt Quick's input and focus (`edit_focus.py`, 337 lines, and the 23 files that use focus) |
-| Synthetic vision | unchanged | `svs_gl.py`'s GL draw moves onto the render thread (a `QQuickRhiItem` or a render hook); its Python then holds the global lock there for its 3.8 ms a frame, which the GUI thread waits out |
+| Screen builder | unchanged config; builds into the GL surface | the YAML is unchanged, the code is not: `screens/screenbuilder*.py` (6,164 lines) places QWidgets (`screenbuilder.py:427-428`) and sets every option on the instance (`screenbuilder_options.py:219`, `:257`), and `gui.py` switches screens by showing and hiding QWidgets (`:233-274`). Qt Quick needs a second placement backend under the same YAML, or the builder split into placement and a backend |
+| Instrument registry | unchanged | `INSTRUMENTS` maps one name to one class (CERT12c). It stays true only if one Python class per name remains the controller (logic, FIX bindings, the `apply_options` target) and a view is chosen per stack. A second class per migrated instrument would duplicate its logic across 47 names for the whole migration |
+| Frame pipeline | unchanged | the FIX drain runs on the AI's frame tick (`ai_widget.py:1265`, FIXCOAL1); other windows drain on an unsynced 30 Hz fallback (`fix_coalesce.py:52`), and `flush_pacer.py` paces a QWidget window's `UpdateRequest` (`:25`, `:89`). A Qt Quick window must drain on its own sync (`beforeSynchronizing`), and the pacer does not apply |
+| Overlays and the screenshot | unchanged | `SystemMenu` (`system_menu.py:290`, with its swipe filter) and the keypads in `flight_plan`, `radio/xpdr` and `weather` are QWidgets over the window; a QWidget cannot sit over a `QQuickWindow`, so a whole window in Qt Quick needs Qt Quick versions of each. `save_screenshot` grabs a widget (`main.py:345-356`) |
+| Touch and encoder focus | unchanged | Qt Quick items register into the one panel-wide focus (`edit_focus.py:190-192`; DSP3k rests on one focus per process, so a knob never drives two). A second focus model is the case DSP3k ruled out. 337 lines, and the 23 files that use focus |
+| Synthetic vision | unchanged | only a whole main window in Qt Quick puts the SVS on a render thread (`QQuickWidget` and a window container render on the GUI thread). There, `svs_gl.py`'s Python would run in the render thread's `render()` concurrently with the GUI thread's Python and the three SVS collector workers (#74): lock contention, not a fixed wait. The default should be no Python on the render thread (risk, below); the alternative is the SVS drawn on the GUI thread into a texture the scene graph shows |
 | Moving map | MAPGL2 as drafted | layer images as scene-graph textures (MAPGL2's idea, in Qt Quick); a painted item would gain nothing (above) |
 | Configurator preview | unchanged | `render_instrument.py` renders through QPainter offscreen; a Qt Quick instrument renders offscreen through `QQuickRenderControl`/`grabToImage`, which needs GL in CI (today's editor-assets job has none) |
 | Picture tests | re-baselined where the GL engine's antialiasing differs | re-baselined; text renders differently |
@@ -234,8 +241,16 @@ The other candidates rewrite the same 719 draw calls for less (C++, Skia), or fo
 | skia-python 144.1 | BSD-3 (Skia BSD-3) | PyPI only | PyPI only | PyPI | community project (pypi `skia-python`) |
 | wgpu-py 0.33 + rendercanvas | BSD-2 (wgpu-native MIT/Apache-2.0) | PyPI only | PyPI only | PyPI | pygfx project |
 
-All of them ran on both benches. Every Qt Quick variant ran from the PyPI venv here; Debian's own `python3-pyqt6.qtquick`
-was not installed on the bench and not measured.
+All of them ran on both benches.
+
+**The deployed runtime was not measured.**
+- Every Qt Quick row ran on PyPI PyQt 6.12 / Qt 6.12. The Pi ships Debian's PyQt 6.9 / Qt 6.8.2, and
+  `python3-pyqt6.qtquick` is not installed there.
+- Debian's 6.9 package (`python3-pyqt6.qtquick_6.9.0-2`, its `QtQuick.pyi` read without installing it) binds
+  `QQuickWindow`, `QQuickPaintedItem`, `QQuickFramebufferObject` (GL only), `QSGNode` and `QQuickRenderControl`,
+  but **not `QQuickRhiItem`**. PyQt 6.12 does. Debian's 6.9 also lacks `QRhiWidget` (above).
+- So a move adds a runtime dependency (Debian's Qt Quick binding, or a pip PyQt 6.12) and QML files as package data.
+  A new dependency is Bill's call, and it needs a row in the licence map, makerplane-data `docs/LICENSE-AUDIT.md`.
 
 ## Risk to a display a pilot flies behind
 
@@ -246,14 +261,30 @@ was not installed on the bench and not measured.
 - **When the GPU or a render thread stalls.**
   - Today, a GPU stall blocks the GUI thread directly (FRAME1: Qt's `glFinish`), and the frame monitor kills pyEfis
     after 3 s without a frame.
-  - Under Qt Quick's threaded render loop, a stalled render thread blocks the GUI thread at the next synchronisation.
-    The frame monitor would have to count `frameSwapped` to see it.
-  - Python code on the render thread (synthetic vision, any painted item) adds a lock-order hazard: render thread
-    against GUI thread over the global lock.
+  - Under Qt Quick's threaded render loop, a stalled render thread blocks the GUI thread at the next
+    synchronisation. The frame monitor's kick is a GUI-thread timer (`frame_monitor.py:156`), so it sees that stall.
+    Two gaps remain:
+    - The monitor arms only on a QWidget `Paint` event inside the main window (`frame_monitor.py:201`), so a Qt Quick
+      main window never arms it.
+    - A render thread that is alive but presents nothing is invisible to the kick. That is where `frameSwapped`
+      belongs.
+  - A second window's render thread stalling freezes the main window at its next sync. Today both windows share one
+    GUI thread, so this is no worse than now.
+  - **No Python on the render thread, by default.**
+    - Some GUI-thread calls block until the render thread finishes a frame: `QQuickWindow.grabWindow` (the screenshot
+      path), and expose or resize handling.
+    - Made from Python with the global lock held, while the render thread needs Python to finish, such a call
+      deadlocks.
+    - An exception (an SVS `QQuickRhiItem`, a painted item) has to show that PyQt releases the lock on every blocking
+      call it makes.
   - **Not tested here:** stall injection, and recovery after a lost GPU context.
 - **The picture.** Every stack drew the same instrument within 3.3% of pixels except wgpu on the Pi (above) and dev's
   real HSI (a different picture by design). Text rendering differs between stacks. Design's verdict would be needed on
   real instruments, not on this spike.
+
+- **Noted, not measured.** Qt's eglfs_kms backend can drive more than one output with `QQuickWindow`s. The one-output
+  limit is a QWidget limit (DSP3a, `gui.py:453-472`). If it holds, it reopens DSP3b's eglfs refusal for Qt Quick
+  windows. It feeds DSP3h and decides nothing here.
 
 ## Where 15 a second comes from
 
@@ -300,11 +331,14 @@ included, draws the complete picture.
 
 | Item | Size | What |
 |---|---|---|
-| QUICK1 | M | The second display's six-pack as a Qt Quick window (`QQuickWindow`, threaded render loop): its six instruments as QML items fed by the same FIX keys and config, measured with FRAME1's harness against today's two-display run, with captures and Design's look |
-| QUICK2 | M | Decide how Qt Quick and widgets share the main window: `QQuickWidget` per instrument (on the GUI thread), a window container, or the whole main window in Qt Quick, measured on the main screen with the AI |
-| QUICK3 | M | The synthetic vision on Qt Quick's render thread (`QQuickRhiItem` or a render hook): its data handoff, the global-lock hazard, and its GPU cost unchanged |
-| QUICK4 | S | The frame monitor counts `frameSwapped` under Qt Quick, plus a render-thread stall injected on the Pi: what the pilot sees and how fast pyEfis restarts |
-| QUICK5 | M | The configurator preview and the picture tests on Qt Quick: offscreen rendering in CI with a software GL |
+| QUICK1 | M | Go/no-go on the second display: the six-pack window in Qt Quick with the HSI and one dial as QML items. Fixes the controller/view split (one Python class per registry name stays the controller), drains FIX on the window's sync, and runs on the Pi's Debian runtime or names the dependency change. Measured with FRAME1's harness against today's two-display run, with Design's look |
+| QUICK2 | M | How Qt Quick and widgets share the main window: `QQuickWidget` per instrument, a window container, or the whole window in Qt Quick, each costed for the overlays, the screenshot and the single focus |
+| QUICK3 | M | Only if QUICK2 picks a whole main window in Qt Quick: the SVS on the render thread against the SVS drawn on the GUI thread into a texture (no Python on the render thread) |
+| QUICK4 | S | The frame monitor under Qt Quick: arming on a Qt Quick main window, the alive-but-not-presenting render thread (`frameSwapped`), and a stall injected on the Pi. Lands before any Qt Quick window enters a flown config |
+| QUICK5 | M | The configurator preview and the picture tests on Qt Quick: its software backend (`QT_QUICK_BACKEND=software`, no GL, but it rasterises differently from the Pi and has no `QQuickRhiItem`) against a software GL |
+
+Not drafted until Bill chooses, because they are the migration itself: the screen builder's Qt Quick backend, the
+controller/view split per instrument, and packaging.
 
 The GPU's share is already owned by GPUSPLIT1 and #872. Nothing here replaces GLPASS1 or MAPGL2; both shorten the
 road on today's stack, and MAPGL2's texture idea carries over.
