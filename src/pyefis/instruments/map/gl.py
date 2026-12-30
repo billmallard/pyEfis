@@ -17,11 +17,13 @@
 #  window image goes to the GPU, its labels stay with the CPU layers.
 
 import json
+import math
 import os
 import time
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QPainter
+from PyQt6.QtCore import QPointF
+from PyQt6.QtGui import QPainter, QTransform
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
 from PyQt6.QtWidgets import QWidget
 
@@ -73,12 +75,21 @@ class MapGLBase(QOpenGLWidget):
     def paintGL(self):
         t0 = time.perf_counter()
         m = self._owner
-        x = m.gl_frame_transform()
+        turn = m.gl_turn_mode()
+        x = m._transform() if turn else m.gl_frame_transform()
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         drawn = []
         p.drawImage = _recording(p.drawImage, drawn)
         m.paint_gpu_layers(p, x, self.smooth)
+        if turn:
+            img, xv = m.gl_vector_entry()
+            p.save()
+            p.setTransform(vector_transform(x, xv))
+            if abs(x.rot - xv.rot) > 1e-9:
+                p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            p.drawImage(QPointF(0.0, 0.0), img)
+            p.restore()
         p.end()
         new = self.stats.note_images(drawn)
         ms = (time.perf_counter() - t0) * 1000.0
@@ -101,6 +112,18 @@ class MapGLBase(QOpenGLWidget):
         st.update(t=now, window=self.window().objectName(), w=self.width(), h=self.height())
         with open(path, "a") as fh:
             fh.write(json.dumps(st) + "\n")
+
+
+def vector_transform(x, xv):
+    """Carry a screen image drawn at transform *xv* onto the screen at *x*:
+    turned by the change in rotation about the view centre, moved to where
+    that centre is now, snapped to whole pixels."""
+    c = x.to_screen(xv.lat0, xv.lon0)
+    t = QTransform()
+    t.translate(round(c.x()), round(c.y()))
+    t.rotate(-math.degrees(x.rot - xv.rot))
+    t.translate(-xv.cx, -xv.cy)
+    return t
 
 
 def _recording(draw, out):

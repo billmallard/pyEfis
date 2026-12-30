@@ -548,6 +548,12 @@ class MovingMap(LiveBindingMixin, QWidget):
         # MAPGL1 prototype: the window-image layers on the GPU (gl.py).
         self.gl_layers = False
         self.gl_smooth = False                  # filter every window image
+        # With gl_layers, track up: the screen-space layers' image is a
+        # texture too, turned by the GPU and redrawn every gl_turn_deg of
+        # turn (0: every 0.25 deg, as dev) and every gl_pan_px of motion.
+        self.gl_turn_deg = 0.0
+        self.gl_pan_px = 0.5
+        self._gl_last_rq = None
         self._gl = None                         # (MapGLBase, MapCPUOverlay)
         self._gl_pending = False
         self._gl_key = None                     # the key _gl_x was made for
@@ -836,6 +842,16 @@ class MovingMap(LiveBindingMixin, QWidget):
         (MAPPAINT1, MAPPAINT2): see _paint_layers."""
         if not self.isVisible():
             return
+        if self.gl_turn_mode():
+            # The GPU turns and moves the layer images at dev's own steps.
+            m_per_px = (float(self.range_nm) * NM_M) / max(
+                1.0, self._range_px(self.height()))
+            q = max(1e-7, (0.5 * m_per_px) / M_PER_DEG_LAT)
+            rq = (round(self.view_rotation_track() * 4.0),
+                  round(self._lat / q), round(self._lon / q))
+            if rq != self._gl_last_rq:
+                self._gl_last_rq = rq
+                self._gl[0].update()
         pose = self._clock_pose()
         overlay = (round(self._track * 4.0), round(self.view_track() * 4.0),
                    map_nd.signature(self, self._nd_read)
@@ -903,9 +919,13 @@ class MovingMap(LiveBindingMixin, QWidget):
         # clock repaint for every 0.28 px of motion there (MAPPAINT1).
         m_per_px = (float(self.range_nm) * NM_M) / max(
             1.0, self._range_px(self.height()))
-        q = max(1e-7, (0.5 * m_per_px) / M_PER_DEG_LAT)  # deg per half-px
+        turn = self.gl_turn_mode()
+        px = float(self.gl_pan_px) if turn else 0.5
+        q = max(1e-7, (px * m_per_px) / M_PER_DEG_LAT)  # deg per px step
+        rot = (round(self.view_rotation_track() / float(self.gl_turn_deg))
+               if turn else round(self.view_rotation_track() * 4.0))
         return (round(self._lat / q), round(self._lon / q),
-                round(self.view_rotation_track() * 4.0),
+                rot,
                 round(self._alt_ft / 100.0),
                 self.view_orientation(), float(self.range_nm),
                 round(self._pan_e), round(self._pan_n),
@@ -2229,6 +2249,21 @@ class MovingMap(LiveBindingMixin, QWidget):
             for w in self._gl:
                 w.setGeometry(self.rect())
 
+    def gl_turn_mode(self):
+        """True while the GPU turns the screen-space layers' image too."""
+        return (self._gl is not None and float(self.gl_turn_deg) > 0.0
+                and self.view_orientation() == "track_up"
+                and not self.nd_active())
+
+    def gl_vector_entry(self):
+        """Turn mode: the screen-space layers' image and the transform it
+        was drawn at, redrawn when the (coarse) layer image key moved."""
+        key = self._layer_image_key()
+        if self._layer_img is None or key != self._layer_key:
+            x = self.gl_frame_transform()
+            self._draw_vector_image(x, key)
+        return self._layer_img, self._layer_x
+
     def gl_frame_transform(self):
         """The transform this frame is drawn at, shared by the GL child
         and the CPU child: made new when the layer image key moves, as
@@ -2425,6 +2460,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         The background is opaque, so the image is too, and the blit is a
         copy."""
         key = self._layer_image_key()
+        if self.gl_turn_mode():
+            return self._paint_cpu_layers(p, key)
         img, x = self._layer_img, self._layer_x
         if (img is not None and self._partial_paint and not self.nd_active()
                 and key[0] == self._layer_key[0]
@@ -2491,12 +2528,24 @@ class MovingMap(LiveBindingMixin, QWidget):
         """MAPGL1 prototype: _paint_layers' redraw for the CPU child: the
         screen-space layers (and airspace's labels) into a transparent
         image, at the transform the GL child drew this frame at."""
-        from pyefis.instruments.map import gl as map_gl
+        if self.gl_turn_mode():
+            # The GL child draws the image; the overlay goes where ownship
+            # is now, at the transform the GL child draws the windows at.
+            self._layer_own = (self._lat, self._lon)
+            return self._transform()
         if key != self._gl_key:
             # A repaint the GL child was not asked for (an expose): bring it
             # to this transform too.
             self._gl[0].update()
         x = self.gl_frame_transform()
+        self._draw_vector_image(x, key)
+        p.drawImage(QPointF(0.0, 0.0), self._layer_img)
+        return x
+
+    def _draw_vector_image(self, x, key):
+        """The screen-space layers (and airspace's labels) into the
+        transparent layer image, at *x*."""
+        from pyefis.instruments.map import gl as map_gl
         img = self._layer_img
         dpr = self.devicePixelRatioF()
         pw = max(1, int(math.ceil(self.width() * dpr)))
@@ -2525,8 +2574,6 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._layer_img, self._layer_x, self._layer_key = img, x, key
         self._layer_own = (self._lat, self._lon)
         self.perf.layer_renders += 1
-        p.drawImage(QPointF(0.0, 0.0), img)
-        return x
 
     #: Ownship's halo while the radar is on (WXD4a): an opaque dark ring
     #: OUTSIDE the arrow, so it stands out on every radar colour (a yellow
