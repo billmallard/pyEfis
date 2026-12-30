@@ -863,7 +863,8 @@ class WgpuBackend(Base):
             wd.sts, wd.fresh = None, False
             wd.counter = [0]
             be.counters.append(wd.counter)
-            cv = QRenderWidget(update_mode="ondemand")
+            # rendercanvas caps a canvas at 30 frames/s unless told otherwise
+            cv = QRenderWidget(update_mode="ondemand", max_fps=1000)
             cv.resize(win[0], win[1])
             ctx = cv.get_wgpu_context() if hasattr(cv, "get_wgpu_context") else cv.get_context("wgpu")
             fmt = ctx.get_preferred_format(adapter).replace("-srgb", "")  # blend as Qt does
@@ -1132,8 +1133,14 @@ def main():
     comp_gpu = {k: round(100.0 * (b["comp_gpu"].get(k, 0) - a["comp_gpu"].get(k, 0)) / (wall * 1e9), 1)
                 for k in b["comp_gpu"]}
     import PyQt6.QtCore as qc
+    import subprocess
+    try:
+        rev = subprocess.run(["git", "-C", HERE, "rev-parse", "--short", "HEAD"], capture_output=True,
+                             text=True, timeout=5).stdout.strip()
+    except Exception:
+        rev = None
     rec = {
-        "label": args.label, "backend": B, "layout": args.layout, "windows": args.windows,
+        "rev": rev, "label": args.label, "backend": B, "layout": args.layout, "windows": args.windows,
         "hz": args.hz, "secs": round(wall, 2), "rhi_api": args.rhi_api if B in ("rhi", "quick-sg") else None,
         "platform": QGuiApplication.platformName(), "qt": qc.QT_VERSION_STR, "qt_runtime": qc.qVersion(),
         "pyqt": qc.PYQT_VERSION_STR, "python": platform.python_version(), "host": platform.node(),
