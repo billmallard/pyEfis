@@ -1,0 +1,190 @@
+Option descriptor diff, part 5 (COM and NAV radios): origin/dev (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+options changed: 25 (com_radio 14, nav_radio 11)
+fields changed, options per field: group 25, help 9, tier 25, unit 2
+fields that reach the widget or the save (kind, default, enum, apply, binding, token, step, minimum, maximum), and labels, changed: 0
+no option gained a range
+
+com_radio.active_color.group
+  - ''
+  + 'colour'
+com_radio.active_color.help
+  - 'the active frequency'
+  + 'colour of the active frequency, the one the radio is transmitting and receiving on'
+com_radio.active_color.tier
+  - ''
+  + 'advanced'
+com_radio.bg_color.group
+  - ''
+  + 'colour'
+com_radio.bg_color.help
+  - 'ground behind the radio'
+  + 'colour of the ground behind the whole radio; black matches the rest of the panel'
+com_radio.bg_color.tier
+  - ''
+  + 'advanced'
+com_radio.caution_color.group
+  - ''
+  + 'colour'
+com_radio.caution_color.tier
+  - ''
+  + 'advanced'
+com_radio.channel_spacing.group
+  - ''
+  + 'controls'
+com_radio.channel_spacing.tier
+  - ''
+  + 'basic'
+com_radio.key_color.group
+  - ''
+  + 'colour'
+com_radio.key_color.help
+  - 'the flip-flop key face'
+  + 'face colour of the flip-flop key that swaps active and standby'
+com_radio.key_color.tier
+  - ''
+  + 'advanced'
+com_radio.label_color.group
+  - ''
+  + 'colour'
+com_radio.label_color.tier
+  - ''
+  + 'advanced'
+com_radio.lamp_color.group
+  - ''
+  + 'colour'
+com_radio.lamp_color.tier
+  - ''
+  + 'advanced'
+com_radio.line_color.group
+  - ''
+  + 'colour'
+com_radio.line_color.tier
+  - ''
+  + 'advanced'
+com_radio.radio_id.group
+  - ''
+  + 'data'
+com_radio.radio_id.tier
+  - ''
+  + 'basic'
+com_radio.radio_id.unit
+  - ''
+  + 'none'
+com_radio.show_squelch.group
+  - ''
+  + 'display'
+com_radio.show_squelch.help
+  - 'the squelch (COMSQUELCHd) in the same row'
+  + "adds the radio's squelch setting (COMSQUELCHd) to the volume row"
+com_radio.show_squelch.tier
+  - ''
+  + 'advanced'
+com_radio.show_volume.group
+  - ''
+  + 'display'
+com_radio.show_volume.tier
+  - ''
+  + 'advanced'
+com_radio.standby_color.group
+  - ''
+  + 'colour'
+com_radio.standby_color.help
+  - 'the standby frequency'
+  + 'colour of the standby frequency, the one the knob tunes before a flip-flop'
+com_radio.standby_color.tier
+  - ''
+  + 'advanced'
+com_radio.touch_edit.group
+  - ''
+  + 'controls'
+com_radio.touch_edit.tier
+  - ''
+  + 'advanced'
+com_radio.warning_color.group
+  - ''
+  + 'colour'
+com_radio.warning_color.tier
+  - ''
+  + 'advanced'
+nav_radio.active_color.group
+  - ''
+  + 'colour'
+nav_radio.active_color.help
+  - 'the active frequency'
+  + 'colour of the active frequency, the station the radio is receiving'
+nav_radio.active_color.tier
+  - ''
+  + 'advanced'
+nav_radio.bg_color.group
+  - ''
+  + 'colour'
+nav_radio.bg_color.help
+  - 'ground behind the radio'
+  + 'colour of the ground behind the whole radio; black matches the rest of the panel'
+nav_radio.bg_color.tier
+  - ''
+  + 'advanced'
+nav_radio.caution_color.group
+  - ''
+  + 'colour'
+nav_radio.caution_color.tier
+  - ''
+  + 'advanced'
+nav_radio.key_color.group
+  - ''
+  + 'colour'
+nav_radio.key_color.help
+  - 'the flip-flop key face'
+  + 'face colour of the flip-flop key that swaps active and standby'
+nav_radio.key_color.tier
+  - ''
+  + 'advanced'
+nav_radio.label_color.group
+  - ''
+  + 'colour'
+nav_radio.label_color.tier
+  - ''
+  + 'advanced'
+nav_radio.line_color.group
+  - ''
+  + 'colour'
+nav_radio.line_color.tier
+  - ''
+  + 'advanced'
+nav_radio.radio_id.group
+  - ''
+  + 'data'
+nav_radio.radio_id.tier
+  - ''
+  + 'basic'
+nav_radio.radio_id.unit
+  - ''
+  + 'none'
+nav_radio.standby_color.group
+  - ''
+  + 'colour'
+nav_radio.standby_color.help
+  - 'the standby frequency'
+  + 'colour of the standby frequency, the one the knob tunes before a flip-flop'
+nav_radio.standby_color.tier
+  - ''
+  + 'advanced'
+nav_radio.tag_color.group
+  - ''
+  + 'colour'
+nav_radio.tag_color.tier
+  - ''
+  + 'advanced'
+nav_radio.touch_edit.group
+  - ''
+  + 'controls'
+nav_radio.touch_edit.tier
+  - ''
+  + 'advanced'
+nav_radio.warning_color.group
+  - ''
+  + 'colour'
+nav_radio.warning_color.tier
+  - ''
+  + 'advanced'
