@@ -44,6 +44,14 @@ switch.
 - `option_diff_gauges.txt`: the field-by-field comparison, with the 27
   options that gained a range listed at the top.
 
+## Part 4: the altimeter tape and the flight plan
+
+- `part4_before_after.png`: top the altimeter tape, bottom the flight plan;
+  left `origin/dev`, right the branch, `tools/render_instrument.py` with no
+  options. Each pair is pixel-identical.
+- `option_diff_part4.txt`: the field-by-field comparison, with the 6 options
+  that gained a range listed at the top.
+
 ## Regenerate
 
 From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`:
@@ -51,7 +59,8 @@ From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`
 ```bash
 export QT_QPA_PLATFORM=offscreen
 for t in moving_map atitude_indicator virtual_vfr horizontal_situation_indicator \
-         vertical_bar_gauge horizontal_bar_gauge arc_gauge numeric_display; do
+         vertical_bar_gauge horizontal_bar_gauge arc_gauge numeric_display \
+         altimeter_tape flight_plan; do
   PYTHONPATH=src python3 tools/render_instrument.py $t -o after_$t.png
   (cd $DEV && PYTHONPATH=src python3 tools/render_instrument.py $t -o before_$t.png)
 done
