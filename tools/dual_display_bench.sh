@@ -21,6 +21,8 @@
 #   FLAG_KEY    toggle this key's fail flag every FLAG_EVERY seconds (default
 #               2) and time each change to the frame that shows it ('' = none)
 #   EXTRA_META  JSON object merged into meta.json
+#   GPUTRACE    1: record the V3D's job timeline over the measured window
+#               (root; GPUSPLIT1, pyEfis#1161) into gputrace.txt and .json
 set -u
 run=$1 label=$2; shift 2
 [ "${1:-}" = "--" ] && shift
@@ -30,7 +32,7 @@ PY=${PY:-python3}
 SECS=${SECS:-90} WARM=${WARM:-30} FEED_HZ=${FEED_HZ:-20} FEED_KEYS=${FEED_KEYS:-all}
 SERVER=${SERVER:-} DISPLAY_ENV=${DISPLAY_ENV:-} CONTENT=${CONTENT:-}
 TOUCH=${TOUCH:-} MEMBW=${MEMBW:-0} EXTRA_META=${EXTRA_META:-}
-FLAG_KEY=${FLAG_KEY:-} FLAG_EVERY=${FLAG_EVERY:-2}
+FLAG_KEY=${FLAG_KEY:-} FLAG_EVERY=${FLAG_EVERY:-2} GPUTRACE=${GPUTRACE:-0}
 EXTRA_META=$(printf '%s' "${EXTRA_META:-{\}}" | sed "s/}\$/, \"feed_keys\": \"$FEED_KEYS\"}/; s/^{, /{/")
 T=$REPO/tools/dual_display_bench.py
 mkdir -p "$run"
@@ -86,6 +88,12 @@ fpid=$!
 sudo -n timeout $((total + 20)) "$PY" "$T" sample "$run/sample.jsonl" "$total" \
   --procs "${SERVER:+$SERVER,}fixgw" ${SERVER:+--server "$SERVER"} --flag "$flag" > "$run/sample.log" 2>&1 &
 spid=$!
+gpid=""
+if [ "$GPUTRACE" = 1 ]; then
+  sudo -n timeout $((total + 20)) "$PY" "$T" gputrace "$run/gputrace.txt" "$total" --flag "$flag" \
+    > "$run/gputrace.log" 2>&1 &
+  gpid=$!
+fi
 sleep "$WARM"
 alive=1; i=0
 while [ $i -lt $n ]; do
@@ -103,7 +111,7 @@ if [ -n "$TOUCH" ]; then
 fi
 sleep "$SECS"
 rm -f "$flag"; echo "measured to $(date -Is)"
-wait $fpid; wait $spid
+wait $fpid; wait $spid; [ -n "$gpid" ] && wait $gpid
 i=0
 while [ $i -lt $n ]; do
   i=$((i+1)); u="ddb-$tag-$i"

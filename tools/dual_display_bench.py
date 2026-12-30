@@ -836,6 +836,239 @@ def cmd_sample(a):
 # --------------------------------------------------------------------------
 # touch (after DSP3h's vtouch.py)
 # --------------------------------------------------------------------------
+# --------------------------------------------------------------------------
+# gputrace (GPUSPLIT1, pyEfis#1161): the V3D's own job timeline
+# --------------------------------------------------------------------------
+# The fdinfo counters (drm_engine_ns) give each queue's busy time, but the
+# V3D runs its bin and render queues at the same time (the next job bins
+# while this one renders), so their sum can overstate how long the GPU was
+# busy. The kernel's v3d tracepoints give every job's start and end on each
+# queue: the union of those intervals is the busy time, and each job's
+# render-control-list range names the process that submitted it.
+_TRACE_LINE = None
+V3D_EVENTS = ("v3d_submit_cl_ioctl", "v3d_submit_cl", "v3d_bcl_irq", "v3d_rcl_irq",
+              "v3d_submit_tfu_ioctl", "v3d_submit_tfu", "v3d_tfu_irq",
+              "v3d_submit_csd_ioctl", "v3d_submit_csd", "v3d_csd_irq",
+              "v3d_cache_clean_begin", "v3d_cache_clean_end",
+              "v3d_cpu_job_begin", "v3d_cpu_job_end")
+
+
+def parse_v3d_trace(lines):
+    """Jobs from ftrace text lines of the v3d events (``trace_clock=mono``).
+
+    Returns a list of dicts: ``queue`` (bin, render, tfu, csd, cache), ``t0``
+    and ``t1`` (seconds, CLOCK_MONOTONIC), ``seqno``, ``pid`` and ``comm`` of
+    the submitting task (None where the ioctl was not seen), and for bin and
+    render jobs ``rcl`` (the render control list's length in bytes; jobs into
+    the same kind of target share it). A job whose start or end is missing
+    is dropped."""
+    import re
+    global _TRACE_LINE
+    if _TRACE_LINE is None:
+        _TRACE_LINE = re.compile(r"^\s*(.*)-(\d+)\s+\[\d+\]\s+\S+\s+([\d.]+):\s+(\w+):\s*(.*)$")
+    rng = re.compile(r"0x([0-9a-f]+)\.\.0x([0-9a-f]+)")
+    seq = re.compile(r"seqno=(\d+)")
+    pending_cl = collections.defaultdict(list)   # rcl range -> [(pid, comm)]
+    pending_q = collections.defaultdict(list)    # tfu/csd -> [(pid, comm)]
+    open_ = {}                                    # (queue, seqno) -> job
+    owner = {}                                    # seqno -> (pid, comm, rcl) of a CL job
+    jobs = []
+    cache_open = None
+    for line in lines:
+        m = _TRACE_LINE.match(line)
+        if not m:
+            continue
+        comm, pid, t, ev, rest = m.group(1).strip(), int(m.group(2)), float(m.group(3)), m.group(4), m.group(5)
+        if ev == "v3d_submit_cl_ioctl":
+            r = rng.search(rest)
+            if r:
+                pending_cl[(r.group(1), r.group(2))].append((pid, comm))
+        elif ev == "v3d_submit_cl":
+            s, r = seq.search(rest), rng.search(rest)
+            if not s:
+                continue
+            n = int(s.group(1))
+            if ", RCL," in rest:
+                own = (None, None)
+                if r and pending_cl.get((r.group(1), r.group(2))):
+                    own = pending_cl[(r.group(1), r.group(2))].pop(0)
+                rcl = int(r.group(2), 16) - int(r.group(1), 16) if r else None
+                owner[n] = own + (rcl,)
+                open_[("render", n)] = {"queue": "render", "t0": t, "seqno": n}
+            else:
+                open_[("bin", n)] = {"queue": "bin", "t0": t, "seqno": n}
+        elif ev in ("v3d_bcl_irq", "v3d_rcl_irq", "v3d_tfu_irq", "v3d_csd_irq"):
+            s = seq.search(rest)
+            q = {"v3d_bcl_irq": "bin", "v3d_rcl_irq": "render", "v3d_tfu_irq": "tfu",
+                 "v3d_csd_irq": "csd"}[ev]
+            if s and (q, int(s.group(1))) in open_:
+                j = open_.pop((q, int(s.group(1))))
+                j["t1"] = t
+                jobs.append(j)
+        elif ev in ("v3d_submit_tfu_ioctl", "v3d_submit_csd_ioctl"):
+            pending_q[ev[11:14]].append((pid, comm))
+        elif ev in ("v3d_submit_tfu", "v3d_submit_csd"):
+            s = seq.search(rest)
+            if s:
+                q = ev[11:14]
+                own = pending_q[q].pop(0) if pending_q[q] else (None, None)
+                open_[(q, int(s.group(1)))] = {"queue": q, "t0": t, "seqno": int(s.group(1)),
+                                               "pid": own[0], "comm": own[1]}
+        elif ev == "v3d_cache_clean_begin":
+            cache_open = t
+        elif ev == "v3d_cache_clean_end" and cache_open is not None:
+            jobs.append({"queue": "cache", "t0": cache_open, "t1": t, "seqno": None,
+                         "pid": None, "comm": None})
+            cache_open = None
+    for j in jobs:
+        if j["queue"] in ("bin", "render"):
+            pid, comm, rcl = owner.get(j["seqno"], (None, None, None))
+            j.update(pid=pid, comm=comm, rcl=rcl)
+    jobs.sort(key=lambda j: j["t0"])
+    return jobs
+
+
+def _union_s(intervals):
+    """Total length of the union of (t0, t1) intervals."""
+    tot, end = 0.0, None
+    start = None
+    for a, b in sorted(intervals):
+        if end is None or a > end:
+            if end is not None:
+                tot += end - start
+            start, end = a, b
+        else:
+            end = max(end, b)
+    if end is not None:
+        tot += end - start
+    return tot
+
+
+def summarize_gpu_jobs(jobs, t_start=None, t_end=None):
+    """Busy time per process and overall, in ms of GPU time per second of
+    wall time, over [t_start, t_end] (default: the first to the last job).
+    Jobs are clipped to the window. ``sum`` adds the queues (what fdinfo
+    gives); ``union`` counts a moment once however many queues are busy;
+    ``overlap`` is the difference. ``kinds`` groups each process's render
+    jobs by render-list length: one row per kind of render target."""
+    if not jobs:
+        return {"seconds": 0.0, "procs": {}, "all": {}}
+    t_start = min(j["t0"] for j in jobs) if t_start is None else t_start
+    t_end = max(j["t1"] for j in jobs) if t_end is None else t_end
+    dur = max(t_end - t_start, 1e-9)
+    clipped = []
+    for j in jobs:
+        a, b = max(j["t0"], t_start), min(j["t1"], t_end)
+        if b > a:
+            clipped.append(dict(j, t0=a, t1=b))
+
+    def busy(js):
+        q = collections.defaultdict(float)
+        for j in js:
+            q[j["queue"]] += j["t1"] - j["t0"]
+        s = sum(q.values())
+        u = _union_s([(j["t0"], j["t1"]) for j in js])
+        out = {k: round(1000.0 * v / dur, 2) for k, v in sorted(q.items())}
+        out.update(sum=round(1000.0 * s / dur, 2), union=round(1000.0 * u / dur, 2),
+                   overlap=round(1000.0 * (s - u) / dur, 2))
+        return out
+    by_pid = collections.defaultdict(list)
+    for j in clipped:
+        by_pid[(j.get("pid"), j.get("comm"))].append(j)
+    procs = {}
+    for (pid, comm), js in sorted(by_pid.items(), key=lambda kv: -len(kv[1])):
+        name = "%s-%s" % (comm, pid) if pid is not None else "unattributed"
+        p = busy(js)
+        p["jobs_per_s"] = round(sum(1 for j in js if j["queue"] == "render") / dur, 2)
+        kinds = collections.defaultdict(list)
+        bins = {j["seqno"]: j for j in js if j["queue"] == "bin"}
+        for j in js:
+            if j["queue"] == "render":
+                b = bins.get(j["seqno"])
+                kinds[j.get("rcl")].append((1000.0 * (j["t1"] - j["t0"]),
+                                            1000.0 * (b["t1"] - b["t0"]) if b else 0.0))
+        p["kinds"] = []
+        for rcl, v in sorted(kinds.items(), key=lambda kv: -sum(x[0] for x in kv[1])):
+            r = sorted(x[0] for x in v)
+            p["kinds"].append({"rcl": rcl, "per_s": round(len(v) / dur, 2),
+                               "render_ms": round(statistics.mean(r), 2),
+                               "render_p95_ms": round(percentile(r, 95), 2),
+                               "bin_ms": round(statistics.mean(x[1] for x in v), 2),
+                               "render_ms_per_s": round(sum(r) / dur, 1)})
+        procs[name] = p
+    return {"seconds": round(dur, 2), "procs": procs, "all": busy(clipped)}
+
+
+def cmd_gputrace(a):  # pragma: no cover - needs root and the v3d tracepoints
+    """Record the v3d events into a private ftrace instance while the feed
+    flag exists (or for *seconds*), then write the raw trace and a summary.
+    The instance is removed at the end; the global tracer is not touched."""
+    base = "/sys/kernel/tracing"
+    inst = os.path.join(base, "instances", "gpusplit%d" % os.getpid())
+    if not os.path.isdir(os.path.join(base, "events", "v3d")):
+        print("no v3d tracepoints here")
+        return
+    os.mkdir(inst)
+
+    def w(rel, val):
+        with open(os.path.join(inst, rel), "w") as fh:
+            fh.write(val)
+    clk = []
+    try:
+        w("trace_clock", "mono")
+        w("buffer_size_kb", "16384")
+        for e in V3D_EVENTS:
+            if os.path.exists(os.path.join(inst, "events", "v3d", e)):
+                w("events/v3d/%s/enable" % e, "1")
+        t_end = time.time() + min(a.seconds, 900)
+        if a.flag:
+            while not os.path.exists(a.flag) and time.time() < t_end:
+                time.sleep(0.05)
+        t0 = time.monotonic()
+        w("tracing_on", "1")
+        out = open(a.out, "w")
+        pipe = open(os.path.join(inst, "trace_pipe"))
+        os.set_blocking(pipe.fileno(), False)
+        while time.time() < t_end and (not a.flag or os.path.exists(a.flag)):
+            chunk = pipe.read()
+            if chunk:
+                out.write(chunk)
+            clk.append((round(time.monotonic(), 3), _v3d_clock_mhz()))
+            time.sleep(0.25)
+        t1 = time.monotonic()
+        w("tracing_on", "0")
+        chunk = pipe.read()
+        if chunk:
+            out.write(chunk)
+        out.close()
+        pipe.close()
+    finally:
+        try:
+            w("events/v3d/enable", "0")
+        except OSError:
+            pass
+        os.rmdir(inst)
+    with open(a.out) as fh:
+        s = summarize_gpu_jobs(parse_v3d_trace(fh), t0, t1)
+    mhz = [m for _, m in clk if m]
+    s["gpu_clock_mhz"] = {"min": min(mhz), "max": max(mhz), "mean": round(statistics.mean(mhz))} if mhz else None
+    s["window_mono"] = [round(t0, 3), round(t1, 3)]
+    with open(a.out + ".json", "w") as fh:
+        json.dump(s, fh, indent=1)
+    print(json.dumps(s["all"]))
+
+
+def _v3d_clock_mhz():
+    """The V3D's current clock from the clock framework (debugfs, root), or
+    None. ``vcgencmd measure_clock v3d`` reads 0 on a Pi 5 while the GPU is idle."""
+    txt = _read("/sys/kernel/debug/clk/clk_summary", "") or ""
+    for line in txt.splitlines():
+        f = line.split()
+        if f and f[0] == "fw-clk-v3d" and len(f) > 4:
+            return round(int(f[4]) / 1e6)
+    return None
+
+
 def cmd_touch(a):
     import fcntl
     import struct
@@ -1833,6 +2066,12 @@ def main(argv=None):
     za = sub.add_parser("attrib", help="FRAME1: per-key attribution and driver messages of runs")
     za.add_argument("dirs", nargs="+")
     za.add_argument("--json", default=None)
+    g = sub.add_parser("gputrace", help="GPUSPLIT1: the V3D job timeline (root)")
+    g.add_argument("out")
+    g.add_argument("seconds", type=float)
+    g.add_argument("--flag", default=None)
+    gs = sub.add_parser("gpujobs", help="GPUSPLIT1: summarize a gputrace file")
+    gs.add_argument("trace")
     z = sub.add_parser("summarize")
     z.add_argument("dirs", nargs="+")
     z.add_argument("--json", default=None)
@@ -1847,6 +2086,11 @@ def main(argv=None):
         cmd_touch(a)
     elif a.cmd == "membw":
         cmd_membw(a)
+    elif a.cmd == "gputrace":
+        cmd_gputrace(a)
+    elif a.cmd == "gpujobs":
+        with open(a.trace) as fh:
+            print(json.dumps(summarize_gpu_jobs(parse_v3d_trace(fh)), indent=1))
     elif a.cmd == "attrib":
         out = {}
         for d in a.dirs:
