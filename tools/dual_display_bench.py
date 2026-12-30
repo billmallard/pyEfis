@@ -1204,12 +1204,22 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     _aiw.AI.paintEvent = _aipe
 
     from pyefis.instruments import map as _map
-    _orig_mpe = _map.MovingMap.paintEvent
+    if hasattr(_map.MovingMap, "paint_map"):
+        # MAPGL1 prototype: the map's paint is paint_map, from its own
+        # paintEvent or, with gl_layers, from its CPU child's.
+        _orig_pm = _map.MovingMap.paint_map
 
-    def _mpe(self, ev):
-        st["map_paint"][win_name(self)] += 1
-        return _orig_mpe(self, ev)
-    _map.MovingMap.paintEvent = _mpe
+        def _pm(self, ev, target):
+            st["map_paint"][win_name(self)] += 1
+            return _orig_pm(self, ev, target)
+        _map.MovingMap.paint_map = _pm
+    else:
+        _orig_mpe = _map.MovingMap.paintEvent
+
+        def _mpe(self, ev):
+            st["map_paint"][win_name(self)] += 1
+            return _orig_mpe(self, ev)
+        _map.MovingMap.paintEvent = _mpe
 
     # ---- FRAME1 attribution state (DDB_ATTRIB=1) -------------------------
     # child/ccpu: nested wall/CPU inside each open event or section (the

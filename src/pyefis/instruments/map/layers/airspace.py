@@ -155,11 +155,14 @@ class AirspaceLayer(JobWorkerLayer):
         with self._lock:
             img, labels = self._img, self._labels
             have = img is not None and img[1] == key
-        if not have and not getattr(x, "defer_render", False):
-            self._post((key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
-                        x.range_px))
-        paint_window_images(p, x, img, self._history, key, smooth=True)
-        if (labels is not None and labels[1]
+        # MAPGL1 prototype: the window to the GPU, the labels to the CPU.
+        gl_pass = getattr(x, "gl_pass", None)
+        if gl_pass != "screen":
+            if not have and not getattr(x, "defer_render", False):
+                self._post((key, x.lat0, x.lon0, x.range_nm, x.w, x.cover_h,
+                            x.range_px))
+            paint_window_images(p, x, img, self._history, key, smooth=True)
+        if gl_pass != "window" and (labels is not None and labels[1]
                 and self.labels_for_range(x.range_nm)):
             self._paint_labels(p, x, labels[1])
 

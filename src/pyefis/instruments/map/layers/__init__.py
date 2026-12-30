@@ -332,7 +332,8 @@ def blit_window_image(p, x, entry, smooth=False):
     t, half = _window_transform(x, entry)
     p.save()
     p.setTransform(t, True)
-    if smooth:
+    # MAPGL1 prototype: the GPU filters every window image when asked.
+    if smooth or getattr(x, "gl_smooth", False):
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
     p.drawImage(QRectF(-half, -half, 2.0 * half, 2.0 * half), entry[0])
     p.restore()

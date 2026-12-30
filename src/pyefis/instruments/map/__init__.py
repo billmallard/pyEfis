@@ -545,6 +545,13 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._layer_key = None
         self._partial_paint = False
         self._halo_cache = None                 # (s, ownship halo path)
+        # MAPGL1 prototype: the window-image layers on the GPU (gl.py).
+        self.gl_layers = False
+        self.gl_smooth = False                  # filter every window image
+        self._gl = None                         # (MapGLBase, MapCPUOverlay)
+        self._gl_pending = False
+        self._gl_key = None                     # the key _gl_x was made for
+        self._gl_x = None
         self._frame_timer = QTimer(self)
         self._frame_timer.timeout.connect(self._frame_tick)
         self._frame_timer.start(int(round(1000.0 / self._frame_rate)))
@@ -808,6 +815,10 @@ class MovingMap(LiveBindingMixin, QWidget):
         paint. Every caller but the frame clock's overlay-only repaint comes
         through here (MAPPAINT1)."""
         self._layer_gen += 1
+        if self._gl is not None:
+            self._gl[0].update()
+            self._gl[1].update(*args)
+            return
         super().update(*args)
 
     def _frame_tick(self):
@@ -848,10 +859,11 @@ class MovingMap(LiveBindingMixin, QWidget):
             # reads, so only its square (and the perf chip's numbers) is
             # repainted (MAPPAINT2).
             region = None if self.nd_active() else self._ownship_dirty_region()
+            target = self if self._gl is None else self._gl[1]
             if region is None:
-                QWidget.update(self)
+                QWidget.update(target)
             else:
-                QWidget.update(self, region)
+                QWidget.update(target, region)
 
     def _ownship_dirty_region(self):
         """The part of the widget an ownship turn repaints, or None for the
@@ -2200,7 +2212,71 @@ class MovingMap(LiveBindingMixin, QWidget):
         return any(layer.id == "traffic" and not layer.enabled
                    for layer in self._layers)
 
+    def _gl_setup(self):
+        """MAPGL1 prototype: the GL child under, the CPU child over."""
+        from pyefis.instruments.map import gl as map_gl
+        base, over = map_gl.MapGLBase(self), map_gl.MapCPUOverlay(self)
+        for w in (base, over):
+            w.setGeometry(self.rect())
+            w.show()
+        over.raise_()
+        self._gl = (base, over)
+        self.update()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self._gl is not None:
+            for w in self._gl:
+                w.setGeometry(self.rect())
+
+    def gl_frame_transform(self):
+        """The transform this frame is drawn at, shared by the GL child
+        and the CPU child: made new when the layer image key moves, as
+        _paint_layers would."""
+        key = self._layer_image_key()
+        if self._gl_x is None or key != self._gl_key:
+            self._gl_key, self._gl_x = key, self._transform()
+        return self._gl_x
+
+    def paint_gpu_layers(self, p, x, smooth):
+        """The background and the window-image layers, for the GL child."""
+        from pyefis.instruments.map import gl as map_gl
+        cover = max((layer.z for layer in self._layers
+                     if self.layer_visible(layer) and layer.covers(x)),
+                    default=None)
+        if cover is None:
+            p.fillRect(self.rect(), map_layers.qcolor(x.palette["background"]))
+        x.gl_pass = "window"
+        x.gl_smooth = smooth
+        for layer in self._layers:
+            if layer.id not in map_gl.GPU_LAYERS:
+                continue
+            if self.layer_visible(layer):
+                p.save()
+                if cover is not None and layer.z < cover:
+                    layer.paint_hidden(p, x)
+                else:
+                    layer.paint(p, x)
+                p.restore()
+            elif not layer.enabled:
+                p.save()
+                layer.paint_off(p, x)
+                p.restore()
+        x.gl_pass = None
+
     def paintEvent(self, event):
+        if self.gl_layers and self._gl is None and not self._gl_pending:
+            # Not inside a paint: a child made here crashes Qt's repaint.
+            self._gl_pending = True
+            QTimer.singleShot(0, self._gl_setup)
+        if self._gl is not None:
+            if not self._layers_built:
+                self._build_layers()
+                QTimer.singleShot(0, self._init_live_bindings_once)
+            return
+        self.paint_map(event, self)
+
+    def paint_map(self, event, target):
         _perf_t0 = time.perf_counter()
         if not self._layers_built:
             self._build_layers()
@@ -2214,7 +2290,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         # Less than the whole widget: an ownship turn (_frame_tick), or an
         # expose; the screen outside the region keeps the last frame.
         self._partial_paint = event.region().boundingRect() != self.rect()
-        p = QPainter(self)
+        p = QPainter(target)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         x = self._paint_layers(p)
         # Ownship as the layer image has it: where it is now on a fresh
@@ -2370,6 +2446,8 @@ class MovingMap(LiveBindingMixin, QWidget):
                 p.drawImage(QPointF(0.0, 0.0), img)
                 self.perf.layer_reuses += 1
                 return x
+        if self._gl is not None:
+            return self._paint_cpu_layers(p, key)
         x = self._transform()
         dpr = self.devicePixelRatioF()
         pw = max(1, int(math.ceil(self.width() * dpr)))
@@ -2402,6 +2480,47 @@ class MovingMap(LiveBindingMixin, QWidget):
                 lp.save()
                 layer.paint_off(lp, x)
                 lp.restore()
+        lp.end()
+        self._layer_img, self._layer_x, self._layer_key = img, x, key
+        self._layer_own = (self._lat, self._lon)
+        self.perf.layer_renders += 1
+        p.drawImage(QPointF(0.0, 0.0), img)
+        return x
+
+    def _paint_cpu_layers(self, p, key):
+        """MAPGL1 prototype: _paint_layers' redraw for the CPU child: the
+        screen-space layers (and airspace's labels) into a transparent
+        image, at the transform the GL child drew this frame at."""
+        from pyefis.instruments.map import gl as map_gl
+        if key != self._gl_key:
+            # A repaint the GL child was not asked for (an expose): bring it
+            # to this transform too.
+            self._gl[0].update()
+        x = self.gl_frame_transform()
+        img = self._layer_img
+        dpr = self.devicePixelRatioF()
+        pw = max(1, int(math.ceil(self.width() * dpr)))
+        ph = max(1, int(math.ceil(self.height() * dpr)))
+        if img is None or img.width() != pw or img.height() != ph \
+                or img.format() != QImage.Format.Format_ARGB32_Premultiplied:
+            img = QImage(pw, ph, QImage.Format.Format_ARGB32_Premultiplied)
+        img.setDevicePixelRatio(dpr)
+        img.fill(0)
+        lp = QPainter(img)
+        lp.setRenderHint(QPainter.RenderHint.Antialiasing)
+        x.gl_pass = "screen"
+        for layer in self._layers:
+            if layer.id in map_gl.GPU_LAYERS and layer.id != "airspace":
+                continue
+            if self.layer_visible(layer):
+                lp.save()
+                layer.paint(lp, x)
+                lp.restore()
+            elif not layer.enabled:
+                lp.save()
+                layer.paint_off(lp, x)
+                lp.restore()
+        x.gl_pass = None
         lp.end()
         self._layer_img, self._layer_x, self._layer_key = img, x, key
         self._layer_own = (self._lat, self._lon)
