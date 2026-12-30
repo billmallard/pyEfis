@@ -80,7 +80,7 @@ mkdir -p $D/runs
 for rep in $reps; do
   for scene in "one 1 60" "full 1 30" "full 1 60" "full 2 30"; do
     set -- $scene
-    variants | grep -E "^($filter)\|" | while IFS='|' read -r v py a; do
+    variants | grep -E "^($filter)[^|]*[|]" | while IFS='|' read -r v py a; do
       label=$v-$1-w$2-$3hz-r$rep
       idle || echo "WARNING: sim bench not idle at start of $label"
       # shellcheck disable=SC2086
@@ -93,7 +93,7 @@ for rep in $reps; do
   done
 done
 mkdir -p $D/cap
-variants | grep -E "^($filter)\|" | while IFS='|' read -r v py a; do
+variants | grep -E "^($filter)[^|]*[|]" | while IFS='|' read -r v py a; do
   # shellcheck disable=SC2086
   timeout 60 $py $R/bench.py $a --layout one --capture $D/cap/$v.png --at 3.0 > $D/cap/$v.log 2>&1
   echo "$(date -Is) cap $v rc=$?"
