@@ -72,7 +72,7 @@ sync1() {  # label quads grabs run-args...
   $PY $SC run --secs 900 --quads $q "$@" > $D/sync/$label.run.log 2>&1 &
   rp=$!
   sleep 10
-  $PY $SC check --grabs $n --quads $q --output HDMI-A-2 > $D/sync/$label.json
+  $PY $SC check --grabs $n --output HDMI-A-2 > $D/sync/$label.json
   kill -INT $rp 2>/dev/null; kill $rp 2>/dev/null; wait $rp 2>/dev/null
   echo "$(date -Is) sync $label: $(head -c 300 $D/sync/$label.json)"
   sleep 2

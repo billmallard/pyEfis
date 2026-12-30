@@ -17,11 +17,13 @@ the GPU has not finished?
 ``run`` opens one full-screen window, split in two.  The left half is a
 QOpenGLWidget (in the window's share group, as the AI's viewport is); the
 right half is a plain raster QWidget.  Every frame both show the same frame
-number n: the GL half clears to (0, n & 255, n >> 8 & 255) and then draws
-``--quads`` full-size quads that each add 1 to red only, so a finished GL
-frame is (quads, g, b) everywhere; the raster half is filled with (quads, g,
-b) by QPainter.  Both are repainted in the same event-loop pass, so Qt
-composes them into one window buffer.
+number n, carried in green and blue in steps of 8 (n mod 1024): the GL half
+clears to (0, g, b) and then draws ``--quads`` full-size quads that each add
+1 to red only, so a finished GL frame is (quads, g, b) everywhere; the raster
+half is filled with (quads, g, b) by QPainter.  Both are repainted in the same
+event-loop pass, so Qt composes them into one window buffer.  Steps of 8
+survive a 16-bit (RGB565) capture, which is what grim returns on the Pi 5:
+there 60 reads back as 57 in both halves, and adjacent 8-bit values merge.
 
 ``check`` grabs that output with ``grim`` again and again and, for every
 grab, reads a grid of pixels from each half:
@@ -30,7 +32,9 @@ grab, reads a grid of pixels from each half:
   others did not, or a tile has fewer quads than the rest);
 - stale: the GL half is one colour but its frame number is not the raster
   half's (the compose read the texture before the GPU wrote this frame);
-- partial: the GL half's red is not ``--quads``.
+- partial: the GL half's red is not the raster half's (the quads did not all
+  land).  Both halves pass through the same output transform, so each is
+  judged against the other, never against an absolute value.
 
 A grab where both halves agree is good.  ``--lag 1`` (a control) paints the
 raster half one frame ahead, which must read stale on every grab, and
@@ -69,7 +73,7 @@ def run(args):
     quads = args.quads
 
     def colour(n):
-        return (quads, n & 255, (n >> 8) & 255)
+        return (quads, (n & 31) << 3, ((n >> 5) & 31) << 3)
 
     class GLHalf(QOpenGLWidget):
         def initializeGL(self):
@@ -192,13 +196,13 @@ def check(args):
             kind = "torn"
         else:
             (gc,) = gl_colours
-            if gc[0] != args.quads:
+            if gc[0] != rc[0]:
                 kind = "partial"
             elif gc[1:] != rc[1:]:
                 kind = "stale"
-                fg = gc[1] | gc[2] << 8
-                fr = rc[1] | rc[2] << 8
-                out["frame_gaps"].append(fr - fg)
+                fg = gc[1] >> 3 | (gc[2] >> 3) << 5
+                fr = rc[1] >> 3 | (rc[2] >> 3) << 5
+                out["frame_gaps"].append((fr - fg) % 1024)
         out[kind] += 1
         if kind != "good" and len(out["examples"]) < 5:
             out["examples"].append({"grab": i, "kind": kind,
@@ -223,7 +227,6 @@ def main():
     r.add_argument("--title", default="GLFIN1-SYNC")
     c = sub.add_parser("check")
     c.add_argument("--grabs", type=int, default=300)
-    c.add_argument("--quads", type=int, default=60)
     c.add_argument("--output", default="")
     c.add_argument("--interval", type=float, default=0.0)
     args = ap.parse_args()
