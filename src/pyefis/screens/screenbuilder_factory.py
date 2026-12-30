@@ -2773,32 +2773,44 @@ _register(InstrumentSpec(
             "WPETE", "FPLAPRTYPE", "FPLDBCYC", "FPLTURN"],
     properties=[
         Prop("show_distance", "boolean", default=True, label="Show distance",
-             help="distance to the TO waypoint (WPDIS), nm"),
+             help="shows the distance to the TO waypoint (WPDIS) in nautical "
+                  "miles",
+             group="display", tier="basic"),
         Prop("show_ete", "boolean", default=True, label="Show ETE",
              help="time to the TO waypoint (WPETE), H:MM; '--:--' below 30 kt "
-                  "ground speed"),
+                  "ground speed",
+             group="display", tier="basic"),
         Prop("show_phase", "boolean", default=True, label="Show phase",
              help="flight phase / CDI scale annunciation (FPLPHASE): ENR, "
-                  "TERM, LNAV, ... green; LOI yellow"),
+                  "TERM, LNAV, ... green; LOI yellow",
+             group="display", tier="advanced"),
         Prop("show_procedure", "boolean", default=True, label="Show procedure",
              help="loaded approach type (FPLAPRTYPE) and AIRAC cycle "
                   "(FPLDBCYC); the cycle and EXPIRED in amber once it has "
-                  "expired"),
+                  "expired",
+             group="display", tier="advanced"),
         Prop("show_turn", "boolean", default=True, label="Show turn",
              help="TURN L / TURN R while the engine flies the coded turn that "
-                  "opens a DF leg (FPLTURN)"),
+                  "opens a DF leg (FPLTURN)",
+             group="display", tier="advanced"),
         Prop("hmi_group", "string", default="", label="HMI group",
-             help="hmi_group of the flight_plan instrument a tap opens; blank "
-                  "= every flight_plan instrument"),
+             help="which flight plan page a tap opens, by the name set on "
+                  "that flight plan; blank opens any flight plan page",
+             group="controls", tier="advanced",
+             doc="Flight-Plan#the-nav-status-line"),
         Prop("tap_screen", "string", default="", label="Tap screen",
-             help="screen to show before opening the FPL page on a tap (the "
-                  "screen holding the flight_plan instrument); blank = stay on "
-                  "this screen"),
+             help="the screen to switch to before opening the flight plan "
+                  "page on a tap, when the flight plan sits on another "
+                  "screen; blank stays on this one",
+             group="controls", tier="basic",
+             doc="Flight-Plan#the-nav-status-line"),
         Prop("active_color", "color", default="#ff00ff",
              label="Active waypoint colour",
-             help="colour of the TO waypoint ident (WPNAME)"),
+             help="colour of the TO waypoint ident (WPNAME)",
+             group="colour", tier="advanced"),
         Prop("text_color", "color", default="#ffffff", label="Text colour",
-             help="colour of the FROM/NEXT idents, separators and data"),
+             help="colour of the FROM/NEXT idents, separators and data",
+             group="colour", tier="advanced"),
     ],
     preview={"state": "LEG", "from": "KSBA", "to": "GVO", "next": "RZS",
              "dis": "12.4 NM", "ete": "0:06", "phase": "TERM"},
@@ -3444,31 +3456,44 @@ _register(InstrumentSpec(
              help="the headset station shown at start: 1 the pilot, 2 the "
                   "copilot, 3 to 8 the passengers. SEAT steps through the "
                   "stations the installation has; a seat it lacks shows its "
-                  "last"),
+                  "last",
+             group="data", tier="basic", unit="none"),
         Prop("text_color", "color", default="#ffffff", label="Text colour",
-             help="key names, levels, and DIGITAL or SIM", token="ink.primary"),
+             help="colour of the key names, the levels, and the DIGITAL or "
+                  "SIM audio path",
+             token="ink.primary",
+             group="colour", tier="advanced"),
         Prop("label_color", "color", default="#aaaaaa", label="Label colour",
              help="captions, NONE, and a key with no data or no press",
-             token="ink.muted"),
+             token="ink.muted",
+             group="colour", tier="advanced"),
         Prop("lamp_color", "color", default="#00ff00", label="Lamp colour",
              help="a lit key: the seat hears it, or it is selected",
-             token="state.valid"),
+             token="state.valid",
+             group="colour", tier="advanced"),
         Prop("mode_color", "color", default="#4d8dff", label="Mode colour",
              help="the intercom mode shown on MODE (ISO, CREW or ALL), as "
-                  "the Tessera page's"),
+                  "the Tessera page's",
+             group="colour", tier="advanced"),
         Prop("caution_color", "color", default="#ffaa00",
              label="Caution colour",
              help="AUDIO PATH ANALOG, UNKNOWN, PENDING or NO DATA, and a "
                   "level the gateway flags bad",
-             token="state.caution"),
+             token="state.caution",
+             group="colour", tier="advanced"),
         Prop("key_color", "color", default="#101418", label="Key colour",
-             help="the key face", token="surface.raised"),
+             help="face colour of every key on the audio panel",
+             token="surface.raised",
+             group="colour", tier="advanced"),
         Prop("line_color", "color", default="#ffffff", label="Line colour",
-             help="the border of a key that takes a press",
-             token="line.border"),
+             help="colour of the border round each key that takes a press; "
+                  "a key that only shows a state has none",
+             token="line.border",
+             group="colour", tier="advanced"),
         Prop("bg_color", "color", default="#000000", label="Background",
              help="ground behind the keys, and the text on a lit key",
-             token="surface.base"),
+             token="surface.base",
+             group="colour", tier="advanced"),
     ],
     preview={"stations": 4, "mode": "ALL", "mic": 1,
              "com1": True, "com2": True, "nav1": False, "nav2": False,

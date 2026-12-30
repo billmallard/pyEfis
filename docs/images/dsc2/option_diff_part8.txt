@@ -1,0 +1,142 @@
+Option descriptor diff, part 8 (audio panel, nav status): origin/dev (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+options changed: 18 (audio_panel 9, nav_status 9)
+fields changed, options per field: doc 2, group 18, help 6, tier 18, unit 1
+fields that reach the widget or the save (kind, default, enum, apply, binding, token, step, minimum, maximum), and labels, changed: 0
+no option gained a range
+
+audio_panel.bg_color.group
+  - ''
+  + 'colour'
+audio_panel.bg_color.tier
+  - ''
+  + 'advanced'
+audio_panel.caution_color.group
+  - ''
+  + 'colour'
+audio_panel.caution_color.tier
+  - ''
+  + 'advanced'
+audio_panel.key_color.group
+  - ''
+  + 'colour'
+audio_panel.key_color.help
+  - 'the key face'
+  + 'face colour of every key on the audio panel'
+audio_panel.key_color.tier
+  - ''
+  + 'advanced'
+audio_panel.label_color.group
+  - ''
+  + 'colour'
+audio_panel.label_color.tier
+  - ''
+  + 'advanced'
+audio_panel.lamp_color.group
+  - ''
+  + 'colour'
+audio_panel.lamp_color.tier
+  - ''
+  + 'advanced'
+audio_panel.line_color.group
+  - ''
+  + 'colour'
+audio_panel.line_color.help
+  - 'the border of a key that takes a press'
+  + 'colour of the border round each key that takes a press; a key that only shows a state has none'
+audio_panel.line_color.tier
+  - ''
+  + 'advanced'
+audio_panel.mode_color.group
+  - ''
+  + 'colour'
+audio_panel.mode_color.tier
+  - ''
+  + 'advanced'
+audio_panel.station.group
+  - ''
+  + 'data'
+audio_panel.station.tier
+  - ''
+  + 'basic'
+audio_panel.station.unit
+  - ''
+  + 'none'
+audio_panel.text_color.group
+  - ''
+  + 'colour'
+audio_panel.text_color.help
+  - 'key names, levels, and DIGITAL or SIM'
+  + 'colour of the key names, the levels, and the DIGITAL or SIM audio path'
+audio_panel.text_color.tier
+  - ''
+  + 'advanced'
+nav_status.active_color.group
+  - ''
+  + 'colour'
+nav_status.active_color.tier
+  - ''
+  + 'advanced'
+nav_status.hmi_group.doc
+  - ''
+  + 'Flight-Plan#the-nav-status-line'
+nav_status.hmi_group.group
+  - ''
+  + 'controls'
+nav_status.hmi_group.help
+  - 'hmi_group of the flight_plan instrument a tap opens; blank = every flight_plan instrument'
+  + 'which flight plan page a tap opens, by the name set on that flight plan; blank opens any flight plan page'
+nav_status.hmi_group.tier
+  - ''
+  + 'advanced'
+nav_status.show_distance.group
+  - ''
+  + 'display'
+nav_status.show_distance.help
+  - 'distance to the TO waypoint (WPDIS), nm'
+  + 'shows the distance to the TO waypoint (WPDIS) in nautical miles'
+nav_status.show_distance.tier
+  - ''
+  + 'basic'
+nav_status.show_ete.group
+  - ''
+  + 'display'
+nav_status.show_ete.tier
+  - ''
+  + 'basic'
+nav_status.show_phase.group
+  - ''
+  + 'display'
+nav_status.show_phase.tier
+  - ''
+  + 'advanced'
+nav_status.show_procedure.group
+  - ''
+  + 'display'
+nav_status.show_procedure.tier
+  - ''
+  + 'advanced'
+nav_status.show_turn.group
+  - ''
+  + 'display'
+nav_status.show_turn.tier
+  - ''
+  + 'advanced'
+nav_status.tap_screen.doc
+  - ''
+  + 'Flight-Plan#the-nav-status-line'
+nav_status.tap_screen.group
+  - ''
+  + 'controls'
+nav_status.tap_screen.help
+  - 'screen to show before opening the FPL page on a tap (the screen holding the flight_plan instrument); blank = stay on this screen'
+  + 'the screen to switch to before opening the flight plan page on a tap, when the flight plan sits on another screen; blank stays on this one'
+nav_status.tap_screen.tier
+  - ''
+  + 'basic'
+nav_status.text_color.group
+  - ''
+  + 'colour'
+nav_status.text_color.tier
+  - ''
+  + 'advanced'
