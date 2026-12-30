@@ -1167,69 +1167,116 @@ _register(InstrumentSpec(
     properties=[
         Prop("edge_fade", "boolean", default=False,
              label="Fade tape edges",
-             help="alpha-fade the top and bottom of the scrolling "
-                  "scale into the background (SVS shows through)"),
+             help="fades the top and bottom of the scrolling scale into "
+                  "the background, so synthetic vision behind the tape "
+                  "shows through at the ends",
+             group="display", tier="advanced"),
         Prop("dbkey", "fixkey", default="ALT", label="FIX key", apply="special",
-             help="FIX key driving the tape (default ALT)"),
+             help="the FIX key the tape shows: ALT for an altimeter, or VS "
+                  "to make it a vertical-speed tape. A VS tape turns the "
+                  "baro and selected-altitude boxes off and the VSSEL bug "
+                  "on unless you set them",
+             group="data", tier="basic"),
         Prop("maxalt", "integer", default=50000, label="Max altitude", apply="special",
-             help="top of the tape's altitude range (ft)"),
+             minimum=100, maximum=100000,
+             help="the scale runs from minus this to plus this, in the "
+                  "key's units (fpm on a VS tape); 50000 covers any "
+                  "altitude, 4000 suits a VS tape",
+             group="scale", tier="advanced", unit="ft"),
         Prop("majorDiv", "integer", default=200, label="Major division", apply="special",
-             help="altitude between labelled tape ticks (ft)"),
+             minimum=1, maximum=100000,
+             help="the step between numbered ticks, in the key's units; "
+                  "every 1000 is numbered as well. 500 suits a VS tape",
+             group="scale", tier="basic", unit="ft"),
         Prop("minorDiv", "integer", default=100, label="Minor division", apply="special",
-             help="altitude between the small tape ticks (ft)"),
+             minimum=1, maximum=10000,
+             help="the step between the small ticks, in the key's units; "
+                  "the scale draws a tick at every step, so a small step "
+                  "on a wide scale makes a dense tape",
+             group="scale", tier="basic", unit="ft"),
         Prop("total_decimals", "integer", default=5, label="Total digits", apply="special",
-             help="number of digits in the altitude readout"),
+             minimum=2, maximum=9,
+             help="how many digits the readout box shows, the last two "
+                  "rolling like a drum; 5 shows up to 99999",
+             group="text", tier="advanced", unit="none"),
         Prop("font_mask", "string", default="00000", label="Font mask", apply="special",
-             help="widest string the readout reserves space for (sizing)"),
+             help="the widest scale number you expect, as sample digits "
+                  "(00000 for five): the scale numbers are sized so it fits",
+             group="text", tier="advanced"),
         Prop("round_to", "number", default=0, label="Round readout to", apply="special",
-             help="round the readout to this increment (0 = none)"),
+             minimum=0, maximum=10000,
+             help="rounds the number in the readout box to this step, in "
+                  "the key's units, so a jittery value snaps instead of "
+                  "rolling (50 suits a VS tape); 0 does not round. The "
+                  "scale still moves smoothly",
+             group="text", tier="advanced", unit="ft"),
         Prop("numeric_box", "boolean", default=True, label="Show numeric box", apply="special",
-             help="show the boxed numeric altitude over the tape"),
+             help="the boxed readout of the current value across the "
+                  "middle of the tape; off leaves only the scale and its "
+                  "pointer",
+             group="display", tier="advanced"),
         Prop("font_scale", "number", default=1.0, label="Scale-number font scale", apply="special",
-             help="multiplier on the tape scale-number font size"),
+             minimum=0.5, maximum=3.0,
+             help="makes the numbers on the scale larger or smaller "
+                  "(1 = the size the font mask gives)",
+             group="text", tier="advanced", unit="none"),
         Prop("show_baro", "boolean", default=True, label="Baro setting box", apply="special",
              help="touch-selectable altimeter setting box at the bottom of the "
                   "tape (on for an ALT tape unless the screen has its own BARO "
-                  "readout; off for a VS tape)"),
+                  "readout; off for a VS tape)",
+             group="display", tier="basic"),
         # Selected altitude (pyEfis #310). Defaults follow the FIX key: on for
         # an ALT tape, off for a VS tape (the two share this class).
         Prop("altsel_box", "boolean", default=True,
              label="Selected-altitude box", apply="special",
              help="touch-settable ALTSEL box at the top of the tape "
-                  "(on for an ALT tape, off for a VS tape)"),
+                  "(on for an ALT tape, off for a VS tape)",
+             group="display", tier="basic"),
         Prop("alt_bug_enabled", "boolean", default=True,
              label="Altitude bug", apply="special",
-             help="draw the selected-altitude bug on the scale "
-                  "(follows the box unless set)"),
+             help="draws the selected-altitude bug on the scale at the "
+                  "value in the selected-altitude key",
+             group="display", tier="advanced"),
         Prop("alt_bug_color", "color", default="#00ffff",
              label="Altitude bug color", apply="special",
-             help="colour of the selected-altitude box text and bug"),
+             help="colour of the selected-altitude box text and bug",
+             group="colour", tier="advanced"),
         Prop("alt_bug_alert_color", "color", default="#ffb000",
              label="Altitude alert color", apply="special",
              help="box text and bug colour while fix-gateway flags an "
-                  "altitude deviation (the key's annunciate flag)"),
+                  "altitude deviation (the key's annunciate flag)",
+             group="colour", tier="advanced"),
         Prop("alt_bug_dbkey", "fixkey", default="ALTSEL",
              label="Selected-altitude key", apply="special",
-             help="FIX key holding the selected altitude (default ALTSEL)"),
+             help="the FIX key holding the selected altitude that the box "
+                  "sets and the bug shows; ALTSEL unless your autopilot "
+                  "uses another",
+             group="data", tier="advanced"),
         # AFC4 autopilot cues.
         Prop("altsel_capture_color", "color", default="#00ff00",
              label="Altitude capture color", apply="special",
              help="selected-altitude box border while the autopilot "
-                  "captures it (APALTCAP)"),
+                  "captures it (APALTCAP)",
+             group="colour", tier="advanced", depends_on="altsel_box"),
         # Off, matching the widget for the default ALT tape (G99, pyEfis
         # #557): the editor shows this default, and a `vs_bug: true` it
         # writes would put an ft/min bug on an altitude scale.
         Prop("vs_bug", "boolean", default=False, label="VSSEL bug",
              apply="special",
              help="on a VS tape, the VSSEL bug while the autopilot reports "
-                  "VS active (on for a VS tape, off for an ALT tape)"),
+                  "VS active (on for a VS tape, off for an ALT tape)",
+             group="display", tier="advanced"),
         Prop("vs_bug_color", "color", default="#00ffff",
              label="VSSEL bug color", apply="special",
-             help="colour of the VSSEL bug"),
+             help="colour of the autopilot's selected vertical-speed bug "
+                  "on a VS tape",
+             group="colour", tier="advanced", depends_on="vs_bug"),
         Prop("vs_bug_dbkey", "fixkey", default="VSSEL",
              label="Selected-VS key", apply="special",
-             help="FIX key holding the selected vertical speed "
-                  "(default VSSEL)"),
+             help="the FIX key holding the autopilot's selected vertical "
+                  "speed for the bug; VSSEL unless your autopilot uses "
+                  "another",
+             group="data", tier="advanced", depends_on="vs_bug"),
         _unit_switch_prop("altitude"),
         _encoder_order_prop(),
     ],
@@ -2563,63 +2610,87 @@ _register(InstrumentSpec(
             "FPLINTEG"],
     properties=[
         Prop("flightplan_dir", "string", default="", label="Flight plan directory",
-             help="directory for stored routes/user waypoints/recent list "
-                  "(<dir>/routes/*.json, user_waypoints.json, recent.json); "
-                  "blank disables catalog Store and FastFind's Recent/User tabs"),
+             help="the folder on the device where stored routes, user "
+                  "waypoints and the recent list are kept. Empty: routes "
+                  "cannot be stored, and the Recent and User tabs are empty",
+             group="data", tier="basic", doc="Flight-Plan#in-yaml"),
         Prop("nasr_db_path", "string", default="", label="Airport db path",
-             help="NASR airports.sqlite for FastFind/nearest airport lookup "
-                  "(same path as the moving map's nasr_db_path)"),
+             help="the airport database from the navdata pack on the "
+                  "device, for airport idents, Nearest and NRST APT; the "
+                  "same file the moving map uses",
+             group="data", tier="basic", doc="Flight-Plan#in-yaml"),
         Prop("navaid_db_path", "string", default="", label="Navaid db path",
-             help="navaids.sqlite for FastFind/nearest navaid and fix lookup "
-                  "(same path as the moving map's navaid_db_path)"),
+             help="the navaid database from the navaids pack on the "
+                  "device, for navaid and fix idents and airways; the same "
+                  "file the moving map uses",
+             group="data", tier="basic", doc="Flight-Plan#in-yaml"),
         Prop("procedures_db_path", "string", default="", label="Procedures db path",
-             help="procedures-conus.pack for SID/STAR/approach lookup (PA5; "
-                  "on the Pi /data/makerplane-data/procedures/current/"
-                  "procedures.sqlite)"),
+             help="the procedures database from the procedures pack on "
+                  "the device, for departures, arrivals and approaches on "
+                  "the PROC page. Empty: no procedures to load",
+             group="data", tier="advanced", doc="Flight-Plan#in-yaml"),
         Prop("plates_path", "string", default="", label="Plates pack path",
              help="FAA d-TPP plates pack, or a directory holding one or more "
-                  "regional plates packs, for the Charts page (PA12). Blank "
-                  "hides the FPL page's CHARTS key"),
+                  "regional plates packs, for the Charts page. Blank "
+                  "hides the FPL page's CHARTS key",
+             group="data", tier="advanced", doc="Flight-Plan#charts"),
         Prop("hold_speed_kt", "number", default=90.0, minimum=40.0, maximum=250.0,
              step=5.0, label="Hold speed (kt)",
              help="speed a hold coded in minutes is turned into a distance at "
                   "when the PROC page loads it (one minute at 90 kt = 1.5 nm); "
-                  "the bus carries no leg time"),
+                  "the bus carries no leg time",
+             group="behaviour", tier="advanced", unit="kt",
+             doc="Flight-Plan#building-a-hold"),
         Prop("xplane_import", "boolean", default=False, label="X-Plane importer",
-             help="take an edit made in X-Plane's flight plan into the route "
-                  "(fix-gateway crossfill with XFILL 2, FPLX6): rebuilt from "
-                  "this page's navdata and committed, or refused by name. "
-                  "Turn it on for one display only"),
+             help="takes an edit made in X-Plane's flight plan into the "
+                  "route, when fix-gateway crossfills both ways (XFILL 2): "
+                  "rebuilt from this display's navdata, or refused naming "
+                  "what is missing. Turn it on for one display only",
+             group="behaviour", tier="advanced",
+             doc="Flight-Plan#in-the-configurator"),
         Prop("columns", "string", default="DTK,DIS,CUM", label="Columns",
              help="comma-separated FPL page data columns, in order; choices "
-                  "DTK, DIS, CUM, ETE, ETA"),
+                  "DTK, DIS, CUM, ETE, ETA. ETE fills on the active leg "
+                  "only, and ETA is accepted but left blank today",
+             group="display", tier="advanced"),
         Prop("keypad", "boolean", default=True, label="On-screen keypad",
              help="show the gloved-finger on-screen keypad on the Entry/"
-                  "Direct To Waypoint pages and any text/lat-lon prompt"),
+                  "Direct To Waypoint pages and any text/lat-lon prompt",
+             group="controls", tier="basic"),
         Prop("keyboard", "boolean", default=False, label="Physical keyboard",
              help="let a physical keyboard drive an open ident-entry surface "
                   "(Entry page, Direct To page's Waypoint tab, or a text/"
-                  "lat-lon prompt) while it is open"),
+                  "lat-lon prompt) while it is open",
+             group="controls", tier="advanced",
+             doc="Flight-Plan#the-knob-and-a-keyboard"),
         Prop("default_page", "enum", default="fpl", enum=["fpl", "entry"],
-             label="Default page", help="page shown when the instrument first "
-                  "paints"),
+             label="Default page",
+             help="the page shown when the screen opens: fpl, the flight "
+                  "plan list, or entry, the waypoint entry page",
+             group="behaviour", tier="advanced"),
         Prop("hmi_group", "string", default="", label="HMI group",
-             help="optional name so 'flightplan page'/'flightplan direct to' "
-                  "HMI actions can target this instrument; blank = every "
-                  "flight_plan instrument on the screen"),
+             help="a name screen buttons use to open this page or start a "
+                  "Direct-To on it, when a screen has more than one flight "
+                  "plan; blank answers every button",
+             group="controls", tier="advanced", doc="Flight-Plan#in-yaml"),
         Prop("active_color", "color", default="#ff00ff", label="Active leg colour",
-             help="colour of the active (TO) leg's row"),
+             help="text colour of the active (TO) leg's row in the list",
+             group="colour", tier="advanced"),
         Prop("future_color", "color", default="#ffffff", label="Future leg colour",
-             help="colour of upcoming (not yet flown) legs"),
+             help="text colour of the legs still to fly after the active one",
+             group="colour", tier="advanced"),
         Prop("past_color", "color", default="#808080", label="Past leg colour",
-             help="colour of already-flown legs"),
+             help="text colour of the legs already flown, above the "
+                  "active one",
+             group="colour", tier="advanced"),
         Prop("row_height_mm", "number", default=14.0, minimum=6.0, maximum=30.0,
              step=0.5, label="List row height (mm)",
              help="physical height of one flight-plan row on the glass. "
                   "Geometry, not text size: it sets the row pitch, the type "
                   "icon and the row font. A taller pane shows MORE legs at "
-                  "this height rather than fewer, larger ones. Needs "
-                  "screenDiagonalInches to be correct for the device."),
+                  "this height rather than fewer, larger ones. Needs the "
+                  "screen size in the display's main settings to be right",
+             group="display", tier="advanced", unit="mm"),
         _encoder_order_prop(),
     ],
     encoder=EncoderSupport(selectable=True, editable=True, outer_ring=True),
