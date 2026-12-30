@@ -413,6 +413,36 @@ It reads `[BADGE] FROM > TO > NEXT   distance  time  PHASE`:
 
 Touching it opens the flight plan page.
 
+## The leg line
+
+A panel can carry one line, the `leg_line` instrument, that says the leg
+being flown and what ends it, then what comes next. It is meant to sit under
+the autopilot's mode strip. The bench panel does not have one yet.
+
+```
+TO RW09                   MISSED: 096° TO 2000 FT > RIGHT TURN DIRECT BOYVA > HOLD, 4600 FT
+STRAIGHT AHEAD 096°       MISSED: 096° TO 2000 FT > RIGHT TURN DIRECT BOYVA > HOLD, 4600 FT
+RIGHT TURN DIRECT BOYVA   then HOLD AT BOYVA, RIGHT TURNS, 4600 FT
+```
+
+- The leg is on the left, magenta: `<course, or direct FIX> TO <what ends
+  it>`. `096° TO 2000 FT` is a climb on 096 that ends at 2,000 ft.
+- What comes next is on the right, white, after `then`.
+- On an approach, until you fly the missed, the right side is the missed
+  approach in one line, ending with the missed approach altitude, so you can
+  read it on final.
+- At the missed approach point, while the plan waits for **Fly the
+  missed**, the leg reads `STRAIGHT AHEAD` and the course being flown.
+- `RIGHT` and `LEFT` are spelled out where they fit, and shortened to `R`
+  and `L` where they do not. If the line is still too long, what comes next
+  is cut short with `…`; the leg itself never is.
+- Grey when anything it was read from is old or bad, a red `XXX` when it
+  has failed, and blank while the box has refused a plan change.
+
+The words are the box's coding of the procedure. The chart is the
+authority. Every leg type and its words are in the
+[leg line spec](https://github.com/billmallard/pyEfis/blob/dev/docs/leg_line_widget_spec.md).
+
 ## Customizing
 
 ### In the configurator
@@ -447,6 +477,13 @@ order.
 | Tap screen (`tap_screen`) | | Screen to show before opening the flight plan page; blank stays put. |
 | HMI group (`hmi_group`) | | Which flight plan page a tap opens. |
 | Active waypoint colour / Text colour | `#ff00ff` / `#ffffff` | |
+
+**Leg Line**
+
+| Option | Default | What it does |
+|---|---|---|
+| Show what comes next (`show_next`) | on | Off shows the leg alone, for a narrow place. |
+| Leg colour / Text colour | `#ff00ff` / `#ffffff` | |
 
 ### In YAML
 
