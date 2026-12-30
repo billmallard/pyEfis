@@ -235,7 +235,8 @@ segments; Reject drops it. No FIX key is added.
 ### Pages
 
 - **FPL** (default) — header: route name, `FPLREMDIS`/`FPLREMETE`, a state
-  badge (LEG/DIRECT/SUSP from `FPLSTATE`), approach state
+  badge (LEG/DIRECT/SUSP from `FPLSTATE`; MAP for the SUSP while
+  `FPLSUSPMAP` is 1, GOMISS2), approach state
   (APR ARM/LNAV/MISSED from `FPLAPR`) and `LOI` (`FPLINTEG` false). List: type
   a column-header strip (WPT / SEGMENT and the column names), then per row a
   type icon, ident (+ role abbreviation IAF/FAF/MAP/MAHP when set) and the
@@ -305,10 +306,20 @@ segments; Reject drops it. No FIX key is added.
   as a toast that clears itself after `TOAST_MS` (4 s; each new message
   restarts it) or on the next tap anywhere on the page (pyEfis #323). On the
   FPL page the toast is a yellow strip directly above the soft keys, and
-  above the SUSP AT MAP and EDIT REFUSED strips when they are up. It covers
+  above the MAP and EDIT REFUSED strips when they are up. It covers
   the bottom of the list while it shows and never touches the header. A tap
   on the strip only dismisses it, so the row under it is not selected. Text
   too long for two lines steps down in size to fit (AER-6156).
+  Suspended at the MAP (`FPLSTATE` SUSP and `FPLSUSPMAP` 1, G49), an amber
+  strip above the soft keys carries the Fly the missed button. Its words
+  (GOMISS2, `docs/going_missed_spike.md` section 5) say what the airplane
+  does, `MAP: STRAIGHT AHEAD <FPLCRS>` (no course while `FPLCRS` is not
+  current), over what the button does first, `Fly the missed: right turn
+  to / left turn to / straight to <fix>`: the first missed leg that ends at
+  a named fix, and the first turn coded up to it, read from the flown plan's
+  slots (the `missed` segment, or the slots after the MAP on a gateway
+  without segments). Each line steps down in size to fit its half of the
+  strip.
 - **Scrolling the list** (PA15, AER-2087) — rows keep their physical height
   (`row_height_mm`) however long the route; a route taller than the pane
   scrolls under a finger instead of shrinking every row. A press on the list
