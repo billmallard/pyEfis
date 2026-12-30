@@ -32,6 +32,7 @@ new-dev-hsi|$NEW|--backend dev-hsi
 new-quick-painted|$NEW|--backend quick-painted
 new-quick-sg|$NEW|--backend quick-sg
 new-quick-sg-vk|$NEW|--backend quick-sg --rhi-api vulkan
+new-quick-widget|$NEW|--backend quick-widget
 new-rhi|$NEW|--backend rhi
 new-rhi-vk|$NEW|--backend rhi --rhi-api vulkan
 new-skia|$NEW|--backend skia
