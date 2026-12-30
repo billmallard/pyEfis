@@ -118,6 +118,20 @@ switch.
 - `option_diff_part11.txt`: the field-by-field comparison. Only presentation
   fields moved, and no option gained a range.
 
+## Part 12: the remaining short lists
+
+- `part12_before_after.png`, at half size: each pair is `origin/dev` then
+  the branch, `tools/render_instrument.py` with no options. Row by row:
+  about, checklist; fuel load, heading display; listbox, static text; tab
+  section, VSI (PFD); weather page, weston. The listbox and weston draw the
+  tool's placeholder, so the option diff is their evidence. Every pair is
+  pixel-identical except the about page's build line, which reads
+  "(modified)" on the branch because it was rendered from an uncommitted
+  tree; the differing box is that line alone, (191,37)-(242,46) at full
+  size.
+- `option_diff_part12.txt`: the field-by-field comparison, with the one
+  range change listed at the top.
+
 ## Regenerate
 
 From a checkout of this branch, with a second worktree of `origin/dev` at `$DEV`:
