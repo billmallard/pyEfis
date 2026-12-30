@@ -29,6 +29,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--data", required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--gl", action="store_true")
+ap.add_argument("--charts-pack", default="charts-us-west")
 ap.add_argument("--turn", action="store_true", help="turn mode: gl_turn_deg 5, gl_pan_px 4")
 ap.add_argument("--smooth", action="store_true")
 ap.add_argument("--style", default="standard", choices=["standard", "vfr"])
@@ -56,9 +57,11 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
 from pyefis.instruments import map as moving_map  # noqa: E402
-import glob  # noqa: E402
 
-charts = next(iter(sorted(glob.glob(os.path.join(a.data, "charts", "*", "current")))), "")
+# The us-west charts pack covers FRAME1's feed (Santa Barbara); the first pack
+# by name (charts-alaska) does not, and draws no chart there.
+charts = os.path.join(a.data, "charts", a.charts_pack, "current")
+charts = charts if os.path.isdir(charts) else ""
 
 
 def pack(name, sub=None):

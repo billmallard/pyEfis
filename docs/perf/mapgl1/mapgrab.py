@@ -15,7 +15,6 @@ clock's cached-layer path). grabs.json records the revision, the map module
 and whether the GL child drew. The perf chip is off: it prints timings.
 """
 import argparse
-import glob
 import json
 import os
 import subprocess
@@ -30,6 +29,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--data", required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--gl", action="store_true", help="gl_layers: true (the prototype)")
+ap.add_argument("--charts-pack", default="charts-us-west")
 ap.add_argument("--turn", action="store_true", help="turn mode: gl_turn_deg 5, gl_pan_px 4")
 ap.add_argument("--smooth", action="store_true", help="gl_smooth: true (filter every window)")
 ap.add_argument("--w", type=int, default=662)
@@ -70,8 +70,10 @@ def pack(name, sub=None):
     return os.path.join(a.data, sub or name, "current", name + ".sqlite")
 
 
-# The installed charts pack: <data>/charts/<pack id>/current.
-charts = next(iter(sorted(glob.glob(os.path.join(a.data, "charts", "*", "current")))), "")
+# The us-west charts pack covers FRAME1's feed (Santa Barbara); the first pack
+# by name (charts-alaska) does not, and draws no chart there.
+charts = os.path.join(a.data, "charts", a.charts_pack, "current")
+charts = charts if os.path.isdir(charts) else ""
 
 
 def build(orient, style):

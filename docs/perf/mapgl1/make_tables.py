@@ -98,11 +98,12 @@ def main(dirs):
     print("process keeps the GPU's render queue busy (FRAME1's sampler). Temp, throttle and CPU MHz: the run's mean")
     print("(throttle: the share of samples with any throttle flag).\n")
     print("| Bench | Probe | Variant | Displays | Tree | Runs | Map ms/s | Map paints/s | ms a paint | "
-          "Compose ms/s | GUI busy ms/s | SVS /s | GPU render % | Second map paints/s | Temp C | Throttled | CPU MHz |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+          "Compose ms/s | GUI busy ms/s | SVS /s | GPU render % | Second map paints/s | Second window flush + compose ms/s | "
+          "Temp C | Throttled | CPU MHz |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for key in sorted(groups):
         rs = groups[key]
-        mapms, paints, per, comp, busy, svs, gpu, sec, temp, thr, mhz = ([] for _ in range(11))
+        mapms, paints, per, comp, busy, svs, gpu, sec, temp, thr, mhz, sflush = ([] for _ in range(12))
         for name, meta, run, att, gl, sam in rs:
             mp = run["map_paint_fps"]
             paints.append(mp.get("EFIS"))
@@ -122,10 +123,13 @@ def main(dirs):
                 n = sum(v for v in mp.values() if v)
                 per.append(ms / n if n else None)
                 comp.append(k.get("compose_swap:EFIS", {}).get("ms_per_s"))
-        print("| %s | %s | %s | %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+                if mp.get("SECOND"):
+                    sflush.append(sum(k.get(x, {}).get("ms_per_s", 0.0)
+                                      for x in ("flush:SECOND", "compose_swap:SECOND")))
+        print("| %s | %s | %s | %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
             key[0], key[1], key[2], key[3], key[4], len(rs), rng(mapms), rng(paints, "%.2f"),
             rng(per, "%.2f"), rng(comp), rng(busy, "%.0f"), rng(svs, "%.2f"), rng(gpu, "%.0f"),
-            rng(sec, "%.2f"), rng(temp), rng(thr, "%.0f%%"), rng(mhz, "%.0f")))
+            rng(sec, "%.2f"), rng(sflush), rng(temp), rng(thr, "%.0f%%"), rng(mhz, "%.0f")))
 
     gls = [(key, rs) for key, rs in sorted(groups.items()) if any(r[4] for r in rs)]
     if gls:
