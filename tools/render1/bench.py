@@ -870,8 +870,12 @@ class WgpuBackend(Base):
             wd.sts, wd.fresh = None, False
             wd.counter = [0]
             be.counters.append(wd.counter)
-            # rendercanvas caps a canvas at 30 frames/s unless told otherwise
-            cv = QRenderWidget(update_mode="ondemand", max_fps=1000)
+            # rendercanvas caps a canvas at 30 frames/s unless told otherwise,
+            # and on Qt presents by reading every frame back into a QImage
+            # ("bitmap") unless asked to present to the window's own surface.
+            cv = QRenderWidget(update_mode="ondemand", max_fps=1000,
+                               present_method=os.environ.get(
+                                   "R1_WGPU_PRESENT", "bitmap" if args.capture else "screen"))
             cv.resize(win[0], win[1])
             ctx = cv.get_wgpu_context() if hasattr(cv, "get_wgpu_context") else cv.get_context("wgpu")
             fmt = ctx.get_preferred_format(adapter).replace("-srgb", "")  # blend as Qt does
@@ -1168,6 +1172,8 @@ def main():
     }
     if B == "wgpu":
         rec["adapter"] = {k: be.adapter_info.get(k) for k in ("backend_type", "device", "adapter_type")}
+        rec["wgpu_present_asked"] = os.environ.get("R1_WGPU_PRESENT", "screen")
+        rec["wgpu_present_to_screen"] = [getattr(w, "_present_to_screen", None) for w in be.windows]
     print(json.dumps(rec))
     if args.json:
         with open(args.json, "w") as f:
