@@ -85,5 +85,18 @@ for g in ${GRABS:-}; do
   rc=$?
   echo "$(date -Is) grabs $name ($tree $flags): rc $rc, $(grep -c '^[nt]u-' "$o.log") sets"
 done
+# GESTURES="<name>=<tree>[:<gesture.py flag>,...] ...": pinch, pan and rotate
+# costs (gesture.py), also on the display server.
+mkdir -p $D/gestures
+for g in ${GESTURES:-}; do
+  name=${g%%=*} spec=${g#*=}; tree=${spec%%:*} flags=""
+  [ "$tree" != "$spec" ] && flags=$(echo "${spec#*:}" | tr , " ")
+  o=$D/gestures/$name
+  # shellcheck disable=SC2086
+  env $DISPLAY_ENV PYTHONPATH=$D/$tree/src timeout 900 "$PY" $D/$tree/docs/perf/mapgl1/gesture.py \
+    --data /data/makerplane-data --out "$o.json" $flags > "$o.log" 2>&1
+  rc=$?
+  echo "$(date -Is) gestures $name ($tree $flags): rc $rc, $(grep -c '^{' "$o.log") runs"
+done
 sh $D/base/docs/perf/frame1/pi-down.sh
 echo "$(date -Is) ALLDONE"
