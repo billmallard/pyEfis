@@ -71,6 +71,19 @@ Each document's opening statement, that nothing in the stack is certified, appro
 compliant, becomes the page's notice box. The documents pass through `sanitize()` like
 everything else, and `page` refuses to publish when either document is missing.
 
+With `--docs docs` as well, the step renders **`ai-ann-001.html`** (EVIDSITE2), linked
+from the front page's "How the pieces connect" block. It follows one requirement,
+AI-ANN-001 (the attitude-fail annunciation), through six steps: the FAA sources its
+spec row cites, quoted with document, edition and page; the requirement row from
+`docs/ai_widget_spec.md`; the hazard rows that name it as a mitigation (PFD-1, PFD-2);
+the tests that cite it and their last result, from the record; and the attitude display
+before and after a `PITCH` fail (`docs/images/aer9581_evidsite2/`, with sidecars). A
+closing section says what the requirement does not cover, from PFD-2: it acts only on
+data marked failed. Everything except the FAA quotations and the joining sentences is
+read at render time (`WALK` in the generator names each link). A link that disappears
+reads "missing" on the page, and
+`test_the_walkthrough_chain_still_holds_in_the_sources` fails in the build job.
+
 The same job also renders `evidence.html`, an index of every committed evidence image
 and what its sidecar says about it (commit, run, device), with
 `tools/evidence_index.py` (TV12). The convention is in `evidence.md`.

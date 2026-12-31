@@ -38,6 +38,8 @@ Usage (from the repo root)::
     python tools/render_flag_states.py --out /tmp/iflag
     python tools/render_flag_states.py --out /tmp/iflag --types wind_display
     python tools/render_flag_states.py --out /tmp/iflag \\
+        --types atitude_indicator --keys PITCH
+    python tools/render_flag_states.py --out /tmp/iflag \\
         --sheets docs/images/aer6952_iflag
 
 It writes ``<type>__<state>.png`` per render and ``summary.json`` holding, per
@@ -134,9 +136,12 @@ def _nd_variant(instrument_type):
 
 
 def state_keys(instrument_type, spec):
-    """The FIX keys the state is forced on: the record's dbkeys, else the
-    demo keys render_instrument binds the generic types to."""
+    """The FIX keys the state is forced on: ``--keys`` when given, else the
+    record's dbkeys, else the demo keys render_instrument binds the generic
+    types to."""
     import tools.render_instrument as ri
+    if os.environ.get("IFLAG_KEYS"):
+        return os.environ["IFLAG_KEYS"].split(",")
     if _nd_variant(instrument_type):
         return list(ND_KEYS)
     if (instrument_type in ri._NEEDS_DBKEY
@@ -411,11 +416,16 @@ def main(argv=None):
     parser.add_argument("--nd", action="store_true",
                         help="render moving_map in ND mode with the states "
                              "on the ND block's keys (into its own --out)")
+    parser.add_argument("--keys", metavar="KEY,KEY",
+                        help="force the state on these keys only, not on "
+                             "every key the type reads (EVIDSITE2: PITCH alone)")
     parser.add_argument("--one", nargs=3, metavar=("TYPE", "STATE", "PNG"),
                         help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.nd:
         os.environ["IFLAG_ND"] = "1"
+    if args.keys:
+        os.environ["IFLAG_KEYS"] = args.keys
     if args.one:
         render_one(*args.one)
         return
