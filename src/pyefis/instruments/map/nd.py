@@ -81,7 +81,8 @@ BAD_TIME = "--:--"
 
 #: FIX keys the ND reads beyond what the map already subscribes to.
 ND_KEYS = ("GS", "TAS", "WINDDIR", "WINDSPD", "FPLSTATE", "FPLPHASE",
-           "WPNAME", "WPDIS", "WPETE", "GSI", "GSV", "HEADBUG")
+           "WPNAME", "WPDIS", "WPETE", "GSI", "GSV", "HEADBUG", "NAVSRC",
+           "GPSSRC", "FPLVMODE", "FPLVFLGC")
 
 
 def normalize_mode(mode):
@@ -421,12 +422,16 @@ def vdev(read):
     without the flag (Bill, 2026-11-08: no failure is shown only by taking
     a symbol away; pyEfis #489).
 
+    The internal plan's vertical flag (``plan_vertical_flag``, VNAV3) keeps
+    the scale up with ``GSV`` 0, flagged, as the HSI does.
+
     ``pointer`` is ``GSI`` clamped to the scale's +/-1 (pegged), or None."""
     gsi = read("GSI")
     if gsi is None:
         return None
     gsv = read("GSV")
     gsv_v = None
+    plan_flag = plan_vertical_flag(read)
     # A NaN or inf GSV is a failed validity: the scale stays up, flagged,
     # as on the HSI (NANDISP1).
     gsv_nonfinite = gsv is not None and non_finite(gsv[0])
@@ -435,10 +440,10 @@ def vdev(read):
             gsv_v = float(gsv[0])
         except (TypeError, ValueError):
             gsv_v = 0.0
-        if gsv_v < 0.5:
+        if gsv_v < 0.5 and not plan_flag:
             return None
     value, old, bad, fail = gsi
-    flag = bool(old or bad or fail or gsv_nonfinite)
+    flag = bool(old or bad or fail or gsv_nonfinite or plan_flag)
     pointer = None
     if not flag:
         try:
@@ -446,6 +451,33 @@ def vdev(read):
         except (TypeError, ValueError):
             pointer = None
     return {"pointer": pointer, "flag": flag}
+
+
+def plan_vertical_flag(read):
+    """True when ``GSI`` carries the internal plan's glidepath and the
+    engine has flagged it (VNAV3): ``NAVSRC`` 2 (GPS), ``GPSSRC`` 0 or
+    absent (the internal plan), ``FPLVMODE`` ``GP`` and ``FPLVFLGC``
+    non-zero. The HSI's ``_plan_vertical_flag``; a key that is absent,
+    failed or not a number reads as no flag."""
+    def number(key):
+        r = read(key)
+        if r is None or r[3]:
+            return None
+        try:
+            return int(round(float(r[0])))
+        except (TypeError, ValueError):
+            return None
+
+    if number("NAVSRC") != 2:
+        return False
+    gpssrc = read("GPSSRC")
+    if gpssrc is not None and number("GPSSRC") != 0:
+        return False
+    mode = read("FPLVMODE")
+    if mode is None or not isinstance(mode[0], str) or mode[0].strip() != "GP":
+        return False
+    flag = number("FPLVFLGC")
+    return flag is not None and flag != 0
 
 
 #: the selected-heading bug's colour: the HSI's ``heading_bug_color``

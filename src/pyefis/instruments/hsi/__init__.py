@@ -28,7 +28,7 @@ from pyefis import common
 from pyefis.common import non_finite
 from pyefis.common.heading import heading_text
 from pyefis.instruments import helpers
-from pyefis.instruments.helpers import bugs
+from pyefis.instruments.helpers import approach_level, bugs
 from pyefis.instruments import conditions
 from pyefis.instruments import edit_focus
 from pyefis.screens import instrument_table
@@ -475,6 +475,36 @@ class HSI(QGraphicsView):
             self.gpssrcdb.valueChanged[self.gpssrcdb.dtype].connect(self.setGpssrc)
         except Exception:
             self.gpssrcdb = None
+        # The internal plan's vertical flag (VNAV3, billmallard/pyEfis#619):
+        # FPLVFLGC non-zero on the GP path (FPLVMODE) is a held approach level
+        # whose glidepath is flagged. The engine then writes FPLGSV 0, which
+        # alone would remove the GS scale as if no glidepath existed; with the
+        # flag it is expected, and flagged. Defensive; absent (an older
+        # gateway) -> the GS follows GSV alone, as before.
+        self._fplvflgc = None
+        self._fplvmode = None
+        for key, attr, slot in (("FPLVFLGC", "_fplvflgc", self.setFplvflgc),
+                                ("FPLVMODE", "_fplvmode", self.setFplvmode)):
+            try:
+                item = fix.db.get_item(key)
+                setattr(self, attr, self._finite(key, item.value))
+                item.valueChanged[item.dtype].connect(slot)
+            except Exception:
+                pass
+        # The approach service level under the GPS source annunciation
+        # (VNAV3; helpers.approach_level): FPLAPRLVL, coloured by FPLAPR and
+        # FPLVFLGC. Read at paint with each key's quality. Defensive; absent
+        # (an older gateway) -> nothing is drawn, as before.
+        self._level_items = {}
+        for key in ("FPLAPRLVL", "FPLAPR", "FPLVFLGC"):
+            try:
+                item = fix.db.get_item(key)
+            except Exception:
+                continue
+            self._level_items[key] = item
+            item.valueChanged[item.dtype].connect(self._level_changed)
+            for signal in (item.oldChanged, item.badChanged, item.failChanged):
+                signal[bool].connect(self._level_changed)
         # VOR TO/FROM for the selected source (TOFROM: 0=off/flag, 1=TO, 2=FROM).
         # Drawn as a triangle on the course line; hidden when 0 (LOC/GPS or no
         # signal). Defensive; absent -> not shown.
@@ -1450,6 +1480,8 @@ class HSI(QGraphicsView):
                                            fm.height() + 2*pad)
                 self._draw_supplemental_mark(c, lx, ly + fm.descent(),
                                              fm.horizontalAdvance(label))
+                self._draw_approach_level(c, lx, ly + fm.descent(),
+                                          fm.horizontalAdvance(label))
 
         # Per-pointer bearing-source labels (P5b.2), mirroring the tappable
         # nav-source annunciation: pointer 1 bottom-left, pointer 2 bottom-right,
@@ -1835,6 +1867,7 @@ class HSI(QGraphicsView):
                    int(Qt.AlignmentFlag.AlignCenter), label)
         self._source_label_rect = (left, top, tab_w, th)
         self._draw_supplemental_mark(c, left, py + ph, tab_w)
+        self._draw_approach_level(c, left, py + ph, tab_w)
 
     #: The BRG tab's states in tap order (HSIBRG4, Bill 2026-11-16): the
     #: label each shows and the pointers it turns on. _bearing_states() drops
@@ -2210,14 +2243,111 @@ class HSI(QGraphicsView):
     def _gs_expected(self):
         # GSV absent (an older gateway) leaves the GS on its own quality. A
         # NaN or inf GSV is a failed validity: the GS is expected, and
-        # flagged (NANDISP1).
+        # flagged (NANDISP1). The internal plan's vertical flag keeps it
+        # expected too (VNAV3).
         return self.gsi_enabled and (self._gsv is None or self._gsv >= 0.5
-                                     or "GSV" in self._nonfinite)
+                                     or "GSV" in self._nonfinite
+                                     or self._plan_vertical_flag())
 
     def _gs_flag_shown(self):
         return self._gs_expected() \
             and (self._GsiOld or self._GsiBad or self._GsiFail
-                 or "GSI" in self._nonfinite or "GSV" in self._nonfinite)
+                 or "GSI" in self._nonfinite or "GSV" in self._nonfinite
+                 or self._plan_vertical_flag())
+
+    def _plan_vertical_flag(self):
+        """True when the GS shows the internal plan's glidepath and the
+        engine has flagged it (VNAV3): the CDI is on GPS (NAVSRC 2), GPS
+        guidance is the internal plan (GPSSRC 0, or no GPSSRC), the
+        engine's vertical path is the glidepath (FPLVMODE ``GP``) and
+        FPLVFLGC names a cause. The gateway's NAVSRC/GPSSRC selects route
+        FPLGSI/FPLGSV to GSI/GSV on exactly that source, so the flag follows
+        the same selection the needle does. A VPATH flag never reaches the
+        GS (FPLVMODE is then ``VPATH``)."""
+        if self._navsrc_index() != 2:
+            return False
+        if self._gpssrc is not None:
+            try:
+                if int(round(self._gpssrc)) != 0:
+                    return False
+            except (TypeError, ValueError):
+                return False
+        mode = self._fplvmode.strip() if isinstance(self._fplvmode, str) else ""
+        if mode != "GP":
+            return False
+        try:
+            return self._fplvflgc is not None and int(self._fplvflgc) != 0
+        except (TypeError, ValueError):
+            return False
+
+    def _level_changed(self, *_):
+        if self.isVisible():
+            self.update()
+
+    def _approach_level(self):
+        """``(text, QColor)`` for the approach service level under the source
+        annunciation, or None. Only while the CDI shows the internal plan
+        (NAVSRC 2, GPSSRC 0 or absent): the level is that navigator's.
+        White armed, green active, amber (state.caution) under a vertical
+        flag, grey when stale, a red ``XXX`` when FPLAPRLVL has failed
+        (helpers.approach_level)."""
+        if self._navsrc_index() != 2 or not self._level_items:
+            return None
+        if self._gpssrc is not None:
+            try:
+                if int(round(self._gpssrc)) != 0:
+                    return None
+            except (TypeError, ValueError):
+                return None
+
+        def reading(key):
+            item = self._level_items.get(key)
+            if item is None:
+                return None
+            return (item.value, item.old, item.bad,
+                    item.fail or non_finite(item.value))
+
+        state = approach_level.level_state(reading("FPLAPRLVL"),
+                                           reading("FPLAPR"),
+                                           reading("FPLVFLGC"))
+        if state is None:
+            return None
+        text, kind, _ = state
+        if kind == approach_level.FAIL:
+            text = "XXX"
+        return text, approach_level.color(kind)
+
+    def _draw_approach_level(self, c, left, top, width):
+        """The approach service level centred under the source annunciation,
+        `width` wide, its top at `top`: the place the SUPP mark takes for a
+        NAV source (the two never show together, a GPS is never
+        supplemental). Drawn with the source annunciation
+        (source_label_enabled)."""
+        level = self._approach_level()
+        if level is None:
+            return
+        text, color = level
+        lf = QFont(self.font_family)
+        lf.setPixelSize(int(self.fontSize))
+        c.setFont(lf)
+        fm = c.fontMetrics()
+        c.setPen(QPen(color))
+        c.drawText(QRectF(left - width, top, width * 3.0, fm.height()),
+                   int(Qt.AlignmentFlag.AlignCenter), text)
+        self._approach_level_drawn = (text, color.name())
+
+    def setFplvflgc(self, value):
+        value = self._finite("FPLVFLGC", value, None)
+        if value != self._fplvflgc:
+            self._fplvflgc = value
+            if self.isVisible():
+                self.update()
+
+    def setFplvmode(self, value):
+        if value != self._fplvmode:
+            self._fplvmode = value
+            if self.isVisible():
+                self.update()
 
     def _no_lateral_signal(self):
         # CDIV published and 0: the selected radio receives no lateral guidance.
