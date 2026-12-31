@@ -48,14 +48,17 @@ AT="DDB_ATTRIB=1"
 matrix() {
 cat <<LIST
 twoq-r1|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick
+twoqf-r1|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick QUICK1_TRIGGER=frameanimation
 six-r1|CONTENT=SIXPACK|$two
 twow-r1|CONTENT=SIXPACK|$two DDB_SECOND_ONLY=HSI,Airspeed
 six-r2|CONTENT=SIXPACK|$two
 twow-r2|CONTENT=SIXPACK|$two DDB_SECOND_ONLY=HSI,Airspeed
 twoq-r2|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick
+twoqf-r2|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick QUICK1_TRIGGER=frameanimation
 attrib-six|CONTENT=SIXPACK|$two $AT
 attrib-twow|CONTENT=SIXPACK|$two DDB_SECOND_ONLY=HSI,Airspeed $AT
 attrib-twoq|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick $AT
+attrib-twoqf|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick QUICK1_TRIGGER=frameanimation $AT
 LIST
 }
 matrix | grep -E "^($filter)" | while IFS='|' read -r label renv penv; do

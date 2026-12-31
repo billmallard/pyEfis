@@ -40,6 +40,13 @@ from tools.quick1 import views
 
 _WAKE = QEvent.Type(QEvent.registerEventType())
 
+#: Where the drain runs. "afteranimating": QQuickWindow.afterAnimating, a wake
+#: asks for a frame with update(). "frameanimation": a QML FrameAnimation's
+#: tick, which Qt's animation driver gives inside the window's frame before it
+#: polishes; a wake starts it and its tick stops it. Both run on the GUI thread
+#: in the window's own frame (QUICK1_TRIGGER).
+TRIGGER = os.environ.get("QUICK1_TRIGGER", "afteranimating")
+
 #: The instruments QUICK1 moves, by controller class: (view key, QML file).
 MOVED = ("HSI", "Airspeed")
 
@@ -77,6 +84,9 @@ def root_qml(path, size, placed):
         comp = views.VIEWS[name][1][:-4]
         parts.append("    %s { objectName: 'view%d'; x: %d; y: %d; w: %d; h: %d }"
                      % (comp, i, x, y, w, h))
+    # q1clock: the window's own frame tick, started by a wake and stopped by
+    # the tick it gives (TRIGGER "frameanimation", below).
+    parts.append("    FrameAnimation { objectName: 'q1clock'; running: false }")
     qml = ("import QtQuick\nimport 'file://%s'\n"
            "Rectangle {\n    color: 'black'; width: %d; height: %d\n%s\n}\n"
            % (views.QML_DIR, size[0], size[1], "\n".join(parts)))
@@ -125,10 +135,15 @@ class QuickSecond(QObject):
         self.frames = 0          # presented frames that carried new state
         self.swaps = 0           # every presented frame
         self.wakes = 0
+        self.started = 0         # frames whose start ran the drain
         self._coalescer = None
         frame = self._frame if section is None else section("quick:frame", self._frame)
         self._frame_cb = frame
-        v.afterAnimating.connect(frame)
+        self._clock = root.findChild(QObject, "q1clock")
+        if TRIGGER == "frameanimation":
+            self._clock.triggered.connect(frame)
+        else:
+            v.afterAnimating.connect(frame)
         v.frameSwapped.connect(self._swapped, Qt.ConnectionType.QueuedConnection)
         QTimer.singleShot(0, self._hook)
         for vw in self.views:
@@ -161,7 +176,10 @@ class QuickSecond(QObject):
     def event(self, ev):
         if ev.type() == _WAKE:
             self.wakes += 1
-            self.view.update()
+            if TRIGGER == "frameanimation":
+                self._clock.setProperty("running", True)
+            else:
+                self.view.update()
             return True
         return super().event(ev)
 
@@ -169,6 +187,9 @@ class QuickSecond(QObject):
     def _frame(self):
         """afterAnimating, GUI thread: drain, then push what changed."""
         t0 = time.perf_counter_ns()
+        self.started += 1
+        if TRIGGER == "frameanimation":
+            self._clock.setProperty("running", False)
         with self._lock:
             self._requested = False
         c = self._coalescer

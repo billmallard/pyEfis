@@ -40,13 +40,14 @@ def group_of(key):
 f1.group_of = group_of
 
 MOVED = ("HSI", "Airspeed")
-ORDER = ("six", "twow", "twoq")
+ORDER = ("six", "twow", "twoq", "twoqf")
 NAMES = {"six": "today: six-pack, widgets", "twow": "control: HSI + airspeed dial, widgets",
-         "twoq": "QUICK1: HSI + airspeed dial, Qt Quick"}
+         "twoq": "QUICK1: HSI + airspeed dial, Qt Quick (drain on afterAnimating)",
+         "twoqf": "QUICK1: HSI + airspeed dial, Qt Quick (drain on a FrameAnimation tick)"}
 
 
 def kind(cfg):
-    m = re.search(r"(six|twow|twoq)$", cfg)
+    m = re.search(r"(six|twow|twoqf|twoq)$", cfg)
     return m.group(1) if m else cfg
 
 
@@ -92,7 +93,8 @@ def quick_rates(recs):
     if not tot:
         return {}
     return {k: sum(r["quick"][k] * r["s"] for r in rates) / tot
-            for k in ("swaps_per_s", "fresh_frames_per_s", "wakes_per_s")}
+            for k in ("swaps_per_s", "fresh_frames_per_s", "wakes_per_s", "started_per_s")
+            if all(k in r["quick"] for r in rates)}
 
 
 def compare_table(runs, bench):
@@ -110,7 +112,7 @@ def compare_table(runs, bench):
         sec = [second_rates(s) for s in sums]
         frames = []
         for s, r in zip(sums, rs):
-            if k == "twoq":
+            if k.startswith("twoq"):
                 frames.append(quick_rates(r["recs"]).get("fresh_frames_per_s"))
             else:
                 frames.append(s["windows"].get("SECOND", {}).get("fps"))
@@ -151,16 +153,19 @@ def main(dirs):
         print(f1.attrib_table(a))
         print("\n### %s: widgets and views\n" % cfg)
         print(f1.widget_table(a))
-    qs = [(r["name"], quick_rates(r["recs"])) for r in runs if kind(r["config"]) == "twoq"]
+    qs = [(r["name"], quick_rates(r["recs"])) for r in runs if kind(r["config"]).startswith("twoq")]
     if qs:
         print("\n## The Qt Quick window's own counts\n")
         print("Swaps: every frame the render thread presented. Fresh: frames that carried a changed "
               "property. Wakes: frame requests posted by the first FIX arrival after a frame.\n")
-        print("| Run | Swaps /s | Fresh frames /s | Wakes /s |\n|---|---|---|---|")
+        print("Started: frames whose start ran the drain (the view pass). Swaps: every frame the render "
+              "thread presented.\n")
+        print("| Run | Started /s | Swaps /s | Fresh frames /s | Wakes /s |\n|---|---|---|---|---|")
         for name, q in qs:
-            print("| %s | %s | %s | %s |" % (name, rng([q.get("swaps_per_s")], "%.2f"),
-                                             rng([q.get("fresh_frames_per_s")], "%.2f"),
-                                             rng([q.get("wakes_per_s")], "%.2f")))
+            print("| %s | %s | %s | %s | %s |" % (name, rng([q.get("started_per_s")], "%.2f"),
+                                                  rng([q.get("swaps_per_s")], "%.2f"),
+                                                  rng([q.get("fresh_frames_per_s")], "%.2f"),
+                                                  rng([q.get("wakes_per_s")], "%.2f")))
 
 
 if __name__ == "__main__":
