@@ -298,7 +298,8 @@ def level_placement(grid_e, grid_n, spacing, n_cells):
 # are the literals in _FRAG_BODY.
 _TEX_OCTAVES = (("u_tex_off0", 1.0), ("u_tex_off1", 3.1),
                 ("u_tex_off2", 9.7), ("u_tex_offg", 0.5))
-_TEX_PERIOD = 512.0    # hash2's wrap, in cells
+_TEX_PERIOD = 512.0    # the noise lattice's period, in cells
+_NOISE_UNIT = 1        # texture unit of the noise lattice (heightmap: 0)
 
 
 def tex_offset(o_lat, o_lon, grid_cos, scale):
@@ -307,6 +308,37 @@ def tex_offset(o_lat, o_lon, grid_cos, scale):
     coordinate. Wrapping by a whole period leaves the pattern unchanged."""
     return ((o_lon * M_PER_DEG_LAT * grid_cos / 150.0 * scale) % _TEX_PERIOD,
             (o_lat * M_PER_DEG_LAT / 150.0 * scale) % _TEX_PERIOD)
+
+
+def noise_lattice():
+    """The ground pattern's value-noise lattice: one hash per integer cell
+    over one period, as a (row = y, col = x) float32 array in [0, 1).
+
+    SVSTEX1 (AER-9538): the fragment shader used to compute this hash for
+    four corners per octave per pixel (twelve hashes a pixel, 10.6 ms of the
+    Pi 5's frame). It now reads the lattice from a texture of these values,
+    and the GPU's bilinear filter does the corner blend. The hash is the
+    sin-free one the shader carried (Hoskins-style), evaluated in float32
+    step by step as the shader wrote it."""
+    n = int(_TEX_PERIOD)
+    f = np.float32
+    y, x = np.meshgrid(np.arange(n, dtype=f), np.arange(n, dtype=f),
+                       indexing="ij")
+
+    def fract(v):
+        return (v - np.floor(v)).astype(f)
+
+    k = f(0.1031)
+    px, py, pz = fract(x * k), fract(y * k), fract(x * k)
+    c = f(33.33)
+    d = (px * (py + c) + py * (pz + c) + pz * (px + c)).astype(f)
+    px, py, pz = px + d, py + d, pz + d
+    return fract((px + py) * pz)
+
+
+def noise_texture_bytes():
+    """noise_lattice() as GL_R8 texels: rounded to the nearest 1/255."""
+    return np.rint(noise_lattice() * 255.0).astype(np.uint8).tobytes()
 
 
 def terrain_vert_body(sun_lighting=False):
@@ -357,6 +389,10 @@ uniform vec2  u_tex_off0;        // noise octave x1
 uniform vec2  u_tex_off1;        // noise octave x3.1
 uniform vec2  u_tex_off2;        // noise octave x9.7
 uniform vec2  u_tex_offg;        // surface grid, x0.5
+// The value-noise lattice: one hash per cell over the 512-cell period
+// (noise_lattice(), GL_R8, bilinear, repeat). Looked up, not hashed: the
+// per-pixel hashes cost the Pi 5 10.6 ms a frame (SVSTEX1).
+uniform sampler2D u_noise;
 
 // Clearance-band colours of the selected terrain palette (svs.py
 // _PALETTES, chosen by the `palette` SVS option; issue #394). Uploaded
@@ -379,15 +415,6 @@ uniform vec3  u_haze_color;      // the tone far scene terrain fades
 // color, the G1000-style depth cue).
 const vec3 COLOR_SAFE_LOW = vec3(0.50, 0.46, 0.22);
 
-float hash2(vec2 p) {
-    // Sin-free hash (Hoskins-style): the classic sin() lattice hash
-    // collapses at large world coordinates even in highp. Wrapping at
-    // 512 cells repeats the pattern every ~77 km — imperceptible.
-    p = mod(p, 512.0);
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-}
 // Procedural mipmapping: fade a noise/grid octave to zero as its
 // cells approach pixel scale. Without this, sub-pixel pattern detail
 // resamples randomly every frame ("shimmer"/"swim", worst in turns).
@@ -396,13 +423,16 @@ float nyquist_fade(vec2 p) {
     return 1.0 - smoothstep(0.25, 0.75, fw);
 }
 
+// Value noise with a smoothstep blend between lattice values. The
+// texture's bilinear filter blends the four corners; sampling at the
+// smoothstep-warped position inside the cell gives the smooth blend
+// (texel centres are at +0.5). REPEAT wraps the lattice every 512 cells,
+// about 77 km: imperceptible.
 float vnoise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
     vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash2(i),               hash2(i + vec2(1, 0)), u.x),
-               mix(hash2(i + vec2(0, 1)),  hash2(i + vec2(1, 1)), u.x),
-               u.y);
+    return textureLod(u_noise, (i + u + 0.5) * (1.0 / 512.0), 0.0).r;
 }
 
 // Airport-proximity collapse, elevation-gated (issue #32 Option B):
@@ -917,6 +947,8 @@ class SVSGLRenderer:
         self._patch_origin: tuple[int, int] | None = None
         self._patch_texels = 2402.0   # actual texture px, set per build
         self._patch_bounds = (0.0, 0.0, 0.0, 0.0)  # lat_min, lat_max, lon_min, lon_max
+        # The ground pattern's noise lattice (SVSTEX1), uploaded once.
+        self._noise_tex_id: int | None = None
 
         # Overlay pass state (Phase 0 of the overlays-to-GPU plan).
         # The overlay shader is generic — every overlay draw call binds
@@ -1003,6 +1035,7 @@ class SVSGLRenderer:
             self._ensure_program()
             self._ensure_mesh()
             self._ensure_heightmap(ac_lat, ac_lon)
+            self._ensure_noise_texture()
             self._update_camera(w, h, ac_lat, ac_lon, ac_alt_ft,
                                 pitch_deg, roll_deg, heading_deg,
                                 pixels_per_deg, roll_pivot_px,
@@ -1162,6 +1195,8 @@ class SVSGLRenderer:
         if True:
             # Bind the heightmap to texture unit 0; the shader's
             # sampler2D uniform points at unit 0.
+            gl.glActiveTexture(gl.GL_TEXTURE0 + _NOISE_UNIT)
+            gl.glBindTexture(gl.GL_TEXTURE_2D, self._noise_tex_id)
             gl.glActiveTexture(gl.GL_TEXTURE0)
             gl.glBindTexture(gl.GL_TEXTURE_2D, self._heightmap_tex_id)
 
@@ -1186,6 +1221,8 @@ class SVSGLRenderer:
                     self._u["u_haze_inv"], float(self._frame_haze_inv))
                 self._program.setUniformValue(
                     self._u["u_heightmap"], 0)
+                self._program.setUniformValue(
+                    self._u["u_noise"], _NOISE_UNIT)
                 if "u_sun_dir" in self._u:
                     self._program.setUniformValue(
                         self._u["u_sun_dir"], *p.light_dir(ac_lat, ac_lon))
@@ -2260,7 +2297,7 @@ class SVSGLRenderer:
                      "u_level_half", "u_morph_on",
                      "u_east_scale", "u_ac_grid", "u_level_parity",
                      "u_morph_band",
-                     "u_heightmap",
+                     "u_heightmap", "u_noise",
                      "u_green_ft", "u_yellow_ft", "u_near_airport",
                      "u_apt_gate_ft", "u_safe_grad", "u_relief",
                      "u_tex_amp",
@@ -2439,6 +2476,27 @@ class SVSGLRenderer:
             "SVSGLRenderer heightmap built: 2x2 patch from (%d, %d), "
             "shape %dx%d",
             start_lat, start_lon, w, h)
+
+    def _ensure_noise_texture(self):
+        """Upload the ground pattern's noise lattice once (SVSTEX1)."""
+        if self._noise_tex_id is not None:
+            return
+        tex = gl.glGenTextures(1)
+        self._noise_tex_id = int(tex if np.isscalar(tex) else tex[0])
+        n = int(_TEX_PERIOD)
+        gl.glActiveTexture(gl.GL_TEXTURE0 + _NOISE_UNIT)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, self._noise_tex_id)
+        gl.glPixelStorei(gl.GL_UNPACK_ALIGNMENT, 1)
+        gl.glPixelStorei(gl.GL_UNPACK_ROW_LENGTH, 0)
+        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_R8, n, n, 0,
+                        gl.GL_RED, gl.GL_UNSIGNED_BYTE,
+                        noise_texture_bytes())
+        for pname, val in ((gl.GL_TEXTURE_MIN_FILTER, gl.GL_LINEAR),
+                           (gl.GL_TEXTURE_MAG_FILTER, gl.GL_LINEAR),
+                           (gl.GL_TEXTURE_WRAP_S, gl.GL_REPEAT),
+                           (gl.GL_TEXTURE_WRAP_T, gl.GL_REPEAT)):
+            gl.glTexParameteri(gl.GL_TEXTURE_2D, pname, val)
+        gl.glActiveTexture(gl.GL_TEXTURE0)
 
     @staticmethod
     def _resample_tile(tile: np.ndarray, n: int) -> np.ndarray:
