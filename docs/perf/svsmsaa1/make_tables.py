@@ -18,7 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "gpusplit1"))
 import make_tables as gs  # noqa: E402
 
-ORDER = ("pi5-base", "pi5-split", "pi5-split-fxaa", "pi5-msaa1")
+ORDER = ("pi5-base", "pi5-split", "pi5-split-fxaa", "pi5-msaa1",
+         "pi5-x-base-aiover", "pi5-x-split-aiover", "pi5-x-msaa1-aiover")
 
 
 def main():

@@ -12,22 +12,28 @@ construction.
 the 4x symbology takes **48.2 ms** of GPU time per frame against dev's **46.2**, and 50.2 ms with an edge filter on the
 terrain. MSAA off for the whole AI takes 33.3 ms, but that roughens the symbology and is out of scope.
 
-**Why:** the 4x cost is not in the terrain's edges. It is the 4x surface itself, under the symbology. With the terrain
-moved out, the 4x pass that is left (the AI's sky, the terrain laid in, the symbology) still takes **19.1 ms**. The
-terrain's own single-sample pass adds 22.7 ms on top. Today's single 4x pass does both in 39.9 ms.
+**Why:** moving the terrain off the 4x surface does save about 10 ms, but it exposes about 11 ms of symbology cost that
+today's single pass hides. In one 4x pass the symbology costs nothing measurable (dev with the symbology off: 47.0 ms).
+On a 4x pass of its own it costs 11.4 ms: the split's leftover 4x pass takes 19.1 ms with the symbology and 7.7 ms
+without it. On a single-sample surface the same symbology costs 1.2 ms.
 
-| Pi 5, 1920x1200, full 20 Hz feed, 2 repeats | GPU ms per SVS frame | saves | SVS/s | What the pilot sees |
+| Pi 5, 1920x1200, full 20 Hz feed | GPU ms per SVS frame | saves | SVS/s | What the pilot sees |
 |---|---|---|---|---|
-| dev (4x MSAA over the whole AI) | 46.2 (45.6-46.8) | - | 21.1 | - |
-| **the split:** terrain single-sample, symbology 4x | **48.2** (48.1-48.3) | **-2.0** | 19.8 | stair-stepped coast and terrain silhouettes; symbology as today |
-| the split + an edge filter (FXAA) on the terrain | 50.2 (49.6-50.7) | -4.0 | 19.5 | coast and silhouettes partly smoothed; symbology as today |
-| `msaa_samples: 1` (out of scope, for reference) | 33.3 (33.2-33.4) | 12.9 | 24.4 | stair-stepped terrain *and* symbology |
+| dev (4x MSAA over the whole AI), 2 repeats | 46.2 (45.6-46.8) | - | 21.1 | - |
+| **the split:** terrain single-sample, symbology 4x, 2 repeats | **48.2** (48.1-48.3) | **-2.0** | 19.8 | stair-stepped coast and terrain silhouettes; symbology as today |
+| the split + an edge filter (FXAA) on the terrain, 2 repeats | 50.2 (49.6-50.7) | -4.0 | 19.5 | coast and silhouettes partly smoothed; symbology as today |
+| `msaa_samples: 1` (out of scope, for reference), 2 repeats | 33.3 (33.2-33.4) | 12.9 | 24.4 | stair-stepped terrain *and* symbology |
+| *Sizing only, the AI's symbology off (one repeat each):* | | | | |
+| dev, no symbology | 47.0 | | 20.9 | |
+| the split, no symbology | 36.1 | | 26.0 | |
+| `msaa_samples: 1`, no symbology | 32.1 | | 26.1 | |
 
 GPUSPLIT1 measured dev at 45.7 ms and `msaa_samples: 1` at 32.6 on the same scene; today's repeats read 46.2 and 33.3.
 
-**Recommendation:** drop the split as a lever for SVSEFF1. SVSLOWRES1 (the SVS drawn smaller and scaled up) uses the
-same single-sample target and saved 8.1 ms at 0.7 scale in GPUSPLIT1. At full size this record shows that target
-saves nothing.
+**Recommendation:** drop the split as a lever for SVSEFF1 as things stand. It would pay only if the symbology were
+cheap on a 4x surface: with the symbology off, the split's frame is 36.1 ms, about 10 ms under dev. Why Qt's GL
+painter costs 11 ms on a 4x surface and 1 ms on a single-sample one is not taken apart here (below). SVSLOWRES1 (the
+SVS drawn smaller and scaled up) uses the same single-sample target, so it carries the same 11 ms in its 4x pass.
 
 ## Where the time goes, job by job
 
@@ -35,24 +41,25 @@ With the split on, the terrain's target is a render job of its own, so the kerne
 (`tables.md`, render-list length tells the target kind apart: 600 B is the AI's 4x surface, 693 B a single-sample
 target, 543 B the main window's compose).
 
-| Job, ms per frame (render + bin) | dev | split | split + FXAA | msaa 1 |
-|---|---|---|---|---|
-| AI pass, 4x surface | 39.9 + 5.5 | 19.1 + 1.2 | 21.6 + 1.1 | - |
-| AI pass, single-sample (the whole AI) | - | - | - | 25.5 + 4.5 |
-| terrain target, single-sample | - | 22.7 + 2.3 | 22.5 + 2.5 | - |
-| main window compose | 5.5 + 0.3 | 4.3 + 0.3 | 4.6 + 0.3 | 3.7 + 0.2 |
+| Job, ms per frame (render + bin) | dev | split | split + FXAA | msaa 1 | dev, no symb. | split, no symb. | msaa 1, no symb. |
+|---|---|---|---|---|---|---|---|
+| AI pass, 4x surface | 39.9 + 5.5 | 19.1 + 1.2 | 21.6 + 1.1 | - | 40.5 + 4.9 | 7.7 + 0.7 | - |
+| AI pass, single-sample (the whole AI) | - | - | - | 25.5 + 4.5 | - | - | 25.0 + 3.9 |
+| terrain target, single-sample | - | 22.7 + 2.3 | 22.5 + 2.5 | - | - | 22.6 + 2.4 | - |
+| main window compose | 5.5 + 0.3 | 4.3 + 0.3 | 4.6 + 0.3 | 3.7 + 0.2 | 5.4 + 0.3 | 4.4 + 0.3 | 3.8 + 0.2 |
 
-(r1 and r2 averaged. The union per frame in the first table is smaller than these sums because the V3D bins one job
-while it renders another.)
+(The first four columns average r1 and r2; the "no symbology" columns are one repeat. The union per frame in the
+first table is smaller than these sums because the V3D bins one job while it renders another.)
 
-- **The 4x pass that is left costs 19.1 ms.** It draws the AI's sky and ground background, one full-viewport quad
-  (the terrain laid in 1:1), and the symbology. GPUSPLIT1 measured an empty 4x pass (no SVS, no symbology) at 6.3 ms
-  and the symbology alone, without the SVS, at 11.1 ms. Those two add to 17.4; the lay-in quad is most of the rest.
-- **The same symbology costs about 3 ms on a single-sample surface:** the `msaa 1` AI pass (25.5 ms) holds the
-  terrain, the background and the symbology; the split's terrain-only target holds the terrain alone (22.7 ms).
-- **So the 4x cost follows the symbology and the surface, not the terrain.** GPUSPLIT1 found the symbology's cost
-  "vanishes" under the SVS in one 4x pass (section 2 there). Read with this, the 4x surface costs the same either way,
-  and in today's single pass the terrain's work hides it. Take the terrain out and the 4x surface's cost stays.
+- **The terrain's 4x surcharge is about 10 ms.** The terrain takes 22.6 ms in a single-sample target. On the 4x
+  surface it takes about 32.8 ms: dev's 4x pass without symbology (40.5) less what the split leaves in that pass
+  without symbology (7.7: background, lay-in, store).
+- **The symbology costs 11.4 ms on a 4x pass of its own** (19.1 against 7.7), **nothing measurable when it shares
+  the pass with the terrain** (39.9 against 40.5), and 0.5-1.2 ms on a single-sample surface. GPUSPLIT1 saw the same
+  "vanishing" cost (its section 2: 11.1 ms without the SVS, 0 with it). The likely reading: per tile, the terrain's
+  fragment shading and the symbology's work run in different parts of the GPU and overlap, so a shared pass costs
+  about the larger of the two. Split them and the symbology's 4x cost comes back in full. The V3D's performance
+  counters would confirm it; they were not read.
 - **The edge filter costs 2.5 ms** in the lay-in pass (21.6 against 19.1): nine texture taps on edge pixels, five
   elsewhere.
 
@@ -101,8 +108,10 @@ The bank scale, roll pointer and horizon line, 2x nearest-neighbour:
 
 - **One scene:** GPUSPLIT1's Santa Barbara circle at 4,500 ft. A scene with more terrain silhouette would not change
   the result: the cost found is the 4x surface's, not the edges'.
-- **A cheaper symbology on the 4x surface** might make the split pay; it is not tried here. The symbology is Qt's GL
-  paint engine (paths filled by stencil, then covered), and what it costs per 4x tile was not taken apart.
+- **Why the symbology costs 11 ms on a 4x surface and about 1 ms on a single-sample one.** It is Qt's GL paint engine
+  (paths filled through the stencil buffer, then covered; text from a glyph texture). Which items carry the cost was
+  not taken apart. If it could be brought near its single-sample cost, the split would save about 10 ms with the
+  symbology's antialiasing kept (the "split, no symbology" run, 36.1 ms, is that ceiling).
 - **The Beelink:** its 2x is a real 2x and costs 0.4 ms (GPUSPLIT1), so there is nothing there to save.
 
 ## Reproduce
@@ -124,7 +133,7 @@ Pi under `/data/bench-scratch/aer9539/runs`).
 
 ## Benches: every change, and the restore
 
-- **Pi 5, 2026-12-31 09:50-10:17 CST**, under `/tmp/pyefis-bench.lock` with `~/.bench-session` written throughout:
+- **Pi 5, 2026-12-31 09:50-10:17 and 11:23-11:30 CST**, under `/tmp/pyefis-bench.lock` with `~/.bench-session` written throughout:
   `pyefis.service` stopped, the two DDB labwc window rules added, a private ftrace instance per traced run. Restored
   at the end: rules removed, `pyefis.service` active with 0 restarts, no ftrace instance left, `~/.bench-session`
   removed. The live checkout (`~/pyEfis`) and config were not touched. Scratch on `/data/bench-scratch/aer9539`.
