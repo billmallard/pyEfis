@@ -33,6 +33,8 @@ base = next(e for e in ledger if e["scene"] == scene and e["bench"] == bench)
 assert base.get("accepted"), "the first entry must be an accepted baseline"
 nxt = copy.deepcopy(base)
 nxt["rev"] = "d" * 40
+# A real week measures new code, so its src/ tree differs from the baseline's.
+nxt["pins"]["src_tree"] = "e" * 40
 nxt["date"] = "dry-run"
 nxt.pop("accepted", None)
 nxt.pop("basis", None)
@@ -54,6 +56,8 @@ out = ["# FRAME2 dry run: the two worse-figure paths", "",
           nxt["worst"][metric], change, metric, 100 * thr, 100 * sp, n), ""]
 for name, prs in (("A. Declared by a merged PR", [declared]), ("B. Declared by no PR", [undeclared])):
     v, e = frame2.judge_entry(nxt, base, ledger, prs)
+    if metric not in v["metrics"]:
+        sys.exit("dry run: %s was not judged (status: %s)" % (metric, v["status"]))
     after = frame2.baselines(ledger + [e])[(scene, bench)]
     out += ["## " + name, "", "PR body: `%s`" % prs[0]["body"], "",
             "- Call on `%s`: **%s**" % (metric, v["metrics"][metric]["call"]),
