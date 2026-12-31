@@ -45,7 +45,10 @@ _WAKE = QEvent.Type(QEvent.registerEventType())
 #: tick, which Qt's animation driver gives inside the window's frame before it
 #: polishes; a wake starts it and its tick stops it. Both run on the GUI thread
 #: in the window's own frame (QUICK1_TRIGGER).
-TRIGGER = os.environ.get("QUICK1_TRIGGER", "afteranimating")
+#: "polish": the updatePolish of an item of our own, polished by a wake: Qt
+#: runs it in its polish pass, the step right before sync, and keeps polishing
+#: what it dirties (the Text and Shape items) in the same pass.
+TRIGGER = os.environ.get("QUICK1_TRIGGER", "polish")
 
 #: The instruments QUICK1 moves, by controller class: (view key, QML file).
 MOVED = ("HSI", "Airspeed")
@@ -92,6 +95,25 @@ def root_qml(path, size, placed):
            % (views.QML_DIR, size[0], size[1], "\n".join(parts)))
     with open(path, "w") as f:
         f.write(qml)
+
+
+def _polisher_class():
+    from PyQt6.QtQuick import QQuickItem
+
+    class Polisher(QQuickItem):
+        """An empty item whose polish is the frame's drain point."""
+
+        def __init__(self, fn):
+            super().__init__()
+            self._fn = fn
+
+        def updatePolish(self):
+            self._fn()
+    return Polisher
+
+
+def _Polisher(fn):
+    return _polisher_class()(fn)
 
 
 class QuickSecond(QObject):
@@ -142,8 +164,12 @@ class QuickSecond(QObject):
         frame = self._frame if section is None else section("quick:frame", self._frame)
         self._frame_cb = frame
         self._clock = root.findChild(QObject, "q1clock")
+        self._polisher = None
         if TRIGGER == "frameanimation":
             self._clock.triggered.connect(frame)
+        elif TRIGGER == "polish":
+            self._polisher = _Polisher(frame)
+            self._polisher.setParentItem(v.contentItem())
         else:
             v.afterAnimating.connect(frame)
         v.frameSwapped.connect(self._swapped, Qt.ConnectionType.QueuedConnection)
@@ -205,6 +231,8 @@ class QuickSecond(QObject):
             self.wakes += 1
             if TRIGGER == "frameanimation":
                 self._clock.setProperty("running", True)
+            elif TRIGGER == "polish":
+                self._polisher.polish()
             else:
                 self.view.update()
             return True
@@ -212,7 +240,8 @@ class QuickSecond(QObject):
 
     # -- the frame -------------------------------------------------------------
     def _frame(self):
-        """afterAnimating, GUI thread: drain, then push what changed."""
+        """The frame's start, GUI thread (TRIGGER): drain, then push what
+        changed."""
         t0 = time.perf_counter_ns()
         self.started += 1
         if TRIGGER == "frameanimation":

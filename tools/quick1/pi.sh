@@ -6,7 +6,7 @@
 #   six   today: the six-pack screen in a widget window (FRAME1's run)
 #   twow  control: the same widget window with only the HSI and the airspeed
 #         dial shown (DDB_SECOND_ONLY)
-#   twoqf twoq with the drain on a QML FrameAnimation tick (QUICK1_TRIGGER)
+#   twoqa twoq with the drain on QQuickWindow.afterAnimating (QUICK1_TRIGGER)
 #   twoq  QUICK1: the HSI and the airspeed dial as Qt Quick items in a
 #         QQuickView, threaded render loop (DDB_SECOND_VIEW=quick)
 # Every run uses the same runtime: Debian trixie's PyQt 6.9 / Qt 6.8.2 plus
@@ -58,17 +58,17 @@ A="DDB_ATTRIB=1"
 matrix() {
 cat <<LIST
 twoq-r1|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick
-twoqf-r1|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick QUICK1_TRIGGER=frameanimation
+twoqa-r1|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick QUICK1_TRIGGER=afteranimating
 six-r1|CONTENT=SIXPACK|$two
 twow-r1|CONTENT=SIXPACK|$two DDB_SECOND_ONLY=HSI,Airspeed
 six-r2|CONTENT=SIXPACK|$two
 twow-r2|CONTENT=SIXPACK|$two DDB_SECOND_ONLY=HSI,Airspeed
 twoq-r2|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick
-twoqf-r2|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick QUICK1_TRIGGER=frameanimation
+twoqa-r2|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick QUICK1_TRIGGER=afteranimating
 attrib-six|CONTENT=SIXPACK|$two $A
 attrib-twow|CONTENT=SIXPACK|$two DDB_SECOND_ONLY=HSI,Airspeed $A
 attrib-twoq|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick $A
-attrib-twoqf|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick QUICK1_TRIGGER=frameanimation $A
+attrib-twoqa|CONTENT=SIXPACK|$two DDB_SECOND_VIEW=quick QUICK1_TRIGGER=afteranimating $A
 LIST
 }
 cool() {  # FRAME1's runs heated the Pi into its 83 C soft limit: start each under 70 C

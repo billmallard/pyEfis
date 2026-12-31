@@ -40,14 +40,15 @@ def group_of(key):
 f1.group_of = group_of
 
 MOVED = ("HSI", "Airspeed")
-ORDER = ("six", "twow", "twoq", "twoqf")
+ORDER = ("six", "twow", "twoq", "twoqa", "twoqf")
 NAMES = {"six": "today: six-pack, widgets", "twow": "control: HSI + airspeed dial, widgets",
-         "twoq": "QUICK1: HSI + airspeed dial, Qt Quick (drain on afterAnimating)",
+         "twoq": "QUICK1: HSI + airspeed dial, Qt Quick (drain in the polish pass)",
+         "twoqa": "QUICK1: HSI + airspeed dial, Qt Quick (drain on afterAnimating)",
          "twoqf": "QUICK1: HSI + airspeed dial, Qt Quick (drain on a FrameAnimation tick)"}
 
 
 def kind(cfg):
-    m = re.search(r"(six|twow|twoqf|twoq)$", cfg)
+    m = re.search(r"(six|twow|twoqa|twoqf|twoq)$", cfg)
     return m.group(1) if m else cfg
 
 
