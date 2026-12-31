@@ -2089,8 +2089,14 @@ def main(argv=None):
     elif a.cmd == "gputrace":
         cmd_gputrace(a)
     elif a.cmd == "gpujobs":
+        # The run's own summary (<trace>.json) records the measured window;
+        # without it, the whole file is summarized.
+        win = (None, None)
+        if os.path.exists(a.trace + ".json"):
+            with open(a.trace + ".json") as fh:
+                win = tuple(json.load(fh).get("window_mono") or (None, None))
         with open(a.trace) as fh:
-            print(json.dumps(summarize_gpu_jobs(parse_v3d_trace(fh)), indent=1))
+            print(json.dumps(summarize_gpu_jobs(parse_v3d_trace(fh), *win), indent=1))
     elif a.cmd == "attrib":
         out = {}
         for d in a.dirs:
