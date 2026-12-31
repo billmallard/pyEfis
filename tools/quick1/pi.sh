@@ -18,9 +18,18 @@ filter=${1:-.}
 D=${D:-/data/bench-scratch/aer9542}
 CFG=${CFG:-$HOME/bench-scratch/aer8918/cfg}
 REPO=$D/pyEfis
+# Waits (up to WAIT_SECS) for the lock AND an empty hold: another run's
+# matrix holds both, and may hold the lock between its own runs.
+end=$(( $(date +%s) + ${WAIT_SECS:-21600} ))
 exec 9>/tmp/pyefis-bench.lock
-flock -w ${WAIT_SECS:-900} 9 || { echo "LOCK TIMEOUT"; exit 7; }
-[ -s $HOME/.bench-session ] && { echo "HOLD PRESENT:"; cat $HOME/.bench-session; exit 9; }
+while :; do
+  if [ ! -s $HOME/.bench-session ] && flock -w 60 9; then
+    [ ! -s $HOME/.bench-session ] && break
+    flock -u 9
+  fi
+  [ $(date +%s) -lt $end ] || { echo "$(date -Is) BENCH NEVER FREE"; exit 10; }
+  sleep 120
+done
 echo "$(date -Is) lock held; rev $(git -C $REPO rev-parse --short HEAD)"
 live_before=$(git -C $HOME/pyEfis rev-parse HEAD); echo "live checkout $live_before"
 printf 'AER-9542 QUICK1 (AVIONICS): pyefis.service stopped for the Qt Quick second-window matrix; labwc DDB window rules in ~/.config/labwc/rc.xml (backup rc.xml.pre-aer9542). Restore: sh %s/tools/quick1/pi-down.sh\n' "$REPO" > $HOME/.bench-session
