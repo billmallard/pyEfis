@@ -43,23 +43,33 @@ widget paint and the Qt Quick view call one method:
 Six rules for two instruments. The HSI's other rules were already methods of the controller, which is why its
 view could read them.
 
-## The frame: FIX values drain when the window starts its frame
+## The frame: FIX values drain in the window's own frame, right before sync
 
-1. A float arrives from the FIX client. The coalescer marks it pending, as today (FIXCOAL1). The first mark after
-   a frame also posts one wake to the window (a wrapper on that coalescer instance's `mark`; production would give
-   the coalescer a frame-listener API instead).
-2. The wake asks Qt Quick for a frame (`QQuickWindow.update`).
-3. Qt Quick starts the frame on the GUI thread with `afterAnimating`. There the coalescer drains
-   (`drain(clock=True)`, so its fallback timer stands back, as it does for the attitude indicator's clock), the
-   controllers' slots run, and each view sets the properties that changed.
-4. Qt polishes, the render thread syncs the items (the GUI thread waits), and draws.
+1. A float arrives from the FIX client. The coalescer marks it pending, as today (FIXCOAL1). The first mark after a
+   frame also posts one wake to the window (a wrapper on that coalescer instance's `mark`; production would give the
+   coalescer a frame-listener API instead). Quality flags, aux data and bool, int and str values, which reach the
+   controllers per message past the coalescer, post the same wake, so a failure on a quiet bus still gets a frame.
+2. The wake asks for a polish of one empty item of ours (`QQuickItem.polish`), which asks Qt Quick for a frame.
+3. In that frame Qt runs its polish pass on the GUI thread, and calls our item's `updatePolish`. There the coalescer
+   drains (`drain(clock=True)`, so its fallback timer stands back, as it does for the attitude indicator's clock),
+   the controllers' slots run, and each view sets the properties that changed. The pass goes on to polish the Text
+   and Shape items those properties dirtied.
+4. The render thread syncs the items (the GUI thread waits) and draws.
+
+A frame no wake asked for skips the views: nothing a view reads has changed.
 
 **Why not `beforeSynchronizing`, which the backlog item names.** Qt emits it on the render thread, with the GUI
-thread blocked (Qt 6 docs, `QQuickWindow::beforeSynchronizing`). A drain there would run every FIX slot, all
-Python, on the render thread, against RENDER1's rule of no Python on the render thread, and QML properties belong to
-the GUI thread. `afterAnimating` is the same point of the frame on the GUI thread (Qt 6 docs: "emitted on the GUI
-thread before requesting the render thread to perform the synchronization of the scene graph"). The values a frame
-shows are still the ones that arrived before it starts.
+thread blocked (Qt 6 docs, `QQuickWindow::beforeSynchronizing`). A drain there would run every FIX slot, all Python,
+on the render thread, against RENDER1's rule of no Python on the render thread, and QML properties belong to the GUI
+thread. The polish pass is the last GUI-thread step before that sync. The values a frame shows are the ones that
+arrived before it.
+
+**Two other drain points were measured and dropped** (Beelink, `README.md`):
+- `QQuickWindow.afterAnimating` (`twoqa`), Qt's documented hook for driving QML from outside. In Qt 6.8's threaded
+  loop it comes after the polish pass, so a Text or Shape item it changed was polished, and shown, one frame later,
+  and every data frame brought a second frame.
+- A QML `FrameAnimation` tick (`twoqf`): two frames for every data frame, and the instruments updated less often
+  (14-15 a second against 17-18).
 
 ## The runtime
 

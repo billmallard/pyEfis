@@ -1980,6 +1980,13 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                                 "wakes_per_s": round((cur[2] - prev[2]) / dt, 2),
                                 "started_per_s": round((cur[3] - prev[3]) / dt, 2),
                                 "skipped_per_s": round((cur[4] - prev[4]) / dt, 2)}
+                for name in ("latency_ms", "wake_ms"):
+                    xs = sorted(getattr(qs, name))
+                    setattr(qs, name, [])
+                    if xs:
+                        rec["quick"][name] = [round(xs[len(xs) // 2], 1),
+                                              round(xs[min(len(xs) - 1, int(len(xs) * 0.95))], 1),
+                                              round(xs[-1], 1)]
                 snap["quick"] = cur
             if ATTRIB:
                 cpu_now = tt()

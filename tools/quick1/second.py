@@ -160,6 +160,9 @@ class QuickSecond(QObject):
         self.started = 0         # frames whose start ran the drain
         self.skipped = 0         # frame starts no FIX change asked for
         self._hooked = set()
+        self._asked_at = None
+        self.latency_ms = []     # first FIX change -> the frame's drain
+        self.wake_ms = []        # first FIX change -> the wake handled
         self._coalescer = None
         frame = self._frame if section is None else section("quick:frame", self._frame)
         self._frame_cb = frame
@@ -224,11 +227,14 @@ class QuickSecond(QObject):
             if self._requested:
                 return
             self._requested = True
+            self._asked_at = time.monotonic()
         QCoreApplication.postEvent(self, QEvent(_WAKE))
 
     def event(self, ev):
         if ev.type() == _WAKE:
             self.wakes += 1
+            if self._asked_at is not None:
+                self.wake_ms.append((time.monotonic() - self._asked_at) * 1000.0)
             if TRIGGER == "frameanimation":
                 self._clock.setProperty("running", True)
             elif TRIGGER == "polish":
@@ -248,6 +254,9 @@ class QuickSecond(QObject):
             self._clock.setProperty("running", False)
         with self._lock:
             asked, self._requested = self._requested, False
+            at = self._asked_at
+        if asked and at is not None:
+            self.latency_ms.append((time.monotonic() - at) * 1000.0)
         if not asked and self._coalescer is not None:
             # A frame no FIX change asked for (Qt Quick presents one after
             # each data frame, cause not traced): nothing to read.
