@@ -309,6 +309,14 @@ def parse_args(argv=None):
         "the key is not defined, so a capture is unchanged from before it",
     )
     look.add_argument(
+        "--render-scale",
+        type=float,
+        default=None,
+        help="the SVS render_scale option (SVSLOWRES1): the terrain drawn at "
+        "this fraction of the frame's size and scaled up. Omitted: the "
+        "renderer's default (1.0, full resolution)",
+    )
+    look.add_argument(
         "--msaa",
         type=int,
         default=1,
@@ -996,6 +1004,8 @@ def main(argv=None):
         svs_config["sun_time_utc"] = args.sun_utc
     if args.scene_palette:
         svs_config["scene_palette"] = args.scene_palette
+    if args.render_scale is not None:
+        svs_config["render_scale"] = args.render_scale
 
     # show_fpm follows terrain_only today; --symbology-only leaves it True
     # (the same as the plain default capture) because the FPM is real
