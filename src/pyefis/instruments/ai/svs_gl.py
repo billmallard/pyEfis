@@ -317,9 +317,19 @@ def noise_lattice():
     SVSTEX1 (AER-9538): the fragment shader used to compute this hash for
     four corners per octave per pixel (twelve hashes a pixel, 10.6 ms of the
     Pi 5's frame). It now reads the lattice from a texture of these values,
-    and the GPU's bilinear filter does the corner blend. The hash is the
-    sin-free one the shader carried (Hoskins-style), evaluated in float32
-    step by step as the shader wrote it."""
+    and the GPU's bilinear filter does the corner blend.
+
+    The hash is the sin-free one the shader carried (Hoskins-style):
+
+        p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+
+    evaluated in float32 as Mesa's shader compiler rewrote it. With
+    p3 = (a, b, a) it factors the dot product as (a + c)(a + b) + a(b + c),
+    c = 33.33. In this order the lattice equals the one the old shader
+    computed on the Pi 5's V3D (and on llvmpipe) at every point, bit for
+    bit; read back from both GPUs."""
     n = int(_TEX_PERIOD)
     f = np.float32
     y, x = np.meshgrid(np.arange(n, dtype=f), np.arange(n, dtype=f),
@@ -328,12 +338,14 @@ def noise_lattice():
     def fract(v):
         return (v - np.floor(v)).astype(f)
 
-    k = f(0.1031)
-    px, py, pz = fract(x * k), fract(y * k), fract(x * k)
-    c = f(33.33)
-    d = (px * (py + c) + py * (pz + c) + pz * (px + c)).astype(f)
-    px, py, pz = px + d, py + d, pz + d
-    return fract((px + py) * pz)
+    k, c = f(0.1031), f(33.33)
+    a = fract((x * k).astype(f))
+    b = fract((y * k).astype(f))
+    d = (((a + c).astype(f) * (a + b).astype(f)).astype(f)
+         + (a * (b + c).astype(f)).astype(f)).astype(f)
+    qx = (a + d).astype(f)
+    qy = (b + d).astype(f)
+    return fract(((qx + qy).astype(f) * qx).astype(f))
 
 
 def noise_texture_bytes():
@@ -1035,7 +1047,6 @@ class SVSGLRenderer:
             self._ensure_program()
             self._ensure_mesh()
             self._ensure_heightmap(ac_lat, ac_lon)
-            self._ensure_noise_texture()
             self._update_camera(w, h, ac_lat, ac_lon, ac_alt_ft,
                                 pitch_deg, roll_deg, heading_deg,
                                 pixels_per_deg, roll_pivot_px,
@@ -2310,6 +2321,7 @@ class SVSGLRenderer:
                 log.warning("uniform %s not found (optimised out?)", name)
             self._u[name] = loc
         self._program = prog
+        self._ensure_noise_texture()
 
     def _relief_uniform(self):
         """u_relief: 1.0 for `terrain_shading: relief` (the hypsometric
