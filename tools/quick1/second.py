@@ -1,0 +1,201 @@
+#  SPDX-License-Identifier: GPL-2.0-or-later
+"""QUICK1 (AER-9542, pyEfis#1180): the second display as a Qt Quick window.
+
+``build()`` takes a screen the screen builder has already built (the six-pack)
+and shows its HSI and airspeed dial in a ``QQuickView`` with Qt's threaded
+render loop. The screen itself is never shown: its instruments stay the
+controllers (views.py), laid out once so each has its geometry, then hidden,
+so none of them paints.
+
+FIX values drain when this window starts a frame, not on FIXCOAL1's fallback
+timer:
+
+- a float arriving from the FIX client marks the coalescer as before; the
+  first mark after a frame also posts one wake to this window, which asks
+  Qt Quick for a frame (``QQuickWindow.update``);
+- Qt Quick begins the frame on the GUI thread with ``afterAnimating``; there
+  the coalescer drains (``drain(clock=True)``, so its fallback timer stands
+  back as it does for the attitude indicator's clock), the controllers' slots
+  run, and each view sets the properties that changed;
+- then Qt polishes, and the render thread syncs the items and draws.
+
+``beforeSynchronizing``, which the backlog item names, is emitted on the
+render thread with the GUI thread blocked: a drain there would run every
+FIX slot (Python) on the render thread, and QML properties belong to the GUI
+thread. ``afterAnimating`` is the same point in the frame on the GUI thread.
+
+Used by tools/dual_display_bench.py (``DDB_SECOND_VIEW=quick``) and by
+tools/quick1/capture.py.
+"""
+
+import os
+import tempfile
+import threading
+import time
+
+from PyQt6.QtCore import (QCoreApplication, QEvent, QObject, QPoint, QTimer, QUrl, Qt,
+                          pyqtSlot)
+
+from tools.quick1 import views
+
+_WAKE = QEvent.Type(QEvent.registerEventType())
+
+#: The instruments QUICK1 moves, by controller class: (view key, QML file).
+MOVED = ("HSI", "Airspeed")
+
+
+def controllers(screen_widget, classes=MOVED):
+    """{class name: (controller, QRect in the screen)} for the first instance
+    of each class in a built screen."""
+    from PyQt6.QtWidgets import QWidget
+    out = {}
+    for w in screen_widget.findChildren(QWidget):
+        name = type(w).__name__
+        if name in classes and name not in out:
+            tl = w.mapTo(screen_widget, QPoint(0, 0))
+            out[name] = (w, (tl.x(), tl.y(), w.width(), w.height()))
+    return out
+
+
+def lay_out_hidden(screen_widget, width, height):
+    """Give a built screen its size and lay it out without showing it: shown
+    off screen once (resize and show events reach every instrument, which
+    builds the HSI's scene), then hidden, so no instrument paints."""
+    screen_widget.setParent(None)
+    screen_widget.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    screen_widget.resize(width, height)
+    screen_widget.show()
+    QCoreApplication.processEvents()
+    screen_widget.hide()
+
+
+def root_qml(path, size, placed):
+    """Write the window's root QML: a black field holding one view per moved
+    instrument at the controller's own geometry."""
+    parts = []
+    for i, (name, (x, y, w, h)) in enumerate(placed):
+        comp = views.VIEWS[name][1][:-4]
+        parts.append("    %s { objectName: 'view%d'; x: %d; y: %d; w: %d; h: %d }"
+                     % (comp, i, x, y, w, h))
+    qml = ("import QtQuick\nimport 'file://%s'\n"
+           "Rectangle {\n    color: 'black'; width: %d; height: %d\n%s\n}\n"
+           % (views.QML_DIR, size[0], size[1], "\n".join(parts)))
+    with open(path, "w") as f:
+        f.write(qml)
+
+
+class QuickSecond(QObject):
+    """The window, its views and the frame-synced drain."""
+
+    def __init__(self, screen_widget, size, title="DDB-SECOND", st=None, section=None,
+                 window_name="SECOND", tmp=None):
+        super().__init__()
+        from PyQt6.QtQuick import QQuickView
+        self.st = st
+        self.wn = window_name
+        self._section = section
+        self.tmp = tmp or tempfile.mkdtemp(prefix="quick1-")
+        lay_out_hidden(screen_widget, size[0], size[1])
+        found = controllers(screen_widget)
+        self.missing = [n for n in MOVED if n not in found]
+        placed = [(n, found[n][1]) for n in MOVED if n in found]
+        path = os.path.join(self.tmp, "second.qml")
+        root_qml(path, size, placed)
+        v = self.view = QQuickView()
+        v.setTitle(title)
+        v.setColor(Qt.GlobalColor.black)
+        v.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+        v.setSource(QUrl.fromLocalFile(path))
+        if v.status() != QQuickView.Status.Ready:
+            raise RuntimeError("QUICK1 QML errors: %s" % [e.toString() for e in v.errors()])
+        v.resize(size[0], size[1])
+        root = v.rootObject()
+        self.views = []
+        for i, (name, _rect) in enumerate(placed):
+            cls = views.VIEWS[name][0]
+            item = root.findChild(QObject, "view%d" % i)
+            vw = cls(found[name][0], item, views._Images(self.tmp, name))
+            vw.name = name
+            if section is not None:
+                vw.sync = section("quick:view " + name, vw.sync)
+            self.views.append(vw)
+        self._lock = threading.Lock()
+        self._requested = False
+        self._fresh = False
+        self.frames = 0          # presented frames that carried new state
+        self.swaps = 0           # every presented frame
+        self.wakes = 0
+        self._coalescer = None
+        frame = self._frame if section is None else section("quick:frame", self._frame)
+        self._frame_cb = frame
+        v.afterAnimating.connect(frame)
+        v.frameSwapped.connect(self._swapped, Qt.ConnectionType.QueuedConnection)
+        QTimer.singleShot(0, self._hook)
+        for vw in self.views:
+            vw.sync()
+
+    # -- the FIX side --------------------------------------------------------
+    def _hook(self):
+        """Hook the coalescer once it exists (main.py installs it after the
+        screens are built). Wraps this coalescer instance's mark only."""
+        from pyefis import fix_coalesce
+        c = fix_coalesce.coalescer
+        if c is None:
+            QTimer.singleShot(100, self._hook)
+            return
+        if self._coalescer is c:
+            return
+        self._coalescer = c
+        orig = c.mark
+
+        def mark(item, seen):
+            orig(item, seen)
+            with self._lock:
+                if self._requested:
+                    return
+                self._requested = True
+            QCoreApplication.postEvent(self, QEvent(_WAKE))
+        c.mark = mark
+        self.view.update()
+
+    def event(self, ev):
+        if ev.type() == _WAKE:
+            self.wakes += 1
+            self.view.update()
+            return True
+        return super().event(ev)
+
+    # -- the frame -------------------------------------------------------------
+    def _frame(self):
+        """afterAnimating, GUI thread: drain, then push what changed."""
+        t0 = time.perf_counter_ns()
+        with self._lock:
+            self._requested = False
+        c = self._coalescer
+        if c is not None:
+            c.drain(clock=True)
+        changed = False
+        for vw in self.views:
+            if vw.sync():
+                changed = True
+                if self.st is not None:
+                    self.st["paints"][self.wn][vw.name] += 1
+                    self.st["inst"][self.wn][(vw.name, id(vw))] += 1
+        if changed:
+            self._fresh = True
+        if self.st is not None:
+            self.st["frame_ns"][self.wn] += time.perf_counter_ns() - t0
+            self.st["paint_ns"][self.wn] += 0
+
+    @pyqtSlot()
+    def _swapped(self):
+        self.swaps += 1
+        if self._fresh:
+            self._fresh = False
+            self.frames += 1
+            if self.st is not None:
+                self.st["frames"][self.wn] += 1
+
+
+def build(screen_widget, size, **kw):
+    return QuickSecond(screen_widget, size, **kw)
