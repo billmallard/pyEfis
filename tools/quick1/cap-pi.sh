@@ -20,13 +20,16 @@ done
 echo "$(date -Is) lock held; rev $(git -C $REPO rev-parse --short HEAD)"
 printf 'AER-9542 QUICK1 (AVIONICS): a capture window over the live display for a few seconds. Restore: nothing to restore; rm this file if it outlives %s\n' "$(date -Is)" > $HOME/.bench-session
 cd $REPO
-rm -rf $D/cap
-env QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) \
-  QT_WAYLAND_DISABLE_WINDOWDECORATION=1 QSG_RENDER_LOOP=threaded \
-  PYTHONPATH=$D/py:$REPO:$REPO/src LD_LIBRARY_PATH=$D/root/usr/lib/aarch64-linux-gnu \
-  QML_IMPORT_PATH=$D/root/usr/lib/aarch64-linux-gnu/qt6/qml \
-  timeout 180 $HOME/pyEfis/.venv/bin/python tools/quick1/capture.py $D/cap
-echo "capture rc=$?"
+# Twice: greyscale text (the spike's setting) and Qt's subpixel default.
+for aa in gray subpixel; do
+  rm -rf $D/cap-$aa
+  env QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) \
+    QT_WAYLAND_DISABLE_WINDOWDECORATION=1 QSG_RENDER_LOOP=threaded QSG_DISTANCEFIELD_ANTIALIASING=$aa \
+    PYTHONPATH=$D/py:$REPO:$REPO/src LD_LIBRARY_PATH=$D/root/usr/lib/aarch64-linux-gnu \
+    QML_IMPORT_PATH=$D/root/usr/lib/aarch64-linux-gnu/qt6/qml \
+    timeout 180 $HOME/pyEfis/.venv/bin/python tools/quick1/capture.py $D/cap-$aa
+  echo "capture $aa rc=$?"
+done
 rm -f $HOME/.bench-session
 systemctl --user is-active pyefis.service; systemctl --user show -p NRestarts --value pyefis.service
 echo "$(date -Is) DONE"
