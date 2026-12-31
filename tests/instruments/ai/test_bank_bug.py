@@ -294,3 +294,40 @@ def test_configurator_offers_tolerance_and_touch(itype):
     tol = props["bankBugTolerance"]
     assert (tol.default, tol.minimum, tol.maximum) == (5, 1, 10)
     assert props["touch_edit"].default is True
+
+
+def test_finger_drag_on_the_focused_scale_steps_the_bug(bankbug, qtbot, monkeypatch):
+    """TOUCHADJ1: with the scale focused, a drag up on it is the inner knob,
+    through the same filter a finger goes through on the glass."""
+    from PyQt6.QtCore import QEvent
+    from PyQt6.QtGui import QMouseEvent
+    from PyQt6.QtWidgets import QApplication
+    from pyefis.instruments import touch_adjust
+    monkeypatch.setattr(touch_adjust, "px_per_mm", lambda _w=None: 5.0)
+    host = _Host()
+    w = _ai(qtbot, host)
+    host.show()
+    qtbot.waitExposed(host)
+    vp = w.viewport()
+    pt = _scale_point(w, 20.0, float(w.bankAngleRadius))
+    qtbot.mouseClick(vp, Qt.MouseButton.LeftButton, pos=pt.toPoint())
+    assert host.encoder_controller.focused_instrument() is w
+
+    def send(kind, local, buttons):
+        button = Qt.MouseButton.NoButton if kind == QEvent.Type.MouseMove \
+            else Qt.MouseButton.LeftButton
+        g = QPointF(vp.mapToGlobal(local.toPoint()))
+        QApplication.sendEvent(vp, QMouseEvent(
+            kind, local, g, button, buttons, Qt.KeyboardModifier.NoModifier))
+
+    left = Qt.MouseButton.LeftButton
+    send(QEvent.Type.MouseButtonPress, pt, left)
+    up = touch_adjust.STEP_MM * 5.0 * 3 + 1      # three steps of 5 deg
+    for i in range(1, 11):
+        send(QEvent.Type.MouseMove, pt - QPointF(0, up * i / 10), left)
+    send(QEvent.Type.MouseButtonRelease, pt - QPointF(0, up),
+         Qt.MouseButton.NoButton)
+    assert w.bank_bug_target() == 15.0
+    if touch_adjust._gl_backed(w):
+        # A GL-backed widget gets no readout: its grab is unsafe on the Pi.
+        assert touch_adjust.show_readout(host.encoder_controller, w) is None

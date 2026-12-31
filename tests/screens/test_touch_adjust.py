@@ -303,9 +303,11 @@ def test_off_and_opt_out(qtbot, monkeypatch):
     assert v.value == 100
 
 
-def test_flight_plan_page_opts_out():
+def test_flight_plan_page_and_transponder_opt_out():
     from pyefis.instruments.flight_plan import FlightPlan
+    from pyefis.instruments.radio.xpdr import Transponder
     assert FlightPlan.touch_adjust is False
+    assert Transponder.touch_adjust is False
 
 
 def test_a_press_in_an_excluded_zone_never_arms(qtbot, monkeypatch):

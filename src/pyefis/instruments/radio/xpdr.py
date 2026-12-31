@@ -275,6 +275,9 @@ class CodeEntry:
 class Transponder(QWidget):
     #: The instrument type, in log lines.
     TYPE = "xpdr"
+    #: TOUCHADJ1: no finger drag on the code. Its touch path is its own
+    #: keypad, and a touch on the focused code closes the entry.
+    touch_adjust = False
 
     def __init__(self, parent=None, font_family="DejaVu Sans Condensed",
                  font_percent=None):
