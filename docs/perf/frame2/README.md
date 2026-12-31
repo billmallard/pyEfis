@@ -67,7 +67,7 @@ section); a second display is 1920x1080.
 
 ## Pins: two weeks compare the same thing
 
-Every entry carries `pins`. If any pin differs from the baseline's, the entry **rebaselines and judges nothing**,
+Every entry carries `pins`. If any pin but `src_tree` differs from the baseline's, the entry **rebaselines and judges nothing**,
 and says which pin moved: a figure that moved with a pin is not a code change.
 
 | Pin | What it holds |
@@ -76,7 +76,7 @@ and says which pin moved: a figure that moved with a pin is not a code change.
 | `feed_sha256` | every line the feed would send over 150 s at the scene's rate and origin |
 | `scene` | the second display, feed rate and origin |
 | `packs` | `sha256` of every installed data pack (`/data/makerplane-data/installed.json`), except `gnss-*`, which is refreshed nightly and read by no scene |
-| `src_tree` | the git tree of `src/` that ran |
+| `src_tree` | the git tree of `src/` that ran. Recorded, never compared: the code is what is judged |
 | `software` | kernel, Mesa, Qt and PyQt, Python |
 
 The tools may be newer than the code they measure: `MEASURED_REV` names the commit the entries record, and the

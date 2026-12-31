@@ -331,10 +331,14 @@ def fence(records):
 
 
 def comparable(a, b):
-    """The pin fields that differ between two entries ([] = comparable)."""
+    """The pin fields that differ between two entries ([] = comparable).
+    ``src_tree`` is provenance, not a pin: the code is what is judged, and
+    it differs between every two weekly runs."""
     pa, pb = a.get("pins", {}), b.get("pins", {})
     diff = []
     for k in sorted(set(pa) | set(pb)):
+        if k == "src_tree":
+            continue
         if k == "packs":
             for pk in sorted(set(pa.get(k, {})) | set(pb.get(k, {}))):
                 if pa.get(k, {}).get(pk) != pb.get(k, {}).get(pk):

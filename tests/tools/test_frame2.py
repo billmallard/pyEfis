@@ -231,6 +231,17 @@ def test_a_pin_change_rebaselines_and_judges_nothing():
     assert e["accepted"] and not v["issues"] and not v["metrics"]
 
 
+def test_a_new_src_tree_is_the_change_under_judgement_not_a_pin_change():
+    # Every weekly run measures new code, so a src/ tree that differs from
+    # the baseline's must be judged, not rebaselined.
+    base = entry("a", accepted=True)
+    p = dict(PINS, src_tree="t" * 40)
+    v, e = _judge(base, entry("b", svs=(9.0, 9.0), pins=p))
+    assert not v["status"].startswith("rebaseline")
+    assert v["metrics"]["main_attitude"]["call"] == "worse, undeclared"
+    assert frame2.comparable(base, entry("b", pins=p)) == []
+
+
 def test_a_dead_probe_is_not_judged_and_not_accepted():
     new = entry("b")
     new["runs_ok"] = False
