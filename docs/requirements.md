@@ -39,17 +39,17 @@ Format: `EFIS-<AREA>-<NNN>`
 - **EFIS-SVS-004:** The standard terrain data source shall be NASA SRTMGL3 V003 (3 arc-second / 90 m resolution), distributed as 1°×1° HGT tiles (big-endian signed 16-bit integers, 1201×1201 samples). The full global dataset (14,297 land tiles, ~13.6 GB) fits on a 32 GB microSD card. Higher-resolution sources (e.g., USGS 1/3 arc-second for the US) may be substituted via the terrain provider interface without code changes.
 - **EFIS-SVS-005:** SVS terrain rendering shall apply colour coding to distinguish terrain clearance zones relative to current aircraft altitude: green ≥ 1000 ft clearance, yellow 500–999 ft, red < 500 ft, magenta at or above aircraft altitude. Thresholds shall be configurable.
 - **EFIS-SVS-006:** When SVS terrain data is unavailable or outside the loaded tile area, the display shall fall back to the standard sky/ground gradient without error annunciation.
-- **EFIS-SVS-007:** SVS rendering shall not degrade the PFD attitude indicator update rate below 20 Hz on the reference hardware platform.
+- **EFIS-SVS-007:** SVS rendering shall not degrade the PFD attitude indicator update rate below 20 Hz on the reference hardware platform: an Intel N150 computer (the Beelink Mini S13, 12 GB LPDDR5 build; `docs/svs_hardware_options.md`) drawing the main PFD at 1920x1200, alone or with a second display. The rate is the attitude indicator's frames per second (the SVS and the AI symbology are drawn in one pass), measured by the FRAME1 method (`docs/perf/frame1`). Other computers are not covered by this requirement; on them the user confirms the rate before enabling SVS (EFIS-SVS-008), and `docs/svs_hardware_options.md` lists the measured results.
 - **EFIS-SVS-008:** SVS shall be independently enable/disable-able via screen YAML config (`svs: enabled: false`). Default is **disabled**; users explicitly enable it after verifying their hardware meets performance requirements. The standard AI shall remain fully functional when SVS is disabled.
 - **EFIS-SVS-009:** The SVS implementation shall define a terrain data provider interface so alternative terrain backends can be substituted without changes to the rendering layer.
 - **EFIS-SVS-010:** SVS shall include configurable display of terrain-referenced obstacles (towers, buildings) when an obstacle database is provided via the data management tool.
-- **EFIS-SVS-011:** SVS shall support three rendering tiers selectable via config (`renderer: cpu_sparse | cpu_dense | opengl`): **cpu_sparse** projects a 48×48 terrain grid using NumPy (suitable for Raspberry Pi 4, ~15 Hz); **cpu_dense** projects a 128×128 grid (Raspberry Pi 5 / x86, ~20 Hz); **opengl** renders a full terrain mesh via QOpenGLWidget (any OpenGL ES 3.1 GPU, 20+ Hz). Default tier is `cpu_sparse`.
+- **EFIS-SVS-011:** SVS shall render terrain on the GPU through a single OpenGL renderer (`renderer: opengl`, the default and only tier; any OpenGL ES 3.1 GPU). There is no CPU rendering tier. The legacy tier names (`cpu_sparse`, `cpu_dense`, `cpu_ultra`, `polar`) shall still be accepted in config for compatibility, logged as deprecated, and ignored. If the OpenGL renderer cannot initialise or fails while drawing, SVS shall disable itself for the rest of the session and the AI shall annunciate `SVS UNAVAIL` while continuing to show the standard sky/ground display.
 - **EFIS-SVS-012:** SVS lookahead range shall be configurable in nautical miles (`range_nm`, default 30). Terrain data shall be loaded for a radius of `range_nm` around the current aircraft position; tiles outside this radius shall be unloaded to bound memory use.
 - **EFIS-SVS-013:** SVS configuration shall follow this schema in the screen YAML:
   ```yaml
   svs:
     enabled: false
-    renderer: cpu_sparse     # cpu_sparse | cpu_dense | opengl
+    renderer: opengl         # only tier (EFIS-SVS-011)
     range_nm: 30
     tile_path: /media/terrain/srtm3
     obstacle_path: /media/terrain/obstacles
