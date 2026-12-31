@@ -143,6 +143,7 @@ import numpy as np
 from PyQt6.QtGui import QColor, QPainter
 
 from pyefis.instruments.ai import road_ribbon
+from pyefis.instruments.ai import svs_lowres
 from pyefis.instruments.ai import sun_position
 from pyefis.instruments.ai import terrain_shading
 from pyefis.instruments.ai.highway_db import FLAG_BRIDGE, FLAG_TUNNEL
@@ -630,6 +631,11 @@ class SVSRenderer:
         # stream past with motion — the strongest foreground slope /
         # closure cue available. Value = darkening amplitude, 0 = off.
         self.terrain_grid = float(config.get("terrain_grid", 0.35))
+        # SVSLOWRES1 (svs_lowres.py): the terrain drawn at this fraction
+        # of the AI's linear size and scaled up under full-resolution
+        # overlays and symbology. 1.0 (the default) is full resolution.
+        self.render_scale = svs_lowres.render_scale(
+            config.get("render_scale", svs_lowres.DEFAULT_RENDER_SCALE))
         # SVSSUN1 spike (#871): light the terrain from the real sun
         # instead of the fixed high-northwest light. Off by default.
         # sun_time_utc pins the clock (ISO 8601) for captures; empty =

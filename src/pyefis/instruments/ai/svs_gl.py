@@ -60,6 +60,7 @@ from pyefis.instruments.ai.camera import (  # noqa: E402
     TERRAIN_HFOV_PITCH_DEG,
 )
 from pyefis.instruments.ai import runway_terrain  # noqa: E402
+from pyefis.instruments.ai import svs_lowres  # noqa: E402
 from pyefis.instruments.ai import svs_traffic  # noqa: E402
 from pyefis.instruments.ai import terrain_shading  # noqa: E402
 
@@ -927,6 +928,196 @@ def build_text_atlas(font_family="DejaVu Sans Condensed"):
 _PATCH_TILES = 2
 
 
+class ScaledTarget:
+    """SVSLOWRES1 (svs_lowres.py): the offscreen target the terrain draws
+    into below render_scale 1, and its scale-up pass. Every method runs on the
+    AI's GL context, inside the SVS's native painting.
+
+    Single-sample whatever the AI surface's MSAA: on the Pi 5 a 4x target
+    cost 5 of the 8.4 ms that 0.7 saves, and the look barely changed (the
+    hazard-band edges are drawn by the shader, which MSAA never smoothed,
+    and the bilinear scale-up softens the silhouettes; docs/perf/svslowres1).
+    """
+
+    def __init__(self):
+        self.size = None          # (w, h) of the target, pixels
+        self.failed = False       # could not build here: full resolution
+        self._tex = None          # the colour texture the scale-up samples
+        self._fbo = None
+        self._depth = None        # depth for the terrain's self-occlusion
+        self._program = None
+        self._vao = None
+        self._vbo = None
+        self._invalidate_ok = True
+        self._saved = None
+
+    # ------------------------------------------------------------ resources
+    def ensure(self, header, size):
+        """Build or rebuild the target for *size*. False when this GL stack
+        cannot: the caller draws at full resolution."""
+        if self.failed:
+            return False
+        if self.size == size:
+            return True
+        try:
+            if self._program is None:
+                self._build_program(header)
+            self._build_buffers(size)
+        except Exception as e:  # noqa: BLE001 - any GL failure: full res
+            self.failed = True
+            log.warning("SVS render_scale: offscreen target unavailable "
+                        "(%s); drawing at full resolution", e)
+            return False
+        self.size = size
+        log.info("SVS render_scale target %dx%d", size[0], size[1])
+        return True
+
+    def _build_program(self, header):
+        prog = QOpenGLShaderProgram()
+        if not prog.addShaderFromSourceCode(
+                QOpenGLShader.ShaderTypeBit.Vertex, header + svs_lowres.UP_VERT_BODY):
+            raise RuntimeError("scale-up vertex shader: " + prog.log())
+        if not prog.addShaderFromSourceCode(
+                QOpenGLShader.ShaderTypeBit.Fragment,
+                header + svs_lowres.UP_FRAG_BODY):
+            raise RuntimeError("scale-up fragment shader: " + prog.log())
+        if not prog.link():
+            raise RuntimeError("scale-up link: " + prog.log())
+        a_ndc = prog.attributeLocation("a_ndc")
+        if a_ndc < 0:
+            raise RuntimeError("scale-up shader: a_ndc not found")
+        quad = np.array([-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0],
+                        np.float32)
+        vao = QOpenGLVertexArrayObject()
+        vao.create()
+        vbo = QOpenGLBuffer(QOpenGLBuffer.Type.VertexBuffer)
+        vbo.create()
+        vao.bind()
+        try:
+            vbo.bind()
+            try:
+                vbo.allocate(quad.tobytes(), quad.nbytes)
+                prog.bind()
+                prog.enableAttributeArray(a_ndc)
+                prog.setAttributeBuffer(a_ndc, gl.GL_FLOAT, 0, 2, 8)
+                prog.setUniformValue(prog.uniformLocation("u_tex"), 0)
+                prog.release()
+            finally:
+                vbo.release()
+        finally:
+            vao.release()
+        self._program, self._vao, self._vbo = prog, vao, vbo
+
+    def _build_buffers(self, size):
+        w, h = size
+        prev = int(gl.glGetIntegerv(gl.GL_FRAMEBUFFER_BINDING))
+        prev_tex = int(gl.glGetIntegerv(gl.GL_TEXTURE_BINDING_2D))
+        try:
+            if self._tex is None:
+                self._tex = int(gl.glGenTextures(1))
+                self._fbo = int(gl.glGenFramebuffers(1))
+                self._depth = int(gl.glGenRenderbuffers(1))
+            gl.glBindTexture(gl.GL_TEXTURE_2D, self._tex)
+            gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA8, w, h, 0,
+                            gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, None)
+            for pname, val in (
+                    (gl.GL_TEXTURE_MIN_FILTER, gl.GL_LINEAR),
+                    (gl.GL_TEXTURE_MAG_FILTER, gl.GL_LINEAR),
+                    (gl.GL_TEXTURE_WRAP_S, gl.GL_CLAMP_TO_EDGE),
+                    (gl.GL_TEXTURE_WRAP_T, gl.GL_CLAMP_TO_EDGE)):
+                gl.glTexParameteri(gl.GL_TEXTURE_2D, pname, val)
+            gl.glBindRenderbuffer(gl.GL_RENDERBUFFER, self._depth)
+            gl.glRenderbufferStorage(
+                gl.GL_RENDERBUFFER, gl.GL_DEPTH24_STENCIL8, w, h)
+            gl.glBindRenderbuffer(gl.GL_RENDERBUFFER, 0)
+            gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self._fbo)
+            gl.glFramebufferTexture2D(
+                gl.GL_FRAMEBUFFER, gl.GL_COLOR_ATTACHMENT0,
+                gl.GL_TEXTURE_2D, self._tex, 0)
+            gl.glFramebufferRenderbuffer(
+                gl.GL_FRAMEBUFFER, gl.GL_DEPTH_STENCIL_ATTACHMENT,
+                gl.GL_RENDERBUFFER, self._depth)
+            st = gl.glCheckFramebufferStatus(gl.GL_FRAMEBUFFER)
+            if st != gl.GL_FRAMEBUFFER_COMPLETE:
+                raise RuntimeError("framebuffer incomplete: %s" % st)
+        finally:
+            gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, prev)
+            gl.glBindTexture(gl.GL_TEXTURE_2D, prev_tex)
+
+    # ---------------------------------------------------------------- frame
+    def begin(self):
+        """Bind the target for the terrain draw: its full size as the
+        viewport, cleared to transparent, no scissor or stencil from Qt's
+        paint engine (both are in the AI surface's pixels)."""
+        self._saved = (
+            int(gl.glGetIntegerv(gl.GL_FRAMEBUFFER_BINDING)),
+            bool(gl.glIsEnabled(gl.GL_SCISSOR_TEST)),
+            bool(gl.glIsEnabled(gl.GL_STENCIL_TEST)),
+            tuple(float(c) for c in gl.glGetFloatv(gl.GL_COLOR_CLEAR_VALUE)))
+        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self._fbo)
+        gl.glViewport(0, 0, self.size[0], self.size[1])
+        if self._saved[1]:
+            gl.glDisable(gl.GL_SCISSOR_TEST)
+        if self._saved[2]:
+            gl.glDisable(gl.GL_STENCIL_TEST)
+        gl.glClearColor(0.0, 0.0, 0.0, 0.0)
+        gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT
+                   | gl.GL_STENCIL_BUFFER_BIT)
+
+    def end(self, viewport_px):
+        """Rebind the AI's surface with its viewport, scissor, stencil test
+        and clear colour."""
+        prev, scissor, stencil, clear = self._saved
+        self._saved = None
+        try:
+            # The depth buffer is dead once the terrain is drawn: tell a
+            # tiled GPU not to write it back to memory.
+            self._invalidate(gl.GL_FRAMEBUFFER,
+                             [gl.GL_DEPTH_STENCIL_ATTACHMENT])
+        finally:
+            gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, prev)
+            gl.glViewport(0, 0, viewport_px[0], viewport_px[1])
+            gl.glClearColor(*clear)
+            if scissor:
+                gl.glEnable(gl.GL_SCISSOR_TEST)
+            if stencil:
+                gl.glEnable(gl.GL_STENCIL_TEST)
+
+    def _invalidate(self, target, attachments):
+        """glInvalidateFramebuffer where the stack has it (GL ES 3.0,
+        desktop GL 4.3); a hint only, so its absence changes no pixel."""
+        if not self._invalidate_ok:
+            return
+        try:
+            gl.glInvalidateFramebuffer(
+                target, len(attachments),
+                np.array(attachments, dtype=np.uint32))
+        except Exception:  # noqa: BLE001 - optional entry point
+            self._invalidate_ok = False
+
+    def composite(self):
+        """Scale the target up over the whole viewport, premultiplied,
+        into the AI's surface (Qt's scissor, if any, still applies)."""
+        was_blend = bool(gl.glIsEnabled(gl.GL_BLEND))
+        funcs = [int(gl.glGetIntegerv(e)) for e in (
+            gl.GL_BLEND_SRC_RGB, gl.GL_BLEND_DST_RGB,
+            gl.GL_BLEND_SRC_ALPHA, gl.GL_BLEND_DST_ALPHA)]
+        self._program.bind()
+        self._vao.bind()
+        try:
+            gl.glEnable(gl.GL_BLEND)
+            gl.glBlendFunc(gl.GL_ONE, gl.GL_ONE_MINUS_SRC_ALPHA)
+            gl.glActiveTexture(gl.GL_TEXTURE0)
+            gl.glBindTexture(gl.GL_TEXTURE_2D, self._tex)
+            gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, 4)
+        finally:
+            gl.glBlendFuncSeparate(*funcs)
+            if not was_blend:
+                gl.glDisable(gl.GL_BLEND)
+            self._vao.release()
+            self._program.release()
+
+
 class SVSGLRenderer:
     """Direct-to-viewport GL renderer (P5).
 
@@ -1007,6 +1198,12 @@ class SVSGLRenderer:
         self._frame_light = terrain_shading.scene_light(
             terrain_shading.DEFAULT_SCENE_PALETTE, None)
 
+        # SVSLOWRES1: the reduced-resolution terrain target, built on the
+        # first frame drawn below render_scale 1, and the viewport in device
+        # pixels (set per frame).
+        self._scaled: ScaledTarget | None = None
+        self._frame_viewport_px = (0, 0)
+
         log.info("SVSGLRenderer initialised (direct-to-viewport, P5)")
 
     # ------------------------------------------------------------------
@@ -1054,9 +1251,9 @@ class SVSGLRenderer:
             # Qt leaves the GL viewport undefined inside native
             # painting; set it to the full backing store (device
             # pixels, hence the DPR scale).
-            gl.glViewport(0, 0,
-                          int(round(w * device_pixel_ratio)),
-                          int(round(h * device_pixel_ratio)))
+            self._frame_viewport_px = (int(round(w * device_pixel_ratio)),
+                                       int(round(h * device_pixel_ratio)))
+            gl.glViewport(0, 0, *self._frame_viewport_px)
             self._begin_frame_light()
             self._draw_sky()
             self._render_frame(
@@ -1202,7 +1399,55 @@ class SVSGLRenderer:
         """Issue the terrain + overlay draws into the currently bound
         (default) framebuffer. No clear: pixels the polar fan does not
         cover keep the AI's painted sky/ground background — the same
-        compositing the transparent-FBO blit used to provide."""
+        compositing the transparent-FBO blit used to provide.
+
+        With ``render_scale`` below 1 (SVSLOWRES1, svs_lowres.py) the
+        terrain draws into a smaller offscreen target, scaled up here
+        before the overlays, which stay at full resolution."""
+        if not self._draw_terrain_scaled(ac_lat, ac_lon, ac_alt_ft):
+            self._draw_terrain(ac_lat, ac_lon, ac_alt_ft)
+
+        # Overlay passes (water, obstacles, runways, markings,
+        # designators, flags) draw on top of the terrain in the
+        # same framebuffer.
+        self._render_overlays(
+            w, h, ac_lat, ac_lon, ac_alt_ft,
+            pitch_deg, roll_deg, heading_deg, pixels_per_deg,
+            range_nm)
+
+        # Leave GL state tidy for Qt's paint engine: unit 0
+        # active, nothing bound.
+        gl.glActiveTexture(gl.GL_TEXTURE0)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
+
+    def _draw_terrain_scaled(self, ac_lat, ac_lon, ac_alt_ft):
+        """The terrain at ``render_scale`` of the viewport, scaled up into
+        the bound framebuffer. False (nothing drawn) at full scale, or
+        where the target cannot be built: the caller draws it directly."""
+        scale = svs_lowres.render_scale(
+            getattr(self._parent, "render_scale",
+                    svs_lowres.DEFAULT_RENDER_SCALE))
+        if scale >= 1.0:
+            return False
+        if self._scaled is None:
+            self._scaled = ScaledTarget()
+        if self._scaled.failed:
+            return False
+        vp_px = self._frame_viewport_px
+        if not self._scaled.ensure(
+                self._shader_header(),
+                svs_lowres.scaled_size(vp_px[0], vp_px[1], scale)):
+            return False
+        self._scaled.begin()
+        try:
+            self._draw_terrain(ac_lat, ac_lon, ac_alt_ft)
+        finally:
+            self._scaled.end(vp_px)
+        self._scaled.composite()
+        return True
+
+    def _draw_terrain(self, ac_lat, ac_lon, ac_alt_ft):
+        """The clipmap terrain mesh into the bound framebuffer."""
         if True:
             # Bind the heightmap to texture unit 0; the shader's
             # sampler2D uniform points at unit 0.
@@ -1360,19 +1605,6 @@ class SVSGLRenderer:
                 gl.glDisable(gl.GL_DEPTH_TEST)
                 self._vao.release()
                 self._program.release()
-
-            # Overlay passes (water, obstacles, runways, markings,
-            # designators, flags) draw on top of the terrain in the
-            # same framebuffer.
-            self._render_overlays(
-                w, h, ac_lat, ac_lon, ac_alt_ft,
-                pitch_deg, roll_deg, heading_deg, pixels_per_deg,
-                range_nm)
-
-            # Leave GL state tidy for Qt's paint engine: unit 0
-            # active, nothing bound.
-            gl.glActiveTexture(gl.GL_TEXTURE0)
-            gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
 
     def _runway_planes(self, ac_lat, ac_lon, base_m, n_cells):
         """The runway planes the terrain meets (SVSRWY1, runway_terrain.py),
