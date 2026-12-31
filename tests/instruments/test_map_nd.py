@@ -25,7 +25,9 @@ _DTYPES = {"GS": "float", "TAS": "float", "WINDDIR": "float",
            "WINDSPD": "float", "FPLSTATE": "int", "FPLPHASE": "str",
            "WPNAME": "str", "WPDIS": "float", "WPETE": "int",
            "GSI": "float", "GSV": "float", "MAPNDMODE": "int",
-           "TRACKM": "float", "LAT": "float", "LONG": "float"}
+           "TRACKM": "float", "LAT": "float", "LONG": "float",
+           "NAVSRC": "float", "GPSSRC": "int", "FPLVMODE": "str",
+           "FPLVFLGC": "int"}
 
 
 def _define(fix, key, value, **flags):
@@ -515,9 +517,14 @@ class _HsiGs:
     """The HSI's own GS rule, borrowed unbound, over plain attributes."""
     _gs_expected = hsi.HSI._gs_expected
     _gs_flag_shown = hsi.HSI._gs_flag_shown
+    _plan_vertical_flag = hsi.HSI._plan_vertical_flag
+    _navsrc_index = hsi.HSI._navsrc_index
 
-    def __init__(self, gsv, old, bad, fail):
+    def __init__(self, gsv, old, bad, fail, navsrc=None, gpssrc=None,
+                 vmode=None, vflgc=None):
         self.gsi_enabled = True
+        self._navsrc, self._gpssrc = navsrc, gpssrc
+        self._fplvmode, self._fplvflgc = vmode, vflgc
         # A NaN GSV is kept out of _gsv and marked, as HSI.setGsv does.
         self._nonfinite = {"GSV"} if gsv is not None and gsv != gsv else set()
         self._gsv = None if self._nonfinite else gsv
@@ -541,6 +548,55 @@ def test_vdev_matches_the_hsi_gs_rule(fix, gsv, old, bad, fail):
     if st is not None:
         assert st["flag"] == ref._gs_flag_shown()
         assert (st["pointer"] is None) == st["flag"]
+
+
+# -- the internal plan's vertical flag (VNAV3, billmallard/pyEfis#619) -------
+# (NAVSRC, GPSSRC, FPLVMODE, FPLVFLGC); None leaves the key undefined.
+_PLAN_CASES = [
+    (2.0, 0, "GP", 4, True),        # GPS, internal plan, glidepath, flagged
+    (2.0, None, "GP", 1, True),     # no GPSSRC: the internal plan
+    (2.0, 0, "GP", 0, False),       # no flag cause: no glidepath shown
+    (2.0, 1, "GP", 4, False),       # the external navigator is selected
+    (0.0, 0, "GP", 4, False),       # NAV1 is selected
+    (2.0, 0, "VPATH", 1, False),    # an en-route path never reaches GSI
+    (2.0, 0, "", 1, False),
+    (2.0, 0, None, 4, False),       # an older gateway
+    (2.0, 0, "GP", None, False),
+]
+
+
+def _plan_keys(fix, navsrc, gpssrc, vmode, vflgc):
+    for key, value in (("NAVSRC", navsrc), ("GPSSRC", gpssrc),
+                       ("FPLVMODE", vmode), ("FPLVFLGC", vflgc)):
+        if value is not None:
+            _define(fix, key, value)
+
+
+@pytest.mark.parametrize("navsrc,gpssrc,vmode,vflgc,flagged", _PLAN_CASES)
+def test_vdev_flags_the_plans_held_glidepath(fix, navsrc, gpssrc, vmode,
+                                             vflgc, flagged):
+    """A held level with a vertical flag: the engine writes FPLGSV 0, so
+    GSV reads 0, yet the scale stays up with the GS flag rather than
+    vanishing as if the approach had no glidepath. Only on the source the
+    gateway routes FPLGSI through."""
+    _define(fix, "GSI", 0.0)
+    _define(fix, "GSV", 0.0)
+    _plan_keys(fix, navsrc, gpssrc, vmode, vflgc)
+    st = nd.vdev(_reader(fix))
+    if flagged:
+        assert st == {"pointer": None, "flag": True}
+    else:
+        assert st is None
+    ref = _HsiGs(0.0, False, False, False, navsrc, gpssrc, vmode, vflgc)
+    assert ref._gs_expected() == flagged and ref._gs_flag_shown() == flagged
+
+
+def test_vdev_a_valid_glidepath_is_unchanged_by_the_plan_keys(fix):
+    _define(fix, "GSI", 0.3)
+    _define(fix, "GSV", 1.0)
+    _plan_keys(fix, 2.0, 0, "GP", 0)
+    assert nd.vdev(_reader(fix)) == {"pointer": pytest.approx(0.3),
+                                     "flag": False}
 
 
 def test_vdev_paints_the_pointer_where_the_model_says(fix, qtbot):
