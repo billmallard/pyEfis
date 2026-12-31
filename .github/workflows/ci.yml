@@ -318,6 +318,9 @@ jobs:
         [ -f records/fgw/verification.json ] && records="$records records/fgw/verification.json"
         python tools/verification_report.py page $records --expect pyEfis fix-gateway \
           --sim records/fgw-sim/sim_flights.json --safety docs/safety --out site
+        # EVIDSITE1: the front page is read on a phone; its rows live on the table pages.
+        size=$(wc -c < site/index.html)
+        [ "$size" -lt 200000 ] || { echo "::error::site/index.html is $size bytes (budget 200000)"; exit 1; }
     - name: Render the hazard-path coverage page
       # CERT9: site/hazard_coverage.html, from the build job's report when it made one.
       if: hashFiles('records/pyefis/hazard_coverage.json') != ''
