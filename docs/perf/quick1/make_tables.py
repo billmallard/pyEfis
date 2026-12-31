@@ -129,6 +129,38 @@ def compare_table(runs, bench):
     return "\n".join(out)
 
 
+def second_cost_table(runs):
+    """The second window's own GUI-thread time, from the attribution runs.
+    A widget window: every flush of the window (its UpdateRequest, paints
+    nested inside, inclusive wall). The Qt Quick window: its frame start, its
+    view passes and its polish/sync wait (exclusive; the FIX drain inside the
+    frame start is its own row, as the drain the widget runs get from the
+    attitude indicator's clock is)."""
+    out = ["| Bench | Second window | ms/s | of it | per instrument update (ms) |", "|---|---|---|---|---|"]
+    for r in runs:
+        if "attrib" not in r["config"]:
+            continue
+        k = kind(r["config"])
+        rates = ddb.steady_records(r["recs"])
+        tot = sum(x["s"] for x in rates) or 1.0
+        if k.startswith("twoq"):
+            a = ddb.summarize_attrib(r["recs"])["keys"]
+            parts = {g: a.get(g, {}).get("ms_per_s", 0.0) for g in a
+                     if g.startswith("quick:") or g == "event:UpdateRequest"}
+            ms = sum(parts.values())
+            detail = ", ".join("%s %.1f" % (g.replace("event:UpdateRequest", "polish/sync"), v)
+                               for g, v in sorted(parts.items(), key=lambda kv: -kv[1]))
+        else:
+            ms = sum((x["windows"].get("SECOND", {}).get("fps") or 0) *
+                     (x["windows"].get("SECOND", {}).get("frame_ms") or 0) * x["s"] for x in rates) / tot
+            detail = "flushes incl. paints"
+        s = ddb.summarize_run(r["recs"], r["meta"].get("second_content"))
+        upd = s["second_metric"]
+        out.append("| %s | %s | %.1f | %s | %s |" % (r["meta"].get("bench"), NAMES.get(k, k), ms, detail,
+                                                    "%.2f" % (ms / upd) if upd else "-"))
+    return "\n".join(out)
+
+
 def main(dirs):
     runs = f1.load_runs(dirs)
     print("# QUICK1 tables\n\nBuilt by `make_tables.py` from the run directories in `raw-*.tgz`. "
@@ -139,6 +171,9 @@ def main(dirs):
         print("## %s: the three second windows\n" % bench)
         print(compare_table(runs, bench))
         print()
+    print("## The second window's GUI-thread cost (attribution runs)\n")
+    print(second_cost_table(runs))
+    print()
     print("## FRAME1's frame-rate table, every run\n")
     print(f1.rates_table(runs))
     groups = collections.OrderedDict()
