@@ -372,3 +372,49 @@ def test_summarize_waits_ranks_sleep_by_key_and_wait_function():
     assert ddb.summarize_waits(recs) == [["flush:EFIS", "futex_wait_queue", 120.0],
                                          ["paint:AI", "v3d_wait_bo_ioctl", 30.0]]
     assert ddb.summarize_waits([{"ev": "rate", "s": 10.0}]) == []
+
+
+# GPUSPLIT1 (pyEfis#1161): the V3D job timeline. Lines in the kernel's own
+# ftrace format, as the Pi 5 prints them.
+_V3D_TRACE = """\
+# tracer: nop
+          python-100  [000] ..... 10.000000: v3d_submit_cl_ioctl: dev=0, RCL 0x01221000..0x01221258
+   kworker/u16:3-9  [003] ..... 10.001000: v3d_submit_cl: dev=0, BCL, seqno=7, 0x04de5000..0x04de53a8
+          <idle>-0  [000] d.h1. 10.002000: v3d_bcl_irq: dev=0, seqno=7
+   kworker/u16:3-9  [003] ..... 10.002000: v3d_submit_cl: dev=0, RCL, seqno=7, 0x01221000..0x01221258
+           labwc-200  [001] ..... 10.003000: v3d_submit_cl_ioctl: dev=0, RCL 0x02000000..0x0200021f
+   kworker/u16:0-8  [002] ..... 10.003500: v3d_submit_cl: dev=0, BCL, seqno=8, 0x05000000..0x0500009d
+          <idle>-0  [000] d.h1. 10.004500: v3d_bcl_irq: dev=0, seqno=8
+          <idle>-0  [000] d.h1. 10.012000: v3d_rcl_irq: dev=0, seqno=7
+   kworker/u16:0-8  [002] ..... 10.012000: v3d_submit_cl: dev=0, RCL, seqno=8, 0x02000000..0x0200021f
+          <idle>-0  [000] d.h1. 10.015000: v3d_rcl_irq: dev=0, seqno=8
+"""
+
+
+def test_v3d_trace_jobs_are_owned_by_their_submitter():
+    jobs = ddb.parse_v3d_trace(_V3D_TRACE.splitlines())
+    assert [(j["queue"], j["seqno"], j["comm"]) for j in jobs] == [
+        ("bin", 7, "python"), ("render", 7, "python"), ("bin", 8, "labwc"), ("render", 8, "labwc")]
+    r7 = jobs[1]
+    assert r7["pid"] == 100 and r7["rcl"] == 0x258
+    assert r7["t1"] - r7["t0"] == pytest.approx(0.010)
+
+
+def test_v3d_busy_counts_overlapping_queues_once():
+    # labwc's bin (10.0035-10.0045) runs while python's render (10.002-10.012)
+    # does: the queues sum to 1+10+1+3 = 15 ms, the GPU is busy 13 ms.
+    s = ddb.summarize_gpu_jobs(ddb.parse_v3d_trace(_V3D_TRACE.splitlines()), 10.0, 10.1)
+    assert s["all"]["sum"] == pytest.approx(150.0)      # ms per s over 0.1 s
+    assert s["all"]["union"] == pytest.approx(140.0)
+    assert s["all"]["overlap"] == pytest.approx(10.0)
+    py = s["procs"]["python-100"]
+    assert py["render"] == pytest.approx(100.0) and py["bin"] == pytest.approx(10.0)
+    assert py["kinds"] == [{"rcl": 0x258, "per_s": 10.0, "render_ms": 10.0, "render_p95_ms": 10.0,
+                            "bin_ms": 1.0, "render_ms_per_s": 100.0}]
+
+
+def test_v3d_busy_clips_jobs_to_the_window():
+    s = ddb.summarize_gpu_jobs(ddb.parse_v3d_trace(_V3D_TRACE.splitlines()), 10.0, 10.007)
+    # python's render is cut at 10.007 (5 of its 10 ms); labwc's render is outside.
+    assert s["procs"]["python-100"]["render"] == pytest.approx(5.0 / 0.007, rel=1e-3)
+    assert "render" not in s["procs"]["labwc-200"]
