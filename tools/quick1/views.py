@@ -257,6 +257,9 @@ class HsiView(View):
         p["heading"] = float(h._heading)
         p["headingValid"] = hv
         bc = h._hdg_bug_color()
+        # SPLIT: the bug's, the track diamond's, the course assembly's and the
+        # GS diamond's visibility combine controller predicates inline in
+        # HSI.paintEvent; repeated here.
         p["bugVisible"] = bool(h.hdg_bug_item is not None and hv and bc is not None)
         p["bug"] = float(getattr(h, "_hdgBug", 0.0) or 0.0)
         p["bugColor"] = _name(bc) if bc is not None else "#00000000"
