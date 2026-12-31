@@ -38,7 +38,7 @@ $T tap 202 82; sleep 0.6
 $T dragshot 202 82 0 -50 "$O/04_iassel_drag.png"; sleep 0.3
 $T read IASSEL >> "$LOG"; away
 
-note "BARO: tap, drag up 40 px, then hold 1 s (push = standard)"
+note "BARO: tap, drag up 40 px, then hold 1 s (set standard before the Safety ruling; run_hold.sh shows it does not now)"
 $T tap 1065 630; sleep 0.6
 $T dragshot 1065 630 0 -40 "$O/05_baro_drag.png"; sleep 0.3
 $T read BARO >> "$LOG"

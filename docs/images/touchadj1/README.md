@@ -26,13 +26,21 @@ written back afterwards.
 | Selected altitude (tape) | `run.sh` | 3000 -> 7000 sideways (outer, 4 x 1000) -> 7200 up (inner) | `bench/02_altsel_outer.png` |
 | A swipe across the unfocused ALT SEL | `run.sh` | 7200 -> 7200 (unchanged) | `bench/run_pfd.txt` |
 | Selected VS (VSI) | `run.sh` | 0 -> 300 | `bench/03_vssel_drag.png` |
-| Altimeter setting | `run.sh` | 29.92 -> 29.94; then a 1 s hold (the push) -> 29.92, standard | `bench/05_baro_drag.png`, `06_baro_after_hold.png` |
+| Altimeter setting | `run.sh` | 29.92 -> 29.94 | `bench/05_baro_drag.png` |
 | IAS bug (airspeed tape), IAS fed live | `run_ias_tape.sh` | 100 -> 103 | `bench/04_iassel_drag.png` |
 | Autopilot HDG, VS, ALT SEL boxes | `run2.sh` | HEADBUG 9 -> 12, VSSEL 300 -> 600, ALTSEL 7200 -> 7500 | `bench/12_*`, `13_*`, `14_*` |
 | Autopilot IAS box | `run2.sh` | IASSEL 0 -> 4 by touch, then -> 6 by two wheel notches (same path) | `bench/21_ias_box.png` |
 | NAV1 CRS (Radio tab) | `run2.sh` | 0 -> 3 | `bench/15_nav1crs_drag.png` |
 | COM1 standby, fed live | `run_radios.sh` | request `COMSTDFREQSET1` 121.575 from 121.500 (3 x 25 kHz) | `bench/16_com1stby_drag.png` |
 | NAV1 standby, fed live | `run_radios.sh` | request `NAV1STDFREQSET` 110.650 from 110.50 (3 x 50 kHz) | `bench/17_nav1stby_drag.png` |
+
+**A held finger pushes nothing** (`run_hold.sh`, at `5352d57a`, after the Safety and Compliance ruling that
+the hold may push only a digit entry). On the focused baro at 29.94, a 1.5 s hold left it at 29.94, where the
+push would have set standard (`bench/07_baro_after_hold.png`). Holds on ALT SEL and HDG also wrote nothing.
+With X-Plane off, though, `ALT` and `HEAD` are invalid, and a sync from an invalid value writes nothing anyway.
+So for those two the evidence is the unit tests (`test_a_held_finger_never_syncs_altsel`,
+`test_a_held_finger_never_syncs_hdg_or_crs`), not the bench. The first runs, at `4db36a54`, predate the
+ruling: in them a baro hold did set standard.
 
 `bench/touch_sheet.png` puts the frames side by side (`bench/sheet.py`).
 
@@ -64,11 +72,12 @@ length of the drag (`run_radios.sh`, `run_ias_tape.sh`).
 ```sh
 B=pyefis@10.110.10.241
 scp touch.py $B:/tmp/touchadj1_touch.py
-for s in run.sh run2.sh run_radios.sh run_ias_tape.sh; do scp $s $B:/tmp/touchadj1_$s; done
+for s in run.sh run2.sh run_radios.sh run_ias_tape.sh run_hold.sh; do scp $s $B:/tmp/touchadj1_$s; done
 ssh $B 'flock -w 900 /tmp/pyefis-bench.lock sh /tmp/touchadj1_run.sh /tmp/touchadj1_run'
 ssh $B 'flock -w 900 /tmp/pyefis-bench.lock sh /tmp/touchadj1_run2.sh /tmp/touchadj1_run2'
 ssh $B 'flock -w 900 /tmp/pyefis-bench.lock sh /tmp/touchadj1_run_radios.sh'
 ssh $B 'flock -w 900 /tmp/pyefis-bench.lock sh /tmp/touchadj1_run_ias_tape.sh'
+ssh $B 'flock -w 900 /tmp/pyefis-bench.lock sh /tmp/touchadj1_run_hold.sh'
 ```
 
 `run_radios.sh` and `run_ias_tape.sh` write under `/tmp/touchadj1_run4` and `_run5`.

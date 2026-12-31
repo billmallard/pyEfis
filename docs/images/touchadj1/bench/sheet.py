@@ -11,7 +11,7 @@ cells = [
  ("03_vssel_drag.png", 900, 40, 520, 300, "Selected VS on the VSI, mid-drag"),
  ("04_iassel_drag.png", 0, 0, 520, 300, "IAS bug on the tape (IAS fed live): 100 -> 103"),
  ("05_baro_drag.png", 800, 480, 520, 300, "Baro, mid-drag up"),
- ("06_baro_after_hold.png", 800, 480, 520, 300, "Baro after a 1 s hold (push): standard"),
+ ("07_baro_after_hold.png", 800, 480, 520, 300, "Baro after a 1.5 s hold: unchanged, no push"),
  ("12_ap_hdg.png", 1250, 20, 520, 300, "Autopilot HDG box"),
  ("13_ap_vs.png", 1300, 20, 520, 300, "Autopilot VS box"),
  ("14_ap_altsel.png", 1400, 20, 520, 300, "Autopilot ALT SEL box"),
