@@ -369,7 +369,7 @@ def _register(spec: InstrumentSpec) -> InstrumentSpec:
 # real widget's enc_* methods.
 
 def _encoder_order_prop():
-    return Prop(ENCODER_ORDER, "integer", step=1, minimum=0, maximum=999,
+    return Prop(ENCODER_ORDER, "integer", step=1, minimum=0, maximum=999999,
                 apply="special", label="Knob order",
                 help="place on the screen's knob walk: turning the knob "
                      "visits instruments in ascending order, and push gives "
