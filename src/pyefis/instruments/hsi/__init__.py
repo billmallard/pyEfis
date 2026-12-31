@@ -495,16 +495,11 @@ class HSI(QGraphicsView):
         # (VNAV3; helpers.approach_level): FPLAPRLVL, coloured by FPLAPR and
         # FPLVFLGC. Read at paint with each key's quality. Defensive; absent
         # (an older gateway) -> nothing is drawn, as before.
-        self._level_items = {}
+        self._level_bindings = {}
         for key in ("FPLAPRLVL", "FPLAPR", "FPLVFLGC"):
-            try:
-                item = fix.db.get_item(key)
-            except Exception:
-                continue
-            self._level_items[key] = item
-            item.valueChanged[item.dtype].connect(self._level_changed)
-            for signal in (item.oldChanged, item.badChanged, item.failChanged):
-                signal[bool].connect(self._level_changed)
+            binding = bugs.BugBinding(key, self, warn=False)
+            binding.changed.connect(self._level_changed)
+            self._level_bindings[key] = binding
         # VOR TO/FROM for the selected source (TOFROM: 0=off/flag, 1=TO, 2=FROM).
         # Drawn as a triangle on the course line; hidden when 0 (LOC/GPS or no
         # signal). Defensive; absent -> not shown.
@@ -2291,7 +2286,7 @@ class HSI(QGraphicsView):
         White armed, green active, amber (state.caution) under a vertical
         flag, grey when stale, a red ``XXX`` when FPLAPRLVL has failed
         (helpers.approach_level)."""
-        if self._navsrc_index() != 2 or not self._level_items:
+        if self._navsrc_index() != 2:
             return None
         if self._gpssrc is not None:
             try:
@@ -2301,7 +2296,7 @@ class HSI(QGraphicsView):
                 return None
 
         def reading(key):
-            item = self._level_items.get(key)
+            item = self._level_bindings[key].item
             if item is None:
                 return None
             return (item.value, item.old, item.bad,
