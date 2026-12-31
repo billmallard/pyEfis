@@ -29,6 +29,16 @@ DDB_SECOND            built screen to show in the second window ('' = none)
 DDB_SECOND_OUTPUT     QScreen name for the second window
 DDB_SECOND_GEOM       WxH: a sized (not full-screen) second window
 DDB_SECOND_CAP_FPS    cap the second window's repaints (experiment)
+DDB_SECOND_VIEW       quick: QUICK1 (pyEfis#1180). The second screen's HSI and
+                      airspeed dial shown as Qt Quick items in a QQuickView
+                      (tools/quick1); the screen's instruments stay the
+                      controllers, hidden. Its frames count under the window
+                      "SECOND", each moved instrument's state changes under
+                      its class, as paints do for a widget window.
+DDB_SECOND_ONLY       comma-separated widget classes to keep in the widget
+                      second window; every other instrument of the screen is
+                      hidden (QUICK1's control: the same instruments drawn
+                      by widgets)
 DDB_MAIN_CAP_FPS      cap the main window's repaints (experiment: every
                       widget change waits for, and shares, one flush)
 DDB_MAIN_SYNC_SVS     1: the main window flushes only after the SVS frame
@@ -1334,6 +1344,8 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     SECOND_OUT = env("DDB_SECOND_OUTPUT", "")
     SECOND_GEOM = env("DDB_SECOND_GEOM", "")
     CAP = float(env("DDB_SECOND_CAP_FPS", "0") or 0)
+    SECOND_VIEW = env("DDB_SECOND_VIEW", "")
+    SECOND_ONLY = [c for c in env("DDB_SECOND_ONLY", "").split(",") if c]
     MAIN_CAP = float(env("DDB_MAIN_CAP_FPS", "0") or 0)
     SYNC_SVS = env("DDB_MAIN_SYNC_SVS", "") == "1"
     TIMING = env("DDB_TIMING", "1") != "0"
@@ -1745,7 +1757,37 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
               "env": {k: v for k, v in os.environ.items() if k.startswith("DDB_")}})
         _initialize(*args, **kwargs)
         w2 = None
-        if SECOND:
+        if SECOND and SECOND_VIEW == "quick":
+            s = next(x for x in gui.screens if x.name == SECOND)
+            repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            if repo not in sys.path:
+                sys.path.insert(0, repo)
+            from tools.quick1 import second as _q1
+            so = find_screen(SECOND_OUT) if SECOND_OUT else None
+            g = (so or QApplication.primaryScreen()).geometry()
+            if SECOND_GEOM:
+                gw, gh = (int(x) for x in SECOND_GEOM.lower().split("x"))
+            else:
+                gw, gh = g.width(), g.height()
+            qs = _q1.build(s.object, (gw, gh), title="DDB-SECOND", st=st,
+                           section=_section if ATTRIB else None)
+            v = qs.view
+            if so is not None:
+                v.setScreen(so)
+            v.setGeometry(g.x(), g.y(), gw, gh)
+            v.setFlag(Qt.WindowType.FramelessWindowHint, True)
+            v.show() if SECOND_GEOM else v.showFullScreen()
+            gui._ddb_second = qs
+            gui._ddb_quick = qs
+            try:
+                api = v.rendererInterface().graphicsApi().name
+            except Exception as e:
+                api = repr(e)
+            emit({"ev": "second_placed", "screen": SECOND, "output": so.name() if so else None,
+                  "view": "quick", "graphics_api": api, "moved": [vw.name for vw in qs.views],
+                  "missing": qs.missing, "render_loop": os.environ.get("QSG_RENDER_LOOP"),
+                  "geom": [v.x(), v.y(), v.width(), v.height()]})
+        elif SECOND:
             s = next(x for x in gui.screens if x.name == SECOND)
             w2 = QWidget()
             w2.setObjectName("SECOND")
@@ -1759,6 +1801,13 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             s.object.move(0, 0)
             s.object.resize(w2.width(), w2.height())
             s.object.show()
+            if SECOND_ONLY:
+                insts = list(getattr(s.object, "instruments", {}).values())
+                for inst in insts:
+                    if type(inst).__name__ not in SECOND_ONLY:
+                        inst.hide()
+                emit({"ev": "second_only", "kept": sorted({type(i).__name__ for i in insts
+                                                           if i.isVisibleTo(s.object)})})
             if SECOND_GEOM:
                 w2.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
                 w2.show()
@@ -1921,6 +1970,14 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                    "gaps_ms": st["gaps"]}
             if FEED_FLAG:
                 rec["feed_live"] = os.path.exists(FEED_FLAG)
+            qs = getattr(gui, "_ddb_quick", None)
+            if qs is not None:
+                prev = snap.get("quick", (0, 0, 0))
+                cur = (qs.swaps, qs.frames, qs.wakes)
+                rec["quick"] = {"swaps_per_s": round((cur[0] - prev[0]) / dt, 2),
+                                "fresh_frames_per_s": round((cur[1] - prev[1]) / dt, 2),
+                                "wakes_per_s": round((cur[2] - prev[2]) / dt, 2)}
+                snap["quick"] = cur
             if ATTRIB:
                 cpu_now = tt()
                 per = lambda c, scale: {k: round(v / scale / dt, 3) for k, v in c.items()}
