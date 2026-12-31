@@ -5,6 +5,14 @@ designed on the configurator, with current navigation data. The steps run in
 order. Hardware details (display backends, GPU access, boot services) are on
 [Headless Linux Appliance](Headless-Linux-Appliance).
 
+**Which computer.** For a main PFD on a 1920x1200 display, use an Intel N150:
+it holds 30 synthetic-vision frames a second there, and a Raspberry Pi 5 draws
+about 21. A Pi 5 suits a smaller or secondary display; at 1280x800 it holds 30.
+With two displays on one computer, neither reaches 30 today. The measurements,
+the exact N150 build measured and the candidates are in the
+[hardware options](https://github.com/billmallard/pyEfis/blob/dev/docs/svs_hardware_options.md).
+None of these computers is aircraft-rated.
+
 | Step | What it gives you |
 |---|---|
 | [1. Install the software](#1-install-the-software) | FIX-Gateway, pyEFIS and the `pyefis-data` updater |

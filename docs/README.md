@@ -38,6 +38,7 @@ Live workstream state lives outside the repo in the workspace ledger
 | [wiki-publishing.md](wiki-publishing.md) | How the docs/wiki pages publish to the GitHub wiki |
 | [project_template.md](project_template.md) | Transferable new-project playbook |
 | [hardware/display_box_10in.md](hardware/display_box_10in.md) | 10-inch display box (BOX2): a requirement and candidate parts for each piece of the box; a paper study |
+| [svs_hardware_options.md](svs_hardware_options.md) | Which computer: an Intel N150 is the reference computer for the main PFD; Pi 5 for smaller or secondary displays |
 
 ## Upstream landing package (live)
 
@@ -85,7 +86,6 @@ specs with requirement IDs: [ai](ai_widget_spec.md) ·
 | [svs_opengl_plan.md](svs_opengl_plan.md) | GL terrain renderer plan — COMPLETE |
 | [svs_overlays_to_gpu_plan.md](svs_overlays_to_gpu_plan.md) | Overlays-to-GPU plan — COMPLETE |
 | [svs_planning.md](svs_planning.md) | Original SVS/VirtualVfr rationale (Issue #28) — shipped |
-| [svs_hardware_options.md](svs_hardware_options.md) | Hardware trade study — Pi 5 chosen and flying |
 | [perf_baseline_gpu_required.md](perf_baseline_gpu_required.md) | P0 perf baseline artifact (2026-06-10) |
 | [data_manager_strategy.md](data_manager_strategy.md) | Superseded — canonical copy lives in makerplane-data |
 | [data_manager_implementation.md](data_manager_implementation.md) | Superseded — canonical copy lives in makerplane-data |
