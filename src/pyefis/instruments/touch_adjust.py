@@ -45,6 +45,7 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QAbstractButton, QWidget
 
 from pyefis import display_metrics
+from pyefis.screens import color_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -218,10 +219,14 @@ class TouchDrag:
 
 # --- pads -------------------------------------------------------------------
 
-_PAD_FILL = QColor(0x20, 0x28, 0x30, 235)
-_PAD_DOWN = QColor(0x38, 0x44, 0x4F, 245)
-_PAD_EDGE = QColor(0, 255, 255)
-_PAD_TEXT = QColor(0xEE, 0xEE, 0xEE)
+def _token(name):
+    return QColor.fromString(color_tokens.default_value(name))
+
+
+_PAD_FILL = _token("surface.raised")
+_PAD_DOWN = _PAD_FILL.lighter(250)
+_PAD_EDGE = _token("accent")        # the edit-focus cyan
+_PAD_TEXT = _token("ink.primary")
 
 
 class _Pad(QAbstractButton):
