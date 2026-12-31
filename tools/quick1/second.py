@@ -122,6 +122,11 @@ class QuickSecond(QObject):
     def __init__(self, screen_widget, size, title="DDB-SECOND", st=None, section=None,
                  window_name="SECOND", tmp=None):
         super().__init__()
+        # Greyscale text, as the widgets' raster engine draws it: Qt Quick's
+        # distance-field text otherwise uses subpixel (LCD) antialiasing on the
+        # Pi, with coloured fringes on every numeral. Read when the scene
+        # graph starts, so it must be set before the first window.
+        os.environ.setdefault("QSG_DISTANCEFIELD_ANTIALIASING", "gray")
         from PyQt6.QtQuick import QQuickView
         self.st = st
         self.wn = window_name
