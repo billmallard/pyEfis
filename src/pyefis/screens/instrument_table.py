@@ -72,6 +72,7 @@ INSTRUMENTS = {
     "MovingMap": "pyefis.instruments.map",
     "FlightPlan": "pyefis.instruments.flight_plan",
     "NavStatus": "pyefis.instruments.nav_status",
+    "LegLine": "pyefis.instruments.leg_line",
     "WeatherPage": "pyefis.instruments.weather",
     "WindDisplay": "pyefis.instruments.wind",
     "Weston": "pyefis.instruments.weston",

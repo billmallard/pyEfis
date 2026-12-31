@@ -36,6 +36,7 @@ _NAV_STATUS = _SRC / "instruments" / "nav_status" / "__init__.py"
 _MAP_LAYER = _SRC / "instruments" / "map" / "layers" / "flight_plan.py"
 _LEG_PATHS = _SRC / "flightplan" / "leg_paths.py"
 _FIXBRIDGE = _SRC / "flightplan" / "fixbridge.py"
+_LEG_WORDING = _SRC / "instruments" / "leg_line" / "wording.py"
 
 
 def _engine_path():
@@ -262,6 +263,20 @@ def test_vocab_path_terminator_sets_are_the_engines(engine):
     # Legs that end at no fix: the headings and the climb to an altitude.
     assert vocab.NO_FIX_PTS <= sets["PT_SUPPORTED"]
     assert vocab.NO_FIX_PTS - vocab.HEADING_PTS <= sets["PT_ALT_TERM"]
+
+
+def test_every_path_terminator_the_engine_flies_has_leg_line_words(engine):
+    """GOMISS4 (GM-1): the leg line words a leg from its path terminator,
+    one row each. A leg the engine loads with no row would be named by its
+    code alone; one the engine does not fly would be a row nothing tests."""
+    rows = set(table(_LEG_WORDING.read_text(), "WORDING"))
+    supported = string_sets(engine)["PT_SUPPORTED"]
+    assert supported - rows == set(), (
+        "the engine flies these path terminators and the leg line has no "
+        "words for them: add a row to WORDING in instruments/leg_line/wording.py "
+        "and to docs/leg_line_widget_spec.md")
+    assert rows - supported == set(), (
+        "the leg line words path terminators the engine does not fly")
 
 
 def _engine_function(source, name):

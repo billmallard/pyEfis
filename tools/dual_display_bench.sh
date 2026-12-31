@@ -13,6 +13,7 @@
 #   DISPLAY_ENV space-separated VAR=value passed to every probe (DISPLAY=:0 ...)
 #   SECS        measured seconds (default 90); WARM seconds before (default 30)
 #   FEED_HZ     feed rate (default 20)
+#   FEED_ORIGIN LAT,LON[,ALT] where the feed starts ('' = KSBA at 4500 ft)
 #   FEED_KEYS   all (attitude, air data, engine; default), attitude (DSP3h's keys)
 #               or parked (all, attitude and position held still)
 #   CONTENT     second-display content label (SIXPACK, MOVING_MAP, ENGINE)
@@ -30,10 +31,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 REPO=${REPO:-$(dirname "$here")}
 PY=${PY:-python3}
 SECS=${SECS:-90} WARM=${WARM:-30} FEED_HZ=${FEED_HZ:-20} FEED_KEYS=${FEED_KEYS:-all}
+FEED_ORIGIN=${FEED_ORIGIN:-}
 SERVER=${SERVER:-} DISPLAY_ENV=${DISPLAY_ENV:-} CONTENT=${CONTENT:-}
 TOUCH=${TOUCH:-} MEMBW=${MEMBW:-0} EXTRA_META=${EXTRA_META:-}
 FLAG_KEY=${FLAG_KEY:-} FLAG_EVERY=${FLAG_EVERY:-2} GPUTRACE=${GPUTRACE:-0}
-EXTRA_META=$(printf '%s' "${EXTRA_META:-{\}}" | sed "s/}\$/, \"feed_keys\": \"$FEED_KEYS\"}/; s/^{, /{/")
+EXTRA_META=$(printf '%s' "${EXTRA_META:-{\}}" | sed "s/}\$/, \"feed_keys\": \"$FEED_KEYS\", \"feed_origin\": \"$FEED_ORIGIN\"}/; s/^{, /{/")
 T=$REPO/tools/dual_display_bench.py
 mkdir -p "$run"
 exec > "$run/run.log" 2>&1
@@ -83,7 +85,7 @@ done
 
 total=$((WARM + SECS + 15))
 timeout $((total + 20)) "$PY" "$T" feed "$total" --hz "$FEED_HZ" --keys "$FEED_KEYS" \
-  ${FLAG_KEY:+--flag-key "$FLAG_KEY" --flag-every "$FLAG_EVERY"} > "$run/feed.log" 2>&1 &
+  ${FEED_ORIGIN:+--origin "$FEED_ORIGIN"} ${FLAG_KEY:+--flag-key "$FLAG_KEY" --flag-every "$FLAG_EVERY"} > "$run/feed.log" 2>&1 &
 fpid=$!
 sudo -n timeout $((total + 20)) "$PY" "$T" sample "$run/sample.jsonl" "$total" \
   --procs "${SERVER:+$SERVER,}fixgw" ${SERVER:+--server "$SERVER"} --flag "$flag" > "$run/sample.log" 2>&1 &

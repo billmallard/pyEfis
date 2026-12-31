@@ -79,7 +79,7 @@ SIZES = {
     "annunciator": (400, 160), "cas_window": (400, 200),
     "cas_marker": (200, 80), "flight_plan": (400, 400),
     "autopilot_panel": (400, 300), "moving_map": (400, 400),
-    "xpdr": (400, 240),
+    "xpdr": (400, 240), "leg_line": (800, 40),
 }
 
 # Real ranges for the demo keys (render_instrument's auto-define is 0..100).
@@ -103,11 +103,12 @@ OPTIONS = {
 }
 
 # IFLAG8: the navigation text draws nothing without a plan, so these types
+# (and the leg line, GOMISS4)
 # are rendered flying one (KSBA > GVO > RZS, the leg to GVO active), with the
 # engine outputs typed as fix-gateway's flightplan database types them. The
 # plan is published through the bridge before the screen is built, as a
 # loaded plan is; the zero, never-written and missing states get none.
-PLAN_TYPES = ("flight_plan", "nav_status")
+PLAN_TYPES = ("flight_plan", "nav_status", "leg_line")
 PLAN_WAYPOINTS = (("KSBA", "airport", 34.42621, -119.84037),
                   ("GVO", "vor", 34.53142, -120.09106),
                   ("RZS", "vor", 34.50944, -119.77058))

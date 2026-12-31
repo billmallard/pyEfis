@@ -229,6 +229,12 @@ PAIRS = {
         ("text_color", "#000000", TEXT_FLOOR),
         ("active_color", "#000000", TEXT_FLOOR),
     ],
+    # leg_line fills its own face #000000 (leg_line/__init__.py) and draws
+    # both colour props as text on it.
+    "leg_line": [
+        ("text_color", "#000000", TEXT_FLOOR),
+        ("active_color", "#000000", TEXT_FLOOR),
+    ],
     # autopilot_panel (AFC3): key labels on the key face (LVL on its own
     # face), the indicator bars on the face, the target values on the boxes'
     # black fill, the message line and borders on the panel ground.

@@ -14,7 +14,7 @@
   "src/pyefis/instruments/checklist/__init__.py": 12,
   "src/pyefis/instruments/data_status/__init__.py": 37,
   "src/pyefis/instruments/described/widget.py": 1,
-  "src/pyefis/instruments/flight_plan/__init__.py": 201,
+  "src/pyefis/instruments/flight_plan/__init__.py": 199,
   "src/pyefis/instruments/fuel_computer/__init__.py": 1,
   "src/pyefis/instruments/hsi/__init__.py": 12,
   "src/pyefis/instruments/listbox/__init__.py": 2,

@@ -235,7 +235,8 @@ segments; Reject drops it. No FIX key is added.
 ### Pages
 
 - **FPL** (default) — header: route name, `FPLREMDIS`/`FPLREMETE`, a state
-  badge (LEG/DIRECT/SUSP from `FPLSTATE`), approach state
+  badge (LEG/DIRECT/SUSP from `FPLSTATE`; MAP for the SUSP while
+  `FPLSUSPMAP` is 1, GOMISS2), approach state
   (APR ARM/LNAV/MISSED from `FPLAPR`) and `LOI` (`FPLINTEG` false). List: type
   a column-header strip (WPT / SEGMENT and the column names), then per row a
   type icon, ident (+ role abbreviation IAF/FAF/MAP/MAHP when set) and the
@@ -305,10 +306,41 @@ segments; Reject drops it. No FIX key is added.
   as a toast that clears itself after `TOAST_MS` (4 s; each new message
   restarts it) or on the next tap anywhere on the page (pyEfis #323). On the
   FPL page the toast is a yellow strip directly above the soft keys, and
-  above the SUSP AT MAP and EDIT REFUSED strips when they are up. It covers
+  above the MAP and EDIT REFUSED strips when they are up. It covers
   the bottom of the list while it shows and never touches the header. A tap
   on the strip only dismisses it, so the row under it is not selected. Text
   too long for two lines steps down in size to fit (AER-6156).
+  Suspended at the MAP (`FPLSTATE` SUSP and `FPLSUSPMAP` 1, G49), an amber
+  strip above the soft keys carries the Fly the missed button. Its words
+  (GOMISS2, `docs/going_missed_spike.md` section 5) say what the airplane
+  does, `MAP: STRAIGHT AHEAD <FPLCRS>` (no course while `FPLCRS` is not
+  current), over what the button does first, `Fly the missed: right turn
+  to / left turn to / straight to <fix>`: the first missed leg that ends at
+  a named fix, and the first turn coded up to it, read from the flown plan's
+  slots (the `missed` segment, or the slots after the MAP on a gateway
+  without segments). Each line steps down in size to fit its half of the
+  strip.
+  Fly the missed also sets ALT SEL (GOMISS5, option 2 of the study;
+  `pyefis.flightplan.missed_altsel`). The page writes `ALTSEL` to the
+  highest altitude coded in the missed approach (4600 at KTRI RNAV 09, not
+  the 2000 that ends the climb leg) once the engine takes the RESUME, and
+  says so with its source: `ALT SEL 4600: the missed approach altitude at
+  BOYVA`. While the press would set it, the strip's second line reads
+  `Fly the missed: right turn, ALT SEL 4600` (`left turn`, `straight
+  ahead`). It sets nothing, and says why, when:
+  - the vertical mode is a descent (GM-11): `APVERT` VS with `VSSEL` below
+    0, or GS, GP or VNAV; IAS, PIT or an unreadable mode unless `VS` is a
+    climb of 100 fpm or more; no mode at all (hand-flown) below -100 fpm.
+    ALT and LVL never are. `Descending: ALT SEL left at 2120`, or `Not
+    climbing: ...`;
+  - ALT SEL is more than 50 ft above `ALT` (GM-4): the pilot has set the
+    climb. `ALT SEL left at 5000: above the airplane`;
+  - `ALT`, or for a mode judged by the airplane `VS`, cannot be read.
+  Never before the MAP: the pilot's own SUSP offers Resume, which sets
+  nothing. A refused RESUME sets nothing. With no `ALTSEL` on the bus the
+  strip and the press are as before. The FPL page is an `ALTSEL` writer in
+  fix-gateway's `writers.yaml`, with the altimeter. Hazard rows: FHA NAV-12,
+  NAV-13.
 - **Scrolling the list** (PA15, AER-2087) — rows keep their physical height
   (`row_height_mm`) however long the route; a route taller than the pane
   scrolls under a finger instead of shrinking every row. A press on the list
@@ -405,7 +437,16 @@ segments; Reject drops it. No FIX key is added.
   Runway and Transition in the order the issue gives: departure -> runway ->
   transition, arrival -> transition -> runway, approach -> transition
   (including `VECTORS`, the final alone). A single choice is taken without
-  asking. The airport offered is the plan's first waypoint for a departure
+  asking. With a procedure of the tab's kind loaded, the page opens on it
+  (PROCSEL1, billmallard/pyEfis#1160; `_loaded_selection`): the row is the
+  segment's coded `pid` wherever the pack codes it
+  (`ProcedureIndex.fixes_by_ident`), or by display name at the plan's
+  airports when `pid` is empty; several matches go to the row whose legs name
+  most of the segment's fixes, and a row naming none is not taken. The
+  transition and runway are the segment's `trn`/`rwy`, else read from its
+  name (`ILS07.VECTORS`, `FLOUT5.RW25` -> `NONE`); anything the pack cannot
+  match is left blank. `_loaded_approach` (Charts) uses the same match.
+  Otherwise the airport offered is the plan's first waypoint for a departure
   and its last airport for an arrival or approach, else the nearest airport.
   Below the keys: what is loaded of this kind, a refusal or the page's
   message, and a preview of every leg the selection loads (ident, role, path

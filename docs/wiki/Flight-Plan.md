@@ -22,6 +22,7 @@ a state badge in orange, and the remaining distance and time in cyan.
 | `LEG` | Flying the plan leg by leg. |
 | `DIRECT <fix>` | Flying a Direct-To, for example `DIRECT GSO`. The fix is the engine's TO waypoint (`WPNAME`), or the Direct-To target until the engine has written it. Without room for the fix, the badge reads `DIRECT`. |
 | `SUSP` | Sequencing is suspended: the engine holds the current leg and does not move on. |
+| `MAP` | Suspended at the missed approach point: the airplane flies straight ahead on the final course until you touch **Fly the missed**. Your own suspend still reads `SUSP`. |
 | `OBS` | GPS OBS: you set the course through the waypoint you are flying to. See [the menu](#the-menu). |
 
 **Header, second line**, in green: the approach state, `APR ARM`, `LNAV` or
@@ -69,9 +70,34 @@ and how many more.
 The list scrolls by drag, fling or wheel, and follows the active leg unless you
 scrolled it in the last 20 seconds.
 
-A strip reading **SUSP AT MAP**, with an orange **Fly the missed** button,
-appears when the plan is suspended at the missed approach point. The button
-starts the missed approach.
+At the missed approach point the plan suspends, and a strip with an orange
+**Fly the missed** button appears above the soft keys. It says what the
+airplane is doing and what the button will do first:
+
+![The strip at the missed approach point, 2x nearest-neighbour, at the page's 649 px width: MAP: STRAIGHT AHEAD 096 degrees over Fly the missed: right turn to BOYVA, and the Fly the missed button](../images/flightplan/map_strip_2x.png)
+
+- **`MAP: STRAIGHT AHEAD 096°`**: the airplane flies on along the final
+  course past the missed approach point. Without a current course from the
+  engine the line reads `MAP: STRAIGHT AHEAD`.
+- **`Fly the missed: right turn to BOYVA`** (or `left turn to`, or
+  `straight to` when the missed has no coded turn): the first fix of the
+  missed approach, and the turn the airplane starts as soon as you touch the
+  button.
+
+The button starts the missed approach. It also sets ALT SEL to the missed
+approach altitude, the highest altitude the missed approach is coded to, when
+the airplane is not descending and ALT SEL is not already above you. The
+strip then names the altitude it will set:
+
+![The strip at the missed approach point when the button will also set ALT SEL, 2x nearest-neighbour, at the page's 649 px width: MAP: STRAIGHT AHEAD 096 degrees over Fly the missed: right turn, ALT SEL 4600, and the Fly the missed button](../images/flightplan/map_strip_altsel_2x.png)
+
+After the touch the page says what it did: `ALT SEL 4600: the missed
+approach altitude at BOYVA`. Touched while descending (in VS toward the MDA,
+for example) it leaves ALT SEL where it is, so the airplane still levels at
+the MDA, and says `Descending: ALT SEL left at 2120`: set the altitude
+yourself once you are climbing. An altitude you have set above the airplane
+(ATC's) is never changed: `ALT SEL left at 5000: above the airplane`. Check
+the value against the chart, as for any coded altitude.
 
 ## Building a plan
 
@@ -236,9 +262,17 @@ then touch each line to choose:
 - **Approach:** the airport, the approach, then the transition. **VECTORS**
   loads the final approach alone, for vectors to final.
 
-The airport starts as the plan's first airport for a departure and its last
-one otherwise. Touch it to pick another. A line with only one choice is
-filled in for you. Below the lines, the page lists every leg you are about
+With a procedure of that kind already in the plan, the page opens showing
+it: its airport, the procedure, and its transition and runway, so you can
+see it or change one line. An approach loaded on vectors shows **VECTORS**.
+A line the installed database cannot match, for example a procedure that is
+not in the current cycle, is left blank rather than guessed. Opening and
+closing the page changes nothing in the plan; only **LOAD** does.
+
+Otherwise the airport starts as the plan's first airport for a departure and
+its last one otherwise. Touch it to pick another. Changing the airport or the
+procedure clears the lines below it. A line with only one choice is filled in
+for you. Below the lines, the page lists every leg you are about
 to load, with its altitude constraint. The missed approach is in cyan.
 
 Touch **LOAD**. The procedure goes into the plan in the usual order:
@@ -393,7 +427,8 @@ The bench panel does not have one.
 
 It reads `[BADGE] FROM > TO > NEXT   distance  time  PHASE`:
 
-- The badge is `LEG` (white), `DIRECT` (magenta), `SUSP` (yellow) or `OBS`
+- The badge is `LEG` (white), `DIRECT` (magenta), `SUSP` (yellow), `MAP`
+  (yellow, suspended at the missed approach point) or `OBS`
   (white). With no
   plan there is no badge and the idents show as `____`.
 - The waypoint you are flying to is magenta.
@@ -412,6 +447,36 @@ It reads `[BADGE] FROM > TO > NEXT   distance  time  PHASE`:
   there is no distance or time.
 
 Touching it opens the flight plan page.
+
+## The leg line
+
+A panel can carry one line, the `leg_line` instrument, that says the leg
+being flown and what ends it, then what comes next. It is meant to sit under
+the autopilot's mode strip. The bench panel does not have one yet.
+
+```
+TO RW09                   MISSED: 096° TO 2000 FT > RIGHT TURN DIRECT BOYVA > HOLD, 4600 FT
+STRAIGHT AHEAD 096°       MISSED: 096° TO 2000 FT > RIGHT TURN DIRECT BOYVA > HOLD, 4600 FT
+RIGHT TURN DIRECT BOYVA   then HOLD AT BOYVA, RIGHT TURNS, 4600 FT
+```
+
+- The leg is on the left, magenta: `<course, or direct FIX> TO <what ends
+  it>`. `096° TO 2000 FT` is a climb on 096 that ends at 2,000 ft.
+- What comes next is on the right, white, after `then`.
+- On an approach, until you fly the missed, the right side is the missed
+  approach in one line, ending with the missed approach altitude, so you can
+  read it on final.
+- At the missed approach point, while the plan waits for **Fly the
+  missed**, the leg reads `STRAIGHT AHEAD` and the course being flown.
+- `RIGHT` and `LEFT` are spelled out where they fit, and shortened to `R`
+  and `L` where they do not. If the line is still too long, what comes next
+  is cut short with `…`; the leg itself never is.
+- Grey when anything it was read from is old or bad, a red `XXX` when it
+  has failed, and blank while the box has refused a plan change.
+
+The words are the box's coding of the procedure. The chart is the
+authority. Every leg type and its words are in the
+[leg line spec](https://github.com/billmallard/pyEfis/blob/dev/docs/leg_line_widget_spec.md).
 
 ## Customizing
 
@@ -447,6 +512,13 @@ order.
 | Tap screen (`tap_screen`) | | Screen to show before opening the flight plan page; blank stays put. |
 | HMI group (`hmi_group`) | | Which flight plan page a tap opens. |
 | Active waypoint colour / Text colour | `#ff00ff` / `#ffffff` | |
+
+**Leg Line**
+
+| Option | Default | What it does |
+|---|---|---|
+| Show what comes next (`show_next`) | on | Off shows the leg alone, for a narrow place. |
+| Leg colour / Text colour | `#ff00ff` / `#ffffff` | |
 
 ### In YAML
 
