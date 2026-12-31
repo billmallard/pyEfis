@@ -31,8 +31,8 @@ of its own for touch and no encoder FIX key is written.
   left/right the outer ring (coarse), as a horizontal mouse wheel is.
 - **Press and hold still** for :data:`HOLD_MS` is the knob push, held until the
   finger lifts (a digit-entry value's confirm, a radio's flip-flop).
-- **While the finger is down**, a readout above the value shows it magnified,
-  so the finger never hides it (skipped on a GL-backed widget, whose grab is
+- **While the finger is down**, a readout beside the value shows it magnified
+  (above or below it on a sideways drag), so the finger never hides it (skipped on a GL-backed widget, whose grab is
   unsafe on the Pi: CLAUDE.md, AER-2002).
 
 ``main: touchDrag`` (default on) turns it off panel-wide. A value whose whole
@@ -62,7 +62,7 @@ LOCK_MM = 2.5
 # Press and hold still this long on the focused value: the knob push.
 HOLD_MS = 700
 
-# The readout: the value's box at this scale, this far above the value (a
+# The readout: the value's box at this scale, this far from the value (a
 # fingertip is about 10 mm across), refreshed this often while shown.
 READOUT_SCALE = 1.6
 READOUT_GAP_MM = 12.0
@@ -215,7 +215,11 @@ class TouchDrag:
             return True
         if not self.stepper.still(dx, dy):
             self._hold.stop()
+        was = self.stepper.axis
         steps, outer = self.stepper.moved(dx, dy)
+        if self.readout is not None and was is None \
+                and self.stepper.axis == "outer":
+            self.readout.place("outer")
         if steps:
             self.owner.wheel_turn(steps, outer)
             if self.readout is not None:
@@ -308,7 +312,7 @@ def _gl_backed(inst):
 
 
 class TouchReadout(QWidget):
-    """The focused value, magnified, above it while a finger is on it. A copy
+    """The focused value, magnified, clear of the finger while it is on it. A copy
     of the instrument's own pixels (``QWidget.grab`` of the value's box), so
     it reads exactly as the value does and no instrument draws anything new.
     Mouse-transparent: it never takes a touch."""
@@ -327,9 +331,21 @@ class TouchReadout(QWidget):
         self._timer.timeout.connect(self.refresh)
         self.hide()
 
-    def show_for(self, inst, src):
-        """Show ``inst``'s box ``src`` (instrument coordinates) above it."""
+    def show_for(self, inst, src, axis="inner"):
+        """Show ``inst``'s box ``src`` (instrument coordinates) clear of the
+        finger's path: beside the value while the drag is (or may yet be)
+        up/down, above or below it once it locks sideways."""
         self._inst, self._src = inst, QRect(src)
+        self.place(axis)
+        self.refresh()
+        self.raise_()
+        self.show()
+        self._timer.start(READOUT_REFRESH_MS)
+
+    def place(self, axis):
+        inst, src = self._inst, self._src
+        if inst is None:
+            return
         win = self.parentWidget()
         ppm = px_per_mm(win)
         w = int(src.width() * READOUT_SCALE) + 4
@@ -337,11 +353,12 @@ class TouchReadout(QWidget):
         box = QRect(inst.mapTo(win, src.topLeft()), src.size())
         gap = int(READOUT_GAP_MM * ppm)
         bounds = win.rect()
-        x = box.center().x() - w // 2
-        y = box.top() - gap - h
-        if y < bounds.top():
-            # No room above: beside the value, on the side with more room,
-            # still clear of the fingertip.
+        if axis == "outer":
+            x = box.center().x() - w // 2
+            y = box.top() - gap - h
+            if y < bounds.top():
+                y = box.bottom() + gap
+        else:
             y = box.center().y() - h // 2
             if bounds.right() - box.right() >= box.left() - bounds.left():
                 x = box.right() + gap
@@ -350,10 +367,6 @@ class TouchReadout(QWidget):
         x = min(max(x, bounds.left()), bounds.right() - w)
         y = min(max(y, bounds.top()), bounds.bottom() - h)
         self.setGeometry(x, y, w, h)
-        self.refresh()
-        self.raise_()
-        self.show()
-        self._timer.start(READOUT_REFRESH_MS)
 
     def refresh(self):
         inst = self._inst

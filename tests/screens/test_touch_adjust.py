@@ -7,7 +7,7 @@ first-touch, touch-away and focus-loss rules are the shipped ones.
 """
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, Qt, QTimer
+from PyQt6.QtCore import QPoint, QPointF, QRect, Qt, QTimer
 from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtCore import QEvent
 from PyQt6.QtWidgets import QApplication, QWidget
@@ -393,7 +393,7 @@ def test_second_finger_cancels_the_drag(qtbot, monkeypatch):
     assert v.value == 101
 
 
-def test_readout_shows_while_the_finger_is_down(qtbot, monkeypatch):
+def test_readout_shows_beside_while_the_finger_is_down(qtbot, monkeypatch):
     ppm = 5.0
     _ppm(monkeypatch, ppm)
     s, v = _host(qtbot, size=(400, 400))
@@ -403,22 +403,33 @@ def test_readout_shows_while_the_finger_is_down(qtbot, monkeypatch):
     _press(v, start)
     assert touch_adjust.readout_visible()
     r = next(iter(touch_adjust._readouts.values()))
-    # Above the value, clear of a fingertip, and never over it.
-    assert r.geometry().bottom() < v.geometry().top()
-    assert v.geometry().top() - r.geometry().bottom() >= touch_adjust.READOUT_GAP_MM * ppm - 1
+    # Beside the value, clear of a fingertip and of an up/down drag's path.
+    g, vg = r.geometry(), v.geometry()
+    assert not g.intersects(vg)
+    assert g.left() - vg.right() >= touch_adjust.READOUT_GAP_MM * ppm - 1 \
+        or vg.left() - g.right() >= touch_adjust.READOUT_GAP_MM * ppm - 1
+    for i in range(1, 11):
+        _move(v, start - QPointF(0, 60 * i / 10))
+    finger = QRect(v.mapTo(s, (start - QPointF(0, 60)).toPoint()), v.size())
+    assert not r.geometry().contains(finger.topLeft())
     _release(v, start)
     assert not touch_adjust.readout_visible()
 
 
-def test_readout_goes_beside_when_no_room_above(qtbot, monkeypatch):
-    _ppm(monkeypatch, 5.0)
-    s, v = _host(qtbot, size=(400, 300))
-    v.setGeometry(150, 5, 60, 40)
+def test_readout_moves_off_a_sideways_drag(qtbot, monkeypatch):
+    ppm = 5.0
+    _ppm(monkeypatch, ppm)
+    s, v = _host(qtbot, size=(400, 400))
+    v.setGeometry(150, 250, 60, 40)
     _focus(v)
-    _press(v, QPointF(30, 20))
+    start = QPointF(30, 20)
+    _press(v, start)
+    for i in range(1, 11):
+        _move(v, start + QPointF(50 * i / 10, 0))
     r = next(iter(touch_adjust._readouts.values()))
-    assert not r.geometry().intersects(v.geometry())
-    _release(v, QPointF(30, 20))
+    g, vg = r.geometry(), v.geometry()
+    assert g.bottom() < vg.top() or g.top() > vg.bottom()
+    _release(v, start)
 
 
 def test_no_readout_for_a_gl_widget(qtbot, monkeypatch):
