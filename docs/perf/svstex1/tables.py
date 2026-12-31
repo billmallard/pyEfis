@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SVSTEX1 (AER-9538): the Pi table of README.md from the run directories.
 
-    python3 docs/perf/svstex1/tables.py <pi runs dir> > docs/perf/svstex1/tables.md
+    python3 docs/perf/svstex1/tables.py <round 1 runs> <round 2 runs> > docs/perf/svstex1/tables.md
 
 GPUSPLIT1's per-run numbers (make_tables.run_numbers: SVS frames a second, the
 V3D trace's union of the queues, GPU clock, temperature, throttle flags), every
@@ -17,12 +17,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "gpusplit1"))
 import make_tables as mt  # noqa: E402
 
-ORDER = ("pi5-dev", "pi5-tex", "pi5-notex")
-NAME = {"pi5-dev": "dev (hashed noise)", "pi5-tex": "this branch (lattice texture)",
+ORDER = ("pi5-dev", "pi5-tex", "pi5-lat", "pi5-skip", "pi5-notex")
+NAME = {"pi5-dev": "dev (hashed noise)", "pi5-tex": "lattice texture (`ebfe32cf`)",
+        "pi5-lat": "lattice texture (`ebfe32cf`)",
+        "pi5-skip": "lattice texture, faded octaves' reads skipped (`95f31a8d`)",
         "pi5-notex": "texture off (`terrain_texture: 0`, on dev)"}
 
 
-def main(root):
+def main(*roots):
+    for k, root in enumerate(roots):
+        if k:
+            print()
+        print("### Round %d\n" % (k + 1))
+        table(root)
+
+
+def table(root):
     runs = [mt.run_numbers(d) for d in sorted(glob.glob(os.path.join(root, "pi5-*")))
             if not os.path.basename(d).startswith(("pi5-smoke", "pi5-cap"))]
     runs = [r for r in runs if r and r.get("trace")]
@@ -50,4 +60,4 @@ def main(root):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])
