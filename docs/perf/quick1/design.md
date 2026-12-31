@@ -43,6 +43,10 @@ widget paint and the Qt Quick view call one method:
 Six rules for two instruments. The HSI's other rules were already methods of the controller, which is why its
 view could read them.
 
+Architecture counts a seventh (AER-9571, QK-1): the airspeed face is a port of the face half of its paint, where
+the HSI's view takes the controller's own bake. A migration should have each controller bake its own static art
+and expose one named view-state surface, rather than views reading private attributes (QK-2).
+
 ## The frame: FIX values drain in the window's own frame, right before sync
 
 1. A float arrives from the FIX client. The coalescer marks it pending, as today (FIXCOAL1). The first mark after a

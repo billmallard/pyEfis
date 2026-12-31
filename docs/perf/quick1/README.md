@@ -34,9 +34,11 @@ Against the line in `criteria.md`:
    points a frame; 98 / 20.25 = 4.8). The rise is the 12% more SVS frames, not the Qt Quick window. The V3D is now
    saturated: the next gain on two displays needs the synthetic vision scene's GPU cost down (#872, GPUSPLIT1), as
    RENDER1 said for one display.
-4. **Design's verdict on the pictures:** pending, asked on the PR (captures below).
+4. **Design finds no difference that changes what the pilot reads: met** (AER-9570, on the PR). One difference
+   lowers contrast and is owed before a move: the rose's ticks read about 20% dimmer under Qt Quick (below).
 
-The rule in `criteria.md`: if only 1 or 3 falls short, the call is Bill's. Recommendation: go. The GPU shortfall is
+Architecture passed the spike (AER-9571), accepted the drain-point deviation and has no objection to the GPU
+shortfall going to Bill. The rule in `criteria.md`: if only 1 or 3 falls short, the call is Bill's. Recommendation: go. The GPU shortfall is
 the scene's cost per frame, which Qt Quick did not change, and the GUI thread gave back 137 of 155 ms a second.
 
 **What this means for a whole Qt Quick six-pack.** The other four instruments cost the widget window about 165 ms/s
@@ -60,8 +62,9 @@ measurement.
   frame, median 24-25 ms and p95 about 58 ms from the FIX message to the drain (the median of each 10 s record's
   p95), so at a 20 Hz feed the slowest ticks merge into the next frame. The widget window repaints straight after
   the attitude indicator's 30 Hz drain. On the Pi the main window's clock runs at 18-20 a second, so the widget
-  window loses as many ticks as the Qt Quick one. QUICK2 should take the frame request off the GUI thread's event
-  queue (on the Pi, 24 of the median 31 ms is the wake waiting there).
+  window loses as many ticks as the Qt Quick one. On the Pi, 24 of the median 31 ms is the wake waiting in the GUI
+  thread's queue. `polish()` must run on the GUI thread, so the wait cannot move to another thread; QUICK2's first
+  test is posting the wake at high event priority (Architecture, AER-9571).
 
 ## What was built, briefly
 
@@ -116,13 +119,49 @@ Share of pixels off by more than 24/255, inside each instrument's rectangle:
 2. **The rose's ticks.** Both draw the controller's same 2x bake. dev turns it by the heading rounded to 0.5 degree
    (the #126 cache) with bilinear filtering; Qt Quick turns it by the exact heading and samples it with mipmaps. Tick
    edges differ in every state, and in `turn-capped` (heading 3.2) dev's card sits 0.2 degree off the heading.
+   **Design measured more than edges** (AER-9570): in a band at the ticks' radius the mean brightness is the same,
+   but the tick cores drop from about 250/255 to 190-215 (p90) and the pixels above 200 fall by 55-75%, in all five
+   states on both benches. The scale reads grey beside dev's white. Likely cause, not traced: the mipmapped
+   minification of the 2x bake. Owed before a move: sample the bake without mipmaps or bake at 1x, and show the
+   tick cores back near 250.
 3. **Shape edges.** The heading bug, track diamond, course pointer, TO/FROM, GS diamond, turn-rate arc and the
    airspeed needle are Qt Quick shapes (curve renderer); their antialiased edges differ by a pixel.
 4. **The deviation and GS dots** are rounded rectangles, not QPainter ellipses: the same size, edges a pixel apart.
 5. **Nothing is missing or added** in any of the five states, failure flags and the suspect (amber) look included.
    What the views do not draw at all is off in the six-pack's config (`design.md`, "What the views do not draw").
 
-**Design's verdict:** asked on the PR; recorded here when given.
+## Design's verdict (AER-9570, on PR #1200)
+
+No difference in the five states changes a value the pilot reads. Per difference:
+
+1. Text: no reading change. Keep greyscale, on the Pi and on the Beelink too; subpixel fringes put a colour cue on
+   white digits.
+2. The rose's ticks: a real loss of contrast on the scale the pilot reads heading against (figures above). Fix it
+   before any move off the spike; it does not stop the spike.
+3. Shape edges, 4. the dots: no reading change.
+5. Nothing missing or added, checked row by row; the failed and suspect looks and the at-rest edit icons match.
+
+## Architecture's review (AER-9571, on PR #1200)
+
+**Pass.** The diff touches no `src/` file, FIX key or writer; each registry name keeps one controller class, built by
+the real screen builder. The go/no-go line predates the Pi data. **The drain-point deviation is accepted:** the
+RENDER1 requirement named `beforeSynchronizing`, which is render-thread; what it was for is a frame-synced drain on
+the GUI thread before sync, which `updatePolish` gives. The stale docstrings it flagged were fixed before this left
+draft.
+
+## Owed before a move (QUICK2 and the migration rows)
+
+From the two reviews; none gates this spike:
+
+- **The rose's tick sampling** (Design): no mipmaps, or a 1x bake; tick cores back near 250.
+- **Seven extractions, not six** (Architecture QK-1): the airspeed face is a 66-line port of its paint; each
+  controller should bake its own static art, as the HSI's rose already is. A view never ports a paint.
+- **One named view-state surface per controller** (QK-2): the spike's views read 38 private attributes; the widget
+  paint and the view should both read one surface, landed with the extractions.
+- **Two frame clocks drain one coalescer** (QK-3): decide N clocks over one pending set or a set per window before a
+  second Qt Quick window exists.
+- **Wakes** (QK-4): wake only on the controllers' own keys, through their binding lists or a public pyAvTools
+  iterator (a cross-repo item), not the database's private item map; try a high-priority wake.
 
 ## The runtime and the dependency change
 
