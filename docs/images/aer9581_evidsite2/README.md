@@ -34,13 +34,14 @@ missing or stops matching.
 
 ## Screenshots of the page (`screens/`)
 
-The page as rendered locally at commit `41bef96f`, from a record of
+The page as rendered locally (walkthrough shots at commit `2efea01b`, after Safety and
+Compliance's changes; the front-page crop at `41bef96f`), from a record of
 `tests/instruments/ai/test_ai.py` alone (69 tests; the full suite's record is CI's),
 with `--safety docs/safety --docs docs`, by headless Chromium. The fonts are DejaVu and
 Liberation fallbacks; the site names B612 first.
 
-- `walk-1280.png`: the walkthrough page, desktop width, 1280 px.
-- `walk-390.png`: the same page at phone width, 390 px.
+- `walk-1280.png`: the walkthrough page, desktop width, 1280 px, trimmed below the footer.
+- `walk-390.png`: the same page at phone width, 390 px, trimmed below the footer.
 - `front-1280.png`: the front page's "How the pieces connect" block with the link,
   cropped from a 1280x2400 shot at y 1500 to 2200.
 
@@ -50,6 +51,6 @@ python tools/verification_report.py collect --junit junit.xml --tests tests --do
     --repo billmallard/pyEfis --sha "$(git rev-parse HEAD)" --ref <branch> --out rec/verification.json
 python tools/verification_report.py page rec/verification.json --expect pyEfis fix-gateway \
     --safety docs/safety --docs docs --out site
-chrome-headless-shell --no-sandbox --hide-scrollbars --window-size=1280,3300 \
+chrome-headless-shell --no-sandbox --hide-scrollbars --window-size=1280,4250 \
     --screenshot=walk-1280.png file://$PWD/site/ai-ann-001.html
 ```
