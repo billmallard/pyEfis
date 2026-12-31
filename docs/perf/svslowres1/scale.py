@@ -91,6 +91,8 @@ if os.environ.get("SVSLOWRES_TIME"):
     _n = [0]
 
     def _timed(owner, name):
+        if not hasattr(owner, name):  # dev has no _draw_terrain
+            return
         static = isinstance(owner.__dict__.get(name), staticmethod)
         f = getattr(owner, name)
 
