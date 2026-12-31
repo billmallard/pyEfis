@@ -356,10 +356,15 @@ def test_every_source_copy_the_trace_names_is_in_the_repository():
         assert (REAL_SAFETY / rel).is_file(), rel
 
 
-@pytest.mark.parametrize("text", ["para 2.13.3.2", "paragraph 8.2.1.3"])
+@pytest.mark.parametrize("text", ["para 2.13.3.2", "paragraph 8.2.1.3", "§ 6.2.1.7"])
 def test_a_cited_paragraph_number_is_not_an_address(text):
     assert vr.sanitize(text) == text and not vr.find_leaks(text)
     assert vr.find_leaks(f"bench at {text.split()[-1]}")
+
+
+def test_a_section_sign_marks_a_paragraph_not_an_address():
+    assert vr.sanitize("Table 4-1 p.27; §6.2.1.7 p.51") == "Table 4-1 p.27; §6.2.1.7 p.51"
+    assert not vr.find_leaks("§6.2.1.7")
 
 
 def test_hazard_ids_link_to_requirement_rows_and_back(record, tmp_path):
@@ -841,3 +846,130 @@ def test_the_global_all_count_says_what_it_adds_up(record, tmp_path):
     rc, site = _site(tmp_path, _safety_dir(tmp_path), [str(tmp_path / "out" / "rec.json"), str(p)])
     assert rc == 0
     assert '<a href="#all">All <b>8</b> (4 demo, 4 other)</a>' in site["requirements.html"]
+
+
+# ---------------------------------------------------------------- one requirement, end to end (EVIDSITE2)
+
+REAL_DOCS = _ROOT / "docs"
+WALK = vr.WALK
+
+
+def test_the_walkthrough_chain_still_holds_in_the_sources():
+    """Each link the walkthrough page names is still in its source: the requirement in the
+    spec, every source its Cite cell names quoted on the page, the hazard rows naming it as
+    a mitigation, the limit PFD-2 states, the named test citing it, and both images with
+    sidecars that match them."""
+    ident = WALK["id"]
+    assert ident in vr.parse_requirements(REAL_DOCS), "the spec no longer defines it"
+    header, cells = vr.md_table_row((REAL_DOCS / WALK["spec"]).read_text(), ident)
+    cite = dict(zip(header, cells))["Cite"]
+    for part in (c.strip() for c in cite.split(";") if c.strip()):
+        assert any(w["cite"] in part for w in vr.WALK_SOURCES), f"no quotation for {part!r}"
+    for w in vr.WALK_SOURCES:
+        assert w["cite"] in cite, f"{w['cite']} is quoted but the spec no longer cites it"
+    fha = (REAL_SAFETY / WALK["hazard_src"]).read_text()
+    for row in WALK["hazard_rows"]:
+        assert row in vr.hazards_by_requirement(fha).get(ident, []), f"{row} no longer names {ident}"
+    pfd2 = dict(zip(*vr.md_table_row(fha, "PFD-2")))
+    assert WALK["limit_words"] in pfd2["Mitigating requirements"]
+    index = vr.index_test_sources(_ROOT / "tests")
+    named = [v for (_, _, name), v in index.items() if name == WALK["named_test"]]
+    assert named and ident in named[0]["ids"], f"{WALK['named_test']} no longer cites {ident}"
+    for key in ("before", "after"):
+        path, meta, ok = vr._image_facts(REAL_DOCS, WALK[key])
+        assert path is not None, f"{WALK[key]} is missing"
+        assert meta and ok, f"{WALK[key]}'s sidecar is missing or does not match it"
+        assert all(meta.get(k) for k in ("commit", "run", "device"))
+
+
+def _walk_record(tmp_path, outcome="passed"):
+    """A pyEfis record holding the real tests that cite the requirement."""
+    tests = [{"nodeid": f"{rel}::{name}", "file": rel, "line": v["line"], "summary": v["summary"],
+              "ids": v["ids"], "outcome": outcome, "message": "", "strict_xfail": False,
+              "xfail_reason": "", "time": 0.1}
+             for (rel, _, name), v in vr.index_test_sources("tests").items() if WALK["id"] in v["ids"]]
+    rec = {"schema": vr.SCHEMA, "repo": "billmallard/pyEfis", "name": "pyEfis", "ref": "dev",
+           "sha": "0123456789abcdef", "run_url": "https://github.com/billmallard/pyEfis/actions/runs/7",
+           "generated_utc": "2026-12-31T00:00:00Z", "counts": {outcome: len(tests)},
+           "total": len(tests), "requirements": vr.parse_requirements("docs"), "tests": tests}
+    p = tmp_path / "pyefis.json"
+    p.write_text(json.dumps(rec))
+    return p
+
+
+def _walk_site(tmp_path, docs=REAL_DOCS, safety=REAL_SAFETY, outcome="passed", monkeypatch=None):
+    rec = _walk_record(tmp_path, outcome)
+    site = tmp_path / "site"
+    assert vr.main(["page", str(rec), "--docs", str(docs), "--safety", str(safety), "--out", str(site)]) == 0
+    return site, {p.name: p.read_text() for p in site.glob("*.html")}
+
+
+def test_the_walkthrough_page_shows_each_step_from_its_source(tmp_path, monkeypatch):
+    monkeypatch.chdir(_ROOT)
+    site, pages = _walk_site(tmp_path)
+    walk = pages[vr.WALK_HTML]
+    assert "missing" not in vr.visible_text(walk), "a link of the chain reads missing"
+    for n in range(1, 7):
+        assert f"id=step-{n}>" in walk
+    for w in vr.WALK_SOURCES:
+        assert html_text(w["quote"][0]) in walk and w["url"] in walk
+    assert "Attitude-fail annunciation" in walk and "level and centred" in walk
+    for row in WALK["hazard_rows"]:
+        assert f'<a href="hazard_assessment.html#{row}">{row}</a>' in walk
+    names = [n for (_, _, n), v in vr.index_test_sources("tests").items() if WALK["id"] in v["ids"]]
+    assert WALK["named_test"] in names and len(names) >= 4
+    for name in names:
+        assert re.search(rf'blob/0123456789abcdef/tests/[\w/]+\.py#L\d+" title="[^"]*"><code>{name}<', walk), name
+    assert "commit/0123456789abcdef" in walk and "actions/runs/7" in walk
+    assert '<span class="st pass">pass</span>' in walk
+    assert "act only when the flags are set" in walk and 'href="hazard_assessment.html#O2"' in walk
+    for key in ("before", "after"):
+        assert (site / vr.WALK_ASSETS / WALK[key]).read_bytes() == (REAL_DOCS / WALK["images"] / WALK[key]).read_bytes()
+        assert f'<img src="{vr.WALK_ASSETS}/{WALK[key]}"' in walk
+    assert "drawn at an earlier commit than the run in step 5" in walk
+    assert f'<a href="{vr.WALK_HTML}">' in pages["index.html"], "the front page links to it"
+    for name, page in pages.items():
+        for target, anchor in re.findall(r'href="([\w.-]*\.html)?#([^"]+)"', page):
+            target = target or name
+            assert target in pages and re.search(rf'id="?{re.escape(anchor)}[" >]', pages[target]), (name, anchor)
+    text = re.sub(r"<[^>]+>", " ", _strip_notice(walk)).lower()
+    for word in vr.BANNED_WORDS:
+        assert not re.search(rf"\b{word}\b", text), word
+    assert vr.main(["check-text", str(site / vr.WALK_HTML)]) == 0
+
+
+def html_text(text):
+    return vr._e(text)
+
+
+def test_the_last_result_is_the_records(tmp_path, monkeypatch):
+    monkeypatch.chdir(_ROOT)
+    _, pages = _walk_site(tmp_path, outcome="failed")
+    step5 = pages[vr.WALK_HTML].split("id=step-5>")[1].split("</section>")[0]
+    assert '<span class="st fail">fail</span>' in step5
+
+
+def test_a_broken_link_reads_missing_and_the_page_still_builds(tmp_path, monkeypatch):
+    monkeypatch.chdir(_ROOT)
+    docs = tmp_path / "docs"
+    (docs / WALK["images"]).mkdir(parents=True)
+    spec = (REAL_DOCS / WALK["spec"]).read_text()
+    (docs / WALK["spec"]).write_text("\n".join(ln for ln in spec.splitlines() if WALK["id"] not in ln
+                                               or not ln.startswith("|")))
+    (docs / WALK["images"] / WALK["before"]).write_bytes(b"not the image the sidecar names")
+    (docs / WALK["images"] / (WALK["before"] + ".json")).write_text(
+        (REAL_DOCS / WALK["images"] / (WALK["before"] + ".json")).read_text())
+    fha = (REAL_SAFETY / WALK["hazard_src"]).read_text()
+    safety = _safety_dir(tmp_path, fha="\n".join(ln for ln in fha.splitlines() if not ln.startswith("| PFD-2 ")))
+    _, pages = _walk_site(tmp_path, docs=docs, safety=safety)
+    text = vr.visible_text(pages[vr.WALK_HTML])
+    assert f"The spec no longer gives a source for {WALK['id']}." in text
+    assert f"no longer defines {WALK['id']}" in text
+    assert f"Hazard row PFD-2 no longer names {WALK['id']}" in text
+    assert "no valid sidecar" in text and "Image not found: after.png" in text
+    assert "Hazard row PFD-2 no longer says" in text
+
+
+def test_no_walkthrough_without_its_docs(record, tmp_path):
+    rc, site = _site(tmp_path, _safety_dir(tmp_path))
+    assert vr.WALK_HTML not in site and vr.WALK_HTML not in site["index.html"]

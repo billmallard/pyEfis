@@ -33,6 +33,7 @@ Usage (CI):
 import argparse
 import ast
 import datetime
+import hashlib
 import html
 import json
 import pathlib
@@ -71,8 +72,8 @@ _POSIX_PATH = re.compile(
     r"(?<![\w.])/(?:home|Users|root|tmp|var|opt|srv|mnt|media|data|paperclip|maos-work|usr|etc|run)"
     r"(?:/[^\s:\"'<>(),]+)*"
 )
-# A dotted number cited as a paragraph ("para 2.13.3.2", AC 90-89C) is not an address.
-_IPV4 = re.compile(r"(?<!para )(?<!paragraph )\b(?:\d{1,3}\.){3}\d{1,3}\b")
+# A dotted number cited as a paragraph ("para 2.13.3.2", AC 90-89C; "§6.2.1.7") is not an address.
+_IPV4 = re.compile(r"(?<!para )(?<!paragraph )(?<!§)(?<!§ )\b(?:\d{1,3}\.){3}\d{1,3}\b")
 _IPV6 = re.compile(r"\b(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}\b")
 _USER_AT_HOST = re.compile(r"\b[\w.-]+@[\w-]+(?:\.[\w-]+)*\b")
 _PRIVATE_HOST = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:local|lan|internal|home|corp|localdomain)\b", re.I)
@@ -569,6 +570,7 @@ section.block{background:var(--surface-panel);border:var(--line-w) solid var(--l
 .chain li+li::before{content:"\\2192";position:absolute;left:calc(-1 * var(--s5));width:var(--s5);text-align:center;top:50%;transform:translateY(-50%);color:var(--ink-2);font-size:18px}
 .chain .k{display:block;margin-bottom:var(--s1)}
 .chain .eg{display:block;font-size:12px;color:var(--ink-2);margin-top:var(--s1)}
+.walk{margin:var(--s4) 0 0;font-size:14px}
 .docs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2)}
 .docs li{background:var(--surface-raised);border:var(--line-w) solid var(--line);border-radius:var(--radius-control);padding:var(--s3);font-size:13px;color:var(--ink-2)}
 .docs a{display:block;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:var(--s1)}
@@ -839,7 +841,7 @@ def _redirect_script(records):
             "if(t)location.replace(t)})()</script>")
 
 
-def render_page(records, missing=(), safety=None, sim=None, generated=""):
+def render_page(records, missing=(), safety=None, sim=None, generated="", walk=False):
     """The front page: what is required, what is tested, what is open, and how the pieces
     connect. Every number is from front_page_facts() and links to its rows; a missing
     record reads "no record". No table rows: those live on the table pages."""
@@ -948,7 +950,10 @@ def render_page(records, missing=(), safety=None, sim=None, generated=""):
     body.append("<section class=block><h2><span class=label>How the pieces connect</span></h2><ol class=chain>"
                 + "".join(f'<li><span class="label k">{_e(k)}</span><a href="{_e(href)}">{_e(text)}</a>'
                           + (f"<span class=eg>{_e(eg)}</span>" if eg else "") + "</li>"
-                          for k, href, text, eg in chain) + "</ol></section>")
+                          for k, href, text, eg in chain) + "</ol>"
+                + (f'<p class=walk><a href="{WALK_HTML}">Follow one requirement through every step: '
+                   f"{WALK['id']}, the attitude-fail annunciation, from its FAA source to the display "
+                   "before and after the failure</a></p>" if walk else "") + "</section>")
 
     if safety["pages"]:
         body.append("<section class=block id=safety><h2><span class=label>Documents</span></h2><ul class=docs>"
@@ -1230,16 +1235,20 @@ def render_tested_where(records, missing=(), pages=(), generated=""):
                   body, notice=_e(STANDING_TEXT), generated=generated)
 
 
-def render_site(records, missing=(), safety=None, sim=None):
-    """{file name: html} for the front page and every table page."""
+def render_site(records, missing=(), safety=None, sim=None, docs=None):
+    """{file name: html} for the front page and every table page; with ``docs`` and the
+    safety documents, the one-requirement walkthrough too (EVIDSITE2)."""
     gen = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     pages = (safety or {}).get("pages", [])
-    files = {"index.html": render_page(records, missing, safety, sim, gen),
+    walk = bool(docs and safety)
+    files = {"index.html": render_page(records, missing, safety, sim, gen, walk=walk),
              REQUIREMENTS_HTML: render_requirements(records, missing, safety, gen),
              SIM_HTML: render_sim_page(records, missing, pages, sim, gen),
              TESTED_WHERE_HTML: render_tested_where(records, missing, pages, gen)}
     for r in records:
         files[tests_href(r["name"])] = render_tests(r, records, missing, pages, gen)
+    if walk:
+        files[WALK_HTML] = render_walk(records, docs, safety, missing, gen)
     return files
 
 
@@ -1527,7 +1536,304 @@ def safety_site(safety_dir, records):
         if p["hazards"]:
             hazards_by_id = hazards_by_requirement(texts[p["src"]])
     return files, {"pages": pages, "hazards_by_id": hazards_by_id,
-                   "trace_states": trace_states(texts[TRACE_SRC])}
+                   "trace_states": trace_states(texts[TRACE_SRC]), "texts": texts}
+
+
+# --------------------------------------------------------------------------- one requirement, end to end
+
+# EVIDSITE2: one requirement followed from its FAA source to a picture. The requirement, the
+# hazard rows, the tests, the result and the commit are read from docs/ and the CI record at
+# render time; the FAA quotations and the sentences that join the steps are fixed here.
+# tests/tools/test_verification_report.py fails if a link named here disappears.
+WALK_HTML = "ai-ann-001.html"
+WALK = {
+    "id": "AI-ANN-001",
+    "spec": "ai_widget_spec.md",
+    "hazard_src": "fha_avionics_stack.md",
+    "hazard_rows": ("PFD-1", "PFD-2"),
+    "named_test": "test_ai_cat_attitude_fail_shows_fail_scene",
+    # PFD-2's mitigation cell, the words the "not covered" step rests on.
+    "limit_words": "act only when the flags are set",
+    "images": "images/aer9581_evidsite2",
+    "before": "before.png",
+    "after": "after.png",
+}
+WALK_ASSETS = "ai-ann-001"
+
+AC_25_11B = "https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_25-11B.pdf"
+# One entry per source the spec's Cite cell names for the requirement, matched by ``cite``.
+WALK_SOURCES = (
+    {"cite": "Table 4-1",
+     "doc": "AC 25-11B, Electronic Flight Displays (10/07/14)",
+     "where": "Table 4-1, Example Safety Objectives for Attitude Failure Conditions: page 4-7, "
+              "page 27 of the PDF",
+     "url": AC_25_11B,
+     "quote": ("Loss of all attitude displays, including standby display: Catastrophic",
+               "Loss of all primary attitude displays: Major – Hazardous",
+               "Display of misleading attitude information on one primary display: Hazardous"),
+     "says": "How bad a failure of attitude is. It does not say how a failure is shown."},
+    {"cite": "6.2.1.7",
+     "doc": "AC 25-11B, Electronic Flight Displays (10/07/14)",
+     "where": "paragraph 6.2.1.7: page 6-2, page 51 of the PDF",
+     "url": AC_25_11B,
+     "quote": ("Failure flags should be presented in the location of the information they reference "
+               "or replace.",),
+     "says": "Where the failure is shown: in place of the attitude it removes."},
+    {"cite": "25.1301",
+     "doc": "14 CFR 25.1301, Function and installation, as AC 25-11B applies it",
+     "where": "AC 25-11B Appendix A, paragraph A.3.1: page A-1, page 70 of the PDF",
+     "url": AC_25_11B,
+     "quote": ("Primary flight information must continue to be displayed in conditions of unusual "
+               "attitudes or in rapid maneuvers (§ 25.1301).",),
+     "says": "Primary attitude has to keep working through the attitudes it is most needed in. "
+             "The rule itself was revised in 2024 and now has no paragraph on continued function; "
+             "the spec cites it through this paragraph of the AC."},
+)
+
+
+def md_table_row(md_text, row_id):
+    """(header cells, row cells) for the first Markdown table row whose first cell is
+    ``row_id`` (bold and code marks ignored); None when no row has it."""
+    header = None
+    for line in md_text.splitlines():
+        if not line.lstrip().startswith("|"):
+            header = None
+            continue
+        cells = _cells(line)
+        if header is None:
+            header = cells
+            continue
+        if re.sub(r"[*`]", "", cells[0]) == row_id:
+            return header, cells
+    return None
+
+
+def _image_facts(docs_dir, name):
+    """(path, sidecar dict or None, sha256 matches?) for one walkthrough image."""
+    path = pathlib.Path(docs_dir) / WALK["images"] / name
+    if not path.is_file():
+        return None, None, False
+    side = path.with_name(path.name + ".json")
+    try:
+        meta = json.loads(side.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return path, None, False
+    return path, meta, meta.get("sha256") == hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _without_ids(summary):
+    """A catalogue docstring's first line without its leading "AI-TC-001 | AI-ANN-001 |"."""
+    return re.sub(r"^(?:\s*[A-Z][A-Z0-9-]+-\d{3}\s*\|)+\s*", "", summary or "")
+
+
+def _missing(text):
+    return f"<p class=empty>{_st('fail', 'missing')} {_e(text)}</p>"
+
+
+def _step(n, label, title, body):
+    return (f'<section class="block step" id=step-{n}><h2><span class=label>Step {n}: {_e(label)}</span></h2>'
+            f"<h3>{title}</h3>" + "".join(body) + "</section>")
+
+
+def _row_table(header, cells, keep, link=None):
+    """The named columns of one Markdown table row, one per line, label then text."""
+    out = ["<dl class=cells>"]
+    for i, h in enumerate(header):
+        if h in keep and i < len(cells):
+            out.append(f"<dt>{_e(h)}</dt><dd>{_inline(cells[i], link)}</dd>")
+    return out + ["</dl>"]
+
+
+def walk_facts(records, docs_dir, safety):
+    """What the walkthrough shows, read from the sources; each link of the chain is None
+    when its source no longer has it."""
+    spec_path = pathlib.Path(docs_dir) / WALK["spec"]
+    spec = spec_path.read_text(encoding="utf-8") if spec_path.is_file() else ""
+    req = md_table_row(spec, WALK["id"])
+    fha = (safety or {}).get("texts", {}).get(WALK["hazard_src"], "")
+    rows = {z: md_table_row(fha, z) for z in WALK["hazard_rows"]}
+    named = hazards_by_requirement(fha).get(WALK["id"], [])
+    rec = next((r for r in records if any(WALK["id"] in t["ids"] for t in r["tests"])),
+               next((r for r in records if r.get("name") == "pyEfis"), None))
+    result = next((x for x in requirement_rows(rec) if x["id"] == WALK["id"]), None) if rec else None
+    cite = ""
+    if req:
+        cite = next((c for h, c in zip(*req) if h == "Cite"), "")
+    return {"req": req, "cite": cite, "rows": rows, "named_rows": named, "record": rec,
+            "result": result,
+            "images": {k: _image_facts(docs_dir, WALK[k]) for k in ("before", "after")}}
+
+
+def render_walk(records, docs_dir, safety, missing=(), generated=""):
+    """The page that follows WALK["id"] from its FAA source to a picture (EVIDSITE2)."""
+    f = walk_facts(records, docs_dir, safety)
+    pages = (safety or {}).get("pages", [])
+    hazard_href = next((p["href"] for p in pages if p["hazards"]), "")
+    anchors = requirement_anchors(records)
+    ident = WALK["id"]
+    body = [f"<p class=intro>The front page counts several hundred requirements. This page follows "
+            f"one of them, <code>{ident}</code>, the attitude-fail annunciation, through every step: "
+            "the FAA source the spec cites, the requirement, the hazard rows that name it, the tests "
+            "that cite it, their last result, and the attitude display before and after the "
+            "failure. Each step links to its source.</p>"]
+
+    # 1. FAA source
+    s = []
+    cited = [w for w in WALK_SOURCES if w["cite"] in f["cite"]]
+    if not f["cite"]:
+        s.append(_missing(f"The spec no longer gives a source for {ident}."))
+    else:
+        s.append(f"<p>The spec's Cite cell for {ident} reads <code>{_e(f['cite'])}</code>. "
+                 "Each source it names, and the words it is cited for:</p>")
+    for w in cited:
+        s.append(f'<div class=src><p class=label><a href="{_e(w["url"])}">{_e(w["doc"])}</a></p>'
+                 f"<p class=muted>{_e(w['where'])}</p><blockquote>"
+                 + "".join(f"<p>{_e(q)}</p>" for q in w["quote"]) + "</blockquote>"
+                 f"<p><b>What it settles here:</b> {_e(w['says'])}</p></div>")
+    unquoted = [c.strip() for c in f["cite"].split(";") if c.strip()
+                and not any(w["cite"] in c for w in WALK_SOURCES)]
+    if unquoted:
+        s.append(_missing("Cited by the spec, with no quotation on this page yet: " + ", ".join(unquoted) + "."))
+    s.append("<p class=muted>The spec's sources are written for transport airplanes (14 CFR Part 25). "
+             "The hazard assessment in step 3 grades severity by AC 23.1309-1E Appendix 1 instead, "
+             "for a small airplane.</p>")
+    body.append(_step(1, "FAA source", "What the FAA material says", s))
+
+    # 2. Requirement
+    s = []
+    if f["req"]:
+        header, cells = f["req"]
+        s.append(f"<p>From <code>docs/{WALK['spec']}</code>, section 4, the row as written:</p>")
+        s += _row_table(header, cells, ("ID", "Requirement", "Trigger", "Required response", "Status"))
+        if ident in anchors:
+            s.append(f'<p><a href="{_e(anchors[ident])}">Its row in the Requirements table</a></p>')
+    else:
+        s.append(_missing(f"docs/{WALK['spec']} no longer defines {ident}."))
+    body.append(_step(2, "Requirement", "What the software shall do", s))
+
+    # 3. Hazard rows
+    s = [f"<p>The hazard assessment names {ident} in the mitigation column of these rows. "
+         "Mode L is a total loss of the function, annunciated or obvious; mode M is a wrong value "
+         "shown as valid.</p>"]
+    for z in WALK["hazard_rows"]:
+        row = f["rows"].get(z)
+        if not row or z not in f["named_rows"]:
+            s.append(_missing(f"Hazard row {z} no longer names {ident} as a mitigation."))
+            continue
+        link = f'<a href="{_e(hazard_href)}#{_e(z)}">{_e(z)}</a>' if hazard_href else _e(z)
+        s.append(f"<h4>{link}</h4>")
+        s += _row_table(*row, ("Function", "Mode", "Sev.", "Mechanism (where in the stack)",
+                               "Mitigating requirements"))
+    body.append(_step(3, "Hazard rows", "How it can fail, and how bad that is", s))
+
+    # 4 and 5. Tests and last result, from the record
+    rec, res = f["record"], f["result"]
+    s = []
+    if rec is None:
+        s.append(_missing("No pyEfis record was published for this build."))
+    elif not res or not res["tests"]:
+        s.append(_missing(f"No test in the pyEfis record cites {ident}."))
+    else:
+        names = [t["nodeid"].split("::")[-1].split("[")[0] for t in res["tests"]]
+        s.append(f"<p>{len(res['tests'])} test{'s' if len(res['tests']) != 1 else ''} in the pyEfis "
+                 f"suite cite {ident} in their description. Each links to its source at the commit that "
+                 "was run.</p><table class=cards><tr class=head><th>Test</th><th>What it checks</th>"
+                 "<th>Last result</th></tr>")
+        for t in res["tests"]:
+            s.append(f"<tr><td>{_test_link(rec, t)}</td><td data-k=\"What it checks\">{_e(_without_ids(t['summary']))}</td>"
+                     f'<td data-k="Last result">{_st(_outcome_kind(t["outcome"]), RESULT_WORDS.get(t["outcome"], t["outcome"]))}</td></tr>')
+        s.append("</table>")
+        if WALK["named_test"] not in names:
+            s.append(_missing(f"{WALK['named_test']} no longer cites {ident}."))
+    body.append(_step(4, "Tests", "The code that checks it", s))
+    s = []
+    if res and res["tests"]:
+        run = _run_link(rec)
+        s.append(f"<p class=big>{_st(_result_kind(res['result']), _result_word(res['result']))}</p>"
+                 f"<p>Every test above, run by CI at commit {_commit(rec)} on branch "
+                 f"<code>{_e(rec.get('ref', ''))}</code>, {_e(rec.get('generated_utc', ''))}"
+                 f"{' (' + run + ')' if run else ''}. This page is rebuilt from that run's record.</p>")
+    else:
+        s.append(_missing("There is no result to show without a test that cites the requirement."))
+    body.append(_step(5, "Last result", "What the last run found", s))
+
+    # 6. The picture
+    s = ["<p>The attitude indicator drawn by the real widget, offscreen. Before: the attitude "
+         "valid. After: <code>PITCH</code> alone marked failed, with every other input left valid. "
+         "The attitude is removed and a red XXX takes its place, level and centred.</p><div class=pics>"]
+    for key, caption in (("before", "Before: attitude valid"), ("after", "After: PITCH marked failed")):
+        path, meta, ok = f["images"][key]
+        if path is None:
+            s.append(f"<figure>{_missing('Image not found: ' + WALK[key])}</figure>")
+            continue
+        src = f"{WALK_ASSETS}/{path.name}"
+        if meta and ok:
+            commit = _e(str(meta.get("commit", ""))[:10])
+            repo = (rec or {}).get("repo") or "billmallard/pyEfis"
+            prov = (f'Drawn at commit <a href="https://github.com/{_e(repo)}/commit/{_e(meta.get("commit", ""))}">'
+                    f"<code>{commit}</code></a> by <code>{_e(sanitize(str(meta.get('run', ''))))}</code>, "
+                    f"{_e(sanitize(str(meta.get('device', ''))))}.")
+        else:
+            prov = f"{_st('fail', 'no valid sidecar')} The image's record of how it was made is missing or does not match it."
+        s.append(f'<figure><img src="{_e(src)}" alt="{_e(caption)}" width=320 height=320>'
+                 f"<figcaption><b>{_e(caption)}</b><br>{prov}</figcaption></figure>")
+    s.append("</div>")
+    metas = [f["images"][k][1] for k in ("before", "after")]
+    if rec and all(m and m.get("commit") for m in metas) and rec.get("sha") and \
+            not all(str(rec["sha"]).startswith(str(m["commit"]).replace("-dirty", "")) for m in metas):
+        s.append("<p class=muted>The pictures are committed renders and were drawn at an earlier commit "
+                 f"than the run in step 5. The test named above, <code>{_e(WALK['named_test'])}</code>, "
+                 "checks the same switch to the fail display at every run.</p>")
+    body.append(_step(6, "Picture", "The attitude display before and after the failure", s))
+
+    # What it does not cover
+    s = []
+    row = f["rows"].get("PFD-2")
+    mit = dict(zip(*row)).get("Mitigating requirements", "") if row else ""
+    if WALK["limit_words"] in mit:
+        cells = dict(zip(*row))
+        s.append(f"<p>{ident} acts only when the attitude data is marked failed. An attitude that is "
+                 "wrong but marked valid does not trigger it: the display keeps drawing the wrong "
+                 "attitude, with no flag. The hazard rows say so themselves:</p>")
+        s += [f"<dl class=cells><dt>PFD-2, Mitigating requirements</dt><dd>{_inline(mit)}</dd>"
+              f"<dt>PFD-2, Open</dt><dd>{_inline(cells.get('Open', ''))}</dd></dl>"]
+        o2 = f'<a href="{_e(hazard_href)}#O2">O2</a>' if hazard_href else "O2"
+        s.append(f"<p>Nothing in the software compares the attitude with the standby instrument; "
+                 f"finding a wrong attitude marked valid is left to the pilot's scan ({o2}).</p>")
+    else:
+        s.append(_missing("Hazard row PFD-2 no longer says the requirement acts only on flagged data; "
+                          "this section cannot be read from it."))
+    body.append(f"<section class=block id=not-covered><h2><span class=label>What {ident} does not cover"
+                "</span></h2>" + "".join(s) + "</section>")
+
+    prov = (f"Generated <span class=data>{_e(generated)}</span>. The requirement, the hazard rows, the tests, "
+            f"the result and the commit are read from <code>docs/{WALK['spec']}</code>, "
+            f"<code>docs/safety/{WALK['hazard_src']}</code> and the CI run of {_provenance(records, missing)}. "
+            "The FAA quotations and the sentences between the steps are fixed text in the generator.")
+    style = (".step h3{margin:0 0 var(--s3)}.step h4{margin:var(--s4) 0 var(--s1)}"
+             "dl.cells{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--s1) var(--s3);margin:0}"
+             "dl.cells dt{color:var(--ink-2);font-size:13px}dl.cells dd{margin:0}"
+             "blockquote{margin:var(--s2) 0;padding:var(--s2) var(--s4);border-left:var(--line-w) solid var(--accent);"
+             "background:var(--surface-raised)}blockquote p{margin:var(--s1) 0}"
+             ".src+.src{margin-top:var(--s4)}.src .label{margin:0}.src .muted{margin:0;font-size:13px}"
+             ".big{font-size:18px}.pics{display:flex;flex-wrap:wrap;gap:var(--s4)}"
+             "figure{margin:0;max-width:320px}figure img{display:block;width:100%;height:auto;"
+             "border:var(--line-w) solid var(--line);border-radius:var(--radius-control)}"
+             "figcaption{font-size:13px;color:var(--ink-2);margin-top:var(--s2)}"
+             "@media (max-width:760px){dl.cells{grid-template-columns:1fr}dl.cells dd{margin-bottom:var(--s2)}"
+             "figure{max-width:none;flex:1 1 140px}}")
+    return _shell(f"One requirement, end to end: {ident}", WALK_HTML, nav_items(records, pages), records,
+                  missing, body, notice=_e(STANDING_TEXT), generated=generated, style=style, prov=prov)
+
+
+def walk_assets(docs_dir):
+    """{site path: bytes} for the walkthrough's images."""
+    out = {}
+    for key in ("before", "after"):
+        path = pathlib.Path(docs_dir) / WALK["images"] / WALK[key]
+        if path.is_file():
+            out[f"{WALK_ASSETS}/{path.name}"] = path.read_bytes()
+    return out
 
 
 SIM_FILE = "fix-gateway-sim.json"
@@ -1587,7 +1893,7 @@ def page(args):
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     sim = load_sim(args.sim)
-    files = {**render_site(records, missing, safety, sim), **safety_files}
+    files = {**render_site(records, missing, safety, sim, args.docs), **safety_files}
     for r in records:
         files[f"{r['name']}.json"] = json.dumps(r, indent=1, sort_keys=True)
     if sim:
@@ -1599,6 +1905,10 @@ def page(args):
             return 2
     for name, text in files.items():
         (out / name).write_text(text, encoding="utf-8")
+    if args.docs and safety:
+        for name, data in walk_assets(args.docs).items():
+            (out / name).parent.mkdir(parents=True, exist_ok=True)
+            (out / name).write_bytes(data)
     return 0
 
 
@@ -1638,6 +1948,9 @@ def main(argv=None):
     p.add_argument("--expect", nargs="*", help="record names to show as missing if absent")
     p.add_argument("--safety", default=None,
                    help="docs/safety directory: render the hazard assessment and tool inventory too")
+    p.add_argument("--docs", default=None,
+                   help="docs directory: with --safety, render the one-requirement walkthrough "
+                        "(EVIDSITE2) from its spec and evidence images")
     p.add_argument("--sim", default=None,
                    help="fix-gateway's simulated-flight record (profile_gate --record); the page "
                         "shows the empty state when the file is absent")
