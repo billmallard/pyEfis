@@ -1,0 +1,44 @@
+== before
+@rMAPRANGE;10.0;00000
+@rHEADBUG;9.0;00000
+@rVSSEL;300;00000
+@rIASSEL;0.0;00000
+@rALTSEL;7200;00000
+@rNAV1CRS;0.0;00000
+@rCOMSTDFREQSET1;0;00000
+@rNAV1STDFREQSET;0;00000
+@rXPDRCMD;;00000
+@rENC3;0;00000
+@rENC4;0;00000
+@rBTN3;False;00000
+== Map range: Map tab, tap the range text, drag up 50 px (zoom), then down 50
+@rMAPRANGE;10.0;00000
+@rMAPRANGE;10.0;00000
+== Autopilot tab: HDG, VS, ALT SEL boxes, drag up 50 px each
+@rHEADBUG;12.0;00000
+@rVSSEL;600;00000
+@rALTSEL;7500;00000
+== Radio tab: NAV1 CRS drag up 50 px
+@rNAV1CRS;3.0;00000
+== Radio tab: COM1 STBY drag up 50 px (writes COMSTDFREQSET1)
+@rCOMSTDFREQSET1;0;00000
+== Radio tab: NAV1 STBY drag up 50 px (writes NAV1STDFREQSET)
+@rNAV1STDFREQSET;0;00000
+== Radio tab: XPDR code: tap, drag up 30 px, drag right 40 px, hold 1 s (push sends XPDRCMD)
+@rXPDRCMD;;00000
+== IAS box parity: Autopilot tab IAS box, touch drag then mouse wheel
+@rIASSEL;4.0;00000
+@rIASSEL;6.0;00000
+== after
+@rMAPRANGE;10.0;00000
+@rHEADBUG;12.0;00000
+@rVSSEL;600;00000
+@rIASSEL;6.0;00000
+@rALTSEL;7500;00000
+@rNAV1CRS;3.0;00000
+@rCOMSTDFREQSET1;0;00000
+@rNAV1STDFREQSET;0;00000
+@rXPDRCMD;;00000
+@rENC3;0;00000
+@rENC4;0;00000
+@rBTN3;False;00000
