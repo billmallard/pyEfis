@@ -27,7 +27,7 @@ _group_of = f1.group_of
 def group_of(key):
     """FRAME1's rows, and the Qt Quick window's own."""
     if key == "quick:frame":
-        return "Qt Quick window: frame start (afterAnimating: FIX drain, then the views)", "ours"
+        return "Qt Quick window: frame start, the drain point (the FIX drain is its own row)", "ours"
     if key.startswith("quick:view "):
         return "Qt Quick view: read the controller, set changed properties, " + key.split(" ", 1)[1], "ours"
     if key == "event:UpdateRequest":
@@ -192,8 +192,8 @@ def main(dirs):
     qs = [(r["name"], quick_rates(r["recs"])) for r in runs if kind(r["config"]).startswith("twoq")]
     if qs:
         print("\n## The Qt Quick window's own counts\n")
-        print("Swaps: every frame the render thread presented. Fresh: frames that carried a changed "
-              "property. Wakes: frame requests posted by the first FIX arrival after a frame.\n")
+        print("Fresh: frames that carried a changed property. Wakes: frame requests posted by the first "
+              "FIX change after a frame.")
         print("Started: frames whose start ran the drain (the view pass). Swaps: every frame the render "
               "thread presented.\n")
         print("| Run | Started /s | Swaps /s | Fresh frames /s | Wakes /s |\n|---|---|---|---|---|")

@@ -69,7 +69,7 @@ arrived before it.
   loop it comes after the polish pass, so a Text or Shape item it changed was polished, and shown, one frame later,
   and every data frame brought a second frame.
 - A QML `FrameAnimation` tick (`twoqf`): two frames for every data frame, and the instruments updated less often
-  (14-15 a second against 17-18).
+  (13-15 a second against 17-18).
 
 ## The runtime
 
