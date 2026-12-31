@@ -169,7 +169,10 @@ AI's symbology still draw at full resolution, in the same order.
 - **The sky pass** (SVSNIGHT1) still multiplies the host's sky at full
   resolution, before the terrain.
 
-The saving and the look at each scale on the Pi 5: `docs/perf/svslowres1`.
+The saving and the look at each scale on the Pi 5: `docs/perf/svslowres1`. It saves
+GPU time (0.7: 33.3 against 39.0 ms per frame), but the Pi's GUI thread sets
+its frame rate, and the scaled frame costs that thread a little more, so the
+SVS rate falls by about 2 frames a second there today.
 
 ### Geomorphing: `MORPH_START` / `LIGHT_MORPH_START` / `MORPH_END`
 

@@ -146,7 +146,7 @@ configurator's list and can only be set in the `svs:` block:
 | `water_max_vertices` | the pack's default | Vertex cap per water polygon. |
 | `heightmap_max_px` | `4096` | Largest terrain texture. |
 | `msaa_samples` | `2` | Anti-aliasing samples. |
-| `render_scale` | `1.0` | Draws the terrain at this fraction of the AI's width and height and scales it up, to save GPU time on a slow display computer; 0.25 to 1. Water, roads, runways, obstacles, flags, traffic, every label and the symbology stay at full resolution. Below 1 the terrain looks softer. |
+| `render_scale` | `1.0` | Draws the terrain at this fraction of the AI's width and height and scales it up, 0.25 to 1. Water, roads, runways, obstacles, flags, traffic, every label and the symbology stay at full resolution; the terrain looks softer. It saves GPU time, but on a Pi 5 today the frame rate falls slightly, because the GUI thread, not the GPU, sets it. |
 | `frame_rate` | `30` | Terrain frame rate, 5 to 60. |
 
 `road_widths_m` defaults: motorway 16, trunk 13, primary 11, secondary 8, motorway
