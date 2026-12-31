@@ -11,12 +11,11 @@ REPO=$D/pyEfis
 end=$(( $(date +%s) + ${WAIT_SECS:-21600} ))
 exec 9>/tmp/pyefis-bench.lock
 while :; do
-  if [ ! -s $HOME/.bench-session ] && flock -w 60 9; then
-    [ ! -s $HOME/.bench-session ] && break
-    flock -u 9
-  fi
-  [ $(date +%s) -lt $end ] || { echo "$(date -Is) BENCH NEVER FREE"; exit 10; }
-  sleep 120
+  # Block in the lock's queue as the other runners do; a poll loses to them.
+  left=$(( end - $(date +%s) ))
+  [ $left -gt 0 ] && flock -w $left 9 || { echo "$(date -Is) BENCH NEVER FREE"; exit 10; }
+  [ ! -s $HOME/.bench-session ] && break
+  flock -u 9; sleep 60
 done
 echo "$(date -Is) lock held; rev $(git -C $REPO rev-parse --short HEAD)"
 printf 'AER-9542 QUICK1 (AVIONICS): a capture window over the live display for a few seconds. Restore: nothing to restore; rm this file if it outlives %s\n' "$(date -Is)" > $HOME/.bench-session
