@@ -36,7 +36,7 @@ import time
 from PyQt6.QtCore import (QCoreApplication, QEvent, QObject, QPoint, QTimer, QUrl, Qt,
                           pyqtSlot)
 
-from tools.quick1 import views
+from . import views
 
 _WAKE = QEvent.Type(QEvent.registerEventType())
 

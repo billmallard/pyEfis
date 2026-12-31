@@ -1,9 +1,16 @@
 """QUICK1 (AER-9542, pyEfis#1180): the spike's Qt Quick views follow their
 controllers, and the window drains FIX values at the start of its own frame,
 one frame request per burst of arrivals."""
+import sys
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("PyQt6.QtQuick")
+
+# As the other tool tests: tools/ on the path (tests/tools is a package named
+# "tools" too, so "tools.quick1" would resolve to it).
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from PyQt6.QtCore import QCoreApplication  # noqa: E402
 from PyQt6.QtWidgets import QWidget  # noqa: E402
@@ -26,7 +33,7 @@ class _Client:
 def window(qtbot, fix):
     from pyefis.instruments import hsi
     from pyefis.instruments.airspeed import Airspeed
-    from tools.quick1 import second
+    from quick1 import second
     for key, (lo, hi, val) in KEYS.items():
         fixmod.db.define_item(key, key, "float", lo, hi, "", 50000, "")
         fixmod.db.set_value(key, val)
