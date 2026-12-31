@@ -207,7 +207,44 @@ into anyone else's comment is ignored.
 docs/perf/frame2/first-entries.jsonl`): the Pi `pfd-map` baseline, with the map's rate 20% lower in an otherwise
 identical next entry, judged by the routine's own code. With a merged PR declaring `Perf-cost: pfd-map pi5 second
 -1.5`, the baseline moves and the entry names the PR. With no declaration, the baseline holds at `cc9c658a` and an
-issue is drafted that names the commit range, the figures and the PRs merged in it.
+issue is drafted that names the commit range, the figures and the PRs merged in it. The next entry carries a
+different `src_tree`, as every real week does. Against the judge before `src_tree` stopped being a pin, the dry run
+exits 1 (`second was not judged (status: rebaseline: pins changed (src_tree))`). The first version of the dry run
+copied the baseline's `src_tree`, so it could not see that fault.
+
+### First scheduled run: 2026-12-30, AER-9477
+
+The routine fired on schedule at 2026-12-30 16:00Z (AER-9477). It measured `dev` `d8668f03` (`src/` tree
+`4689a96c`) against the `cc9c658a` baselines, with 32 PRs merged in the range and none carrying a `Perf-cost:` line.
+- **When it ran:** the Beelink at 19:0x-19:50Z. The Pi waited behind the AVIONICS queue for the lock (exit 7), was
+  re-armed once on the same commit, and ran 2026-12-31 10:18-10:47Z.
+- **Runs and pins:** every run read `RESULT ok`. Every pin but `src_tree` matched the baselines.
+- **The fault it found:** `src_tree` was compared as a pin, so every scene would have rebaselined and judged nothing.
+  It was fixed before the entries were posted; a test now covers it.
+
+Result: **no worse figure on either bench, no issue drafted.** Every scene's baseline moved better. No PR declared a
+gain, so each gain is recorded `undetermined` over the 32 PRs. The store is AER-9392, comment `7507a127`.
+
+| Scene | Pi 5 SVS/s | Beelink SVS/s | Pi gap p95 ms | Beelink gap p95 ms |
+|---|---|---|---|---|
+| `pfd-apt` | 15.1 -> 21.4 | 30.1 -> 30.3 | 98.3 -> 60.6 | 46.9 -> 40.2 |
+| `pfd-noapt` | 15.2 -> 20.9 | 30.3 -> 30.3 | 91.7 -> 55.2 | 41.0 -> 37.1 |
+| `pfd-six` | 10.5 -> 13.8 | 20.5 -> 24.3 | 129.9 -> 93.1 | 63.1 -> 55.8 |
+| `pfd-map` | 9.2 -> 16.8 | 16.9 -> 27.9 | 149.1 -> 102.6 | 85.9 -> 50.3 |
+| `pfd-engine` | 11.7 -> 16.1 | 23.1 -> 26.6 | 120.0 -> 81.6 | 58.5 -> 52.4 |
+| `pfd-50hz` | 14.7 -> 20.7 | 29.8 -> 30.1 | 103.1 -> 65.9 | 51.7 -> 45.5 |
+
+- **The Pi's new baseline is a throttled measurement.** Max temperature was 82.0-84.8 C, and `throttled_any` was set
+  on repeat 2 of every scene and on both `pfd-50hz` repeats; no baseline run had it. The throttled and unthrottled
+  repeats agree within 2.3% on the SVS rate and 3.6% on the gap, inside the thresholds, so no call moved. The judged
+  worst repeat is the throttled one, so a cooler week may read up to about 2% better with no code change.
+- **Pi driver blocks** (recorded, not judged) moved a lot. They rose on `pfd-apt` (209 -> 1335), `pfd-noapt`
+  (205 -> 2283) and `pfd-50hz` (197 -> 521), and fell on `pfd-six` and `pfd-engine` (162 -> 12) while every rate
+  rose. That is a pattern to watch, not a finding.
+- **Thresholds after this run** (12 pairs): two on the Beelink widened, as predicted above. `second` went from the
+  1% floor to 3.0%, and `gap_p95_ms` from 5.2% to 6.8%. The Pi's are unchanged (6.2-8.8%).
+- **Benches:** both were restored with `pyefis.service` active, `NRestarts=0` and each live checkout on the `dev`
+  commit it was found on.
 
 <!-- ROUTINE -->
 
