@@ -142,6 +142,35 @@ Two index buffers share the one vertex buffer (`svs_gl.py:1951-1968`):
 At the defaults that is 8,192 + 6 x 6,392 = 46,544 terrain triangles per
 frame.
 
+### Reduced-resolution terrain: `render_scale` (SVSLOWRES1)
+
+The terrain's fragment shader is the largest single GPU cost on the Pi 5,
+and that cost follows pixel count (GPUSPLIT1, `docs/perf/gpusplit1`). The
+`render_scale` option (YAML `svs_render_scale`, `svs_lowres.py`) draws the
+terrain mesh, and only it, into an offscreen target that fraction of the
+viewport's width and height, then scales it up (bilinear, premultiplied)
+into the AI's surface before the overlays. Water, roads, obstacles,
+runways and markings, airport flags, PAPI, traffic, every SVS label and the
+AI's symbology still draw at full resolution, in the same order.
+
+- **Default 1.0 builds nothing**: the frame is the one from before the
+  option, byte for byte (`_render_frame` draws the terrain directly).
+- **The target is single-sample**, whatever the AI surface's MSAA, with
+  its own depth buffer for the per-level self-occlusion. A 4x target cost 5
+  of the 8.4 ms that 0.7 saves on the Pi 5 for little visible gain: the
+  hazard-band edges come from the shader, which MSAA never smoothed, and
+  the scale-up softens the silhouettes. It is built on the first scaled
+  frame and rebuilt only when its size changes (`svs_gl.ScaledTarget`); its
+  depth buffer is invalidated once used, so a tiled GPU never writes it
+  back.
+- **Values** are clamped to 0.25 to 1; anything unreadable is 1.
+- **If the target cannot be built** on a GL stack, the SVS logs once and
+  draws at full resolution. The option never costs the SVS.
+- **The sky pass** (SVSNIGHT1) still multiplies the host's sky at full
+  resolution, before the terrain.
+
+The saving and the look at each scale on the Pi 5: `docs/perf/svslowres1`.
+
 ### Geomorphing: `MORPH_START` / `LIGHT_MORPH_START` / `MORPH_END`
 
 Near its outer edge a level blends each vertex onto what the next-coarser
