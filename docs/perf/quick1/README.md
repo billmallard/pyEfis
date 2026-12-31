@@ -87,7 +87,42 @@ Full description and the reasons: `design.md`.
 
 ## Captures against dev
 
-PLACEHOLDER-CAPTURES
+Each pinned FIX state is built once, with the six-pack's own YAML entries through the real screen builder and the
+in-memory FIX database; dev's widgets and the Qt Quick view are grabbed from the same controllers in the same state
+(`tools/quick1/capture.py`). The Qt Quick picture is the bench's own GPU: the Pi 5's V3D (GL ES, Qt 6.8.2), the
+Beelink's Intel (GL, Qt 6.8.1). Sheets and the commands: `docs/images/aer-9542/`.
+
+![Pi 5: the HSI in five states, dev's widgets, the Qt Quick view, and the pixels that differ (red), 1:1](https://raw.githubusercontent.com/billmallard/pyEfis/319f30c6a81c29a2426150b4c649df38865a16ef/docs/images/aer-9542/pi5/hsi.png)
+
+![Pi 5: the HSI's readout panel, dev above Qt Quick, 4x nearest-neighbour](https://raw.githubusercontent.com/billmallard/pyEfis/319f30c6a81c29a2426150b4c649df38865a16ef/docs/images/aer-9542/pi5/hsi-readout-zoom.png)
+
+Share of pixels off by more than 24/255, inside each instrument's rectangle:
+
+| State | Pi 5 HSI, greyscale text | Pi 5 HSI, Qt's subpixel default | Pi 5 airspeed dial | Beelink HSI | Beelink airspeed dial |
+|---|---|---|---|---|---|
+| cruise-gps | 2.63% | 4.05% | 0.10% | 4.22% | 1.58% |
+| turn-vloc-gs | 3.11% | 4.27% | 0.11% | 4.41% | 1.58% |
+| turn-capped | 3.30% | 4.90% | 0.07% | 4.89% | 1.56% |
+| failed | 2.49% | 3.18% | 0.14% | 3.28% | 1.65% |
+| suspect | 2.04% | 2.51% | 0.10% | 2.64% | 1.25% |
+
+**Every difference, as far as the images show (not traced in Qt's code):**
+
+1. **Text.** Qt Quick's distance-field glyphs against the raster engine's: edges differ by a pixel, strokes about
+   as thick. With Qt's default the Pi drew Qt Quick's text with subpixel colour fringes
+   (`pi5/hsi-readout-zoom-subpixel.png`); the spike sets greyscale, which is what the Pi's widgets draw. The
+   Beelink's widgets draw subpixel text themselves (its X11 font settings), so there greyscale Qt Quick text is a
+   difference of its own, and the airspeed face, baked into an image, is greyscale too (its 1.6%).
+2. **The rose's ticks.** Both draw the controller's same 2x bake. dev turns it by the heading rounded to 0.5 degree
+   (the #126 cache) with bilinear filtering; Qt Quick turns it by the exact heading and samples it with mipmaps. Tick
+   edges differ in every state, and in `turn-capped` (heading 3.2) dev's card sits 0.2 degree off the heading.
+3. **Shape edges.** The heading bug, track diamond, course pointer, TO/FROM, GS diamond, turn-rate arc and the
+   airspeed needle are Qt Quick shapes (curve renderer); their antialiased edges differ by a pixel.
+4. **The deviation and GS dots** are rounded rectangles, not QPainter ellipses: the same size, edges a pixel apart.
+5. **Nothing is missing or added** in any of the five states, failure flags and the suspect (amber) look included.
+   What the views do not draw at all is off in the six-pack's config (`design.md`, "What the views do not draw").
+
+**Design's verdict:** asked on the PR; recorded here when given.
 
 ## The runtime and the dependency change
 
@@ -129,7 +164,9 @@ python3 docs/perf/quick1/make_tables.py <pi5 runs> <beelink runs> > docs/perf/qu
 python3 tools/quick1/sheet.py <capture dir> docs/images/aer-9542/<bench>
 ```
 
-- `raw-pi5.tgz`: `runs/` (the final matrix, revision `01a9e140`), `pi.log`, the captures' `diffs.json`.
+- `raw-pi5.tgz`: `runs/` (the final matrix, revision `01a9e140`), `pi.log`; the captures' `diffs.json` and logs:
+  `cap-gray/` and `cap-subpixel/` (`01a9e140`, the ones above) and `cap-default-subpixel/` (`5095c957`, the first,
+  before the greyscale setting).
 - `raw-beelink.tgz`: `final/` (the final matrix, `01a9e140`), and the earlier batches in order: `batch1-afteranimating/`
   (`64a842bc`, the first matrix), `ab-frameanimation/`, `flag-wakes/`, `ab-polish/`, `latency/`; the captures'
   `diffs.json`. Full-frame capture PNGs are left out; the sheets are in `docs/images/aer-9542/`.
