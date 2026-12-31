@@ -11,6 +11,10 @@
 #   sh pi.sh down      # the restore alone
 #
 # D holds dev/ (pyEfis dev) and pyEfis/ (this branch) and writes runs/.
+# Round 1 (labels to cap-tex) ran pyEfis/ at ebfe32cf, the lattice texture.
+# Round 2 (r4-r6) adds lat/, a worktree at ebfe32cf, beside pyEfis/ with the
+# faded octaves' reads skipped:  sh pi.sh '(smoke-tex|dev-r[4-6]|lat-|skip-|caps)'
+# TREES lists the trees the caps step renders.
 set -u
 filter=${1:-.}
 D=${D:-/data/bench-scratch/aer9538}
@@ -64,7 +68,7 @@ printf 'AER-9538 SVSTEX1 (AVIONICS): pyefis.service stopped for the SVSTEX1 matr
 rules add
 systemctl --user stop pyefis.service; sleep 3
 systemctl --user is-active pyefis.service labwc.service
-for t in dev pyEfis; do echo "tree $t $(git -C $D/$t rev-parse --short HEAD) $(git -C $D/$t log -1 --format=%s | head -c 70)"; done
+for t in ${TREES:-dev pyEfis}; do echo "tree $t $(git -C $D/$t rev-parse --short HEAD) $(git -C $D/$t log -1 --format=%s | head -c 70)"; done
 
 export PY SERVER=labwc
 export WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -89,6 +93,15 @@ tex-r3|pyEfis|$T|$one
 notex-r3|dev|$T|$one GPUSPLIT_LEVER=notex
 cap-dev|dev|$K|$one
 cap-tex|pyEfis|$K|$one
+dev-r4|dev|$T|$one
+lat-r4|lat|$T|$one
+skip-r4|pyEfis|$T|$one
+dev-r5|dev|$T|$one
+lat-r5|lat|$T|$one
+skip-r5|pyEfis|$T|$one
+dev-r6|dev|$T|$one
+lat-r6|lat|$T|$one
+skip-r6|pyEfis|$T|$one
 LIST
 }
 grabs() {  # live-output grabs during a parked capture run
@@ -121,7 +134,7 @@ done
 if echo caps | grep -qE "^($filter)"; then
   mkdir -p $RUNS/caps
   while read -r pose args; do
-    for t in dev pyEfis; do for k in 1 2; do
+    for t in ${TREES:-dev pyEfis}; do for k in 1 2; do
       env $DISPLAY_ENV PYTHONPATH=$D/$t/src timeout 120 $PY $D/$t/tools/svs_capture.py --offscreen \
         --tiles $TILES --width 1248 --height 1200 --terrain-only $args \
         --out $RUNS/caps/$pose-$t-$k.png > $RUNS/caps/$pose-$t-$k.log 2>&1

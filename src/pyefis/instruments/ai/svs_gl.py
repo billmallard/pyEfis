@@ -549,9 +549,16 @@ void main() {
         vec2 t0 = v_tex + u_tex_off0;
         vec2 t1 = v_tex * 3.1 + u_tex_off1;
         vec2 t2 = v_tex * 9.7 + u_tex_off2;
-        float n = 0.50 * (vnoise(t0) - 0.5) * nyquist_fade(t0)
-                + 0.30 * (vnoise(t1) - 0.5) * nyquist_fade(t1)
-                + 0.20 * (vnoise(t2) - 0.5) * nyquist_fade(t2);
+        // The fades take derivatives, so they stay outside the branches.
+        // An octave faded to zero adds exactly nothing; skipping its
+        // lattice read leaves the sum, and the pixel, as it was.
+        float f0 = nyquist_fade(t0);
+        float f1 = nyquist_fade(t1);
+        float f2 = nyquist_fade(t2);
+        float n = 0.0;
+        if (f0 > 0.0) n = 0.50 * (vnoise(t0) - 0.5) * f0;
+        if (f1 > 0.0) n += 0.30 * (vnoise(t1) - 0.5) * f1;
+        if (f2 > 0.0) n += 0.20 * (vnoise(t2) - 0.5) * f2;
         float amp = u_tex_amp * exp(-v_dist / 7408.0);
         shaded *= 1.0 + amp * n * 2.0;
     }
