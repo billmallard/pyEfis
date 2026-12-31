@@ -719,6 +719,15 @@ class AbstractGauge(QWidget):
         return True
 
     @property
+    def touch_hold_push(self):
+        """TOUCHADJ1: a finger held still on the focused gauge is the knob
+        push only during digit entry, where the push moves to the next digit
+        or confirms the number the pilot built and can see. Everywhere else a
+        gauge's push writes a new value, which a resting finger must never
+        reach (FHA TCH-1 (c))."""
+        return bool(self.encoder_num_mask) and not self._radio()
+
+    @property
     def enc_holds_focus(self):
         """A radio's standby knob keeps the knob until focus moves away: the
         encoder controller starts no edit timeout for it."""

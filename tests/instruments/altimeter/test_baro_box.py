@@ -528,3 +528,32 @@ def test_state_change_repaints_synchronously(baro, qtbot, monkeypatch, action):
      "units": lambda: hmi.actions.trigger("Set Instrument Units",
                                           "Pressure:hPa")}[action]()
     assert calls
+
+
+# --- TOUCHADJ1: a finger held still is not the push (FHA TCH-1 (c)) ---------
+
+def _hold(qtbot, w, pos):
+    from pyefis.instruments import touch_adjust
+    qtbot.mousePress(w, Qt.MouseButton.LeftButton, pos=pos)
+    qtbot.wait(touch_adjust.HOLD_MS + 250)
+    qtbot.mouseRelease(w, Qt.MouseButton.LeftButton, pos=pos)
+
+
+@pytest.mark.parametrize("opted_in", [False, True])
+def test_a_held_finger_never_sets_standard(baro, qtbot, monkeypatch, opted_in):
+    """A finger resting on the focused baro box must not set standard: the
+    push writes a new value, so it has no hold-push. The opted-in run is the
+    control: it proves the hold reaches the push when an instrument asks."""
+    if opted_in:
+        monkeypatch.setattr(altimeter.Altimeter_Tape, "touch_hold_push", True,
+                            raising=False)
+    s, tape = _screen_with_tape(qtbot)
+    box = tape.baro_box_rect().center().toPoint()
+    qtbot.mouseClick(tape.viewport(), Qt.MouseButton.LeftButton, pos=box)
+    s.encoder_controller.outer_changed(-1)
+    assert baro.value == pytest.approx(29.82)
+    _hold(qtbot, tape.viewport(), box)
+    if opted_in:
+        assert baro.value == pytest.approx(29.92)
+    else:
+        assert baro.value == pytest.approx(29.82)

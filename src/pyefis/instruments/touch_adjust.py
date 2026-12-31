@@ -30,7 +30,13 @@ of its own for touch and no encoder FIX key is written.
   the axis for the rest of the drag: up/down is the inner knob (fine),
   left/right the outer ring (coarse), as a horizontal mouse wheel is.
 - **Press and hold still** for :data:`HOLD_MS` is the knob push, held until the
-  finger lifts (a digit-entry value's confirm, a radio's flip-flop).
+  finger lifts, **only on an instrument that opts in** with a true
+  ``touch_hold_push``. Off by default: the hold is how every drag starts, and a
+  finger braced on the glass is still by definition, so a push a resting finger
+  can reach must never write a new value (Safety and Compliance, 2026-12-31,
+  FHA TCH-1 (c)). Only the digit-entry confirm opts in: it commits the value the
+  pilot built and is shown. Baro standard, the ALT SEL / HDG / CRS sync and a
+  radio's swap are not reachable by a hold.
 - **While the finger is down**, a readout beside the value shows it magnified
   (above or below it on a sideways drag), so the finger never hides it (skipped on a GL-backed widget, whose grab is
   unsafe on the Pi: CLAUDE.md, AER-2002).
@@ -192,7 +198,8 @@ class TouchDrag:
         self._hold = QTimer()
         self._hold.setSingleShot(True)
         self._hold.timeout.connect(self._hold_fired)
-        if callable(getattr(owner, "wheel_push", None)):
+        if callable(getattr(owner, "wheel_push", None)) \
+                and getattr(inst, "touch_hold_push", False) is True:
             self._hold.start(HOLD_MS)
         self.readout = None
         try:

@@ -62,6 +62,8 @@ class _Value(QWidget):
         self.value = value
         self.lo, self.hi, self.wrap = lo, hi, wrap
         self.confirm = confirm
+        # Only a digit-entry confirm opts in to the hold-push (TCH-1 (c)).
+        self.touch_hold_push = bool(confirm)
         self.confirmed = False
         self.pushes = 0
         if not outer:
@@ -301,6 +303,28 @@ def test_off_and_opt_out(qtbot, monkeypatch):
     v.touch_adjust = False
     _drag_mm(v, 5.0, dy_mm=-30)
     assert v.value == 100
+
+
+def test_hold_still_pushes_nothing_unless_the_value_opts_in(qtbot, monkeypatch):
+    _ppm(monkeypatch, 5.0)
+    monkeypatch.setattr(touch_adjust, "HOLD_MS", 30)
+    s, v = _host(qtbot)
+    _focus(v)
+    _press(v, QPointF(30, 20))
+    qtbot.wait(120)
+    _release(v, QPointF(30, 20))
+    assert v.pushes == 0
+    assert s.encoder_controller.focused_instrument() is v
+
+
+def test_a_gauge_opts_in_only_for_digit_entry(qtbot):
+    from pyefis.instruments.gauges import numeric
+    g = numeric.NumericDisplay()
+    qtbot.addWidget(g)
+    g.encoder_num_mask = ""
+    assert g.touch_hold_push is False
+    g.encoder_num_mask = "000.0"
+    assert g.touch_hold_push is True
 
 
 def test_flight_plan_page_and_transponder_opt_out():
