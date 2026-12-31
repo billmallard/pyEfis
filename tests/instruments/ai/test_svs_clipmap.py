@@ -7,6 +7,7 @@ east-west as the aircraft flew north or south. And the ground pattern was
 computed in absolute world coordinates too large for a 32-bit float.
 """
 
+import hashlib
 import math
 import re
 import types
@@ -237,3 +238,113 @@ def test_the_fragment_shader_uses_every_octave_offset():
     assert "v_tex * 9.7 + u_tex_off2" in svs_gl._FRAG_BODY
     assert "v_tex * 0.5 + u_tex_offg" in svs_gl._FRAG_BODY
     assert "v_tex = gxy / 150.0;" in svs_gl._VERT_BODY
+
+
+# --- the noise lattice (SVSTEX1) ------------------------------------------
+
+def _hash2_as_written(x, y):
+    """The hash the fragment shader computed per corner before SVSTEX1,
+    one float32 step at a time in the order the GLSL wrote it."""
+    f = np.float32
+
+    def fract(v):
+        return f(v - np.floor(v))
+
+    p3 = [fract(f(x) * f(0.1031)), fract(f(y) * f(0.1031)),
+          fract(f(x) * f(0.1031))]
+    yzx = [p3[1] + f(33.33), p3[2] + f(33.33), p3[0] + f(33.33)]
+    d = f(p3[0] * yzx[0] + p3[1] * yzx[1] + p3[2] * yzx[2])
+    p3 = [v + d for v in p3]
+    return fract((p3[0] + p3[1]) * p3[2])
+
+
+def _hash2_as_compiled(x, y):
+    """The same hash as Mesa's compiler evaluates it (the V3D and llvmpipe
+    read-back): p3 = (a, b, a), dot = (a + c)(a + b) + a(b + c)."""
+    f = np.float32
+
+    def fract(v):
+        return f(v - np.floor(v))
+
+    a, b, c = fract(f(x) * f(0.1031)), fract(f(y) * f(0.1031)), f(33.33)
+    d = f(f(f(a + c) * f(a + b)) + f(a * f(b + c)))
+    qx, qy = f(a + d), f(b + d)
+    return fract(f(f(qx + qy) * qx))
+
+
+# Read back from the Pi 5's V3D running the pre-SVSTEX1 hash, quantised to
+# 2^-24 (docs/perf/svstex1): the lattice must stay this one, point for point.
+_V3D_LATTICE_SHA256_24BIT = (
+    "755664bf689952342f9725c1a3864d862ca3913adf30b77852cd240adb27dddd")
+
+
+def test_noise_lattice_is_the_hash_as_the_gpu_computed_it():
+    lat = svs_gl.noise_lattice()
+    assert lat.shape == (512, 512) and lat.dtype == np.float32
+    for x, y in ((0, 0), (1, 0), (0, 1), (511, 511), (37, 400),
+                 (256, 3), (129, 77), (500, 12)):
+        assert lat[y, x] == _hash2_as_compiled(x, y)
+    q = np.floor(lat.astype(np.float64) * 16777216.0).astype("<u4")
+    assert hashlib.sha256(q.tobytes()).hexdigest() == _V3D_LATTICE_SHA256_24BIT
+    assert 0.0 <= lat.min() and lat.max() < 1.0
+    assert abs(float(lat.mean()) - 0.5) < 0.01
+
+
+def test_the_compiled_order_is_the_written_hash():
+    # The factoring is the same function: apart from rounding, which
+    # flips a point across fract's wrap now and then, the two agree.
+    lat = svs_gl.noise_lattice()
+    pts = [(x, y) for x in range(0, 512, 7) for y in range(0, 512, 11)]
+    err = np.array([abs(float(lat[y, x]) - float(_hash2_as_written(x, y)))
+                    for x, y in pts])
+    assert (err > 0.01).sum() <= 0.002 * len(pts)
+    assert np.median(err) < 1e-3
+
+
+def test_noise_texture_is_the_lattice_in_r8():
+    raw = np.frombuffer(svs_gl.noise_texture_bytes(), np.uint8)
+    assert raw.size == 512 * 512
+    err = np.abs(raw.reshape(512, 512) / 255.0 - svs_gl.noise_lattice())
+    assert err.max() <= 0.5 / 255.0 + 1e-7
+
+
+def _bilinear_repeat(lat, s, t):
+    """GL_LINEAR + GL_REPEAT on a 512x512 lattice at texture coords s, t."""
+    x, y = s * 512.0 - 0.5, t * 512.0 - 0.5
+    x0, y0 = math.floor(x), math.floor(y)
+    fx, fy = x - x0, y - y0
+
+    def at(i, j):
+        return float(lat[j % 512, i % 512])
+    top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx
+    bot = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx
+    return top * (1 - fy) + bot * fy
+
+
+def test_vnoise_lookup_is_the_old_four_corner_blend():
+    # The lookup samples at the smoothstep-warped point of the cell; a
+    # bilinear filter there is the old mix of the four corner hashes,
+    # with the lattice wrapped every 512 cells as mod() wrapped it.
+    body = svs_gl._FRAG_BODY
+    assert ("textureLod(u_noise, (i + u + 0.5) * (1.0 / 512.0), 0.0).r"
+            in body)
+    assert "hash2(" not in body
+    lat = svs_gl.noise_lattice()
+    for p in ((0.25, 0.75), (10.5, 3.9), (511.6, 511.2), (-3.3, 700.8),
+              (1023.99, -0.01)):
+        i = [math.floor(c) for c in p]
+        f = [c - math.floor(c) for c in p]
+        u = [v * v * (3.0 - 2.0 * v) for v in f]
+        got = _bilinear_repeat(lat, (i[0] + u[0] + 0.5) / 512.0,
+                               (i[1] + u[1] + 0.5) / 512.0)
+        h = [[_hash2_as_compiled((i[0] + a) % 512, (i[1] + b) % 512)
+              for a in (0, 1)] for b in (0, 1)]
+        old = ((h[0][0] * (1 - u[0]) + h[0][1] * u[0]) * (1 - u[1])
+               + (h[1][0] * (1 - u[0]) + h[1][1] * u[0]) * u[1])
+        assert got == pytest.approx(old, abs=1e-6)
+
+
+def test_the_noise_lattice_is_bound_to_its_own_unit():
+    assert svs_gl._NOISE_UNIT != 0          # unit 0 holds the heightmap
+    assert svs_gl._NOISE_UNIT < svs_gl.SVSGLRenderer._STATE_TEX_UNITS
+    assert "uniform sampler2D u_noise;" in svs_gl._FRAG_BODY
