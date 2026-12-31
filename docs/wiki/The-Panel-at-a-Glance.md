@@ -212,7 +212,6 @@ first touch the value to select it. Then put your finger back on it and drag:
 | Drag up, 4 mm | Inner knob, one step up |
 | Drag down, 4 mm | Inner knob, one step down |
 | Drag right or left, 4 mm (values with an outer ring) | Outer ring, one step |
-| Press and hold still for about 0.7 s | Pushing the knob, until you lift |
 
 - **The first touch only selects.** A drag on a value that is not selected
   never changes it, so a stray touch or a swipe across the glass changes
@@ -227,6 +226,11 @@ first touch the value to select it. Then put your finger back on it and drag:
   down, a magnified copy of the value shows above it, so your finger never
   hides it. The attitude indicator's bank bug moves along its arc instead and
   gets no copy.
+- Holding your finger still does not push the knob. A push that would set a
+  new value (baro to standard, a heading, altitude or course sync, a radio
+  swap) is never made by touch: drag to the value instead, and use the radio's
+  flip-flop button. The one exception is digit entry on a number box, where
+  holding still for about 0.7 s moves to the next digit and confirms the last.
 - A second finger cancels the drag, so a pinch never turns a value.
 - The timeout, touching elsewhere to clear, the knob and the mouse all work as
   before. The flight-plan page keeps its list scrolling: a drag there scrolls

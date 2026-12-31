@@ -49,8 +49,8 @@ groups:
       - src/pyefis/instruments/helpers/
       - src/pyefis/instruments/NumericalDisplay/
       - src/pyefis/instruments/edit_focus.py
-      # Touch adjust (TOUCHADJ1): a finger drag or a - / + pad turns the focused value
-      # through the edit-focus filter, so it is a pilot-set write path. Qt only.
+      # Touch adjust (TOUCHADJ1): a finger drag turns the focused value through the
+      # edit-focus filter, so it is a pilot-set write path. Qt only.
       - src/pyefis/instruments/touch_adjust.py
       - src/pyefis/instruments/button/
       - src/pyefis/instruments/conditions.py
