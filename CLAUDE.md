@@ -84,7 +84,7 @@ The SVS lives in [src/pyefis/instruments/ai/](src/pyefis/instruments/ai/):
 
 - [docs/svs_rendering.md](docs/svs_rendering.md) — the GPU pipeline, clipmap mesh, heightmap, config keys, failure policy
 - [docs/svs_planning.md](docs/svs_planning.md) — design rationale; original Issue #28 NASR-import plan (now shipped)
-- [docs/svs_hardware_options.md](docs/svs_hardware_options.md) — Pi 5 vs N100 vs Compulab vs Onlogic; verdict: Pi 5 is enough
+- [docs/svs_hardware_options.md](docs/svs_hardware_options.md) — Pi 5 vs N150 vs Compulab vs Onlogic; verdict: an Intel N150 is the reference computer for the main PFD (Pi 5 for smaller or secondary displays), reviewed when the Qt Quick work (#1179) reports
 
 ## Configurator SVS preview patches (2026-07-02)
 

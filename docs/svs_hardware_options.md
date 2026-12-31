@@ -6,25 +6,59 @@ section 4.
 
 Prices and exact SKUs shift; verify everything before ordering.
 
-## Verdict (as of 2026-05): **Pi 5 is enough**
+## Verdict (2026-12): **an Intel N150 is the reference computer for the main PFD**
 
-The OpenGL renderer tier (see [svs_rendering.md](svs_rendering.md)) was
-shipped on 2026-05-28. Measured Pi 5 numbers at 800×600, range_nm=30:
+The main PFD is a 1920x1200 display with synthetic vision. On that display the
+Intel N150 holds the 30 frames a second the SVS is clocked at, and the
+Raspberry Pi 5 does not.
 
-- **opengl tier: 5.1 ms/frame mean, ~196 FPS, p95 within 0.2 ms of p50**
-- polar CPU tier: 153 ms/frame (~6.5 FPS) on the same hardware
+| Computer | Display | SVS frames a second | Measured | Record |
+|---|---|---|---|---|
+| Intel N150 (Beelink Mini S13, 12 GB LPDDR5) | one 1920x1200 | 30.3 (GPU never the limit) | 2026-12-30 | [GPUSPLIT1, section 5](perf/gpusplit1/README.md#5-the-beelink) |
+| Intel N150 (same box) | one 1920x1200 | 29.9-30.2 | 2026-12-24 | [DSP3j, answer 4](perf/dsp3j/README.md#4-does-the-beelink-pass-the-same-test-and-by-what-margin) |
+| Raspberry Pi 5, 8 GB | one 1920x1200 | 21.5, with its GPU busy 981 ms of every second | 2026-12-30 | [GPUSPLIT1, section 1](perf/gpusplit1/README.md#1-is-43-ms-right-on-todays-dev) |
+| Raspberry Pi 5, 8 GB | one 1600x1000 | 27.6 | 2026-12-30 | [GPUSPLIT1, section 3](perf/gpusplit1/README.md#3-how-it-scales-with-pixels) |
+| Raspberry Pi 5, 8 GB | one 1280x800 | 29.9 (the 30/s clock), GPU 64% busy | 2026-12-30 | [GPUSPLIT1, section 3](perf/gpusplit1/README.md#3-how-it-scales-with-pixels) |
+| Intel N150 (same box) | 1920x1200 + a 1920x1080 six-pack | 24.1 | 2026-12-30 | [GPUSPLIT1, section 5](perf/gpusplit1/README.md#5-the-beelink) |
+| Raspberry Pi 5, 8 GB | 1920x1200 + a 1920x1080 six-pack | 13.6 | 2026-12-30 | [GPUSPLIT1, section 1](perf/gpusplit1/README.md#1-is-43-ms-right-on-todays-dev) |
 
-The V3D GPU sitting next to the A76 cores was the unused silicon
-keeping us at 6-8 FPS. With it carrying the terrain rasteriser, the
-Pi 5 has 5-10× the headroom needed for video-rate SVS *and* leaves
-the CPU available for the runway / obstacle / marking overlays.
+- **Main PFD: an N150.** It is the only computer measured that holds 30 frames a
+  second at 1920x1200.
+- **The Pi 5 suits a smaller or secondary display.** At 1280x800 it held the
+  30/s clock. The Pi's GPU cost follows the pixel count, and 30/s fits it up to
+  about 1.64 megapixels (about 1620x1010 at 16:10) as pyEfis draws today
+  ([GPUSPLIT1, section 3](perf/gpusplit1/README.md#3-how-it-scales-with-pixels)).
+  Those are SVS frames. An earlier run at 1280x800 (2026-12-24, before the GUI
+  thread stopped waiting on the GPU each frame) found the Pi's air-data tapes
+  at 14.3 updates a second, under DSP3j's floor of 15
+  ([DSP3j, answer 1](perf/dsp3j/README.md#1-can-the-pi-5-meet-the-pass-line-with-two-displays));
+  the tapes have not been re-measured since.
+- **Two displays: neither computer reaches 30 today.** The figures above are
+  for one pyEfis process driving both. [DSP3j](perf/dsp3j/README.md#5-which-hardware-do-we-recommend)
+  has the configurations that meet its frame-rate floor on the N150 (the second
+  display as its own process, or a 1280x800 main display); none does on the Pi 5.
+- **Which N150 was measured.** A Beelink Mini S13 with 12 GB of LPDDR5-4800,
+  soldered, on four channels. The 16 GB Mini S13 uses one DDR4 SO-DIMM channel
+  and is unmeasured, as is any other N150 build with single-channel memory. The
+  N150 shares one power budget between its CPU and its graphics, so other power
+  limits or cooling also make a different machine
+  ([display box, Computer](hardware/display_box_10in.md#computer)).
+- **Nothing else is measured.** N100, N200, N97, other N-series parts, the CM5,
+  Compulab and Onlogic boxes are untested
+  ([DSP3j, answer 5](perf/dsp3j/README.md#5-which-hardware-do-we-recommend)).
+- **This choice is reviewed when the Qt Quick work reports**
+  ([pyEfis#1179](https://github.com/billmallard/pyEfis/issues/1179)). A faster
+  drawing path may widen the options.
 
-This kills the lab-box justification for buying x86 to run SVS. The
-N100 / Compulab / Onlogic ladders below remain valid for builders who
-want them for other reasons (Windows tooling, broader software stack,
-sturdier industrial enclosure), but performance is no longer a
-reason. Pi 5 + DC conditioner is the recommended SVS installation
-target.
+None of these computers is aircraft-rated.
+
+### History: the 2026-05 measurement at 800x600
+
+The first GPU terrain renderer measured about 5.1 ms per frame (~196 FPS) on a
+Pi 5 at **800x600**, against 153 ms (~6.5 FPS) for the CPU renderer it replaced
+([svs_rendering.md](svs_rendering.md)). That was the terrain alone, in a small
+window, on a renderer since replaced by the clipmap. It led to the verdict
+"Pi 5 is enough", which the 1920x1200 measurements above supersede.
 
 ## Two distinct purposes
 
@@ -36,20 +70,20 @@ aircraft-rated hardware after profiling proves it's needed.
 
 ## Lab / desk experimentation — Intel N100 class
 
-For benchmarking SVS framerates against Pi 4 / Pi 5. Any of these will run
-pyEfis at full `cpu_dense` / `cpu_ultra` and exercise the OpenGL tier when
-it ships. None are aircraft-rated.
+Mini-PCs for the desk. Only the Beelink Mini S13 in its 12 GB LPDDR5 build has
+been measured (see Verdict); the rest are unmeasured. None are aircraft-rated.
 
 | Model | Chip | Price (approx) | Notes |
 |---|---|---|---|
-| Beelink Mini S13 | N150 | ~$170 | Fanless, 12V barrel, common 16/500 config |
+| Beelink Mini S13 | N150 | ~$170 | Has a fan; 12V barrel. The measured build is 12 GB LPDDR5; the 16 GB build is single-channel DDR4 and unmeasured |
 | Beelink EQ14 | N150 | ~$200 | More I/O than the S-series |
 | MeLE Quieter 4C | N100 | ~$220 | Smaller than Beelink, 12V |
 | Trigkey Speed S5 / Mini K | N100 | ~$160 | Often the cheapest path to "real x86 perf" |
 
-**Recommendation for desk benchmarking**: Beelink Mini S13. Cheap, well-known,
-plenty of reviews. Run the SVS visual harness alongside one on a Pi 5 to get
-direct comparison numbers.
+**Recommendation for the desk**: Beelink Mini S13, 12 GB LPDDR5 build, the
+measured reference computer. For fanless, wide-input N150 computers, see the
+candidates in [the 10-inch display box](hardware/display_box_10in.md#computer);
+those are listed from their makers' pages, not measured.
 
 ---
 
@@ -57,7 +91,7 @@ direct comparison numbers.
 
 Aircraft-electrical-system-friendly. Three tiers; cost climbs steeply.
 
-### Tier 1: DIY — Pi 5 + aviation power conditioning (~$150 total) — RECOMMENDED
+### Tier 1: DIY — Pi 5 + aviation power conditioning (~$150 total) — smaller or secondary displays
 
 - **Raspberry Pi 5 8GB**, official active cooler (mandatory in an enclosed
   installation; passive cooling will throttle).
@@ -66,15 +100,14 @@ Aircraft-electrical-system-friendly. Three tiers; cost climbs steeply.
     aircraft systems with brownout tolerance during engine start.
   - **Mean Well DDR-15G-5** — 24-28V → 5V, DIN rail, ~$25.
 - Add an EMI filter if alternator noise is rough.
-- Cheapest and smallest. The ARM-vs-x86 gap stopped mattering once
-  the SVS terrain rasteriser moved onto V3D — at 196 FPS the CPU
-  side is no longer the bottleneck for anything in pyEfis. Power
-  integration is the only DIY task left.
+- Cheapest and smallest. It holds 30 frames a second at 1280x800 but
+  not at 1920x1200, where its GPU is full (see Verdict). Use it for a
+  smaller or secondary display, not the main PFD.
 
 ### Tier 2: Compulab Fitlet 3 / 4 (~$400-600)
 
 - Fanless x86. Older **Fitlet 3** uses Atom/Celeron; newer **Fitlet 4**
-  uses N100 / N305.
+  uses N100 / N305. Neither has been measured with pyEfis.
 - **8-32V DC input** native — covers both 12V and 24V aircraft systems
   without external converter.
 - Industrial temperature range. Conformal coating options.
@@ -115,21 +148,18 @@ These are not covered by the box itself.
 
 ## Recommended order of purchase
 
-Updated after 2026-05 Pi 5 measurements (see Verdict above):
+Updated after the 2026-12 measurements at 1920x1200 (see Verdict above):
 
-1. **Raspberry Pi 5 8GB + TracoPower TEN 8-2411WIN (~$150)** for the
-   installation. SVS runs at ~196 FPS on this stack; the question
-   "is the CPU/GPU enough?" is answered.
-2. **Beelink Mini S13 (~$170)** as an *optional* desk benchmark box —
-   useful if you also want a Windows / x86 dev environment or want to
-   verify pyEfis behaviour on a different driver stack, but no longer
-   required to ship.
+1. **An Intel N150 for the main PFD.** The measured one is a Beelink Mini
+   S13, 12 GB LPDDR5 (~$170). Fanless, wide-input N150 candidates are in
+   [the 10-inch display box](hardware/display_box_10in.md#computer), listed,
+   not measured.
+2. **Raspberry Pi 5 8GB + TracoPower TEN 8-2411WIN (~$150)** for a smaller
+   or secondary display, 1280x800 or below.
 3. **Compulab Fitlet 4** only if you want a hardened fanless x86
-   installation for non-performance reasons (broader software stack,
-   industrial enclosure, native 8-32V DC). Cost is no longer offset
-   by a performance need.
+   installation and will measure it first: its N100 / N305 are untested.
 4. **Onlogic** is for a TSO / PMA path or for unusually harsh
-   installations. Performance is not the deciding factor.
+   installations. Also untested with pyEfis.
 
 ---
 
@@ -141,9 +171,9 @@ Updated after 2026-05 Pi 5 measurements (see Verdict above):
 - **Display already chosen?** Many of these mini-PCs come barebones —
   display is a separate ~$100-300 spend. Resolution and brightness drive
   the choice.
-- **Performance ceiling target**: the `opengl` tier on Pi 5 runs
-  at ~196 FPS, so this question is now resolved unless you're trying
-  to drive a very large display (>1080p). Pi 5 is sufficient.
+- **Display size and count**: at 1920x1200 the main PFD needs an N150; the
+  Pi 5 holds 30 frames a second only up to about 1620x1010. With two
+  displays, neither computer reaches 30 today (see Verdict).
 - **Certification path**: experimental amateur-built only? Or any
   expectation of a TSO / PMA path later? The latter changes hardware
   selection significantly (Onlogic territory).
