@@ -174,12 +174,23 @@ def _page_text(record, tmp_path, **kw):
     return (tmp_path / "site" / "index.html").read_text()
 
 
+def _strip_notice(page):
+    """The page minus its one standing-text plate (an aside on the front page, a div on
+    the table pages)."""
+    return re.sub(r'<(div|aside) class="?notice[^>]*id=standing-text[^>]*>.*?</\1>', "", page,
+                  count=1, flags=re.S)
+
+
 def test_page_carries_standing_text_and_empty_states(record, tmp_path):
     page = _page_text(record, tmp_path)
-    assert vr.STANDING_TEXT.replace("'", "&#x27;") in page
+    site = tmp_path / "site"
+    for name in ("index.html", "requirements.html", "tests-demo.html", "simulated-flights.html",
+                 "tested-where.html"):
+        text = (site / name).read_text()
+        assert vr.STANDING_TEXT.replace("'", "&#x27;") in text, name
     assert "any use of it is at your own risk" in page
-    assert "No hardware reports are published yet" in page
-    assert "No simulator results are published yet" in page
+    assert "No hardware reports are published yet" in (site / "tested-where.html").read_text()
+    assert "No simulator results are published yet" in (site / "simulated-flights.html").read_text()
     assert "<b>fix-gateway</b>: no published result yet" in page
     assert (tmp_path / "site" / "demo.json").is_file()
 
@@ -194,17 +205,16 @@ def test_notice_is_the_box_alone_with_no_reliance_clause(record, tmp_path):
 
 
 def test_page_never_uses_banned_words_outside_the_standing_text(record, tmp_path):
-    page = _page_text(record, tmp_path)
-    body = re.sub(r'<div class=notice id=standing-text>.*?</div>', "", page, flags=re.S)
-    text = re.sub(r"<[^>]+>", " ", body).lower()
-    for word in vr.BANNED_WORDS:
-        assert not re.search(rf"\b{word}\b", text), word
+    _page_text(record, tmp_path)
+    for page in (tmp_path / "site").glob("*.html"):
+        text = re.sub(r"<[^>]+>", " ", _strip_notice(page.read_text())).lower()
+        for word in vr.BANNED_WORDS:
+            assert not re.search(rf"\b{word}\b", text), (page.name, word)
     # The same check with the safety pages on, so the index's added section is covered.
     rc = vr.main(["page", str(tmp_path / "out" / "rec.json"), "--safety", str(_ROOT / "docs" / "safety"),
                   "--out", str(tmp_path / "site2")])
     assert rc == 0
-    body = re.sub(r'<div class=notice id=standing-text>.*?</div>', "",
-                  (tmp_path / "site2" / "index.html").read_text(), flags=re.S)
+    body = _strip_notice((tmp_path / "site2" / "index.html").read_text())
     text = re.sub(r"<[^>]+>", " ", body).lower()
     for word in vr.BANNED_WORDS:
         assert not re.search(rf"\b{word}\b", text), word
@@ -294,8 +304,7 @@ def _site(tmp_path, safety, records=None):
 
 def _outside_notice(page):
     """The page's visible text, minus the one notice box at its top."""
-    body = re.sub(r'<div class=notice id=standing-text>.*?</div>', "", page, count=1, flags=re.S)
-    return re.sub(r"<[^>]+>", " ", body).lower()
+    return re.sub(r"<[^>]+>", " ", _strip_notice(page)).lower()
 
 
 def test_safety_pages_are_rendered_and_linked_from_the_index(record, tmp_path):
@@ -355,15 +364,15 @@ def test_a_cited_paragraph_number_is_not_an_address(text):
 
 def test_hazard_ids_link_to_requirement_rows_and_back(record, tmp_path):
     _, site = _site(tmp_path, _safety_dir(tmp_path))
-    hz, index = site["hazard_assessment.html"], site["index.html"]
+    hz, index = site["hazard_assessment.html"], site["requirements.html"]
     assert '<tr id="HZ-1">' in hz and '<tr id="HZ-2">' in hz
-    assert '<a href="index.html#demo-XX-BANK-001">XX-BANK-001</a>' in hz
-    assert '<a href="index.html#demo-XX-LIM-001">XX-LIM-001</a>' in hz
-    row = re.search(r'<tr id="demo-XX-BANK-001">.*?</tr>', index, re.S).group(0)
+    assert '<a href="requirements.html#demo-XX-BANK-001">XX-BANK-001</a>' in hz
+    assert '<a href="requirements.html#demo-XX-LIM-001">XX-LIM-001</a>' in hz
+    row = re.search(r'<tr id="demo-XX-BANK-001"[^>]*>.*?</tr>', index, re.S).group(0)
     assert ('cited in hazard rows <a href="hazard_assessment.html#HZ-1">HZ-1</a>, '
             '<a href="hazard_assessment.html#HZ-2">HZ-2</a>') in row
     # An ID in the "Open" column is cited, but it does not mitigate the row.
-    none_row = re.search(r'<tr id="demo-XX-NONE-001">.*?</tr>', index, re.S).group(0)
+    none_row = re.search(r'<tr id="demo-XX-NONE-001"[^>]*>.*?</tr>', index, re.S).group(0)
     assert "cited in hazard rows" not in none_row
 
 
@@ -392,7 +401,7 @@ def test_every_id_the_real_assessment_cites_is_linked_or_listed(tmp_path):
     unlisted = hz[hz.index("id=unlisted"):]
     fha = (REAL_SAFETY / "fha_avionics_stack.md").read_text()
     cited = {i for i in vr.RID.findall(fha) if "-TC-" not in i}
-    linked = set(re.findall(r'<a href="index.html#pyEfis-([A-Z0-9-]+)">', hz))
+    linked = set(re.findall(r'<a href="requirements.html#pyEfis-([A-Z0-9-]+)">', hz))
     listed = set(re.findall(r"<tr><td><code>([A-Z0-9-]+)</code></td>", unlisted))
     assert linked | listed == cited and not linked & listed
     assert {i for i in cited if i.startswith("CFX-")} <= listed
@@ -437,7 +446,7 @@ def test_safety_pages_use_the_banned_words_only_in_their_opening_statement(recor
     assert rc == 0
     for name in SAFETY_HTML:
         page = site[name]
-        notice = re.search(r"<div class=notice id=standing-text><p>(.*?)</p></div>", page, re.S).group(1)
+        notice = re.search(r"id=standing-text>.*?<p>(.*?)</p></div>", page, re.S).group(1)
         assert re.match(r"<b>Nothing in this stack is certified, approved", notice), name
         text = _outside_notice(page)
         for word in vr.BANNED_WORDS:
@@ -575,8 +584,8 @@ def _sim_page(record, tmp_path, sim):
         path.write_text(json.dumps(sim) if isinstance(sim, dict) else sim)
         args[2:2] = ["--sim", str(path)]
     assert vr.main(args) == 0
-    page = (tmp_path / "site" / "index.html").read_text()
-    return page[page.index("<h2 id=sim>"):page.index("<h2 id=tests>")]
+    page = (tmp_path / "site" / vr.SIM_HTML).read_text()
+    return page[page.index("</div>", page.index("id=standing-text")):page.index("<footer>")]
 
 
 def test_simulator_runs_list_each_profile_with_its_last_result_and_run_link(record, tmp_path):
@@ -584,12 +593,14 @@ def test_simulator_runs_list_each_profile_with_its_last_result_and_run_link(reco
     assert "No simulator results are published yet" not in sec
     run = "https://github.com/billmallard/fix-gateway/actions/runs/42"
     for name, result in (("fp8-ksmx-rnav30-missed", "pass"), ("qa1-hold-x", "fail")):
-        row = re.search(rf"<tr><td><a [^>]*><code>{name}</code></a></td>.*?</tr>", sec).group(0)
-        assert f">{result}</td>" in row and f'<a href="{run}">CI run</a>' in row
+        row = re.search(rf"<tr [^>]*><td><a [^>]*><code>{name}</code></a></td>.*?</tr>", sec).group(0)
+        assert f'<span class="st {result}">{result}</span></td>' in row and f'<a href="{run}">CI run</a>' in row
     assert "1 of 2 flights pass the gate" in sec
     # Each check with its tolerance and result.
-    assert "<td><code>XTK vs REFXTK</code></td><td>+-0.05</td><td class=r-fail>fail</td>" in sec
-    assert "<td><code>FPLCRS vs REFCRS</code></td><td>+-0.5 deg</td><td class=r-pass>pass</td>" in sec
+    assert ('<td><code>XTK vs REFXTK</code></td><td data-k="Tolerance">+-0.05</td>'
+            '<td data-k="Result"><span class="st fail">fail</span></td>') in sec
+    assert ('<td><code>FPLCRS vs REFCRS</code></td><td data-k="Tolerance">+-0.5 deg</td>'
+            '<td data-k="Result"><span class="st pass">pass</span></td>') in sec
     assert (tmp_path / "site" / vr.SIM_FILE).is_file()
 
 
@@ -597,7 +608,7 @@ def test_simulator_runs_list_each_profile_with_its_last_result_and_run_link(reco
 def test_simulator_empty_state_only_without_a_record(record, tmp_path, sim):
     sec = _sim_page(record, tmp_path, sim)
     assert "No simulator results are published yet" in sec
-    assert "<table>" not in sec
+    assert "<table" not in sec
     assert not (tmp_path / "site" / vr.SIM_FILE).exists()
 
 
@@ -605,7 +616,7 @@ def test_an_open_finding_reads_as_an_expected_fail(record, tmp_path):
     sim = _sim()
     sim["flights"][1].update(verdict="XFAIL", open_finding="Hold entry is a known gap (AER-7002).")
     sec = _sim_page(record, tmp_path, sim)
-    assert "<td class=r-dev>expected fail (open finding)</td>" in sec
+    assert '<span class="st xfail">expected fail (open finding)</span>' in sec
     assert "Open finding: Hold entry is a known gap." in sec
 
 
@@ -615,7 +626,7 @@ def test_simulator_record_is_sanitized_and_carries_no_board_id(record, tmp_path)
     for text in (sec, (site / vr.SIM_FILE).read_text()):
         assert "AER-7001" not in text and "someuser" not in text and "10.0.0.5" not in text
     assert "CI run" not in sec   # a run link off an allowed host is dropped, not published
-    assert vr.main(["check-text", str(site / "index.html")]) == 0
+    assert vr.main(["check-text", str(site / vr.SIM_HTML)]) == 0
     body = re.sub(r"<[^>]+>", " ", sec).lower()
     for word in vr.BANNED_WORDS:
         assert not re.search(rf"\b{word}\b", body), word
@@ -626,7 +637,7 @@ def test_simulator_record_is_sanitized_and_carries_no_board_id(record, tmp_path)
 def test_front_page_facts_match_the_record_by_hand(record):
     # The fixture, counted by hand: four IDs defined, XX-BANK-001 passes (two tests),
     # XX-LIM-001 is an open deviation, XX-GAP-002 fails (strict xpass), XX-NONE-001 is cited
-    # by nothing; five tests; one strict xfail still open.
+    # by nothing; five tests; two strict trackers in the deviation register.
     record["name"] = "demo"
     (repo,) = vr.front_page_facts([record])["repos"]
     assert repo["record"] is True
@@ -634,10 +645,10 @@ def test_front_page_facts_match_the_record_by_hand(record):
     assert repo["counts"] == {"passed": 2, "failed": 1, "xfailed": 1, "xpassed_strict": 1}
     assert repo["defined"] == 4
     assert repo["cited"] == 3
-    assert repo["defined_uncited"] == 1
+    assert repo["uncited"] == 1
     assert repo["cited_undefined"] == 0
     assert repo["results"] == {"pass": 1, "open deviation": 1, "fail": 1}
-    assert repo["deviations_open"] == 1
+    assert repo["deviations"] == 2, "both strict trackers: the open one and the closing one"
     assert repo["sha"] == "abc1234def"
     assert repo["run_url"].endswith("/actions/runs/9")
 
@@ -682,3 +693,105 @@ def test_every_row_of_the_real_trace_is_counted_once():
     states = vr.trace_states(text)
     assert sum(states.values()) == len(ids) == len(set(ids))
     assert len(states) <= 8, f"a State cell's wording leaked into the state name: {states}"
+
+
+# ---------------------------------------------------------------- the front page (EVIDSITE1)
+
+def _tile_value(page, href):
+    """The number slot of the front-page tile that links to ``href``."""
+    m = re.search(rf'<a class="tile[^"]*" href="{re.escape(href)}"><span class=[^>]*>([^<]*)</span>', page)
+    return m.group(1) if m else None
+
+
+def test_every_front_page_number_is_its_record_and_links_to_its_rows(record, tmp_path):
+    # The fixture by hand (see test_front_page_facts_match_the_record_by_hand): 4 IDs,
+    # 3 cited, 1 open; results pass 1, open deviation 1, fail 1; runs 2 pass, 2 fail
+    # (one failure, one strict xpass), 0 skipped, 1 expected fail; 2 register entries;
+    # the demo trace has one row, Not shown.
+    rc, site = _site(tmp_path, _safety_dir(tmp_path))
+    assert rc == 0
+    page = site["index.html"]
+    expect = {
+        "requirements.html#demo-all": "4", "requirements.html#demo-cited": "3", "requirements.html#demo-open": "1",
+        "requirements.html#demo-pass": "1", "requirements.html#demo-open-deviation": "1",
+        "requirements.html#demo-fail": "1",
+        "tests-demo.html#files": "2", "tests-demo.html#fail": "2", "tests-demo.html#skipped": "0",
+        "tests-demo.html#xfail": "1",
+        "requirements.html#deviations": "2",
+        "autopilot_trim_trace.html#state-not-shown": "1",
+    }
+    for href, value in expect.items():
+        assert _tile_value(page, href) == value, href
+
+
+def test_every_link_into_the_site_lands_on_an_anchor_that_exists(record, tmp_path):
+    rc, site = _site(tmp_path, REAL_SAFETY)
+    assert rc == 0
+    for name, page in site.items():
+        for target, anchor in re.findall(r'href="([\w.-]*\.html)?#([^"]+)"', page):
+            target = target or name
+            assert target in site, (name, target)
+            assert re.search(rf'id="?{re.escape(anchor)}[" >]', site[target]), (name, target, anchor)
+
+
+def test_a_missing_record_reads_no_record_on_the_front_page_never_zero(record, tmp_path):
+    page = _page_text(record, tmp_path)   # --expect demo fix-gateway; no safety, no sim
+    runs = page[page.index("<h3>fix-gateway</h3>"):]
+    runs = runs[:runs.index("</div></div>")]
+    assert runs.count("no record") == 5, "the line and each of the four count slots"
+    assert "<span class=n>" not in runs
+    flights = re.findall(r'<a class="tile[^"]*" href="simulated-flights.html"><span class=[^>]*>([^<]*)</span>', page)
+    assert flights == ["no record"] * 3, "pass, fail and open findings, each linking to the empty state"
+    trace = page[page.index("Autopilot and trim"):]
+    assert _tile_value(trace, "#sources") == "no record"
+
+
+def test_the_standing_text_sits_beside_the_numbers_and_no_score_is_shown(record, tmp_path):
+    rc, site = _site(tmp_path, _safety_dir(tmp_path))
+    page = site["index.html"]
+    top = page[page.index("<div class=top>"):]
+    aside = re.search(r"<aside class=notice id=standing-text[^>]*>(.*?)</aside>", top, re.S)
+    assert aside and vr.STANDING_TEXT.replace("'", "&#x27;") in aside.group(1)
+    assert top.index("<aside") > top.index("<span class=n>"), "beside the counts, after them in the source"
+    text = vr.visible_text(page)
+    assert "%" not in text and "score" not in text.lower() and "grade" not in text.lower()
+    assert "<table" not in page, "the front page carries no table rows"
+
+
+def test_the_front_page_stays_small_however_many_tests_run(record, tmp_path):
+    big = json.loads((tmp_path / "out" / "rec.json").read_text())
+    tmpl = big["tests"][0]
+    big["tests"] = [dict(tmpl, nodeid=f"tests/test_{i // 50}.py::test_{i}", file=f"tests/test_{i // 50}.py",
+                         ids=[f"XX-GEN-{i % 900:03d}"]) for i in range(20000)]
+    big["requirements"] = {f"XX-GEN-{i:03d}": {"title": "generated", "doc": "x.md"} for i in range(1000)}
+    big["total"] = len(big["tests"])
+    big["counts"] = {"passed": big["total"]}
+    p = tmp_path / "big.json"
+    p.write_text(json.dumps(big))
+    rc, site = _site(tmp_path, REAL_SAFETY, [str(p)])
+    assert rc == 0
+    assert len(site["index.html"].encode()) < 200_000
+    assert len(site["tests-demo.html"].encode()) > 1_000_000, "the rows went to the table page"
+
+
+def test_old_links_into_the_single_page_still_land(record, tmp_path):
+    rc, site = _site(tmp_path, _safety_dir(tmp_path))
+    page = site["index.html"]
+    script = re.search(r"<script>(.*?)</script>", page, re.S).group(1)
+    for old, new in vr._OLD_ANCHORS.items():
+        assert f'"{old}": "{new}"' in script
+        assert new.split("#")[0] in site
+    assert '"tests": "tests-demo.html"' in script and '["demo-"]' in script
+    assert "'requirements.html#'+h" in script and "'simulated-flights.html#'+h" in script
+    # The anchors that stay on the front page, and the rows the script forwards to.
+    assert "id=sources" in page and "id=safety" in page
+    assert '<tr id="demo-XX-BANK-001"' in site["requirements.html"]
+
+
+def test_the_trace_page_lists_its_rows_by_state_for_the_front_page_links(record, tmp_path):
+    rc, site = _site(tmp_path, REAL_SAFETY)
+    trace = site["autopilot_trim_trace.html"]
+    states = vr.trace_states((REAL_SAFETY / "autopilot_trim_trace.md").read_text())
+    for state, n in states.items():
+        sec = re.search(rf'<h3 id=state-{vr._slug(state)}>.*?</h3><p>(.*?)</p>', trace)
+        assert sec and len(re.findall(r'<a href="#R[AT]-\d+">', sec.group(1))) == n, state
