@@ -1,0 +1,742 @@
+{
+ "pi5": {
+  "pi5-base": {
+   "config": "pi5-base",
+   "n": 2,
+   "runs": [
+    {
+     "dir": "pi5-base-r1",
+     "config": "pi5-base",
+     "svs_fps": 21.63,
+     "gpu_mhz": 960.0,
+     "temp_c": 75.0,
+     "throttled_any": 0.0,
+     "server_gpu_pct": 0.0,
+     "fdinfo_all_pct": 109.21,
+     "fdinfo_render_pct": 96.98,
+     "windows": {
+      "EFIS": 40.77
+     },
+     "trace": true,
+     "py_union": 986.46,
+     "py_sum": 1092.19,
+     "py_bin": 122.45,
+     "py_render": 969.74,
+     "py_tfu": 0.0,
+     "py_overlap": 105.73,
+     "py_kinds": [
+      {
+       "rcl": 600,
+       "per_s": 21.78,
+       "render_ms": 39.08,
+       "render_p95_ms": 44.79,
+       "bin_ms": 5.39,
+       "render_ms_per_s": 851.3
+      },
+      {
+       "rcl": 543,
+       "per_s": 21.77,
+       "render_ms": 5.44,
+       "render_p95_ms": 7.21,
+       "bin_ms": 0.24,
+       "render_ms_per_s": 118.4
+      }
+     ],
+     "server_union": 0.0,
+     "other_union": {},
+     "all_union": 986.46,
+     "trace_clock": {
+      "min": 960,
+      "max": 960,
+      "mean": 960
+     },
+     "gpu_ms_s": 986.46,
+     "ms_per_frame": 45.61,
+     "server_ms_per_frame": 0.0
+    },
+    {
+     "dir": "pi5-base-r2",
+     "config": "pi5-base",
+     "svs_fps": 20.61,
+     "gpu_mhz": 940.0,
+     "temp_c": 83.0,
+     "throttled_any": 1.0,
+     "server_gpu_pct": 0.0,
+     "fdinfo_all_pct": 107.54,
+     "fdinfo_render_pct": 95.4,
+     "windows": {
+      "EFIS": 39.09
+     },
+     "trace": true,
+     "py_union": 964.4,
+     "py_sum": 1060.62,
+     "py_bin": 119.53,
+     "py_render": 941.09,
+     "py_tfu": 0.0,
+     "py_overlap": 96.22,
+     "py_kinds": [
+      {
+       "rcl": 600,
+       "per_s": 20.35,
+       "render_ms": 40.7,
+       "render_p95_ms": 48.08,
+       "bin_ms": 5.61,
+       "render_ms_per_s": 828.4
+      },
+      {
+       "rcl": 543,
+       "per_s": 20.35,
+       "render_ms": 5.54,
+       "render_p95_ms": 7.8,
+       "bin_ms": 0.26,
+       "render_ms_per_s": 112.7
+      }
+     ],
+     "server_union": 0.0,
+     "other_union": {},
+     "all_union": 964.4,
+     "trace_clock": {
+      "min": 960,
+      "max": 960,
+      "mean": 960
+     },
+     "gpu_ms_s": 964.4,
+     "ms_per_frame": 46.79,
+     "server_ms_per_frame": 0.0
+    }
+   ],
+   "svs_fps": 21.12,
+   "svs_fps_range": [
+    20.61,
+    21.63
+   ],
+   "gpu_ms_s": 975.43,
+   "gpu_ms_s_range": [
+    964.4,
+    986.46
+   ],
+   "ms_per_frame": 46.2,
+   "ms_per_frame_range": [
+    45.61,
+    46.79
+   ],
+   "py_sum": 1076.4,
+   "py_sum_range": [
+    1060.62,
+    1092.19
+   ],
+   "py_union": 975.43,
+   "py_union_range": [
+    964.4,
+    986.46
+   ],
+   "py_bin": 120.99,
+   "py_bin_range": [
+    119.53,
+    122.45
+   ],
+   "py_render": 955.41,
+   "py_render_range": [
+    941.09,
+    969.74
+   ],
+   "py_overlap": 100.97,
+   "py_overlap_range": [
+    96.22,
+    105.73
+   ],
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 950.0,
+   "gpu_mhz_range": [
+    940.0,
+    960.0
+   ],
+   "temp_c": 79.0,
+   "temp_c_range": [
+    75.0,
+    83.0
+   ],
+   "throttled_any": 0.5,
+   "throttled_any_range": [
+    0.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 108.38,
+   "fdinfo_all_pct_range": [
+    107.54,
+    109.21
+   ]
+  },
+  "pi5-msaa1": {
+   "config": "pi5-msaa1",
+   "n": 2,
+   "runs": [
+    {
+     "dir": "pi5-msaa1-r1",
+     "config": "pi5-msaa1",
+     "svs_fps": 24.38,
+     "gpu_mhz": 960.0,
+     "temp_c": 82.4,
+     "throttled_any": 1.0,
+     "server_gpu_pct": 0.0,
+     "fdinfo_all_pct": 83.78,
+     "fdinfo_render_pct": 71.86,
+     "windows": {
+      "EFIS": 43.65
+     },
+     "trace": true,
+     "py_union": 814.14,
+     "py_sum": 834.83,
+     "py_bin": 119.37,
+     "py_render": 715.46,
+     "py_tfu": 0.0,
+     "py_overlap": 20.7,
+     "py_kinds": [
+      {
+       "rcl": 693,
+       "per_s": 24.46,
+       "render_ms": 25.48,
+       "render_p95_ms": 29.59,
+       "bin_ms": 4.66,
+       "render_ms_per_s": 623.5
+      },
+      {
+       "rcl": 543,
+       "per_s": 24.46,
+       "render_ms": 3.76,
+       "render_p95_ms": 6.44,
+       "bin_ms": 0.22,
+       "render_ms_per_s": 92.0
+      }
+     ],
+     "server_union": 0.0,
+     "other_union": {},
+     "all_union": 814.14,
+     "trace_clock": {
+      "min": 960,
+      "max": 960,
+      "mean": 960
+     },
+     "gpu_ms_s": 814.14,
+     "ms_per_frame": 33.39,
+     "server_ms_per_frame": 0.0
+    },
+    {
+     "dir": "pi5-msaa1-r2",
+     "config": "pi5-msaa1",
+     "svs_fps": 24.45,
+     "gpu_mhz": 955.0,
+     "temp_c": 83.2,
+     "throttled_any": 1.0,
+     "server_gpu_pct": 0.0,
+     "fdinfo_all_pct": 82.89,
+     "fdinfo_render_pct": 71.65,
+     "windows": {
+      "EFIS": 43.93
+     },
+     "trace": true,
+     "py_union": 812.25,
+     "py_sum": 828.47,
+     "py_bin": 112.64,
+     "py_render": 715.83,
+     "py_tfu": 0.0,
+     "py_overlap": 16.21,
+     "py_kinds": [
+      {
+       "rcl": 693,
+       "per_s": 24.6,
+       "render_ms": 25.5,
+       "render_p95_ms": 29.7,
+       "bin_ms": 4.37,
+       "render_ms_per_s": 627.2
+      },
+      {
+       "rcl": 543,
+       "per_s": 24.6,
+       "render_ms": 3.6,
+       "render_p95_ms": 5.98,
+       "bin_ms": 0.21,
+       "render_ms_per_s": 88.7
+      }
+     ],
+     "server_union": 0.0,
+     "other_union": {
+      "unattributed": 0.0
+     },
+     "all_union": 812.25,
+     "trace_clock": {
+      "min": 960,
+      "max": 960,
+      "mean": 960
+     },
+     "gpu_ms_s": 812.25,
+     "ms_per_frame": 33.22,
+     "server_ms_per_frame": 0.0
+    }
+   ],
+   "svs_fps": 24.41,
+   "svs_fps_range": [
+    24.38,
+    24.45
+   ],
+   "gpu_ms_s": 813.19,
+   "gpu_ms_s_range": [
+    812.25,
+    814.14
+   ],
+   "ms_per_frame": 33.3,
+   "ms_per_frame_range": [
+    33.22,
+    33.39
+   ],
+   "py_sum": 831.65,
+   "py_sum_range": [
+    828.47,
+    834.83
+   ],
+   "py_union": 813.19,
+   "py_union_range": [
+    812.25,
+    814.14
+   ],
+   "py_bin": 116.0,
+   "py_bin_range": [
+    112.64,
+    119.37
+   ],
+   "py_render": 715.64,
+   "py_render_range": [
+    715.46,
+    715.83
+   ],
+   "py_overlap": 18.45,
+   "py_overlap_range": [
+    16.21,
+    20.7
+   ],
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 957.5,
+   "gpu_mhz_range": [
+    955.0,
+    960.0
+   ],
+   "temp_c": 82.8,
+   "temp_c_range": [
+    82.4,
+    83.2
+   ],
+   "throttled_any": 1.0,
+   "throttled_any_range": [
+    1.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 83.34,
+   "fdinfo_all_pct_range": [
+    82.89,
+    83.78
+   ]
+  },
+  "pi5-split-fxaa": {
+   "config": "pi5-split-fxaa",
+   "n": 2,
+   "runs": [
+    {
+     "dir": "pi5-split-fxaa-r1",
+     "config": "pi5-split-fxaa",
+     "svs_fps": 19.82,
+     "gpu_mhz": 960.0,
+     "temp_c": 81.1,
+     "throttled_any": 1.0,
+     "server_gpu_pct": 0.0,
+     "fdinfo_all_pct": 103.7,
+     "fdinfo_render_pct": 96.08,
+     "windows": {
+      "EFIS": 38.26
+     },
+     "trace": true,
+     "py_union": 983.16,
+     "py_sum": 1034.65,
+     "py_bin": 75.68,
+     "py_render": 958.98,
+     "py_tfu": 0.0,
+     "py_overlap": 51.49,
+     "py_kinds": [
+      {
+       "rcl": 693,
+       "per_s": 19.8,
+       "render_ms": 22.42,
+       "render_p95_ms": 26.14,
+       "bin_ms": 2.48,
+       "render_ms_per_s": 444.1
+      },
+      {
+       "rcl": 600,
+       "per_s": 19.81,
+       "render_ms": 21.42,
+       "render_p95_ms": 24.75,
+       "bin_ms": 1.04,
+       "render_ms_per_s": 424.5
+      },
+      {
+       "rcl": 543,
+       "per_s": 19.8,
+       "render_ms": 4.56,
+       "render_p95_ms": 5.97,
+       "bin_ms": 0.3,
+       "render_ms_per_s": 90.4
+      }
+     ],
+     "server_union": 0.0,
+     "other_union": {},
+     "all_union": 983.16,
+     "trace_clock": {
+      "min": 960,
+      "max": 960,
+      "mean": 960
+     },
+     "gpu_ms_s": 983.16,
+     "ms_per_frame": 49.6,
+     "server_ms_per_frame": 0.0
+    },
+    {
+     "dir": "pi5-split-fxaa-r2",
+     "config": "pi5-split-fxaa",
+     "svs_fps": 19.21,
+     "gpu_mhz": 960.0,
+     "temp_c": 83.1,
+     "throttled_any": 1.0,
+     "server_gpu_pct": 0.0,
+     "fdinfo_all_pct": 102.43,
+     "fdinfo_render_pct": 94.79,
+     "windows": {
+      "EFIS": 37.43
+     },
+     "trace": true,
+     "py_union": 974.56,
+     "py_sum": 1023.83,
+     "py_bin": 76.41,
+     "py_render": 947.42,
+     "py_tfu": 0.0,
+     "py_overlap": 49.27,
+     "py_kinds": [
+      {
+       "rcl": 693,
+       "per_s": 19.31,
+       "render_ms": 22.64,
+       "render_p95_ms": 26.41,
+       "bin_ms": 2.53,
+       "render_ms_per_s": 437.3
+      },
+      {
+       "rcl": 600,
+       "per_s": 19.31,
+       "render_ms": 21.8,
+       "render_p95_ms": 25.74,
+       "bin_ms": 1.12,
+       "render_ms_per_s": 421.0
+      },
+      {
+       "rcl": 543,
+       "per_s": 19.31,
+       "render_ms": 4.62,
+       "render_p95_ms": 6.46,
+       "bin_ms": 0.3,
+       "render_ms_per_s": 89.2
+      }
+     ],
+     "server_union": 0.0,
+     "other_union": {},
+     "all_union": 974.56,
+     "trace_clock": {
+      "min": 960,
+      "max": 960,
+      "mean": 960
+     },
+     "gpu_ms_s": 974.56,
+     "ms_per_frame": 50.73,
+     "server_ms_per_frame": 0.0
+    }
+   ],
+   "svs_fps": 19.52,
+   "svs_fps_range": [
+    19.21,
+    19.82
+   ],
+   "gpu_ms_s": 978.86,
+   "gpu_ms_s_range": [
+    974.56,
+    983.16
+   ],
+   "ms_per_frame": 50.16,
+   "ms_per_frame_range": [
+    49.6,
+    50.73
+   ],
+   "py_sum": 1029.24,
+   "py_sum_range": [
+    1023.83,
+    1034.65
+   ],
+   "py_union": 978.86,
+   "py_union_range": [
+    974.56,
+    983.16
+   ],
+   "py_bin": 76.05,
+   "py_bin_range": [
+    75.68,
+    76.41
+   ],
+   "py_render": 953.2,
+   "py_render_range": [
+    947.42,
+    958.98
+   ],
+   "py_overlap": 50.38,
+   "py_overlap_range": [
+    49.27,
+    51.49
+   ],
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 960.0,
+   "gpu_mhz_range": [
+    960.0,
+    960.0
+   ],
+   "temp_c": 82.1,
+   "temp_c_range": [
+    81.1,
+    83.1
+   ],
+   "throttled_any": 1.0,
+   "throttled_any_range": [
+    1.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 103.06,
+   "fdinfo_all_pct_range": [
+    102.43,
+    103.7
+   ]
+  },
+  "pi5-split": {
+   "config": "pi5-split",
+   "n": 2,
+   "runs": [
+    {
+     "dir": "pi5-split-r1",
+     "config": "pi5-split",
+     "svs_fps": 19.8,
+     "gpu_mhz": 960.0,
+     "temp_c": 79.0,
+     "throttled_any": 0.0,
+     "server_gpu_pct": 0.0,
+     "fdinfo_all_pct": 99.85,
+     "fdinfo_render_pct": 92.23,
+     "windows": {
+      "EFIS": 38.14
+     },
+     "trace": true,
+     "py_union": 956.19,
+     "py_sum": 998.57,
+     "py_bin": 76.4,
+     "py_render": 922.17,
+     "py_tfu": 0.0,
+     "py_overlap": 42.38,
+     "py_kinds": [
+      {
+       "rcl": 693,
+       "per_s": 19.91,
+       "render_ms": 22.74,
+       "render_p95_ms": 26.32,
+       "bin_ms": 2.33,
+       "render_ms_per_s": 452.6
+      },
+      {
+       "rcl": 600,
+       "per_s": 19.91,
+       "render_ms": 19.2,
+       "render_p95_ms": 23.38,
+       "bin_ms": 1.19,
+       "render_ms_per_s": 382.2
+      },
+      {
+       "rcl": 543,
+       "per_s": 19.91,
+       "render_ms": 4.39,
+       "render_p95_ms": 6.34,
+       "bin_ms": 0.32,
+       "render_ms_per_s": 87.3
+      }
+     ],
+     "server_union": 0.0,
+     "other_union": {},
+     "all_union": 956.19,
+     "trace_clock": {
+      "min": 960,
+      "max": 960,
+      "mean": 960
+     },
+     "gpu_ms_s": 956.19,
+     "ms_per_frame": 48.29,
+     "server_ms_per_frame": 0.0
+    },
+    {
+     "dir": "pi5-split-r2",
+     "config": "pi5-split",
+     "svs_fps": 19.78,
+     "gpu_mhz": 960.0,
+     "temp_c": 83.0,
+     "throttled_any": 1.0,
+     "server_gpu_pct": 0.0,
+     "fdinfo_all_pct": 99.26,
+     "fdinfo_render_pct": 91.74,
+     "windows": {
+      "EFIS": 37.73
+     },
+     "trace": true,
+     "py_union": 951.78,
+     "py_sum": 991.55,
+     "py_bin": 75.24,
+     "py_render": 916.31,
+     "py_tfu": 0.0,
+     "py_overlap": 39.77,
+     "py_kinds": [
+      {
+       "rcl": 693,
+       "per_s": 19.88,
+       "render_ms": 22.75,
+       "render_p95_ms": 26.6,
+       "bin_ms": 2.28,
+       "render_ms_per_s": 452.3
+      },
+      {
+       "rcl": 600,
+       "per_s": 19.89,
+       "render_ms": 19.03,
+       "render_p95_ms": 22.48,
+       "bin_ms": 1.18,
+       "render_ms_per_s": 378.6
+      },
+      {
+       "rcl": 543,
+       "per_s": 19.88,
+       "render_ms": 4.3,
+       "render_p95_ms": 6.08,
+       "bin_ms": 0.32,
+       "render_ms_per_s": 85.5
+      }
+     ],
+     "server_union": 0.0,
+     "other_union": {},
+     "all_union": 951.78,
+     "trace_clock": {
+      "min": 960,
+      "max": 960,
+      "mean": 960
+     },
+     "gpu_ms_s": 951.78,
+     "ms_per_frame": 48.12,
+     "server_ms_per_frame": 0.0
+    }
+   ],
+   "svs_fps": 19.79,
+   "svs_fps_range": [
+    19.78,
+    19.8
+   ],
+   "gpu_ms_s": 953.99,
+   "gpu_ms_s_range": [
+    951.78,
+    956.19
+   ],
+   "ms_per_frame": 48.2,
+   "ms_per_frame_range": [
+    48.12,
+    48.29
+   ],
+   "py_sum": 995.06,
+   "py_sum_range": [
+    991.55,
+    998.57
+   ],
+   "py_union": 953.99,
+   "py_union_range": [
+    951.78,
+    956.19
+   ],
+   "py_bin": 75.82,
+   "py_bin_range": [
+    75.24,
+    76.4
+   ],
+   "py_render": 919.24,
+   "py_render_range": [
+    916.31,
+    922.17
+   ],
+   "py_overlap": 41.08,
+   "py_overlap_range": [
+    39.77,
+    42.38
+   ],
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 960.0,
+   "gpu_mhz_range": [
+    960.0,
+    960.0
+   ],
+   "temp_c": 81.0,
+   "temp_c_range": [
+    79.0,
+    83.0
+   ],
+   "throttled_any": 0.5,
+   "throttled_any_range": [
+    0.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 99.56,
+   "fdinfo_all_pct_range": [
+    99.26,
+    99.85
+   ]
+  }
+ }
+}
