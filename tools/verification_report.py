@@ -406,6 +406,38 @@ def deviation_rows(record):
     return rows
 
 
+def front_page_facts(records, missing=(), safety=None):
+    """Every number the front page shows (EVIDSITE1), read from the same records as the
+    tables. A repository with no record, or no trace document, is None: the page reads it
+    as no record, never as zero."""
+    repos = []
+    for r in records:
+        rows = requirement_rows(r)
+        defined = [x for x in rows if x["defined"]]
+        results = {}
+        for x in rows:
+            if x["tests"]:
+                results[x["result"]] = results.get(x["result"], 0) + 1
+        repos.append({
+            "name": r["name"],
+            "record": True,
+            "sha": r.get("sha", ""),
+            "run_url": r.get("run_url", ""),
+            "total": r["total"],
+            "counts": dict(r["counts"]),
+            "defined": len(defined),
+            "cited": sum(1 for x in rows if x["tests"]),
+            "defined_uncited": sum(1 for x in defined if not x["tests"]),
+            "cited_undefined": sum(1 for x in rows if x["tests"] and not x["defined"]),
+            "results": results,
+            "deviations_open": sum(1 for d in deviation_rows(r) if d["test"]["outcome"] == "xfailed"),
+        })
+    repos += [{"name": name, "record": None} for name, _ in missing]
+    trace = (safety or {}).get("trace_states")
+    return {"repos": repos,
+            "trace": {"rows": sum(trace.values()), "by_state": trace} if trace is not None else None}
+
+
 def blob_url(record, test):
     if not (record.get("repo") and record.get("sha")):
         return ""
@@ -781,6 +813,31 @@ def hazards_by_requirement(md_text):
     return out
 
 
+TRACE_SRC = "autopilot_trim_trace.md"
+
+
+def trace_states(md_text):
+    """State -> how many trace rows (RA-n, RT-n) carry it, in first-seen order. The state is
+    the State cell's first sentence: "Partly shown. The relay half is not built" counts as
+    "Partly shown"."""
+    out = {}
+    col = None
+    for line in md_text.splitlines():
+        if not line.lstrip().startswith("|"):
+            col = None
+            continue
+        cells = _cells(line)
+        if col is None:
+            col = cells.index("State") if "State" in cells else -1
+            continue
+        if col < 0 or col >= len(cells) or not _row_id(cells):
+            continue
+        state = re.split(r"\.(?:\s|$)|\s\(", cells[col].replace("*", ""), maxsplit=1)[0].strip()
+        if state:
+            out[state] = out.get(state, 0) + 1
+    return out
+
+
 def _slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
@@ -966,7 +1023,8 @@ def safety_site(safety_dir, records):
                                                  records, pages, p["hazards"])
         if p["hazards"]:
             hazards_by_id = hazards_by_requirement(texts[p["src"]])
-    return files, {"pages": pages, "hazards_by_id": hazards_by_id}
+    return files, {"pages": pages, "hazards_by_id": hazards_by_id,
+                   "trace_states": trace_states(texts[TRACE_SRC])}
 
 
 SIM_FILE = "fix-gateway-sim.json"

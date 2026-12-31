@@ -619,3 +619,66 @@ def test_simulator_record_is_sanitized_and_carries_no_board_id(record, tmp_path)
     body = re.sub(r"<[^>]+>", " ", sec).lower()
     for word in vr.BANNED_WORDS:
         assert not re.search(rf"\b{word}\b", body), word
+
+
+# ---------------------------------------------------------------- front page facts (EVIDSITE1)
+
+def test_front_page_facts_match_the_record_by_hand(record):
+    # The fixture, counted by hand: four IDs defined, XX-BANK-001 passes (two tests),
+    # XX-LIM-001 is an open deviation, XX-GAP-002 fails (strict xpass), XX-NONE-001 is cited
+    # by nothing; five tests; one strict xfail still open.
+    record["name"] = "demo"
+    (repo,) = vr.front_page_facts([record])["repos"]
+    assert repo["record"] is True
+    assert repo["total"] == 5
+    assert repo["counts"] == {"passed": 2, "failed": 1, "xfailed": 1, "xpassed_strict": 1}
+    assert repo["defined"] == 4
+    assert repo["cited"] == 3
+    assert repo["defined_uncited"] == 1
+    assert repo["cited_undefined"] == 0
+    assert repo["results"] == {"pass": 1, "open deviation": 1, "fail": 1}
+    assert repo["deviations_open"] == 1
+    assert repo["sha"] == "abc1234def"
+    assert repo["run_url"].endswith("/actions/runs/9")
+
+
+def test_a_missing_record_is_none_not_zero(record):
+    record["name"] = "demo"
+    facts = vr.front_page_facts([record], missing=[("fix-gateway", "not published")])
+    gw = next(r for r in facts["repos"] if r["name"] == "fix-gateway")
+    assert gw == {"name": "fix-gateway", "record": None}
+    assert facts["trace"] is None, "no safety documents read means no trace counts, not zero"
+
+
+def test_trace_states_count_the_first_sentence_of_each_state_cell():
+    md = textwrap.dedent('''
+        | ID | Source | Copy |
+        |---|---|---|
+        | S1 | 14 CFR 23.1329 | copy |
+
+        | ID | Requirement | State | Item |
+        |---|---|---|---|
+        | RA-1 | a | Shown | |
+        | RA-2 | b | Partly shown. The relay half is not built | X |
+        | RA-3 | c | **Not shown** | |
+        | RT-1 | d | Shown, in software | |
+        | RT-2 | e | Not shown (see RA-3) | |
+        | RT-3 | f | Partly shown | |
+    ''')
+    assert vr.trace_states(md) == {"Shown": 1, "Partly shown": 2, "Not shown": 2,
+                                   "Shown, in software": 1}
+
+
+def test_trace_counts_reach_the_facts_through_the_safety_site(record, tmp_path):
+    record["name"] = "demo"
+    _, safety = vr.safety_site(_safety_dir(tmp_path), [record])
+    assert vr.front_page_facts([record], safety=safety)["trace"] == {
+        "rows": 1, "by_state": {"Not shown": 1}}
+
+
+def test_every_row_of_the_real_trace_is_counted_once():
+    text = (REAL_SAFETY / "autopilot_trim_trace.md").read_text(encoding="utf-8")
+    ids = re.findall(r"^\|\s*\**(R[AT]-\d+)\**\s*\|", text, re.M)
+    states = vr.trace_states(text)
+    assert sum(states.values()) == len(ids) == len(set(ids))
+    assert len(states) <= 8, f"a State cell's wording leaked into the state name: {states}"
