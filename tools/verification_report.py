@@ -590,6 +590,8 @@ tr:target td{background:var(--surface-raised)}
 details{margin:var(--s2) 0}
 summary{cursor:pointer}
 .unlisted{border-bottom:1px dotted var(--ink-2)}
+details.more{margin:var(--s1) 0 0}
+details.more summary{font-size:12px;color:var(--ink-2)}
 .tgt{display:block}
 @media (max-width:760px){
  main{padding:var(--s4)} .bar{padding:var(--s3) var(--s4)} h1{font-size:21px}
@@ -743,7 +745,7 @@ def _shell(title, current, nav, records, missing, body, *, notice, sim=None, gen
     h.append(f"<p class=prov>{prov}</p>" if prov else
              f"<p class=prov>Generated <span class=data>{_e(gen)}</span> from the CI runs of "
              f"{_provenance(records, missing)}. Nothing here is written by hand."
-             + (" Every number links to the rows behind it." if front else "") + "</p>")
+             + (" Every count in a tile links to the rows it counts." if front else "") + "</p>")
     if not front:
         h.append(f'<div class="notice slim" id=standing-text><span class=label>Read this first</span>'
                  f"<p>{notice}</p></div>")
@@ -808,6 +810,11 @@ def _filter_css(anchors, scope):
     return "".join(f"#{a}:target~{scope} tr.row:not(.k-{a}){{display:none}}" for a in anchors)
 
 
+def _active_chip_css(anchors):
+    """The jump-strip chip of the filter that is on gets the accent outline."""
+    return "".join(f'#{a}:target~* a[href="#{a}"]{{border-color:var(--accent)}}' for a in anchors)
+
+
 def _targets(anchors):
     return "".join(f"<i class=tgt id={a}></i>" for a in anchors)
 
@@ -855,7 +862,7 @@ def render_page(records, missing=(), safety=None, sim=None, generated=""):
                     "that no spec in this repository defines" if repo["cited"]
                     else "its tests cite no requirement of their own")
             if issue:
-                what += f", until {issue[0]} lands"
+                what += f"; tracked in {issue[2]}"
             href = issue[1] if issue else tests_href(name)
             body.append(_block(f"Requirements in the {name} specs",
                                (href, issue[2]) if issue else None,
@@ -919,7 +926,7 @@ def render_page(records, missing=(), safety=None, sim=None, generated=""):
         _tile(f"{SIM_HTML}#fail", verdicts.count("FAIL") if sim else None, "fail", "flights fail",
               "a check outside its tolerance"),
         _tile(f"{SIM_HTML}#open", sum(v not in ("PASS", "FAIL") for v in verdicts) if sim else None,
-              "xfail", "open findings", "flights expected to fail until a gap closes"),
+              "xfail", "open findings", "flights with a known gap not yet closed"),
         _tile(f"{REQUIREMENTS_HTML}#deviations", devs, "xfail", "known gaps",
               "the deviation register: strict expected-fail tests"),
         _tile(TESTED_WHERE_HTML, "no reports", "none", "tested where",
@@ -991,11 +998,14 @@ def render_requirements(records, missing=(), safety=None, generated=""):
     devs = [(r, deviation_rows(r)) for r in records]
     n_devs = sum(len(d) for _, d in devs)
     targets = ["all"]
+    # "All 354 (353 pyEfis, 1 fix-gateway)": the front page counts per repository.
+    per_repo = (" (" + ", ".join(f"{_n(len(rows))} {_e(r['name'])}" for r, rows in all_rows) + ")"
+                if len(all_rows) > 1 else "")
     body = ["<p class=intro>Each requirement links to the tests that cite it, at the exact commit that "
-            "was run. A requirement defined in a spec that no test cites is listed too, as open.</p>",
-            '<ul class=jump aria-label="Show rows">'
-            f'<li><a href="#all">All <b>{_n(n_rows)}</b></a></li>'
-            f'<li><a href="#deviations">{_st("xfail", "known gaps")}<b>{_n(n_devs)}</b></a></li></ul>']
+            "was run. A requirement defined in a spec that no test cites is listed too, as open.</p>"]
+    strip = ('<ul class=jump aria-label="Show rows">'
+             f'<li><a href="#all">All <b>{_n(n_rows)}</b>{per_repo}</a></li>'
+             f'<li><a href="#deviations">{_st("xfail", "known gaps")}<b>{_n(n_devs)}</b></a></li></ul>')
     sections = []
     for r, rows in all_rows:
         name = r["name"]
@@ -1018,13 +1028,14 @@ def render_requirements(records, missing=(), safety=None, generated=""):
             jump.append(f'<li><a href="#{name}-{_result_anchor(res)}">{_st(_result_kind(res), _result_word(res))}'
                         f"<b>{_n(counts.get(res, 0))}</b></a></li>")
         targets += [f"{name}-all", f"{name}-cited"] + [f"{name}-{_result_anchor(res)}" for res in shown]
-        sections.append(f'<ul class=jump aria-label="Show {_e(name)} rows">' + "".join(jump) + "</ul>")
+        # A page fact, above the strip, so it does not read as a caption for filtered rows.
         sections.append(f"<p class=muted>{_n(cited)} of {_n(len(rows))} requirement IDs are cited by at "
-                         "least one test.</p>")
+                        "least one test.</p>")
+        sections.append(f'<ul class=jump aria-label="Show {_e(name)} rows">' + "".join(jump) + "</ul>")
         sections.append("<table class=cards><tr class=head><th>Requirement</th><th>Title (from the spec)</th>"
                          "<th>Tests</th><th>Last result</th></tr>")
         for x in rows:
-            tests = "<br>".join(_test_link(r, t) for t in x["tests"]) or "<span class=muted>no test cites it</span>"
+            tests = _test_list(r, x["tests"])
             doc = (f'<span class=sub>{_e(x["doc"])}' if x["doc"]
                    else "<span class=sub>no spec definition found")
             hz = hazards_by_id.get(x["id"], [])
@@ -1039,7 +1050,7 @@ def render_requirements(records, missing=(), safety=None, generated=""):
                              f'<td data-k="Title">{_e(x["title"])}{doc}</td><td data-k="Tests">{tests}</td>'
                              f'<td data-k="Last result">{_st(_result_kind(x["result"]), _result_word(x["result"]))}</td></tr>')
         sections.append("</table>")
-    body += [_targets(targets), "<div class=reqs>"] + sections + ["</div>"]
+    body += [_targets(targets), strip, "<div class=reqs>"] + sections + ["</div>"]
     for name, why in missing:
         body.append(f"<h2>{_e(name)}</h2><p class=empty>{_st('none', 'no record')} {_e(why)}</p>")
 
@@ -1047,8 +1058,8 @@ def render_requirements(records, missing=(), safety=None, generated=""):
                 f"gap{'s' if n_devs != 1 else ''}</h2>")
     body.append("<p class=intro>Each entry is a known gap carried as a strict expected-failure test. It is "
                 "expected to fail today; the day the feature lands the test passes, the CI run goes "
-                "red, and the entry has to be closed on purpose. A test expected to fail without "
-                "strict is counted with its run, not here.</p>")
+                "red, and the entry has to be closed on purpose. A test marked expected to fail, but not "
+                "strict, is counted with its run, not here.</p>")
     for r, ds in devs:
         if not ds:
             continue
@@ -1062,10 +1073,26 @@ def render_requirements(records, missing=(), safety=None, generated=""):
         body.append("</table>")
     if not n_devs:
         body.append("<p class=empty>No strict expected-failure gap trackers in the published runs.</p>")
-    style = _filter_css(targets, ".reqs")
+    style = _filter_css(targets, ".reqs") + _active_chip_css(targets)
     return _shell("Requirements, their tests, and the last result", REQUIREMENTS_HTML,
                   nav_items(records, safety["pages"]), records, missing, body,
                   notice=_e(STANDING_TEXT), generated=generated, style=style)
+
+
+TESTS_SHOWN = 3
+
+
+def _test_list(record, tests):
+    """A requirement's tests: the first TESTS_SHOWN, then the rest collapsed, so a row
+    citing 88 tests stays one row (Design review, AER-9561)."""
+    if not tests:
+        return "<span class=muted>no test cites it</span>"
+    links = [_test_link(record, t) for t in tests]
+    shown = "<br>".join(links[:TESTS_SHOWN])
+    if len(links) <= TESTS_SHOWN:
+        return shown
+    return (f"{shown}<details class=more><summary>and {len(links) - TESTS_SHOWN} more</summary>"
+            + "<br>".join(links[TESTS_SHOWN:]) + "</details>")
 
 
 def render_tests(record, records, missing=(), pages=(), generated=""):

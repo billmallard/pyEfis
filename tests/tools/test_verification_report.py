@@ -795,3 +795,49 @@ def test_the_trace_page_lists_its_rows_by_state_for_the_front_page_links(record,
     for state, n in states.items():
         sec = re.search(rf'<h3 id=state-{vr._slug(state)}>.*?</h3><p>(.*?)</p>', trace)
         assert sec and len(re.findall(r'<a href="#R[AT]-\d+">', sec.group(1))) == n, state
+
+
+# ---------------------------------------------------------------- review changes (Design AER-9561, Safety AER-9562)
+
+def test_a_repository_without_requirement_ids_names_its_issue_not_a_backlog_code(record, tmp_path):
+    gw = dict(record, name="fix-gateway", requirements={})
+    p = tmp_path / "fgw.json"
+    p.write_text(json.dumps(gw))
+    rc, site = _site(tmp_path, _safety_dir(tmp_path), [str(p)])
+    assert rc == 0
+    page = site["index.html"]
+    assert "none defined yet" in page
+    assert "; tracked in fix-gateway#303</span>" in page
+    assert "CERT9b" not in vr.visible_text(page)
+
+
+def test_the_provenance_line_claims_only_that_tile_counts_are_links(record, tmp_path):
+    page = _page_text(record, tmp_path)
+    assert "Every count in a tile links to the rows it counts." in page
+    assert "Every number links" not in page
+
+
+def test_a_long_test_list_shows_three_and_collapses_the_rest(record):
+    tests = [dict(_by_name(record, "test_bank"), nodeid=f"tests/test_demo.py::test_{i}") for i in range(5)]
+    cell = vr._test_list(record, tests)
+    shown, rest = cell.split("<details class=more>")
+    assert shown.count("<a ") == 3
+    assert "<summary>and 2 more</summary>" in rest and rest.count("<a ") == 2
+    assert "<details" not in vr._test_list(record, tests[:3])
+
+
+def test_the_active_filter_chip_is_marked_and_the_cited_line_is_above_the_strip(record, tmp_path):
+    rc, site = _site(tmp_path, _safety_dir(tmp_path))
+    req = site["requirements.html"]
+    for a in ("all", "demo-all", "demo-cited", "demo-open", "demo-pass", "demo-fail"):
+        assert f'#{a}:target~* a[href="#{a}"]{{border-color:var(--accent)}}' in req, a
+    assert req.index("requirement IDs are cited by at least one test") < req.index('aria-label="Show demo rows"')
+
+
+def test_the_global_all_count_says_what_it_adds_up(record, tmp_path):
+    other = dict(record, name="other")
+    p = tmp_path / "other.json"
+    p.write_text(json.dumps(other))
+    rc, site = _site(tmp_path, _safety_dir(tmp_path), [str(tmp_path / "out" / "rec.json"), str(p)])
+    assert rc == 0
+    assert '<a href="#all">All <b>8</b> (4 demo, 4 other)</a>' in site["requirements.html"]

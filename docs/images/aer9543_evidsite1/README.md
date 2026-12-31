@@ -11,7 +11,7 @@ and `docs/safety/` on this branch. The layout is Design's board, which is in the
 | `requirements-1280.png` | The requirements page shell: nav, back link, provenance, standing-text plate, jump strips, table |
 | `requirements-pyEfis-open-390.png` | `requirements.html#pyEfis-open` at phone width: the front page's "165 open" tile filters to those rows (CSS `:target`, no script), and the rows become one card each |
 
-Sizes from the same run: `index.html` 18,579 bytes (the live single page was 7,180,363);
+Sizes from the same run: `index.html` 18,683 bytes (the live single page was 7,180,363);
 `requirements.html` 492 KB; `tests-pyEfis.html` 4.4 MB; `tests-fix-gateway.html` 3.3 MB.
 
 ```sh
