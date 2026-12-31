@@ -341,6 +341,11 @@ _FONT_FIT_ASPECT = 1.0
 class FlightPlan(QWidget):
     """The `flight_plan` instrument widget."""
 
+    # TOUCHADJ1: the page is a touch surface already (list scroll, taps,
+    # plate drag), so a finger drag on it is never a knob turn, and no
+    # - / + pads are shown over it.
+    touch_adjust = False
+
     # The bridge calls back on whichever thread wrote the key (the FIX
     # client thread on a live bus); a QTimer may only be started from the
     # thread it lives in, so the commit timer is armed through this signal.
