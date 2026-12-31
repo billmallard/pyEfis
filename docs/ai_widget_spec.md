@@ -65,10 +65,13 @@ the fail scene. `AOA` quality is tracked separately
 ## 4. Flags, alerts, and recovery annunciation (requirements)
 
 Standards basis: AC 25-11B **Appendix A** §A.2.2–A.2.6 (p.70), **Table 4-1** (p.27),
-the unusual-attitude **de-clutter** guidance (p.47), §6.2.1.7 (failure flags, p.51), and
+the unusual-attitude **de-clutter** guidance (p.47), §4.6.4–4.6.5 (detecting and indicating
+lost or erroneous primary flight information, p.25), §6.2.1.7 (failure flags, p.51), and
 **§25.1301** as AC 25-11B §A.3 applies it (continued function in unusual attitudes /
 rapid maneuvers; the current rule, revised in 2024, has no paragraph on continued
-function, and its (a) reads "of a kind and design appropriate to its intended function");
+function, and its (a) reads "of a kind and design appropriate to its intended function";
+the current §25.1309(a)(1) requires that equipment "perform as intended under the airplane
+operating and environmental conditions");
 `avionics_reference.md` §2.
 
 **Governing rule.** Primary attitude must never present misleading information and must
@@ -78,7 +81,7 @@ test catalog (§5). **Status** is the widget as of this writing.
 
 | ID | Requirement | Trigger | Required response | Cite | Status |
 |----|-------------|---------|-------------------|------|--------|
-| **AI-ANN-001** | Attitude-fail annunciation | `PITCH`/`ROLL` fail | Remove attitude; show a clear fail display ("XXX"), level and centred, including a fail already set when the screen is built | Table 4-1 p.27; §6.2.1.7 p.51; §25.1301 | **DONE** — `fail_scene`; at boot, IFLAG6 (pyEfis #705) |
+| **AI-ANN-001** | Attitude-fail annunciation | `PITCH`/`ROLL` fail | Remove attitude; show a clear fail display ("XXX"), level and centred, including a fail already set when the screen is built | §4.6.4 p.25; Table 4-1 p.27; §6.2.1.7 p.51 | **DONE** — `fail_scene`; at boot, IFLAG6 (pyEfis #705) |
 | **AI-FAIL-001** | A stale attitude removed, a suspect one greyed | `PITCH`/`ROLL`/`ALAT`/`TAS` old or bad | Old (expired TOL, or never written): the fail scene, red **XXX**, as AI-ANN-001, since a source that stopped leaves the attitude frozen. Bad: grey sky/land, attitude still drawn | FHA A8; Bill's ruling on pyEfis #706 (IFLAG7, 2026-12-25: old is removed, no exception); AC 25-11B §4.2 | **DONE** — `getAIRemoved()` |
 | **AI-SVS-001** | No synthetic terrain without a valid position | `LAT`/`LONG`/`TALT` old, bad, fail or undefined | Remove the terrain, brown attitude ground, amber **SVS UNAVAIL**; restore when all three are valid | widget convention (same state as a GL failure); `svs_rendering.md` failure policy | **DONE** — `_svs_position_valid` |
 | **AI-SVS-002** | SVS camera height is geometric, not indicated | always | The camera height is `TALT`; `ALT` and the baro setting never move the terrain, and there is no `ALT` fallback (an install with no `TALT` writer gets AI-SVS-001's **SVS UNAVAIL**) | Bill's ruling SVSALT1 (AER-6409); a baro setting 1 inHg off moves indicated altitude about 900 ft | **DONE** — `_positionValueChanged` |

@@ -923,6 +923,8 @@ def test_the_walkthrough_page_shows_each_step_from_its_source(tmp_path, monkeypa
     assert "commit/0123456789abcdef" in walk and "actions/runs/7" in walk
     assert '<span class="st pass">pass</span>' in walk
     assert "act only when the flags are set" in walk and 'href="hazard_assessment.html#O2"' in walk
+    assert "should be independent of the failure mechanism" in walk, "the 4.6.5 limit"
+    assert 'href="hazard_assessment.html#H5"' in walk and 'href="hazard_assessment.html#PFD-1"' in walk
     for key in ("before", "after"):
         assert (site / vr.WALK_ASSETS / WALK[key]).read_bytes() == (REAL_DOCS / WALK["images"] / WALK[key]).read_bytes()
         assert f'<img src="{vr.WALK_ASSETS}/{WALK[key]}"' in walk

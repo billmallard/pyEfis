@@ -1563,6 +1563,19 @@ WALK_ASSETS = "ai-ann-001"
 AC_25_11B = "https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_25-11B.pdf"
 # One entry per source the spec's Cite cell names for the requirement, matched by ``cite``.
 WALK_SOURCES = (
+    {"cite": "4.6.4",
+     "doc": "AC 25-11B, Electronic Flight Displays (10/07/14)",
+     "where": "paragraph 4.6.4: page 4-5, page 25 of the PDF",
+     "url": AC_25_11B,
+     "quote": ("There should be a means to detect the loss or erroneous primary flight information, "
+               "either as a result of a display system failure or the failure of an associated sensor. "
+               "When loss or malfunction of primary flight information is detected, the means used to "
+               "indicate the lost or erroneous information should ensure that the erroneous information "
+               "will not be used by the flightcrew (for example, removal of the information from the "
+               "display or placement of an \u201cX\u201d through the failed display).",),
+     "says": "What the display does once a failure is detected: take the attitude away or mark it, so "
+             "it is not flown. This is the paragraph the requirement carries out. Its first sentence, "
+             "detecting the failure, is not this requirement's: see the last section."},
     {"cite": "Table 4-1",
      "doc": "AC 25-11B, Electronic Flight Displays (10/07/14)",
      "where": "Table 4-1, Example Safety Objectives for Attitude Failure Conditions: page 4-7, "
@@ -1571,7 +1584,8 @@ WALK_SOURCES = (
      "quote": ("Loss of all attitude displays, including standby display: Catastrophic",
                "Loss of all primary attitude displays: Major – Hazardous",
                "Display of misleading attitude information on one primary display: Hazardous"),
-     "says": "How bad a failure of attitude is. It does not say how a failure is shown."},
+     "says": "How bad a failure of attitude is, on a transport airplane with two primary displays and "
+             "a standby. It does not say how a failure is shown."},
     {"cite": "6.2.1.7",
      "doc": "AC 25-11B, Electronic Flight Displays (10/07/14)",
      "where": "paragraph 6.2.1.7: page 6-2, page 51 of the PDF",
@@ -1579,15 +1593,6 @@ WALK_SOURCES = (
      "quote": ("Failure flags should be presented in the location of the information they reference "
                "or replace.",),
      "says": "Where the failure is shown: in place of the attitude it removes."},
-    {"cite": "25.1301",
-     "doc": "14 CFR 25.1301, Function and installation, as AC 25-11B applies it",
-     "where": "AC 25-11B Appendix A, paragraph A.3.1: page A-1, page 70 of the PDF",
-     "url": AC_25_11B,
-     "quote": ("Primary flight information must continue to be displayed in conditions of unusual "
-               "attitudes or in rapid maneuvers (§ 25.1301).",),
-     "says": "Primary attitude has to keep working through the attitudes it is most needed in. "
-             "The rule itself was revised in 2024 and now has no paragraph on continued function; "
-             "the spec cites it through this paragraph of the AC."},
 )
 
 
@@ -1696,7 +1701,8 @@ def render_walk(records, docs_dir, safety, missing=(), generated=""):
         s.append(_missing("Cited by the spec, with no quotation on this page yet: " + ", ".join(unquoted) + "."))
     s.append("<p class=muted>The spec's sources are written for transport airplanes (14 CFR Part 25). "
              "The hazard assessment in step 3 grades severity by AC 23.1309-1E Appendix 1 instead, "
-             "for a small airplane.</p>")
+             "for a small airplane. Its grades need not match Table 4-1: they are for a single-pilot small "
+             "airplane, worst case.</p>")
     body.append(_step(1, "FAA source", "What the FAA material says", s))
 
     # 2. Requirement
@@ -1800,6 +1806,16 @@ def render_walk(records, docs_dir, safety, missing=(), generated=""):
         o2 = f'<a href="{_e(hazard_href)}#O2">O2</a>' if hazard_href else "O2"
         s.append(f"<p>Nothing in the software compares the attitude with the standby instrument; "
                  f"finding a wrong attitude marked valid is left to the pilot's scan ({o2}).</p>")
+        pfd1 = f'<a href="{_e(hazard_href)}#PFD-1">PFD-1</a>' if hazard_href else "PFD-1"
+        h5 = f'<a href="{_e(hazard_href)}#H5">H5</a>' if hazard_href else "H5"
+        s.append("<p>The XXX is drawn by the same program, on the same computer, as the attitude it "
+                 "replaces. If that program or its computer stops, no XXX appears: the screen goes blank, "
+                 "or, if the program hangs, keeps the last attitude. AC 25-11B 4.6.5 asks that the "
+                 "indication be independent of the failure:</p><blockquote><p>The means used to indicate "
+                 "the lost or erroneous information, when it is detected, should be independent of the "
+                 "failure mechanism.</p></blockquote>"
+                 f"<p>Here that role falls to the independent standby ({pfd1}) and, for a hang, the freeze "
+                 f"monitor ({h5}) within the limits PFD-2 states.</p>")
     else:
         s.append(_missing("Hazard row PFD-2 no longer says the requirement acts only on flagged data; "
                           "this section cannot be read from it."))
