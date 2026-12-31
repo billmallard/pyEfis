@@ -10,46 +10,50 @@
 #  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 #  GNU General Public License for more details.
 
-"""Change a focused value by touch alone (TOUCHADJ1, pyEfis #1192).
+"""Change a focused value by dragging a finger on it (TOUCHADJ1, pyEfis #1192).
 
-A touch puts edit focus on a value (pyEfis #308); this module lets the finger
-then turn it, for when the knob has failed or a panel has none. Two ways, both
-ending on the focus owner's ``wheel_turn(steps, outer)`` and
-``wheel_push(pressed)`` -- the path the mouse wheel already takes (#321) -- so
-no instrument has edit code of its own for touch and no encoder key is
-written:
+A touch puts edit focus on a value (pyEfis #308); a drag then turns it, for
+when the knob has failed or a panel has none. Bill picked drag alone over
+on-screen pads (2026-12-31, on AER-9579). Every step ends on the focus
+owner's ``wheel_turn(steps, outer)`` and the push on ``wheel_push(pressed)``,
+the path the mouse wheel already takes (#321), so no instrument has edit code
+of its own for touch and no encoder FIX key is written.
 
-- **Drag.** With a value already focused, press on it and move: up steps it
-  up, one step per :data:`STEP_MM` on the glass, no acceleration and no
-  coasting. On a value with an outer ring, the first :data:`LOCK_MM` of travel
-  picks the axis for the rest of the drag: up/down is the inner knob (fine),
-  left/right the outer ring (coarse), as a horizontal mouse wheel is. Press
-  and hold still for :data:`HOLD_MS` is the knob push, held until the finger
-  lifts. The first touch on an unfocused value only takes focus: the drag is
-  armed only when the press lands on the value that already has it.
-- **Pads.** While a value has focus, a strip of pads sits beside it, never
-  over it: ``+`` / ``-`` (inner), ``++`` / ``--`` (outer, when the value has
-  one) and ``PUSH``. A held pad repeats at a fixed rate.
+- **The first touch only focuses.** The drag is armed only when the press lands
+  on the value that already has focus; a press anywhere else is the old
+  touch-away / touch-focus path, so a stray touch or a long swipe on an
+  unfocused value never changes it.
+- **Up steps up**, one step per :data:`STEP_MM` of travel on the glass, counted
+  from the press point: no acceleration, no coasting, and moving back over the
+  same ground steps back exactly as far. The finger may leave the value's box.
+- **On a value with an outer ring**, the first :data:`LOCK_MM` of travel picks
+  the axis for the rest of the drag: up/down is the inner knob (fine),
+  left/right the outer ring (coarse), as a horizontal mouse wheel is.
+- **Press and hold still** for :data:`HOLD_MS` is the knob push, held until the
+  finger lifts (a digit-entry value's confirm, a radio's flip-flop).
+- **While the finger is down**, a readout above the value shows it magnified,
+  so the finger never hides it (skipped on a GL-backed widget, whose grab is
+  unsafe on the Pi: CLAUDE.md, AER-2002).
 
-``main: touchAdjust`` picks ``both`` (default while this is a prototype),
-``drag``, ``pads`` or ``off``. Values whose whole surface is already a touch
-surface (the flight-plan page, a checklist, a list box) opt out with a class
-attribute ``touch_adjust = False``: their list scroll wins.
+``main: touchDrag`` (default on) turns it off panel-wide. A value whose whole
+surface is already a touch surface (the flight-plan page) opts out with a class
+attribute ``touch_adjust = False``; its list scroll wins. A region another
+gesture owns (the system menu's corner swipe) registers with
+:func:`add_exclusion`, and a press there never arms a drag.
 """
 
 import logging
 import math
 
 from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
-from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPen
-from PyQt6.QtWidgets import QAbstractButton, QWidget
+from PyQt6.QtGui import QPainter, QPen
+from PyQt6.QtWidgets import QWidget
 
 from pyefis import display_metrics
 from pyefis.screens import color_tokens
 
 logger = logging.getLogger(__name__)
 
-# --- drag -------------------------------------------------------------------
 # One step per this much travel on the glass. Fixed: no acceleration, so the
 # value moves exactly with the finger and stops when it stops.
 STEP_MM = 4.0
@@ -58,41 +62,50 @@ LOCK_MM = 2.5
 # Press and hold still this long on the focused value: the knob push.
 HOLD_MS = 700
 
-# --- pads -------------------------------------------------------------------
-PAD_MM = 20.0          # CAP-1107: at least 20 mm where the panel has room
-PAD_MIN_MM = 9.0       # smallest a pad shrinks to on a crowded panel
-PAD_GAP_MM = 2.0
-PAD_REPEAT_DELAY_MS = 450
-PAD_REPEAT_MS = 150    # fixed rate: about 6.7 steps a second
+# The readout: the value's box at this scale, this far above the value (a
+# fingertip is about 10 mm across), refreshed this often while shown.
+READOUT_SCALE = 1.6
+READOUT_GAP_MM = 12.0
+READOUT_REFRESH_MS = 66
 
-MODES = ("both", "drag", "pads", "off")
-_mode = "both"
-
-
-def set_mode(mode):
-    global _mode
-    mode = str(mode or "both").strip().lower()
-    if mode not in MODES:
-        logger.warning("touchAdjust %r is not one of %s; using both", mode,
-                       ", ".join(MODES))
-        mode = "both"
-    _mode = mode
+_enabled = True
+_exclusions = []
 
 
-def mode_from_config(main_config):
-    return (main_config or {}).get("touchAdjust", "both")
+def set_enabled(on):
+    global _enabled
+    _enabled = bool(on)
 
 
-def mode():
-    return _mode
+def enabled_from_config(main_config):
+    """``main: touchDrag``; on unless the panel turns it off."""
+    return bool((main_config or {}).get("touchDrag", True))
 
 
-def drag_on():
-    return _mode in ("both", "drag")
+def enabled():
+    return _enabled
 
 
-def pads_on():
-    return _mode in ("both", "pads")
+def add_exclusion(test):
+    """``test(global_pos) -> bool``: a press where it answers True never arms a
+    drag. The system menu registers its corner-swipe start zone here."""
+    if test not in _exclusions:
+        _exclusions.append(test)
+
+
+def remove_exclusion(test):
+    if test in _exclusions:
+        _exclusions.remove(test)
+
+
+def _excluded(global_pos):
+    for test in list(_exclusions):
+        try:
+            if test(global_pos):
+                return True
+        except Exception:   # a dead window's test: ignore it
+            logger.debug("touch adjust: exclusion test failed", exc_info=True)
+    return False
 
 
 def _instrument_allows(inst):
@@ -163,20 +176,29 @@ class TouchDrag:
     """One drag on the focused value, from press to release. Built by
     ``edit_focus``'s application filter when a press lands on the value that
     already has focus; it turns ``owner`` through ``wheel_turn`` /
-    ``wheel_push`` only while ``owner`` still holds focus."""
+    ``wheel_push`` only while ``owner`` still holds focus. ``source`` is
+    ``"mouse"`` or ``"touch"``: touch delivers each contact twice (touch
+    events, then the mouse events Qt synthesises), and the filter feeds a drag
+    only from the stream that started it."""
 
-    def __init__(self, owner, inst, global_pos, still_owner):
+    def __init__(self, owner, inst, global_pos, still_owner, source="mouse"):
         self.owner = owner
+        self.inst = inst
+        self.source = source
         self.start = QPointF(global_pos)
         self._still_owner = still_owner   # () -> is owner still the holder?
         self.stepper = DragStepper(px_per_mm(inst), _has_outer(inst))
         self.pushed = False
-        self._last = QPointF(global_pos)
         self._hold = QTimer()
         self._hold.setSingleShot(True)
         self._hold.timeout.connect(self._hold_fired)
         if callable(getattr(owner, "wheel_push", None)):
             self._hold.start(HOLD_MS)
+        self.readout = None
+        try:
+            self.readout = show_readout(owner, inst)
+        except Exception:   # an aid; never let it break the drag
+            logger.exception("touch adjust: could not show the readout")
 
     def active(self):
         return self._still_owner()
@@ -187,7 +209,6 @@ class TouchDrag:
         if not self.active():
             self.cancel()
             return False
-        self._last = QPointF(global_pos)
         dx = global_pos.x() - self.start.x()
         dy = global_pos.y() - self.start.y()
         if self.pushed:
@@ -197,6 +218,8 @@ class TouchDrag:
         steps, outer = self.stepper.moved(dx, dy)
         if steps:
             self.owner.wheel_turn(steps, outer)
+            if self.readout is not None:
+                self.readout.refresh()
         return self.stepper.axis is not None
 
     def _hold_fired(self):
@@ -207,6 +230,7 @@ class TouchDrag:
 
     def release(self):
         self._hold.stop()
+        hide_readout()
         if self.pushed:
             self.pushed = False
             # The push may already have ended focus; the release still goes,
@@ -215,160 +239,42 @@ class TouchDrag:
 
     def cancel(self):
         self._hold.stop()
+        hide_readout()
 
 
-# --- pads -------------------------------------------------------------------
+def begin_drag(owner, global_pos, still_owner, source="mouse"):
+    """A press landed on the focused value: a :class:`TouchDrag` for it, or
+    None when drag is off, the value opts out, or the press is in a region
+    another gesture owns."""
+    if not _enabled or _excluded(global_pos):
+        return None
+    focused = getattr(owner, "focused_instrument", None)
+    inst = focused() if callable(focused) else None
+    if not _instrument_allows(inst):
+        return None
+    if not callable(getattr(owner, "wheel_turn", None)):
+        return None
+    return TouchDrag(owner, inst, global_pos, still_owner, source)
+
+
+# --- the readout ------------------------------------------------------------
 
 def _token(name):
+    from PyQt6.QtGui import QColor
     return QColor.fromString(color_tokens.default_value(name))
 
 
-_PAD_FILL = _token("surface.raised")
-_PAD_DOWN = _PAD_FILL.lighter(250)
-_PAD_EDGE = _token("accent")        # the edit-focus cyan
-_PAD_TEXT = _token("ink.primary")
-
-
-class _Pad(QAbstractButton):
-    def __init__(self, label, parent):
-        super().__init__(parent)
-        self.setText(label)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-
-    def paintEvent(self, _event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        p.setPen(QPen(_PAD_EDGE, 2.0))
-        p.setBrush(QBrush(_PAD_DOWN if self.isDown() else _PAD_FILL))
-        rad = min(r.width(), r.height()) * 0.12
-        p.drawRoundedRect(r, rad, rad)
-        f = QFont("DejaVu Sans")
-        f.setBold(True)
-        big = len(self.text()) <= 2
-        f.setPixelSize(max(9, int(r.height() * (0.42 if big else 0.24))))
-        p.setFont(f)
-        p.setPen(_PAD_TEXT)
-        p.drawText(r, Qt.AlignmentFlag.AlignCenter, self.text())
-        p.end()
-
-
-class TouchPads(QWidget):
-    """The pad strip, a child of the focused value's top-level window. It
-    carries no state of its own: each pad turns or pushes whatever owns the
-    panel-wide focus at the moment it fires."""
-
-    def __init__(self, window, owner_fn):
-        super().__init__(window)
-        self._owner_fn = owner_fn
-        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.pads = {}
-        for name, label in (("up", "+"), ("down", "−"),
-                            ("outer_up", "++"), ("outer_down", "−−"),
-                            ("push", "PUSH")):
-            pad = _Pad(label, self)
-            if name != "push":
-                pad.setAutoRepeat(True)
-                pad.setAutoRepeatDelay(PAD_REPEAT_DELAY_MS)
-                pad.setAutoRepeatInterval(PAD_REPEAT_MS)
-                steps = -1 if "down" in name else 1
-                outer = name.startswith("outer")
-                # A step on the press itself, then one per auto-repeat (Qt
-                # re-emits pressed at each repeat), none on the release.
-                pad.pressed.connect(lambda s=steps, o=outer: self._turn(s, o))
-            else:
-                pad.pressed.connect(lambda: self._push(True))
-                pad.released.connect(lambda: self._push(False))
-            self.pads[name] = pad
-        self.hide()
-
-    def _turn(self, steps, outer):
-        owner = self._owner_fn()
-        if owner is not None and callable(getattr(owner, "wheel_turn", None)):
-            owner.wheel_turn(steps, outer)
-
-    def _push(self, pressed):
-        owner = self._owner_fn()
-        if owner is not None and callable(getattr(owner, "wheel_push", None)):
-            owner.wheel_push(pressed)
-
-    def hit(self, global_pos):
-        if not self.isVisible():
-            return False
-        local = self.mapFromGlobal(QPointF(global_pos))
-        return QRectF(self.rect()).contains(local)
-
-    def place(self, value_rect, has_outer):
-        """Lay the pads out beside ``value_rect`` (window coordinates), on
-        whichever side gives them the most room, never over the value."""
-        win = self.parentWidget()
-        bounds = QRectF(win.rect())
-        ppm = px_per_mm(win)
-        gap = max(4.0, PAD_GAP_MM * ppm)
-        cols = 2 if has_outer else 1
-        rows = 3                       # +, -, PUSH (PUSH spans the columns)
-
-        def fit(w_room, h_room):
-            s = min((w_room - (cols - 1) * gap) / cols,
-                    (h_room - (rows - 1) * gap) / rows,
-                    PAD_MM * ppm)
-            return s
-
-        v = QRectF(value_rect)
-        sides = {
-            "right": (bounds.right() - v.right() - 2 * gap, bounds.height()),
-            "left": (v.left() - bounds.left() - 2 * gap, bounds.height()),
-            "below": (bounds.width(), bounds.bottom() - v.bottom() - 2 * gap),
-            "above": (bounds.width(), v.top() - bounds.top() - 2 * gap),
-        }
-        best = max(sides, key=lambda k: (fit(*sides[k]), k == "right"))
-        s = max(fit(*sides[best]), PAD_MIN_MM * ppm * 0.5, 24.0)
-        w = cols * s + (cols - 1) * gap
-        h = rows * s + (rows - 1) * gap
-        cy = v.center().y() - h / 2.0
-        cx = v.center().x() - w / 2.0
-        if best == "right":
-            x, y = v.right() + gap, cy
-        elif best == "left":
-            x, y = v.left() - gap - w, cy
-        elif best == "below":
-            x, y = cx, v.bottom() + gap
-        else:
-            x, y = cx, v.top() - gap - h
-        x = min(max(x, bounds.left()), bounds.right() - w)
-        y = min(max(y, bounds.top()), bounds.bottom() - h)
-        geo = QRectF(x, y, w, h)
-        self.setGeometry(geo.toAlignedRect())
-        si = int(s)
-        g = int(gap)
-        self.pads["up"].setGeometry(0, 0, si, si)
-        self.pads["down"].setGeometry(0, si + g, si, si)
-        self.pads["outer_up"].setVisible(has_outer)
-        self.pads["outer_down"].setVisible(has_outer)
-        if has_outer:
-            self.pads["outer_up"].setGeometry(si + g, 0, si, si)
-            self.pads["outer_down"].setGeometry(si + g, si + g, si, si)
-        self.pads["push"].setGeometry(0, 2 * (si + g), self.width(), si)
-        self.raise_()
-        self.show()
-        return best
-
-
 def value_rect(owner, inst, grid_px=6):
-    """The focused value's box in ``inst``'s window coordinates, found by
-    asking ``owner.focus_hit`` over a grid on the instrument -- the same test
-    that decides a touch-away, so no instrument has to report its own box.
-    Falls back to the whole widget."""
+    """The focused value's box in ``inst``'s own coordinates, found by asking
+    ``owner.focus_hit`` over a grid on the instrument -- the same test that
+    decides a touch-away, so no instrument has to report its own box. None
+    when nothing on the instrument answers."""
     try:
-        win = inst.window()
-        top_left = inst.mapTo(win, QPoint(0, 0))
         w, h = inst.width(), inst.height()
+        origin = inst.mapToGlobal(QPoint(0, 0))
     except (AttributeError, RuntimeError):
         return None
-    x0 = y0 = None
-    x1 = y1 = None
-    origin = inst.mapToGlobal(QPoint(0, 0))
+    x0 = y0 = x1 = y1 = None
     for gy in range(0, max(1, h), grid_px):
         for gx in range(0, max(1, w), grid_px):
             gp = QPointF(origin.x() + gx + 0.5, origin.y() + gy + 0.5)
@@ -378,23 +284,108 @@ def value_rect(owner, inst, grid_px=6):
                 x1 = gx if x1 is None else max(x1, gx)
                 y1 = gy if y1 is None else max(y1, gy)
     if x0 is None:
-        return QRectF(QRect(top_left, inst.size()))
+        return None
     pad = grid_px
-    r = QRectF(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad)
-    r = r.intersected(QRectF(0, 0, w, h))
-    return r.translated(top_left.x(), top_left.y())
+    r = QRect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad)
+    return r.intersected(QRect(0, 0, w, h))
 
 
-_pads = {}   # top-level window -> TouchPads
+def _gl_backed(inst):
+    """True when ``inst`` draws through a QOpenGLWidget (the attitude widget's
+    viewport): its grab is an FBO operation that blacked out the live SVS on
+    the Pi (AER-2002), so it gets no readout."""
+    try:
+        from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+    except ImportError:   # pragma: no cover - no GL module at all
+        return False
+    if isinstance(inst, QOpenGLWidget):
+        return True
+    vp = getattr(inst, "viewport", None)
+    try:
+        return callable(vp) and isinstance(vp(), QOpenGLWidget)
+    except RuntimeError:
+        return False
 
 
-def pads_hit(global_pos):
-    return any(p.hit(global_pos) for p in list(_pads.values())
-               if _alive(p))
+class TouchReadout(QWidget):
+    """The focused value, magnified, above it while a finger is on it. A copy
+    of the instrument's own pixels (``QWidget.grab`` of the value's box), so
+    it reads exactly as the value does and no instrument draws anything new.
+    Mouse-transparent: it never takes a touch."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._inst = None
+        self._src = None
+        self._pix = None
+        self._edge = _token("accent")       # the edit-focus cyan
+        self._ground = _token("surface.base")
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self.refresh)
+        self.hide()
+
+    def show_for(self, inst, src):
+        """Show ``inst``'s box ``src`` (instrument coordinates) above it."""
+        self._inst, self._src = inst, QRect(src)
+        win = self.parentWidget()
+        ppm = px_per_mm(win)
+        w = int(src.width() * READOUT_SCALE) + 4
+        h = int(src.height() * READOUT_SCALE) + 4
+        box = QRect(inst.mapTo(win, src.topLeft()), src.size())
+        gap = int(READOUT_GAP_MM * ppm)
+        bounds = win.rect()
+        x = box.center().x() - w // 2
+        y = box.top() - gap - h
+        if y < bounds.top():
+            # No room above: beside the value, on the side with more room,
+            # still clear of the fingertip.
+            y = box.center().y() - h // 2
+            if bounds.right() - box.right() >= box.left() - bounds.left():
+                x = box.right() + gap
+            else:
+                x = box.left() - gap - w
+        x = min(max(x, bounds.left()), bounds.right() - w)
+        y = min(max(y, bounds.top()), bounds.bottom() - h)
+        self.setGeometry(x, y, w, h)
+        self.refresh()
+        self.raise_()
+        self.show()
+        self._timer.start(READOUT_REFRESH_MS)
+
+    def refresh(self):
+        inst = self._inst
+        if inst is None:
+            return
+        try:
+            self._pix = inst.grab(self._src)
+        except RuntimeError:   # the instrument is gone
+            self.stop()
+            return
+        self.update()
+
+    def stop(self):
+        self._timer.stop()
+        self._inst = None
+        self._pix = None
+        self.hide()
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        r = QRectF(self.rect())
+        p.fillRect(r, self._ground)
+        if self._pix is not None and not self._pix.isNull():
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+            p.drawPixmap(r.adjusted(2, 2, -2, -2), self._pix,
+                         QRectF(self._pix.rect()))
+        p.setPen(QPen(self._edge, 2.0))
+        p.drawRect(r.adjusted(1, 1, -1, -1))
+        p.end()
 
 
-def pads_visible():
-    return any(_alive(p) and p.isVisible() for p in list(_pads.values()))
+_readouts = {}   # top-level window -> TouchReadout
 
 
 def _alive(widget):
@@ -405,49 +396,35 @@ def _alive(widget):
         return False
 
 
-def show_pads(owner, owner_fn):
-    """Put the pads beside ``owner``'s focused value (called by
-    ``edit_focus`` once focus has settled after a claim)."""
-    hide_pads()
-    if not pads_on():
-        return
-    focused = getattr(owner, "focused_instrument", None)
-    inst = focused() if callable(focused) else None
-    if not _instrument_allows(inst):
-        return
+def show_readout(owner, inst):
+    """Show the readout for ``owner``'s focused value ``inst``; returns it, or
+    None when there is nothing safe to copy."""
+    if _gl_backed(inst):
+        return None
     try:
         win = inst.window()
-    except (AttributeError, RuntimeError):   # not a widget, or gone
-        return
-    if not isinstance(win, QWidget):
-        return
-    pads = _pads.get(win)
-    if pads is None or not _alive(pads):
-        pads = TouchPads(win, owner_fn)
-        _pads[win] = pads
-    rect = value_rect(owner, inst)
-    if rect is None:
-        return
-    pads.place(rect, _has_outer(inst))
+    except (AttributeError, RuntimeError):
+        return None
+    if not isinstance(win, QWidget) or not isinstance(inst, QWidget):
+        return None
+    src = value_rect(owner, inst)
+    if src is None or src.isEmpty():
+        return None
+    readout = _readouts.get(win)
+    if readout is None or not _alive(readout):
+        readout = TouchReadout(win)
+        _readouts[win] = readout
+    readout.show_for(inst, src)
+    return readout
 
 
-def hide_pads():
-    for win, pads in list(_pads.items()):
-        if not _alive(pads):
-            del _pads[win]
+def hide_readout():
+    for win, readout in list(_readouts.items()):
+        if not _alive(readout):
+            del _readouts[win]
             continue
-        pads.hide()
+        readout.stop()
 
 
-def begin_drag(owner, global_pos, still_owner):
-    """A press landed on the focused value: a :class:`TouchDrag` for it, or
-    None when drag is off or the value opts out."""
-    if not drag_on():
-        return None
-    focused = getattr(owner, "focused_instrument", None)
-    inst = focused() if callable(focused) else None
-    if not _instrument_allows(inst):
-        return None
-    if not callable(getattr(owner, "wheel_turn", None)):
-        return None
-    return TouchDrag(owner, inst, global_pos, still_owner)
+def readout_visible():
+    return any(_alive(r) and r.isVisible() for r in list(_readouts.values()))

@@ -167,9 +167,9 @@ class Main(QMainWindow):
         # (pyEfis #308). On by default (Bill, 2026-10-26: it tells the pilot
         # which values the knob can be pointed at).
         edit_focus.set_at_rest_hint(edit_focus.at_rest_hint_from_config(config["main"]))
-        # TOUCHADJ1 (pyEfis #1192): drag and / or - / + pads on the focused
-        # value, for when the knob has failed.
-        touch_adjust.set_mode(touch_adjust.mode_from_config(config["main"]))
+        # TOUCHADJ1 (pyEfis #1192): a finger drag on the focused value turns
+        # it, for when the knob has failed. On unless the panel turns it off.
+        touch_adjust.set_enabled(touch_adjust.enabled_from_config(config["main"]))
         self.nodeID = config["main"].get('nodeID', 1)
 
         self.setObjectName("EFIS")

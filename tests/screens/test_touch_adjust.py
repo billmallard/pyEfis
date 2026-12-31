@@ -1,8 +1,7 @@
 #  SPDX-License-Identifier: GPL-2.0-or-later
 """Change a focused value by touch alone (TOUCHADJ1, pyEfis #1192).
 
-A drag on the value that already has focus, or a - / + pad beside it, turns
-it through ``EncoderController.wheel_turn`` / ``wheel_push``, the mouse
+A drag on the value that already has focus turns it through ``EncoderController.wheel_turn`` / ``wheel_push``, the mouse
 wheel's path. Real Qt mouse events go through the application filter, so the
 first-touch, touch-away and focus-loss rules are the shipped ones.
 """
@@ -20,14 +19,14 @@ from pyefis.screens.screenbuilder_encoder import EncoderController
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
     edit_focus.set_at_rest_hint(False)
-    touch_adjust.set_mode("both")
+    touch_adjust.set_enabled(True)
     yield
     owner = edit_focus.owner()
     if owner is not None:
         owner.release_focus()
     edit_focus.release(edit_focus.owner())
-    touch_adjust.hide_pads()
-    touch_adjust.set_mode("both")
+    touch_adjust.hide_readout()
+    touch_adjust.set_enabled(True)
 
 
 class _Screen(QWidget):
@@ -71,6 +70,15 @@ class _Value(QWidget):
     def mousePressEvent(self, event):
         self.parent().encoder_controller.touch_focus(self)
         event.accept()
+
+    def event(self, e):
+        # Like the map: a widget that takes touch accepts the whole contact,
+        # so Qt keeps delivering its updates.
+        if e.type() in (QEvent.Type.TouchBegin, QEvent.Type.TouchUpdate,
+                        QEvent.Type.TouchEnd):
+            e.accept()
+            return True
+        return super().event(e)
 
     def enc_selectable(self):
         return True
@@ -281,82 +289,148 @@ def test_hold_still_is_the_push_and_confirms_by_touch_alone(qtbot, monkeypatch):
     assert s.encoder_controller.focused_instrument() is None
 
 
-def test_pads_show_beside_the_value_and_never_over_it(qtbot, monkeypatch):
-    _ppm(monkeypatch, 3.0)
-    s, v = _host(qtbot, size=(500, 400))
-    _press(v, QPointF(30, 20))
-    _release(v, QPointF(30, 20))
-    qtbot.waitUntil(lambda: touch_adjust.pads_visible())
-    pads = touch_adjust._pads[s.window()]
-    assert not pads.geometry().intersects(v.geometry())
-    assert pads.pads["up"].width() == int(touch_adjust.PAD_MM * 3.0)
-
-
-def test_pad_steps_and_does_not_release_focus(qtbot, monkeypatch):
-    _ppm(monkeypatch, 3.0)
-    s, v = _host(qtbot, size=(500, 400))
-    _press(v, QPointF(30, 20))
-    _release(v, QPointF(30, 20))
-    qtbot.waitUntil(lambda: touch_adjust.pads_visible())
-    pads = touch_adjust._pads[s.window()]
-    up = pads.pads["up"]
-    qtbot.mouseClick(up, Qt.MouseButton.LeftButton)
-    qtbot.mouseClick(pads.pads["outer_down"], Qt.MouseButton.LeftButton)
-    assert v.value == 91
-    assert s.encoder_controller.focused_instrument() is v
-
-
-def test_pad_push_confirms_by_touch_alone(qtbot, monkeypatch):
-    _ppm(monkeypatch, 3.0)
-    s, v = _host(qtbot, size=(500, 400), confirm=True)
-    _press(v, QPointF(30, 20))
-    _release(v, QPointF(30, 20))
-    qtbot.waitUntil(lambda: touch_adjust.pads_visible())
-    push = touch_adjust._pads[s.window()].pads["push"]
-    qtbot.mouseClick(push, Qt.MouseButton.LeftButton)
-    qtbot.mouseClick(push, Qt.MouseButton.LeftButton)
-    assert v.confirmed
-    assert not push.parentWidget().isVisible()
-
-
-def test_pads_hide_when_focus_goes(qtbot, monkeypatch):
-    _ppm(monkeypatch, 3.0)
-    s, v = _host(qtbot, size=(500, 400))
-    _press(v, QPointF(30, 20))
-    _release(v, QPointF(30, 20))
-    qtbot.waitUntil(lambda: touch_adjust.pads_visible())
-    _press(s, QPointF(5, 5))          # touch-away
-    assert not touch_adjust.pads_visible()
-
-
-def test_held_pad_repeats_at_a_fixed_rate(qtbot, monkeypatch):
-    _ppm(monkeypatch, 3.0)
-    s, v = _host(qtbot, size=(500, 400))
-    _press(v, QPointF(30, 20))
-    _release(v, QPointF(30, 20))
-    qtbot.waitUntil(lambda: touch_adjust.pads_visible())
-    up = touch_adjust._pads[s.window()].pads["up"]
-    qtbot.mousePress(up, Qt.MouseButton.LeftButton)
-    qtbot.wait(touch_adjust.PAD_REPEAT_DELAY_MS + 4 * touch_adjust.PAD_REPEAT_MS + 60)
-    qtbot.mouseRelease(up, Qt.MouseButton.LeftButton)
-    # The press, then about four repeats: a fixed rate, not accelerating.
-    assert 103 <= v.value <= 107
-
-
-def test_mode_off_and_opt_out(qtbot, monkeypatch):
+def test_off_and_opt_out(qtbot, monkeypatch):
     _ppm(monkeypatch, 5.0)
-    touch_adjust.set_mode("off")
+    touch_adjust.set_enabled(False)
     s, v = _host(qtbot)
     _press(v, QPointF(30, 20))
     _release(v, QPointF(30, 20))
     _drag_mm(v, 5.0, dy_mm=-30)
     assert v.value == 100
-    qtbot.wait(20)
-    assert not touch_adjust.pads_visible()
-    touch_adjust.set_mode("both")
+    touch_adjust.set_enabled(True)
     v.touch_adjust = False
     _drag_mm(v, 5.0, dy_mm=-30)
     assert v.value == 100
+
+
+def test_flight_plan_page_opts_out():
+    from pyefis.instruments.flight_plan import FlightPlan
+    assert FlightPlan.touch_adjust is False
+
+
+def test_a_press_in_an_excluded_zone_never_arms(qtbot, monkeypatch):
+    _ppm(monkeypatch, 5.0)
+    s, v = _host(qtbot)
+    _press(v, QPointF(30, 20))
+    _release(v, QPointF(30, 20))
+    corner = lambda gp: True
+    touch_adjust.add_exclusion(corner)
+    try:
+        _drag_mm(v, 5.0, dy_mm=-30)
+    finally:
+        touch_adjust.remove_exclusion(corner)
+    assert v.value == 100
+    assert s.encoder_controller.focused_instrument() is v
+
+
+def test_corner_swipe_zone_is_excluded(qtbot):
+    from pyefis import system_menu
+    win = QWidget()
+    qtbot.addWidget(win)
+    win.resize(800, 480)
+    win.show()
+    qtbot.waitExposed(win)
+    rec = system_menu.CornerSwipe(800, 480, 5.0)
+    f = system_menu.SwipeFilter(win, None, rec)
+    corner = QPointF(win.mapToGlobal(QPoint(790, 5)))
+    middle = QPointF(win.mapToGlobal(QPoint(400, 240)))
+    assert f.in_start_zone(corner)
+    assert not f.in_start_zone(middle)
+
+
+def _touch(widget, kind, points_local, states=None):
+    """A real QTouchEvent to ``widget`` through QApplication.notify."""
+    from PyQt6.QtGui import QEventPoint, QPointingDevice, QTouchEvent
+    pts = []
+    for i, p in enumerate(points_local):
+        g = QPointF(widget.mapToGlobal(QPointF(p).toPoint()))
+        st = (states or {}).get(i, {
+            QEvent.Type.TouchBegin: QEventPoint.State.Pressed,
+            QEvent.Type.TouchUpdate: QEventPoint.State.Updated,
+            QEvent.Type.TouchEnd: QEventPoint.State.Released}[kind])
+        ep = QEventPoint(i + 1, st, QPointF(p), g)
+        pts.append(ep)
+    ev = QTouchEvent(kind, QPointingDevice.primaryPointingDevice(),
+                     Qt.KeyboardModifier.NoModifier, pts)
+    QApplication.sendEvent(widget, ev)
+
+
+def _focus(v):
+    _press(v, QPointF(30, 20))
+    _release(v, QPointF(30, 20))
+
+
+def test_touch_events_drag_like_the_mouse(qtbot, monkeypatch):
+    ppm = 5.0
+    _ppm(monkeypatch, ppm)
+    s, v = _host(qtbot)
+    v.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
+    _focus(v)
+    start = QPointF(30, 20)
+    _touch(v, QEvent.Type.TouchBegin, [start])
+    for i in range(1, 21):
+        p = start - QPointF(0, (touch_adjust.STEP_MM * 3 * ppm + 1) * i / 20)
+        _touch(v, QEvent.Type.TouchUpdate, [p])
+        # Qt's synthesised twin of the same contact: must not step again.
+        _move(v, p)
+    _touch(v, QEvent.Type.TouchEnd, [p])
+    assert v.value == 103
+
+
+def test_second_finger_cancels_the_drag(qtbot, monkeypatch):
+    ppm = 5.0
+    _ppm(monkeypatch, ppm)
+    s, v = _host(qtbot)
+    v.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
+    _focus(v)
+    start = QPointF(30, 20)
+    _touch(v, QEvent.Type.TouchBegin, [start])
+    p = start - QPointF(0, touch_adjust.STEP_MM * ppm + 1)
+    _touch(v, QEvent.Type.TouchUpdate, [p])
+    assert v.value == 101
+    _touch(v, QEvent.Type.TouchUpdate, [p - QPointF(0, 40), QPointF(5, 5)])
+    _touch(v, QEvent.Type.TouchUpdate, [p - QPointF(0, 80)])
+    assert v.value == 101
+
+
+def test_readout_shows_while_the_finger_is_down(qtbot, monkeypatch):
+    ppm = 5.0
+    _ppm(monkeypatch, ppm)
+    s, v = _host(qtbot, size=(400, 400))
+    v.setGeometry(150, 250, 60, 40)
+    _focus(v)
+    start = QPointF(30, 20)
+    _press(v, start)
+    assert touch_adjust.readout_visible()
+    r = next(iter(touch_adjust._readouts.values()))
+    # Above the value, clear of a fingertip, and never over it.
+    assert r.geometry().bottom() < v.geometry().top()
+    assert v.geometry().top() - r.geometry().bottom() >= touch_adjust.READOUT_GAP_MM * ppm - 1
+    _release(v, start)
+    assert not touch_adjust.readout_visible()
+
+
+def test_readout_goes_beside_when_no_room_above(qtbot, monkeypatch):
+    _ppm(monkeypatch, 5.0)
+    s, v = _host(qtbot, size=(400, 300))
+    v.setGeometry(150, 5, 60, 40)
+    _focus(v)
+    _press(v, QPointF(30, 20))
+    r = next(iter(touch_adjust._readouts.values()))
+    assert not r.geometry().intersects(v.geometry())
+    _release(v, QPointF(30, 20))
+
+
+def test_no_readout_for_a_gl_widget(qtbot, monkeypatch):
+    from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+    monkeypatch.setattr(touch_adjust, "_gl_backed", lambda inst: True)
+    _ppm(monkeypatch, 5.0)
+    s, v = _host(qtbot)
+    _focus(v)
+    _press(v, QPointF(30, 20))
+    assert not touch_adjust.readout_visible()
+    _drag_mm(v, 5.0, dy_mm=-(touch_adjust.STEP_MM * 2 + 1))
+    assert v.value == 102
 
 
 def test_drag_stepper_counts_from_the_press():

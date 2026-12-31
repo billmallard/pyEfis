@@ -35,7 +35,7 @@ clears focus.
 
 import logging
 
-from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QPainterPath, QPen, QBrush
 from PyQt6.QtWidgets import QApplication
 
@@ -222,10 +222,7 @@ class _TouchAwayFilter(QObject):
         if owner is None:
             return False
         if t in (QEvent.Type.MouseButtonPress, QEvent.Type.TouchBegin):
-            pos = _global_pos(event)
-            if touch_adjust.pads_hit(pos):
-                return False    # a touch-adjust pad: not a touch-away
-            if not owner.focus_hit(pos):
+            if not owner.focus_hit(_global_pos(event)):
                 owner.release_focus()
                 return False
         # The window sees each mouse event before the widget under the
@@ -240,31 +237,57 @@ class _TouchAwayFilter(QObject):
         return self._touch_drag(owner, event, t)
 
     def _touch_drag(self, owner, event, t):
-        """TOUCHADJ1: a left press on the value that already has focus arms
-        a drag; moves step it until the release. The press and release always
-        reach the widget (a press there restarts the timeout, as before);
-        a move is consumed once the drag has picked its axis."""
+        """TOUCHADJ1: a press on the value that already has focus arms a drag
+        (``touch_adjust``); moves step it until the release. The press and
+        release always reach the widget (a press there restarts the timeout,
+        as before); a move is consumed once the drag has picked its axis.
+
+        A finger may arrive as touch events (at a widget that accepts them,
+        the map), as the mouse events Qt synthesises from them, or both. The
+        drag takes its position from either: steps count from the press
+        point, so the same position seen twice never steps twice. A second
+        finger cancels it: a pinch is never a turn."""
         T = QEvent.Type
+        if t == T.TouchBegin:
+            pts = event.points()
+            self.drop_drag()
+            if len(pts) == 1:
+                self._arm(owner, pts[0].globalPosition(), "touch")
+            return False
         if t == T.MouseButtonPress:
-            if event.button() == Qt.MouseButton.LeftButton:
+            if event.button() == Qt.MouseButton.LeftButton \
+                    and not self._touch_live():
                 self.drop_drag()
-                pos = _global_pos(event)
-                if owner.focus_hit(pos) and not touch_adjust.pads_hit(pos):
-                    self._drag = touch_adjust.begin_drag(
-                        owner, pos, lambda o=owner: _owner is o)
+                self._arm(owner, _global_pos(event), "mouse")
             return False
         drag = self._drag
         if drag is None:
             return False
+        if t == T.TouchUpdate:
+            pts = event.points()
+            if len(pts) != 1:
+                self.drop_drag()
+                return False
+            return drag.move(pts[0].globalPosition())
         if t == T.MouseMove:
             if not event.buttons() & Qt.MouseButton.LeftButton:
                 return False
             return drag.move(_global_pos(event))
-        if t == T.MouseButtonRelease \
-                and event.button() == Qt.MouseButton.LeftButton:
+        if t == T.TouchCancel:
+            self.drop_drag()
+        elif t == T.TouchEnd or (t == T.MouseButtonRelease and
+                                 event.button() == Qt.MouseButton.LeftButton):
             self._drag = None
             drag.release()
         return False
+
+    def _arm(self, owner, pos, source):
+        if owner.focus_hit(pos):
+            self._drag = touch_adjust.begin_drag(
+                owner, pos, lambda o=owner: _owner is o, source)
+
+    def _touch_live(self):
+        return self._drag is not None and self._drag.source == "touch"
 
     def drop_drag(self):
         if self._drag is not None:
@@ -345,19 +368,6 @@ def claim(controller):
     if app is not None and _filter is None:
         _filter = _TouchAwayFilter()
         app.installEventFilter(_filter)
-    if app is not None and touch_adjust.pads_on():
-        # After the claim settles: touch_focus claims before enc_select,
-        # which may still refuse.
-        QTimer.singleShot(0, lambda c=controller: _settle_pads(c))
-
-
-def _settle_pads(controller):
-    if _owner is not controller:
-        return
-    try:
-        touch_adjust.show_pads(controller, owner)
-    except Exception:   # pads are an aid; never let them break focus
-        logger.exception("touch adjust: could not show the pads")
 
 
 def release_owner(_arg=None):
@@ -381,7 +391,6 @@ def release(controller):
     if _owner is not controller:
         return
     _owner = None
-    touch_adjust.hide_pads()
     if _filter is not None:
         _filter.drop_drag()
         app = QApplication.instance()
