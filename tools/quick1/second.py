@@ -136,6 +136,8 @@ class QuickSecond(QObject):
         self.swaps = 0           # every presented frame
         self.wakes = 0
         self.started = 0         # frames whose start ran the drain
+        self.skipped = 0         # frame starts no FIX change asked for
+        self._hooked = set()
         self._coalescer = None
         frame = self._frame if section is None else section("quick:frame", self._frame)
         self._frame_cb = frame
@@ -165,13 +167,38 @@ class QuickSecond(QObject):
 
         def mark(item, seen):
             orig(item, seen)
-            with self._lock:
-                if self._requested:
-                    return
-                self._requested = True
-            QCoreApplication.postEvent(self, QEvent(_WAKE))
+            self._poke()
         c.mark = mark
+        self._hook_items()
         self.view.update()
+
+    def _hook_items(self):
+        """What reaches a controller without the coalescer also asks for a
+        frame: every key's quality flags and aux data, and the values of
+        bool, int and str keys, all emitted per message (FIXCOAL1). Without
+        this a failure flag on a quiet bus would never reach the view. Float
+        values are left to the coalescer's mark: a drain emits them inside the
+        frame, where a wake would only ask for a second, empty frame."""
+        import pyavtools.fix as fix
+        items = getattr(fix.db, "_Database__items", {})
+        direct = Qt.ConnectionType.DirectConnection
+        for it in list(items.values()):
+            if id(it) in self._hooked:
+                continue
+            self._hooked.add(id(it))
+            for sig in (it.oldChanged, it.badChanged, it.failChanged, it.annunciateChanged,
+                        it.auxChanged):
+                sig.connect(self._poke, direct)
+            if it.dtype in (bool, int, str):
+                it.valueChanged[it.dtype].connect(self._poke, direct)
+
+    def _poke(self, *_args):
+        """Any thread: ask for one frame, unless one is already asked for."""
+        with self._lock:
+            if self._requested:
+                return
+            self._requested = True
+        QCoreApplication.postEvent(self, QEvent(_WAKE))
 
     def event(self, ev):
         if ev.type() == _WAKE:
@@ -191,7 +218,12 @@ class QuickSecond(QObject):
         if TRIGGER == "frameanimation":
             self._clock.setProperty("running", False)
         with self._lock:
-            self._requested = False
+            asked, self._requested = self._requested, False
+        if not asked and self._coalescer is not None:
+            # A frame no FIX change asked for (Qt Quick presents one after
+            # each data frame, cause not traced): nothing to read.
+            self.skipped += 1
+            return
         c = self._coalescer
         if c is not None:
             c.drain(clock=True)

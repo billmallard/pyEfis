@@ -1973,12 +1973,13 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                 rec["feed_live"] = os.path.exists(FEED_FLAG)
             qs = getattr(gui, "_ddb_quick", None)
             if qs is not None:
-                prev = snap.get("quick", (0, 0, 0, 0))
-                cur = (qs.swaps, qs.frames, qs.wakes, qs.started)
+                prev = snap.get("quick", (0, 0, 0, 0, 0))
+                cur = (qs.swaps, qs.frames, qs.wakes, qs.started, qs.skipped)
                 rec["quick"] = {"swaps_per_s": round((cur[0] - prev[0]) / dt, 2),
                                 "fresh_frames_per_s": round((cur[1] - prev[1]) / dt, 2),
                                 "wakes_per_s": round((cur[2] - prev[2]) / dt, 2),
-                                "started_per_s": round((cur[3] - prev[3]) / dt, 2)}
+                                "started_per_s": round((cur[3] - prev[3]) / dt, 2),
+                                "skipped_per_s": round((cur[4] - prev[4]) / dt, 2)}
                 snap["quick"] = cur
             if ATTRIB:
                 cpu_now = tt()

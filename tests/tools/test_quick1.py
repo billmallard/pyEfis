@@ -89,3 +89,31 @@ def test_one_frame_request_per_burst_and_the_drain_at_the_frame(window):
     c.mark(head, seen)
     QCoreApplication.processEvents()
     assert qs.wakes == wakes0 + 2
+
+
+def test_a_failure_flag_on_a_quiet_bus_asks_for_a_frame(window):
+    """Flags reach a controller per message, past the coalescer: with no
+    float arriving, a failed HEAD must still bring the window a frame that
+    shows the HDG flag."""
+    qs, views, h, _a = window
+    fix_coalesce.install(client_class=_Client)
+    qs._hook()
+    QCoreApplication.processEvents()
+    wakes0 = qs.wakes
+    fixmod.db.get_item("HEAD").fail = True
+    QCoreApplication.processEvents()
+    assert qs.wakes == wakes0 + 1
+    qs._frame()
+    assert views["HSI"].item.property("hdgFlag") is True
+
+
+def test_a_frame_nothing_asked_for_reads_nothing(window):
+    qs, views, h, _a = window
+    fix_coalesce.install(client_class=_Client)
+    qs._hook()
+    QCoreApplication.processEvents()
+    qs._frame()                       # the hook's own frame
+    n = views["HSI"].updates
+    h._heading = 200.0                # a change no FIX message announced
+    qs._frame()
+    assert qs.skipped >= 1 and views["HSI"].updates == n
