@@ -7,22 +7,27 @@ render loop. The screen itself is never shown: its instruments stay the
 controllers (views.py), laid out once so each has its geometry, then hidden,
 so none of them paints.
 
-FIX values drain when this window starts a frame, not on FIXCOAL1's fallback
-timer:
+FIX values drain in this window's own frame, in Qt Quick's polish pass, not
+on FIXCOAL1's fallback timer (TRIGGER, below; the default is "polish"):
 
 - a float arriving from the FIX client marks the coalescer as before; the
-  first mark after a frame also posts one wake to this window, which asks
-  Qt Quick for a frame (``QQuickWindow.update``);
-- Qt Quick begins the frame on the GUI thread with ``afterAnimating``; there
-  the coalescer drains (``drain(clock=True)``, so its fallback timer stands
-  back as it does for the attitude indicator's clock), the controllers' slots
-  run, and each view sets the properties that changed;
-- then Qt polishes, and the render thread syncs the items and draws.
+  first mark after a frame also posts one wake to this window. Quality flags,
+  aux data and bool, int and str values, which reach the controllers past
+  the coalescer, post the same wake;
+- the wake polishes an empty item of ours, which asks Qt Quick for a frame;
+- in that frame Qt's polish pass, on the GUI thread, calls the item's
+  updatePolish: the coalescer drains (``drain(clock=True)``, so its fallback
+  timer stands back as it does for the attitude indicator's clock), the
+  controllers' slots run, and each view sets the properties that changed.
+  The pass goes on to polish the items those properties dirtied;
+- then the render thread syncs the items (the GUI thread waits) and draws.
 
 ``beforeSynchronizing``, which the backlog item names, is emitted on the
 render thread with the GUI thread blocked: a drain there would run every
 FIX slot (Python) on the render thread, and QML properties belong to the GUI
-thread. ``afterAnimating`` is the same point in the frame on the GUI thread.
+thread. The polish pass is the last GUI-thread step before that sync.
+``afterAnimating`` was measured and dropped: it comes after the polish pass,
+so every data frame brought a second frame (docs/perf/quick1/design.md).
 
 Used by tools/dual_display_bench.py (``DDB_SECOND_VIEW=quick``) and by
 tools/quick1/capture.py.

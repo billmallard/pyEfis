@@ -67,8 +67,9 @@ class _Images:
 
 
 class View:
-    """One controller and its QML item. ``sync()`` runs on the GUI thread in
-    the window's afterAnimating, before the scene graph syncs: it sets only
+    """One controller and its QML item. ``sync()`` runs on the GUI thread at the
+    window's drain point (second.py: its polish pass), before the scene graph
+    syncs: it sets only
     the properties whose value changed, and says whether any did."""
 
     def __init__(self, ctrl, item, images):
