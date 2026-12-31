@@ -558,8 +558,8 @@ def test_fpm_bad_vpath_falls_back(fix, qtbot):
 
 def test_ai_cat_attitude_fail_shows_fail_scene(fix, qtbot):
     """AI-TC-001 | AI-ANN-001 | On PITCH/ROLL fail the AI removes the attitude and shows
-    the fail display (XXX / fail_scene). Table 4-1 p.27 -- loss of attitude is
-    Catastrophic."""
+    the fail display (XXX / fail_scene). AC 25-11B Table 4-1 p.27 -- loss of all
+    attitude displays, including the standby, is Catastrophic."""
     _reset_ai_items(fix)
     widget = ai.AI()
     _show_ai(qtbot, widget)
@@ -903,8 +903,8 @@ def test_pitch_slot_stores_only_frame_path_applies_items(fix, qtbot):
 
 @pytest.mark.parametrize("key", ["PITCH", "ROLL"])
 def test_ai_fail_set_before_build_shows_fail_scene(fix, qtbot, key):
-    """A source that boots failed (or the watchdog's mark_all_fail) must show
-    the XXX scene, not a live-looking attitude frozen at the initial pose."""
+    """AI-ANN-001 | A source that boots failed (or the watchdog's mark_all_fail) must
+    show the XXX scene, not a live-looking attitude frozen at the initial pose."""
     _reset_ai_items(fix)
     fix.db.get_item(key).fail = True
     widget = ai.AI()
@@ -918,7 +918,7 @@ def test_ai_fail_set_before_build_shows_fail_scene(fix, qtbot, key):
 
 
 def test_ai_resize_while_failed_keeps_fail_scene(fix, qtbot):
-    """A resize rebuilds both scenes; a fail set in flight must survive it."""
+    """AI-ANN-001 | A resize rebuilds both scenes; a fail set in flight must survive it."""
     _reset_ai_items(fix)
     widget = ai.AI()
     _show_ai(qtbot, widget)
@@ -930,7 +930,7 @@ def test_ai_resize_while_failed_keeps_fail_scene(fix, qtbot):
 
 
 def test_ai_fail_scene_not_tilted_by_a_later_frame(fix, qtbot):
-    """The XXX scene stays level when another input (TAS here) dirties a
+    """AI-ANN-001 | The XXX scene stays level when another input (TAS here) dirties a
     frame while the attitude is failed at a bank."""
     _reset_ai_items(fix)
     widget = ai.AI()
