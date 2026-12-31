@@ -2864,7 +2864,9 @@ _register(InstrumentSpec(
              group="display", tier="basic"),
         Prop("show_phase", "boolean", default=True, label="Show phase",
              help="flight phase / CDI scale annunciation (FPLPHASE): ENR, "
-                  "TERM, LNAV, ... green; LOI yellow",
+                  "TERM, LNAV, ... green; LOI yellow; on an approach the "
+                  "engine's service level (FPLAPRLVL), white armed, green "
+                  "active, yellow under a vertical flag",
              group="display", tier="advanced"),
         Prop("show_procedure", "boolean", default=True, label="Show procedure",
              help="loaded approach type (FPLAPRTYPE) and AIRAC cycle "

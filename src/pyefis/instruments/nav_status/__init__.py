@@ -18,7 +18,18 @@ The loaded procedure (PA9, billmallard/pyEfis#240): the approach type
 (``FPLAPRTYPE``) and the AIRAC cycle the procedures came from (``FPLDBCYC``),
 white -- or, once that cycle has expired, the cycle and ``EXPIRED`` in amber.
 Expired data is annunciated here, on the approach, never refused (brief
-guardrail 3). ``FPLTURN`` (fix-gateway, AER-4541) shows ``TURN L``/``TURN R``
+guardrail 3).
+
+The approach service level (VNAV3, billmallard/pyEfis#619): ``FPLAPRLVL``,
+the engine's level (``LPV``, ``LP+V``, ``LP``, ``LNAV/VNAV``, ``LNAV+V``,
+``LNAV``). While the approach is armed (``FPLAPR`` 1) it is drawn white
+beside the phase, the level the engine offers; once active (``FPLAPR`` 2)
+it takes the phase's place, green, where the engine's phase reads ``LNAV``
+(the engine's label for an active approach of any level). A vertical flag
+(``FPLVFLGC`` non-zero: the level is held and the vertical guidance is
+flagged, Bill 2026-12-15) draws the level yellow, the chip's caution
+colour. The level is read from the engine key alone, never from the
+procedure's name, minima or record. ``FPLTURN`` (fix-gateway, AER-4541) shows ``TURN L``/``TURN R``
 while the engine flies the coded turn that opens a DF leg. Both read the
 engine's keys only: the direction is never derived from ``FPLfTURN`` and the
 track, and a gateway without one of these keys shows nothing for it.
@@ -49,6 +60,7 @@ from pyavtools import fix
 from pyefis import hmi
 from pyefis.common import non_finite
 from pyefis.flightplan import airac
+from pyefis.instruments.helpers import approach_level
 from pyefis.instruments.helpers.bugs import BugBinding
 
 logger = logging.getLogger(__name__)
@@ -61,7 +73,10 @@ NAV_KEYS = ("FPLSTATE", "FPLPHASE", "WPFROM", "WPNAME", "WPNEXT", "WPDIS",
             "WPETE")
 # Newer than the chip: read when the gateway has them, never required (an
 # older gateway leaves the chip available and the field blank).
-OPTIONAL_KEYS = ("FPLAPRTYPE", "FPLDBCYC", "FPLTURN", "FPLSUSPMAP")
+OPTIONAL_KEYS = ("FPLAPRTYPE", "FPLDBCYC", "FPLTURN", "FPLSUSPMAP",
+                 "FPLAPRLVL", "FPLAPR", "FPLVFLGC")
+# The engine's FPLPHASE while an approach is active, whatever its level.
+PHASE_APR_ACTIVE = "LNAV"
 # The badge while the engine is suspended at the MAP (FPLSUSPMAP 1, G49;
 # GOMISS2): the pilot's own SUSP keeps SUSP.
 MAP_BADGE = "MAP"
@@ -205,11 +220,20 @@ class NavStatus(QWidget):
                 data.append((BAD_ETE, _GREY))
             elif ete is not None:
                 data.append((format_ete(ete), _GREY if old else text))
-        if self.show_phase and phase_fail:
-            data.append((FAIL_TEXT, _FAIL))
-        elif self.show_phase and phase:
-            color = _PHASE_LOI if phase == "LOI" else _PHASE
-            data.append((phase, _GREY if (phase_old or phase_bad) else color))
+        # The approach service level (VNAV3): it takes the place of the
+        # engine's active-approach phase, and sits beside any other phase.
+        level = self.level_text(text) if self.show_phase and flying else None
+        if level is not None and level[2] == approach_level.APR_ACTIVE \
+                and phase == PHASE_APR_ACTIVE and not phase_fail:
+            data.append(level[:2])
+        else:
+            if self.show_phase and phase_fail:
+                data.append((FAIL_TEXT, _FAIL))
+            elif self.show_phase and phase:
+                color = _PHASE_LOI if phase == "LOI" else _PHASE
+                data.append((phase, _GREY if (phase_old or phase_bad) else color))
+            if level is not None:
+                data.append(level[:2])
         if self.show_procedure and flying:
             proc = self.procedure_text()
             if proc:
@@ -227,6 +251,31 @@ class NavStatus(QWidget):
             runs = [(t, c if c == _FAIL else _GREY) for t, c in runs]
             data = [(t, c if c == _FAIL else _GREY) for t, c in data]
         return badge, runs, data, stale
+
+    def level_text(self, text_color):
+        """(text, colour, FPLAPR) for the approach service level, or None
+        when ``FPLAPRLVL`` is absent or empty (``helpers.approach_level``):
+        ``text_color`` (white) while armed, green while active, yellow while ``FPLVFLGC``
+        names a vertical flag, grey when a key is old or bad or ``FPLAPR``
+        is neither armed nor active, a red ``XXX`` when ``FPLAPRLVL`` has
+        failed."""
+        state = approach_level.level_state(self._read("FPLAPRLVL")
+                                           if "FPLAPRLVL" in self._items else None,
+                                           self._reading("FPLAPR"),
+                                           self._reading("FPLVFLGC"))
+        if state is None:
+            return None
+        text, kind, apr = state
+        if kind == approach_level.FAIL:
+            # Beside the phase, never in its place: the phase is still known.
+            return FAIL_TEXT, _FAIL, None
+        return text, {approach_level.STALE: _GREY,
+                      approach_level.FLAGGED: _PHASE_LOI,
+                      approach_level.ACTIVE: _PHASE,
+                      approach_level.ARMED: text_color}[kind], apr
+
+    def _reading(self, key):
+        return self._read(key) if key in self._items else None
 
     def procedure_text(self, today=None):
         """(text, colour) for the loaded procedure, or None: ``RNAV 2611``
