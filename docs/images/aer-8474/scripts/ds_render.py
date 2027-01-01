@@ -18,8 +18,9 @@ charts = [{"id": "charts-" + r, "name": "Charts", "kind": "charts", "regions": [
 for banner in (False, True):
     d = dict(d0) if banner else {k: v for k, v in d0.items() if k != "panel_change"}
     d["packs"] = d0["packs"] + charts
-    p = tempfile.mktemp(suffix=".json")
-    open(p, "w").write(json.dumps(d))
+    fd, p = tempfile.mkstemp(suffix=".json")
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(d))
     for w_, h_ in ((800, 480), (1920, 1080)):
         w = ds.DataStatus(status_path=p)
         w.resize(w_, h_); w.show(); app.processEvents()
