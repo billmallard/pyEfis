@@ -62,12 +62,12 @@
             <button type="button" class="par run show_par button_toggle_par" value="par" data-shortcut="p" title="Toggle lines partially run">3<span class="text"> partial</span></button>
         </h2>
         <p class="text">
-            <a id="prevFileLink" class="nav" href="z_bec00151798af317_pose_py.html">&#xab; prev</a> &nbsp; &nbsp;
+            <a id="prevFileLink" class="nav" href="z_bec00151798af317_projection_py.html">&#xab; prev</a> &nbsp; &nbsp;
             <a id="indexLink" class="nav" href="index.html">&Hat; index</a> &nbsp; &nbsp;
-            <a id="nextFileLink" class="nav" href="z_bec00151798af317_svs_py.html">&#xbb; next</a>
+            <a id="nextFileLink" class="nav" href="z_bec00151798af317_runway_terrain_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
-            <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-11-30 22:48 +0000
+            <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
+            created at 2027-01-01 19:34 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -321,7 +321,7 @@
     <p class="run run2"><span class="n"><a id="t237" href="#t237">237</a></span><span class="t">                    <span class="nam">casing_m</span><span class="op">:</span> <span class="nam">float</span> <span class="op">=</span> <span class="nam">DEFAULT_CASING_M</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t238" href="#t238">238</a></span><span class="t">                    <span class="nam">min_px</span><span class="op">:</span> <span class="nam">float</span> <span class="op">=</span> <span class="nam">DEFAULT_MIN_PX</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t239" href="#t239">239</a></span><span class="t">                    <span class="nam">lift_ft</span><span class="op">:</span> <span class="nam">float</span> <span class="op">=</span> <span class="nam">DEFAULT_LIFT_FT</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t240" href="#t240">240</a></span><span class="t">                    <span class="nam">out_dtype</span><span class="op">=</span><span class="nam">np</span><span class="op">.</span><span class="nam">float32</span><span class="op">)</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t240" href="#t240">240</a></span><span class="t">                    <span class="nam">out_dtype</span><span class="op">=</span><span class="nam">np</span><span class="op">.</span><span class="nam">float64</span><span class="op">)</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t241" href="#t241">241</a></span><span class="t">    <span class="str">&quot;&quot;&quot;Extrude every polyline into mitred casing + fill triangle lists.</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t242" href="#t242">242</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t243" href="#t243">243</a></span><span class="t"><span class="str">    ``pts`` is the ``(N, 2)`` concatenated ``(lat, lon)`` vertex array</span>&nbsp;</span><span class="r"></span></p>
@@ -331,7 +331,7 @@
     <p class="pln"><span class="n"><a id="t247" href="#t247">247</a></span><span class="t"><span class="str">    and LOS visibility (same shape as ``pts[:, 0]``).</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t248" href="#t248">248</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t249" href="#t249">249</a></span><span class="t"><span class="str">    Returns ``(casing_tris, fill_tris)`` &#8212; each ``None`` or a</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t250" href="#t250">250</a></span><span class="t"><span class="str">    ``(6 * n_visible_segments, 3)`` float32 array of</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t250" href="#t250">250</a></span><span class="t"><span class="str">    ``(6 * n_visible_segments, 3)`` float64 array of</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t251" href="#t251">251</a></span><span class="t"><span class="str">    ``(lat, lon, elev_ft)``, two triangles per visible segment, ready</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t252" href="#t252">252</a></span><span class="t"><span class="str">    for ``_draw_overlay_cached(..., GL_TRIANGLES, ...)``. A segment is</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t253" href="#t253">253</a></span><span class="t"><span class="str">    visible only when BOTH endpoints are (LOS match with the legacy</span>&nbsp;</span><span class="r"></span></p>
@@ -440,12 +440,12 @@
     <p class="run run2"><span class="n"><a id="t356" href="#t356">356</a></span><span class="t">                                            <span class="nam">lat_cos</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t357" href="#t357">357</a></span><span class="t">        <span class="nam">right_lat</span><span class="op">,</span> <span class="nam">right_lon</span> <span class="op">=</span> <span class="nam">_enu_to_latlon</span><span class="op">(</span><span class="nam">right_enu</span><span class="op">,</span> <span class="nam">ac_lat</span><span class="op">,</span> <span class="nam">ac_lon</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t358" href="#t358">358</a></span><span class="t">                                              <span class="nam">lat_cos</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t359" href="#t359">359</a></span><span class="t">        <span class="com"># Float64 through the ENU round-trip so the mitre/width math is</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t360" href="#t360">360</a></span><span class="t">        <span class="com"># exact to well under 1e-3 m; the final cast to out_dtype (float32</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t361" href="#t361">361</a></span><span class="t">        <span class="com"># in production, matching every other _draw_overlay_cached input)</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t362" href="#t362">362</a></span><span class="t">        <span class="com"># only loses precision in absolute world position, not relative</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t363" href="#t363">363</a></span><span class="t">        <span class="com"># ribbon width &#8212; that would need ~1e-5 deg (~1 m) of quantisation</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t364" href="#t364">364</a></span><span class="t">        <span class="com"># noise per corner, which a screen-space ribbon never resolves.</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t359" href="#t359">359</a></span><span class="t">        <span class="com"># Float64 through the ENU round-trip and out (out_dtype), so the</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t360" href="#t360">360</a></span><span class="t">        <span class="com"># mitre/width math holds to well under 1e-3 m. A float32 here put</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t361" href="#t361">361</a></span><span class="t">        <span class="com"># every corner on a 0.42 m by 0.7 m grid of its own -- each edge</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t362" href="#t362">362</a></span><span class="t">        <span class="com"># of a ribbon separately, so its width wandered by that much along</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t363" href="#t363">363</a></span><span class="t">        <span class="com"># its length (pyEfis #1049). The GL side subtracts the overlay</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t364" href="#t364">364</a></span><span class="t">        <span class="com"># frame&#x27;s anchor in double precision and uploads float32 metres.</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t365" href="#t365">365</a></span><span class="t">        <span class="nam">left</span> <span class="op">=</span> <span class="nam">np</span><span class="op">.</span><span class="nam">stack</span><span class="op">(</span><span class="op">[</span><span class="nam">left_lat</span><span class="op">,</span> <span class="nam">left_lon</span><span class="op">,</span> <span class="nam">elev</span><span class="op">]</span><span class="op">,</span> <span class="nam">axis</span><span class="op">=</span><span class="num">1</span><span class="op">)</span><span class="op">.</span><span class="nam">astype</span><span class="op">(</span><span class="nam">out_dtype</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t366" href="#t366">366</a></span><span class="t">        <span class="nam">right</span> <span class="op">=</span> <span class="nam">np</span><span class="op">.</span><span class="nam">stack</span><span class="op">(</span><span class="op">[</span><span class="nam">right_lat</span><span class="op">,</span> <span class="nam">right_lon</span><span class="op">,</span> <span class="nam">elev</span><span class="op">]</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t367" href="#t367">367</a></span><span class="t">                         <span class="nam">axis</span><span class="op">=</span><span class="num">1</span><span class="op">)</span><span class="op">.</span><span class="nam">astype</span><span class="op">(</span><span class="nam">out_dtype</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
@@ -463,12 +463,12 @@
 <footer>
     <div class="content">
         <p>
-            <a class="nav" href="z_bec00151798af317_pose_py.html">&#xab; prev</a> &nbsp; &nbsp;
+            <a class="nav" href="z_bec00151798af317_projection_py.html">&#xab; prev</a> &nbsp; &nbsp;
             <a class="nav" href="index.html">&Hat; index</a> &nbsp; &nbsp;
-            <a class="nav" href="z_bec00151798af317_svs_py.html">&#xbb; next</a>
+            <a class="nav" href="z_bec00151798af317_runway_terrain_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
-            <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-11-30 22:48 +0000
+            <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
+            created at 2027-01-01 19:34 +0000
         </p>
     </div>
 </footer>
