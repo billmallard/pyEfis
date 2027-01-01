@@ -5,9 +5,10 @@
 #
 # What the list is for: tools/hazard_coverage.py reports the statement and branch
 # coverage that tests citing a requirement ID achieve on these modules, and on these
-# modules only, beside the coverage from the whole suite. It is a report, not a gate,
-# until the date in report_only_until; whether it gates after that is the project
-# owner's decision.
+# modules only, beside the coverage from the whole suite. It is a report, not a gate:
+# the project owner decided on 2026-12-24, after a month of readings, that it gates
+# nothing, because a floor on these numbers is cheapest to clear by tagging an existing
+# test, which adds no testing.
 #
 # The core list: core_list names core_modules.yaml, the primary-flight core that the
 # import, boot and write checks read. The report shows each module's group in it. Every
@@ -20,13 +21,16 @@
 # exists or a cited row is not in the hazard assessment.
 
 version: 1
-report_only_until: 2026-12-19
 core_list: core_modules.yaml
 
 modules:
   - path: src/pyefis/fix_watchdog.py
     rows: [GW-2, PFD-2, PFD-4, PFD-6, PFD-8, PFD-10, PFD-12]
     why: Marks every key failed after 2 s of gateway silence (fix H1), the one detection of a hung gateway. Vertical speed and turn-and-slip freeze with the rest (PFD-10, PFD-12 name a frozen value).
+
+  - path: src/pyefis/fix_reconnect.py
+    rows: [GW-1, GW-2]
+    why: Gives each FIX client connection its own sender, so after the gateway drops pyEfis the new link re-subscribes and the PFD values come back. Without it a drop left every key failed until restart (AER-8672).
 
   - path: src/pyefis/instruments/ai/ai_widget.py
     rows: [PFD-1, PFD-2, PFD-6, PFD-12, PFD-13, PFD-14]
@@ -57,8 +61,8 @@ modules:
     why: Turn rate and slip, and their annunciation.
 
   - path: src/pyefis/instruments/wind/__init__.py
-    rows: [PFD-13, PFD-14]
-    why: Wind display, and its failed state when the wind keys are missing.
+    rows: [PFD-13, PFD-14, PFD-16]
+    why: Wind display, its failed state when the wind keys are missing, and the amber X that hides a bad or old wind (EFIS-WIND-009, PFD-16).
 
   - path: src/pyefis/instruments/NumericalDisplay/__init__.py
     rows: [PFD-4, PFD-6]
@@ -95,7 +99,7 @@ modules:
 # On the hazard path but deliberately outside the core list, with the reason.
 outside_core:
   - path: src/pyefis/instruments/wind/__init__.py
-    reason: The wind vector is derived data, and the pilot does not fly attitude, airspeed or altitude from it; PFD-13 is Minor and provisional. Its tests count toward this report, but the import rule does not bind it. The flight-path marker and TAS that share PFD-13 and PFD-14 are drawn by the attitude widget and the airspeed tape, which are core.
+    reason: The wind vector is derived data, and the pilot does not fly attitude, airspeed or altitude from it; PFD-13 and PFD-16 are Minor. Its tests count toward this report, but the import rule does not bind it. The flight-path marker and TAS that share PFD-13 and PFD-14 are drawn by the attitude widget and the airspeed tape, which are core.
 
 # Considered and left off, with the reason, so a reviewer sees where the line was drawn.
 not_listed:
@@ -106,7 +110,7 @@ not_listed:
   - path: src/pyefis/instruments/ai/pose.py
     reason: Dead-reckoned position for the terrain view only. Attitude does not pass through it.
   - path: src/pyefis/instruments/map
-    reason: Moving map, MAP-1 (Minor or TBD, supplemental per A4).
+    reason: Moving map, MAP-1 (Minor or TBD, supplemental per A4). Its wind line (nd.py top_left) is named in PFD-16, which is Minor and carried here by the wind display.
   - path: src/pyefis/hmi/menu.py
     reason: BaroProxy writes BARO from the encoder. This is the input path, not the display path. A wrong step gives a misset baro (PFD-4), which the baro box on the tape shows to the pilot (AL-BARO-001).
   - path: src/pyefis/screens/screenbuilder_encoder.py

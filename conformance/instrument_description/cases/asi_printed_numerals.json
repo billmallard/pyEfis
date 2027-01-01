@@ -1,0 +1,490 @@
+{
+ "format": "makerplane.conformance_case/1",
+ "description": "valid/printed_scale_asi.yaml",
+ "why": "scale.points: the pointer at 80 kt sits on the printed 80 kt graduation, not where a linear scale puts it",
+ "span": [
+  300,
+  300
+ ],
+ "font_family": "DejaVu Sans Condensed",
+ "theme": {},
+ "options": {},
+ "state": {
+  "value": {
+   "value": 80,
+   "old": false,
+   "bad": false,
+   "fail": false,
+   "annunciate": false,
+   "aux": {
+    "Min": 0,
+    "Max": 300,
+    "lowAlarm": null,
+    "lowWarn": 50,
+    "highWarn": 160,
+    "highAlarm": 200
+   }
+  }
+ },
+ "expect": {
+  "format": "makerplane.display_list/1",
+  "width": 300.0,
+  "height": 300.0,
+  "ops": [
+   {
+    "circle": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 147.0,
+     "fill": "#000000",
+     "stroke": "#ffffff",
+     "width": 1.5,
+     "from": "draw[0]"
+    }
+   },
+   {
+    "arc": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 135.0,
+     "start": 25.14,
+     "sweep": 11.38,
+     "stroke": "#ffaa00",
+     "width": 9.0,
+     "from": "draw[1]"
+    }
+   },
+   {
+    "arc": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 135.0,
+     "start": 36.52,
+     "sweep": 176.43,
+     "stroke": "#00ff00",
+     "width": 9.0,
+     "from": "draw[1]"
+    }
+   },
+   {
+    "arc": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 135.0,
+     "start": 212.95,
+     "sweep": 64.06,
+     "stroke": "#ffaa00",
+     "width": 9.0,
+     "from": "draw[1]"
+    }
+   },
+   {
+    "arc": {
+     "cx": 150.0,
+     "cy": 150.0,
+     "r": 135.0,
+     "start": 277.01,
+     "sweep": 55.99,
+     "stroke": "#ff0000",
+     "width": 9.0,
+     "from": "draw[1]"
+    }
+   },
+   {
+    "line": {
+     "x1": 211.18,
+     "y1": 19.64,
+     "x2": 204.8,
+     "y2": 33.22,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 235.69,
+     "y1": 34.27,
+     "x2": 226.77,
+     "y2": 46.33,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 256.84,
+     "y1": 53.46,
+     "x2": 245.72,
+     "y2": 63.52,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 278.56,
+     "y1": 85.13,
+     "x2": 265.17,
+     "y2": 91.89,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 291.13,
+     "y1": 121.42,
+     "x2": 276.43,
+     "y2": 124.39,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 293.4,
+     "y1": 163.1,
+     "x2": 278.47,
+     "y2": 161.74,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 283.62,
+     "y1": 203.68,
+     "x2": 269.7,
+     "y2": 198.09,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 261.8,
+     "y1": 240.76,
+     "x2": 250.15,
+     "y2": 231.3,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 230.0,
+     "y1": 269.73,
+     "x2": 221.67,
+     "y2": 257.26,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 190.4,
+     "y1": 288.22,
+     "x2": 186.2,
+     "y2": 273.82,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 147.08,
+     "y1": 293.97,
+     "x2": 147.39,
+     "y2": 278.97,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 107.77,
+     "y1": 287.67,
+     "x2": 112.17,
+     "y2": 273.33,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 71.68,
+     "y1": 270.84,
+     "x2": 79.84,
+     "y2": 258.25,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 41.1,
+     "y1": 244.21,
+     "x2": 52.44,
+     "y2": 234.4,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 19.15,
+     "y1": 210.12,
+     "x2": 32.78,
+     "y2": 203.86,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 7.71,
+     "y1": 172.12,
+     "x2": 22.53,
+     "y2": 169.81,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 7.08,
+     "y1": 132.43,
+     "x2": 21.96,
+     "y2": 134.26,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 14.56,
+     "y1": 101.1,
+     "x2": 28.66,
+     "y2": 106.2,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 28.81,
+     "y1": 72.22,
+     "x2": 41.43,
+     "y2": 80.33,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 53.36,
+     "y1": 43.25,
+     "x2": 63.42,
+     "y2": 54.37,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "line": {
+     "x1": 84.63,
+     "y1": 21.7,
+     "x2": 91.44,
+     "y2": 35.06,
+     "stroke": "#ffffff",
+     "width": 3.0,
+     "from": "draw[2]"
+    }
+   },
+   {
+    "text": {
+     "x": 195.88,
+     "y": 59.58,
+     "text": "40",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 230.13,
+     "y": 84.94,
+     "text": "60",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 255.85,
+     "y": 135.91,
+     "text": "80",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 250.21,
+     "y": 197.61,
+     "text": "100",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 210.0,
+     "y": 247.15,
+     "text": "120",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 147.81,
+     "y": 265.33,
+     "text": "140",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 91.26,
+     "y": 247.98,
+     "text": "160",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 51.86,
+     "y": 202.44,
+     "text": "180",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 42.81,
+     "y": 144.17,
+     "text": "200",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 59.11,
+     "y": 99.02,
+     "text": "220",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "text": {
+     "x": 100.97,
+     "y": 61.12,
+     "text": "240",
+     "font": "DejaVu Sans Condensed",
+     "size": 21.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[3]"
+    }
+   },
+   {
+    "polygon": {
+     "points": [
+      [
+       134.41,
+       148.57
+      ],
+      [
+       279.37,
+       123.8
+      ],
+      [
+       136.19,
+       157.39
+      ]
+     ],
+     "fill": "#ffffff",
+     "from": "draw[4]"
+    }
+   },
+   {
+    "text": {
+     "x": 150.0,
+     "y": 225.0,
+     "text": "080",
+     "font": "DejaVu Sans Condensed",
+     "size": 24.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[5]"
+    }
+   }
+  ]
+ }
+}

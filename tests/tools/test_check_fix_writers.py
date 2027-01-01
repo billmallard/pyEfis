@@ -101,12 +101,18 @@ def test_a_declared_writer_that_stopped_writing_is_a_notice(pinned, tmp_path):
             "`pyefis`, and the scan finds no write from it; remove it there") in notices
 
 
+def listed_files(allowed):
+    """Every file the concept list names (its `exempt` entries too), read."""
+    names = yaml.safe_load(allowed)
+    names.update(names.pop("exempt", None) or {})
+    return {f: (ROOT / f).read_text() for files in names.values() for f in files or []}
+
+
 def test_a_new_class_waypoint_fails(pinned, tmp_path):
     fixgw, _, _, catalog = pinned
     allowed = (ROOT / cfw.CONCEPTS).read_text()
     # Every file the list names, so the only failure is the new class.
-    listed = {f: (ROOT / f).read_text()
-              for files in yaml.safe_load(allowed).values() for f in files or []}
+    listed = listed_files(allowed)
     root = tree(tmp_path, dict(listed, **{
         cfw.CONCEPTS: allowed,
         "src/pyefis/instruments/map/route.py": """
@@ -136,6 +142,29 @@ def test_a_class_named_for_a_concept_by_its_suffix_fails(pinned, tmp_path):
         "Point, a route concept, and concept_names.yaml does not list StagedPoint.  Use the "
         "existing Point, or name the new shape for what it is; listing StagedPoint in "
         "tests/arch/concept_names.yaml is an architecture change (ORG-018) for review"]
+
+
+def test_a_class_with_waypoint_fields_fails_whatever_its_name(pinned, tmp_path):
+    """CONCEPT2 (AER-8410): `XfplEntry(id, type, via, lat, lon)` passed the
+    name check.  At the pin, a class whose fields hold an ident and lat/lon is
+    a waypoint shape unless the list names it; `Target` is exempt."""
+    fixgw, _, _, catalog = pinned
+    allowed = (ROOT / cfw.CONCEPTS).read_text()
+    root = tree(tmp_path, dict(listed_files(allowed), **{
+        cfw.CONCEPTS: allowed,
+        "src/pyefis/instruments/map/foo.py": """
+            class Foo:
+                id: str
+                lat: float
+                lon: float
+            """,
+    }))
+    fails, _, _ = cfw.run_checks(root, fixgw, catalog)
+    assert fails == [
+        "class Foo: defined in src/pyefis/instruments/map/foo.py; its fields hold an ident and "
+        "lat/lon, so it is a waypoint shape, and concept_names.yaml does not list Foo.  Use an "
+        "existing waypoint shape; listing Foo in tests/arch/concept_names.yaml (under `exempt` "
+        "if it is not a waypoint) is an architecture change (ORG-018) for review"]
 
 
 def test_a_listed_file_that_no_longer_defines_the_class_fails(pinned, tmp_path):

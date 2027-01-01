@@ -383,10 +383,21 @@ failed, and is removed only when a valid signal drives the needle.*
 |----|------|---------|-------------------|------|--------|
 | **HSI-ANN-001** | Heading (compass) flag | `HEAD` fail/old/bad or absent (`old` as `fail`, CERT1e) | Red **HDG** flag inside the card, upper right (clear of the readout panels); compass card and every heading-referenced element (course pointer, CDI geometry, bearing pointers, track diamond) must stop presenting misleading heading | IFH p.118; AC 25-11B §4.2; 14 CFR §23.2605(b) | **DONE** — red HDG flag |
 | **HSI-ANN-002** | NAV (lateral) flag | Selected lateral source (`CDI`) stale/bad/fail/absent, no lateral signal received (`CDIV` = 0), or `COURSE` bad/fail | **NAV** flag by the course pointer; remove the CDI bar | IFH p.118, p.283 | **DONE** — red NAV flag; CDI removed |
-| **HSI-ANN-003** | GS (glideslope) flag | Glideslope *expected* (`GSV` ≥ 0.5, or `GSV` absent) but the GS signal is stale/invalid/failed | **GS** flag on the glideslope scale — distinct from "no GS present" (scale simply absent) | IFH p.283; AC 25-11B §4.2 | **DONE** — red GS flag; diamond suppressed |
+| **HSI-ANN-003** | GS (glideslope) flag | Glideslope *expected* (`GSV` ≥ 0.5, or `GSV` absent, or the internal plan's vertical flag, HSI-ANN-005) but the GS signal is stale/invalid/failed | **GS** flag on the glideslope scale — distinct from "no GS present" (scale simply absent) | IFH p.283; AC 25-11B §4.2 | **DONE** — red GS flag; diamond suppressed |
 
 The HSI-ANN-003 distinction matters: **no glideslope tuned/expected → no GS scale**
 (handled by `GSV`); **glideslope expected but signal lost → GS *flag***.
+
+**HSI-ANN-005 (VNAV3, pyEfis#619).** The internal plan's held approach level with a
+vertical flag is a glidepath *expected* and flagged, never "no glidepath". The engine
+(fix-gateway `doc/vertical_guidance_keys.md` section 3, hold and flag, Bill 2026-12-15)
+then writes `FPLGSV` 0, which reaches `GSV` through the `GPSSRC`/`NAVSRC` selects, and
+`FPLVFLGC` names the cause. With the CDI on GPS (`NAVSRC` 2), the internal plan selected
+(`GPSSRC` 0 or absent), `FPLVMODE` = `GP` and `FPLVFLGC` non-zero, the scale stays and the
+GS flag shows. A `VPATH` flag never reaches the GS, and an LNAV approach (`FPLVMODE` `""`,
+`FPLVFLGC` 0) has no scale, as before. With the keys absent the HSI is unchanged.
+Tests: `test_hsi_vnav3.py`. The moving map's ND scale follows the same rule
+(`map/nd.py` `plan_vertical_flag`).
 
 **HSI-ANN-004 (rule, Bill 2026-11-08).** The HSI never annunciates a failure only by
 removing a symbol: every reason the CDI bar is removed raises NAV, and every reason an
@@ -491,6 +502,17 @@ drop on `NAVSUPP`'s quality flags. With `NAVSUPP` absent (an older gateway) or 0
 is pixel-identical to before. *Status: implemented; the look is pending Bill's call on
 pyEfis PR (label, colour, placement).* Tests: `supplemental_only_when_navsupp_set_on_a_nav_source`,
 `supplemental_mark_pixels`.
+
+**HSI-SRC-003 (VNAV3, pyEfis#619).** The approach service level is drawn centred under the
+source annunciation, where `SUPP` goes for a NAV source (a GPS is never supplemental, so
+the two never show together): the engine's `FPLAPRLVL` text (`LPV`, `LP+V`, `LP`,
+`LNAV/VNAV`, `LNAV+V`, `LNAV`), only while the CDI shows the internal plan (`NAVSRC` 2,
+`GPSSRC` 0 or absent), never worked out from the procedure. White (`ink.primary`) while
+`FPLAPR` = 1 (armed), green (`state.valid`) while 2 (active), amber (`state.caution`)
+while `FPLVFLGC` names a vertical flag, grey (`ink.muted`) when a key is old or bad, a red
+`XXX` when `FPLAPRLVL` has failed (`helpers.approach_level`, the rule `nav_status` uses
+too). It follows `source_label_enabled`. Empty or absent `FPLAPRLVL` draws nothing.
+*Status: implemented; the look is pending Bill's call on the VNAV3 PR.*
 
 ### 7.5 Deviation scaling (HSI-DEV)
 

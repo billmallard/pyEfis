@@ -58,6 +58,13 @@ draws its own fail look, as if the key had failed, and pyEFIS logs a warning
 naming the key. The rest of the screen is unaffected. A `button` whose `dbkey`
 is missing is drawn but cannot be pressed.
 
+If the gateway defines the key later (it restarts with more cylinders, a
+plugin is turned on, or it starts after pyEFIS), gauges, and the bugs and
+target boxes that read a key such as `VSSEL`, bind to it within about a
+second, and the log says the key is "now defined". A command key such as
+`XPDRCMD` or `FUELCMD` is looked up once, when the screen is built; restart
+pyEFIS for it.
+
 **Ganged instruments.** A `ganged_` prefix on a type (`ganged_vertical_bar_gauge`)
 repeats it across groups; the stock screens build their cylinder rows this way.
 See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
@@ -77,10 +84,11 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `altimeter_tape` | Altimeter Tape | altitude | `ALT` | [Flight Instruments](Widgets-Flight-Instruments#altimeter_tape) |
 | `altimeter_trend_tape` | Altimeter Trend Tape | altitude | `VS` | [Flight Instruments](Widgets-Flight-Instruments#altimeter_trend_tape) |
 | `annunciator` | Annunciator | text | -- | [Text & Interactive](Widgets-Text-and-Interactive#annunciator) |
-| `ap_annunciator` | Autopilot Mode Annunciator | attitude | `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `VSSEL`, `IASSEL` | -- |
+| `ap_annunciator` | Autopilot Mode Annunciator | attitude | `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `APDISCSRC`, `VSSEL`, `IASSEL` | -- |
 | `arc_gauge` | Arc Gauge | gauge | -- | [Engine & Data Gauges](Widgets-Engine-Gauges#arc_gauge) |
 | `atitude_indicator` | Attitude Indicator | attitude | `PITCH`, `ROLL`, `ALAT`, `TAS` | [Attitude & SVS](Widgets-Attitude-and-SVS#atitude_indicator) |
-| `autopilot_panel` | Autopilot Panel | navigation | `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT` | -- |
+| `audio_panel` | Audio Panel | control | `AUD1MIC`, `AUD1COM1`, `AUD1COM2`, `AUD1NAV1`, `AUD1NAV2`, `AUD1ADF1`, `AUD1MKR`, `AUD1ALRT`, `AUD1ISO`, `AUD1AUX`, `AUD1VOL`, `AUD1ALRTV`, `AUD1AUXV`, `AUDMODE`, `AUDSQL`, `AUDPATH`, `AUDCMD` | [Text & Interactive](Widgets-Text-and-Interactive#audio_panel) |
+| `autopilot_panel` | Autopilot Panel | navigation | `APCMD`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT` | -- |
 | `button` | Button | control | -- | [Text & Interactive](Widgets-Text-and-Interactive#button) |
 | `cas_marker` | CAS Marker | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_marker) |
 | `cas_window` | CAS Window | system | `CASMSG1`, `CASMSG2`, `CASMSG3`, `CASMSG4`, `CASMSG5`, `CASMSG6`, `CASMSG7`, `CASMSG8`, `CASMSG9`, `CASMSG10`, `CASMSG11`, `CASMSG12`, `CASCNT`, `CASTOP`, `CASSEQ`, `CASACK` | [System & Containers](Widgets-System#cas_window) |
@@ -89,13 +97,14 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `data_annunciation` | Data Annunciation | system | -- | [System & Containers](Widgets-System#data_annunciation) |
 | `data_status` | Data Status (hidden) | system | -- | [System & Containers](Widgets-System#data_status) |
 | `flight_plan` | Flight Plan | navigation | `FPLCOUNT`, `FPLNAME`, `FPLSEQ`, `FPLSTATE`, `FPLACTLEG`, `FPLAPR`, `FPLINTEG` | [Navigation](Widgets-Navigation#flight_plan) |
+| `fuel_load` | Fuel Load | control | `FUELCMD`, `FUELCMDACK`, `FUELMSG`, `FUELSTAT` | [Text & Interactive](Widgets-Text-and-Interactive#fuel_load) |
 | `heading_display` | Heading Display (hidden) | navigation | `HEAD` | [Flight Instruments](Widgets-Flight-Instruments#heading_display) |
 | `heading_tape` | Heading Tape | navigation | `HEAD` | [Flight Instruments](Widgets-Flight-Instruments#heading_tape) |
 | `horizontal_bar_gauge` | Horizontal Bar Gauge | gauge | -- | [Engine & Data Gauges](Widgets-Engine-Gauges#horizontal_bar_gauge) |
 | `horizontal_situation_indicator` | Horizontal Situation Indicator (HSI) | navigation | `COURSE`, `CDI`, `GSI`, `HEAD`, `BRG1`, `BRG2`, `BRG1SRC`, `BRG2SRC` | [Flight Instruments](Widgets-Flight-Instruments#horizontal_situation_indicator) |
 | `listbox` | Listbox | list | -- | [Text & Interactive](Widgets-Text-and-Interactive#listbox) |
 | `moving_map` | Moving Map | navigation | `LAT`, `LONG`, `TRACKM`, `TRACK` | [Navigation](Widgets-Navigation#moving_map) |
-| `nav_radio` | NAV Radio | navigation | `NAV1FREQ`, `NAV1STDFREQ`, `NAV1ID`, `NAV1TYPE`, `NAV1STDFREQSET`, `NAVCMD1` | [Text & Interactive](Widgets-Text-and-Interactive#nav_radio) |
+| `nav_radio` | NAV Radio | navigation | `NAV1FREQ`, `NAV1STDFREQ`, `NAV1ID`, `NAV1TYPE`, `NAV1CRS`, `VOR1BRG`, `NAV1STDFREQSET`, `NAVCMD1` | [Text & Interactive](Widgets-Text-and-Interactive#nav_radio) |
 | `nav_status` | Nav Status | navigation | `FPLSTATE`, `FPLPHASE`, `WPFROM`, `WPNAME`, `WPNEXT`, `WPDIS`, `WPETE`, `FPLAPRTYPE`, `FPLDBCYC`, `FPLTURN` | [Navigation](Widgets-Navigation#nav_status) |
 | `numeric_display` | Numeric Display | text | -- | [Engine & Data Gauges](Widgets-Engine-Gauges#numeric_display) |
 | `static_text` | Static Text | text | -- | [Text & Interactive](Widgets-Text-and-Interactive#static_text) |
@@ -109,6 +118,7 @@ See [Engine & Data Gauges](Widgets-Engine-Gauges#ganged-gauges).
 | `weather_page` | Weather (FIS-B) | navigation | `LAT`, `LONG`, `FPLCOUNT`, `FPLSEQ` | [Navigation](Widgets-Navigation#weather_page) |
 | `weston` | Weston | system | -- | [System & Containers](Widgets-System#weston) |
 | `wind_display` | Wind Display | wind | `HWIND`, `XWIND` | [Flight Instruments](Widgets-Flight-Instruments#wind_display) |
+| `xpdr` | Transponder | navigation | `XPDRCODE`, `XPDRMODE`, `XPDRREPLY`, `XPDRIDENT`, `XPDRALT`, `XPDRADSB`, `XPDRFLTID`, `XPDRSPECIAL`, `XPDRCMD` | [Text & Interactive](Widgets-Text-and-Interactive#xpdr) |
 
 <!-- /generated -->
 

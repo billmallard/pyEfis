@@ -1,0 +1,6 @@
+{
+ "ap_annunciator.background_opacity": ["number_no_range"],
+ "ap_annunciator.mode_flash_s": ["number_no_range"],
+ "cas_marker.background_opacity": ["number_no_range"],
+ "cas_window.background_opacity": ["number_no_range"]
+}

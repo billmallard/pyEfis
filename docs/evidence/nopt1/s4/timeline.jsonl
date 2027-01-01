@@ -1,0 +1,20 @@
+{"t": 0.5, "msg": "route", "fixes": ["TAMPI", "GOODL"], "start_at": "GOODL"}
+{"t": 0.8, "msg": "preferences edited for this session: {'_snd_use_ip_42': '1', '_snd_ip_str_42': '10.110.10.241', '_snd_pt_str_42': '49001'}"}
+{"t": 32.8, "msg": "X-Plane flying after 32 s"}
+{"t": 53.7, "msg": "up to speed", "unpause_s": 15.5, "speed_s": 3.7}
+{"t": 54.5, "msg": "upset guard armed", "max_bank_deg": 60.0, "max_pitch_up_deg": 30.0, "max_pitch_down_deg": 25.0, "max_kias": 205.0}
+{"t": 54.5, "msg": "handed over: X-Plane autopilot off, throttle hold off, servo guard off", "data_out": "10.110.10.241:49001", "slot": 42, "data_rate_hz": 50}
+{"t": 54.5, "msg": "holding paused for the external controller", "hold_s": 600.0}
+{"t": 71.5, "msg": "released by the requester", "waited_s": 17.0}
+{"t": 72.1, "msg": "unpaused: the external controller is flying"}
+{"t": 102.6, "msg": "status", "ias": 114, "alt_ft": 3914, "hdg": 232, "trk": 226, "roll": -13.6, "vs_fpm": 23}
+{"t": 133.1, "msg": "status", "ias": 121, "alt_ft": 3871, "hdg": 235, "trk": 228, "roll": 0.3, "vs_fpm": -96}
+{"t": 163.5, "msg": "status", "ias": 124, "alt_ft": 3821, "hdg": 237, "trk": 230, "roll": -0.8, "vs_fpm": -98}
+{"t": 193.9, "msg": "status", "ias": 126, "alt_ft": 3771, "hdg": 237, "trk": 230, "roll": -1.0, "vs_fpm": -99}
+{"t": 224.4, "msg": "status", "ias": 128, "alt_ft": 3721, "hdg": 237, "trk": 230, "roll": -1.0, "vs_fpm": -99}
+{"t": 254.9, "msg": "status", "ias": 128, "alt_ft": 3670, "hdg": 237, "trk": 230, "roll": -1.0, "vs_fpm": -100}
+{"t": 285.4, "msg": "status", "ias": 129, "alt_ft": 3620, "hdg": 237, "trk": 230, "roll": -1.0, "vs_fpm": -100}
+{"t": 315.9, "msg": "status", "ias": 129, "alt_ft": 3569, "hdg": 237, "trk": 230, "roll": -1.0, "vs_fpm": -100}
+{"t": 346.3, "msg": "status", "ias": 129, "alt_ft": 3518, "hdg": 235, "trk": 229, "roll": -4.3, "vs_fpm": -104}
+{"t": 359.1, "msg": "session end", "outcome": "cancelled", "reason": "cancelled by the requester"}
+{"t": 364.3, "msg": "preferences restored from snapshot"}

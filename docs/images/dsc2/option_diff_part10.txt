@@ -1,0 +1,135 @@
+Option descriptor diff, part 10 (airspeed tape, altimeter trend tape): origin/dev (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+options changed: 13 (airspeed_tape 7, altimeter_trend_tape 6)
+fields changed, options per field: depends_on 4, group 13, help 6, maximum 1, minimum 1, tier 13, unit 4
+fields that reach the widget (kind, default, enum, apply, binding, token, step), and labels, changed: 0
+
+Options that gained a range (the configurator refuses a save outside it). No pyEfis or makerplane-data config sets it:
+  airspeed_tape.trend_lookahead: 0 to 60 s
+
+airspeed_tape.edge_fade.group
+  - ''
+  + 'display'
+airspeed_tape.edge_fade.help
+  - 'alpha-fade the top and bottom of the scrolling scale into the background (SVS shows through)'
+  + 'fades the top and bottom of the scrolling scale into the background, so synthetic vision behind the tape shows through at the ends'
+airspeed_tape.edge_fade.tier
+  - ''
+  + 'advanced'
+airspeed_tape.ias_bug.group
+  - ''
+  + 'display'
+airspeed_tape.ias_bug.tier
+  - ''
+  + 'basic'
+airspeed_tape.ias_bug_color.depends_on
+  - ''
+  + 'ias_bug'
+airspeed_tape.ias_bug_color.group
+  - ''
+  + 'colour'
+airspeed_tape.ias_bug_color.tier
+  - ''
+  + 'advanced'
+airspeed_tape.show_tas.group
+  - ''
+  + 'display'
+airspeed_tape.show_tas.help
+  - 'show the true-airspeed readout box (from TAS)'
+  + 'shows the true airspeed (TAS) in a box under the tape; turn it off on a panel that shows TAS elsewhere'
+airspeed_tape.show_tas.tier
+  - ''
+  + 'basic'
+airspeed_tape.show_trend.group
+  - ''
+  + 'display'
+airspeed_tape.show_trend.help
+  - 'show the acceleration trend vector along the tape'
+  + 'draws an arrow along the tape from the current airspeed to the airspeed you will have after the look-ahead time at the present acceleration'
+airspeed_tape.show_trend.tier
+  - ''
+  + 'advanced'
+airspeed_tape.touch_edit.depends_on
+  - ''
+  + 'ias_bug'
+airspeed_tape.touch_edit.group
+  - ''
+  + 'controls'
+airspeed_tape.touch_edit.tier
+  - ''
+  + 'advanced'
+airspeed_tape.trend_lookahead.depends_on
+  - ''
+  + 'show_trend'
+airspeed_tape.trend_lookahead.group
+  - ''
+  + 'behaviour'
+airspeed_tape.trend_lookahead.help
+  - 'seconds ahead the trend vector projects current accel'
+  + 'how far ahead the trend arrow reaches, in seconds at the present acceleration; 6 is the usual value, 0 draws no arrow'
+airspeed_tape.trend_lookahead.maximum
+  - None
+  + 60
+airspeed_tape.trend_lookahead.minimum
+  - None
+  + 0
+airspeed_tape.trend_lookahead.tier
+  - ''
+  + 'advanced'
+airspeed_tape.trend_lookahead.unit
+  - ''
+  + 's'
+altimeter_trend_tape.bg_color.group
+  - ''
+  + 'colour'
+altimeter_trend_tape.bg_color.help
+  - 'tape face colour'
+  + 'fill colour of the tape face, at the background opacity'
+altimeter_trend_tape.bg_color.tier
+  - ''
+  + 'advanced'
+altimeter_trend_tape.maxvs.group
+  - ''
+  + 'scale'
+altimeter_trend_tape.maxvs.tier
+  - ''
+  + 'basic'
+altimeter_trend_tape.maxvs.unit
+  - ''
+  + 'fpm'
+altimeter_trend_tape.minorDiv.group
+  - ''
+  + 'scale'
+altimeter_trend_tape.minorDiv.help
+  - 'minor tick mark every N ft/min'
+  + 'draws a small tick every this many feet per minute along the scale'
+altimeter_trend_tape.minorDiv.tier
+  - ''
+  + 'advanced'
+altimeter_trend_tape.minorDiv.unit
+  - ''
+  + 'fpm'
+altimeter_trend_tape.numberedDiv.group
+  - ''
+  + 'scale'
+altimeter_trend_tape.numberedDiv.tier
+  - ''
+  + 'advanced'
+altimeter_trend_tape.numberedDiv.unit
+  - ''
+  + 'fpm'
+altimeter_trend_tape.touch_edit.depends_on
+  - ''
+  + 'vs_box'
+altimeter_trend_tape.touch_edit.group
+  - ''
+  + 'controls'
+altimeter_trend_tape.touch_edit.tier
+  - ''
+  + 'advanced'
+altimeter_trend_tape.vs_box.group
+  - ''
+  + 'display'
+altimeter_trend_tape.vs_box.tier
+  - ''
+  + 'basic'

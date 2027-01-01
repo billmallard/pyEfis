@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "3bd42d04",
+ "run": "local: -c",
+ "device": "Qt offscreen platform, render_instrument mock FIX db",
+ "sha256": "eeeb06e91fa3d8bb7985977478a7cd09b6a1785a91c0b5d516eaaf04b817362d",
+ "created_utc": "2026-12-25T16:37:34Z"
+}

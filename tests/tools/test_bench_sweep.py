@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -92,3 +93,65 @@ def test_home_unset_without_scratch_is_a_usage_error(tmp_path):
     p = _run_without_home("--lock", str(tmp_path / "bench.lock"))
     assert p.returncode == 2, p.stdout + p.stderr
     assert "HOME is unset" in p.stderr
+
+
+def _fix_allow():
+    for line in SWEEP.read_text().splitlines():
+        if line.startswith("FIX_ALLOW="):
+            return line.split("=", 1)[1].strip("'")
+    raise AssertionError("FIX_ALLOW not found")
+
+
+@pytest.mark.parametrize(
+    "desc, expected",
+    [
+        # The Beelink's standing SITLBENCH1 service, as the sweep describes it (AER-8893).
+        ("pid 2423294 (up 6h02m35s) /home/pyefis/pyefis-venv/bin/python "
+         "/home/pyefis/sitlbench/bin/sitlbench.py run ", True),
+        ("pid 2476747 (up 1h01m26s) /home/pyefis/pyefis-venv/bin/python "
+         "/home/pyefis/pyefis-venv/bin/pyefis ", True),
+        # Any other script from the same venv is still an unexpected client.
+        ("pid 1 (up 1s) /home/pyefis/pyefis-venv/bin/python /home/pyefis/inject.py ", False),
+        ("pid 1 (up 1s) /home/pyefis/pyefis-venv/bin/python "
+         "/home/pyefis/sitlbench/bin/sitlbench.py replay ", False),
+    ],
+)
+def test_fix_allow_names_the_standing_sitl_service_only(desc, expected):
+    p = subprocess.run(["grep", "-Eq", _fix_allow()], input=desc, text=True)
+    assert (p.returncode == 0) is expected
+
+
+def _age(path, days):
+    t = time.time() - days * 86400
+    os.utime(path, (t, t))
+
+
+def test_scratch_disk_use_lists_stale_entries_and_is_never_a_finding(tmp_path):
+    # Check [4] (AER-9387). An entry's age is the newest mtime inside it, not
+    # its own: `fresh` has an old top-level mtime but a file edited today.
+    scratch = tmp_path / "scratch"
+    (scratch / "stale" / "sub").mkdir(parents=True)
+    (scratch / "stale" / "sub" / "f").write_bytes(os.urandom(2 << 20))
+    (scratch / "fresh").mkdir()
+    (scratch / "fresh" / "f").write_text("x")
+    (scratch / "old.png").write_text("x")
+    for p in (scratch / "stale" / "sub" / "f", scratch / "stale" / "sub",
+              scratch / "stale", scratch / "old.png"):
+        _age(p, 30)
+    _age(scratch / "fresh", 30)
+    p = _run_without_home("--lock", str(tmp_path / "bench.lock"),
+                          "--scratch", str(scratch),
+                          "--measure", str(tmp_path / "absent"))
+    out = p.stdout
+    assert p.returncode == 0, out + p.stderr
+    section = out.split("[4] disk used under scratch", 1)[1]
+    assert "in 3 entries; 2 untouched for > 14d" in section
+    listed = [ln.split()[-1] for ln in section.splitlines() if ln.startswith("      ")]
+    assert listed == ["stale", "old.png"]  # largest first; `fresh` not listed
+    assert f"{tmp_path / 'absent'}: does not exist" in section
+
+
+def test_stale_days_must_be_an_integer(tmp_path):
+    p = _run_without_home("--scratch", str(tmp_path), "--stale-days", "two")
+    assert p.returncode == 2
+    assert "--stale-days needs a non-negative integer" in p.stderr

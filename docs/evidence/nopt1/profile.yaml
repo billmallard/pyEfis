@@ -1,0 +1,23 @@
+name: nopt1
+description: 'NOPT1 (pyEfis#1055, AER-9190). An external-controller session: the air start only.
+  The bench gateway flies the SR22 in the attitude position, commanded by nopt1_flight.py
+  over netfix, on the KTYS RNAV (GPS) RWY 23L via GOODL that the pyEfis FPL page loads.
+  Air start 10 nm before GOODL at 4,000 ft on the TAMPI-GOODL course, which is the
+  course reversal''s inbound course (233 M), so the hold, when flown, is a direct entry.
+  The IAF minimum is 3,500. The route only places the air start.
+
+  '
+departure: KTYS
+destination: KTYS
+aircraft:
+  tas_kt: 150
+start:
+  fix: GOODL
+  before_nm: 10.0
+  alt_ft: 4000
+  heading: on_course
+route:
+- waypoint: TAMPI
+- waypoint: GOODL
+end:
+  max_s: 1500

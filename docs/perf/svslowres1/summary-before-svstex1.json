@@ -1,0 +1,958 @@
+{
+ "pi5-dev": {
+  "gui": {
+   "svs_fps": 21.19,
+   "gui_busy": 0.98,
+   "gui_cpu": 83.26,
+   "paint_ms": 13.79,
+   "frame_ms": 21.77,
+   "compose_swap_ms": 4.99,
+   "gap_p95_ms": 63.58,
+   "ai_excl": {
+    "MetaCall:AI": 2.65
+   }
+  },
+  "gui_runs": [
+   {
+    "config": "pi5-dev",
+    "gui_busy": 0.98,
+    "gui_cpu": 82.24,
+    "paint_ms": 13.38,
+    "frame_ms": 21.68,
+    "compose_swap_ms": 5.31,
+    "svs_fps": 21.45,
+    "gap_p95_ms": 60.87,
+    "ai_excl": {
+     "MetaCall:AI": 2.6
+    },
+    "excl": {
+     "Paint": 520.6,
+     "UpdateRequest": 352.3,
+     "Timer:QTimer": 90.1,
+     "MetaCall:QObject": 7.3,
+     "MetaCall:QGraphicsScene": 4.9,
+     "MetaCall:HSI": 2.6,
+     "MetaCall:AI": 2.6,
+     "Timer:QObject": 0.9,
+     "ChildRemoved": 0.1,
+     "ChildAdded": 0.1,
+     "Hide": 0.0,
+     "ShowToParent": 0.0
+    }
+   },
+   {
+    "config": "pi5-dev",
+    "gui_busy": 0.98,
+    "gui_cpu": 84.28,
+    "paint_ms": 14.19,
+    "frame_ms": 21.87,
+    "compose_swap_ms": 4.67,
+    "svs_fps": 20.93,
+    "gap_p95_ms": 66.3,
+    "ai_excl": {
+     "MetaCall:AI": 2.7
+    },
+    "excl": {
+     "Paint": 542.4,
+     "UpdateRequest": 324.1,
+     "Timer:QTimer": 94.9,
+     "MetaCall:QObject": 7.4,
+     "MetaCall:QGraphicsScene": 5.0,
+     "MetaCall:AI": 2.7,
+     "MetaCall:HSI": 2.7,
+     "Timer:QObject": 0.9,
+     "ChildRemoved": 0.1,
+     "ChildAdded": 0.1,
+     "ShowToParent": 0.0,
+     "Hide": 0.0
+    }
+   }
+  ],
+  "gpu": {
+   "config": "pi5-dev",
+   "n": 2,
+   "svs_fps": 21.19,
+   "svs_fps_range": [
+    20.93,
+    21.45
+   ],
+   "gpu_ms_s": 979.24,
+   "gpu_ms_s_range": [
+    973.26,
+    985.22
+   ],
+   "ms_per_frame": 46.22,
+   "ms_per_frame_range": [
+    45.93,
+    46.5
+   ],
+   "py_sum": 1081.35,
+   "py_sum_range": [
+    1068.89,
+    1093.81
+   ],
+   "py_union": 979.24,
+   "py_union_range": [
+    973.26,
+    985.22
+   ],
+   "py_bin": 122.0,
+   "py_bin_range": [
+    119.06,
+    124.95
+   ],
+   "py_render": 959.35,
+   "py_render_range": [
+    949.83,
+    968.86
+   ],
+   "py_overlap": 102.11,
+   "py_overlap_range": [
+    95.63,
+    108.59
+   ],
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 955.0,
+   "gpu_mhz_range": [
+    950.0,
+    960.0
+   ],
+   "temp_c": 80.95,
+   "temp_c_range": [
+    78.7,
+    83.2
+   ],
+   "throttled_any": 0.5,
+   "throttled_any_range": [
+    0.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 108.25,
+   "fdinfo_all_pct_range": [
+    107.18,
+    109.33
+   ]
+  }
+ },
+ "pi5-s100": {
+  "gui": {
+   "svs_fps": 20.8,
+   "gui_busy": 0.98,
+   "gui_cpu": 83.47,
+   "paint_ms": 13.96,
+   "frame_ms": 22.06,
+   "compose_swap_ms": 5.09,
+   "gap_p95_ms": 65.81,
+   "ai_excl": {
+    "MetaCall:AI": 2.7
+   }
+  },
+  "gui_runs": [
+   {
+    "config": "pi5-s100",
+    "gui_busy": 0.98,
+    "gui_cpu": 82.58,
+    "paint_ms": 13.47,
+    "frame_ms": 21.63,
+    "compose_swap_ms": 5.18,
+    "svs_fps": 21.46,
+    "gap_p95_ms": 61.34,
+    "ai_excl": {
+     "MetaCall:AI": 2.6
+    },
+    "excl": {
+     "Paint": 525.8,
+     "UpdateRequest": 348.0,
+     "Timer:QTimer": 90.4,
+     "MetaCall:QObject": 6.7,
+     "MetaCall:QGraphicsScene": 4.8,
+     "MetaCall:AI": 2.6,
+     "MetaCall:HSI": 2.5,
+     "Timer:QObject": 0.9,
+     "ChildRemoved": 0.1,
+     "ChildAdded": 0.1,
+     "Hide": 0.0,
+     "HideToParent": 0.0
+    }
+   },
+   {
+    "config": "pi5-s100",
+    "gui_busy": 0.98,
+    "gui_cpu": 84.37,
+    "paint_ms": 14.44,
+    "frame_ms": 22.49,
+    "compose_swap_ms": 5.01,
+    "svs_fps": 20.15,
+    "gap_p95_ms": 70.27,
+    "ai_excl": {
+     "MetaCall:AI": 2.8
+    },
+    "excl": {
+     "Paint": 535.2,
+     "UpdateRequest": 329.3,
+     "Timer:QTimer": 95.7,
+     "MetaCall:QObject": 7.7,
+     "MetaCall:QGraphicsScene": 5.2,
+     "MetaCall:AI": 2.8,
+     "MetaCall:HSI": 2.7,
+     "Timer:QObject": 1.0,
+     "ChildRemoved": 0.2,
+     "ChildAdded": 0.1,
+     "Hide": 0.0,
+     "HideToParent": 0.0
+    }
+   }
+  ],
+  "gpu": {
+   "config": "pi5-s100",
+   "n": 2,
+   "svs_fps": 20.8,
+   "svs_fps_range": [
+    20.15,
+    21.46
+   ],
+   "gpu_ms_s": 976.57,
+   "gpu_ms_s_range": [
+    969.78,
+    983.35
+   ],
+   "ms_per_frame": 46.98,
+   "ms_per_frame_range": [
+    45.82,
+    48.13
+   ],
+   "py_sum": 1075.22,
+   "py_sum_range": [
+    1063.13,
+    1087.31
+   ],
+   "py_union": 976.57,
+   "py_union_range": [
+    969.78,
+    983.35
+   ],
+   "py_bin": 119.41,
+   "py_bin_range": [
+    116.73,
+    122.1
+   ],
+   "py_render": 955.81,
+   "py_render_range": [
+    946.41,
+    965.21
+   ],
+   "py_overlap": 98.66,
+   "py_overlap_range": [
+    93.36,
+    103.96
+   ],
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 939.5,
+   "gpu_mhz_range": [
+    919.0,
+    960.0
+   ],
+   "temp_c": 82.55,
+   "temp_c_range": [
+    81.5,
+    83.6
+   ],
+   "throttled_any": 1.0,
+   "throttled_any_range": [
+    1.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 107.78,
+   "fdinfo_all_pct_range": [
+    106.53,
+    109.02
+   ]
+  }
+ },
+ "pi5-s85": {
+  "gui": {
+   "svs_fps": 20.16,
+   "gui_busy": 0.97,
+   "gui_cpu": 90.68,
+   "paint_ms": 14.39,
+   "frame_ms": 21.22,
+   "compose_swap_ms": 3.54,
+   "gap_p95_ms": 69.02,
+   "ai_excl": {
+    "MetaCall:AI": 3.05
+   }
+  },
+  "gui_runs": [
+   {
+    "config": "pi5-s85",
+    "gui_busy": 0.98,
+    "gui_cpu": 90.98,
+    "paint_ms": 14.25,
+    "frame_ms": 21.34,
+    "compose_swap_ms": 3.74,
+    "svs_fps": 20.12,
+    "gap_p95_ms": 69.62,
+    "ai_excl": {
+     "MetaCall:AI": 3.0
+    },
+    "excl": {
+     "Paint": 531.4,
+     "UpdateRequest": 290.4,
+     "Timer:QTimer": 130.5,
+     "MetaCall:QObject": 8.7,
+     "MetaCall:QGraphicsScene": 7.0,
+     "MetaCall:HSI": 3.4,
+     "MetaCall:AI": 3.0,
+     "Timer:QObject": 1.3,
+     "ChildRemoved": 0.2,
+     "ChildAdded": 0.1,
+     "Hide": 0.0,
+     "ShowToParent": 0.0
+    }
+   },
+   {
+    "config": "pi5-s85",
+    "gui_busy": 0.97,
+    "gui_cpu": 90.38,
+    "paint_ms": 14.53,
+    "frame_ms": 21.1,
+    "compose_swap_ms": 3.34,
+    "svs_fps": 20.19,
+    "gap_p95_ms": 68.42,
+    "ai_excl": {
+     "MetaCall:AI": 3.1
+    },
+    "excl": {
+     "Paint": 545.3,
+     "UpdateRequest": 272.6,
+     "Timer:QTimer": 131.1,
+     "MetaCall:QObject": 9.7,
+     "MetaCall:QGraphicsScene": 7.3,
+     "MetaCall:HSI": 3.7,
+     "MetaCall:AI": 3.1,
+     "Timer:QObject": 1.3,
+     "ChildRemoved": 0.2,
+     "ChildAdded": 0.1,
+     "Hide": 0.0,
+     "HideToParent": 0.0
+    }
+   }
+  ],
+  "gpu": {
+   "config": "pi5-s85",
+   "n": 2,
+   "svs_fps": 20.16,
+   "svs_fps_range": [
+    20.12,
+    20.19
+   ],
+   "gpu_ms_s": 868.58,
+   "gpu_ms_s_range": [
+    865.19,
+    871.96
+   ],
+   "ms_per_frame": 43.09,
+   "ms_per_frame_range": [
+    42.85,
+    43.34
+   ],
+   "py_sum": 882.83,
+   "py_sum_range": [
+    879.2,
+    886.45
+   ],
+   "py_union": 868.58,
+   "py_union_range": [
+    865.19,
+    871.96
+   ],
+   "py_bin": 70.52,
+   "py_bin_range": [
+    69.27,
+    71.77
+   ],
+   "py_render": 812.31,
+   "py_render_range": [
+    809.93,
+    814.69
+   ],
+   "py_overlap": 14.25,
+   "py_overlap_range": [
+    14.01,
+    14.49
+   ],
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 960.0,
+   "gpu_mhz_range": [
+    960.0,
+    960.0
+   ],
+   "temp_c": 82.5,
+   "temp_c_range": [
+    81.8,
+    83.2
+   ],
+   "throttled_any": 1.0,
+   "throttled_any_range": [
+    1.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 88.7,
+   "fdinfo_all_pct_range": [
+    88.34,
+    89.06
+   ]
+  }
+ },
+ "pi5-s70": {
+  "gui": {
+   "svs_fps": 20.46,
+   "gui_busy": 0.98,
+   "gui_cpu": 89.99,
+   "paint_ms": 15.21,
+   "frame_ms": 21.62,
+   "compose_swap_ms": 3.4,
+   "gap_p95_ms": 67.0,
+   "ai_excl": {
+    "MetaCall:AI": 3.05
+   }
+  },
+  "gui_runs": [
+   {
+    "config": "pi5-s70",
+    "gui_busy": 0.98,
+    "gui_cpu": 90.17,
+    "paint_ms": 14.95,
+    "frame_ms": 21.4,
+    "compose_swap_ms": 3.43,
+    "svs_fps": 20.68,
+    "gap_p95_ms": 66.07,
+    "ai_excl": {
+     "MetaCall:AI": 3.0
+    },
+    "excl": {
+     "Paint": 569.8,
+     "UpdateRequest": 271.8,
+     "Timer:QTimer": 110.6,
+     "MetaCall:QObject": 8.5,
+     "MetaCall:QGraphicsScene": 6.8,
+     "MetaCall:HSI": 3.3,
+     "MetaCall:AI": 3.0,
+     "Timer:QObject": 1.1,
+     "ChildRemoved": 0.2,
+     "ChildAdded": 0.1,
+     "Hide": 0.0,
+     "HideToParent": 0.0
+    }
+   },
+   {
+    "config": "pi5-s70",
+    "gui_busy": 0.98,
+    "gui_cpu": 89.81,
+    "paint_ms": 15.47,
+    "frame_ms": 21.85,
+    "compose_swap_ms": 3.37,
+    "svs_fps": 20.24,
+    "gap_p95_ms": 67.92,
+    "ai_excl": {
+     "MetaCall:AI": 3.1
+    },
+    "excl": {
+     "Paint": 580.1,
+     "UpdateRequest": 264.9,
+     "Timer:QTimer": 108.2,
+     "MetaCall:QObject": 8.8,
+     "MetaCall:QGraphicsScene": 6.6,
+     "MetaCall:HSI": 3.5,
+     "MetaCall:AI": 3.1,
+     "Timer:QObject": 1.1,
+     "ChildRemoved": 0.1,
+     "ChildAdded": 0.1,
+     "ShowToParent": 0.0,
+     "Hide": 0.0
+    }
+   }
+  ],
+  "gpu": {
+   "config": "pi5-s70",
+   "n": 2,
+   "svs_fps": 20.46,
+   "svs_fps_range": [
+    20.24,
+    20.68
+   ],
+   "gpu_ms_s": 770.24,
+   "gpu_ms_s_range": [
+    756.84,
+    783.63
+   ],
+   "ms_per_frame": 37.64,
+   "ms_per_frame_range": [
+    37.39,
+    37.89
+   ],
+   "py_sum": 775.91,
+   "py_sum_range": [
+    761.82,
+    790.01
+   ],
+   "py_union": 770.24,
+   "py_union_range": [
+    756.84,
+    783.63
+   ],
+   "py_bin": 61.6,
+   "py_bin_range": [
+    60.5,
+    62.7
+   ],
+   "py_render": 714.32,
+   "py_render_range": [
+    701.32,
+    727.31
+   ],
+   "py_overlap": 5.67,
+   "py_overlap_range": [
+    4.97,
+    6.38
+   ],
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 960.0,
+   "gpu_mhz_range": [
+    960.0,
+    960.0
+   ],
+   "temp_c": 82.45,
+   "temp_c_range": [
+    81.7,
+    83.2
+   ],
+   "throttled_any": 1.0,
+   "throttled_any_range": [
+    1.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 77.9,
+   "fdinfo_all_pct_range": [
+    76.51,
+    79.28
+   ]
+  }
+ },
+ "pi5-s50": {
+  "gui": {
+   "svs_fps": 20.7,
+   "gui_busy": 0.98,
+   "gui_cpu": 88.52,
+   "paint_ms": 16.05,
+   "frame_ms": 21.89,
+   "compose_swap_ms": 3.07,
+   "gap_p95_ms": 66.03,
+   "ai_excl": {
+    "MetaCall:AI": 2.8
+   }
+  },
+  "gui_runs": [
+   {
+    "config": "pi5-s50",
+    "gui_busy": 0.98,
+    "gui_cpu": 88.54,
+    "paint_ms": 15.95,
+    "frame_ms": 21.75,
+    "compose_swap_ms": 3.0,
+    "svs_fps": 20.94,
+    "gap_p95_ms": 64.74,
+    "ai_excl": {
+     "MetaCall:AI": 2.8
+    },
+    "excl": {
+     "Paint": 610.9,
+     "UpdateRequest": 252.5,
+     "Timer:QTimer": 93.6,
+     "MetaCall:QObject": 8.2,
+     "MetaCall:QGraphicsScene": 5.5,
+     "MetaCall:HSI": 3.0,
+     "MetaCall:AI": 2.8,
+     "Timer:QObject": 1.0,
+     "ChildRemoved": 0.1,
+     "ChildAdded": 0.1,
+     "Hide": 0.0,
+     "HideToParent": 0.0
+    }
+   },
+   {
+    "config": "pi5-s50",
+    "gui_busy": 0.98,
+    "gui_cpu": 88.49,
+    "paint_ms": 16.15,
+    "frame_ms": 22.04,
+    "compose_swap_ms": 3.14,
+    "svs_fps": 20.47,
+    "gap_p95_ms": 67.33,
+    "ai_excl": {
+     "MetaCall:AI": 2.8
+    },
+    "excl": {
+     "Paint": 612.4,
+     "UpdateRequest": 253.5,
+     "Timer:QTimer": 93.1,
+     "MetaCall:QObject": 7.5,
+     "MetaCall:QGraphicsScene": 5.3,
+     "MetaCall:HSI": 2.9,
+     "MetaCall:AI": 2.8,
+     "Timer:QObject": 1.0,
+     "ChildRemoved": 0.1,
+     "ChildAdded": 0.1,
+     "Hide": 0.0,
+     "ShowToParent": 0.0
+    }
+   }
+  ],
+  "gpu": {
+   "config": "pi5-s50",
+   "n": 2,
+   "svs_fps": 20.7,
+   "svs_fps_range": [
+    20.47,
+    20.94
+   ],
+   "gpu_ms_s": 648.0,
+   "gpu_ms_s_range": [
+    639.77,
+    656.24
+   ],
+   "ms_per_frame": 31.3,
+   "ms_per_frame_range": [
+    31.25,
+    31.34
+   ],
+   "py_sum": 649.75,
+   "py_sum_range": [
+    641.29,
+    658.21
+   ],
+   "py_union": 648.0,
+   "py_union_range": [
+    639.77,
+    656.24
+   ],
+   "py_bin": 58.22,
+   "py_bin_range": [
+    57.59,
+    58.85
+   ],
+   "py_render": 591.53,
+   "py_render_range": [
+    583.7,
+    599.36
+   ],
+   "py_overlap": 1.74,
+   "py_overlap_range": [
+    1.52,
+    1.96
+   ],
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 960.0,
+   "gpu_mhz_range": [
+    960.0,
+    960.0
+   ],
+   "temp_c": 81.75,
+   "temp_c_range": [
+    80.9,
+    82.6
+   ],
+   "throttled_any": 1.0,
+   "throttled_any_range": [
+    1.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 65.19,
+   "fdinfo_all_pct_range": [
+    64.32,
+    66.05
+   ]
+  }
+ },
+ "pi5-notrace-dev": {
+  "gui": {
+   "svs_fps": 20.23,
+   "gui_busy": 0.98,
+   "gui_cpu": 83.81,
+   "paint_ms": 14.73,
+   "frame_ms": 22.52,
+   "compose_swap_ms": 4.76,
+   "gap_p95_ms": 71.44,
+   "ai_excl": {
+    "MetaCall:AI": 2.8
+   }
+  },
+  "gui_runs": [
+   {
+    "config": "pi5-notrace-dev",
+    "gui_busy": 0.98,
+    "gui_cpu": 83.81,
+    "paint_ms": 14.73,
+    "frame_ms": 22.52,
+    "compose_swap_ms": 4.76,
+    "svs_fps": 20.23,
+    "gap_p95_ms": 71.44,
+    "ai_excl": {
+     "MetaCall:AI": 2.8
+    },
+    "excl": {
+     "Paint": 546.5,
+     "UpdateRequest": 318.2,
+     "Timer:QTimer": 95.3,
+     "MetaCall:QObject": 7.8,
+     "MetaCall:QGraphicsScene": 5.0,
+     "MetaCall:AI": 2.8,
+     "MetaCall:HSI": 2.8,
+     "Timer:QObject": 0.9,
+     "ChildRemoved": 0.2,
+     "ChildAdded": 0.1,
+     "Hide": 0.0,
+     "HideToParent": 0.0
+    }
+   }
+  ],
+  "gpu": {
+   "config": "pi5-notrace-dev",
+   "n": 1,
+   "svs_fps": 20.23,
+   "svs_fps_range": [
+    20.23,
+    20.23
+   ],
+   "gpu_ms_s": 1067.9,
+   "gpu_ms_s_range": [
+    1067.9,
+    1067.9
+   ],
+   "ms_per_frame": 52.79,
+   "ms_per_frame_range": [
+    52.79,
+    52.79
+   ],
+   "py_sum": 1067.9,
+   "py_sum_range": [
+    1067.9,
+    1067.9
+   ],
+   "py_union": null,
+   "py_union_range": null,
+   "py_bin": null,
+   "py_bin_range": null,
+   "py_render": null,
+   "py_render_range": null,
+   "py_overlap": null,
+   "py_overlap_range": null,
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 929.0,
+   "gpu_mhz_range": [
+    929.0,
+    929.0
+   ],
+   "temp_c": 83.6,
+   "temp_c_range": [
+    83.6,
+    83.6
+   ],
+   "throttled_any": 1.0,
+   "throttled_any_range": [
+    1.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 106.79,
+   "fdinfo_all_pct_range": [
+    106.79,
+    106.79
+   ]
+  }
+ },
+ "pi5-notrace-s70": {
+  "gui": {
+   "svs_fps": 20.12,
+   "gui_busy": 0.98,
+   "gui_cpu": 89.68,
+   "paint_ms": 15.63,
+   "frame_ms": 22.07,
+   "compose_swap_ms": 3.42,
+   "gap_p95_ms": 69.7,
+   "ai_excl": {
+    "MetaCall:AI": 3.0
+   }
+  },
+  "gui_runs": [
+   {
+    "config": "pi5-notrace-s70",
+    "gui_busy": 0.98,
+    "gui_cpu": 89.68,
+    "paint_ms": 15.63,
+    "frame_ms": 22.07,
+    "compose_swap_ms": 3.42,
+    "svs_fps": 20.12,
+    "gap_p95_ms": 69.7,
+    "ai_excl": {
+     "MetaCall:AI": 3.0
+    },
+    "excl": {
+     "Paint": 580.5,
+     "UpdateRequest": 264.8,
+     "Timer:QTimer": 108.4,
+     "MetaCall:QObject": 9.0,
+     "MetaCall:QGraphicsScene": 6.2,
+     "MetaCall:HSI": 3.2,
+     "MetaCall:AI": 3.0,
+     "Timer:QObject": 1.1,
+     "ChildRemoved": 0.2,
+     "ChildAdded": 0.1,
+     "Hide": 0.0,
+     "HideToParent": 0.0
+    }
+   }
+  ],
+  "gpu": {
+   "config": "pi5-notrace-s70",
+   "n": 1,
+   "svs_fps": 20.12,
+   "svs_fps_range": [
+    20.12,
+    20.12
+   ],
+   "gpu_ms_s": 767.4,
+   "gpu_ms_s_range": [
+    767.4,
+    767.4
+   ],
+   "ms_per_frame": 38.14,
+   "ms_per_frame_range": [
+    38.14,
+    38.14
+   ],
+   "py_sum": 767.4,
+   "py_sum_range": [
+    767.4,
+    767.4
+   ],
+   "py_union": null,
+   "py_union_range": null,
+   "py_bin": null,
+   "py_bin_range": null,
+   "py_render": null,
+   "py_render_range": null,
+   "py_overlap": null,
+   "py_overlap_range": null,
+   "server_union": 0.0,
+   "server_union_range": [
+    0.0,
+    0.0
+   ],
+   "server_ms_per_frame": 0.0,
+   "server_ms_per_frame_range": [
+    0.0,
+    0.0
+   ],
+   "gpu_mhz": 955.0,
+   "gpu_mhz_range": [
+    955.0,
+    955.0
+   ],
+   "temp_c": 83.1,
+   "temp_c_range": [
+    83.1,
+    83.1
+   ],
+   "throttled_any": 1.0,
+   "throttled_any_range": [
+    1.0,
+    1.0
+   ],
+   "fdinfo_all_pct": 76.74,
+   "fdinfo_all_pct_range": [
+    76.74,
+    76.74
+   ]
+  }
+ },
+ "draw_times": {
+  "pi5-time-s100": {
+   "_draw_sky": 0.005,
+   "_draw_terrain": 0.824,
+   "_ensure_heightmap": 0.004,
+   "_render_overlays": 1.856,
+   "_restore_gl_state": 0.063,
+   "_save_gl_state": 0.332,
+   "_update_camera": 0.226,
+   "draw": 3.514
+  },
+  "pi5-time-s70": {
+   "_draw_sky": 0.004,
+   "_draw_terrain": 0.708,
+   "_ensure_heightmap": 0.004,
+   "_render_overlays": 1.837,
+   "_restore_gl_state": 0.056,
+   "_save_gl_state": 0.318,
+   "_update_camera": 0.208,
+   "begin": 0.176,
+   "composite": 0.232,
+   "draw": 3.854,
+   "end": 0.059,
+   "ensure": 0.003
+  }
+ }
+}

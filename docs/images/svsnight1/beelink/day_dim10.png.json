@@ -1,0 +1,97 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "ee6fead7",
+ "run": "local: tools/svs_capture.py --offscreen --lat 34.38 --lon -119.75 --alt 2600 --heading 320 --pitch -2 --width 800 --height 480 --range 30 --tiles /data/makerplane-data/terrain/tiles --water /data/makerplane-data/water/current/water.sqlite --nasr /data/makerplane-data/navdata/current/airports.sqlite --dof /data/makerplane-data/obstacles/current/obstacles.sqlite --scene-palette day --dim 10 --out /home/pyefis/bench-scratch/aer8175/out/day_dim10.png",
+ "device": "AZW MINI S",
+ "sha256": "6f4fda718863f7366217d73eb0f504c0327533c1e72b7d127008cab48cbf66ba",
+ "created_utc": "2026-12-15T16:28:38Z",
+ "platform": {
+  "board": "AZW MINI S",
+  "cpu_model": "Intel(R) N150",
+  "cpu_stepping": "0",
+  "microcode": "0x21",
+  "cpus_online": "0-3",
+  "cpus_online_count": 4,
+  "cpufreq": [
+   {
+    "policy": "policy0",
+    "cpus": "0",
+    "driver": "intel_pstate",
+    "governor": "powersave",
+    "min_khz": 700000,
+    "max_khz": 3600000,
+    "hw_min_khz": 700000,
+    "hw_max_khz": 3600000,
+    "cur_khz": 3398913
+   },
+   {
+    "policy": "policy1",
+    "cpus": "1",
+    "driver": "intel_pstate",
+    "governor": "powersave",
+    "min_khz": 700000,
+    "max_khz": 3600000,
+    "hw_min_khz": 700000,
+    "hw_max_khz": 3600000,
+    "cur_khz": 2128563
+   },
+   {
+    "policy": "policy2",
+    "cpus": "2",
+    "driver": "intel_pstate",
+    "governor": "powersave",
+    "min_khz": 700000,
+    "max_khz": 3600000,
+    "hw_min_khz": 700000,
+    "hw_max_khz": 3600000,
+    "cur_khz": 3547685
+   },
+   {
+    "policy": "policy3",
+    "cpus": "3",
+    "driver": "intel_pstate",
+    "governor": "powersave",
+    "min_khz": 700000,
+    "max_khz": 3600000,
+    "hw_min_khz": 700000,
+    "hw_max_khz": 3600000,
+    "cur_khz": 2972154
+   }
+  ],
+  "governor": "powersave",
+  "intel_pstate": {
+   "status": "active",
+   "no_turbo": 0,
+   "min_perf_pct": 19,
+   "max_perf_pct": 100
+  },
+  "affinity": "0-3",
+  "affinity_count": 4,
+  "throttle": {
+   "core_throttle_count": [
+    5525,
+    5525,
+    5525,
+    5525
+   ],
+   "package_throttle_count": 5525
+  },
+  "temperature_c": {
+   "acpitz": 27.8,
+   "x86_pkg_temp": 55.0
+  },
+  "soc_temp_c": 55.0,
+  "kernel_cmdline": "BOOT_IMAGE=/vmlinuz-7.0.0-30-generic root=/dev/mapper/ubuntu--vg-ubuntu--lv ro"
+ },
+ "pyefis_rev": "ee6fead7",
+ "capture_mode": "offscreen",
+ "requested_size": [
+  800,
+  480
+ ],
+ "actual_size": [
+  800,
+  480
+ ],
+ "argv": "tools/svs_capture.py --offscreen --lat 34.38 --lon -119.75 --alt 2600 --heading 320 --pitch -2 --width 800 --height 480 --range 30 --tiles /data/makerplane-data/terrain/tiles --water /data/makerplane-data/water/current/water.sqlite --nasr /data/makerplane-data/navdata/current/airports.sqlite --dof /data/makerplane-data/obstacles/current/obstacles.sqlite --scene-palette day --dim 10 --out /home/pyefis/bench-scratch/aer8175/out/day_dim10.png"
+}

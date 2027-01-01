@@ -171,6 +171,18 @@ def test_set_default_screen_by_index_name_and_missing(app):
     assert second.default is False
 
 
+def test_main_window_paces_its_flushes(app, qtbot):
+    """FLUSH1: the main window owns a flush pacer that its attitude
+    indicators find through their window."""
+    from pyefis import flush_pacer
+    _screen_module("tests.fake_gui_screen_main_first")
+    _add_screen("FIRST", "tests.fake_gui_screen_main_first", {}, True)
+    window = gui.Main(_config(default=0), ".", {})
+    qtbot.addWidget(window)
+    assert isinstance(window.flush_pacer, flush_pacer.FlushPacer)
+    assert flush_pacer.for_widget(QWidget(window)) is window.flush_pacer
+
+
 def test_main_loads_screens_switches_and_exposes_config(app, qtbot):
     first_mod = _screen_module("tests.fake_gui_screen_main_first")
     second_mod = _screen_module("tests.fake_gui_screen_main_second")
@@ -579,3 +591,59 @@ def test_initialize_raises_when_screen_module_fails(app):
 
     with pytest.raises(ModuleNotFoundError):
         gui.initialize(config, ".", {})
+
+
+# -- show screen for (FPLTAB1, AER-8140) --------------------------------------
+
+def _fpl_window(qtbot, nested_on_pfd):
+    """A PFD that boots, and a stock FLIGHTPLAN screen. With *nested_on_pfd*
+    the PFD places a flight_plan in a nested page, as a tab_section's Flight
+    Plan tab does (the page is a Screen of its own with its own configs)."""
+    _screen_module("tests.fake_gui_screen_fpltab_pfd")
+    _screen_module("tests.fake_gui_screen_fpltab_fpl")
+    _add_screen("PFD", "tests.fake_gui_screen_fpltab_pfd", default=True)
+    _add_screen("FLIGHTPLAN", "tests.fake_gui_screen_fpltab_fpl")
+    window = gui.Main(_config(), ".", {})
+    qtbot.addWidget(window)
+    pfd, fpl = (s.object for s in gui.screens)
+    pfd.instrument_config = {0: {"type": "airspeed_tape"},
+                             1: {"type": "tab_section"}}
+    page = QWidget(QWidget(pfd))
+    page.instrument_config = {0: {"type": "flight_plan" if nested_on_pfd
+                                  else "moving_map"}}
+    fpl.instrument_config = {0: {"type": "flight_plan"}}
+    return window
+
+
+def test_show_screen_for_stays_on_a_screen_holding_the_instrument(app, qtbot):
+    window = _fpl_window(qtbot, nested_on_pfd=True)
+    window.actShowScreenFor("flight_plan, FLIGHTPLAN")
+    assert gui.screens[window.running_screen].name == "PFD"
+
+
+def test_show_screen_for_falls_back_to_the_named_screen(app, qtbot):
+    window = _fpl_window(qtbot, nested_on_pfd=False)
+    window.actShowScreenFor("flight_plan, FLIGHTPLAN")
+    assert gui.screens[window.running_screen].name == "FLIGHTPLAN"
+    # Already on a screen that holds one: it stays.
+    window.actShowScreenFor("flight_plan, PFD")
+    assert gui.screens[window.running_screen].name == "FLIGHTPLAN"
+
+
+def test_show_screen_for_an_unknown_fallback_is_logged_not_raised(
+        app, qtbot, caplog):
+    window = _fpl_window(qtbot, nested_on_pfd=False)
+    with caplog.at_level(logging.ERROR, logger="tests.pyefis.gui"):
+        window.actShowScreenFor("flight_plan, NOPE")
+    assert gui.screens[window.running_screen].name == "PFD"
+    assert "show screen NOPE: no such screen" in caplog.text
+
+
+def test_show_screen_for_is_a_registered_hmi_action(app, qtbot):
+    window = _fpl_window(qtbot, nested_on_pfd=False)
+    hmi.actions.showScreenFor.connect(window.actShowScreenFor)
+    try:
+        hmi.actions.trigger("show screen for", "flight_plan, FLIGHTPLAN")
+    finally:
+        hmi.actions.showScreenFor.disconnect(window.actShowScreenFor)
+    assert gui.screens[window.running_screen].name == "FLIGHTPLAN"

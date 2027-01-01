@@ -1,0 +1,97 @@
+b109efae343e6bbc63b23c7f8cd9ac1a86d87c13
+928819b6 Merge pull request #856 from billmallard/aer-9382/iloop5-ias-law
+fix-gateway has #800
+2026-12-30T10:19:47Z sitlbench in attitude
+hold asked
+2026-12-30T10:19:48Z bench lock held: 2026-12-30T10:19:49Z lock held
+2026-12-30T10:19:48Z submit: {
+ "id": "786cd155ffb0",
+ "position": 1,
+ "blocked_now": null
+}
+2026-12-30T10:19:48Z session 786cd155ffb0
+786cd155ffb0
+2026-12-30T10:21:10Z holding
+started
+{"apcaps": "AP,FD,LVL,HDG,NAV,IAS,VS,ALT,DISC", "ilcaps": "HDG,TRK,ALT,VS,IAS,PATT,RATT", "fplstate": "1", "gpssrc": "0", "mode": "straight-fly"}
+2026-12-30T10:21:22Z release: {
+ "id": "786cd155ffb0",
+ "phase": "holding",
+ "released": true
+}
+2026-12-30T10:21:22Z GO written
+2026-12-30T10:21:23Z state=flying phase=flying | 2026-12-30T10:21:25Z press LVL
+2026-12-30T10:21:39Z state=flying phase=flying | 2026-12-30T10:21:28Z page {"t": 1798626088.5, "event": "asked", "state": 2.0, "leg": 1.0, "wpdis": 9.82732078674081, "shot": "102128_asked.png"}
+2026-12-30T10:21:54Z state=flying phase=flying | 2026-12-30T10:21:41Z press ALT
+2026-12-30T10:22:11Z state=flying phase=flying | 2026-12-30T10:22:13Z press NAV
+2026-12-30T10:22:27Z state=flying phase=flying | 2026-12-30T10:22:13Z engine ('1', 'TERM', 'GOODL') NO INTEGRITY DATA
+2026-12-30T10:22:42Z state=flying phase=flying | 2026-12-30T10:22:13Z engine ('1', 'TERM', 'GOODL') NO INTEGRITY DATA
+2026-12-30T10:22:58Z state=flying phase=flying | 2026-12-30T10:22:13Z engine ('1', 'TERM', 'GOODL') NO INTEGRITY DATA
+2026-12-30T10:23:14Z state=flying phase=flying | 2026-12-30T10:23:14Z page {"t": 1798626194.5, "event": "answered", "mode": "straight-fly", "wpdis": 5.9884024493870704, "before": "102314_before_answer.png", "slot0": ["GOODL", "TF", null, 0.0, ""]}
+2026-12-30T10:23:30Z state=flying phase=flying | 2026-12-30T10:23:18Z page {"t": 1798626198.0, "event": "strip after the answer", "strip": [0, "straight"], "state": 2.0, "leg": 1.0, "shot": "102317_answered.png"}
+2026-12-30T10:23:46Z state=flying phase=flying | 2026-12-30T10:23:18Z page {"t": 1798626198.0, "event": "strip after the answer", "strip": [0, "straight"], "state": 2.0, "leg": 1.0, "shot": "102317_answered.png"}
+2026-12-30T10:24:02Z state=flying phase=flying | 2026-12-30T10:23:18Z page {"t": 1798626198.0, "event": "strip after the answer", "strip": [0, "straight"], "state": 2.0, "leg": 1.0, "shot": "102317_answered.png"}
+2026-12-30T10:24:19Z state=flying phase=flying | 2026-12-30T10:24:12Z page {"t": 1798626252.5, "event": "after the change", "state": 2.0, "leg": 1.0, "slot0": ["GOODL", "HF", 233.0, 4.0, "L"], "strip": [0, "fly"], "shot": "102412_after_change.png"}
+2026-12-30T10:24:36Z state=flying phase=flying | 2026-12-30T10:24:12Z page {"t": 1798626252.5, "event": "after the change", "state": 2.0, "leg": 1.0, "slot0": ["GOODL", "HF", 233.0, 4.0, "L"], "strip": [0, "fly"], "shot": "102412_after_change.png"}
+2026-12-30T10:24:53Z state=flying phase=flying | 2026-12-30T10:24:12Z page {"t": 1798626252.5, "event": "after the change", "state": 2.0, "leg": 1.0, "slot0": ["GOODL", "HF", 233.0, 4.0, "L"], "strip": [0, "fly"], "shot": "102412_after_change.png"}
+2026-12-30T10:25:09Z state=flying phase=flying | 2026-12-30T10:24:12Z page {"t": 1798626252.5, "event": "after the change", "state": 2.0, "leg": 1.0, "slot0": ["GOODL", "HF", 233.0, 4.0, "L"], "strip": [0, "fly"], "shot": "102412_after_change.png"}
+2026-12-30T10:25:26Z state=flying phase=flying | 2026-12-30T10:24:12Z page {"t": 1798626252.5, "event": "after the change", "state": 2.0, "leg": 1.0, "slot0": ["GOODL", "HF", 233.0, 4.0, "L"], "strip": [0, "fly"], "shot": "102412_after_change.png"}
+2026-12-30T10:25:43Z state=flying phase=flying | 2026-12-30T10:24:12Z page {"t": 1798626252.5, "event": "after the change", "state": 2.0, "leg": 1.0, "slot0": ["GOODL", "HF", 233.0, 4.0, "L"], "strip": [0, "fly"], "shot": "102412_after_change.png"}
+2026-12-30T10:26:00Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:26:17Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:26:33Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:26:50Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:27:07Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:27:24Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:27:41Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:27:58Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:28:15Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:28:32Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:28:48Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:29:05Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:29:22Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:29:38Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:29:55Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:30:12Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:30:29Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:30:45Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:31:02Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:31:19Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:31:35Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:31:52Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:32:09Z state=flying phase=flying | 2026-12-30T10:25:57Z page {"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+2026-12-30T10:32:26Z state=flying phase=flying | 2026-12-30T10:32:15Z record {'t': 1798626735.211, 'step': 'end', 'result': 'FINISHED', 'air': {'pitch': 0.32, 'roll': 1.89, 'hdg_mag': 233.54, 'ias': 125.26, 'alt': 3809.9, 'trim': 0.07, 'servos': 0.0, 'ov_fd': 0.0, 'thr
+2026-12-30T10:32:27Z flight done: ending the session
+2026-12-30T10:32:27Z cancel: {
+ "id": "786cd155ffb0",
+ "state": "flying"
+}
+2026-12-30T10:32:27Z final: {
+ "id": "786cd155ffb0",
+ "requester": "AVIONICS",
+ "issue": "AER-9423",
+ "profile": "D:/Users/wpballard/Documents/github/xplane-bench/runs\inline_profiles\5145d253-nopt2.yaml",
+ "aircraft": "sr22",
+ "estimate_s": 2280.0,
+ "state": "flying",
+ "controller": {
+  "kind": "external",
+  "data_out": "10.110.10.241:49001",
+  "hold_s": 600.0,
+  "data_out_slot": 42,
+  "data_rate_hz": 50
+ },
+ "guard": null,
+ "phase": "flying",
+ "any_time": false,
+ "submitted": "2026-12-30T10:19:49+00:00",
+ "run_dir": "D:\Users\wpballard\Documents\github\xplane-bench\runs\20261230T101950Z-nopt2",
+ "result": null,
+ "blocked": null,
+ "started": "2026-12-30T10:19:50+00:00"
+}
+flythrough:
+2026-12-30T10:19:49Z lock held
+2026-12-30T10:32:18Z flight ended: bench_hold.log bench_hold.out DONE fix.jsonl flight.log flight.out fpl.before.json GO LOCKED page.jsonl READY shots steps.jsonl truth.jsonl 
+2026-12-30T10:32:24Z fixgw up with the bench's own plan
+2026-12-30T10:32:43Z collected into /tmp/paperclip-run-aer-9423-2841f4ec-752-ig0QLh/wt/docs/evidence/nopt2/sf1

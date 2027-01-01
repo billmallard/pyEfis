@@ -1,6 +1,7 @@
 import math
+from pyefis.common import non_finite
 
-from PyQt6.QtCore import Qt, QPointF, QRectF
+from PyQt6.QtCore import Qt, QPointF, QRect, QRectF
 from PyQt6.QtWidgets import *
 from PyQt6.QtGui import *
 
@@ -135,6 +136,12 @@ def draw_failed_tape_x(painter, rect):
     painter.restore()
 
 
+#: The trim indicator's scale (TRIMIND1): dark, so the green takeoff band and
+#: the white neutral mark and pointer stand out on it, as on a Garmin trim
+#: indicator.
+TRIM_SCALE_COLOR = QColor(64, 64, 64)
+
+
 #: Suspect-tape look (CERT1b, AER-5269). A `bad` key is suspect, not absent:
 #: its source still sends a value but has flagged it as untrustworthy. So the
 #: tape keeps its scale and an amber frame marks it as a caution, unlike the
@@ -148,8 +155,9 @@ def tape_invalid(item):
     """True when a tape's key must not be read at all: failed, or expired
     (`old`: its time-to-live ran out with the gateway still running, so the
     value is frozen at the last one received). Both get the failed-tape look
-    (CERT1b; `old` used to blank only the readout digits)."""
-    return bool(item.fail or item.old)
+    (CERT1b; `old` used to blank only the readout digits). A key holding
+    NaN or inf is failed too (NANDISP1)."""
+    return bool(item.fail or item.old or non_finite(item.value))
 
 
 def draw_suspect_tape_frame(painter, rect):
@@ -208,16 +216,92 @@ def darken_to_contrast(color, target_ratio=SOURCE_LABEL_MIN_CONTRAST, step=0.01)
     HSV value down in `step` increments rather than solving analytically --
     the contrast formula isn't trivially invertible through sRGB gamma, and a
     coarse deterministic walk is easier to reason about than a solver here.
+
+    Memoised (HSIPAINT1, pyEfis#1096): the HSI calls it on every paint, and
+    the walk is about 70 contrast_ratio calls in Python each time. The key is
+    every input the walk reads (the fill's HSV-F and 8-bit RGB, the target and
+    the step), and the memo holds the walk's fromHsvF arguments, so a hit
+    builds exactly the colour the walk would, a fresh one callers may mutate.
     """
     bg = QColor(color)
-    h, s, v, a = bg.getHsvF()
+    hsv = bg.getHsvF()
+    key = (hsv, bg.rgb(), target_ratio, step)
+    hit = _DARKEN_CACHE.get(key)
+    if hit is None:
+        if len(_DARKEN_CACHE) >= _DARKEN_CACHE_MAX:
+            _DARKEN_CACHE.clear()
+        hit = _DARKEN_CACHE[key] = _darken_walk(bg, hsv, target_ratio, step)
+    return QColor.fromHsvF(*hit)
+
+
+#: darken_to_contrast's memo. A panel uses a handful of fills; the bound only
+#: stops a pathological caller (a colour animated through every value) from
+#: growing it without end.
+_DARKEN_CACHE = {}
+_DARKEN_CACHE_MAX = 256
+
+
+def opaque_rect(img):
+    """The smallest QRect (image pixels) holding every pixel of `img` that is
+    not fully transparent, or None if there is none (HSIPAINT1, pyEfis#1096).
+
+    For blitting only that part of a mostly transparent, widget-sized cache
+    image. A 1:1 blit is per-pixel arithmetic and a transparent source pixel
+    leaves the destination as it was, so the cropped blit is pixel-identical
+    to the whole one. Not true of a scaled or rotated draw: there Qt's
+    bilinear fetch depends on where each span starts, so crop or clip one
+    of those and the pixels change.
+
+    Costs a mask and a scan of its rows; call it once per cached image."""
+    top = bottom = None
+    left = right = None
+    for y, x0, x1 in opaque_rows(img):
+        left = x0 if left is None else min(left, x0)
+        right = x1 if right is None else max(right, x1)
+        if top is None:
+            top = y
+        bottom = y
+    if top is None:
+        return None
+    return QRect(left, top, right - left + 1, bottom - top + 1)
+
+
+def opaque_rows(img):
+    """Yield (y, first x, last x) for each row of `img` that holds a pixel
+    that is not fully transparent: its first and last such pixel."""
+    if img is None or img.isNull():
+        return
+    mask = img.createMaskFromColor(0, Qt.MaskMode.MaskOutColor)
+    mask = mask.convertToFormat(QImage.Format.Format_MonoLSB)
+    w = mask.width()
+    bpl = mask.bytesPerLine()
+    used = (w + 7) // 8
+    spare = (1 << (w % 8)) - 1 if w % 8 else 0xFF    # bits past the width
+    bits = mask.constBits()
+    bits.setsize(mask.sizeInBytes())
+    raw = bytes(bits)
+    for y in range(mask.height()):
+        row = raw[y * bpl:y * bpl + used]
+        if row[-1] & ~spare & 0xFF:
+            row = row[:-1] + bytes((row[-1] & spare,))
+        lead = len(row) - len(row.lstrip(b"\x00"))
+        if lead == len(row):
+            continue
+        tail = len(row.rstrip(b"\x00")) - 1
+        yield (y, lead * 8 + (row[lead] & -row[lead]).bit_length() - 1,
+               tail * 8 + row[tail].bit_length() - 1)
+
+
+def _darken_walk(bg, hsv, target_ratio, step):
+    """The fromHsvF arguments of darken_to_contrast's answer."""
+    h, s, v, a = hsv
     vv = v
     while vv > 0.0:
         candidate = QColor.fromHsvF(h, s, vv, a)
         if contrast_ratio(candidate, bg) >= target_ratio:
-            return candidate
+            return (h, s, vv, a)
         vv -= step
-    return QColor.fromHsvF(h, s, 0.0, a)
+    return (h, s, 0.0, a)
 
 
 #: Shared static-element drop-shadow tokens (AER-392 / pyEfis#142).

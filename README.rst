@@ -26,6 +26,15 @@ pyEfis
    independent standby attitude, airspeed and altitude instruments: ones that
    share no sensor, computer, software, power source or display with pyEfis.
 
+Test evidence
+-------------
+
+`testing.aerocommons.org <https://testing.aerocommons.org/>`_ publishes the results of
+the automated tests CI runs on pyEfis and FIX-Gateway: each requirement, the tests that
+cite it, their last result, and the hazard assessment the requirements trace to. It is
+generated from the CI test records of the ``dev`` branch. It is evidence, not a
+certification: no authority has reviewed or approved this software or these tests.
+
 Getting Started
 ---------------
 

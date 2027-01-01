@@ -32,7 +32,7 @@ import hashlib
 
 from pyefis import cfg
 from pyefis import __version__
-from pyefis.hmi.data import STOCK_LAYER
+from pyefis.hmi.data import PANEL_LAYER, STOCK_LAYER
 from pyefis.hmi.stock_bindings_history import STOCK_KEY_HISTORY
 
 if "pyAvTools" not in ''.join(sys.path):
@@ -52,9 +52,12 @@ if "pyAvMap" not in ''.join(sys.path):
 import pyavtools.fix as fix
 
 import pyefis.build_identity as build_identity
+import pyefis.bundled_fonts as bundled_fonts
 import pyefis.hooks as hooks
 from pyefis import logfilter
+import pyefis.fix_coalesce as fix_coalesce
 import pyefis.fix_watchdog as fix_watchdog
+import pyefis.fix_reconnect as fix_reconnect
 import pyefis.frame_monitor as frame_monitor
 import pyefis.hmi as hmi
 import pyefis.gui as gui
@@ -130,8 +133,13 @@ def create_config_dir(basedir):
                     if not sha256sum(filepath) == sha256sum(each.as_posix()):
                         copy_file(each.as_posix(), filepath) 
                 else:
-                    # Copy file but with .dist added to the filename.
-                    copy_file(each.as_posix(), filepath, ".dist")
+                    # Copy file but with .dist added to the filename, unless
+                    # the .dist already holds it: rewriting the same files on
+                    # every start only adds SD-card writes (PIBOOT2).
+                    dist = filepath + ".dist"
+                    if not (os.path.exists(dist)
+                            and sha256sum(dist) == sha256sum(each.as_posix())):
+                        copy_file(each.as_posix(), filepath, ".dist")
 
     copy_dir('config')
     migrate_bindings_to_stock_layer(basedir + "/config")
@@ -173,9 +181,10 @@ def migrate_bindings_to_stock_layer(config_dir):
     stock layer key by key, so a copy would keep an old stock command on its
     key for good.  The comparison is per key, as layering is: a key's entries
     go only when, in order, they equal stock's entries on that key in the
-    current stock.yaml or in any earlier release (STOCK_KEY_HISTORY).  A key
-    with any entry the builder changed keeps all of its entries, so an edited
-    half of a launcher pair keeps the other half.  The file's other text is
+    current stock.yaml or in any earlier release (STOCK_KEY_HISTORY), on a
+    key the current stock.yaml still binds.  A key with any entry the builder
+    changed keeps all of its entries, so an edited half of a launcher pair
+    keeps the other half.  The file's other text is
     kept, and the old file is kept as default.yaml.bak.  A marker file records
     that the migration ran, so the builder's file is never written again; a
     failed attempt writes nothing, leaves no marker and is retried (and logged)
@@ -219,9 +228,11 @@ def migrate_bindings_to_stock_layer(config_dir):
                 out.setdefault(str(x.get("key")), []).append(x)
         return out
 
-    known = {k: list(v) for k, v in STOCK_KEY_HISTORY.items()}
-    for key, entries in per_key(stock).items():
-        known.setdefault(key, []).append(entries)
+    # Only a key the current stock still binds: a copy on a key stock has
+    # since dropped (the map page's keys, BINDPANEL1) is the builder's only
+    # binding there, and removing it would remove the command.
+    known = {k: list(STOCK_KEY_HISTORY.get(k, [])) + [v]
+             for k, v in per_key(stock).items()}
     removed = [key for key, entries in per_key(active).items()
                if entries in known.get(key, [])]
     if not removed:
@@ -288,6 +299,42 @@ def add_stock_bindings_layer(config, config_path, preferences):
                f"DATABINDING_CONFIG under databindings: in the config file")
 
 
+def add_panel_bindings_layer(config, config_path, preferences):
+    """Load the panel's bindings after stock when the config file does not.
+
+    A top-level default.yaml edited before the panel layer existed has no
+    DATABINDING_MANAGED include, so the bindings config-pull writes for a
+    panel would never load (BINDPANEL1).  The layer goes after the last stock
+    entry and before the builder's, where the include puts it.  A config that
+    already loads a panel entry, or a named file that does not exist, is left
+    as it is; an empty layer adds nothing either way."""
+    bindings = config.get("databindings")
+    if not isinstance(bindings, list):
+        return
+    if any(isinstance(b, dict) and b.get("layer") == PANEL_LAYER for b in bindings):
+        return
+    name = (preferences.get("includes") or {}).get("DATABINDING_MANAGED")
+    if not name:
+        return
+    panel = os.path.join(config_path, name)
+    if not os.path.exists(panel):
+        return
+    layer = cfg.from_yaml(panel, preferences=preferences)
+    items = [dict(i, layer=layer.get("layer", PANEL_LAYER))
+             for i in (layer.get("items") or []) if isinstance(i, dict)]
+    if not items:
+        return
+    at = 0
+    for n, b in enumerate(bindings):
+        if isinstance(b, dict) and b.get("layer") == STOCK_LAYER:
+            at = n + 1
+    config["databindings"] = bindings[:at] + items + bindings[at:]
+    _seed_note(f"The config does not load the panel bindings layer; loaded "
+               f"{panel} after the stock layer.  Add '- include: "
+               f"DATABINDING_MANAGED' between DATABINDING_STOCK and "
+               f"DATABINDING_CONFIG under databindings: in the config file")
+
+
 def merge_dict(dest,override):
     for k, v in override.items():
         if (k in dest and isinstance(dest[k], dict) and isinstance(override[k], dict)):
@@ -315,14 +362,59 @@ def save_screenshot(target, path):
             glw.update()
     return ok
 
+# GLFIN1 (pyEfis#1093): the GL_VENDOR the V3D (Pi 5) reports to Qt.
+#
+# Before Qt composes a repainted QOpenGLWidget (the AI's viewport) it syncs
+# the widget's context with the window's (QOpenGLExtensions::flushShared,
+# qopenglfunctions.cpp in Qt 6.8).  It calls glFlush when GL_VENDOR contains
+# "Apple", "ATI", "Intel" or "NVIDIA", and glFinish for any other vendor:
+# on the V3D, which says "Broadcom", the GUI thread waited for the GPU to
+# finish every SVS frame, 12 ms of each (FRAME1, docs/perf/frame1).  On
+# Mesa's V3D a glFlush is enough: it submits the widget's jobs, and both
+# contexts submit on one DRM fd to the kernel's render queue, which runs one
+# job at a time in submission order (v3d_sched.c, credit_limit 1), so the
+# window's later read of that texture runs after them.  So we name a
+# vendor Qt flushes for, through Mesa's driconf option force_gl_vendor,
+# which must be in the environment before the first GL display opens.
+# Only GL_VENDOR changes; GL_RENDERER still says V3D.
+V3D_GL_VENDOR = "Broadcom (synced like Intel, pyEfis GLFIN1)"
+
+
+def v3d_flush_sync(environ=None, drm_root="/sys/class/drm"):
+    """Set force_gl_vendor for the V3D in *environ* (os.environ by default)
+    and return a line to log, or None when nothing was set.  Leaves
+    another GPU, an existing force_gl_vendor and PYEFIS_GL_FINISH=1 (keep
+    Qt's glFinish) alone."""
+    environ = os.environ if environ is None else environ
+    if environ.get("PYEFIS_GL_FINISH") == "1" or "force_gl_vendor" in environ:
+        return None
+    try:
+        cards = sorted(os.listdir(drm_root))
+    except OSError:
+        return None
+    for card in cards:
+        driver = os.path.join(drm_root, card, "device", "driver")
+        if os.path.basename(os.path.realpath(driver)) == "v3d":
+            environ["force_gl_vendor"] = V3D_GL_VENDOR
+            return ("V3D GPU: GL_VENDOR set to %r so Qt syncs the AI's GL "
+                    "widget with glFlush, not glFinish (GLFIN1; "
+                    "PYEFIS_GL_FINISH=1 turns it off)" % V3D_GL_VENDOR)
+    return None
+
+
 def main():
     global config_path
     global preferences
+    # GLFIN1: before QApplication, so Mesa reads it when the display opens.
+    gl_sync_note = v3d_flush_sync()
     # Share GL contexts app-wide (P5): the AI's QOpenGLWidget viewport
     # and any future GL surfaces resolve resources from one share group.
     QApplication.setAttribute(
         Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     app = QApplication(sys.argv)
+    # The fonts pyEfis ships (FONT1), so font_family: B612 resolves with no
+    # font pack installed. Registered before any widget is built.
+    bundled_fonts.register()
     parser = argparse.ArgumentParser(description='pyEfis')
     parser.add_argument('-m', '--mode', choices=['test', 'normal'],
         default='normal', help='Run pyEFIS in specific mode')
@@ -375,9 +467,13 @@ def main():
     # include name; the stock file is always databindings/stock.yaml.
     preferences.setdefault("includes", {}).setdefault(
         "DATABINDING_STOCK", "databindings/stock.yaml")
+    # BINDPANEL1: likewise the panel layer's; stock ships it empty.
+    preferences["includes"].setdefault(
+        "DATABINDING_MANAGED", "databindings/panel_none.yaml")
 
     config = cfg.from_yaml(config_file,preferences=preferences)
     add_stock_bindings_layer(config, config_path, preferences)
+    add_panel_bindings_layer(config, config_path, preferences)
 
     # If running under systemd
     if environ.get('INVOCATION_ID', False):
@@ -428,9 +524,13 @@ def main():
         log.warning(note)
     seed_notes.clear()
     log.info("Starting pyEFIS")
+    if gl_sync_note:
+        log.info(gl_sync_note)
 
     # NFX1: send each write's quality flags in the Net-FIX order.
     fix_watchdog.use_spec_flag_order()
+    # AER-8672: a dropped gateway link must come back with its subscriptions.
+    fix_reconnect.install()
     # STARTGUARD1: fix.initialize()/hmi.initialize() start non-daemon
     # background threads that block forever waiting on the FIX bus. If any
     # startup step after that lets an exception unwind normally, the main
@@ -568,6 +668,13 @@ def main():
                 log.info("SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed")
         except Exception as e:
             log.warning(f"could not install SIGUSR1 screenshot handler: {e}")
+
+        # FIXCOAL1: from here on, float values from the FIX client reach the
+        # widgets once per frame instead of once per message.  Last, so what
+        # the screens read as they build is unchanged and no failed step
+        # leaves the client patched.  install() never raises.
+        if (config.get("main") or {}).get("FixCoalesce", True):
+            fix_coalesce.install()
     except Exception:
         log.critical("Fatal error initializing %s - exiting", step,
                      exc_info=True)
@@ -581,6 +688,7 @@ def main():
         # takes up to 90 s to stop), and must not read as a hang.
         if frame_mon is not None:
             frame_mon.stop()
+        fix_coalesce.uninstall()
         # AER-7217: the timer is parentless and the handler process-wide, so
         # neither dies with the app. Tests run main() with exec() stubbed, and
         # a live timer then fired _maybe_screenshot inside a later test, on

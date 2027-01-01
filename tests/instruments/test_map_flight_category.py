@@ -341,7 +341,7 @@ def test_true_size_runways_carry_the_mark_at_their_corner(airports, reply):
     _img, x = _frame(airports, cat, x)
     anchor, _r = _drawn(x)["KJZP"]
     poly = airports._runway_geometry(x, next(
-        a for a in airports._snap[1] if a["icao"] == "KJZP"))[0]["poly"]
+        a for a in airports._snap[1] if a["wp"].id == "KJZP"))[0]["poly"]
     box = poly.boundingRect()
     assert abs(anchor.x() - box.right()) < 1e-6
     assert abs(anchor.y() - box.top()) < 1e-6

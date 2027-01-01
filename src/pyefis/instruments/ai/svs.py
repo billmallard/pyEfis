@@ -34,6 +34,7 @@ import logging
 import time
 import weakref
 from collections import OrderedDict
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -142,6 +143,7 @@ import numpy as np
 from PyQt6.QtGui import QColor, QPainter
 
 from pyefis.instruments.ai import road_ribbon
+from pyefis.instruments.ai import sun_position
 from pyefis.instruments.ai import terrain_shading
 from pyefis.instruments.ai.highway_db import FLAG_BRIDGE, FLAG_TUNNEL
 
@@ -612,6 +614,14 @@ class SVSRenderer:
         # colouring from before (safe_gradient applies only there).
         self.terrain_shading = terrain_shading.shading_mode(
             config.get("terrain_shading", terrain_shading.DEFAULT_SHADING))
+        # SVSNIGHT1: the light the scene is drawn in -- `day` (stock) or
+        # `night` -- and whether the panel dimmer (FIX key DIM) scales
+        # the scene's luminance. Alert colours change with neither.
+        self.scene_palette = terrain_shading.scene_palette(
+            config.get("scene_palette",
+                       terrain_shading.DEFAULT_SCENE_PALETTE))
+        self.follow_dimmer = bool(config.get("follow_dimmer", True))
+        self._dim_item = None
         self.terrain_texture = float(config.get("terrain_texture", 0.35))
         # World-anchored surface grid (NASA-SVS style fishnet), 300 m
         # cells draped on the terrain and gaussian-faded by ~2 NM.
@@ -620,6 +630,13 @@ class SVSRenderer:
         # stream past with motion — the strongest foreground slope /
         # closure cue available. Value = darkening amplitude, 0 = off.
         self.terrain_grid = float(config.get("terrain_grid", 0.35))
+        # SVSSUN1 spike (#871): light the terrain from the real sun
+        # instead of the fixed high-northwest light. Off by default.
+        # sun_time_utc pins the clock (ISO 8601) for captures; empty =
+        # the system clock.
+        self.sun_lighting = bool(config.get("sun_lighting", False))
+        self.sun_time_utc = sun_position.parse_utc(
+            config.get("sun_time_utc"))
         tile_path         = config.get("tile_path", "")
         self.cache        = (shared_tile_cache(tile_path) if tile_path
                              else None)
@@ -632,6 +649,10 @@ class SVSRenderer:
         # Within this distance, runways render with painted surface markings
         # (FAA AC 150/5340-1L). Beyond it, the symbol-style grey rectangle.
         self.detail_distance_nm = float(config.get("detail_distance_nm", 3.0))
+        # Seconds over which the camera closes on a new position fix
+        # (pose.py); 0 moves it to each fix at once, as before #1049.
+        self.position_smoothing_s = float(
+            config.get("position_smoothing_s", 1.0))
         # When the aircraft is within this distance of ANY airport in the
         # database, terrain colouring collapses to a 2-colour scheme:
         # SAFE (green) for terrain below the aircraft, CONFLICT (magenta)
@@ -933,6 +954,16 @@ class SVSRenderer:
                  getattr(self, "c_water", COLOR_WATER))
         return tuple((c.redF(), c.greenF(), c.blueF()) for c in bands)
 
+    def light_dir(self, ac_lat, ac_lon):
+        """Terrain light vector (ENU; the shader normalizes) for
+        u_sun_dir: the fixed light unless sun_lighting is on and the sun
+        is up (SVSSUN1)."""
+        if not getattr(self, "sun_lighting", False):
+            return sun_position.FIXED_LIGHT_VEC
+        when = getattr(self, "sun_time_utc", None) or datetime.now(
+            timezone.utc)
+        return sun_position.light_dir(True, when, ac_lat, ac_lon)
+
     def _clearance_color(self, clearance_ft: float) -> QColor:
         # Use the selected palette's band colours; fall back to the module
         # constants if set_svs_config has not run (palette unset == stock).
@@ -1059,10 +1090,18 @@ class SVSRenderer:
     def _collect_runway_polygons(self, ac_lat, ac_lon, ac_alt_ft, range_nm,
                                  heading_deg=None):
         """Assemble every visible runway's polygon as a flat triangle
-        list ready for GL upload. Returns a single Nx3 float32 array
-        of (lat, lon, elev_ft) vertices — three per triangle, fan-
-        triangulated from the polygon's first corner. Returns None
-        when no runways are visible.
+        list ready for GL upload. Returns a single Nx3 float64 array
+        of (lat, lon, elev_ft) vertices — three per triangle, strip-
+        triangulated between the long edges. Returns None when no
+        runways are visible.
+
+        float64, here and in every runway collector below: a float32
+        holds a latitude to 0.42 m and a longitude in the contiguous US
+        to about 0.7 m, so in float32 every corner sat on that grid --
+        threshold bars of unequal width, a centreline stripe a third of
+        a metre off the centre (pyEfis #1049). The GL side subtracts
+        the overlay frame's anchor in double precision and uploads
+        float32 metres.
 
         Each runway picks its long-edge subdivision count the same
         way the CPU path did (1 / 5 NM thresholds). The cache key
@@ -1149,7 +1188,7 @@ class SVSRenderer:
                     R1 = right_pts[k + 1]
                     tris.extend((R0, L0, L1, R0, L1, R1))
                 all_tris.append(
-                    np.asarray(tris, dtype=np.float32))
+                    np.asarray(tris, dtype=np.float64))
 
         if not all_tris:
             return None
@@ -1428,7 +1467,7 @@ class SVSRenderer:
                     continue
                 self._emit_runway_marking_quads(rwy, rwy_dist_nm, out)
 
-        return np.asarray(out, dtype=np.float32) if out else None
+        return np.asarray(out, dtype=np.float64) if out else None
 
     # ------------------------------------------------------------------
     # Phase 4b: runway designator text. Per-glyph (lat, lon, elev_ft,
@@ -1463,7 +1502,7 @@ class SVSRenderer:
                                          atlas_uvs):
         """Emit textured quads for every visible runway designator.
 
-        Returns an Nx5 float32 array of interleaved (lat, lon, elev_ft,
+        Returns an Nx5 float64 array of interleaved (lat, lon, elev_ft,
         u, v) vertices, 6 per character glyph (two triangles). Caller
         binds the text shader + glyph-atlas texture and issues one
         glDrawArrays(GL_TRIANGLES) on the whole buffer.
@@ -1521,7 +1560,7 @@ class SVSRenderer:
 
         if not out:
             return None
-        return np.asarray(out, dtype=np.float32)
+        return np.asarray(out, dtype=np.float64)
 
     def _emit_runway_designator_quads(self, rwy, atlas_uvs, out):
         """Append per-glyph textured-quad vertices for both ends of
@@ -1714,6 +1753,53 @@ class SVSRenderer:
             return
         self.traffic = t if t.available else None
 
+    def traffic_label(self):
+        """The traffic-source legend for the AI (TFCNET3): ``(text,
+        failed)`` while the scene draws internet traffic, else None."""
+        t = self.traffic
+        return None if t is None else t.label()
+
+    def attach_dimmer(self, db):
+        """Read the panel dimmer, FIX key DIM, from database *db*
+        (SVSNIGHT1). A write marks the frame dirty so a static scene
+        repaints at the new level. Never raises: no key, or
+        ``follow_dimmer: false``, leaves the scene at full brightness."""
+        if not self.follow_dimmer or db is None:
+            return
+        try:
+            item = db.get_item("DIM")
+        except KeyError:
+            log.warning("SVS: no DIM key on the bus; the scene does not "
+                        "follow the panel dimmer")
+            return
+        self._dim_item = item
+        from pyefis.instruments import conditions
+        try:
+            conditions.connect_item(
+                item, lambda *_a: self._async_dirty.set())
+        except Exception:
+            log.warning("SVS: DIM signals not connected; a dimmer change "
+                        "shows at the next repaint")
+
+    def dim_level(self):
+        """The panel dimmer level (0..100), or None when the scene does
+        not follow it: no DIM key, or DIM is old, bad or failed."""
+        item = self._dim_item
+        if item is None or item.old or item.bad or item.fail:
+            return None
+        try:
+            return float(item.value)
+        except (TypeError, ValueError):
+            return None
+
+    def scene_light(self):
+        """This frame's scene uniforms (terrain_shading.scene_light): the
+        configured scene palette at the panel dimmer's level."""
+        return terrain_shading.scene_light(
+            getattr(self, "scene_palette",
+                    terrain_shading.DEFAULT_SCENE_PALETTE),
+            self.dim_level() if getattr(self, "_dim_item", None) else None)
+
     def consume_async_dirty(self):
         """Check-and-clear the AER-1714 wake signal.
 
@@ -1738,21 +1824,37 @@ class SVSRenderer:
 
     def surface_elevation_ft(self, lat, lon):
         """Height of the surface we draw under (lat, lon), ft MSL: the
-        terrain, or the runway where the point is on a runway polygon and
-        the runway is higher. None when there is no terrain data at all.
+        terrain as drawn, or the runway where the point is on a runway
+        polygon and the runway is higher. None when there is no terrain
+        data at all.
+
+        The terrain as drawn is the GL renderer's level-0 mesh, with the
+        runway planes (SVSRWY1, ``SVSGLRenderer.drawn_surface_ft``): near a
+        runway it is the runway's height out to one mesh cell past the
+        pavement, not the DEM. Before the renderer has a heightmap, or with
+        no GL renderer, it is the DEM at the point.
 
         The runway is the polygon ``_collect_runway_polygons`` draws: the
         threshold-to-threshold rectangle at the published width, with its
         height interpolated between the two threshold elevations."""
         if self.cache is None:
             return None
-        # One point, sampled the way _sample_elevations does: bilinear in
-        # the tile, and a missing tile or a void (the water sentinel) is
-        # sea-level water.
-        elev_m = self.cache.elevation(lat, lon)
-        if elev_m < _WATER_SENTINEL / 2.0:
-            elev_m = 0.0
-        surface = float(elev_m) * 3.28084
+        surface = None
+        gl_r = getattr(self, "_gl_renderer", None)
+        if gl_r is not None:
+            try:
+                surface = gl_r.drawn_surface_ft(lat, lon)
+            except Exception:
+                log.exception("SVS: drawn surface lookup failed; using DEM")
+                surface = None
+        if surface is None:
+            # One point, sampled the way _sample_elevations does: bilinear
+            # in the tile, and a missing tile or a void (the water sentinel)
+            # is sea-level water.
+            elev_m = self.cache.elevation(lat, lon)
+            if elev_m < _WATER_SENTINEL / 2.0:
+                elev_m = 0.0
+            surface = float(elev_m) * 3.28084
         rwy = self._runway_surface_ft(lat, lon)
         if rwy is not None and rwy > surface:
             surface = rwy
@@ -1833,7 +1935,7 @@ class SVSRenderer:
         clock at 30, so the terrain would step forward at the data rate
         without it (plan P4)."""
         from pyefis.instruments.ai.pose import PoseSource
-        return PoseSource()
+        return PoseSource(smooth_s=self.position_smoothing_s)
 
     def _airports_in_range(self, ac_lat, ac_lon):
         """Yield ``(label, ref_lat, ref_lon, elev_ft, runways)`` records from
@@ -2486,8 +2588,10 @@ class SVSRenderer:
                     (q0, q1, q2, q0, q2, q3))
         if not red and not white:
             return None
-        return {"red": np.asarray(red, dtype=np.float32) if red else None,
-                "white": np.asarray(white, dtype=np.float32) if white else None}
+        # float64, as the runway they stand beside (see
+        # _collect_runway_polygons): a light box is a few metres across.
+        return {"red": np.asarray(red, dtype=np.float64) if red else None,
+                "white": np.asarray(white, dtype=np.float64) if white else None}
 
     # ------------------------------------------------------------------
     # Phase 5: airport flags + identifier text on the GPU. The pole is
@@ -2719,11 +2823,13 @@ class SVSRenderer:
 # ---------------------------------------------------------------------------
 def create_background_renderer(config: dict) -> "SVSRenderer":
     """The ``svs`` entry in instrument_table.RENDERERS: the renderer, with
-    ADS-B traffic attached to the FIX bus (SVSTFC1). The renderer reads the
-    TFC block itself; a bus without one leaves it inert."""
+    ADS-B traffic (SVSTFC1) and the panel dimmer (SVSNIGHT1) attached to
+    the FIX bus. The renderer reads the TFC block and DIM itself; a bus
+    without them leaves each inert."""
     import pyavtools.fix as fix
     renderer = SVSRenderer(config)
     renderer.attach_traffic(getattr(fix, "db", None))
+    renderer.attach_dimmer(getattr(fix, "db", None))
     return renderer
 
 

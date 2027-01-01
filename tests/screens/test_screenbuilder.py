@@ -2073,6 +2073,36 @@ class TestScreenBuilderLayout:
             True,
         ]
 
+    def test_ganged_flag_missing_from_enabled_reads_off(self, fix, qtbot):
+        """A flag an older preferences.yaml lacks reads as false, as it does
+        beside `type:`, instead of stopping the screen (FUELC9)."""
+        config = _config_with_instruments([
+            {
+                "type": "ganged_static_text",
+                "gang_type": "horizontal",
+                "row": 0,
+                "column": 0,
+                "groups": [
+                    {
+                        "instruments": [
+                            {"options": {"text": "Pref", "disabled": "absent-flag"}},
+                            {"options": {"text": "Not", "disabled": "not absent-flag"}},
+                        ],
+                    }
+                ],
+            }
+        ])
+        screen = Screen(_TestParent(config, preferences={"enabled": {}}))
+        qtbot.addWidget(screen)
+        screen.resize(800, 480)
+
+        screen.init_screen()
+
+        assert [screen.instruments[index].isHidden() for index in range(2)] == [
+            True,
+            False,
+        ]
+
     def test_ganged_enabled_preference_disabled_options_remain_visible(self, fix, qtbot):
         config = _config_with_instruments([
             {

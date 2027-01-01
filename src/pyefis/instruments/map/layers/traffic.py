@@ -41,9 +41,17 @@ outline instead of a filled symbol; stale = grey, dashed.
 The pilot may turn the layer off (MAPCTL3, MAP-DCL-001 as rewritten): it is
 a pilot-toggle layer, bound to ``MAPTRAFFIC`` through ``layer_keys``, and
 still never hidden by declutter. While it is off the map's chip says
-``TFC OFF`` (MAP-DCL-006), and :meth:`TrafficLayer.paint_off` still draws
-every alerted target, flashing, and ``TFC FAIL`` (MAP-DCL-007): turning
-traffic off removes the picture, never an alert.
+``TFC OFF`` (MAP-DCL-006), :meth:`TrafficLayer.paint_off` still draws
+every alerted target, flashing, and :meth:`TrafficLayer.paint_overlay`
+still draws ``TFC FAIL`` (MAP-DCL-007): turning traffic off removes the
+picture, never an alert.
+
+Internet traffic (TFCNET3): with ``TFCSRC`` 2 a legend box at the bottom
+right, stacked above the METAR and RADAR legends and in their style, says
+``TFC (NET)``, and ``NO NET TFC`` above it once the source has failed, in
+place of ``TFC FAIL`` (Bill, 2026-12-23: "more like the RADAR and METAR
+label boxes in the bottom right corner of the map"). Every target is drawn
+exactly as a receiver's would be.
 """
 
 import logging
@@ -52,7 +60,7 @@ import time
 
 import pyavtools.fix as pyavtools_fix
 from PyQt6.QtCore import QObject, QPointF, QRectF, Qt, QTimer
-from PyQt6.QtGui import QBrush, QColor, QFont, QPen, QPolygonF
+from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QPen, QPolygonF
 
 from pyefis.instruments.map.layers import MapLayer, register_layer
 from pyefis.instruments.traffic import (  # noqa: F401 -- Target re-exported
@@ -62,6 +70,10 @@ from pyefis.instruments.traffic import (  # noqa: F401 -- Target re-exported
     visible)
 
 log = logging.getLogger(__name__)
+
+#: The weather legends' colours (nexrad.py), so the traffic legend matches.
+LEGEND_COLOR = QColor(255, 255, 255)
+LEGEND_ALERT_COLOR = QColor(255, 191, 0)
 
 
 def symbol_polygon(s, directional):
@@ -152,6 +164,15 @@ class TrafficLayer(MapLayer):
     def source_failed(self):
         return self._block is not None and self._block.source_failed()
 
+    def _layer_key_rect(self):
+        fn = getattr(self._owner, "layer_key_rect", None)
+        return fn() if callable(fn) else None
+
+    def source_label(self):
+        """"TFC (NET)" while internet traffic is on the bus (TFCNET3), for
+        the legend; None for a receiver or no block."""
+        return None if self._block is None else self._block.source_label()
+
     def targets(self):
         return [] if self._block is None else self._block.targets()
 
@@ -160,8 +181,9 @@ class TrafficLayer(MapLayer):
 
     def paint_off(self, p, x):
         """The layer is off (the pilot's TRAFFIC toggle): draw only the
-        alerted targets, as they would draw with it on, and ``TFC FAIL``,
-        since a failed source can raise no alert (MAP-DCL-007)."""
+        alerted targets, as they would draw with it on. ``TFC FAIL`` is
+        :meth:`paint_overlay`'s, drawn on or off, since a failed source can
+        raise no alert (MAP-DCL-007)."""
         self._timed_paint(p, x, alerts_only=True)
 
     def _timed_paint(self, p, x, alerts_only):
@@ -196,8 +218,70 @@ class TrafficLayer(MapLayer):
                 continue
             self._paint_target(p, c, t, s, true_track(t, magvar), rot_deg,
                                relative_alt_ft(t, palt))
-        if self.source_failed():
-            self._paint_fail(p, x, f)
+
+    def paint_overlay(self, p, x, targets):
+        """Over every layer on every frame, with traffic on or off.
+
+        - A labelled source (internet, TFCNET3) gets a legend box, bottom
+          right, stacked above the METAR and RADAR legends
+          (``legend_floor``) in their style: ``TFC (NET)``, with ``NO NET
+          TFC`` above it once the source has failed, as the radar puts
+          ``NO NET WX`` above ``RADAR (NET)``. With traffic off the box
+          shows only for a failure (MAP-DCL-007); the chip says TFC OFF.
+        - A receiver's failure is ``TFC FAIL`` bottom left, beside the
+          LAYERS key. Drawn in the layer image it sat under that key."""
+        if self._block is None:
+            return
+        failed = self.source_failed()
+        if self._block.source_tag() is not None:
+            if self.enabled or failed:
+                self._paint_legend(p, x, failed)
+            return
+        if not failed:
+            return
+        f = QFont(x.font_family)
+        f.setPixelSize(max(9, int(x.w * 0.026)))
+        f.setBold(True)
+        p.save()
+        self._paint_fail(p, x, f)
+        p.restore()
+
+    def legend_lines(self, failed):
+        """The legend's lines as ``(text, colour)``, top to bottom."""
+        lines = [(self._block.source_label(), LEGEND_COLOR)]
+        if failed:
+            lines.insert(0, (self._block.fail_label(), LEGEND_ALERT_COLOR))
+        return lines
+
+    def _paint_legend(self, p, x, failed):
+        # The weather legends' metrics and box (nexrad.py, flight_category.py)
+        fs = max(9, int(x.w * 0.022))
+        f = QFont(x.font_family)
+        f.setPixelSize(fs)
+        fm = QFontMetricsF(f)
+        lh = fm.height()
+        pad = max(3.0, fs * 0.35)
+        lines = self.legend_lines(failed)
+        width = max(fm.horizontalAdvance(t) for t, _ in lines)
+        height = lh * len(lines)
+        floor = getattr(x, "legend_floor", None)
+        bottom = (x.h - 6.0) if floor is None else floor - 4.0
+        box = QRectF(x.w - width - 2 * pad - 6.0, bottom - height - 2 * pad,
+                     width + 2 * pad, height + 2 * pad)
+        p.save()
+        p.setFont(f)
+        p.setPen(QPen(QColor(90, 90, 90), 1))
+        p.setBrush(QBrush(QColor(20, 20, 24, 200)))
+        p.drawRoundedRect(box, 4.0, 4.0)
+        y = box.top() + pad
+        for text, col in lines:
+            p.setPen(QPen(col))
+            p.drawText(QRectF(box.left() + pad, y, width, lh),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                       text)
+            y += lh
+        p.restore()
+        x.legend_floor = box.top()
 
     def _paint_target(self, p, c, t, s, trk, rot_deg, rel_ft):
         if t.stale:
@@ -270,14 +354,20 @@ class TrafficLayer(MapLayer):
     def _paint_fail(self, p, x, font):
         """``TFC FAIL``, bottom left: the traffic source is not delivering,
         so an empty map does not mean an empty sky (GDL90 G§3.1.1 asks the
-        display to annunciate receiver status)."""
+        display to annunciate receiver status). Beside the LAYERS key when
+        the map draws one. An internet source's failure is in its legend
+        instead (:meth:`paint_overlay`)."""
         p.setFont(font)
-        label = "TFC FAIL"
+        label = self._block.fail_label()
         fm = p.fontMetrics()
         pad = 4.0
         bw = fm.horizontalAdvance(label) + 2 * pad
         bh = fm.height() + 2 * pad
         box = QRectF(6.0, x.h - bh - 6.0, bw, bh)
+        key = self._layer_key_rect()
+        if key is not None:
+            # beside the LAYERS key, on its row, never under it
+            box.moveTo(key.right() + 6.0, key.center().y() - bh / 2.0)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(30, 30, 30, 190)))
         p.drawRoundedRect(box, 3.0, 3.0)

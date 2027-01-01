@@ -1,0 +1,30 @@
+# FONT1 bench capture: the same static_text instrument in three families.
+# Row 1 names no font (the screen builder's default, DejaVu Sans Condensed);
+# rows 2 and 3 set font_family to the bundled B612 and B612 Mono.
+FONTTEST:
+  module: pyefis.screens.screenbuilder
+  title: Font test
+  layout:
+    rows: 100
+    columns: 100
+  instruments:
+    - type: static_text
+      row: 12
+      column: 4
+      span: {rows: 14, columns: 92}
+      options:
+        text: "Default  128 KT 12,500 0O 1lI"
+    - type: static_text
+      row: 42
+      column: 4
+      span: {rows: 14, columns: 92}
+      options:
+        font_family: B612
+        text: "B612  128 KT 12,500 0O 1lI"
+    - type: static_text
+      row: 72
+      column: 4
+      span: {rows: 14, columns: 92}
+      options:
+        font_family: B612 Mono
+        text: "B612 Mono  128 KT 12,500 0O 1lI"

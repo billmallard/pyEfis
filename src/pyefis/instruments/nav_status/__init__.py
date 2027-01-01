@@ -6,7 +6,9 @@ one-line chip.
     [LEG] KSBA > GVO > RZS   12.4 NM  0:06  TERM  RNAV 2611  TURN R
 
 ``WPFROM`` -> ``WPNAME`` (the TO waypoint, active colour) -> ``WPNEXT``, a
-``FPLSTATE`` badge (LEG / DIRECT / SUSP / OBS, none while no plan is active),
+``FPLSTATE`` badge (LEG / DIRECT / SUSP / OBS, none while no plan is active;
+``MAP`` for the SUSP while ``FPLSUSPMAP`` says the engine is suspended at the
+missed approach point),
 optional ``WPDIS`` / ``WPETE`` and the flight phase (``FPLPHASE``, green;
 yellow for ``LOI``). A missing ident is drawn as underscores. A tap fires the
 ``flightplan page fpl`` HMI action so the flight_plan instrument opens its FPL
@@ -16,7 +18,18 @@ The loaded procedure (PA9, billmallard/pyEfis#240): the approach type
 (``FPLAPRTYPE``) and the AIRAC cycle the procedures came from (``FPLDBCYC``),
 white -- or, once that cycle has expired, the cycle and ``EXPIRED`` in amber.
 Expired data is annunciated here, on the approach, never refused (brief
-guardrail 3). ``FPLTURN`` (fix-gateway, AER-4541) shows ``TURN L``/``TURN R``
+guardrail 3).
+
+The approach service level (VNAV3, billmallard/pyEfis#619): ``FPLAPRLVL``,
+the engine's level (``LPV``, ``LP+V``, ``LP``, ``LNAV/VNAV``, ``LNAV+V``,
+``LNAV``). While the approach is armed (``FPLAPR`` 1) it is drawn white
+beside the phase, the level the engine offers; once active (``FPLAPR`` 2)
+it takes the phase's place, green, where the engine's phase reads ``LNAV``
+(the engine's label for an active approach of any level). A vertical flag
+(``FPLVFLGC`` non-zero: the level is held and the vertical guidance is
+flagged, Bill 2026-12-15) draws the level yellow, the chip's caution
+colour. The level is read from the engine key alone, never from the
+procedure's name, minima or record. ``FPLTURN`` (fix-gateway, AER-4541) shows ``TURN L``/``TURN R``
 while the engine flies the coded turn that opens a DF leg. Both read the
 engine's keys only: the direction is never derived from ``FPLfTURN`` and the
 track, and a gateway without one of these keys shows nothing for it.
@@ -27,9 +40,12 @@ gateway does not define is treated as permanently absent (the graceful-
 missing-key convention in ``ai/__init__.py``), so the chip draws underscores
 rather than failing the screen build.
 
-Quality: ``fail`` on a numeric field draws a red ``XXX`` in that field;
-``old`` (the engine stopped publishing) greys the whole chip; ``bad`` greys a
-field and ``WPETE`` bad (ground speed under 30 kt) is drawn as ``--:--``.
+Quality (IFLAG8, billmallard/pyEfis#707): every field follows its own key's
+flags -- ``fail`` draws a red ``XXX`` in that field, ``old`` or ``bad`` greys
+it, and ``WPETE`` bad (ground speed under 30 kt) is drawn as ``--:--``.
+``FPLSTATE`` old or bad greys the whole chip: the engine's state is not
+current, so nothing it says is. ``FPLSTATE`` failed is no state at all: the
+badge is a red ``XXX`` and the idents underscores, with no distance or time.
 While ``FPLPHASE`` is ``VECTORS`` the engine publishes no distance or time
 (it writes 0 with no flag), so both fields are blank rather than "0.0 NM".
 """
@@ -42,7 +58,9 @@ from PyQt6.QtWidgets import QWidget
 
 from pyavtools import fix
 from pyefis import hmi
+from pyefis.common import non_finite
 from pyefis.flightplan import airac
+from pyefis.instruments.helpers import approach_level
 from pyefis.instruments.helpers.bugs import BugBinding
 
 logger = logging.getLogger(__name__)
@@ -55,7 +73,13 @@ NAV_KEYS = ("FPLSTATE", "FPLPHASE", "WPFROM", "WPNAME", "WPNEXT", "WPDIS",
             "WPETE")
 # Newer than the chip: read when the gateway has them, never required (an
 # older gateway leaves the chip available and the field blank).
-OPTIONAL_KEYS = ("FPLAPRTYPE", "FPLDBCYC", "FPLTURN")
+OPTIONAL_KEYS = ("FPLAPRTYPE", "FPLDBCYC", "FPLTURN", "FPLSUSPMAP",
+                 "FPLAPRLVL", "FPLAPR", "FPLVFLGC")
+# The engine's FPLPHASE while an approach is active, whatever its level.
+PHASE_APR_ACTIVE = "LNAV"
+# The badge while the engine is suspended at the MAP (FPLSUSPMAP 1, G49;
+# GOMISS2): the pilot's own SUSP keeps SUSP.
+MAP_BADGE = "MAP"
 
 MISSING_IDENT = "____"
 FAIL_TEXT = "XXX"
@@ -75,8 +99,11 @@ _EXPIRED = QColor(255, 176, 0)
 # no colour here draws white too: a KeyError in paintEvent ends the display
 # (AER-6293; tests/flightplan/test_engine_enums.py checks every badge has one).
 _BADGE_COLORS = {"LEG": QColor("#ffffff"), "DIRECT": QColor("#ff00ff"),
-                 "SUSP": QColor("#ffff00"), "OBS": QColor("#ffffff")}
+                 "SUSP": QColor("#ffff00"), "OBS": QColor("#ffffff"),
+                 FAIL_TEXT: _FAIL}
 _BADGE_DEFAULT = QColor("#ffffff")
+# The engine's suspend at the MAP is still a suspend: SUSP's colour.
+_BADGE_COLORS[MAP_BADGE] = _BADGE_COLORS["SUSP"]
 
 
 def format_distance(nm):
@@ -129,11 +156,12 @@ class NavStatus(QWidget):
     # -- model ------------------------------------------------------------
     def _read(self, key):
         """(value, old, bad, fail) for a key; an undefined key reads as
-        (None, False, False, False)."""
+        (None, False, False, False). NaN or inf reads failed (NANDISP1)."""
         item = self._items.get(key)
         if item is None:
             return None, False, False, False
-        return item.value, item.old, item.bad, item.fail
+        return (item.value, item.old, item.bad,
+                item.fail or non_finite(item.value))
 
     def fields(self):
         """The chip's content as a list of (text, QColor) runs plus the
@@ -142,78 +170,133 @@ class NavStatus(QWidget):
         text = QColor(self.text_color)
         active = QColor(self.active_color)
 
-        state, state_old, _, _ = self._read("FPLSTATE")
-        stale = bool(state_old)
-        badge = STATE_LABELS.get(state) if state is not None else None
+        state, state_old, state_bad, state_fail = self._read("FPLSTATE")
+        stale = bool(state_old or state_bad) and not state_fail
+        if state_fail:
+            badge = FAIL_TEXT
+        else:
+            badge = STATE_LABELS.get(state) if state is not None else None
+            if badge == "SUSP" and self._read("FPLSUSPMAP")[0] == 1:
+                badge = MAP_BADGE
+        # A plan is known to be flown: the fields that describe it are drawn.
+        flying = bool(badge) and not state_fail
 
-        def ident(key):
-            value, _, _, _ = self._read(key)
+        def ident(key, color):
+            value, old, bad, fail = self._read(key)
+            if fail:
+                return FAIL_TEXT, _FAIL
             value = (value or "").strip() if isinstance(value, str) else ""
-            return value or MISSING_IDENT
+            if not value:
+                # Magenta means "the active TO waypoint"; underscores are not one.
+                return MISSING_IDENT, text
+            return value, _GREY if (old or bad) else color
 
         # No active leg: all three are underscores, whatever stale idents the
         # keys may still carry.
-        if not badge:
-            idents = [MISSING_IDENT] * 3
+        if not flying:
+            idents = [(MISSING_IDENT, text)] * 3
         else:
-            idents = [ident("WPFROM"), ident("WPNAME"), ident("WPNEXT")]
+            idents = [ident("WPFROM", text), ident("WPNAME", active),
+                      ident("WPNEXT", text)]
+        runs = [idents[0], (SEPARATOR, text), idents[1], (SEPARATOR, text),
+                idents[2]]
 
-        # Magenta means "the active TO waypoint"; underscores are not one.
-        to_color = text if idents[1] == MISSING_IDENT else active
-        runs = [(idents[0], text), (SEPARATOR, text), (idents[1], to_color),
-                (SEPARATOR, text), (idents[2], text)]
-
-        phase, _, _, _ = self._read("FPLPHASE")
-        phase = phase.strip() if isinstance(phase, str) else ""
+        phase, phase_old, phase_bad, phase_fail = self._read("FPLPHASE")
+        phase = phase.strip() if isinstance(phase, str) and not phase_fail else ""
         vectors = phase == "VECTORS"
 
         data = []
-        if self.show_distance and badge and not vectors:
-            dis, _, bad, fail = self._read("WPDIS")
+        if self.show_distance and flying and not vectors:
+            dis, old, bad, fail = self._read("WPDIS")
             if fail:
                 data.append((FAIL_TEXT, _FAIL))
             elif dis is not None:
-                data.append((format_distance(dis), _GREY if bad else text))
-        if self.show_ete and badge and not vectors:
-            ete, _, bad, fail = self._read("WPETE")
+                data.append((format_distance(dis), _GREY if (old or bad) else text))
+        if self.show_ete and flying and not vectors:
+            ete, old, bad, fail = self._read("WPETE")
             if fail:
                 data.append((FAIL_TEXT, _FAIL))
             elif bad:
                 data.append((BAD_ETE, _GREY))
             elif ete is not None:
-                data.append((format_ete(ete), text))
-        if self.show_phase and phase:
-            data.append((phase, _PHASE_LOI if phase == "LOI" else _PHASE))
-        if self.show_procedure and badge:
+                data.append((format_ete(ete), _GREY if old else text))
+        # The approach service level (VNAV3): it takes the place of the
+        # engine's active-approach phase, and sits beside any other phase.
+        level = self.level_text(text) if self.show_phase and flying else None
+        if level is not None and level[2] == approach_level.APR_ACTIVE \
+                and phase == PHASE_APR_ACTIVE and not phase_fail:
+            data.append(level[:2])
+        else:
+            if self.show_phase and phase_fail:
+                data.append((FAIL_TEXT, _FAIL))
+            elif self.show_phase and phase:
+                color = _PHASE_LOI if phase == "LOI" else _PHASE
+                data.append((phase, _GREY if (phase_old or phase_bad) else color))
+            if level is not None:
+                data.append(level[:2])
+        if self.show_procedure and flying:
             proc = self.procedure_text()
             if proc:
                 data.append(proc)
-        if self.show_turn and badge:
-            turn, _, _, _ = self._read("FPLTURN")
+        if self.show_turn and flying:
+            turn, old, bad, fail = self._read("FPLTURN")
             turn = TURN_TEXT.get(turn.strip().upper() if isinstance(turn, str) else "")
-            if turn:
-                data.append((turn, text))
+            if fail:
+                data.append((FAIL_TEXT, _FAIL))
+            elif turn:
+                data.append((turn, _GREY if (old or bad) else text))
 
         if stale:
-            runs = [(t, _GREY) for t, _ in runs]
-            data = [(t, _GREY) for t, _ in data]
+            # A failed field keeps its red XXX: fail outranks old.
+            runs = [(t, c if c == _FAIL else _GREY) for t, c in runs]
+            data = [(t, c if c == _FAIL else _GREY) for t, c in data]
         return badge, runs, data, stale
+
+    def level_text(self, text_color):
+        """(text, colour, FPLAPR) for the approach service level, or None
+        when ``FPLAPRLVL`` is absent or empty (``helpers.approach_level``):
+        ``text_color`` (white) while armed, green while active, yellow while ``FPLVFLGC``
+        names a vertical flag, grey when a key is old or bad or ``FPLAPR``
+        is neither armed nor active, a red ``XXX`` when ``FPLAPRLVL`` has
+        failed."""
+        state = approach_level.level_state(self._read("FPLAPRLVL")
+                                           if "FPLAPRLVL" in self._items else None,
+                                           self._reading("FPLAPR"),
+                                           self._reading("FPLVFLGC"))
+        if state is None:
+            return None
+        text, kind, apr = state
+        if kind == approach_level.FAIL:
+            # Beside the phase, never in its place: the phase is still known.
+            return FAIL_TEXT, _FAIL, None
+        return text, {approach_level.STALE: _GREY,
+                      approach_level.FLAGGED: _PHASE_LOI,
+                      approach_level.ACTIVE: _PHASE,
+                      approach_level.ARMED: text_color}[kind], apr
+
+    def _reading(self, key):
+        return self._read(key) if key in self._items else None
 
     def procedure_text(self, today=None):
         """(text, colour) for the loaded procedure, or None: ``RNAV 2611``
         white; ``RNAV 2609 EXPIRED`` amber once the cycle has expired (UTC
         *today*, now by default); a departure or arrival with no approach
-        shows the cycle alone. Nothing without a cycle on the bus."""
-        aprtype, _, _, _ = self._read("FPLAPRTYPE")
-        cycle, _, _, _ = self._read("FPLDBCYC")
+        shows the cycle alone. Nothing without a cycle on the bus. Grey when
+        either key is old or bad, a red ``XXX`` when either has failed."""
+        aprtype, a_old, a_bad, a_fail = self._read("FPLAPRTYPE")
+        cycle, c_old, c_bad, c_fail = self._read("FPLDBCYC")
+        if a_fail or c_fail:
+            return FAIL_TEXT, _FAIL
         aprtype = aprtype.strip() if isinstance(aprtype, str) else ""
         cycle = cycle.strip() if isinstance(cycle, str) else ""
         if not cycle:
             return None
         words = [w for w in (aprtype, cycle) if w]
+        degraded = a_old or a_bad or c_old or c_bad
         if airac.is_expired(cycle, today):
-            return " ".join(words + [EXPIRED_TEXT]), _EXPIRED
-        return " ".join(words), QColor(self.text_color)
+            return (" ".join(words + [EXPIRED_TEXT]),
+                    _GREY if degraded else _EXPIRED)
+        return " ".join(words), _GREY if degraded else QColor(self.text_color)
 
     # -- paint ------------------------------------------------------------
     def _font(self, px):

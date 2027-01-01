@@ -1,0 +1,10 @@
+Airports & Runways [navdata] /home/pyefis/makerplane-data/navdata/current/airports.sqlite exists=True NASRAirportDB.ready=True
+Airspace [airspace] /home/pyefis/makerplane-data/airspace/current/airspace.sqlite exists=True AirspaceDB.ready=True
+VFR Charts (4 regions) [charts] /home/pyefis/makerplane-data/charts exists=True ChartTiles.ready=True sources=4
+GPS Almanac & NANUs [gnss] /home/pyefis/makerplane-data/gnss/current/gnss.json exists=True json keys=8
+Roads & Highways [highways] /home/pyefis/makerplane-data/highways/current/highways.sqlite exists=True HighwayDB.ready=True
+Navaids & Airways [navaids] /home/pyefis/makerplane-data/navaids/current/navaids.sqlite exists=True WaypointIndex(navaids only).wait_ready=True VORs/fixes=71681
+Obstacles [obstacles] /home/pyefis/makerplane-data/obstacles/current/obstacles.sqlite exists=True ObstacleDB.ready=True
+SIDs, STARs & Approaches [procedures] /home/pyefis/makerplane-data/procedures/current/procedures.sqlite exists=True ProcedureIndex.ready=True
+Terrain (5 regions) [terrain] /home/pyefis/makerplane-data/terrain/tiles exists=True hgt tiles=1063
+Water [water] /home/pyefis/makerplane-data/water/current/water.sqlite exists=True WaterDB.ready=True

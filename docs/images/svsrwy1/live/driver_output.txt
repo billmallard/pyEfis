@@ -1,0 +1,23 @@
+Pi 5, pyEfis 0f26c4f5, 2026-12-28 ~03:05Z (Aspen) and ~03:10Z (Telluride)
+ASE 15 0.49
+off   -150 ft: DEM 7750.0  drawn 7757.5/7757.5 (dev 7749.3)  runway line 7757.5  TALT 7747.6  camera old floor 7755.0 (-2.5 over drawn), new floor 7762.5 (+5.0)
+off    -61 ft: DEM 7752.0  drawn 7757.5/7757.5 (dev 7750.3)  runway line 7757.5  TALT 7749.6  camera old floor 7757.0 (-0.5 over drawn), new floor 7762.5 (+5.0)
+off     +0 ft: DEM 7751.0  drawn 7757.5/7757.5 (dev 7750.3)  runway line 7757.5  TALT 7748.6  camera old floor 7756.0 (-1.5 over drawn), new floor 7762.5 (+5.0)
+off    +61 ft: DEM 7751.7  drawn 7757.5/7757.5 (dev 7750.5)  runway line 7757.5  TALT 7749.3  camera old floor 7756.7 (-0.9 over drawn), new floor 7762.5 (+5.0)
+off   +150 ft: DEM 7752.6  drawn 7757.5/7757.5 (dev 7750.8)  runway line 7757.5  TALT 7750.2  camera old floor 7757.6 (+0.1 over drawn), new floor 7762.5 (+5.0)
+TEX 09 0.25
+off   -150 ft: DEM 9024.3  drawn 9046.0/9046.0 (dev 9024.1)  runway line 9046.0  TALT 9021.9  camera old floor 9029.3 (-16.7 over drawn), new floor 9051.0 (+5.0)
+off    -61 ft: DEM 9025.6  drawn 9046.0/9046.0 (dev 9025.6)  runway line 9046.0  TALT 9023.2  camera old floor 9030.6 (-15.4 over drawn), new floor 9051.0 (+5.0)
+off    +61 ft: DEM 9025.6  drawn 9046.0/9046.0 (dev 9025.6)  runway line 9046.0  TALT 9023.2  camera old floor 9030.6 (-15.4 over drawn), new floor 9051.0 (+5.0)
+off   +150 ft: DEM 9025.0  drawn 9046.0/9046.0 (dev 9024.4)  runway line 9046.0  TALT 9022.6  camera old floor 9030.0 (-16.0 over drawn), new floor 9051.0 (+5.0)
+TEX 09 0.49
+off   -150 ft: DEM 9027.8  drawn 9053.6/9053.6 (dev 9026.6)  runway line 9053.6  TALT 9025.4  camera old floor 9032.8 (-20.8 over drawn), new floor 9058.6 (+5.0)
+off    -61 ft: DEM 9028.9  drawn 9053.6/9053.6 (dev 9028.9)  runway line 9053.6  TALT 9026.5  camera old floor 9033.9 (-19.7 over drawn), new floor 9058.6 (+5.0)
+off    +61 ft: DEM 9028.9  drawn 9053.6/9053.6 (dev 9029.5)  runway line 9053.6  TALT 9026.5  camera old floor 9033.9 (-19.7 over drawn), new floor 9058.6 (+5.0)
+off   +150 ft: DEM 9028.9  drawn 9053.6/9053.6 (dev 9029.4)  runway line 9053.6  TALT 9026.5  camera old floor 9033.9 (-19.7 over drawn), new floor 9058.6 (+5.0)
+TEX 09 0.75
+off   -150 ft: DEM 9050.0  drawn 9061.8/9061.8 (dev 9049.5)  runway line 9061.8  TALT 9047.6  camera old floor 9055.0 (-6.8 over drawn), new floor 9066.8 (+5.0)
+off    -61 ft: DEM 9049.0  drawn 9061.8/9061.8 (dev 9049.7)  runway line 9061.8  TALT 9046.6  camera old floor 9054.0 (-7.8 over drawn), new floor 9066.8 (+5.0)
+off    +61 ft: DEM 9049.8  drawn 9061.8/9061.8 (dev 9050.2)  runway line 9061.8  TALT 9047.4  camera old floor 9054.8 (-7.0 over drawn), new floor 9066.8 (+5.0)
+off   +150 ft: DEM 9051.1  drawn 9061.8/9061.8 (dev 9050.2)  runway line 9061.8  TALT 9048.7  camera old floor 9056.1 (-5.7 over drawn), new floor 9066.8 (+5.0)
+Beelink, pyEfis 0f26c4f5, 2026-12-28 ~03:20Z: the same values at the same points (Aspen 5, Telluride 49 % -61/+61).

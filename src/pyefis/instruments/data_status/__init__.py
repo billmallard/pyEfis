@@ -32,10 +32,11 @@ thing that stops the aircraft from booting.
 import json
 import logging
 import os
+import posixpath
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QEvent, QTimer, QRectF, QProcess, qRound
-from PyQt6.QtGui import QColor, QFont, QPainter
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from pyefis import kiosk
 from pyefis.instruments.helpers import font_scale
 from PyQt6.QtWidgets import (QWidget, QPushButton, QCheckBox, QScrollArea,
@@ -45,6 +46,61 @@ log = logging.getLogger(__name__)
 
 # Fixed, well-known path the updater writes (mirrors pyefis_data.config).
 DEFAULT_STATUS_PATH = "~/.makerplane/pyefis/status.json"
+
+# The updater's own config, and the data root it installs under when that
+# names no ``root:`` (mirrors pyefis_data.config). status.json does not carry
+# the root, so the page reads it from here.
+DEFAULT_DATA_CONFIG_PATH = "~/.makerplane/pyefis/data.yaml"
+DEFAULT_DATA_ROOT = "~/makerplane-data"
+
+#: Per pack kind, the path under the data root a builder enters in the panel
+#: editor to use it (DATAPATH1). The layout is the updater's (makerplane-data
+#: ``packtools.packmeta.KIND_RECORDS``, installed by ``pyefis_data.core``):
+#: one file under ``<kind>/current/``; terrain's merged ``terrain/tiles``
+#: tree; and for the kinds installed per pack id (``<kind>/<pack id>/
+#: current/``) the kind directory, which the map, flight plan and SVS search
+#: for every installed region. A kind not listed shows no path.
+PACK_PATHS = {
+    "navdata": "navdata/current/airports.sqlite",
+    "obstacles": "obstacles/current/obstacles.sqlite",
+    "water": "water/current/water.sqlite",
+    "highways": "highways/current/highways.sqlite",
+    "rivers": "rivers/current/rivers.sqlite",
+    "navaids": "navaids/current/navaids.sqlite",
+    "airspace": "airspace/current/airspace.sqlite",
+    "procedures": "procedures/current/procedures.sqlite",
+    "gnss": "gnss/current/gnss.json",
+    "magmodel": "magmodel/current/magmodel.json",
+    "terrain": "terrain/tiles",
+    "airports": "airports",
+    "plates": "plates",
+    "charts": "charts",
+}
+
+
+def data_root(config_path=None):
+    """The updater's data root, expanded: ``root:`` in its data.yaml
+    (*config_path*, default :data:`DEFAULT_DATA_CONFIG_PATH`), else its
+    default. Never raises -- a missing or malformed file gives the default,
+    as the updater itself does."""
+    root = DEFAULT_DATA_ROOT
+    try:
+        import yaml
+        path = config_path or DEFAULT_DATA_CONFIG_PATH
+        text = Path(os.path.expanduser(str(path))).read_text("utf-8")
+        doc = yaml.safe_load(text)
+        if isinstance(doc, dict) and isinstance(doc.get("root"), str) and doc["root"]:
+            root = doc["root"]
+    except Exception:
+        pass
+    return os.path.expanduser(root)
+
+
+def pack_path(kind, root):
+    """The path a builder enters to use a pack of *kind* installed under
+    *root*, or None for a kind with no known layout."""
+    rel = PACK_PATHS.get(kind)
+    return posixpath.join(root, rel) if rel else None
 
 # Subtle by design. Expired/out-of-window is amber; soon-to-expire or missing
 # is white; healthy is a calm green. Nothing here is alarming.
@@ -156,13 +212,73 @@ def annunciation_severity(status):
     return worst_severity(status)
 
 
-def _terrain_region(p):
-    """Region name of a terrain pack: its ``regions`` entry, else its id
-    without the ``terrain-`` prefix."""
+#: The VFR chart packs' Data Status row (SECT7): its name, and the caution
+#: the FAA prints in each chart's FGDC metadata (``Use_Constraints``, read
+#: from Denver SEC, edition 2026-12-24), painted under the row.
+CHARTS_NAME = "VFR Charts"
+CHARTS_CAUTION = (
+    "Caution: The source charts are primarily designed for VFR navigational "
+    "purposes and do not purport to indicate the presence of all power "
+    "transmission and telecommunications lines, terrain, or obstacles "
+    "which may be encountered below reasonable and safe altitudes.")
+
+
+#: How a VFR chart pack's region reads (CHARTLBL1): the manifest carries
+#: only the region id, and four rows all reading "VFR Charts" left a builder
+#: unable to tell them apart (Bill, 2026-12-29). An id not listed here shows
+#: as the id.
+CHART_REGION_NAMES = {
+    "alaska": "Alaska",
+    "us-central": "US Central",
+    "us-east": "US East",
+    "us-west": "US West",
+}
+
+
+def _region(p):
+    """Region name of a region-split pack: its ``regions`` entry, else its
+    id without the ``<kind>-`` prefix. A chart pack's region reads in words
+    (``CHART_REGION_NAMES``)."""
     if p.get("regions"):
-        return str(p["regions"][0])
-    pid = str(p.get("id", ""))
-    return pid[len("terrain-"):] if pid.startswith("terrain-") else pid
+        region = str(p["regions"][0])
+    else:
+        pid = str(p.get("id", ""))
+        prefix = str(p.get("kind", "")) + "-"
+        region = pid[len(prefix):] if pid.startswith(prefix) else pid
+    if p.get("kind") == "charts":
+        return CHART_REGION_NAMES.get(region, region)
+    return region
+
+
+def chart_pack_label(p):
+    """One chart pack named on its own: "VFR Charts US West"."""
+    region = _region(p)
+    return f"{CHARTS_NAME} {region}" if region else CHARTS_NAME
+
+
+def _collapse(packs, kind, name):
+    """One row for every *kind* pack, *name* (with "(N regions)" when there
+    are two or more): when every region is current the row shows their
+    shared status and detail; otherwise it takes the worst region's
+    severity and status, and the detail names each region that is not
+    current."""
+    worst = max(packs, key=lambda p: _SEV_RANK.get(p.get("severity", "white"), 1))
+    flagged = [p for p in packs if p.get("severity", "white") != "none"]
+    if len(packs) == 1:
+        return dict(packs[0], name=name)
+    if flagged:
+        status = worst.get("status", "")
+        detail = ", ".join(f"{_region(p)} {p.get('status', '')}"
+                           for p in flagged)
+    else:
+        statuses = {p.get("status", "") for p in packs}
+        details = {p.get("detail", "") for p in packs}
+        status = statuses.pop() if len(statuses) == 1 else "current"
+        detail = details.pop() if len(details) == 1 else ""
+    return {"id": kind, "kind": kind,
+            "name": f"{name} ({len(packs)} regions)",
+            "status": status, "detail": detail,
+            "severity": worst.get("severity", "white")}
 
 
 def display_rows(packs):
@@ -170,34 +286,27 @@ def display_rows(packs):
     pack per region, and identical "Terrain current 2024edr4" rows crowded
     the list off the screen (Bill, 2026-11-14 on AER-5616), so two or more
     terrain packs collapse into one row at the first terrain pack's place:
-    "Terrain (N regions)". When every region is current the row shows their
-    shared status and detail; otherwise it takes the worst region's severity
-    and status, and the detail names each region that is not current. Every
+    "Terrain (N regions)". The VFR chart packs are region-split too and
+    collapse the same way, into a "VFR Charts" row (one pack keeps its own
+    status and detail) that carries the FAA's caution (``caution``). Every
     other pack is one row, unchanged."""
+    groups = {}
     terrain = [p for p in packs if p.get("kind") == "terrain"]
-    if len(terrain) < 2:
+    if len(terrain) >= 2:
+        groups["terrain"] = _collapse(terrain, "terrain", "Terrain")
+    charts = [p for p in packs if p.get("kind") == "charts"]
+    if charts:
+        groups["charts"] = dict(_collapse(charts, "charts", CHARTS_NAME),
+                                caution=CHARTS_CAUTION)
+    if not groups:
         return list(packs)
-    worst = max(terrain, key=lambda p: _SEV_RANK.get(p.get("severity", "white"), 1))
-    flagged = [p for p in terrain if p.get("severity", "white") != "none"]
-    if flagged:
-        status = worst.get("status", "")
-        detail = ", ".join(f"{_terrain_region(p)} {p.get('status', '')}"
-                           for p in flagged)
-    else:
-        statuses = {p.get("status", "") for p in terrain}
-        details = {p.get("detail", "") for p in terrain}
-        status = statuses.pop() if len(statuses) == 1 else "current"
-        detail = details.pop() if len(details) == 1 else ""
-    row = {"id": "terrain", "kind": "terrain",
-           "name": f"Terrain ({len(terrain)} regions)",
-           "status": status, "detail": detail,
-           "severity": worst.get("severity", "white")}
-    rows, placed = [], False
+    rows, placed = [], set()
     for p in packs:
-        if p.get("kind") == "terrain":
-            if not placed:
-                rows.append(row)
-                placed = True
+        kind = p.get("kind")
+        if kind in groups:
+            if kind not in placed:
+                rows.append(groups[kind])
+                placed.add(kind)
         else:
             rows.append(p)
     return rows
@@ -236,6 +345,62 @@ def fmt_bytes(n):
     return f"{n} B" if n else "-"
 
 
+def installed_bytes(p):
+    """A catalog row's size once installed (PACKSIZE1), or None when its
+    manifest entry predates the ``installed_bytes`` field."""
+    v = p.get("installed_bytes")
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        return None
+    return v
+
+
+def pack_size_text(p):
+    """Row size text: both sizes when the manifest gives the installed one,
+    else the download size alone (as before the field existed)."""
+    dl = fmt_bytes(p.get("bytes", 0))
+    inst = installed_bytes(p)
+    if inst is None:
+        return dl
+    return f"{dl} download, {fmt_bytes(inst)} installed"
+
+
+def _already_current(p):
+    """The updater skips a selected pack whose installed cycle is the one it
+    would install, so that pack needs no new room."""
+    cyc = p.get("cycle")
+    return bool(p.get("installed") and cyc and cyc == p.get("available_cycle"))
+
+
+def room_needed(packs, *, fresh_root=False):
+    """Room the updater needs to install ``packs`` (catalog rows): each
+    pack's installed size (its download size when the manifest has none),
+    plus the largest download among the packs that unpack, since a zip stays
+    on disk until its unpack finishes and the updater installs one pack at a
+    time. A pack whose two sizes match is moved into place, so holds nothing
+    extra. Packs already at the available cycle are skipped, unless the
+    install goes to a different drive (``fresh_root``), where nothing is."""
+    total = held = 0
+    for p in packs:
+        if not fresh_root and _already_current(p):
+            continue
+        dl = p.get("bytes", 0) or 0
+        inst = installed_bytes(p)
+        total += dl if inst is None else inst
+        if inst is not None and inst != dl:
+            held = max(held, dl)
+    return total + held
+
+
+def installed_total(packs):
+    """Disk the installed packs take, from their manifest installed sizes,
+    or None when any installed pack's entry lacks the field (its download
+    size would understate the disk in use, which is what PACKSIZE1 fixes)."""
+    sizes = [installed_bytes(p) for p in packs if p.get("installed")]
+    if not sizes or any(s is None for s in sizes):
+        return None
+    return sum(sizes)
+
+
 # Pack kinds collapsed into display groups for the picker, in display order.
 _KIND_GROUP = {
     "navdata": "Navigation Data", "obstacles": "Navigation Data",
@@ -248,10 +413,12 @@ _GROUP_ORDER = ["Navigation Data", "Water", "Roads", "Terrain", "Charts"]
 
 
 def _row_label(p):
-    """Per-row label: region for the region-split kinds (terrain), else the
-    pack's friendly name."""
+    """Per-row label: region for the region-split kinds (terrain, and the
+    VFR charts in words), else the pack's friendly name."""
     if p.get("kind") == "terrain" and p.get("regions"):
         return p["regions"][0]
+    if p.get("kind") == "charts":
+        return _region(p)
     return p.get("name") or p.get("id", "")
 
 
@@ -327,7 +494,6 @@ class PackPicker(QWidget):
         self.checks = {}                                  # id -> QCheckBox
         self.rows = {}                                     # id -> _PackRow
         self._chooser = None                               # drive-chooser overlay
-        self.bytes_by_id = {p["id"]: p.get("bytes", 0) for p in self.packs}
         # Opaque overlay: the picker is raised over the live data-status screen,
         # so its background must fully block what's behind it. A plain QWidget
         # ignores a stylesheet background unless WA_StyledBackground is set —
@@ -460,7 +626,7 @@ class PackPicker(QWidget):
         name.setFont(self._f(15))
         sev = p.get("severity", "white")
         col = {"amber": "#FFB000", "white": "#DDDDDD", "none": "#78BE78"}.get(sev, "#DDDDDD")
-        meta = QLabel(f"{fmt_bytes(p.get('bytes', 0))}    {p.get('status', '')}")
+        meta = QLabel(f"{pack_size_text(p)}    {p.get('status', '')}")
         meta.setStyleSheet(f"color:{col};")
         meta.setFont(self._f(13))
         # The whole row is the touch target; children must not intercept taps.
@@ -482,16 +648,23 @@ class PackPicker(QWidget):
         return [pid for pid, cb in self.checks.items() if cb.isChecked()]
 
     def _selected_bytes(self):
-        return sum(self.bytes_by_id.get(pid, 0) for pid in self.selected_ids())
+        """Room the selection needs on the target drive (see room_needed)."""
+        ids = set(self.selected_ids())
+        return room_needed([p for p in self.packs if p.get("id") in ids],
+                           fresh_root=self.chosen_root is not None)
 
     def _update_summary(self, *_):
         ids = self.selected_ids()
         total = self._selected_bytes()
         free = self.storage.get("free_bytes")
         over = free is not None and total > free
-        msg = f"{len(ids)} selected  -  {fmt_bytes(total)}"
         if over:
-            msg += f"   needs more than the {fmt_bytes(free)} free"
+            msg = (f"{len(ids)} selected  -  needs {fmt_bytes(total)}, "
+                   f"more than the {fmt_bytes(free)} free")
+        elif ids and not total:
+            msg = f"{len(ids)} selected  -  already installed"
+        else:
+            msg = f"{len(ids)} selected  -  needs {fmt_bytes(total)}"
         self.summary.setText(msg)
         self.summary.setStyleSheet("color:#FFB000;" if over else "color:#CCCCCC;")
         self.btn_install.setEnabled(bool(ids) and not over)
@@ -503,10 +676,22 @@ class PackPicker(QWidget):
     # --- storage chooser ---
     def _storage_text(self):
         st = self.storage
+        # The installed packs live on the catalog's drive; a newly chosen
+        # drive holds none of them, so the line drops the figure there.
+        used = None
+        if self.chosen_root is None:
+            # The updater's measured use of the data tree wins: neighbouring
+            # terrain packs share boundary tiles, so summing their manifest
+            # sizes counts those tiles twice.
+            used = installed_bytes({"installed_bytes": st.get("used_bytes")})
+            if used is None:
+                used = installed_total(self.packs)
+        tail = f"  -  installed data uses {fmt_bytes(used)}" if used is not None else ""
         if st.get("free_bytes") is not None:
             return (f"Installing to {st.get('root')}  -  "
-                    f"{fmt_bytes(st['free_bytes'])} free of {fmt_bytes(st.get('total_bytes'))}")
-        return f"Installing to {st.get('root', '(default location)')}"
+                    f"{fmt_bytes(st['free_bytes'])} free of "
+                    f"{fmt_bytes(st.get('total_bytes'))}{tail}")
+        return f"Installing to {st.get('root', '(default location)')}{tail}"
 
     def open_drive_chooser(self, drives):
         """Overlay a list of candidate storage drives (from `drives --json`).
@@ -668,9 +853,11 @@ class DataStatus(QWidget):
     def __init__(self, parent=None, font_family="DejaVu Sans Condensed",
                  status_path=DEFAULT_STATUS_PATH, continue_screen="PFD",
                  update_command="pyefis-data", about_screen="About",
-                 font_percent=None):
+                 font_percent=None, data_config_path=None):
         super().__init__(parent)
         self.font_family = font_family
+        self.data_config_path = data_config_path
+        self.data_root = data_root(data_config_path)
         self.about_screen = about_screen
         # Font size: a multiplier on the region-derived text sizes set in
         # resizeEvent (pyEfis #231). Only text scales; rows, columns and the
@@ -704,7 +891,16 @@ class DataStatus(QWidget):
         self._banner_rect = QRectF()
         self._pack_span = None        # (top, bottom) of the last painted pack list
         self._painted_details = []    # detail strings as last painted (tests)
+        self._painted_cautions = []   # (text, QRectF) as last painted (tests)
+        self._painted_paths = []      # (path, QRectF) as last painted (tests)
         self._message_y = None        # y of the last painted message line (tests)
+        # The pack list scrolls by drag or wheel when it runs past the
+        # buttons: with a path line under each row (DATAPATH1) a bench's
+        # list is taller than the page.
+        self._scroll = 0              # px the list is scrolled up
+        self._max_scroll = 0          # from the last paint
+        self._list_view = None        # (top, bottom) of the list viewport
+        self._drag = None             # (press y, scroll at press)
 
         self.btn_continue = QPushButton("Continue", self)
         self.btn_update = QPushButton("Update", self)
@@ -740,6 +936,7 @@ class DataStatus(QWidget):
     # --- data ---
     def reload(self):
         self.status = load_status(self.status_path)   # construct-never-raises
+        self.data_root = data_root(self.data_config_path)
         self._sync_visibility()
         self.update()
 
@@ -984,8 +1181,12 @@ class DataStatus(QWidget):
         if kind == "begin":
             self._prog = {"total": ev.get("total", 0), "index": 0, "name": "", "pct": None}
         elif kind == "pack":
+            name = ev.get("name", "")
+            pid = str(ev.get("id", ""))
+            if pid.startswith("charts-"):     # which region is downloading
+                name = chart_pack_label({"id": pid, "kind": "charts"})
             self._prog = {"total": ev.get("total", 0), "index": ev.get("index", 0),
-                          "name": ev.get("name", ""), "pct": None}
+                          "name": name, "pct": None}
         elif kind == "progress":
             if self._prog is None:
                 self._prog = {"total": 0, "index": 0, "name": ""}
@@ -1233,8 +1434,22 @@ class DataStatus(QWidget):
         else:
             packs = display_rows(self.status.get("packs", []))
             step = self.row_h
-            self._pack_span = (y, y + step * len(packs))     # message line, tests
+            top = y
+            # The list's viewport ends above the buttons, leaving the message
+            # line's room when there is a message; a longer list scrolls.
+            bottom = (self.btn_continue.y() - qRound(self.row_h * 0.25)
+                      - (self.row_h if self.message else 0))
+            bottom = max(top, bottom)
+            content = sum(self._row_height(pk, w - 2 * x) for pk in packs)
+            self._max_scroll = max(0, content - (bottom - top))
+            self._scroll = max(0, min(self._scroll, self._max_scroll))
+            self._list_view = (top, bottom)
             self._painted_details = []
+            self._painted_cautions = []
+            self._painted_paths = []
+            p.save()
+            p.setClipRect(QRectF(0, top, w, bottom - top))
+            y = top - self._scroll
             for pk in packs:
                 color = SEVERITY_COLORS.get(pk.get("severity", "white"),
                                             SEVERITY_COLORS["white"])
@@ -1248,6 +1463,16 @@ class DataStatus(QWidget):
                 self._painted_details.append(detail)
                 p.drawText(QRectF(col_detail, y, dw, step), flags, detail)
                 y += step
+                path = pack_path(pk.get("kind"), self.data_root)
+                if path:
+                    y = self._paint_path(p, x, y, w - 2 * x, path)
+                    p.setFont(self.font)
+                if pk.get("caution"):
+                    y = self._paint_caution(p, x, y, w - 2 * x, pk["caution"])
+            p.restore()
+            if self._max_scroll:
+                self._paint_scrollbar(p, w - x * 0.5, top, bottom, content)
+            self._pack_span = (top, min(y, bottom))    # message line, tests
 
         if self.message:
             p.setFont(self.font)
@@ -1260,6 +1485,104 @@ class DataStatus(QWidget):
                 my = max(my, self._pack_span[1])
             self._message_y = my
             p.drawText(QRectF(x, my, w - 2 * x, self.row_h), flags, self.message)
+
+    def _small_font(self):
+        """The dim second-line font: the path and caution lines."""
+        f = QFont(self.font)
+        f.setPixelSize(max(1, qRound(self.font.pixelSize() * 0.8)))
+        return f
+
+    def _path_step(self):
+        return qRound(self.row_h * 0.8)
+
+    def _row_height(self, pk, width):
+        """The height one pack row takes: the row, its path line, and its
+        caution wrapped to *width*."""
+        hgt = self.row_h
+        if pack_path(pk.get("kind"), self.data_root):
+            hgt += self._path_step()
+        if pk.get("caution"):
+            wrap = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+                       | Qt.TextFlag.TextWordWrap)
+            hgt += QFontMetrics(self._small_font()).boundingRect(
+                0, 0, int(width), 10000, wrap, pk["caution"]).height()
+        return hgt
+
+    def _paint_path(self, p, x, y, width, path):
+        """A pack row's install path (DATAPATH1), on its own line under the
+        row in the dim second-line font, indented under the name. Elided in
+        the middle when too long, so the root and the file both stay.
+        Returns the y below it."""
+        indent = qRound(self.row_h * 0.5)
+        rect = QRectF(x + indent, y, width - indent, self._path_step())
+        p.setFont(self._small_font())
+        p.setPen(_DIM)
+        text = p.fontMetrics().elidedText(path, Qt.TextElideMode.ElideMiddle,
+                                          int(rect.width()))
+        p.drawText(rect, int(Qt.TextFlag.TextSingleLine | Qt.AlignmentFlag.AlignLeft
+                             | Qt.AlignmentFlag.AlignTop), text)
+        self._painted_paths.append((text, rect))
+        return y + self._path_step()
+
+    def _paint_scrollbar(self, p, cx, top, bottom, content):
+        """A thin thumb at the right margin showing where the list is
+        scrolled, so a builder knows there are rows below."""
+        view = bottom - top
+        if view <= 0 or content <= 0:
+            return
+        thumb = max(self.row_h, view * view / content)
+        ty = top + (view - thumb) * (self._scroll / self._max_scroll)
+        bw = max(3.0, self.row_h * 0.15)
+        p.save()
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(60, 70, 80))
+        p.drawRoundedRect(QRectF(cx - bw / 2, top, bw, view), bw / 2, bw / 2)
+        p.setBrush(_DIM)
+        p.drawRoundedRect(QRectF(cx - bw / 2, ty, bw, thumb), bw / 2, bw / 2)
+        p.restore()
+
+    # --- list scrolling ---
+    def scroll_list(self, dy):
+        """Scroll the pack list by *dy* px (positive: later rows up)."""
+        new = max(0, min(self._max_scroll, self._scroll + dy))
+        if new != self._scroll:
+            self._scroll = new
+            self.update()
+
+    def mousePressEvent(self, event):
+        if self.mode == "status" and self._max_scroll:
+            self._drag = (event.position().y(), self._scroll)
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag is not None:
+            y0, s0 = self._drag
+            self.scroll_list(s0 + (y0 - event.position().y()) - self._scroll)
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._drag = None
+        super().mouseReleaseEvent(event)
+
+    def wheelEvent(self, event):
+        if self.mode == "status":
+            self.scroll_list(-event.angleDelta().y() / 120 * self.row_h)
+        event.accept()
+
+    def _paint_caution(self, p, x, y, width, text):
+        """A pack row's caution (the VFR charts' FAA text), wrapped under
+        the row in a smaller dim font. Returns the y below it."""
+        p.save()
+        p.setFont(self._small_font())
+        p.setPen(_DIM)
+        wrap = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+                   | Qt.TextFlag.TextWordWrap)
+        r = p.fontMetrics().boundingRect(0, 0, int(width), 10000, wrap, text)
+        rect = QRectF(x, y, width, r.height())
+        p.drawText(rect, wrap, text)
+        p.restore()
+        self._painted_cautions.append((text, rect))
+        return y + r.height()
 
     def _paint_banner(self, p, block):
         """Amber panel-change banner (CERT17). Returns the y the pack list

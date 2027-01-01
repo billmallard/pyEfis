@@ -1,0 +1,6 @@
+{"t": 1798455342.0, "event": "approach loaded", "slots": [["GOODL", "HF"], ["RKYTP", "TF"], ["XEKEF", "TF"], ["RW23L", "TF"], ["", "CA"], ["GROSS", "DF"], ["GROSS", "HM"]], "message": "", "shot": "105541_loaded.png"}
+{"t": 1798455343.5, "event": "direct-to GOODL sent"}
+{"t": 1798455344.0, "event": "asked", "state": 2.0, "leg": 1.0, "wpdis": 9.836769713579068, "shot": "105543_asked.png"}
+{"t": 1798455535.5, "event": "answered", "mode": "fly", "wpdis": 5.9991699971284485, "before": "105855_before_answer.png", "slot0": ["GOODL", "HF"]}
+{"t": 1798455539.0, "event": "after answer", "state": 2.0, "leg": 1.0, "slot0": ["GOODL", "HF"], "asked_again": false, "shot": "105858_after_answer.png"}
+{"t": 1798455713.0, "event": "circuit begun", "leg": 1.0, "shot": "110152_circuit.png"}

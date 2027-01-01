@@ -118,6 +118,16 @@ def test_a_good_pack_is_ready(tmp_path, what):
     assert db.ready
 
 
+def test_highway_open_logs_the_highest_id_without_a_count(tmp_path, caplog):
+    """PIBOOT2: the open reads max(rowid), not count(*), which read every
+    page of a 403 MB pack at each start. The fixture's ids run 0..1999, so a
+    count would log 2000."""
+    with caplog.at_level(logging.INFO, logger="pyefis.instruments.ai.highway_db"):
+        db = HighwayDB(make_pack(tmp_path / "highways.sqlite", "highways"))
+    assert db.ready
+    assert "highways.sqlite open, polyline ids up to 1999" in caplog.text
+
+
 @pytest.mark.parametrize("what", sorted(READERS))
 def test_a_pack_without_pack_meta_is_still_read(tmp_path, what):
     """Packs published before pack_meta existed carry no header."""

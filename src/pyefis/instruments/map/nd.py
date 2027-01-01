@@ -45,6 +45,8 @@ from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QPainterPath,
                          QPen, QPolygonF)
 
 import pyavtools.fix as fix
+from pyefis.common import non_finite
+from pyefis.common.heading import heading_digits
 
 #: ``nd_mode`` values, in ``nd_mode_key`` index order. Append only: the index
 #: is what a button writes.
@@ -79,7 +81,8 @@ BAD_TIME = "--:--"
 
 #: FIX keys the ND reads beyond what the map already subscribes to.
 ND_KEYS = ("GS", "TAS", "WINDDIR", "WINDSPD", "FPLSTATE", "FPLPHASE",
-           "WPNAME", "WPDIS", "WPETE", "GSI", "GSV")
+           "WPNAME", "WPDIS", "WPETE", "GSI", "GSV", "HEADBUG", "NAVSRC",
+           "GPSSRC", "FPLVMODE", "FPLVFLGC")
 
 
 def normalize_mode(mode):
@@ -247,8 +250,9 @@ def keep_out(widget, x, own=None):
 
 def polished(widget):
     """True when the G11c backing panels, filled TRK box and ring-label
-    keep-out apply: EXPANDED. CTR MAP is drawn as accepted on #441."""
-    return normalize_mode(widget.nd_mode) == "expanded"
+    keep-out apply: EXPANDED as drawn (``view_nd_mode``). CTR MAP is drawn as
+    accepted on #441."""
+    return widget.view_nd_mode() == "expanded"
 
 
 def vdev_geometry(w, h):
@@ -266,7 +270,7 @@ def _fmt_int(v):
 
 
 def _fmt_deg(v):
-    return "%03d" % (int(round(v)) % 360 or 360)
+    return heading_digits(v)
 
 
 def _field(read, key, fmt):
@@ -328,24 +332,37 @@ def top_right(read, now=None):
     - ``FPLPHASE`` VECTORS: ETA and distance blank (the engine writes 0);
     - ``fail`` on ``WPDIS``/``WPETE``: that field red XXX (position lost);
     - ``bad`` on ``WPDIS``: grey; ``bad`` on ``WPETE``: ETA ``--:--``;
-    - ``old`` on ``FPLSTATE``: the whole block grey.
+    - ``old`` on ``WPDIS``/``WPETE``, ``old`` or ``bad`` on ``WPNAME``: that
+      field grey; ``fail`` on ``WPNAME``: a red ``XXX`` ident (IFLAG8);
+    - ``old`` or ``bad`` on ``FPLSTATE``: the whole block grey (a failed
+      field keeps its red XXX);
+    - ``fail`` on ``FPLSTATE``: no state is known, so the block is a red
+      ``XXX`` alone (IFLAG8, billmallard/pyEfis#707);
+    - ``fail`` on ``FPLPHASE``: not known to be VECTORS, so the distance and
+      ETA follow their own keys.
 
     Returns a list of lines, each ``[(text, colour)]``; empty = no block."""
     st = read("FPLSTATE")
     if st is None or read("WPNAME") is None:
         return []
+    if st[3]:
+        return [[(FAIL_TEXT, RED)]]
     try:
         state = int(st[0] or 0)
     except (TypeError, ValueError):
         state = 0
     if state == 0:
         return []
-    stale = bool(st[1])
-    ident = read("WPNAME")[0]
-    ident = ident.strip() if isinstance(ident, str) else ""
-    lines = [[(ident, MAGENTA)]] if ident else [[("", MAGENTA)]]
+    stale = bool(st[1] or st[2])
+    wp = read("WPNAME")
+    ident = wp[0].strip() if isinstance(wp[0], str) else ""
+    if wp[3]:
+        lines = [[(FAIL_TEXT, RED)]]
+    else:
+        lines = [[(ident, GREY if (wp[1] or wp[2]) else MAGENTA)]]
     ph = read("FPLPHASE")
-    phase = ph[0].strip() if ph is not None and isinstance(ph[0], str) else ""
+    phase = (ph[0].strip() if ph is not None and not ph[3]
+             and isinstance(ph[0], str) else "")
     if phase != "VECTORS":
         ete = read("WPETE")
         if ete is not None:
@@ -355,7 +372,8 @@ def top_right(read, now=None):
                 lines.append([(BAD_TIME, GREY)])
             else:
                 try:
-                    lines.append([(eta_text(ete[0], now), WHITE)])
+                    lines.append([(eta_text(ete[0], now),
+                                   GREY if ete[1] else WHITE)])
                 except (TypeError, ValueError):
                     lines.append([(FAIL_TEXT, RED)])
         dis = _field(read, "WPDIS",
@@ -364,7 +382,8 @@ def top_right(read, now=None):
             lines.append([dis] if dis[0] == FAIL_TEXT
                          else [dis, ("NM", dis[1])])
     if stale:
-        lines = [[(t, GREY) for t, _ in line] for line in lines]
+        lines = [[(t, c if c == RED else GREY) for t, c in line]
+                 for line in lines]
     return lines
 
 
@@ -403,21 +422,28 @@ def vdev(read):
     without the flag (Bill, 2026-11-08: no failure is shown only by taking
     a symbol away; pyEfis #489).
 
+    The internal plan's vertical flag (``plan_vertical_flag``, VNAV3) keeps
+    the scale up with ``GSV`` 0, flagged, as the HSI does.
+
     ``pointer`` is ``GSI`` clamped to the scale's +/-1 (pegged), or None."""
     gsi = read("GSI")
     if gsi is None:
         return None
     gsv = read("GSV")
     gsv_v = None
-    if gsv is not None:
+    plan_flag = plan_vertical_flag(read)
+    # A NaN or inf GSV is a failed validity: the scale stays up, flagged,
+    # as on the HSI (NANDISP1).
+    gsv_nonfinite = gsv is not None and non_finite(gsv[0])
+    if gsv is not None and not gsv_nonfinite:
         try:
             gsv_v = float(gsv[0])
         except (TypeError, ValueError):
             gsv_v = 0.0
-        if gsv_v < 0.5:
+        if gsv_v < 0.5 and not plan_flag:
             return None
     value, old, bad, fail = gsi
-    flag = bool(old or bad or fail)
+    flag = bool(old or bad or fail or gsv_nonfinite or plan_flag)
     pointer = None
     if not flag:
         try:
@@ -425,6 +451,85 @@ def vdev(read):
         except (TypeError, ValueError):
             pointer = None
     return {"pointer": pointer, "flag": flag}
+
+
+def plan_vertical_flag(read):
+    """True when ``GSI`` carries the internal plan's glidepath and the
+    engine has flagged it (VNAV3): ``NAVSRC`` 2 (GPS), ``GPSSRC`` 0 or
+    absent (the internal plan), ``FPLVMODE`` ``GP`` and ``FPLVFLGC``
+    non-zero. The HSI's ``_plan_vertical_flag``; a key that is absent,
+    failed or not a number reads as no flag."""
+    def number(key):
+        r = read(key)
+        if r is None or r[3]:
+            return None
+        try:
+            return int(round(float(r[0])))
+        except (TypeError, ValueError):
+            return None
+
+    if number("NAVSRC") != 2:
+        return False
+    gpssrc = read("GPSSRC")
+    if gpssrc is not None and number("GPSSRC") != 0:
+        return False
+    mode = read("FPLVMODE")
+    if mode is None or not isinstance(mode[0], str) or mode[0].strip() != "GP":
+        return False
+    flag = number("FPLVFLGC")
+    return flag is not None and flag != 0
+
+
+#: the selected-heading bug's colour: the HSI's ``heading_bug_color``
+#: default, so the bug reads the same on both instruments of a panel.
+HDG_BUG = QColor("#00ffff")
+
+
+def heading_bug(read):
+    """The selected-heading bug as ``(bearing, colour)``, or None when it is
+    not drawn. Follows the HSI's rule (HSI-FAIL-001, INS5): no ``HEADBUG``
+    key or a failed one (NaN and inf read as failed) removes the bug, an
+    old or bad one greys it. ``bearing`` is magnetic, as ``HEADBUG`` is."""
+    r = read("HEADBUG")
+    if r is None:
+        return None
+    value, old, bad, fail = r
+    if fail:
+        return None
+    try:
+        bearing = float(value) % 360.0
+    except (TypeError, ValueError):
+        return None
+    return (bearing, GREY if (old or bad) else HDG_BUG)
+
+
+def heading_bug_rel(bearing, up, half):
+    """The bug's angle from the top of the screen, clockwise, in
+    (-180, 180], or None when it is off an arc of ``half`` either side (the
+    HSI arc view's rule: drawn in sector only). A closed rose always has it."""
+    rel = (bearing - up) % 360.0
+    if rel > 180.0:
+        rel -= 360.0
+    if half < 180.0 and abs(rel) > half:
+        return None
+    return rel
+
+
+def heading_bug_polygon(c, r, rel, fs):
+    """The notched bug on the outside of the circle of radius *r* round *c*,
+    *rel* degrees clockwise from the top: its base on the circle, the notch
+    open outward, wide enough to frame the lubber when the bug is under the
+    TRK box."""
+    w, hgt = fs * 0.9, fs * 0.5
+    n = w * 0.55
+    pts = [(-w, 0.0), (-w, hgt), (-n, hgt), (-n, hgt * 0.5),
+           (n, hgt * 0.5), (n, hgt), (w, hgt), (w, 0.0)]
+    a = math.radians(rel)
+    sa, ca = math.sin(a), math.cos(a)
+    # Local y runs outward from the circle at the top; rotate about c.
+    return QPolygonF([QPointF(c.x() + px * ca + (r + py) * sa,
+                              c.y() + px * sa - (r + py) * ca)
+                      for px, py in pts])
 
 
 def vdev_pointer_y(g, pointer):
@@ -438,7 +543,8 @@ def vdev_pointer_y(g, pointer):
 class Reader:
     """``read(key)`` over the live FIX database, looking each key up once.
     A key the gateway does not define reads as None for the life of the
-    widget (construct-never-raises)."""
+    widget (construct-never-raises). A key holding NaN or inf reads as
+    failed (NANDISP1)."""
 
     def __init__(self):
         self._items = {}
@@ -452,7 +558,8 @@ class Reader:
         item = self._items[key]
         if item is None:
             return None
-        return item.value, item.old, item.bad, item.fail
+        return (item.value, item.old, item.bad,
+                item.fail or non_finite(item.value))
 
 
 def enabled_layers(widget):
@@ -469,7 +576,9 @@ def signature(widget, read):
     moving GSI or a new waypoint from waiting for the aircraft to move."""
     tl, arrow = top_left(read)
     vd = vdev(read)
+    bug = heading_bug(read)
     return (repr(tl), None if arrow is None else round(arrow),
+            None if bug is None else (round(bug[0], 1), bug[1].name()),
             repr(top_right(read)), tuple(sorted(enabled_layers(widget))),
             None if vd is None else (
                 None if vd["pointer"] is None else round(vd["pointer"], 3),
@@ -536,7 +645,7 @@ def paint(widget, p, x, read, now=None, own=None):
     the compass radius; *own* is ownship ``(lat, lon)`` as the map under
     it was drawn, the widget's by default."""
     w, h = float(x.w), float(x.h)
-    g = geometry(widget.nd_mode, w, h, x.font_family)
+    g = geometry(widget.view_nd_mode(), w, h, x.font_family)
     fs = g["fs"]
     family = x.font_family
     osp = x.to_screen(*(own if own is not None
@@ -576,9 +685,21 @@ def paint(widget, p, x, read, now=None, own=None):
         p.drawText(QRectF(nx - fs * 1.5, ny - fs * 0.7, fs * 3, fs * 1.4),
                    Qt.AlignmentFlag.AlignCenter, label)
 
+    # Selected-heading bug (NDHB1) outside the arc or rose, at HEADBUG
+    # against the magnetic bearing at the top. Drawn before the TRK box,
+    # which sits over the apex and covers the bug's top there.
+    bug = heading_bug(read)
+    rel = None if bug is None else heading_bug_rel(bug[0], up, half)
+    if rel is not None:
+        p.setPen(QPen(bug[1], 1.0))
+        p.setBrush(QBrush(bug[1]))
+        p.drawPolygon(heading_bug_polygon(osp, r, rel, fs))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+
     # TRK box at the top centre with the lubber triangle under it.
-    trk_stale = widget._track_stale()
-    col = GREY if trk_stale else WHITE
+    # The box also greys on a degraded GS (NDTRK1); the lubber does not.
+    col = GREY if widget._trk_box_stale() else WHITE
+    lubber = GREY if widget._track_stale() else WHITE
     apex_y = osp.y() - r
     box, runs, sp = trk_box(family, fs, g["box_h"], widget._track, osp.x(),
                             apex_y)
@@ -595,10 +716,20 @@ def paint(widget, p, x, read, now=None, own=None):
                    Qt.AlignmentFlag.AlignCenter, text)
         tx += tw + sp
     t = fs * 0.45
-    p.setBrush(QBrush(col))
+    p.setPen(QPen(lubber, lw))
+    p.setBrush(QBrush(lubber))
+    # North up (MAPORIENT2) the top of the rose is north, not the track: the
+    # triangle moves round the rose to the track the TRK box reads, outside
+    # it, pointing in.
+    p.save()
+    if widget.nd_north_up():
+        p.translate(osp)
+        p.rotate(widget._track - up)
+        p.translate(-osp)
     p.drawPolygon(QPolygonF([QPointF(osp.x(), apex_y),
                              QPointF(osp.x() - t, apex_y - t),
                              QPointF(osp.x() + t, apex_y - t)]))
+    p.restore()
     p.setBrush(Qt.BrushStyle.NoBrush)
 
     # Corner blocks, each on a backing panel. The top-left panel also backs
@@ -649,7 +780,9 @@ def rose_up(widget, x):
     """The magnetic bearing at the top of the screen, what the rose and the
     wind arrow (``WINDDIR`` is magnetic) are drawn against. The map turns by
     true track (``x.rot``), so the rose is labelled magnetic by ``MAGVAR``,
-    the way a Garmin ND does, and the lubber reads the TRK box (P3g)."""
+    the way a Garmin ND does, and the lubber reads the TRK box (P3g). North
+    up (MAPORIENT2) ``x.rot`` is 0 and the top is true north, read magnetic
+    the same way."""
     return math.degrees(x.rot) + widget.rose_variation()
 
 

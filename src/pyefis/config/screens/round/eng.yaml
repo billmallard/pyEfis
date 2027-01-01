@@ -1,0 +1,31 @@
+# Round engine gauge (RND1a, CAP-124): RPM and manifold pressure on two arcs,
+# sized for a 70 mm round face (480x480, the corners behind the bezel). The
+# ranges and colour bands come from each key's min/max and aux values in
+# fix-gateway, as on the main display.
+ROUND_ENG:
+  module: pyefis.screens.screenbuilder
+  title: Round engine
+  layout:
+    rows: 48
+    columns: 48
+  instruments:
+    - type: arc_gauge
+      row: 7
+      column: 9
+      span:
+        rows: 17
+        columns: 30
+      options:
+        name: RPM
+        dbkey: TACH1
+        decimal_places: 0
+    - type: arc_gauge
+      row: 25
+      column: 11
+      span:
+        rows: 15
+        columns: 26
+      options:
+        name: MAP
+        dbkey: MAP1
+        decimal_places: 1

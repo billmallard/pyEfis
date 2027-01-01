@@ -1,0 +1,46 @@
+# Round attitude gauge (RND1a, CAP-124): a 480x480 window whose inscribed
+# circle is the visible face. The corners are behind the bezel, so nothing
+# placed here carries information outside that circle.
+#
+# The attitude is virtual_vfr: the attitude indicator widget with its
+# synthetic vision options. Synthetic vision is on. It renders only where the GPU allows and the data
+# paths resolve; otherwise the attitude falls back to sky and ground with
+# SVS UNAVAIL. The paths are the makerplane-data updater's standard root;
+# on another box point them at your data, or set enabled: false.
+#
+# The autopilot annunciator is allowed on a round face; the flight plan and
+# the autopilot head are not (CAP-124).
+ROUND_ATT:
+  module: pyefis.screens.screenbuilder
+  title: Round attitude
+  layout:
+    rows: 48
+    columns: 48
+  instruments:
+    - type: virtual_vfr
+      row: 0
+      column: 0
+      span:
+        rows: 48
+        columns: 48
+      options:
+        svs:
+          enabled: true
+          range_nm: 30
+          tile_path: /data/makerplane-data/terrain/tiles
+          nasr_db_path: /data/makerplane-data/navdata/current/airports.sqlite
+          airport_provider_dir: /data/makerplane-data/airports
+          dof_db_path: /data/makerplane-data/obstacles/current/obstacles.sqlite
+          water_db_path: /data/makerplane-data/water/current/water.sqlite
+          highway_db_path: /data/makerplane-data/highways/current/highways.sqlite
+          water_max_vertices: 1024
+    # The mode line across the upper face, inside the circle: at its lower
+    # edge (y = 96 px) the circle is 384 px wide.
+    - type: ap_annunciator
+      row: 6
+      column: 9
+      span:
+        rows: 3.6
+        columns: 30
+      options:
+        ap_position: center

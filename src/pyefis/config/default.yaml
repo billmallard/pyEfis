@@ -12,9 +12,11 @@ keybindings:
 
 # Data bindings tie actions to values in teh database
 # key is the database key and should match the FIX Gateway key.  The stock
-# layer loads first; your file's entries replace stock ones on the same key.
+# layer loads first, then the panel's own bindings (written by config-pull),
+# then yours; a later file's entries replace earlier ones on the same key.
 databindings:
   - include: DATABINDING_STOCK
+  - include: DATABINDING_MANAGED
   - include: DATABINDING_CONFIG
 
 # This section defines FIX IDs that we'll write out to the

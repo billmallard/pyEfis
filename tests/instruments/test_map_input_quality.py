@@ -12,6 +12,8 @@ annunciates" (moving_map_spec.md section 2):
 - `LAT`/`LONG` old, bad or fail: grey ownship and `NO POS` in the chip.
 - `TRACKM`, or `TRACK` where the gateway has it, old, bad or fail: grey TRK
   box (ND) and grey ownship (it points along the track); no `NO POS`.
+- `GS` old, bad or fail: grey TRK box only (NDTRK1, #715); the lubber and
+  the ownship stay live, and a gateway without `GS` greys nothing.
 - `TALT` old, bad or fail in caution mode: the terrain draws relief, no
   bands, and the chip says `TERR UNAVAIL`. (INS5 gated on `ALT` and said
   `NO ALT`; MAPALT1, AER-6591, moved the caution height to `TALT`.)
@@ -40,7 +42,7 @@ def _define(fix, key, value):
 def _clean(fix):
     _define(fix, "TRACKM", 90.0)
     for key, value in (("LAT", 34.4), ("LONG", -119.8), ("TRACK", 78.0),
-                       ("TALT", 3000.0)):
+                       ("TALT", 3000.0), ("GS", 120.0)):
         fix.db.set_value(key, value)
         item = fix.db.get_item(key)
         item.old = item.bad = item.fail = False
@@ -139,6 +141,62 @@ def test_gateway_without_track_follows_trackm_alone(fix, qtbot, monkeypatch):
     monkeypatch.undo()
     assert m._track_true is None
     assert m._track_stale() is False
+
+
+# --- GS and the TRK box (NDTRK1, #715) ---------------------------------------
+
+@pytest.mark.parametrize("flag", ["old", "bad", "fail"])
+def test_degraded_gs_greys_the_trk_box_alone(fix, qtbot, monkeypatch, flag):
+    """The HSI drops its track diamond on such a GS (the track comes from
+    the same GPS fix), so the ND's TRK box greys with it. Bill's ruling
+    covers the box: the lubber under it and the ownship stay live."""
+    m = _map(fix, qtbot, nd_mode="expanded")
+    setattr(fix.db.get_item("GS"), flag, True)
+    polys, rects, chip = _paint(m, monkeypatch)
+    assert nd.GREY.name() in rects                 # the TRK box
+    assert nd.GREY.name() not in polys             # the lubber
+    assert nd.WHITE.name() in polys
+    assert GRAY not in polys                       # the ownship arrow
+    assert "NO POS" not in chip[0]
+
+    setattr(fix.db.get_item("GS"), flag, False)
+    polys, rects, _chip = _paint(m, monkeypatch)
+    assert nd.GREY.name() not in rects
+
+
+def test_nonfinite_gs_greys_the_trk_box(fix, qtbot, monkeypatch):
+    m = _map(fix, qtbot, nd_mode="expanded")
+    fix.db.set_value("GS", float("nan"))
+    _polys, rects, _chip = _paint(m, monkeypatch)
+    assert nd.GREY.name() in rects
+
+
+def test_degraded_track_greys_the_lubber_too(fix, qtbot, monkeypatch):
+    """The lubber keeps its rule: it greys with the track, as before."""
+    m = _map(fix, qtbot, nd_mode="expanded")
+    fix.db.get_item("TRACKM").fail = True
+    polys, _rects, _chip = _paint(m, monkeypatch)
+    assert nd.GREY.name() in polys
+
+
+def test_gateway_without_gs_leaves_the_trk_box_live(fix, qtbot, monkeypatch):
+    """GS is optional to the box, as it is to the HSI's diamond."""
+    _clean(fix)
+    real = fix.db.get_item
+
+    def no_gs(key):
+        if key == "GS":
+            raise KeyError(key)
+        return real(key)
+    monkeypatch.setattr(fix.db, "get_item", no_gs)
+    m = moving_map.MovingMap(None)
+    qtbot.addWidget(m)
+    monkeypatch.undo()
+    m.resize(W, H)
+    m.nd_mode = "expanded"
+    _polys, rects, _chip = _paint(m, monkeypatch)
+    assert m._trk_box_stale() is False
+    assert nd.GREY.name() not in rects
 
 
 # --- TALT and the caution bands ----------------------------------------------

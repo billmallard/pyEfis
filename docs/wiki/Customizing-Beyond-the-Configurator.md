@@ -16,11 +16,12 @@ start it copies the shipped configuration there:
   it as `<file>.dist`, for you to compare.
 - `databindings/stock.yaml` is the exception: it is always replaced, so new
   stock bindings always arrive. An edited copy is kept as `stock.yaml.bak`.
+  A panel from the configurator adds its own bindings, loaded after stock.
   Your own bindings and overrides go in `databindings/default.yaml`, which
-  loads after it. An edited `databindings/default.yaml` is rewritten once, to
+  loads last. An edited `databindings/default.yaml` is rewritten once, to
   drop the copies of stock bindings it still holds; the old file is kept as
   `default.yaml.bak`. See
-  [Stock bindings and your own](Widgets-Text-and-Interactive#stock-bindings-and-your-own-two-files).
+  [Stock bindings, the panel's and your own](Widgets-Text-and-Interactive#stock-bindings-the-panels-and-your-own-three-files).
 
 Run with `--config-file <path>` to use another file instead; nothing is copied
 then, and `preferences.yaml` must sit beside it.
@@ -46,7 +47,7 @@ turns the limit off.
 | `default.yaml` | The top of the configuration. Each section is a pointer into the `includes:` map of the preferences. |
 | `preferences.yaml` | The shipped preferences: styles, gauge slots, feature flags, includes. |
 | `preferences.yaml.custom` | Your changes to the preferences. |
-| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), the [freeze monitor](#the-freeze-monitor) (`FrameMonitor`, `FrameMonitorStateFile`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor` and `defaultScreen`. |
+| `main/default.yaml` | Display-wide settings: the FIX-Gateway address (`FixServer`, `FixPort`), the [link watchdog](#the-data) (`FixLinkTimeout`, `FixLinkPingKey`), [value coalescing](#the-data) (`FixCoalesce`), the [freeze monitor](#the-freeze-monitor) (`FrameMonitor`, `FrameMonitorStateFile`), the [alert tones](#alert-tones) (`AuralEnabled`, `AuralDevice`, `AuralVolume`), `nodeID`, `screenFullSize`, `screenColor`, `defaultScreen` and [`displays`](#two-displays-from-one-box). |
 | `screens/` | One file per screen, plus `default_list.yaml`, the list of screens to load. |
 | `includes/` | Reusable groups of instruments. |
 | `buttons/` | Button definitions. |
@@ -64,7 +65,8 @@ files, and replaces them on every pull:
 | `screens/managed.yaml` | A one-screen panel, named after the device's `defaultScreen`. |
 | `screens/managed_<name>.yaml`, `screens/managed_list.yaml` | A panel with several screens, and the list of them. |
 | `buttons/managed-next*.yaml` | The **SCREEN >** button added to each screen of a multi-screen panel. |
-| `preferences.yaml.custom` | The `includes:` entries that point at the managed screens (`SCREEN_<name>`, and `SCREENS_CONFIG` for several screens), and the units from the aircraft parameters. It leaves every other key in the file alone. |
+| `databindings/managed.yaml` | The panel's own data bindings, such as the map page's keys its maps follow. See [Stock bindings, the panel's and your own](Widgets-Text-and-Interactive#stock-bindings-the-panels-and-your-own-three-files). |
+| `preferences.yaml.custom` | The `includes:` entries that point at the managed screens (`SCREEN_<name>`, and `SCREENS_CONFIG` for several screens) and at the panel's bindings (`DATABINDING_MANAGED`), and the units from the aircraft parameters. It leaves every other key in the file alone. |
 | `instruments/managed_<type>.yaml` | The description file of each described instrument the panel uses; a `managed_*.yaml` the panel no longer uses is removed. See [Described Instruments](Described-Instruments). |
 | `.panel_prefs.yaml` | Which unit settings config-pull wrote, so it removes only its own. |
 | `.panel_backup/` | The previous panel, restored if a new one stops pyEFIS starting. |
@@ -166,6 +168,7 @@ the attitude display first and the tapes and HSI after it.
 | `alat_multiplier`, `alat_filter_depth` | The turn coordinator's ball gain and smoothing. |
 | `dbpath`, `indexpath`, `metadata`, `refresh_period` | Ignored. They carried the data paths of the removed legacy Virtual VFR overlay; `screens/virtualvfr_db.yaml` is now an empty stub kept so an older include still loads. |
 | `update_period` | The VSI tape's redraw period, in seconds (0.1). |
+| `display`, `also` | Which display the screen shows on, and the other displays it may also show on. See [Two displays from one box](#two-displays-from-one-box). |
 
 The shipped screens take the knob keys from the `HMI_ENCODER_BUTTONS` include
 (`ENC3` turn, `BTN3` push, `ENC4` outer ring, 10000 ms).
@@ -176,6 +179,67 @@ The shipped screens take the knob keys from the `HMI_ENCODER_BUTTONS` include
 instrument entries and includes, `{id}` is replaced with it. Buttons use this so
 each display's touchscreen keys differ: `TSBTN{id}12` is `TSBTN112` on display
 1 and `TSBTN212` on display 2.
+
+A box driving two displays itself (see the next section) is one node: both of
+its windows share its `nodeID`.
+
+## Two displays from one box
+
+One pyEFIS can drive a monitor on each output of its computer, a window per
+output. Add a `displays:` list to `main/default.yaml`, and give each screen the
+display it shows on:
+
+```yaml
+main:
+  screenFullSize: True
+  displays:
+    - name: LEFT
+      output: HDMI-A-1      # the DRM connector name
+      defaultScreen: PFD
+      inches: 10.1          # optional, the panel's diagonal
+    - name: RIGHT
+      output: HDMI-A-2
+      defaultScreen: MAP
+```
+
+```yaml
+screens:
+  PFD: {display: LEFT, ...}
+  MAP: {display: RIGHT, ...}
+  EMS: {display: RIGHT, also: [LEFT], ...}
+```
+
+- **`output`** is the connector's DRM name, as in `/sys/class/drm` (`HDMI-A-1`,
+  `DP-1`). The same connector is `HDMI-1` under X11 and `HDMI1` under eglfs;
+  pyEFIS matches all three. With no `output`, a display takes the output at its
+  place in the list.
+- **Size comes from the output.** Each window fills its own output, and its
+  screens take that size. `screenWidth` and `screenHeight` are not used. With
+  `screenFullSize: False`, a display's `width` and `height` size its window.
+- **`display:`** is a screen's home. A screen with none goes to the first
+  display, so a one-display config needs no edit. The data status and About
+  screens are always on the first display.
+- **`also:`** lists other displays the screen may show on. It is built again
+  for each, because a widget can sit in one window only. A screen with
+  synthetic vision is refused here (the log says so), since each copy would
+  hold its own terrain.
+- **Showing a screen by name** shows it on its home display. The next and
+  previous screen keys and the system menu work on the first display.
+- **The knob** reaches the showing screen on every display whose screen names
+  its `encoder` keys. To keep a knob to one display, give the other display's
+  screens other encoder keys, or none.
+- **eglfs drives one output only** for pyEFIS. With more than one display
+  under eglfs, only the first is built, every screen goes to it, and the log
+  says why. Run under labwc (Wayland) or X11 for two displays.
+- **A display whose output is not connected** is not built either; its screens
+  go to the first display, with an error in the log naming the outputs found.
+  The first display itself is always built: with its output not found, it
+  takes the primary output and the log warns.
+- **Both windows share one GUI thread,** so they share its frame budget: a
+  second window slows the first. See `docs/perf/dsp3j/` for measured rates.
+
+With no `displays:` list, pyEFIS builds one window on the primary output, as
+before.
 
 ## Includes
 
@@ -354,12 +418,24 @@ gauges:
 style's family settings, then the slot's settings, then the slot's own style
 settings. So a slot's settings override the screen file.
 
+An edited `preferences.yaml` is kept on upgrade, so it lacks any slot added
+since you edited it. When an instrument names a slot your file does not have,
+pyEFIS uses the shipped slot from this version and logs a warning naming it.
+To change that slot, copy it from `preferences.yaml.dist` into your file.
+Deleting a slot from your file does not remove it; to clear a shipped slot,
+leave it in your file with no settings (`TEXT7:`).
+
 ### Feature flags: `enabled`
 
 Flags that turn parts of the stock screens on and off: `CYLINDER_1` to
 `CYLINDER_4`, `TRIM_CONTROLS` and `PITCH_TRIM` / `YAW_TRIM` / `ROLL_TRIM`,
-`WIND_DISPLAY`, `VSI_BALL`, `VSI_TAPE`, and `AUTO_START` (needed for pyEFIS to
-stay running when started by systemd).
+`WIND_DISPLAY`, `VSI_BALL`, `VSI_TAPE`, `FUEL_COMPUTER`, and `AUTO_START`
+(needed for pyEFIS to stay running when started by systemd).
+
+`FUEL_COMPUTER` is for an installation with an external fuel computer, such as
+a Shadin FC-10, whose remaining fix-gateway publishes as `FUELREMX`. Set it
+`true` and the stock fuel bars shorten to make room for an `FC REM:` readout of
+that key below them. It ships `false`.
 
 An instrument refers to a flag with `disabled:`:
 
@@ -369,7 +445,8 @@ An instrument refers to a flag with `disabled:`:
 | `options: {disabled: FLAG}` in a ganged group | Built, then hidden; its slot is kept. | yes |
 | `options: {disabled: FLAG}` on any other instrument | Built, then hidden. | yes |
 
-A flag that is not in `enabled:` stops the screen loading.
+A flag that is not in `enabled:` reads as `false`, so an older
+`preferences.yaml` does not stop a newer screen loading.
 
 ```yaml
 enabled:
@@ -500,8 +577,8 @@ value, a range (min and max), units, quality flags and **aux** values.
 
 | Flag | Means | Shown as |
 |---|---|---|
-| old | Not updated within its time limit. | Dimmed; the airspeed, altitude and vertical-speed tapes show it as failed (red X). |
-| bad | Present but untrusted. | Dimmed; tape readouts go blank inside an amber frame. |
+| old | Not updated within its time limit. | Removed as if failed on the tapes, the attitude, airspeed, heading, VSI and turn instruments and the gauges (red X or `XXX`); other readouts dim it. |
+| bad | Present but untrusted. | Dimmed; tape readouts go blank inside an amber frame; a gauge's readout turns amber. |
 | fail | The source has failed. | The value is treated as 0; `X`s fill the readout (`xxx` with no mask). |
 | annunciate | Attention requested. | Red text. |
 
@@ -525,6 +602,13 @@ Whenever the watchdog is not running (`FixLinkTimeout` set to `0` or below, no
 ping key in the database, or a failure to start), pyEFIS shows an amber
 **LINK MON OFF** box at the top centre of every screen. It stays until pyEFIS
 restarts with the watchdog running. Touches pass through it.
+
+**Values once per frame.** A fast source can send the same key many times
+between two frames. pyEFIS hands each instrument only the latest number, once
+per display frame (30 a second), instead of every message. Flags, button
+presses and text messages are never held. `FixCoalesce: false` in
+`main/default.yaml` turns this off, so every message reaches the instruments as
+it arrives.
 
 ### The freeze monitor
 
@@ -629,7 +713,8 @@ failed data, and every colour can be set:
 | Annunciating text | red | | `text_annunciate_color` |
 
 The readout turns to the warning colour past a warning limit, and the alarm
-colour past an alarm limit.
+colour past an alarm limit. A bad value's readout is amber instead, never a
+limit colour; an old or failed one reads `xxx` with the indicator at zero.
 
 ## The knob
 

@@ -11,6 +11,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
 
 from pyefis.instruments import data_status
@@ -19,6 +20,18 @@ from pyefis.instruments import data_status
 @pytest.fixture(scope="module")
 def app():
     return QApplication.instance() or QApplication([])
+
+
+ROOT = "/data/makerplane-data"
+
+
+@pytest.fixture(autouse=True)
+def _data_root(tmp_path_factory, monkeypatch):
+    """Every page reads its data root from a test data.yaml, never the
+    host's own updater config."""
+    cfg = tmp_path_factory.mktemp("datacfg") / "data.yaml"
+    cfg.write_text(f"root: {ROOT}\n")
+    monkeypatch.setattr(data_status, "DEFAULT_DATA_CONFIG_PATH", str(cfg))
 
 
 SAMPLE = {
@@ -201,6 +214,143 @@ def test_picker_free_space_guard_disables_install(app):
     pk.resize(800, 480)
     pk.checks["terrain-us-west"].setChecked(True)        # 9.9 GB > 1 GB free
     assert pk.btn_install.isEnabled() is False
+
+
+# --- PACKSIZE1 (pyEfis#1099): download size and installed size ---
+
+GB = 1 << 30
+
+SIZED = {
+    "ok": True, "generated": "2026-12-29T00:00:00Z",
+    "storage": {"root": "/data/makerplane-data",
+                "free_bytes": 30 * GB, "total_bytes": 120 * GB},
+    "packs": [
+        # Installed at the cycle on offer: the updater skips it.
+        {"id": "airports-conus", "name": "Airports & Runways", "kind": "navdata",
+         "status": "current", "severity": "none", "bytes": 100 << 20,
+         "installed_bytes": 100 << 20, "cycle": "2612", "available_cycle": "2612",
+         "tracked": True, "installed": True},
+        {"id": "terrain-us-west", "name": "Terrain", "kind": "terrain",
+         "status": "current", "severity": "none", "bytes": 3 * GB,
+         "installed_bytes": 7 * GB, "cycle": "1", "available_cycle": "1",
+         "tracked": True, "installed": True},
+        {"id": "terrain-us-east", "name": "Terrain", "kind": "terrain",
+         "status": "MISSING", "severity": "white", "bytes": 4 * GB,
+         "installed_bytes": 10 * GB, "cycle": None, "available_cycle": "1",
+         "tracked": False, "installed": False},
+        {"id": "water-na", "name": "Water", "kind": "water",
+         "status": "MISSING", "severity": "white", "bytes": 2 * GB,
+         "installed_bytes": 5 * GB, "cycle": None, "available_cycle": "1",
+         "tracked": False, "installed": False},
+    ],
+}
+
+
+def _strip_installed(doc):
+    return {**doc, "packs": [{k: v for k, v in p.items() if k != "installed_bytes"}
+                             for p in doc["packs"]]}
+
+
+def test_row_text_shows_both_sizes():
+    p = SIZED["packs"][2]
+    assert data_status.pack_size_text(p) == "4.0 GB download, 10.0 GB installed"
+
+
+def test_row_text_without_field_is_download_alone():
+    p = _strip_installed(SIZED)["packs"][2]
+    assert data_status.pack_size_text(p) == "4.0 GB"
+    # A malformed value is treated as absent, never shown.
+    assert data_status.pack_size_text({**p, "installed_bytes": "big"}) == "4.0 GB"
+    assert data_status.pack_size_text({**p, "installed_bytes": True}) == "4.0 GB"
+
+
+def test_picker_row_label_carries_both_sizes(app):
+    pk = data_status.PackPicker(doc=SIZED)
+    texts = [w.text() for w in pk.rows["terrain-us-east"].findChildren(
+        data_status.QLabel)]
+    assert any(t.startswith("4.0 GB download, 10.0 GB installed") for t in texts)
+    pk = data_status.PackPicker(doc=_strip_installed(SIZED))
+    texts = [w.text() for w in pk.rows["terrain-us-east"].findChildren(
+        data_status.QLabel)]
+    assert any(t.startswith("4.0 GB    ") for t in texts)
+
+
+def test_room_needed_counts_installed_size_plus_largest_held_download():
+    east, water = SIZED["packs"][2], SIZED["packs"][3]
+    # 10 + 5 installed, plus the 4 GB terrain zip held while it unpacks.
+    assert data_status.room_needed([east, water]) == 19 * GB
+
+
+def test_room_needed_skips_packs_already_current():
+    assert data_status.room_needed(SIZED["packs"][:2]) == 0
+    # ... but not when installing to a different drive.
+    assert data_status.room_needed(SIZED["packs"][:2], fresh_root=True) == \
+        (100 << 20) + 7 * GB + 3 * GB
+
+
+def test_room_needed_same_sizes_holds_nothing_extra():
+    p = {"bytes": 100, "installed_bytes": 100}
+    assert data_status.room_needed([p]) == 100
+
+
+def test_room_needed_without_field_is_download_sum():
+    packs = _strip_installed(SIZED)["packs"][2:]
+    assert data_status.room_needed(packs) == 6 * GB
+
+
+def test_picker_total_and_warning_use_installed_size(app):
+    pk = data_status.PackPicker(doc=SIZED)
+    pk.resize(800, 480)
+    assert pk.summary.text() == "2 selected  -  already installed"
+    assert pk.btn_install.isEnabled()
+    pk.checks["terrain-us-east"].setChecked(True)        # 10 + 4 held = 14 GB
+    assert pk.summary.text() == "3 selected  -  needs 14.0 GB"
+    assert pk.btn_install.isEnabled()
+    pk.checks["water-na"].setChecked(True)               # 15 + 4 = 19 GB of 30
+    assert pk.btn_install.isEnabled()
+    tight = {**SIZED, "storage": {**SIZED["storage"], "free_bytes": 12 * GB}}
+    pk = data_status.PackPicker(doc=tight)
+    pk.checks["terrain-us-east"].setChecked(True)
+    # The 4 GB download fits in 12 GB free; the 14 GB it needs does not.
+    assert pk.summary.text() == "3 selected  -  needs 14.0 GB, more than the 12.0 GB free"
+    assert pk.btn_install.isEnabled() is False
+
+
+def test_picker_warning_without_field_uses_download(app):
+    tight = {**_strip_installed(SIZED),
+             "storage": {**SIZED["storage"], "free_bytes": 12 * GB}}
+    pk = data_status.PackPicker(doc=tight)
+    pk.checks["terrain-us-east"].setChecked(True)
+    assert pk.summary.text() == "3 selected  -  needs 4.0 GB"
+    assert pk.btn_install.isEnabled()
+
+
+def test_storage_line_shows_installed_total(app):
+    pk = data_status.PackPicker(doc=SIZED, on_change_storage=lambda: None)
+    assert pk.storage_label.text().endswith("installed data uses 7.1 GB")
+    # A newly chosen drive holds none of it: the figure goes.
+    pk._apply_storage(DRIVES["drives"][1])
+    assert "installed data" not in pk.storage_label.text()
+
+
+def test_storage_line_prefers_measured_use(app):
+    # Overlapping packs: the measured tree is smaller than the manifest sum.
+    doc = {**SIZED, "storage": {**SIZED["storage"], "used_bytes": 5 * GB}}
+    pk = data_status.PackPicker(doc=doc, on_change_storage=lambda: None)
+    assert pk.storage_label.text().endswith("installed data uses 5.0 GB")
+    # It also stands in when the manifest entries lack the field.
+    pk = data_status.PackPicker(doc={**_strip_installed(SIZED),
+                                     "storage": doc["storage"]})
+    assert pk.storage_label.text().endswith("installed data uses 5.0 GB")
+    pk = data_status.PackPicker(doc=doc, on_change_storage=lambda: None)
+    pk._apply_storage(DRIVES["drives"][1])
+    assert "installed data" not in pk.storage_label.text()
+
+
+def test_storage_line_without_field_omits_installed_total(app):
+    pk = data_status.PackPicker(doc=_strip_installed(SIZED))
+    assert "installed data" not in pk.storage_label.text()
+    assert data_status.installed_total(_strip_installed(SIZED)["packs"]) is None
 
 
 def _stub_run(w):
@@ -785,7 +935,9 @@ def test_terrain_region_from_regions_field():
 def test_bench_pack_list_fits_above_the_buttons_at_full_size(app, tmp_path, size,
                                                               pending):
     # Under the banner the bench's 12 packs used to run behind
-    # Continue/About/Update. Collapsed, they fit at the normal row height.
+    # Continue/About/Update. Collapsed, they keep the normal row height,
+    # each with its path line (DATAPATH1), and the list stops above the
+    # buttons (scrolling when it is taller).
     doc = dict(SAMPLE, packs=_bench_packs())
     if pending:
         doc = dict(doc, panel_change=_pending()["panel_change"])
@@ -794,7 +946,10 @@ def test_bench_pack_list_fits_above_the_buttons_at_full_size(app, tmp_path, size
     w.show()
     w.grab()
     top, bottom = w._pack_span
-    assert bottom - top == 7 * w.row_h               # full rows, no shrink
+    tops = [r.top() for _t, r in w._painted_paths]
+    assert len(tops) == 7
+    assert {round(b - a) for a, b in zip(tops, tops[1:])} == {
+        w.row_h + w._path_step()}                    # full rows, no shrink
     assert bottom <= w.btn_continue.y()
     if pending:
         assert top >= w._banner_rect.bottom()
@@ -806,7 +961,7 @@ def test_short_pack_list_keeps_full_row_height(app, tmp_path):
     w.show()
     w.grab()
     top, bottom = w._pack_span
-    assert bottom - top == 2 * w.row_h
+    assert bottom - top == 2 * (w.row_h + w._path_step())
 
 
 # --- PFD DATA flag lights for a pending panel change (Bill, AER-5481) ---
@@ -927,3 +1082,337 @@ def test_fit_detail_elides_without_structured_fields(app):
     pk = {"detail": "a long free-text detail with no cycle fields at all"}
     out = data_status.fit_detail(pk, fm, 80)
     assert out.endswith("…") and fm.horizontalAdvance(out) <= 80
+
+
+# --- VFR charts: one "VFR Charts" row carrying the FAA caution (SECT7) -------
+
+def _charts(region, **over):
+    p = {"id": f"charts-{region}", "name": "Charts", "kind": "charts",
+         "regions": [region], "cycle": "261029", "expires": "2026-12-24",
+         "status": "current", "severity": "none",
+         "detail": "261029 to 2026-12-24"}
+    p.update(over)
+    return p
+
+
+def test_one_charts_pack_is_the_vfr_charts_row_with_the_caution():
+    rows = data_status.display_rows([_bench_packs()[0], _charts("us-west")])
+    c = rows[1]
+    assert c["name"] == "VFR Charts"
+    assert (c["status"], c["detail"], c["cycle"], c["expires"]) == (
+        "current", "261029 to 2026-12-24", "261029", "2026-12-24")
+    assert c["caution"] == data_status.CHARTS_CAUTION
+    assert c["caution"].startswith("Caution: The source charts are primarily "
+                                   "designed for VFR navigational purposes")
+
+
+def test_charts_regions_collapse_like_terrain():
+    packs = _bench_packs() + [
+        _charts("us-west"),
+        _charts("us-central", status="EXPIRED", severity="amber",
+                detail="261029 expired")]
+    rows = data_status.display_rows(packs)
+    c = [r for r in rows if r.get("kind") == "charts"]
+    assert len(c) == 1 and len(rows) == 8
+    assert c[0]["name"] == "VFR Charts (2 regions)"
+    assert (c[0]["status"], c[0]["severity"], c[0]["detail"]) == (
+        "EXPIRED", "amber", "US Central EXPIRED")
+    assert c[0]["caution"] == data_status.CHARTS_CAUTION
+    # Terrain still collapses, and nothing else moved.
+    assert [r["id"] for r in rows] == ["airports-conus", "highways-conus",
+        "navaids-conus", "obstacles-conus", "procedures-conus", "terrain",
+        "water-na", "charts"]
+
+
+# --- Each VFR chart pack names its region (CHARTLBL1, Bill 2026-12-29) ------
+
+@pytest.mark.parametrize("region, label", [
+    ("us-west", "US West"), ("us-central", "US Central"),
+    ("us-east", "US East"), ("alaska", "Alaska"),
+    ("caribbean", "caribbean"),                  # no friendly form: the id
+])
+def test_chart_row_label_names_the_region(region, label):
+    p = dict(_charts(region), name="VFR Charts")
+    assert data_status._row_label(p) == label
+    assert data_status.chart_pack_label(p) == f"VFR Charts {label}"
+
+
+def test_chart_row_label_without_regions_uses_the_id():
+    p = {"id": "charts-us-east", "kind": "charts", "name": "VFR Charts"}
+    assert data_status._row_label(p) == "US East"
+
+
+def test_the_published_chart_rows_are_distinct_and_terrain_is_unchanged():
+    packs = [dict(_charts(r), name="VFR Charts")
+             for r in ("alaska", "us-central", "us-east", "us-west")]
+    labels = [data_status._row_label(p) for p in packs]
+    assert labels == ["Alaska", "US Central", "US East", "US West"]
+    assert data_status._row_label(CATALOG["packs"][1]) == "us-west"
+
+
+def test_picker_shows_four_distinct_charts_rows(app):
+    from PyQt6.QtWidgets import QLabel
+    charts = [{"id": f"charts-{r}", "kind": "charts", "regions": [r],
+               "name": "VFR Charts", "status": "MISSING", "severity": "white",
+               "bytes": 1_000_000, "tracked": False, "installed": False}
+              for r in ("alaska", "us-central", "us-east", "us-west")]
+    doc = dict(CATALOG, packs=CATALOG["packs"] + charts)
+    pk = data_status.PackPicker(doc=doc)
+    texts = {lb.text() for lb in pk.findChildren(QLabel)}
+    assert {"Alaska", "US Central", "US East", "US West"} <= texts
+    assert "VFR Charts" not in texts
+
+
+def test_progress_line_names_the_chart_region(app, tmp_path):
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, SAMPLE)))
+    w._on_progress_line(json.dumps({"event": "pack", "index": 1, "total": 4,
+                                    "id": "charts-us-central",
+                                    "name": "VFR Charts"}))
+    assert w._prog["name"] == "VFR Charts US Central"
+    w._on_progress_line(json.dumps({"event": "pack", "index": 2, "total": 4,
+                                    "id": "charts-nowhere",
+                                    "name": "VFR Charts"}))
+    assert w._prog["name"] == "VFR Charts nowhere"
+
+
+def test_the_caution_is_painted_whole_under_the_row(app, tmp_path):
+    doc = dict(SAMPLE, packs=_bench_packs() + [_charts("us-west")])
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)))
+    w.resize(800, 480)
+    w.show()
+    w.grab()
+    assert w._max_scroll > 0                        # the list scrolls here
+    w.scroll_list(10 ** 6)                          # to its end
+    w.grab()
+    assert len(w._painted_cautions) == 1
+    text, rect = w._painted_cautions[0]
+    assert text == data_status.CHARTS_CAUTION       # wrapped, never elided
+    top, bottom = w._pack_span
+    charts_path = w._painted_paths[-1][1]
+    assert rect.top() >= charts_path.bottom()       # under the charts row
+    assert top <= rect.top() and rect.bottom() <= bottom   # all in view
+    assert bottom <= w.btn_continue.y()             # above the buttons
+
+
+# --- DATAPATH1: each row shows the path a builder enters in the editor -------
+
+@pytest.mark.parametrize("kind, path", [
+    ("navdata", ROOT + "/navdata/current/airports.sqlite"),
+    ("obstacles", ROOT + "/obstacles/current/obstacles.sqlite"),
+    ("water", ROOT + "/water/current/water.sqlite"),
+    ("highways", ROOT + "/highways/current/highways.sqlite"),
+    ("rivers", ROOT + "/rivers/current/rivers.sqlite"),
+    ("navaids", ROOT + "/navaids/current/navaids.sqlite"),
+    ("airspace", ROOT + "/airspace/current/airspace.sqlite"),
+    ("procedures", ROOT + "/procedures/current/procedures.sqlite"),
+    ("gnss", ROOT + "/gnss/current/gnss.json"),
+    ("magmodel", ROOT + "/magmodel/current/magmodel.json"),
+    # Region-split kinds: the one directory that covers every region.
+    ("terrain", ROOT + "/terrain/tiles"),
+    ("charts", ROOT + "/charts"),
+    ("plates", ROOT + "/plates"),
+    ("airports", ROOT + "/airports"),
+    # No install layout (cifp is never installed) or unknown: no path line.
+    ("cifp", None), ("bogus", None), (None, None),
+])
+def test_pack_path_per_kind(kind, path):
+    assert data_status.pack_path(kind, ROOT) == path
+
+
+def test_pack_path_tolerates_a_trailing_slash():
+    assert data_status.pack_path("charts", ROOT + "/") == ROOT + "/charts"
+
+
+def test_data_root_reads_the_updater_config(tmp_path):
+    cfg = tmp_path / "data.yaml"
+    cfg.write_text("packs: [airports-conus]\nroot: /mnt/usb/makerplane-data\n")
+    assert data_status.data_root(str(cfg)) == "/mnt/usb/makerplane-data"
+
+
+@pytest.mark.parametrize("text", [None, "packs: [a]\n", "root: [1, 2]\n",
+                                  ": not yaml : [\n", "- a list\n"],
+                         ids=["missing", "no-root", "root-not-str",
+                              "malformed", "not-a-mapping"])
+def test_data_root_falls_back_to_the_updater_default(tmp_path, text):
+    cfg = tmp_path / "data.yaml"
+    if text is not None:
+        cfg.write_text(text)
+    assert data_status.data_root(str(cfg)) == os.path.expanduser("~/makerplane-data")
+
+
+def _pi5_packs():
+    """The Pi 5's status.json kinds, 2026-12-29: a Canada airports provider,
+    one charts region, seven terrain regions."""
+    packs = [{"id": i, "name": n, "kind": k, "status": "current",
+              "severity": "none", "detail": "x"}
+             for i, n, k in [
+                 ("airports-canada", "airports-canada", "airports"),
+                 ("airports-conus", "Airports & Runways", "navdata"),
+                 ("airspace-conus", "Airspace", "airspace"),
+                 ("charts-us-west", "VFR Charts", "charts"),
+                 ("gnss-global", "GPS Almanac & NANUs", "gnss"),
+                 ("highways-conus", "Roads & Highways", "highways"),
+                 ("navaids-conus", "Navaids & Airways", "navaids"),
+                 ("obstacles-conus", "Obstacles", "obstacles"),
+                 ("procedures-conus", "SIDs, STARs & Approaches", "procedures")]]
+    packs += [{"id": f"terrain-{r}", "name": "Terrain", "kind": "terrain",
+               "status": "current", "severity": "none", "detail": "2024edr5"}
+              for r in ["canada-east", "mosaic", "us-central", "us-east"]]
+    packs.append({"id": "water-na", "name": "Water", "kind": "water",
+                  "status": "current", "severity": "none", "detail": "2026q4r2"})
+    return packs
+
+
+def _paths_through_scroll(w):
+    """Every path line, scrolling the list through to its end."""
+    seen = []
+    w.grab()
+    while True:
+        top, bottom = w._list_view
+        for text, r in w._painted_paths:
+            if r.top() >= top and r.bottom() <= bottom and text not in seen:
+                seen.append(text)
+        if w._scroll >= w._max_scroll:
+            return seen
+        w.scroll_list(bottom - top - w.row_h)
+        w.grab()
+
+
+@pytest.mark.parametrize("size", [(800, 480), (1920, 1080)])
+def test_every_row_shows_its_path_in_view(app, tmp_path, size):
+    doc = dict(SAMPLE, packs=_pi5_packs(), panel_change=_pending()["panel_change"])
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)))
+    w.resize(*size)
+    w.show()
+    assert _paths_through_scroll(w) == [
+        ROOT + "/airports",
+        ROOT + "/navdata/current/airports.sqlite",
+        ROOT + "/airspace/current/airspace.sqlite",
+        ROOT + "/charts",                         # one row, every region
+        ROOT + "/gnss/current/gnss.json",
+        ROOT + "/highways/current/highways.sqlite",
+        ROOT + "/navaids/current/navaids.sqlite",
+        ROOT + "/obstacles/current/obstacles.sqlite",
+        ROOT + "/procedures/current/procedures.sqlite",
+        ROOT + "/terrain/tiles",                  # one row, every region
+        ROOT + "/water/current/water.sqlite",
+    ]
+
+
+def test_path_line_uses_the_configured_root(app, tmp_path):
+    cfg = tmp_path / "data.yaml"
+    cfg.write_text("root: /home/pyefis/makerplane-data\n")
+    doc = dict(SAMPLE, packs=[_charts("us-west")])
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)),
+                               data_config_path=str(cfg))
+    w.resize(1920, 1080)
+    w.show()
+    w.grab()
+    assert [t for t, _r in w._painted_paths] == ["/home/pyefis/makerplane-data/charts"]
+
+
+def test_long_path_is_elided_in_the_middle(app, tmp_path):
+    cfg = tmp_path / "data.yaml"
+    cfg.write_text("root: /media/" + "a-very-long-mount-name/" * 6 + "makerplane-data\n")
+    doc = dict(SAMPLE, packs=_bench_packs()[:1])
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)),
+                               data_config_path=str(cfg))
+    w.resize(800, 480)
+    w.show()
+    w.grab()
+    text, rect = w._painted_paths[0]
+    assert text.startswith("/media/") and text.endswith("airports.sqlite")
+    assert "…" in text
+    from PyQt6.QtGui import QFontMetrics
+    assert QFontMetrics(w._small_font()).horizontalAdvance(text) <= rect.width()
+
+
+def _ink_rows(w, y0, y1):
+    """Rows of the page image between y0 and y1 holding any non-black pixel."""
+    img = w.grab().toImage()
+    rows = []
+    for y in range(int(y0), int(y1)):
+        if any(img.pixelColor(x, y).value() > 40 for x in range(0, img.width(), 2)):
+            rows.append(y)
+    return rows
+
+
+def test_long_list_never_paints_between_the_list_and_the_buttons(app, tmp_path):
+    # Before DATAPATH1 a bench list under the banner painted behind the
+    # buttons; now it stops at its viewport, scrolled or not.
+    doc = dict(SAMPLE, packs=_pi5_packs(), panel_change=_pending()["panel_change"])
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)))
+    pal = w.palette()
+    from PyQt6.QtGui import QPalette, QColor
+    pal.setColor(QPalette.ColorRole.Window, QColor(0, 0, 0))
+    w.setPalette(pal)
+    w.setAutoFillBackground(True)
+    w.resize(1920, 1080)
+    w.show()
+    w.grab()
+    assert w._max_scroll > 0
+    for s in (0, w._max_scroll // 2, w._max_scroll):
+        w._scroll = s
+        w.grab()
+        _top, bottom = w._list_view
+        assert _ink_rows(w, bottom + 1, w.btn_continue.y()) == []
+
+
+def _mouse(w, kind, y, buttons=True):
+    from PyQt6.QtCore import QPointF, QEvent
+    from PyQt6.QtGui import QMouseEvent
+    btn = Qt.MouseButton.LeftButton
+    ev = QMouseEvent(kind, QPointF(w.width() / 2, y), QPointF(w.width() / 2, y),
+                     btn if kind != QEvent.Type.MouseMove else Qt.MouseButton.NoButton,
+                     btn if buttons else Qt.MouseButton.NoButton,
+                     Qt.KeyboardModifier.NoModifier)
+    QApplication.sendEvent(w, ev)
+
+
+
+def test_drag_scrolls_the_list_and_clamps(app, tmp_path):
+    from PyQt6.QtCore import QEvent
+    doc = dict(SAMPLE, packs=_pi5_packs())
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)))
+    w.resize(800, 480)
+    w.show()
+    w.grab()
+    assert w._scroll == 0 and w._max_scroll > 0
+    _mouse(w, QEvent.Type.MouseButtonPress, 300)
+    _mouse(w, QEvent.Type.MouseMove, 250)
+    assert w._scroll == 50                         # finger up, list up
+    _mouse(w, QEvent.Type.MouseMove, -10 ** 5)
+    assert w._scroll == w._max_scroll              # clamped at the end
+    _mouse(w, QEvent.Type.MouseMove, 10 ** 5)
+    assert w._scroll == 0                          # and at the start
+    _mouse(w, QEvent.Type.MouseButtonRelease, 10 ** 5, buttons=False)
+    _mouse(w, QEvent.Type.MouseMove, 0)
+    assert w._scroll == 0                          # released: no drag
+
+
+def test_wheel_scrolls_the_list(app, tmp_path):
+    from PyQt6.QtCore import QPoint, QPointF
+    from PyQt6.QtGui import QWheelEvent
+    doc = dict(SAMPLE, packs=_pi5_packs())
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, doc)))
+    w.resize(800, 480)
+    w.show()
+    w.grab()
+    ev = QWheelEvent(QPointF(400, 300), QPointF(400, 300), QPoint(0, 0),
+                     QPoint(0, -120), Qt.MouseButton.NoButton,
+                     Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase,
+                     False)
+    QApplication.sendEvent(w, ev)
+    assert w._scroll == w.row_h
+
+
+def test_short_list_does_not_scroll(app, tmp_path):
+    from PyQt6.QtCore import QEvent
+    w = data_status.DataStatus(status_path=str(_write(tmp_path, SAMPLE)))
+    w.resize(1920, 1080)
+    w.show()
+    w.grab()
+    assert w._max_scroll == 0
+    _mouse(w, QEvent.Type.MouseButtonPress, 600)
+    _mouse(w, QEvent.Type.MouseMove, 100)
+    assert w._scroll == 0

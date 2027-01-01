@@ -7,7 +7,8 @@ import sqlite3
 from pathlib import Path
 
 from pyefis.instruments.ai.airport_db import (
-    make_airport_db, NASRAirportDB, _MultiAirportDB)
+    make_airport_db, NASRAirportDB, _MultiAirportDB, open_airport_packs)
+from pyefis.instruments.ai.terrain_shading import nearest_field
 
 # Current schema (post-VG1): runway_ends carries vgsi_code + visual_gpa.
 SCHEMA = """
@@ -178,3 +179,46 @@ def test_old_pack_without_vgsi_columns_still_reads(tmp_path):
     (rwy,) = ap.runways
     assert rwy.thr1_vgsi_type is None and rwy.thr1_visual_gpa is None
     assert rwy.thr2_vgsi_type is None and rwy.thr2_visual_gpa is None
+
+
+def _airports_only_pack(path, icao, lat, lon):
+    """A hand-built or older provider pack: the airports table and nothing
+    else. The reader queries runways and runway_ends too."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(path)
+    con.executescript(SCHEMA.split("CREATE TABLE runways")[0])
+    con.execute("INSERT INTO airports VALUES (?,?,?,?,?,?,?,?,?)",
+                (icao, icao, icao, lat, lon, 100, 0, "ST", "City"))
+    con.commit()
+    con.close()
+
+
+def _nasr_plus_short_provider(tmp_path):
+    nasr = tmp_path / "navdata/current/airports.sqlite"
+    _mkdb(nasr, [("1", "KAAA", 42.30, -83.00)])
+    prov = tmp_path / "airports"
+    _airports_only_pack(prov / "airports-short/current/airports.sqlite",
+                        "CBBB", 42.31, -83.01)
+    return nasr, prov
+
+
+def test_provider_pack_missing_a_table_is_refused_at_open(tmp_path, caplog):
+    """AIRPKTBL1 (AER-8330): a provider pack with only the airports table
+    is refused when it opens, with one log line, and the NASR airports
+    still draw. Before, it opened ready and the merged generator raised
+    "no such table: runways" partway through, losing NASR's airports too."""
+    nasr, prov = _nasr_plus_short_provider(tmp_path)
+    with caplog.at_level("WARNING"):
+        db = open_airport_packs(str(nasr), str(prov))
+        got = [a.icao for a in db.airports_in_range(42.30, -83.00, 20)]
+    assert got == ["KAAA"]
+    refusals = [r for r in caplog.records if "refusing" in r.getMessage()]
+    assert len(refusals) == 1
+    assert "airports-short" in refusals[0].getMessage()
+
+
+def test_nearest_field_survives_a_short_provider_pack(tmp_path):
+    nasr, prov = _nasr_plus_short_provider(tmp_path)
+    db = open_airport_packs(str(nasr), str(prov))
+    near, elev = nearest_field(db, 42.30, -83.00)
+    assert near and elev == 100.0

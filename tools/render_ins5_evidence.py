@@ -54,7 +54,11 @@ SCENES = {
     "ai": {"good": None, "track_old": ("TRACK", "old"),
            "magvar_bad": ("MAGVAR", "bad")},
     "map": {"good": None, "lat_bad": ("LAT", "bad"),
-            "track_fail": ("TRACK", "fail")},
+            "track_fail": ("TRACK", "fail"),
+            # NDTRK1 (#715): GS greys the TRK box, as it drops the HSI's
+            # track diamond; the lubber under the box keeps the track's rule.
+            "gs_old": ("GS", "old"), "gs_bad": ("GS", "bad"),
+            "gs_fail": ("GS", "fail")},
     "mapcaution": {"good": None, "alt_old": ("ALT", "old")},
 }
 

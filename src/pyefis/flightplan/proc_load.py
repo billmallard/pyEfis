@@ -528,7 +528,7 @@ def leg_label(wp):
     what ends it (``075° TO +700`` for a climb, ``HDG 255°`` for a vector)."""
     if wp.id:
         return wp.id
-    crs = "" if wp.crs is None else "%03d°" % (int(round(wp.crs)) % 360 or 360)
+    crs = "" if wp.crs is None else hold.course_text(wp.crs)
     if wp.pt in vocab.ALT_TERM_PTS and wp.alt:
         return f"{crs} TO {wp.alt}".strip()
     if wp.pt in vocab.HEADING_PTS:

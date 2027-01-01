@@ -1,0 +1,70 @@
+{
+ "format": "makerplane.conformance_case/1",
+ "description": "valid/art_face.yaml",
+ "why": "art.visible_if false: no art op, the live parts unchanged",
+ "span": [
+  300,
+  300
+ ],
+ "font_family": "DejaVu Sans Condensed",
+ "theme": {},
+ "options": {
+  "show_art": false
+ },
+ "state": {
+  "value": {
+   "value": 62,
+   "old": false,
+   "bad": false,
+   "fail": false,
+   "annunciate": false,
+   "aux": {
+    "Min": 0,
+    "Max": 100,
+    "lowAlarm": 10,
+    "lowWarn": 25,
+    "highWarn": 80,
+    "highAlarm": 90
+   }
+  }
+ },
+ "expect": {
+  "format": "makerplane.display_list/1",
+  "width": 300.0,
+  "height": 300.0,
+  "ops": [
+   {
+    "polygon": {
+     "points": [
+      [
+       138.16,
+       160.25
+      ],
+      [
+       212.69,
+       51.21
+      ],
+      [
+       145.76,
+       165.08
+      ]
+     ],
+     "fill": "#ffffff",
+     "from": "draw[0]"
+    }
+   },
+   {
+    "text": {
+     "x": 150.0,
+     "y": 240.0,
+     "text": "062",
+     "font": "DejaVu Sans Condensed",
+     "size": 24.0,
+     "fill": "#ffffff",
+     "anchor": "middle",
+     "from": "draw[1]"
+    }
+   }
+  ]
+ }
+}

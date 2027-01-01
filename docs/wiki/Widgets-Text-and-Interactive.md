@@ -1,6 +1,6 @@
 # Text & Interactive
 
-Text readouts, buttons, lists, checklists, annunciator lamps and COM and NAV radios. Each option table below is
+Text readouts, buttons, lists, checklists, annunciator lamps, COM and NAV radios, the transponder, the audio panel and the fuel-load control. Each option table below is
 generated from pyEFIS's instrument registry, the same records the
 configurator's Properties panel shows; see
 [Widget Reference](Widget-Reference#how-to-read-these-pages). The flight plan
@@ -16,6 +16,9 @@ page is on [Navigation](Widgets-Navigation#flight_plan).
 | `annunciator` | A block of lamps, each following one FIX key. | no |
 | `com_radio` | One COM radio: active and standby frequencies, lamps and a flip-flop key. | touch and knob |
 | `nav_radio` | One NAV radio: active and standby frequencies, the station ident, a VOR or LOC tag and a flip-flop key. | touch and knob |
+| `xpdr` | The transponder's control head: code, mode, reply, IDENT, VFR, a 0-7 keypad, and a special code annunciated. | touch and knob |
+| `audio_panel` | The audio panel: seat, intercom mode, mic select, receiver listen, isolation, alerts, AUX and levels, as on the Tessera AUDIO page. | touch |
+| `fuel_load` | The fuel computer's load control: the load's status, the last answer, and a panel to set the load. | touch |
 
 For a number that turns yellow or red at its own limits, use
 [`numeric_display`](Widgets-Engine-Gauges#numeric_display) instead of
@@ -130,7 +133,7 @@ instrument, for example trim up and down over a trim bar.
 | `transparent` | Transparent background | off | on / off | draw no fill so what is behind the button shows through |
 | `hover_show` | Show only on hover | off | on / off | hide the button until the pointer is over it |
 | `config` | Config file (legacy) | empty |  | path to an external button YAML; blank = use the fields above |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 
@@ -161,7 +164,7 @@ external YAML) or inline fields including 'dbkey:'`.
 |---|---|---|
 | `type` | `simple` | `simple`, `toggle` or `repeat`. Anything else is an error. |
 | `text` | required | The starting label, usually replaced by a `set text:` action. Use `\n` for two lines. |
-| `dbkey` | required | A boolean FIX key tied to the button's state; a physical button can drive it too. `{id}` in the key is replaced with the display's `nodeID`, so one file serves several displays (`TSBTN{id}12` becomes `TSBTN112`). If the gateway does not define the key, the button is drawn but disabled, and the rest of the screen still loads. |
+| `dbkey` | required | A boolean FIX key tied to the button's state; a physical button can drive it too. `{id}` in the key is replaced with the display's `nodeID`, so one file serves several displays (`TSBTN{id}12` becomes `TSBTN112`). If the gateway does not define the key, the button is drawn but disabled, and the rest of the screen still loads. While the key is old or failed a `toggle` is drawn grey, shows no on/off state and does nothing when pressed; when the flag clears it shows the key's state again. A `simple` or `repeat` button keeps working, so a screen-change button still works with the gateway down. |
 | `condition_keys` | none | More FIX keys the conditions watch and can use. |
 | `conditions` | none | The `when` / `actions` rules, below. |
 | `bg_color`, `fg_color` | see the table above | Starting colours. |
@@ -180,14 +183,16 @@ commands are therefore also data bindings, in `databindings/stock.yaml`: baro
 +/-, dimmer +/-, the nine trim buttons, heading bug -/sync/+, CDI source, the
 HDG BUG, BARO and MAP RNG focus keys, map range -/+, the autopilot target
 focus keys and KNOB FREE, the six flight plan launchers, map DCLTR, the
-COM1 and COM2 standby focus keys, the
-eleven map toggles (`buttons/map-airports.yaml` to `map-metar.yaml`, then
-`map-traffic.yaml` and `map-airspace.yaml`, see
-[Moving Map](Moving-Map#using-it)), and the NAV1 and NAV2 standby focus keys
-(`buttons/nav1-standby-focus.yaml`, `nav2-standby-focus.yaml`). Each
+COM1 and COM2 standby focus keys, the NAV1 and NAV2 standby focus keys
+(`buttons/nav1-standby-focus.yaml`, `nav2-standby-focus.yaml`) and the NAV1
+and NAV2 course focus keys (`buttons/nav1-crs-focus.yaml`,
+`nav2-crs-focus.yaml`). The map
+page's keys are not among them; see
+[The map page's keys](#the-map-pages-keys). Each
 runs its button file's command on that button's key (`TSBTN{id}1` to
-`TSBTN{id}11`, `TSBTN{id}27` to `TSBTN{id}33` and `TSBTN{id}36` to
-`TSBTN{id}65`), on every
+`TSBTN{id}11`, `TSBTN{id}27` to `TSBTN{id}33`, `TSBTN{id}36` to
+`TSBTN{id}52`, `TSBTN{id}64`, `TSBTN{id}65`, `TSBTN{id}69` and
+`TSBTN{id}70`), on every
 screen; a launcher's two actions are two bindings on its key, run in file
 order. A binding whose key the gateway does not define is skipped, with an
 error in the log, and the display still starts: the keys from `TSBTN{id}41`
@@ -204,19 +209,111 @@ slots, is skipped with an error in the log. A binding's `key` takes
 `{id}` as a button's `dbkey` does; `repeat_delay` and `repeat_interval` (ms) on
 a binding with a `condition` repeat its action while the condition stays true.
 
-#### Stock bindings and your own: two files
+#### The map page's keys
 
-The data bindings load from two files, in this order:
+The map's toggles, style, orientation, ND and GLIDE keys (`TSBTN{id}53` to
+`TSBTN{id}63` and `TSBTN{id}66` to `TSBTN{id}68`, the Tessera map page's keys)
+are not stock bindings. A panel from the configurator carries the ones its
+maps follow, in the panel layer (see below), so a panel without a map carries
+none. Map range (`TSBTN{id}37` to `TSBTN{id}39`) and DCLTR (`TSBTN{id}50`)
+stay in `stock.yaml`.
+
+On a map you lay out by hand, the `buttons/map-*.yaml` buttons still act,
+touched or pulsed, while they show (see
+[Moving Map](Moving-Map#using-it)). For a control head's or a GPIO button's
+pulse to act on every screen, copy the entries your maps follow into your
+`databindings/default.yaml` under `items:`. Leave out any whose key no map on
+your panel follows: a map follows `MAPAIRPORTS` to `MAPRIVERS`, `MAPTRAFFIC`,
+`MAPAIRSPACE` and `MAPGLIDE` through `layer_keys: MAP`, and `MAPSTYLE`,
+`MAPRADAR`, `MAPMETAR`, `MAPORIENT` and `MAPNDMODE` through its
+`map_style_key`, `nexrad_key`, `flight_category_key`, `orientation_key` and
+`nd_mode_key`. These are the configurator's entries:
+
+```yaml
+  - key: TSBTN{id}53    # buttons/map-airports.yaml
+    condition: True
+    action: toggle bit
+    args: MAPAIRPORTS
+  - key: TSBTN{id}54    # buttons/map-waypoints.yaml
+    condition: True
+    action: toggle bit
+    args: MAPFIXES
+  - key: TSBTN{id}55    # buttons/map-navaids.yaml
+    condition: True
+    action: toggle bit
+    args: MAPNAVAIDS
+  - key: TSBTN{id}56    # buttons/map-airways.yaml
+    condition: True
+    action: toggle bit
+    args: MAPAIRWAYS
+  - key: TSBTN{id}57    # buttons/map-roads.yaml
+    condition: True
+    action: toggle bit
+    args: MAPROADS
+  - key: TSBTN{id}58    # buttons/map-rivers.yaml
+    condition: True
+    action: toggle bit
+    args: MAPRIVERS
+  - key: TSBTN{id}59    # buttons/map-style.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPSTYLE, 1, 3"
+  - key: TSBTN{id}60    # buttons/map-radar.yaml
+    condition: True
+    action: toggle bit
+    args: MAPRADAR
+  - key: TSBTN{id}61    # buttons/map-metar.yaml
+    condition: True
+    action: toggle bit
+    args: MAPMETAR
+  - key: TSBTN{id}62    # buttons/map-traffic.yaml
+    condition: True
+    action: toggle bit
+    args: MAPTRAFFIC
+  - key: TSBTN{id}63    # buttons/map-airspace.yaml
+    condition: True
+    action: toggle bit
+    args: MAPAIRSPACE
+  - key: TSBTN{id}66    # buttons/map-orientation.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPORIENT, 1, 2"
+  - key: TSBTN{id}67    # buttons/map-nd.yaml
+    condition: True
+    action: change value wrap
+    args: "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1"
+  - key: TSBTN{id}68    # buttons/map-glide.yaml
+    condition: True
+    action: toggle bit
+    args: MAPGLIDE
+```
+
+The keys from `TSBTN{id}53` up need a fix-gateway with that many touchscreen
+buttons a display, and the map keys themselves; a binding on a key the
+gateway lacks is skipped, with an error in the log.
+
+#### Stock bindings, the panel's and your own: three files
+
+The data bindings load from three files, in this order:
 
 - `databindings/stock.yaml` holds the stock bindings. pyEFIS replaces it at
   every upgrade, even if you edited it (an edited copy is kept as
   `stock.yaml.bak`), so new stock bindings always arrive. Do not edit it.
+- The panel layer holds the bindings a panel needs that stock does not
+  carry. It is the file `DATABINDING_MANAGED` names in the preferences. It
+  ships as the empty `databindings/panel_none.yaml`. When `pyefis-data
+  config-pull` installs a panel from the configurator, it writes
+  `databindings/managed.yaml` and names that file in
+  `preferences.yaml.custom`. Its entries replace stock ones on the same key,
+  as yours do. A panel's map page keys are here (see
+  [The map page's keys](#the-map-pages-keys)). Do not edit either file:
+  the next pull rewrites the managed one.
 - `databindings/default.yaml` is yours. It ships nearly empty, and an upgrade
   never changes it once you have edited it, apart from the one-time clean-up
   described below.
 
-An entry in your file on a key that `stock.yaml` binds replaces every stock
-entry on that key, so your command runs alone. Keys are compared after `{id}`
+An entry in your file on a key that `stock.yaml` or the panel layer binds
+replaces every entry those files have on that key, so your command runs alone. Keys are compared after `{id}`
 is filled in, so on display 1 `TSBTN153` and `TSBTN{id}53` are the same key.
 To remove a stock binding, give its key an entry with `action: none`:
 
@@ -232,7 +329,9 @@ overrides or removes, such as
 **Upgrading an install that had edited `default.yaml`.** Before the split,
 `default.yaml` held the stock bindings themselves. On the first start after
 the upgrade, pyEFIS removes from it each key whose entries are a copy of
-stock's entries on that key, from the current release or any earlier one.
+stock's entries on that key, from the current release or any earlier one,
+on a key the current `stock.yaml` still binds. A copy of a map page key
+stays, since it is then your only binding on that key.
 A key where you changed any entry keeps all of its entries (both halves of a
 launcher pair, for example), and so do your own keys and the comments. The
 old file is saved as `default.yaml.bak`, and the log names the keys removed.
@@ -242,6 +341,9 @@ does not parse, or its list is not a plain `items:` list), nothing is
 written, the log says why, and pyEFIS tries again at the next start. If your top-level `default.yaml` was edited and has no
 `- include: DATABINDING_STOCK` line under `databindings:`, pyEFIS loads
 `stock.yaml` first anyway and logs a warning asking you to add the line.
+The same goes for a missing `- include: DATABINDING_MANAGED` line: pyEFIS
+loads the panel layer after `stock.yaml` anyway, if it has any entries, and
+logs a warning asking you to add the line between the other two.
 
 **Watch the log after an update.** A `simple` or `repeat` button of your own on
 a key that a new stock binding now uses leaves the key to that binding (see
@@ -296,20 +398,21 @@ case-sensitive.
 | Action | Argument | What it does |
 |---|---|---|
 | `show screen` | screen name | Go to that screen. A name the config lacks is logged and ignored. |
+| `show screen for` | `type, screen` | Stay on the showing screen if it places an instrument of that `type`, in any tab; otherwise go to `screen`. `flight_plan, FLIGHTPLAN` keeps a panel with its own Flight Plan tab on its screen and sends a layout without one to the stock FLIGHTPLAN screen. |
 | `show next screen` / `show previous screen` | any | Step through the screens, wrapping. |
 | `set value` | `KEY,value` | Write a FIX value. |
 | `change value` | `KEY,delta` | Add to a FIX value, held within its range. |
-| `change value wrap` | `KEY,delta[,period]` | Add to a FIX value, wrapping through its range (max - min). A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Without it, `HEADBUG` (0..359.9 on the bus) lands on 358.9. A stepped key gives its step count: `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `MAPDCLTR,1,5`, 0 to 4 and back to 0, and so does the stock binding on that key. |
+| `change value wrap` | `KEY,delta[,period[,skip V while OTHER W]]` | Add to a FIX value, wrapping through its range. Without a period the span is max - min + 1, every value of an index key, whose max is its highest value: `MAPSTYLE,1` steps 0, 1, 0. A circular key gives its circle as the period: `HEADBUG,-1,360` goes from 0 to 359. Every shipped binding gives its period, so a value added to the key later does not join the cycle: `buttons/cdi-source.yaml` runs `NAVSRC,1,3`, NAV1, NAV2, GPS, and leaves out GPS2 (3). A stepped key gives its step count: `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `MAPDCLTR,1,5`, 0 to 4 and back to 0, and so does the stock binding on that key. A fourth part steps over value V while the key OTHER holds W: `buttons/map-nd.yaml` runs `MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1`, off, arc, centred in track up and off, centred in north up; a held V is left as it is until the next step. |
 | `sync value` | `DEST,SOURCE` | Copy one FIX value to another: `HEADBUG,HEAD`. |
 | `toggle bit` | `KEY` | Invert a boolean FIX value. |
-| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). Nothing happens, and any focus stays, if no showing value edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run `focus: ALTSEL`, `VSSEL` and `IASSEL`. `COMSTDFREQ1` (or `COMSTDFREQSET1`) gives the knob to COM1's standby frequency, on a `com_radio` or on a gauge whose knob tunes it; `buttons/com1-standby-focus.yaml` and `com2-standby-focus.yaml` (`TSBTN{id}51`, `TSBTN{id}52`) run `focus: COMSTDFREQ1` and `COMSTDFREQ2`. `buttons/nav1-standby-focus.yaml` and `nav2-standby-focus.yaml` (`TSBTN{id}64`, `TSBTN{id}65`) run `focus: NAV1STDFREQ` and `NAV2STDFREQ`, which a `nav_radio` answers. The stock bindings on all these keys do the same. |
+| `focus` | `KEY` | Give the knob to the value on the showing screen that edits `KEY`, as a touch on it would: `HEADBUG` focuses the HSI's HDG readout or the autopilot panel's HDG box, whichever comes first in the screen file. `VSSEL`, `IASSEL` and `ALTSEL` focus the autopilot panel's VS, IAS and ALT SEL boxes the same way, or the selected-VS box of a `vsi_pfd` or `altimeter_trend_tape` and the airspeed tape's selected-airspeed box. A value with touch editing off does not answer. The HSI's CRS answers for the key it edits now (`NAV1CRS` or `NAV2CRS`). If no showing value edits it, the first one on a tab that is not showing brings its tab forward and takes the knob. Nothing happens, and any focus stays, if no value on the screen or its tabs edits it. `BARO` focuses the altimeter tape's baro box, and the tape's ALTSEL box answers for its `alt_bug_dbkey`. `MAPRANGE` gives the knob to a moving map whose `range_key` is `MAPRANGE` (or which has none): the inner knob zooms smoothly, 1.25x a detent and clockwise wider; the outer ring steps the range ladder; a push snaps to the nearest rung. `buttons/map-range-focus.yaml` (`TSBTN{id}39`) runs `focus: MAPRANGE`. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) runs `focus: HEADBUG` and `buttons/baro-focus.yaml` (`TSBTN{id}36`) runs `focus: BARO`, and so do the stock bindings on those keys. `buttons/altsel-focus.yaml`, `vs-target-focus.yaml` and `ias-target-focus.yaml` (`TSBTN{id}41` to `TSBTN{id}43`) run `focus: ALTSEL`, `VSSEL` and `IASSEL`. `COMSTDFREQ1` (or `COMSTDFREQSET1`) gives the knob to COM1's standby frequency, on a `com_radio` or on a gauge whose knob tunes it; `buttons/com1-standby-focus.yaml` and `com2-standby-focus.yaml` (`TSBTN{id}51`, `TSBTN{id}52`) run `focus: COMSTDFREQ1` and `COMSTDFREQ2`. `buttons/nav1-standby-focus.yaml` and `nav2-standby-focus.yaml` (`TSBTN{id}64`, `TSBTN{id}65`) run `focus: NAV1STDFREQ` and `NAV2STDFREQ`, which a `nav_radio` answers. `NAV1CRS` and `NAV2CRS` also give the knob to that radio's CRS box on a `nav_radio`; `buttons/nav1-crs-focus.yaml` and `nav2-crs-focus.yaml` (`TSBTN{id}69`, `TSBTN{id}70`) run them. The stock bindings on all these keys do the same. |
 | `release focus` | none | The value holding the knob lets go of it, as a touch elsewhere on the glass makes it. Nothing happens when nothing holds focus. A panel page that takes the knob for itself can pulse it as it opens, so a turn there does not also turn a value here. `buttons/release-focus.yaml` (`TSBTN{id}40`) runs it, and so does the stock binding on that key. |
 | `step value` | `KEY,steps` | Step the value on the showing screen that edits `KEY` along its own scale, `steps` at a time (negative for down). `MAPRANGE` steps a moving map whose `range_key` is `MAPRANGE` (or which has none) one rung of its own ladder a step, and stops at the ends: on `2,10,50,200` a + from 10 goes to 50. A fixed `change value` cannot do this, since `MAPRANGE` is the range in NM. Nothing happens if no showing value edits the key. `buttons/map-range-down.yaml` (`TSBTN{id}37`) and `buttons/map-range-up.yaml` (`TSBTN{id}38`) run `step value: MAPRANGE, -1` and `MAPRANGE, 1`, and so do the stock bindings on those keys. |
 | `set instrument units` | `NAMES:command` | `NAMES` is a comma list of FIX keys, unit groups (`Temperature`, `Pressure`, `Altitude`) or `*`; `command` is `toggle` or a unit name (`Pressure:hPa`). |
 | `set egt mode` | `normalize`, `peak`, `lean`, `reset peak` or `normal` | Drive the EGT bars set up for it. See [Engine Monitoring](Engine-Monitoring#leaning-egt-modes). |
 | `set airspeed mode` | empty, or `0`, `1`, `2` | Step the `airspeed_box` through TAS, GS, IAS, or pick one (0 TAS, 1 GS, 2 IAS). |
 | `checklist next item` / `checklist previous item` / `checklist toggle item` / `checklist next unacked` / `checklist next list` / `checklist previous list` / `checklist reset` | a checklist's `hmi_group`, or empty for all | Drive a checklist. |
-| `flightplan page` | `fpl`, `entry`, `dto`, `proc`, `catalog`, `charts` or `menu`, then optionally the `hmi_group` | Open a page of the flight plan: `entry` is the footer's ADD, `menu` opens the FPL page's menu. The instrument then takes the screen's knob, as a touch on it would. The `buttons/fpl-launch-*.yaml` files (`TSBTN{id}44` to `TSBTN{id}49`, the Tessera flight plan keys) run `show screen: FLIGHTPLAN` and then this, and so do the stock bindings on those keys. |
+| `flightplan page` | `fpl`, `entry`, `dto`, `proc`, `catalog`, `charts` or `menu`, then optionally the `hmi_group` | Open a page of the flight plan: `entry` is the footer's ADD, `menu` opens the FPL page's menu. Only a flight plan on the showing screen answers. It brings its tab forward if it sits in a `tab_section`, then takes the screen's knob, as a touch on it would. The `buttons/fpl-launch-*.yaml` files (`TSBTN{id}44` to `TSBTN{id}49`, the Tessera flight plan keys) run `show screen for: flight_plan, FLIGHTPLAN` and then this, and so do the stock bindings on those keys. |
 | `flightplan direct to` | an ident, or empty | Start a Direct-To; empty opens the Direct To page. |
 | `activate menu` | menu name | Open a menu. |
 | `activate menu item` | number, from 1 | Press a menu item. |
@@ -353,7 +456,7 @@ sort, including by distance from the aircraft.
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
 | `lists` | Lists | unset |  | selectable lists -- list of {name, file} entries |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 
@@ -402,7 +505,9 @@ list:
   every row must supply. `sort: true` adds a **Sort by** row for it.
 - **`display.location: true`:** adds **Sort by: Nearest**, by distance from
   `LAT`/`LONG`, shown only while the position is valid. Rows without
-  `lat`/`long` (or with 0) go last.
+  `lat`/`long` (or with 0) go last. If the position goes old, bad or failed
+  after Nearest is chosen, the list returns to its other order until the
+  position is good again, then sorts by nearest once more.
 - **`list`:** one map per row.
 - **`set:`:** written to the FIX database when the row is selected. `{Column}`
   is replaced with that row's text in a column. Other keys, such as `lat`, are
@@ -432,7 +537,7 @@ malformed checklist shows `No checklist`.
 | `done_color` | Acknowledged colour | `#00ff00` | colour | colour of an item once it has been acknowledged |
 | `current_color` | Current-row colour | `#ffaa00` | colour | highlight colour of the current row while the encoder is controlling the checklist |
 | `section_color` | Section colour | `#aaaaaa` | colour | colour of section subheaders and the progress line |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 
@@ -565,7 +670,7 @@ FIX keys it reads by default: `COMACTFREQ1`, `COMACTNAME1`, `COMSTDFREQ1`, `COMS
 | `key_color` | Key colour | `#101418` | colour | the flip-flop key face |
 | `line_color` | Line colour | `#ffffff` | colour | the flip-flop key and the standby box borders |
 | `bg_color` | Background | `#000000` | colour | ground behind the radio |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 
@@ -637,36 +742,39 @@ The keys are fix-gateway's COM contract (`database/com_radio.yaml`); see
 
 **NAV Radio** · palette category `navigation`
 
-FIX keys it reads by default: `NAV1FREQ`, `NAV1STDFREQ`, `NAV1ID`, `NAV1TYPE`, `NAV1STDFREQSET`, `NAVCMD1`.
+FIX keys it reads by default: `NAV1FREQ`, `NAV1STDFREQ`, `NAV1ID`, `NAV1TYPE`, `NAV1CRS`, `VOR1BRG`, `NAV1STDFREQSET`, `NAVCMD1`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
-| `radio_id` | Radio | `1` | 1 to 2, step 1 | which NAV radio: 1 reads NAV1FREQ, NAV1STDFREQ, NAV1ID and NAV1TYPE, and tunes through NAV1STDFREQSET and NAVCMD1 |
-| `touch_edit` | Touch to tune | on | on / off | touch the standby frequency to give it the knob: outer ring 1 MHz, inner one 50 kHz channel, push to flip-flop |
+| `radio_id` | Radio | `1` | 1 to 2, step 1 | which NAV radio: 1 reads NAV1FREQ, NAV1STDFREQ, NAV1ID and NAV1TYPE, tunes through NAV1STDFREQSET and NAVCMD1, and sets the course NAV1CRS |
+| `touch_edit` | Touch to tune | on | on / off | touch the standby frequency to give it the knob: outer ring 1 MHz, inner one 50 kHz channel, push to flip-flop. Touch CRS to set the course: inner 1 deg, outer 10 deg, push to the bearing to the station |
 | `active_color` | Active colour | `#ffffff` | colour | the active frequency |
 | `standby_color` | Standby colour | `#00ffff` | colour | the standby frequency |
-| `tag_color` | Tag colour | `#00ff00` | colour | the VOR or LOC tag of the tuned station, as the HSI's VOR/LOC source colour |
-| `label_color` | Label colour | `#aaaaaa` | colour | the NAV and STBY labels, the station ident, and a tag with no fresh report |
+| `tag_color` | Tag colour | `#00ff00` | colour | the VOR or LOC tag of the tuned station and the course, as the HSI's VOR/LOC source colour |
+| `label_color` | Label colour | `#aaaaaa` | colour | the NAV, STBY and CRS labels, the station ident, a tag with no fresh report and a course with none |
 | `caution_color` | Caution colour | `#ffaa00` | colour | a frequency, ident or tag the radio reports as bad |
 | `warning_color` | Fail colour | `#ff0000` | colour | the XXX that replaces a frequency with no fresh report |
 | `key_color` | Key colour | `#101418` | colour | the flip-flop key face |
-| `line_color` | Line colour | `#ffffff` | colour | the flip-flop key and the standby box borders |
+| `line_color` | Line colour | `#ffffff` | colour | the flip-flop key and the standby and course box borders |
 | `bg_color` | Background | `#000000` | colour | ground behind the radio |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 
 One NAV radio, drawn like [`com_radio`](#com_radio): the active frequency on
 top (`NAV1`), the station ident under it, the standby frequency under that in
-a box (`STBY`), and a flip-flop key on the right. In place of the COM lamps,
+a box (`STBY`) with the course box (`CRS`) beside it, and a flip-flop key on
+the right. In place of the COM lamps,
 a tag beside the `NAV1` label shows `VOR` or `LOC` (from `NAV1TYPE`: 1 VOR,
 2 LOC, 3 LOC back course). There are no lamps, volume or squelch.
 `radio_id: 2` reads `NAV2FREQ` and the rest.
 
-It reads `NAVdFREQ`, `NAVdSTDFREQ`, `NAVdID` and `NAVdTYPE`, and writes only
-two requests: `NAVdSTDFREQSET` (whole kHz) from the knob, and `NAVCMDd`
-(`"<seq> SWAP"`) from the flip-flop key and the knob's push. As on the COM
-radio, the frequencies swap on the glass only when the radio reports it.
+It reads `NAVdFREQ`, `NAVdSTDFREQ`, `NAVdID`, `NAVdTYPE` and `NAVdCRS`, and
+writes two requests: `NAVdSTDFREQSET` (whole kHz) from the knob, and
+`NAVCMDd` (`"<seq> SWAP"`) from the flip-flop key and the knob's push. As on
+the COM radio, the frequencies swap on the glass only when the radio reports
+it. It also writes the radio's course, `NAVdCRS`, the setting the HSI's CRS
+edit writes for this radio.
 
 **Tuning.** Touch the standby frequency (or run the `focus` action on
 `NAVdSTDFREQ`; the stock `buttons/nav1-standby-focus.yaml` and
@@ -680,6 +788,23 @@ rules on the NAV band:
   the nearer band edge before the step. With no usable report the knob sends
   nothing.
 - The push is the flip-flop.
+
+**Course.** The CRS box shows this radio's course, `NAVdCRS`, whatever
+source the HSI is on, so you can set or preset it on a radio the HSI is not
+showing. When the HSI is on this radio, its CRS and this box always show the
+same number. Touch CRS (or run the `focus` action on `NAVdCRS`; the stock
+`buttons/nav1-crs-focus.yaml` and `nav2-crs-focus.yaml` do) and the knob sets
+it, as on [the HSI](The-HSI#setting-heading-and-course):
+
+- The inner knob steps 1 degree and the outer ring 10, wrapping through 360.
+  Every step takes effect as you turn.
+- The push sets the course to the bearing to the station (`VORdBRG`), which
+  centres the needle with a TO. On a localizer, or with no usable bearing, the
+  push just ends the edit. The course stays settable with a localizer tuned.
+- Unlike the standby frequency, the course lets go of the knob after the
+  knob's timeout, as the HSI's CRS does. Touch STBY to go back to tuning.
+- The box shows dashes while `NAVdCRS` is failed, bad or missing, as the
+  HSI's CRS does.
 
 **When data is missing.** A failed, old or missing frequency shows a red
 `XXX.XX`; a bad one stays, in amber. The ident is blank when failed, old or
@@ -698,9 +823,234 @@ With no `NAVCMDd` in the gateway the flip-flop key is grey and does nothing.
 
 ---
 
+## `xpdr`
+
+<!-- generated:xpdr -->
+
+**Transponder** · palette category `navigation`
+
+FIX keys it reads by default: `XPDRCODE`, `XPDRMODE`, `XPDRREPLY`, `XPDRIDENT`, `XPDRALT`, `XPDRADSB`, `XPDRFLTID`, `XPDRSPECIAL`, `XPDRCMD`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `touch_edit` | Touch to enter | on | on / off | touch the code for a 0-7 keypad, which sends the code on the fourth digit; the knob then edits it too: outer ring picks a digit, inner changes it, push sends |
+| `show_altitude` | Show altitude | on | on / off | the pressure altitude the transponder reports (XPDRALT), labelled PA; blank while it reports none, never the air data altitude |
+| `show_adsb` | Show ADS-B | on | on / off | the ADS-B Out lamp (XPDRADSB), dashed while the transponder reports no ADS-B state |
+| `show_flight_id` | Show flight ID | on | on / off | the flight ID the transponder reports (XPDRFLTID) |
+| `active_color` | Code colour | `#ffffff` | colour | the reported code and mode |
+| `edit_color` | Edit colour | `#00ffff` | colour | a code being entered, and a sent code until the transponder reports it |
+| `lamp_color` | Lamp colour | `#00ff00` | colour | a lit REPLY or ADS-B lamp, a lit IDENT or mode key, and the outline of an unlit lamp |
+| `label_color` | Label colour | `#aaaaaa` | colour | the XPDR label, altitude and flight ID, and a lamp or key with no fresh report |
+| `caution_color` | Caution colour | `#ffaa00` | colour | a value the transponder reports as bad, and code 7777 with RESERVED |
+| `warning_color` | Warning colour | `#ff0000` | colour | the XXXX that replaces a code with no fresh report, and an emergency code (7500, 7600, 7700) with its word |
+| `key_color` | Key colour | `#101418` | colour | the key faces |
+| `line_color` | Line colour | `#ffffff` | colour | the key and code box borders |
+| `bg_color` | Background | `#000000` | colour | ground behind the transponder |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+
+<!-- /generated -->
+
+The control head of a remote transponder, the glass twin of the Tessera XPDR
+page. The code is in a box on the left, with the mode the transponder reports
+beside it (OFF, STBY, ON, ALT, GND or TEST) and, under the mode, the pressure
+altitude it reports (`PA 4500`) and its flight ID. Across the top are the
+REPLY and ADS-B Out lamps. Below are IDENT and VFR, then the mode keys STBY,
+ON, ALT and OFF; the key of the reported mode is lit, and IDENT is lit while
+the IDENT period runs.
+
+Everything shown is the transponder's report, from the `XPDR...` keys
+(fix-gateway `doc/transponder_keys.md`). The instrument writes only
+`XPDRCMD`, one line per press: `CODE dddd`, `VFR`, `MODE STBY` (and the
+rest) and `IDENT`. A key press lights nothing by itself; the lamp follows
+when the transponder reports the change.
+
+**Entering a code.** Touch the code and a keypad (0 to 7, CLR and BKSP)
+takes the place of the keys. Nothing is sent until the fourth digit; then the
+code is sent once, so the transponder never passes through 7500, 7600 or 7700
+on the way to a routine code (AIM 4-1-20.e.1). The new code shows in the edit
+colour until the transponder reports it, or for 2 s; then the report shows,
+so a code the transponder refused shows the old one again. CLR clears the
+digits and BKSP removes the last; on an empty entry either closes the keypad.
+Ten seconds with no digit, a touch elsewhere, or leaving the screen drops a
+code not yet sent.
+
+The knob does the same: touch the code (or run the `focus` action on
+`XPDRCODE`) and the outer ring picks a digit, the inner knob changes it 0 to
+7, and the push sends the code. With no outer ring the push moves to the next
+digit and sends on the last. The knob lets go when the code is sent, or after
+10 s with no turn, also when it was pushed and never turned.
+
+**VFR** asks the transponder for its configured VFR code (1200 unless the
+installation set another); the instrument never sends 1200 itself.
+**IDENT** sends one `IDENT` per press and does not limit presses.
+
+**Special codes.** No code is refused. When the gateway reports the code in a
+special series (`XPDRSPECIAL`), the code turns red with `HIJACK` (7500),
+`RADIO` (7600-7677) or `EMERG` (7700-7776) under it, or amber with
+`RESERVED` (7777, military interceptors only). The instrument does not work
+the series out from the code itself.
+
+**When data is missing.** A failed, old or missing code shows a red `XXXX`
+and the mode a red `XXX`; a bad one stays, in amber. The lamps, IDENT and the
+mode keys never show their last state when their key is not current: they
+draw a grey dashed outline. So does the place under the code while
+`XPDRSPECIAL` is not current, so a stale code reads neither as an emergency
+nor as none. The altitude and flight ID are blank when failed, old or missing, and amber when bad. On the
+X-Plane bench nothing writes `XPDRALT` or `XPDRADSB`, so the altitude is blank
+and the ADS-B lamp dashed: the altitude shown is only ever the one the
+transponder transmits, never the air data altitude (14 CFR 91.217). With no
+`XPDRCMD` in the gateway the keys are grey and the code cannot be entered.
+
+```yaml
+- type: xpdr
+  options:
+    encoder_order: 400050
+```
+
+---
+
+## `audio_panel`
+
+<!-- generated:audio_panel -->
+
+**Audio Panel** · palette category `control`
+
+FIX keys it reads by default: `AUD1MIC`, `AUD1COM1`, `AUD1COM2`, `AUD1NAV1`, `AUD1NAV2`, `AUD1ADF1`, `AUD1MKR`, `AUD1ALRT`, `AUD1ISO`, `AUD1AUX`, `AUD1VOL`, `AUD1ALRTV`, `AUD1AUXV`, `AUDMODE`, `AUDSQL`, `AUDPATH`, `AUDCMD`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `station` | Seat | `1` | 1 to 8, step 1 | the headset station shown at start: 1 the pilot, 2 the copilot, 3 to 8 the passengers. SEAT steps through the stations the installation has; a seat it lacks shows its last |
+| `text_color` | Text colour | `#ffffff` | colour | key names, levels, and DIGITAL or SIM |
+| `label_color` | Label colour | `#aaaaaa` | colour | captions, NONE, and a key with no data or no press |
+| `lamp_color` | Lamp colour | `#00ff00` | colour | a lit key: the seat hears it, or it is selected |
+| `mode_color` | Mode colour | `#4d8dff` | colour | the intercom mode shown on MODE (ISO, CREW or ALL), as the Tessera page's |
+| `caution_color` | Caution colour | `#ffaa00` | colour | AUDIO PATH ANALOG, UNKNOWN, PENDING or NO DATA, and a level the gateway flags bad |
+| `key_color` | Key colour | `#101418` | colour | the key face |
+| `line_color` | Line colour | `#ffffff` | colour | the border of a key that takes a press |
+| `bg_color` | Background | `#000000` | colour | ground behind the keys, and the text on a lit key |
+
+<!-- /generated -->
+
+The audio panel on the glass: a second control head beside the Tessera
+AUDIO page, with the same keys and the same meanings. A builder with no
+Tessera, or with it on the other side of the panel, works the audio panel
+here.
+
+| Row | Keys |
+|---|---|
+| 1 | SEAT, MODE, ISO, ALERTS, AUDIO PATH |
+| 2 | MIC 1, COM 1, MIC 2, COM 2, AUX |
+| 3 | NAV 1, NAV 2, ADF, MKR |
+| 4 | VOLUME with - and +, ALERT LEVEL with - and + |
+| 5 | SQUELCH with - and +, AUX LEVEL with - and + |
+
+- **SEAT** shows the headset station the keys act on (PILOT, COPILOT or
+  PASSENGER) and steps through the stations the installation has, set in
+  the configurator's intercom section, and round. It changes nothing on the
+  bus. `station` picks the seat shown at start.
+- **MODE** shows the intercom mode (ISO, CREW or ALL) and asks for the next
+  one: ISO, CREW, ALL and round. A mode is a preset: it resets every seat's
+  receivers and isolation. It takes a press only at seats 1 and 2; at a
+  passenger's seat it reads SET BY CREW.
+- **ISO, ALERTS, AUX and the receivers** are lamps. Lit (green) means the
+  seat has it; the caption says ON or OFF. The crew's ALERTS read ALWAYS ON
+  and take no press: the crew always hear the alert tones.
+- **MIC 1 and MIC 2** select the radio the seat's push-to-talk keys. A lit
+  key pressed again selects none (intercom only). A passenger has no mic
+  select: the keys read CREW ONLY.
+- **The levels**: VOLUME and AUX LEVEL in dB, SQUELCH in steps, and the
+  ALERT LEVEL above the alert floor the installer set. The floor is the
+  bottom of its range, so the readout says FLOOR there and FLOOR +n above
+  it. Each - or + is one step (2 dB, or one squelch step).
+- **AUDIO PATH** is the one audio state the display annunciates. ANALOG
+  (the failover relays have dropped), UNKNOWN (a mixer is configured and
+  silent) and PENDING (the mixer has not confirmed the routing for 2 s) are
+  amber. NONE (no mixer) is grey; DIGITAL and SIM are white.
+
+**The panel asks, the audio plugin decides.** A press writes one request to
+`AUDCMD` and nothing else, and a lamp lights only from the state the audio
+plugin reports. A refused request (the pilot turning off the COM their mic
+selects, for example) changes no lamp. A switch asks for the state it does
+not show, ON for a dark key and OFF for a lit one, so this panel, a second
+display and a Tessera pressing the same key at once all agree.
+
+**When data is missing.** When the audio plugin stops (`AUDPATH` goes old),
+or a key a control reads is old, bad, failed or not in the database, that
+control reads NO DATA, greyed with a dashed outline, and a press does
+nothing. A level shows `--`. A level reported bad stays, in amber. SEAT
+still works. AUDIO PATH itself reads NO DATA in amber.
+
+The keys are fix-gateway's audio panel block (`database/audio_panel.yaml`).
+
+```yaml
+- type: audio_panel
+  row: 60
+  column: 0
+  span: {rows: 40, columns: 60}
+  options:
+    station: 1
+```
+
+---
+
+## `fuel_load`
+
+<!-- generated:fuel_load -->
+
+**Fuel Load** · palette category `control`
+
+FIX keys it reads by default: `FUELCMD`, `FUELCMDACK`, `FUELMSG`, `FUELSTAT`.
+
+| Option | Configurator label | Default | Values | What it does |
+|---|---|---|---|---|
+| `start_default` | As of start, by default | on | on / off | the panel opens with AS OF START on, so FULL, TABS and SET apply the load as of engine start (@START) and keep the burn since; the gateway refuses it without a tach |
+
+<!-- /generated -->
+
+The fuel-load control for fix-gateway's `fuel` plugin, which counts fuel used
+from the fuel flow and subtracts it from a load you set. pyEFIS computes no
+fuel figure itself. The tile shows FUEL LOAD, the load's status from
+`FUELSTAT`, and the answer to the last request. The status is NO LOAD SET,
+LOAD SET, RESTORED: CONFIRM or FLOW GAP (both when both apply). It reads NO
+FUEL COMPUTER when `FUELSTAT` is old, bad, failed or missing.
+
+Touch the tile to open the panel over the screen:
+
+- **The command**: FULL, TABS, SET, ADD, TANKS or SAME. The fuel plugin
+  decides what each does.
+- **Gallons** for SET and ADD, on a keypad: up to five characters. The panel
+  checks only that it is a number; the plugin checks the range.
+- **AS OF START** applies the load as of engine start and keeps the burn
+  since. It applies to FULL, TABS and SET only and is never sent with the
+  others. The panel opens with it on unless `start_default` is off. Without
+  a tach the plugin refuses it; turn it off.
+- **SENDS** shows the line SEND will write.
+- **SEND** writes one line to `FUELCMD`. Nothing more is sent until that line
+  is answered or 3 s pass.
+- **CLOSE**, or 30 s with no touch, closes the panel.
+
+The answer line reads SENT while waiting, then DONE or REFUSED with the
+plugin's note or reason (`FUELCMDACK` says which, `FUELMSG` carries the
+text), or NO REPLY after 3 s. NO REPLY never means the load was set; a late
+answer still replaces it.
+
+The readouts beside it on the EMS2 screen are plain `numeric_display` gauges
+on `FUELUSED`, `FUELREM` and `ENDUR`; see
+[Engine Monitoring](Engine-Monitoring#fuel-computer). With no fuel keys in the
+gateway the tile reads NO FUEL COMPUTER and a touch does nothing. pyEFIS looks
+`FUELCMD` up once, when the screen is built.
+
+```yaml
+- type: fuel_load
+  options:
+    start_default: true
+```
+
+---
+
 ## The knob
 
-`button`, `listbox`, `checklist`, `com_radio` and `nav_radio` can be reached with the knob; give each an
+`button`, `listbox`, `checklist`, `com_radio`, `nav_radio` and `xpdr` can be reached with the knob; give each an
 `encoder_order` to set the order the orange highlight visits them. The stock
 configurations number them in blocks by include (for example `100011`).
 
@@ -711,6 +1061,9 @@ configurations number them in blocks by include (for example `100011`).
 - A **checklist** keeps the knob until the knob's timeout.
 - A **`com_radio`** or **`nav_radio`** takes the knob on its standby
   frequency when pushed, and keeps it with no timeout (see
-  [`com_radio`](#com_radio)).
+  [`com_radio`](#com_radio)). A `nav_radio`'s CRS box is reached by touch or
+  the `focus` action, and times out (see [`nav_radio`](#nav_radio)).
+- An **`xpdr`** takes the knob on its code when pushed, and lets go when the
+  code is sent or after 10 s with no digit (see [`xpdr`](#xpdr)).
 
 How the knob is wired is on [Customizing Beyond the Configurator](Customizing-Beyond-the-Configurator#the-knob).

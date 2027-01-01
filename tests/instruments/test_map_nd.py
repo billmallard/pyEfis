@@ -25,7 +25,9 @@ _DTYPES = {"GS": "float", "TAS": "float", "WINDDIR": "float",
            "WINDSPD": "float", "FPLSTATE": "int", "FPLPHASE": "str",
            "WPNAME": "str", "WPDIS": "float", "WPETE": "int",
            "GSI": "float", "GSV": "float", "MAPNDMODE": "int",
-           "TRACKM": "float", "LAT": "float", "LONG": "float"}
+           "TRACKM": "float", "LAT": "float", "LONG": "float",
+           "NAVSRC": "float", "GPSSRC": "int", "FPLVMODE": "str",
+           "FPLVFLGC": "int"}
 
 
 def _define(fix, key, value, **flags):
@@ -94,8 +96,8 @@ def test_mode_follows_key(fix, qtbot):
 
 def test_button_wrap_cycles_modes(fix, qtbot):
     """A button's 'change value wrap' on the key steps off -> expanded -> ctr
-    -> off (key max = the mode count, the MAPORIENT convention)."""
-    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, len(nd.ND_MODES),
+    -> off (key max = the highest mode, fix-gateway BRF38)."""
+    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, len(nd.ND_MODES) - 1,
                        "", 0, "")
     fix.db.set_value("MAPNDMODE", 0)
     item = fix.db.get_item("MAPNDMODE")
@@ -105,14 +107,14 @@ def test_button_wrap_cycles_modes(fix, qtbot):
     seen = []
     for _ in range(4):
         seen.append(m.nd_mode)
-        functions.changeValueWrap("MAPNDMODE,1")
+        functions.changeValueWrap("MAPNDMODE, 1, 3")
     assert seen == ["off", "expanded", "ctr", "off"]
 
 
 def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     """G11d (AER-5388): the shipped map-controls screen binds MAPNDMODE and
-    its ND button steps it. The key is defined as fix-gateway's custom.yaml
-    ships it (int, 0..3)."""
+    its ND button steps it. The key is defined as fix-gateway's map.yaml
+    ships it (int, 0..2, BRF38)."""
     from pathlib import Path
 
     import yaml
@@ -132,11 +134,16 @@ def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     wraps = [a["change value wrap"] for b in buttons for c in b["conditions"]
              for a in c["actions"] if "change value wrap" in a]
     assert opts["nd_mode_key"] == "MAPNDMODE"
-    assert wraps.count("MAPNDMODE,1") == 1
+    # The ND button is the stock file since TESSND1, with an explicit span 3,
+    # and skips the arc in north up since NDNUP1.
+    nd_wrap = "MAPNDMODE, 1, 3, skip 1 while MAPORIENT 1"
+    assert wraps.count(nd_wrap) == 1
     assert len({b["dbkey"] for b in buttons}) == len(buttons)
 
-    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, 3, "index", 0, "")
+    fix.db.define_item("MAPNDMODE", "MAPNDMODE", "int", 0, 2, "index", 0, "")
     fix.db.set_value("MAPNDMODE", 0)
+    fix.db.define_item("MAPORIENT", "MAPORIENT", "int", 0, 1, "index", 0, "")
+    fix.db.set_value("MAPORIENT", 0)
     item = fix.db.get_item("MAPNDMODE")
     item.bad = item.fail = False
     m = _map(qtbot, nd_mode_key=opts["nd_mode_key"])
@@ -144,7 +151,7 @@ def test_shipped_map_controls_screen_steps_the_nd_mode(fix, qtbot):
     seen = []
     for _ in range(4):
         seen.append(m.nd_mode)
-        functions.changeValueWrap("MAPNDMODE,1")
+        functions.changeValueWrap(nd_wrap)
     assert seen == ["off", "expanded", "ctr", "off"]
 
 
@@ -510,14 +517,21 @@ class _HsiGs:
     """The HSI's own GS rule, borrowed unbound, over plain attributes."""
     _gs_expected = hsi.HSI._gs_expected
     _gs_flag_shown = hsi.HSI._gs_flag_shown
+    _plan_vertical_flag = hsi.HSI._plan_vertical_flag
+    _navsrc_index = hsi.HSI._navsrc_index
 
-    def __init__(self, gsv, old, bad, fail):
+    def __init__(self, gsv, old, bad, fail, navsrc=None, gpssrc=None,
+                 vmode=None, vflgc=None):
         self.gsi_enabled = True
-        self._gsv = gsv
+        self._navsrc, self._gpssrc = navsrc, gpssrc
+        self._fplvmode, self._fplvflgc = vmode, vflgc
+        # A NaN GSV is kept out of _gsv and marked, as HSI.setGsv does.
+        self._nonfinite = {"GSV"} if gsv is not None and gsv != gsv else set()
+        self._gsv = None if self._nonfinite else gsv
         self._GsiOld, self._GsiBad, self._GsiFail = old, bad, fail
 
 
-@pytest.mark.parametrize("gsv", [None, 0.0, 1.0])
+@pytest.mark.parametrize("gsv", [None, 0.0, 1.0, float("nan")])
 @pytest.mark.parametrize("old,bad,fail", [
     (o, b, f) for o in (False, True) for b in (False, True)
     for f in (False, True)])
@@ -534,6 +548,55 @@ def test_vdev_matches_the_hsi_gs_rule(fix, gsv, old, bad, fail):
     if st is not None:
         assert st["flag"] == ref._gs_flag_shown()
         assert (st["pointer"] is None) == st["flag"]
+
+
+# -- the internal plan's vertical flag (VNAV3, billmallard/pyEfis#619) -------
+# (NAVSRC, GPSSRC, FPLVMODE, FPLVFLGC); None leaves the key undefined.
+_PLAN_CASES = [
+    (2.0, 0, "GP", 4, True),        # GPS, internal plan, glidepath, flagged
+    (2.0, None, "GP", 1, True),     # no GPSSRC: the internal plan
+    (2.0, 0, "GP", 0, False),       # no flag cause: no glidepath shown
+    (2.0, 1, "GP", 4, False),       # the external navigator is selected
+    (0.0, 0, "GP", 4, False),       # NAV1 is selected
+    (2.0, 0, "VPATH", 1, False),    # an en-route path never reaches GSI
+    (2.0, 0, "", 1, False),
+    (2.0, 0, None, 4, False),       # an older gateway
+    (2.0, 0, "GP", None, False),
+]
+
+
+def _plan_keys(fix, navsrc, gpssrc, vmode, vflgc):
+    for key, value in (("NAVSRC", navsrc), ("GPSSRC", gpssrc),
+                       ("FPLVMODE", vmode), ("FPLVFLGC", vflgc)):
+        if value is not None:
+            _define(fix, key, value)
+
+
+@pytest.mark.parametrize("navsrc,gpssrc,vmode,vflgc,flagged", _PLAN_CASES)
+def test_vdev_flags_the_plans_held_glidepath(fix, navsrc, gpssrc, vmode,
+                                             vflgc, flagged):
+    """A held level with a vertical flag: the engine writes FPLGSV 0, so
+    GSV reads 0, yet the scale stays up with the GS flag rather than
+    vanishing as if the approach had no glidepath. Only on the source the
+    gateway routes FPLGSI through."""
+    _define(fix, "GSI", 0.0)
+    _define(fix, "GSV", 0.0)
+    _plan_keys(fix, navsrc, gpssrc, vmode, vflgc)
+    st = nd.vdev(_reader(fix))
+    if flagged:
+        assert st == {"pointer": None, "flag": True}
+    else:
+        assert st is None
+    ref = _HsiGs(0.0, False, False, False, navsrc, gpssrc, vmode, vflgc)
+    assert ref._gs_expected() == flagged and ref._gs_flag_shown() == flagged
+
+
+def test_vdev_a_valid_glidepath_is_unchanged_by_the_plan_keys(fix):
+    _define(fix, "GSI", 0.3)
+    _define(fix, "GSV", 1.0)
+    _plan_keys(fix, 2.0, 0, "GP", 0)
+    assert nd.vdev(_reader(fix)) == {"pointer": pytest.approx(0.3),
+                                     "flag": False}
 
 
 def test_vdev_paints_the_pointer_where_the_model_says(fix, qtbot):
@@ -963,3 +1026,312 @@ def test_pan_follows_the_finger_under_true_track_up(fix, qtbot):
     after = m._transform().to_screen(m._lat, m._lon)
     assert after.x() - before.x() == pytest.approx(60.0, abs=0.05)
     assert after.y() - before.y() == pytest.approx(-40.0, abs=0.05)
+
+
+# --- MAPORIENT2: north up over the ND, through orientation_key ----------------
+
+_DTYPES.update({"MAPORIENT": "int"})
+
+
+def _oriented_map(fix, qtbot, nd_mode="expanded", **opts):
+    """A map with MAPORIENT bound, as the FPL and configurator maps ship it,
+    and MAPNDMODE bound to the configured mode, on the P3b variation case
+    (TRACK 034 true, MAGVAR -12, TRACKM 022)."""
+    _define(fix, "MAPORIENT", 0)
+    _define(fix, "MAPNDMODE", 0)
+    m = _var_map(fix, qtbot, nd_mode=nd_mode, orientation_key="MAPORIENT",
+                 nd_mode_key="MAPNDMODE", **opts)
+    m.init_live_bindings(m._live_binding_specs())
+    return m
+
+
+def test_north_up_over_expanded_draws_the_ctr_rose_north_up(fix, qtbot):
+    """MAPORIENT 1 over a configured EXPANDED ND: the CTR rose, ownship at
+    the centre, the map north up; MAPORIENT 0 brings back the EXPANDED arc
+    track up. The configured mode, and the key that carries it, never move."""
+    m = _oriented_map(fix, qtbot)
+    ctr, exp = nd.ctr_geometry(W, H), nd.expanded_geometry(W, H)
+    assert fix.db.get_item("MAPNDMODE").value == 1      # seeded: expanded
+
+    fix.db.set_value("MAPORIENT", 1)
+    x = m._transform()
+    assert m.view_nd_mode() == "ctr"
+    assert m.view_orientation() == "north_up"
+    assert x.rot == 0.0
+    assert x.cy == pytest.approx(H * 0.5)
+    assert x.nm_to_px(m.range_nm) == pytest.approx(ctr["r"])
+    assert m.ownship_screen_deg(x) == pytest.approx(34.0)
+    assert m.nd_mode == "expanded"
+    assert fix.db.get_item("MAPNDMODE").value == 1
+
+    fix.db.set_value("MAPORIENT", 0)
+    x = m._transform()
+    assert m.view_nd_mode() == "expanded"
+    assert m.view_orientation() == "track_up"
+    assert math.degrees(x.rot) == pytest.approx(34.0)
+    assert x.cy == pytest.approx(H * 0.82)
+    assert x.nm_to_px(m.range_nm) == pytest.approx(exp["r"])
+    assert m.nd_mode == "expanded"
+    assert fix.db.get_item("MAPNDMODE").value == 1
+
+
+def test_north_up_over_ctr_turns_the_rose_north_up(fix, qtbot):
+    """A configured CTR ND under N UP: the same rose, turned north up, since
+    the rose is drawn over the map and an overlay takes the map's
+    orientation (AC 23.1311-1C 17.12b, AC 25-11B 5.7.4.3)."""
+    m = _oriented_map(fix, qtbot, nd_mode="ctr")
+    fix.db.set_value("MAPORIENT", 1)
+    x = m._transform()
+    assert m.view_nd_mode() == "ctr" and x.rot == 0.0
+    assert x.cy == pytest.approx(H * 0.5)
+    fix.db.set_value("MAPORIENT", 0)
+    assert math.degrees(m._transform().rot) == pytest.approx(34.0)
+    assert m.nd_mode == "ctr"
+
+
+def test_north_up_with_the_nd_off_is_the_plain_map(fix, qtbot):
+    m = _oriented_map(fix, qtbot, nd_mode="off", ownship_position=30)
+    fix.db.set_value("MAPORIENT", 1)
+    x = m._transform()
+    assert not m.nd_active()
+    assert x.rot == 0.0
+    assert x.cy == pytest.approx(H * 0.7)
+
+
+@pytest.mark.parametrize("nd_mode", ["expanded", "ctr"])
+def test_unbound_map_keeps_the_nd_track_up(fix, qtbot, nd_mode):
+    """No orientation_key: north_up in the config (or a touch toggle) leaves
+    the ND track up and EXPANDED as configured, as before MAPORIENT2."""
+    m = _var_map(fix, qtbot, nd_mode=nd_mode, orientation="north_up")
+    x = m._transform()
+    assert m.view_orientation() == "track_up"
+    assert math.degrees(x.rot) == pytest.approx(34.0)
+    assert x.cy == pytest.approx(H * nd.own_y_frac(nd_mode))
+
+
+def test_frame_clock_repaints_on_north_up_over_expanded(fix, qtbot):
+    m = _oriented_map(fix, qtbot)
+    m.isVisible = lambda: True
+    m.update = lambda: None
+    m._frame_tick()
+    pose = m._frame_last_pose
+    fix.db.set_value("MAPORIENT", 1)
+    m._frame_tick()
+    assert m._frame_last_pose != pose
+
+
+def test_north_up_rose_reads_magnetic_with_or_without_track(fix, qtbot,
+                                                            monkeypatch):
+    """North up the top of the rose is true north, read magnetic by MAGVAR
+    (-12, east): 348. A gateway without TRACK turns the map by nothing
+    either, so MAGVAR still applies."""
+    m = _oriented_map(fix, qtbot)
+    fix.db.set_value("MAPORIENT", 1)
+    assert nd.rose_up(m, m._transform()) == pytest.approx(-12.0)
+    m._track_true = None                    # as on a gateway without TRACK
+    assert nd.rose_up(m, m._transform()) == pytest.approx(-12.0)
+    fix.db.set_value("MAPORIENT", 0)
+    assert nd.rose_up(m, m._transform()) == pytest.approx(22.0)
+
+
+def test_north_up_keeps_no_trk_box_label_keep_out(fix, qtbot):
+    """The ring-label keep-out is EXPANDED's; the CTR rose drawn north up
+    keeps CTR's look, which has none."""
+    m = _oriented_map(fix, qtbot)
+    assert nd.keep_out(m, m._transform()) != ()
+    fix.db.set_value("MAPORIENT", 1)
+    assert nd.keep_out(m, m._transform()) == ()
+
+
+def _quiet_layers():
+    return dict(layer_terrain=False, layer_roads=False, layer_rivers=False,
+                layer_range_rings=False, layer_airports=False,
+                layer_navaids=False)
+
+
+def test_north_up_rose_numerals_and_lubber(fix, qtbot, monkeypatch):
+    """Painted north up: magnetic north ("0") sits 12 deg right of the top,
+    where MAGVAR -12 puts it, and the lubber leaves the top of the rose for
+    the track, 034 true (022 magnetic, the TRK box)."""
+    m = _oriented_map(fix, qtbot, **_quiet_layers())
+    m._build_layers()
+    fix.db.set_value("MAPORIENT", 1)
+    x = m._transform()
+    osp = x.to_screen(m._lat, m._lon)
+    zeros = [(cx, cy) for label, cx, cy in _drawn_numerals(m, monkeypatch)
+             if label == "0"]
+    assert len(zeros) == 1
+    cx, cy = zeros[0]
+    assert math.degrees(math.atan2(cx - osp.x(), osp.y() - cy)) \
+        == pytest.approx(12.0, abs=0.5)
+
+    g = nd.ctr_geometry(W, H)
+    img = QImage(W, H, QImage.Format.Format_ARGB32)
+    img.fill(0)
+    m.render(img)
+
+    def lit(deg):
+        # Mid-way through the lubber, just outside the rose at *deg*.
+        rr = g["r"] + g["fs"] * 0.45 * 0.5
+        a = math.radians(deg)
+        c = img.pixelColor(int(round(osp.x() + rr * math.sin(a))),
+                           int(round(osp.y() - rr * math.cos(a))))
+        return min(c.red(), c.green(), c.blue()) > 200
+
+    assert lit(34.0)
+    assert not lit(0.0)
+    fix.db.set_value("MAPORIENT", 0)
+    x = m._transform()
+    osp = x.to_screen(m._lat, m._lon)
+    g = nd.expanded_geometry(W, H, x.font_family)
+    img.fill(0)
+    m.render(img)
+    assert lit(0.0)
+
+
+# --- NDHB1: the selected-heading bug ----------------------------------------
+
+_DTYPES["HEADBUG"] = "float"
+
+
+def test_heading_bug_absent_without_the_key():
+    assert nd.heading_bug(_absent) is None
+
+
+@pytest.mark.parametrize("flags, colour", [
+    ({}, nd.HDG_BUG),
+    ({"old": True}, nd.GREY),
+    ({"bad": True}, nd.GREY),
+    ({"fail": True}, None),
+    ({"old": True, "fail": True}, None),
+])
+def test_heading_bug_quality_follows_the_hsi(fix, flags, colour):
+    """HSI-FAIL-001 (INS5): fail removes the bug, old or bad greys it."""
+    _define(fix, "HEADBUG", 372.0, **flags)
+    bug = nd.heading_bug(_reader(fix))
+    if colour is None:
+        assert bug is None
+    else:
+        assert bug == (pytest.approx(12.0), colour)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_heading_bug_removed_on_a_non_finite_value(fix, value):
+    _define(fix, "HEADBUG", 0.0)
+    fix.db.get_item("HEADBUG")._value = value
+    assert nd.heading_bug(_reader(fix)) is None
+
+
+class _HsiBug:
+    """The HSI's own colour rule, run on a bare object."""
+    _hdg_bug_color = hsi.HSI._hdg_bug_color
+
+    def __init__(self, old, bad, fail):
+        self._HdgBugOld, self._HdgBugBad, self._HdgBugFail = old, bad, fail
+        self.hdgbugdb = object()
+        self._nonfinite = set()
+        self.heading_bug_color = "#00ffff"
+
+
+@pytest.mark.parametrize("old", [False, True])
+@pytest.mark.parametrize("bad", [False, True])
+@pytest.mark.parametrize("fail", [False, True])
+def test_heading_bug_matches_the_hsi_rule(fix, old, bad, fail):
+    _define(fix, "HEADBUG", 90.0, old=old, bad=bad, fail=fail)
+    bug = nd.heading_bug(_reader(fix))
+    ref = _HsiBug(old, bad, fail)._hdg_bug_color()
+    assert (bug is None) == (ref is None)
+    if bug is not None:
+        assert bug[1].name() == ref.name()
+
+
+@pytest.mark.parametrize("bearing, up, half, rel", [
+    (52.0, 22.0, 60.0, 30.0),
+    (352.0, 22.0, 60.0, -30.0),
+    (82.0, 22.0, 60.0, 60.0),       # on the end of the arc: drawn
+    (83.0, 22.0, 60.0, None),       # past it: not drawn
+    (202.0, 22.0, 60.0, None),
+    (202.0, 22.0, 180.0, 180.0),    # the closed rose always has it
+    (112.0, 22.0, 180.0, 90.0),
+])
+def test_heading_bug_rel(bearing, up, half, rel):
+    got = nd.heading_bug_rel(bearing, up, half)
+    assert got == (None if rel is None else pytest.approx(rel))
+
+
+def _bug_probe(osp, r, fs, rel):
+    """Screen point inside the bug's left prong, closed form: 0.75 of the
+    bug's height out from the circle, mid-prong across, *rel* deg clockwise
+    of the top."""
+    w = fs * 0.9
+    px, out = -(w + w * 0.55) / 2.0, r + fs * 0.5 * 0.75
+    a = math.radians(rel)
+    return (int(round(osp.x() + px * math.cos(a) + out * math.sin(a))),
+            int(round(osp.y() + px * math.sin(a) - out * math.cos(a))))
+
+
+def _is(c, colour):
+    return (abs(c.red() - colour.red()) < 40
+            and abs(c.green() - colour.green()) < 40
+            and abs(c.blue() - colour.blue()) < 40)
+
+
+def _render_bug(fix, qtbot, nd_mode, headbug, **flags):
+    """TRACKM 022 at the top (the P3g case), HEADBUG *headbug*."""
+    _define(fix, "HEADBUG", headbug, **flags)
+    m = _var_map(fix, qtbot, nd_mode=nd_mode, **_quiet_layers())
+    m._build_layers()
+    x = m._transform()
+    img = QImage(W, H, QImage.Format.Format_ARGB32)
+    img.fill(0)
+    m.render(img)
+    g = nd.geometry(nd_mode, W, H, x.font_family)
+    return img, x.to_screen(m._lat, m._lon), g
+
+
+@pytest.mark.parametrize("nd_mode", ["expanded", "ctr"])
+@pytest.mark.parametrize("flags, colour", [
+    ({}, nd.HDG_BUG), ({"old": True}, nd.GREY), ({"bad": True}, nd.GREY)])
+def test_heading_bug_painted_at_headbug_minus_track(fix, qtbot, nd_mode,
+                                                    flags, colour):
+    """HEADBUG 052 under TRACKM 022 paints the bug 30 deg right of the top,
+    outside the arc or rose, in the colour its quality gives; nothing sits
+    30 deg left (the bug is not mirrored)."""
+    img, osp, g = _render_bug(fix, qtbot, nd_mode, 52.0, **flags)
+    c = img.pixelColor(*_bug_probe(osp, g["r"], g["fs"], 30.0))
+    assert _is(c, colour), c.name()
+    c = img.pixelColor(*_bug_probe(osp, g["r"], g["fs"], -30.0))
+    assert not _is(c, colour), c.name()
+
+
+@pytest.mark.parametrize("nd_mode", ["expanded", "ctr"])
+def test_heading_bug_not_painted_on_fail(fix, qtbot, nd_mode):
+    img, osp, g = _render_bug(fix, qtbot, nd_mode, 52.0, fail=True)
+    c = img.pixelColor(*_bug_probe(osp, g["r"], g["fs"], 30.0))
+    assert not _is(c, nd.HDG_BUG) and not _is(c, nd.GREY), c.name()
+
+
+@pytest.mark.parametrize("nd_mode, drawn", [("expanded", False),
+                                            ("ctr", True)])
+def test_heading_bug_off_the_arc(fix, qtbot, nd_mode, drawn):
+    """HEADBUG 112, 90 deg right of the track: past the EXPANDED arc's
+    sector, so not drawn there (the HSI arc view's rule); on the CTR rose."""
+    img, osp, g = _render_bug(fix, qtbot, nd_mode, 112.0)
+    c = img.pixelColor(*_bug_probe(osp, g["r"], g["fs"], 90.0))
+    assert _is(c, nd.HDG_BUG) == drawn, c.name()
+
+
+def test_frame_clock_repaints_on_a_heading_bug_change(fix, qtbot):
+    _define(fix, "HEADBUG", 52.0)
+    m = _map(qtbot, nd_mode="expanded")
+    m.isVisible = lambda: True
+    m.update = lambda: None
+    m._frame_tick()
+    seen = m._frame_last_overlay
+    fix.db.set_value("HEADBUG", 90.0)
+    m._frame_tick()
+    assert m._frame_last_overlay != seen
+    seen = m._frame_last_overlay
+    fix.db.get_item("HEADBUG").old = True
+    m._frame_tick()
+    assert m._frame_last_overlay != seen

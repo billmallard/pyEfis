@@ -71,6 +71,10 @@ REVERSE_TEXT_COLOR = "#000000"
 #: Half-period of the flash: on 0.5 s, off 0.5 s (as the AFC4 strip).
 BLINK_HALF_S = 0.5
 
+#: A non-centred caption's inset from each side of its box, as a fraction of
+#: its pixel size (paint_tile draws it; fit_px measures it).
+CAPTION_INSET = 0.4
+
 
 @dataclass
 class Tile:
@@ -99,24 +103,33 @@ def font(family, px):
     return f
 
 
-def fit_px(device, family, texts, width, height, px):
+def fit_px(device, family, texts, width, height, px, inset=0.0):
     """The largest pixel size, at most *px*, at which every one of *texts*
     fits *width* x *height* (one size for a whole block, so captions do not
-    change size as states change)."""
+    change size as states change).
+
+    *inset* is the caption's inset from each side as a fraction of the pixel
+    size, as :func:`paint_tile` draws a non-centred caption
+    (:data:`CAPTION_INSET`), so the fit
+    measures the width the text is actually drawn in.
+
+    The search steps down 1 px until everything fits or the 4 px floor; it
+    used to stop after 60 steps and return a size that did not fit, which
+    clipped a long CAS line on a tall row (CASCLIP1)."""
     px = max(4.0, float(px))
-    for _ in range(60):
+    while True:
         fm = QFontMetricsF(font(family, px), device)
+        avail = width - 2.0 * inset * px
         ok = True
         for text in texts:
             lines = str(text).split("\n") or [""]
-            if (max(fm.horizontalAdvance(line) for line in lines) > width
+            if (max(fm.horizontalAdvance(line) for line in lines) > avail
                     or fm.height() * len(lines) > height):
                 ok = False
                 break
         if ok or px <= 4.0:
             return px
         px = max(4.0, px - 1.0)
-    return px
 
 
 def tile_color(tile, colors=None):
@@ -174,6 +187,7 @@ def paint_tile(p, rect, tile, colors=None, family="DejaVu Sans Condensed",
     if lit and tile.text:
         p.setFont(font(family, px))
         p.setPen(QPen(QColor(REVERSE_TEXT_COLOR) if reverse else color))
-        inset = 0.0 if align & Qt.AlignmentFlag.AlignHCenter else px * 0.4
+        inset = (0.0 if align & Qt.AlignmentFlag.AlignHCenter
+                 else px * CAPTION_INSET)
         p.drawText(box.adjusted(inset, 0, -inset, 0), align, str(tile.text))
     p.restore()

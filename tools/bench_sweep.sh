@@ -10,7 +10,7 @@
 # has no source arbitration, so every visual observation taken from that glass
 # in that week was of an injected pose, and nothing surfaced it.
 #
-# Three checks, in the order they matter:
+# Four checks, in the order they matter:
 #
 #   1. FIX-bus clients   Is anything other than a known client connected to
 #                        fix-gateway?  An unexpected client can pin the glass to
@@ -27,6 +27,14 @@
 #                        the locked command backgrounds anything.
 #   3. stale scratch      Any process running out of the scratch directory for
 #                        longer than the age threshold.
+#   4. scratch disk use   How much the scratch directory holds, and which of its
+#                        entries nothing has touched for --stale-days. Never a
+#                        finding: disk use does not make an observation untrue,
+#                        and an hourly unit failing on it would bury the checks
+#                        that do. It is there so the growth is seen before the
+#                        disk fills -- the Pi 5's did on 2026-12-25 (AER-8995),
+#                        and the Beelink's reached 93% on 2026-12-29 with 28 GB
+#                        of finished runs' files under scratch (AER-9387).
 #
 # Exit 0 clean, 1 findings reported, 2 usage error. REPORTS ONLY -- it never
 # kills anything. A sweep that killed would eventually take out a legitimate
@@ -38,7 +46,8 @@
 # procps it printed "ok: no processes reference <scratch>" and exited 0. A
 # detector that reports CLEAN when its instrument is missing is the same defect
 # as the 0-byte log above, so neither check is allowed to depend on a tool that
-# may not be installed. Requires: /proc, flock(1), awk, coreutils.
+# may not be installed. Requires: /proc, flock(1), awk, coreutils, and GNU
+# find(1) for check 4, which says so rather than reporting zero without it.
 #
 # Usage, as a precheck before trusting an observation:
 #   ssh ... 'flock -o -w 900 /tmp/pyefis-bench.lock ~/pyEfis/tools/bench_sweep.sh'
@@ -55,6 +64,10 @@ LOCK=/tmp/pyefis-bench.lock
 # run -- which reads as "the bench is dirty" (AER-3036).
 SCRATCH=""
 MAX_AGE_S=3600
+STALE_DAYS=14
+# Further directories check 4 measures besides --scratch. The Pi keeps its
+# clones under /data/bench-scratch (NVMe), not under $HOME (bench_deploy.md).
+MEASURE_DIRS=()
 FIX_PORT=3490
 # The two benches start pyEfis differently and BOTH spellings have to pass, or
 # the sweep cries wolf hourly at the legitimate display. The Pi runs
@@ -63,13 +76,19 @@ FIX_PORT=3490
 # `bin/pyefis` is deliberately narrower than a bare `pyefis`: every path on the
 # Beelink contains "pyefis" somewhere, including the venv interpreter that an
 # injector would also be launched with.
-FIX_ALLOW='fixgw|pyEfis\.py|bin/pyefis'
+# `sitlbench/bin/sitlbench\.py run` is SITLBENCH1's standing ArduPlane SITL
+# service on the Beelink (fix-gateway tools/sitl_bench, AER-8757). It is a
+# deliberate, long-lived bus client, and with MAVLINK's ahrs and gps off it
+# writes no attitude or position. Matched by its full script path and verb, so
+# any other script run from that venv is still a finding (AER-8893).
+FIX_ALLOW='fixgw|pyEfis\.py|bin/pyefis|sitlbench/bin/sitlbench\.py run'
 FINDINGS=0
 
 usage() {
   cat >&2 <<EOF
 usage: bench_sweep.sh [--lock PATH] [--scratch DIR] [--max-age SECONDS]
                       [--fix-port PORT] [--fix-allow EREGEX]
+                      [--stale-days DAYS] [--measure DIR]...
 
 Reports abandoned or synthetic state on a shared bench. Never kills anything.
 Exit 0 clean, 1 findings, 2 usage error.
@@ -94,6 +113,8 @@ while [ $# -gt 0 ]; do
     --max-age) want_int --max-age "${2:-}"; MAX_AGE_S="$2"; shift 2 ;;
     --fix-port) want_int --fix-port "${2:-}"; FIX_PORT="$2"; shift 2 ;;
     --fix-allow) FIX_ALLOW="${2:-}"; [ -n "$FIX_ALLOW" ] || die_usage "--fix-allow needs a regex"; shift 2 ;;
+    --stale-days) want_int --stale-days "${2:-}"; STALE_DAYS="$2"; shift 2 ;;
+    --measure) [ -n "${2:-}" ] || die_usage "--measure needs a dir"; MEASURE_DIRS+=("$2"); shift 2 ;;
     -h|--help) usage ;;
     *) die_usage "unknown argument '$1'" ;;
   esac
@@ -437,6 +458,53 @@ for d in /proc/[0-9]*; do
   fi
 done
 [ "$found_scratch" = 0 ] && ok "no processes reference $SCRATCH"
+echo
+
+# ---- 4. scratch disk use (report only) ------------------------------------
+# One find(1) pass per directory, folded by top-level entry: the size is the
+# sum of allocated KiB, and the age is the NEWEST mtime anywhere inside the
+# entry. A directory's own mtime is not that -- it moves only when a direct
+# child is added or removed, so a clone whose files were edited yesterday can
+# carry a top-level mtime from months ago.
+echo "[4] disk used under scratch (report only; entries untouched for > ${STALE_DAYS}d listed)"
+NOW_S=$(date +%s)
+STALE_LIST_MAX=20
+measure_dir() {
+  local dir="$1" rows rc
+  if [ ! -d "$dir" ]; then
+    echo "    $dir: does not exist"
+    return
+  fi
+  rows=$(find "$dir" -mindepth 1 -printf '%k\t%T@\t%P\n' 2>/dev/null); rc=$?
+  if [ -z "$rows" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
+    echo "    $dir: NOT MEASURED -- find(1) failed (rc $rc); GNU find is required"
+    return
+  fi
+  [ "$rc" -eq 0 ] || echo "    $dir: some paths unreadable as $(id -un); sizes are a lower bound"
+  printf '%s\n' "$rows" | awk -F'\t' -v dir="$dir" -v now="$NOW_S" \
+                                -v days="$STALE_DAYS" -v max="$STALE_LIST_MAX" '
+    function h(k) { return k >= 1048576 ? sprintf("%.1f GB", k / 1048576) : sprintf("%d MB", k / 1024) }
+    NF >= 3 {
+      top = $3; sub(/\/.*/, "", top)
+      kb[top] += $1; total += $1
+      if ($2 > newest[top]) newest[top] = $2
+    }
+    END {
+      n = 0; for (e in kb) n++
+      for (e in kb) if (now - newest[e] > days * 86400) { sk[++s] = kb[e]; se[s] = e; stale += kb[e] }
+      printf "    %s: %s in %d entries; %d untouched for > %dd, %s\n", dir, h(total), n, s, days, h(stale)
+      # Largest first, so the line worth acting on is the top one.
+      for (i = 2; i <= s; i++) { k = sk[i]; e = se[i]; j = i - 1
+        while (j > 0 && sk[j] < k) { sk[j + 1] = sk[j]; se[j + 1] = se[j]; j-- }
+        sk[j + 1] = k; se[j + 1] = e }
+      for (i = 1; i <= s && i <= max; i++)
+        printf "      %8s  %4dd  %s\n", h(sk[i]), (now - newest[se[i]]) / 86400, se[i]
+      if (s > max) printf "      ... and %d more\n", s - max
+    }'
+}
+measure_dir "$SCRATCH"
+for d in "${MEASURE_DIRS[@]}"; do measure_dir "$d"; done
+df -Pk "$SCRATCH" 2>/dev/null | awk 'NR == 2 { printf "    filesystem %s: %d%% used, %.1f GB free\n", $6, $5, $4 / 1048576 }'
 echo
 
 if [ "$FINDINGS" -gt 0 ]; then

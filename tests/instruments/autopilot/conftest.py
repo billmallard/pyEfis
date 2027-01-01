@@ -8,7 +8,6 @@ AFC1_KEYS = [
     ("VSSEL", "int", -30000, 30000, 0),
     ("IASSEL", "float", 0.0, 999.9, 0),
     ("APCMD", "str", None, None, 0),
-    ("APCMDSEQ", "int", 0, 2147483647, 0),
     ("APENG", "bool", None, None, 2000),
     ("FDENG", "bool", None, None, 2000),
     ("YDENG", "bool", None, None, 2000),
@@ -54,7 +53,7 @@ def ap_db(fix):
     return set_
 
 
-def sent(fix, keys=("APCMD", "APCMDSEQ")):
+def sent(fix, keys=("APCMD",)):
     """The (key, value) writes queued to fix-gateway, in order."""
     out = []
     for call in fix.db.clientthread.sendqueue.put.call_args_list:

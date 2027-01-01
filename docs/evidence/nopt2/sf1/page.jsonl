@@ -1,0 +1,9 @@
+{"t": 1798626086.4, "event": "approach loaded", "slots": [["GOODL", "HF"], ["RKYTP", "TF"], ["XEKEF", "TF"], ["RW23L", "TF"], ["", "CA"], ["GROSS", "DF"], ["GROSS", "HM"]], "message": "", "shot": "102126_loaded.png"}
+{"t": 1798626088.0, "event": "direct-to GOODL sent"}
+{"t": 1798626088.5, "event": "asked", "state": 2.0, "leg": 1.0, "wpdis": 9.82732078674081, "shot": "102128_asked.png"}
+{"t": 1798626194.5, "event": "answered", "mode": "straight-fly", "wpdis": 5.9884024493870704, "before": "102314_before_answer.png", "slot0": ["GOODL", "TF", null, 0.0, ""]}
+{"t": 1798626198.0, "event": "strip after the answer", "strip": [0, "straight"], "state": 2.0, "leg": 1.0, "shot": "102317_answered.png"}
+{"t": 1798626249.0, "event": "changed", "mode": "straight-fly", "wpdis": 3.9924577748493713, "before": "102408_before_change.png", "slot0": ["GOODL", "HF", 233.0, 4.0, "L"]}
+{"t": 1798626252.5, "event": "after the change", "state": 2.0, "leg": 1.0, "slot0": ["GOODL", "HF", 233.0, 4.0, "L"], "strip": [0, "fly"], "shot": "102412_after_change.png"}
+{"t": 1798626357.5, "event": "circuit begun", "leg": 1.0, "shot": "102557_circuit.png"}
+{"t": 1798626733.0, "event": "sequenced", "leg": 2.0, "wp": "RKYTP", "hold_seen": true, "shot": "103212_sequenced.png"}

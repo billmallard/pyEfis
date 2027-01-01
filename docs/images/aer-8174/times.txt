@@ -1,0 +1,16 @@
+coastal morning 2026-12-15T16:01:25Z 127.5 10.1
+coastal noon 2026-12-15T19:54:25Z 179.9 32.3
+coastal afternoon 2026-12-15T23:48:25Z 232.6 10.0
+coastal dusk 2026-12-16T00:35:25Z 239.8 1.9
+mountains morning 2026-12-15T15:29:24Z 131.6 10.1
+mountains noon 2026-12-15T19:02:24Z 179.9 27.5
+mountains afternoon 2026-12-15T22:37:24Z 228.7 9.9
+mountains dusk 2026-12-15T23:28:24Z 237.4 2.0
+approach morning 2026-12-15T15:27:55Z 130.3 10.0
+approach noon 2026-12-15T19:06:55Z 179.9 28.7
+approach afternoon 2026-12-15T22:46:55Z 229.7 10.0
+approach dusk 2026-12-15T23:36:55Z 238.0 2.0
+final morning 2026-12-15T16:01:29Z 127.5 10.1
+final noon 2026-12-15T19:54:29Z 179.9 32.3
+final afternoon 2026-12-15T23:48:29Z 232.6 10.0
+final dusk 2026-12-16T00:35:29Z 239.8 1.9

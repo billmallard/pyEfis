@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "1dbc1228",
+ "run": "AER-8619 bench session, Beelink: docs/images/aer8619_nandisp1/cap.sh pye",
+ "device": "Beelink bench, Qt offscreen platform",
+ "sha256": "573112b21224d2b975d1071b51d848891858f3428f9128f690fce1b7d1b5fa33",
+ "created_utc": "2026-12-21T16:53:17Z"
+}

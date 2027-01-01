@@ -43,6 +43,7 @@ CLI::
 import argparse
 import colorsys
 import json
+import math
 import re
 import sys
 from dataclasses import dataclass
@@ -79,6 +80,41 @@ MAX_FILE_BYTES = 64 * 1024
 MAX_ELEMENTS = 256
 MAX_GROUP_DEPTH = 4
 
+# The art limits (docs/instrument_art_spec.md section 7). A file with `art` may
+# be larger; the schema holds the element, gradient and stop counts and the
+# length of one curve's `d`, and _check_b5 counts the points.
+MAX_ART_FILE_BYTES = 256 * 1024
+MAX_CURVE_POINTS = 4096
+MAX_FILE_CURVE_POINTS = 16384
+
+# Run-time bounds the evaluator and painter apply. They live here so the
+# drawing cost counts what is drawn: evaluate.py and paint.py import them.
+MAX_MARKS = 128       # ticks or labels per element, whatever the key's range
+CHAR_ADVANCE = 0.6    # a boxed text's frame: average advance, in em
+BOX_PAD = 0.2         # its padding each side, in em
+BOX_HEIGHT = 1.2      # its height, in em
+MIN_DASH = 0.01       # the smallest dash entry, a fraction of the width
+
+# The drawing-cost limits (docs/instrument_art_spec.md section 7, INS19 and
+# INS20), in canvas sides. Of `draw` and `on_fail`, the elements from the first
+# value-bound one to the last are drawn every frame (MAX_FRAME_COST); the rest
+# once per cache key (MAX_STATIC_COST); `art` once per span. The constants are
+# the measure's weights; section 7 gives the timings they were fitted to. The
+# configurator's twin uses the same numbers.
+MAX_FRAME_COST = 16
+MAX_STATIC_COST = 144
+MAX_ART_COST = 256
+COST_WIDTH = 0.3          # outline per stroke segment, per unit width
+COST_DENSITY = 0.03       # extra weight per crossing of one path's outline
+COST_DENSITY_MAX = 100    # where that weight stops growing
+COST_POINT = 0.001        # per segment or dash
+COST_GLYPH = 0.05         # per character
+COST_GLYPH_SIZE = 0.2     # per character, per canvas side of text size
+# The most limit bands a scale draws.
+COST_BANDS = 5
+# Characters in a tick label when the range comes from the key's limits.
+COST_AUX_LABEL = 6
+
 # Field names an author might reach for that belong to a banned vocabulary.
 # The schema refuses every unknown field anyway (additionalProperties: false);
 # this only decides which rule the refusal names.
@@ -93,10 +129,13 @@ CLOSURE_VOCABULARY = {
         "bitmap", "file", "font_file", "font_url", "href", "image", "images",
         "import", "imports", "include", "includes", "path", "raster", "src",
         "svg", "uri", "url", "$ref"}),
+    # The value-bound primitives are here so that one named in `art.draw`
+    # (which binds to nothing) is refused under B7, as in `on_fail`.
     "B7": frozenset({
-        "bad", "fail", "fail_look", "flags", "hide_fail", "ignore_quality",
-        "old", "on_bad", "on_never", "on_old", "on_stale", "on_valid",
-        "quality", "show_fail", "stale", "suppress_fail", "valid"}),
+        "bad", "fail", "fail_look", "fill_bar", "flags", "hide_fail",
+        "ignore_quality", "old", "on_bad", "on_never", "on_old", "on_stale",
+        "on_valid", "pointer", "quality", "readout", "show_fail", "stale",
+        "suppress_fail", "valid"}),
 }
 
 # Options a described instrument may not declare. The knob options enrol the
@@ -105,12 +144,15 @@ CLOSURE_VOCABULARY = {
 _COMMON_OPTION_NAMES = frozenset({"font_family", "font_percent"})
 
 STATIC_KINDS = ("circle", "rect", "line", "polyline", "polygon", "arc",
-                "text")
+                "text", "curve")
 VALUE_BOUND_KINDS = ("pointer", "fill_bar", "readout")
 SCALE_BOUND_KINDS = ("bands", "ticks", "tick_labels") + VALUE_BOUND_KINDS
 COLOR_FIELDS = ("fill", "stroke")
 BAND = "band"
 RED_AMBER_TOKENS = frozenset({"state.warning", "state.caution"})
+GRADIENT_PREFIX = "gradient."
+# Points per path command: a coordinate pair is one point.
+CURVE_COMMAND_POINTS = {"M": 1, "L": 1, "Q": 2, "C": 3}
 
 
 class RegistryUnavailable(RuntimeError):
@@ -146,7 +188,7 @@ _ANNOTATIONS = frozenset({"$schema", "$id", "$comment", "title",
 _ASSERTIONS = frozenset({
     "$defs", "$ref", "type", "enum", "const", "minLength", "maxLength",
     "pattern", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
-    "items", "minItems", "maxItems", "properties", "required",
+    "items", "prefixItems", "minItems", "maxItems", "properties", "required",
     "additionalProperties", "propertyNames", "minProperties",
     "maxProperties", "anyOf", "oneOf"})
 SUPPORTED_KEYWORDS = _ANNOTATIONS | _ASSERTIONS
@@ -170,7 +212,7 @@ def check_schema_keywords(schema):
         for key in ("items", "additionalProperties", "propertyNames"):
             if key in node:
                 visit(node[key], f"{path}/{key}")
-        for key in ("anyOf", "oneOf"):
+        for key in ("anyOf", "oneOf", "prefixItems"):
             for i, sub in enumerate(node.get(key) or []):
                 visit(sub, f"{path}/{key}/{i}")
     visit(schema, "#")
@@ -267,8 +309,14 @@ class _Walker:
             self._fail(out, node, "maxLength", path,
                        f"{len(inst)} characters, at most {node['maxLength']}")
         if "pattern" in node and not re.search(node["pattern"], inst):
+            # A curve's d can run to 90112 characters and its grammar to
+            # 700: name both briefly.
+            shown = repr(inst) if len(inst) <= 64 else \
+                f"{inst[:48]!r}... ({len(inst)} characters)"
+            grammar = node["pattern"] if len(node["pattern"]) <= 100 else \
+                "its grammar (see the schema's description)"
             self._fail(out, node, "pattern", path,
-                       f"{inst!r} does not match {node['pattern']}")
+                       f"{shown} does not match {grammar}")
 
     def _number(self, node, inst, path, out):
         for key, bad, word in (
@@ -287,8 +335,11 @@ class _Walker:
         if "maxItems" in node and len(inst) > node["maxItems"]:
             self._fail(out, node, "maxItems", path,
                        f"{len(inst)} items, at most {node['maxItems']}")
+        prefix = node.get("prefixItems", [])
+        for i, (sub, item) in enumerate(zip(prefix, inst)):
+            self._walk(sub, item, path + [i], out)
         if "items" in node:
-            for i, item in enumerate(inst):
+            for i, item in enumerate(inst[len(prefix):], len(prefix)):
                 self._walk(node["items"], item, path + [i], out)
 
     def _object(self, node, inst, path, out):
@@ -389,11 +440,24 @@ def load_schema(path=SCHEMA_PATH):
 
 def parse(text):
     """Parse a description. Returns ``(document, refusals)``; the document is
-    None when the text cannot be read as one plain mapping."""
+    None when the text cannot be read as one plain mapping.
+
+    A file over 64 KiB is read only as far as finding its `art` block: one
+    that is not a plain mapping with `art` is refused under B5 exactly as
+    before art existed."""
     raw = text.encode("utf-8") if isinstance(text, str) else text
-    refusals = _refuse_size(raw)
+    refusals = _refuse_size(raw, True)
     if refusals:
         return None, refusals
+    doc, refusals = _parse(raw)
+    if not (isinstance(doc, dict) and "art" in doc):
+        size = _refuse_size(raw, False)
+        if size:
+            return None, size
+    return doc, refusals
+
+
+def _parse(raw):
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -420,10 +484,12 @@ def parse(text):
     return doc, []
 
 
-def _refuse_size(raw):
-    if len(raw) > MAX_FILE_BYTES:
+def _refuse_size(raw, art):
+    limit = MAX_ART_FILE_BYTES if art else MAX_FILE_BYTES
+    if len(raw) > limit:
+        what = " even with art" if art else ""
         return [Refusal("B5", "", f"{len(raw)} bytes, at most "
-                        f"{MAX_FILE_BYTES}")]
+                        f"{limit}{what}")]
     return []
 
 
@@ -500,7 +566,55 @@ def _elements(doc):
     yield from visit(doc.get("on_fail"), ["on_fail"], "on_fail", 0)
 
 
+def _art(doc):
+    art = doc.get("art")
+    return art if isinstance(art, dict) else {}
+
+
+def _art_elements(doc):
+    """Yield ``(path, kind, body)`` for every well-formed element of
+    ``art.draw``."""
+    draw = _art(doc).get("draw")
+    for i, el in enumerate(draw if isinstance(draw, list) else []):
+        if isinstance(el, dict) and len(el) == 1:
+            kind, body = next(iter(el.items()))
+            if isinstance(body, dict):
+                yield ["art", "draw", i, kind], kind, body
+
+
+def _gradients(doc):
+    grads = _art(doc).get("gradients")
+    return grads if isinstance(grads, dict) else {}
+
+
+def _curves(doc):
+    """``(path, body)`` for every curve: in draw, on_fail and art."""
+    for path, kind, body, _layer, _depth in _elements(doc):
+        if kind == "curve":
+            yield path, body
+    for path, kind, body in _art_elements(doc):
+        if kind == "curve":
+            yield path, body
+
+
+def curve_points(d):
+    """The coordinate pairs in a curve's ``d``: one for M and L, two for Q,
+    three for C. Command letters only, so it reads a malformed ``d`` too."""
+    if not isinstance(d, str):
+        return 0
+    return sum(n * d.count(c) for c, n in CURVE_COMMAND_POINTS.items())
+
+
 def _check_s1(doc, ctx):
+    for name, grad in _gradients(doc).items():
+        stops = grad.get("stops") if isinstance(grad, dict) else None
+        offsets = [s[0] for s in stops if isinstance(s, list) and s
+                   and _is_type(s[0], "number")] \
+            if isinstance(stops, list) else []
+        if any(b < a for a, b in zip(offsets, offsets[1:])):
+            yield Refusal("S1", _fmt_path(["art", "gradients", name,
+                                           "stops"]),
+                          "stop offsets must ascend")
     names = [o.get("name") for o in doc.get("options") or []
              if isinstance(o, dict)]
     for name in sorted({n for n in names if names.count(n) > 1},
@@ -520,6 +634,7 @@ def _check_s1(doc, ctx):
     if isinstance(scale.get("angle"), dict) \
             and scale["angle"].get("sweep") == 0:
         yield Refusal("S1", "scale.angle.sweep", "a sweep of 0 draws nothing")
+    yield from _scale_points_refusals(scale.get("points"))
     if kind is None:
         return
     for path, el_kind, body, _layer, _depth in _elements(doc):
@@ -535,6 +650,34 @@ def _check_s1(doc, ctx):
                           "a pivot")
         elif el_kind == "fill_bar" and kind != "axis":
             yield Refusal("S1", where, "fill_bar needs an axis scale")
+
+
+def _scale_points_refusals(points):
+    """``scale.points`` (INS17): a mapping that only ever moves forward along
+    the scale, and stays on it. A value or position out of order would fold
+    the scale back on itself, so one printed numeral would have two pointer
+    positions."""
+    if not isinstance(points, list):
+        return
+    pairs = [p for p in points if isinstance(p, list) and len(p) == 2
+             and all(_is_type(x, "number") for x in p)]
+    if len(pairs) != len(points):
+        return  # the schema pass refuses the malformed pair
+    for i, (_v, f) in enumerate(pairs):
+        if not 0 <= f <= 1:
+            yield Refusal("S1", _fmt_path(["scale", "points", i, 1]),
+                          f"position {f!r} is off the scale: a fraction "
+                          f"from 0 to 1")
+    for i in range(1, len(pairs)):
+        (v0, f0), (v1, f1) = pairs[i - 1], pairs[i]
+        if not v1 > v0:
+            yield Refusal("S1", _fmt_path(["scale", "points", i, 0]),
+                          f"value {v1!r} does not follow {v0!r}: values "
+                          f"strictly ascending")
+        if not f1 > f0:
+            yield Refusal("S1", _fmt_path(["scale", "points", i, 1]),
+                          f"position {f1!r} does not follow {f0!r}: "
+                          f"positions strictly ascending")
 
 
 def _check_b1(doc, ctx):
@@ -557,6 +700,19 @@ def _check_b1(doc, ctx):
             elif _option_kind(doc, value) != "color":
                 yield Refusal("B1", _fmt_path(path + [field]),
                               f"{value!r} is not a declared colour option")
+    ref = _art(doc).get("visible_if")
+    if isinstance(ref, str) and _option_kind(doc, ref) != "boolean":
+        yield Refusal("B1", "art.visible_if",
+                      f"{ref!r} is not a declared boolean option")
+    gradients = _gradients(doc)
+    for path, _kind, body in _art_elements(doc):
+        for field in COLOR_FIELDS:
+            value = body.get(field)
+            if isinstance(value, str) and value.startswith(GRADIENT_PREFIX) \
+                    and value[len(GRADIENT_PREFIX):] not in gradients:
+                yield Refusal("B1", _fmt_path(path + [field]),
+                              f"{value!r} names no gradient in "
+                              f"art.gradients")
     for name, (i, o) in _options(doc).items():
         default = o.get("default")
         if o.get("kind") == "color" and isinstance(default, str) \
@@ -602,6 +758,318 @@ def _check_b5(doc, ctx):
     if count > MAX_ELEMENTS:
         yield Refusal("B5", "draw", f"{count} elements in all, at most "
                       f"{MAX_ELEMENTS}")
+    total = 0
+    for path, body in _curves(doc):
+        n = curve_points(body.get("d"))
+        total += n
+        if n > MAX_CURVE_POINTS:
+            yield Refusal("B5", _fmt_path(path + ["d"]), f"{n} points, at "
+                          f"most {MAX_CURVE_POINTS} in one curve")
+    if total > MAX_FILE_CURVE_POINTS:
+        yield Refusal("B5", "", f"{total} curve points in the file, at most "
+                      f"{MAX_FILE_CURVE_POINTS}")
+    cost = drawing_cost(doc)
+    if cost is None:
+        return
+    if cost["frame"] > MAX_FRAME_COST:
+        yield Refusal("B5", "draw", f"drawing cost {cost['frame']:.1f} canvas "
+                      f"sides each frame (from the first value-bound element "
+                      f"to the last), at most {MAX_FRAME_COST}")
+    if cost["static"] > MAX_STATIC_COST:
+        yield Refusal("B5", "draw", f"drawing cost {cost['static']:.1f} canvas "
+                      f"sides once per cache key (draw and on_fail outside the "
+                      f"value-bound run), at most {MAX_STATIC_COST}")
+    if cost["art"] > MAX_ART_COST:
+        yield Refusal("B5", "art", f"drawing cost {cost['art']:.1f} canvas "
+                      f"sides, at most {MAX_ART_COST}")
+
+
+# --------------------------------------------------------------------------
+# B5's drawing cost (docs/instrument_art_spec.md section 7, INS19). Computed
+# from the geometry in canvas units, without drawing. Lengths are straight-line
+# lengths (a curve's control polygon, which is never shorter than the curve),
+# with the square root written out and every sum a plain left-to-right loop
+# (Python's sum() compensates), so the configurator's twin computes the same
+# number. A group's translate and rotate move an element without changing
+# its lengths, so groups are walked through.
+# --------------------------------------------------------------------------
+
+class _Malformed(Exception):
+    """An element the cost cannot read; the schema pass refuses it."""
+
+
+_MISSING = object()
+_CURVE_NUMBER = re.compile(r"-?[0-9]{1,5}(\.[0-9]{1,2})?")
+
+
+def _n(value):
+    """A JSON number (never a boolean), or _Malformed."""
+    if not _is_type(value, "number"):
+        raise _Malformed
+    return float(value)
+
+
+def _num(body, key, default=_MISSING):
+    if key not in body:
+        if default is _MISSING:
+            raise _Malformed
+        return float(default)
+    return _n(body[key])
+
+
+def _points(value):
+    if not (isinstance(value, list) and value):
+        raise _Malformed
+    out = []
+    for p in value:
+        if not (isinstance(p, list) and len(p) == 2):
+            raise _Malformed
+        out.append((_n(p[0]), _n(p[1])))
+    return out
+
+
+def _dist(x1, y1, x2, y2):
+    dx, dy = x2 - x1, y2 - y1
+    return math.sqrt(dx * dx + dy * dy)
+
+
+def _extent(points):
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    return max(max(xs) - min(xs), max(ys) - min(ys)) if points else 0.0
+
+
+def _path_cost(side, stroke_len, fill_len, segments, width, dash, extent):
+    """One path's cost in canvas sides. ``width`` is 0 for a path drawn with
+    no outline. Its outline is the stroke's two edges, the fill's edge and
+    part of the width at every segment. The outline per unit of extent
+    approximates how many times one row crosses it, which is what makes a
+    single dense path cost more than the same lines drawn apart. Each dash is
+    a piece of its own, with both ends across the full width."""
+    pieces = 0.0
+    if width > 0 and dash:
+        period = 0.0
+        for d in dash:
+            period += max(d, MIN_DASH * width)
+        pieces = stroke_len * len(dash) / (2 * period)
+    outline = (2 * stroke_len + fill_len + COST_WIDTH * width * segments
+               + 2 * width * pieces) / side
+    reach = (extent + width) / side
+    density = min(outline / reach, COST_DENSITY_MAX) if reach > 0 else 0.0
+    return outline * (1 + COST_DENSITY * density) \
+        + COST_POINT * (segments + pieces)
+
+
+def _text_cost(side, glyphs, size):
+    return glyphs * (COST_GLYPH + COST_GLYPH_SIZE * size / side)
+
+
+def _curve_geometry(d, filled):
+    """``(length, segments, extent)`` of a curve's control polygon. A filled
+    open subpath is closed, as the painters fill it."""
+    if not isinstance(d, str):
+        raise _Malformed
+    toks = d.split(" ")
+    i, length, segments, pts = 0, 0.0, 0, []
+    start = cur = None
+
+    def close():
+        nonlocal length
+        if start is not None:
+            length += _dist(*cur, *start)
+
+    while i < len(toks):
+        cmd = toks[i]
+        i += 1
+        if cmd == "Z":
+            if start is not None:
+                length += _dist(*cur, *start)
+                segments += 1
+                cur = start
+            continue
+        if cmd not in CURVE_COMMAND_POINTS or i + 2 * CURVE_COMMAND_POINTS[
+                cmd] > len(toks) or (cmd != "M" and cur is None):
+            raise _Malformed
+        coords = []
+        for _k in range(CURVE_COMMAND_POINTS[cmd]):
+            x, y = toks[i], toks[i + 1]
+            if not (_CURVE_NUMBER.fullmatch(x) and _CURVE_NUMBER.fullmatch(y)):
+                raise _Malformed
+            coords.append((float(x), float(y)))
+            i += 2
+        pts += coords
+        if cmd == "M":
+            if filled:
+                close()
+            start = cur = coords[0]
+            continue
+        for p in coords:
+            length += _dist(*cur, *p)
+            cur = p
+        segments += 1
+    if filled:
+        close()
+    return length, segments, _extent(pts)
+
+
+def _range(scale):
+    rng = scale.get("range")
+    rng = rng if isinstance(rng, dict) else {}
+    lo, hi = rng.get("from"), rng.get("to")
+    if _is_type(lo, "number") and _is_type(hi, "number"):
+        return float(lo), float(hi)
+    return None
+
+
+def _label_glyphs(scale, decimals):
+    """The longest tick label's characters: the larger end of a literal range,
+    its sign and decimals; a range from the key's limits is unknown."""
+    frac = int(decimals) + 1 if decimals else 0
+    rng = _range(scale)
+    if rng is None:
+        return COST_AUX_LABEL + frac
+    lo, hi = rng
+    return len(str(int(max(abs(lo), abs(hi))))) \
+        + (1 if min(lo, hi) < 0 else 0) + frac
+
+
+def _marks(scale, every):
+    if not every > 0:
+        raise _Malformed
+    rng = _range(scale)
+    if rng is None:
+        return MAX_MARKS
+    lo, hi = rng
+    return min(MAX_MARKS, math.floor(abs(hi - lo) / every + 1e-9) + 1)
+
+
+def _text(value):
+    if not isinstance(value, str):
+        raise _Malformed
+    return len(value)
+
+
+def _element_cost(side, scale, kind, body):
+    stroked = "stroke" in body and _num(body, "width", 1) > 0
+    width = _num(body, "width", 1) if stroked else 0.0
+    filled = "fill" in body
+    dash = None
+    if stroked and "dash" in body:
+        if not isinstance(body["dash"], list):
+            raise _Malformed
+        dash = [_n(d) for d in body["dash"]]
+
+    def path(stroke_len, fill_len, segments, extent):
+        return _path_cost(side, stroke_len if stroked else 0.0,
+                          fill_len if filled else 0.0, segments, width, dash,
+                          extent)
+
+    if kind == "line":
+        p = [(_num(body, "x1"), _num(body, "y1")),
+             (_num(body, "x2"), _num(body, "y2"))]
+        return path(_dist(*p[0], *p[1]), 0.0, 1, _extent(p))
+    if kind in ("polyline", "polygon", "pointer"):
+        p = _points(body.get("shape" if kind == "pointer" else "points"))
+        length = 0.0
+        for a, b in zip(p, p[1:]):
+            length += _dist(*a, *b)
+        if kind == "polyline":
+            return path(length, 0.0, len(p) - 1, _extent(p))
+        length += _dist(*p[-1], *p[0])
+        return path(length, length, len(p), _extent(p))
+    if kind == "rect":
+        w, h = _num(body, "w"), _num(body, "h")
+        return path(2 * (w + h), 2 * (w + h), 4, max(w, h))
+    if kind == "circle":
+        r = _num(body, "r")
+        return path(2 * math.pi * r, 2 * math.pi * r, 1, 2 * r)
+    if kind == "arc":
+        r = _num(body, "r")
+        return path(r * abs(_num(body, "sweep")) * math.pi / 180, 0.0, 1,
+                    2 * r)
+    if kind == "curve":
+        length, segments, extent = _curve_geometry(body.get("d"), filled)
+        return path(length, length, segments, extent)
+    if kind in ("text", "readout"):
+        size = _num(body, "size")
+        glyphs = _text(body.get("text")) if kind == "text" else \
+            _text(body.get("mask")) + 1
+        cost = _text_cost(side, glyphs, size)
+        if body.get("box") is True:
+            # The evaluator's frame, drawn with width 1.
+            w = size * (CHAR_ADVANCE * glyphs + 2 * BOX_PAD)
+            cost += _path_cost(side, 2 * (w + BOX_HEIGHT * size), 0.0, 4,
+                               1.0, None, w)
+        return cost
+    if kind == "ticks":
+        length = _num(body, "length")
+        return _marks(scale, _num(body, "every")) * _path_cost(
+            side, length, 0.0, 1, _num(body, "width", 1), None, length)
+    if kind == "tick_labels":
+        return _marks(scale, _num(body, "every")) * _text_cost(
+            side, _label_glyphs(scale, _num(body, "decimals", 0)),
+            _num(body, "size"))
+    if kind not in ("bands", "fill_bar"):
+        return 0.0
+    w = _num(body, "width")
+    if kind == "bands" and isinstance(scale.get("angle"), dict):
+        r = _num(body, "r")
+        return _path_cost(side, r * abs(_num(scale["angle"], "sweep"))
+                          * math.pi / 180, 0.0, COST_BANDS, w, None, 2 * r)
+    axis = scale.get("axis")
+    if not isinstance(axis, dict):
+        raise _Malformed
+    length = _dist(_num(axis, "x1"), _num(axis, "y1"), _num(axis, "x2"),
+                   _num(axis, "y2"))
+    if kind == "bands":
+        return _path_cost(side, 0.0, 2 * length + 2 * COST_BANDS * w,
+                          COST_BANDS, 0.0, None, max(length, w))
+    return _path_cost(side, 0.0, 2 * (length + w), 4, 0.0, None,
+                      max(length, w))
+
+
+def frame_run(kinds):
+    """``(start, stop)``: the elements drawn every frame, as positions in
+    ``kinds``, the kinds of ``draw`` then ``on_fail`` in paint order, groups
+    walked through (INS20). The run goes from the first value-bound element to
+    the last, so every static element below it or above it can be drawn once
+    per cache key and keep its place in the paint order. With no value-bound
+    element the run is empty and at the end."""
+    live = [i for i, kind in enumerate(kinds) if kind in VALUE_BOUND_KINDS]
+    if not live:
+        return len(kinds), len(kinds)
+    return live[0], live[-1] + 1
+
+
+def drawing_cost(doc):
+    """B5's drawing cost in canvas sides: ``{"frame": draw and on_fail from
+    the first value-bound element to the last, "static": the rest of draw and
+    on_fail, "art": art}``, or None when the canvas or scale is not readable
+    (the schema pass refuses those). Every element counts, whatever its
+    ``visible_if``; ticks and labels count the evaluator's 128 marks when the
+    range comes from the key's limits. An element the cost cannot read is
+    left out: the schema pass refuses it."""
+    canvas, scale = doc.get("canvas"), doc.get("scale")
+    try:
+        side = max(_num(canvas, "width"), _num(canvas, "height"))
+    except (_Malformed, TypeError):
+        return None
+    if not (side > 0 and isinstance(scale, dict)):
+        return None
+
+    def total(elements):
+        cost = 0.0
+        for kind, body in elements:
+            try:
+                cost += _element_cost(side, scale, kind, body)
+            except _Malformed:
+                continue
+        return cost
+    leaves = [(k, b) for _p, k, b, _l, _d in _elements(doc) if k != "group"]
+    start, stop = frame_run([k for k, _b in leaves])
+    return {"frame": total(leaves[start:stop]),
+            "static": total(leaves[:start] + leaves[stop:]),
+            "art": total((k, b) for _p, k, b in _art_elements(doc))}
 
 
 def is_red_or_amber(hex_color):
@@ -614,6 +1082,18 @@ def is_red_or_amber(hex_color):
     hue, sat, val = colorsys.rgb_to_hsv(r, g, b)
     hue *= 360
     return sat >= 0.5 and val >= 0.35 and (hue <= 50 or hue >= 335)
+
+
+def _is_red_or_amber_literal(value):
+    """A literal ``#rrggbb`` or ``#rrggbbaa`` in B6's window, whatever its
+    alpha."""
+    return isinstance(value, str) and re.fullmatch(
+        "#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?", value) is not None \
+        and is_red_or_amber(value[:7])
+
+
+_ART_B6 = ("in art, red and amber are refused: a limit marking comes from "
+           "the key's limits (the family's bands), never from the picture")
 
 
 def _red_or_amber_reason(doc, value):
@@ -662,6 +1142,21 @@ def _check_b6(doc, ctx):
                 yield Refusal("B6", where, f"{reason}; outside on_fail, red "
                               f"and amber come only from the key's limits "
                               f"(bands, or fill: band)")
+    for path, _kind, body in _art_elements(doc):
+        for field in COLOR_FIELDS:
+            value = body.get(field)
+            if _is_red_or_amber_literal(value):
+                yield Refusal("B6", _fmt_path(path + [field]),
+                              f"{value} is red or amber; {_ART_B6}")
+    for name, grad in _gradients(doc).items():
+        stops = grad.get("stops") if isinstance(grad, dict) else None
+        for i, stop in enumerate(stops if isinstance(stops, list) else []):
+            value = stop[1] if isinstance(stop, list) and len(stop) > 1 \
+                else None
+            if _is_red_or_amber_literal(value):
+                yield Refusal("B6", _fmt_path(["art", "gradients", name,
+                                               "stops", i]),
+                              f"{value} is red or amber; {_ART_B6}")
 
 
 def _check_b9(doc, ctx):

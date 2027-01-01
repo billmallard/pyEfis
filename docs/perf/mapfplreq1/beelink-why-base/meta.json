@@ -1,0 +1,92 @@
+{
+ "config": "beelink-why-base",
+ "processes": 1,
+ "second_content": null,
+ "feed_hz": 20.0,
+ "secs": 90.0,
+ "host": "beelinkpyefis",
+ "rev": "9916d7b5c2fd1bc4413dda9efa6cf15961da2473",
+ "started": "2026-12-30T16:24:40+0000",
+ "platform": {
+  "board": "AZW MINI S",
+  "cpu_model": "Intel(R) N150",
+  "cpu_stepping": "0",
+  "microcode": "0x21",
+  "cpus_online": "0-3",
+  "cpus_online_count": 4,
+  "cpufreq": [
+   {
+    "policy": "policy0",
+    "cpus": "0",
+    "driver": "intel_pstate",
+    "governor": "powersave",
+    "min_khz": 700000,
+    "max_khz": 3600000,
+    "hw_min_khz": 700000,
+    "hw_max_khz": 3600000,
+    "cur_khz": 3354354
+   },
+   {
+    "policy": "policy1",
+    "cpus": "1",
+    "driver": "intel_pstate",
+    "governor": "powersave",
+    "min_khz": 700000,
+    "max_khz": 3600000,
+    "hw_min_khz": 700000,
+    "hw_max_khz": 3600000,
+    "cur_khz": 3530611
+   },
+   {
+    "policy": "policy2",
+    "cpus": "2",
+    "driver": "intel_pstate",
+    "governor": "powersave",
+    "min_khz": 700000,
+    "max_khz": 3600000,
+    "hw_min_khz": 700000,
+    "hw_max_khz": 3600000,
+    "cur_khz": 3400000
+   },
+   {
+    "policy": "policy3",
+    "cpus": "3",
+    "driver": "intel_pstate",
+    "governor": "powersave",
+    "min_khz": 700000,
+    "max_khz": 3600000,
+    "hw_min_khz": 700000,
+    "hw_max_khz": 3600000,
+    "cur_khz": 2893617
+   }
+  ],
+  "governor": "powersave",
+  "intel_pstate": {
+   "status": "active",
+   "no_turbo": 0,
+   "min_perf_pct": 19,
+   "max_perf_pct": 100
+  },
+  "affinity": "0-3",
+  "affinity_count": 4,
+  "throttle": {
+   "core_throttle_count": [
+    6304,
+    6304,
+    6304,
+    6304
+   ],
+   "package_throttle_count": 6304
+  },
+  "temperature_c": {
+   "acpitz": 27.8,
+   "x86_pkg_temp": 63.0
+  },
+  "soc_temp_c": 63.0,
+  "kernel_cmdline": "BOOT_IMAGE=/vmlinuz-7.0.0-30-generic root=/dev/mapper/ubuntu--vg-ubuntu--lv ro"
+ },
+ "bench": "beelink",
+ "issue": "AER-9471",
+ "tree": "base",
+ "feed_keys": "all"
+}

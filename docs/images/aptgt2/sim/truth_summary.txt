@@ -1,0 +1,6 @@
+best offset: truth_t = epoch - 1797589645.75  (session start + 22.75 s), mean |VS diff| 76.9 fpm over 170 bus samples
+ALT hold before                            n=159 mean_vs=    -7 min=   -44 max=    27 alt  6965-> 6961 alt_status=[2] servos=[1]
+VSSEL +500, settled (10 s after the step)  n=260 mean_vs=   496 min=   492 max=   509 alt  7024-> 7470 alt_status=[1] servos=[1]
+VSSEL -500, settled                        n=256 mean_vs=  -504 min=  -554 max=  -404 alt  7438-> 6994 alt_status=[1] servos=[1]
+VSSEL 0, settled                           n=115 mean_vs=    21 min=   -43 max=    77 alt  6962-> 6970 alt_status=[1] servos=[1]
+ALT hold after                             n=193 mean_vs=     2 min=   -29 max=    36 alt  6971-> 6972 alt_status=[2] servos=[1]

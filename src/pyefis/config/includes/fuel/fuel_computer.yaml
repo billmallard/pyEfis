@@ -1,0 +1,77 @@
+# Fuel computer (FUELC4, pyEfis#814, CAP-304): fuel used, fuel remaining by
+# flow and endurance, and the fuel-load control, in one strip.
+#
+# Every figure is a key the gateway's `fuel` plugin writes (fix-gateway
+# doc/fuel_keys.md); the display computes none of them. FUELREM fails until a
+# load is set and reads bad while FUELSTAT carries RESTORED or GAP; ENDUR
+# carries FUELREM's flags and reads bad while the flow is 0. Each shows in
+# the gauges' own failed or stale look. All quantities are usable gallons.
+#
+# FUEL LOAD: touch to set the load (FULL, TABS, SET, ADD, TANKS, SAME, and AS
+# OF START). docs/fuel_computer.md.
+#
+# Grid: 10 rows by 100 columns; place it with that shape.
+instruments:
+  - type: static_text
+    row: 2
+    column: 0
+    span:
+      rows: 6
+      columns: 8
+    options:
+      text: USED
+      font_mask: USED
+  - type: numeric_display
+    row: 0
+    column: 8
+    span:
+      rows: 10
+      columns: 17
+    options:
+      dbkey: FUELUSED
+      decimal_places: 1
+      font_mask: "000.0"
+  - type: static_text
+    row: 2
+    column: 26
+    span:
+      rows: 6
+      columns: 7
+    options:
+      text: REM
+      font_mask: REM
+  - type: numeric_display
+    row: 0
+    column: 33
+    span:
+      rows: 10
+      columns: 17
+    options:
+      dbkey: FUELREM
+      decimal_places: 1
+      font_mask: "000.0"
+  - type: static_text
+    row: 2
+    column: 51
+    span:
+      rows: 6
+      columns: 7
+    options:
+      text: END
+      font_mask: END
+  - type: numeric_display
+    row: 0
+    column: 58
+    span:
+      rows: 10
+      columns: 17
+    options:
+      dbkey: ENDUR
+      value_format: "h:mm"
+      font_mask: "00:00"
+  - type: fuel_load
+    row: 0
+    column: 76
+    span:
+      rows: 10
+      columns: 24

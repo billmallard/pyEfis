@@ -1,0 +1,112 @@
+Option descriptor diff, part 11 (CAS window, CAS marker): origin/dev (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+options changed: 13 (cas_marker 6, cas_window 7)
+fields changed, options per field: group 13, help 6, tier 13, unit 3
+fields that reach the widget or the save (kind, default, enum, apply, binding, token, step, minimum, maximum), and labels, changed: 0
+no option gained a range (background opacity stays without one; see the PR)
+
+cas_marker.advisory_color.group
+  - ''
+  + 'colour'
+cas_marker.advisory_color.help
+  - 'advisory lines (white, as G3X and SkyView)'
+  + 'colour of the advisory lines, the least urgent level; white by default'
+cas_marker.advisory_color.tier
+  - ''
+  + 'advanced'
+cas_marker.background_color.group
+  - ''
+  + 'colour'
+cas_marker.background_color.tier
+  - ''
+  + 'advanced'
+cas_marker.background_opacity.group
+  - ''
+  + 'colour'
+cas_marker.background_opacity.help
+  - '0 (clear) to 1 (opaque)'
+  + 'how solid the fill behind the lines is, from 0 (clear) to 1 (solid); a value outside that is held at the nearer end'
+cas_marker.background_opacity.tier
+  - ''
+  + 'advanced'
+cas_marker.background_opacity.unit
+  - ''
+  + 'none'
+cas_marker.caution_color.group
+  - ''
+  + 'colour'
+cas_marker.caution_color.tier
+  - ''
+  + 'advanced'
+cas_marker.status_path.group
+  - ''
+  + 'data'
+cas_marker.status_path.help
+  - "the updater's status.json, read for CATALOG REFUSED"
+  + "the data updater's status file on the device, read so the window can show CATALOG REFUSED; every alerting window on a display reads the first one's file"
+cas_marker.status_path.tier
+  - ''
+  + 'advanced'
+cas_marker.warning_color.group
+  - ''
+  + 'colour'
+cas_marker.warning_color.tier
+  - ''
+  + 'advanced'
+cas_window.advisory_color.group
+  - ''
+  + 'colour'
+cas_window.advisory_color.help
+  - 'advisory lines (white, as G3X and SkyView)'
+  + 'colour of the advisory lines, the least urgent level; white by default'
+cas_window.advisory_color.tier
+  - ''
+  + 'advanced'
+cas_window.background_color.group
+  - ''
+  + 'colour'
+cas_window.background_color.tier
+  - ''
+  + 'advanced'
+cas_window.background_opacity.group
+  - ''
+  + 'colour'
+cas_window.background_opacity.help
+  - '0 (clear) to 1 (opaque)'
+  + 'how solid the fill behind the lines is, from 0 (clear) to 1 (solid); a value outside that is held at the nearer end'
+cas_window.background_opacity.tier
+  - ''
+  + 'advanced'
+cas_window.background_opacity.unit
+  - ''
+  + 'none'
+cas_window.caution_color.group
+  - ''
+  + 'colour'
+cas_window.caution_color.tier
+  - ''
+  + 'advanced'
+cas_window.lines.group
+  - ''
+  + 'display'
+cas_window.lines.tier
+  - ''
+  + 'basic'
+cas_window.lines.unit
+  - ''
+  + 'none'
+cas_window.status_path.group
+  - ''
+  + 'data'
+cas_window.status_path.help
+  - "the updater's status.json, read for CATALOG REFUSED"
+  + "the data updater's status file on the device, read so the window can show CATALOG REFUSED; every alerting window on a display reads the first one's file"
+cas_window.status_path.tier
+  - ''
+  + 'advanced'
+cas_window.warning_color.group
+  - ''
+  + 'colour'
+cas_window.warning_color.tier
+  - ''
+  + 'advanced'

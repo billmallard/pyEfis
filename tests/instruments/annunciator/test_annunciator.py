@@ -576,7 +576,9 @@ def test_button_conditions_use_the_shared_evaluator(monkeypatch):
         _db_data={}, _conditions=[{"when": "X eq 1", "actions": []}],
         _dbkey=SimpleNamespace(value=False, key="K"),
         parent=SimpleNamespace(screenName="S", parent=SimpleNamespace(
-            getRunningScreen=lambda: "S")))
+            getRunningScreen=lambda: "S")),
+        _applyStyle=lambda: None)
+    b._processConditions = lambda clicked: button.Button._processConditions(b, clicked)
     button.Button.processConditions(b)
     assert calls == ["X eq 1"]
 

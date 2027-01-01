@@ -25,12 +25,23 @@ from PyQt6.QtWidgets import *
 from pyefis import common
 import pyavtools.fix as fix
 from pyefis import common
+from pyefis.common import non_finite
+from pyefis.common.heading import heading_text
 from pyefis.instruments import helpers
-from pyefis.instruments.helpers import bugs
+from pyefis.instruments.helpers import approach_level, bugs
 from pyefis.instruments import conditions
 from pyefis.instruments import edit_focus
 from pyefis.screens import instrument_table
 from pyefis import display_metrics
+
+
+def _deg(v):
+    """A readout box's heading/course text; ``---°`` when the value is unusable."""
+    try:
+        return heading_text(v)
+    except Exception:
+        return "---°"
+
 
 # TODO: Add CDI and Glide Slope indicators and tick marks but make them
 #       configurable.
@@ -39,6 +50,13 @@ from pyefis import display_metrics
 #: the drop-shadow clearance below has to know how much room already exists
 #: before reserving any more (pyEfis#158) -- the two must not drift apart.
 ROSE_EDGE_MARGIN = 5.0
+# readout_layout: inside (RND1a) -- the readouts' places inside the rose, in
+# rose radii from the centre. The boxes sit on the diagonals at about 0.6 r,
+# inside the numeral ring, clear of the course pointer's on-course line.
+INSIDE_BOX_X = 0.42
+INSIDE_BOX_Y = 0.42
+INSIDE_MAG_Y = 0.97     # top of the actual-heading window, just under the rim
+INSIDE_MAG_FILL_ALPHA = 0.9
 #: Width of the rose's rim glow, as a fraction of the rose's own radius --
 #: about 10 px at the panel sizes this instrument is flown at. Deliberately NOT
 #: helpers.SHADOW_BLUR_RATIO: that one is a fraction of the label font, which
@@ -112,6 +130,10 @@ ADFMODE_OFF, ADFMODE_ANT = 0, 1
 class HSI(QGraphicsView):
     def __init__(self, parent=None, font_size=15, font_percent=None, fg_color=Qt.GlobalColor.white, bg_color=Qt.GlobalColor.black, gsi_enabled=False, cdi_enabled=False, font_family="DejaVu Sans Condensed"):
         super(HSI, self).__init__(parent)
+        # The keys holding NaN or inf (NANDISP1). Each is a failed value:
+        # ORed into that key's validity test below, never stored as drawn
+        # state, cleared by the key's next finite value. See _finite().
+        self._nonfinite = set()
         self.setStyleSheet("background-color: rgba(0, 0, 0, 0%); border: 0px")
         self.font_family = font_family
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -172,7 +194,7 @@ class HSI(QGraphicsView):
         # P5a redesign option defaults (must match the InstrumentSpec Prop
         # defaults; the screenbuilder overrides these from the config).
         self.center_symbol = "aircraft"   # ownship glyph; 'none' hides
-        self.readout_layout = "top_panel"  # top_panel | corners | split | none
+        self.readout_layout = "top_panel"  # top_panel | corners | split | inside | none
         self.numeral_scale = 1.5           # rose numeral size multiplier
         self.depth_rings = False           # faint inner rings (off by default)
         # Soft drop shadow on the static elements -- rose disc, readout panel,
@@ -225,7 +247,7 @@ class HSI(QGraphicsView):
         self.labels = list()
 
         self.item = bugs.item_or_failed("COURSE")
-        self._courseSelect = self.item.value
+        self._courseSelect = self._finite("COURSE", self.item.value, 0.0)
         self.item.valueChanged[float].connect(self.setCoursePointer)
         self.item.oldChanged[bool].connect(self.setCourseOld)
         self.item.badChanged[bool].connect(self.setCourseBad)
@@ -236,7 +258,7 @@ class HSI(QGraphicsView):
 
         if self.cdi_enabled:
             self.cdidb = bugs.item_or_failed("CDI")
-            self._courseDeviation = self.cdidb.value
+            self._courseDeviation = self._finite("CDI", self.cdidb.value, 0.0)
             self.cdidb.valueChanged[float].connect(self.setCdi)
             self.cdidb.oldChanged[bool].connect(self.setCdiOld)
             self.cdidb.badChanged[bool].connect(self.setCdiBad)
@@ -250,7 +272,8 @@ class HSI(QGraphicsView):
             self._CdiFail = False
         if self.gsi_enabled:
             self.gsidb = bugs.item_or_failed("GSI")
-            self._glideSlopeIndicator = self.gsidb.value
+            self._glideSlopeIndicator = self._finite("GSI", self.gsidb.value,
+                                                     0.0)
             self.gsidb.valueChanged[float].connect(self.setGsi)
             self.gsidb.oldChanged[bool].connect(self.setGsiOld)
             self.gsidb.badChanged[bool].connect(self.setGsiBad)
@@ -264,7 +287,7 @@ class HSI(QGraphicsView):
             self._GsiFail = False
 
         self.head = bugs.item_or_failed("HEAD")
-        self._heading = self.head.value
+        self._heading = self._finite("HEAD", self.head.value, 0.0)
         self.head.valueChanged[float].connect(self.setHeading)
         self.head.oldChanged[bool].connect(self.setHeadOld)
         self.head.badChanged[bool].connect(self.setHeadBad)
@@ -288,7 +311,7 @@ class HSI(QGraphicsView):
         self.hdg_bug_item = None
         try:
             self.hdgbugdb = fix.db.get_item("HEADBUG")
-            self._hdgBug = self.hdgbugdb.value or 0.0
+            self._hdgBug = self._finite("HEADBUG", self.hdgbugdb.value) or 0.0
             self.hdgbugdb.valueChanged[float].connect(self.setHdgBug)
             self.hdgbugdb.oldChanged[bool].connect(self.setHdgBugOld)
             self.hdgbugdb.badChanged[bool].connect(self.setHdgBugBad)
@@ -337,7 +360,7 @@ class HSI(QGraphicsView):
         self.track_item = None
         try:
             self.trackdb = fix.db.get_item("TRACKM")
-            self._track = self.trackdb.value or 0.0
+            self._track = self._finite("TRACK", self.trackdb.value) or 0.0
             self.trackdb.valueChanged[float].connect(self.setTrack)
             self.trackdb.oldChanged[bool].connect(self.setTrackOld)
             self.trackdb.badChanged[bool].connect(self.setTrackBad)
@@ -349,7 +372,7 @@ class HSI(QGraphicsView):
             self.trackdb = None
         try:
             self.gsdb = fix.db.get_item("GS")
-            self._gs = self.gsdb.value or 0.0
+            self._gs = self._finite("GS", self.gsdb.value) or 0.0
             self.gsdb.valueChanged[float].connect(self.setGs)
             self.gsdb.oldChanged[bool].connect(self.setGsOld)
             self.gsdb.badChanged[bool].connect(self.setGsBad)
@@ -367,7 +390,7 @@ class HSI(QGraphicsView):
         self._RotFail = True
         try:
             self.rotdb = fix.db.get_item("ROT")
-            self._rot = self.rotdb.value or 0.0
+            self._rot = self._finite("ROT", self.rotdb.value) or 0.0
             self.rotdb.valueChanged[float].connect(self.setRot)
             self.rotdb.oldChanged[bool].connect(self.setRotOld)
             self.rotdb.badChanged[bool].connect(self.setRotBad)
@@ -385,7 +408,7 @@ class HSI(QGraphicsView):
         self._navsrc = None
         try:
             self.navsrcdb = fix.db.get_item("NAVSRC")
-            self._navsrc = self.navsrcdb.value
+            self._navsrc = self._finite("NAVSRC", self.navsrcdb.value)
             self.navsrcdb.valueChanged[float].connect(self.setNavsrc)
         except Exception:
             self.navsrcdb = None
@@ -395,7 +418,7 @@ class HSI(QGraphicsView):
         self._navtype = None
         try:
             self.navtypedb = fix.db.get_item("NAVTYPE")
-            self._navtype = self.navtypedb.value
+            self._navtype = self._finite("NAVTYPE", self.navtypedb.value)
             self.navtypedb.valueChanged[float].connect(self.setNavtype)
         except Exception:
             self.navtypedb = None
@@ -407,7 +430,7 @@ class HSI(QGraphicsView):
         self._navsupp = None
         try:
             self.navsuppdb = fix.db.get_item("NAVSUPP")
-            self._navsupp = self.navsuppdb.value
+            self._navsupp = self._finite("NAVSUPP", self.navsuppdb.value)
             self.navsuppdb.valueChanged[float].connect(self.setNavsupp)
         except Exception:
             self.navsuppdb = None
@@ -418,7 +441,7 @@ class HSI(QGraphicsView):
         self._gsv = None
         try:
             self.gsvdb = fix.db.get_item("GSV")
-            self._gsv = self.gsvdb.value
+            self._gsv = self._finite("GSV", self.gsvdb.value)
             self.gsvdb.valueChanged[float].connect(self.setGsv)
         except Exception:
             self.gsvdb = None
@@ -430,7 +453,7 @@ class HSI(QGraphicsView):
         self._cdiv = None
         try:
             self.cdivdb = fix.db.get_item("CDIV")
-            self._cdiv = self.cdivdb.value
+            self._cdiv = self._finite("CDIV", self.cdivdb.value)
             self.cdivdb.valueChanged[float].connect(self.setCdiv)
         except Exception:
             self.cdivdb = None
@@ -441,24 +464,49 @@ class HSI(QGraphicsView):
         self._fplstate = None
         try:
             self.fplstatedb = fix.db.get_item("FPLSTATE")
-            self._fplstate = self.fplstatedb.value
+            self._fplstate = self._finite("FPLSTATE", self.fplstatedb.value)
             self.fplstatedb.valueChanged[self.fplstatedb.dtype].connect(self.setFplstate)
         except Exception:
             self.fplstatedb = None
         self._gpssrc = None
         try:
             self.gpssrcdb = fix.db.get_item("GPSSRC")
-            self._gpssrc = self.gpssrcdb.value
+            self._gpssrc = self._finite("GPSSRC", self.gpssrcdb.value)
             self.gpssrcdb.valueChanged[self.gpssrcdb.dtype].connect(self.setGpssrc)
         except Exception:
             self.gpssrcdb = None
+        # The internal plan's vertical flag (VNAV3, billmallard/pyEfis#619):
+        # FPLVFLGC non-zero on the GP path (FPLVMODE) is a held approach level
+        # whose glidepath is flagged. The engine then writes FPLGSV 0, which
+        # alone would remove the GS scale as if no glidepath existed; with the
+        # flag it is expected, and flagged. Defensive; absent (an older
+        # gateway) -> the GS follows GSV alone, as before.
+        self._fplvflgc = None
+        self._fplvmode = None
+        for key, attr, slot in (("FPLVFLGC", "_fplvflgc", self.setFplvflgc),
+                                ("FPLVMODE", "_fplvmode", self.setFplvmode)):
+            try:
+                item = fix.db.get_item(key)
+                setattr(self, attr, self._finite(key, item.value))
+                item.valueChanged[item.dtype].connect(slot)
+            except Exception:
+                pass
+        # The approach service level under the GPS source annunciation
+        # (VNAV3; helpers.approach_level): FPLAPRLVL, coloured by FPLAPR and
+        # FPLVFLGC. Read at paint with each key's quality. Defensive; absent
+        # (an older gateway) -> nothing is drawn, as before.
+        self._level_bindings = {}
+        for key in ("FPLAPRLVL", "FPLAPR", "FPLVFLGC"):
+            binding = bugs.BugBinding(key, self, warn=False)
+            binding.changed.connect(self._level_changed)
+            self._level_bindings[key] = binding
         # VOR TO/FROM for the selected source (TOFROM: 0=off/flag, 1=TO, 2=FROM).
         # Drawn as a triangle on the course line; hidden when 0 (LOC/GPS or no
         # signal). Defensive; absent -> not shown.
         self._tofrom = 0
         try:
             self.tofromdb = fix.db.get_item("TOFROM")
-            self._tofrom = self.tofromdb.value or 0
+            self._tofrom = self._finite("TOFROM", self.tofromdb.value) or 0
             self.tofromdb.valueChanged[float].connect(self.setTofrom)
         except Exception:
             self.tofromdb = None
@@ -486,7 +534,7 @@ class HSI(QGraphicsView):
             try:
                 _it = fix.db.get_item("BRG%d" % _n)
                 self.brgdb[_n] = _it
-                self._brg[_n] = _it.value or 0.0
+                self._brg[_n] = self._finite("BRG%d" % _n, _it.value) or 0.0
                 self._brgOld[_n] = _it.old
                 self._brgBad[_n] = _it.bad
                 self._brgFail[_n] = _it.fail
@@ -503,7 +551,7 @@ class HSI(QGraphicsView):
             try:
                 _si = fix.db.get_item("BRG%dSRC" % _n)
                 self.brgsrcdb[_n] = _si
-                self._brgSrc[_n] = _si.value
+                self._brgSrc[_n] = self._finite("BRG%dSRC" % _n, _si.value)
                 _si.valueChanged[float].connect(
                     lambda v, n=_n: self._setBrgSrc(n, v))
             except Exception:
@@ -869,6 +917,8 @@ class HSI(QGraphicsView):
         return QPolygonF(points)
 
     def setHdgBug(self, value):
+        if self._finite_changed("HEADBUG", value):
+            return
         if value != self._hdgBug:
             self._hdgBug = common.bounds(0, 360, value)
             if self.hdg_bug_item is not None:
@@ -894,7 +944,8 @@ class HSI(QGraphicsView):
         """The heading bug's colour by HEADBUG quality (HSI-FAIL-001): None on
         fail or with no HEADBUG key (no bug), grey on old or bad, else
         heading_bug_color."""
-        if self._HdgBugFail or self.hdgbugdb is None:
+        if (self._HdgBugFail or self.hdgbugdb is None
+                or "HEADBUG" in self._nonfinite):
             return None
         if self._HdgBugOld or self._HdgBugBad:
             return QColor(_DEGRADED_GREY)
@@ -920,10 +971,12 @@ class HSI(QGraphicsView):
         # speed gate (GPS track is noise near zero groundspeed).
         if not getattr(self, "track_indicator_enabled", False):
             return False
-        if self._TrackOld or self._TrackBad or self._TrackFail:
+        if (self._TrackOld or self._TrackBad or self._TrackFail
+                or "TRACK" in self._nonfinite):
             return False
         if self.gsdb is not None and (
                 self._GsOld or self._GsBad or self._GsFail
+                or "GS" in self._nonfinite
                 or self._gs < self.track_min_speed):
             return False
         return True
@@ -937,12 +990,18 @@ class HSI(QGraphicsView):
             self.track_item.setPolygon(self._track_diamond_polygon())
 
     def setTrack(self, value):
+        if self._finite("TRACK", value) is None:
+            self._update_track()
+            return
         v = common.bounds(0, 360, value)
         if v != self._track:
             self._track = v
             self._update_track()
 
     def setGs(self, value):
+        if self._finite("GS", value) is None:
+            self._update_track()
+            return
         if value != self._gs:
             self._gs = value
             self._update_track()
@@ -985,7 +1044,8 @@ class HSI(QGraphicsView):
         depend on HEAD: the arc hangs off the fixed lubber line, not the card."""
         if not getattr(self, "turn_rate_enabled", False) or self.rotdb is None:
             return False
-        return not (self._RotOld or self._RotBad or self._RotFail)
+        return not (self._RotOld or self._RotBad or self._RotFail
+                    or "ROT" in self._nonfinite)
 
     def _turn_trend_deg(self):
         """(signed heading change in TURN_TREND_SECONDS, capped?). + = right."""
@@ -1002,6 +1062,8 @@ class HSI(QGraphicsView):
         return (-std, -std / 2.0, std / 2.0, std)
 
     def setRot(self, value):
+        if self._finite_changed("ROT", value):
+            return
         if value != self._rot:
             self._rot = value
             if self.isVisible() and self._turn_trend_shown():
@@ -1155,6 +1217,80 @@ class HSI(QGraphicsView):
             del cache[next(iter(cache))]
         return img
 
+    # Cropped blits of the paint's widget-sized cache images (HSIPAINT1,
+    # pyEfis#1096). The rose, the overlay and the readout shadow are each a
+    # full-widget image that is mostly transparent; copying only the part
+    # that holds pixels is the same per-pixel blend on fewer pixels, so the
+    # frame is pixel-identical (helpers.opaque_rect). Only a 1:1 blit may be
+    # cropped: a scaled one (an image whose pixel ratio is not the screen's)
+    # is drawn whole, as before.
+
+    def _blit_is_1to1(self, pos, img, size=None):
+        dpr = float(self.devicePixelRatioF())
+        if img is None or img.isNull() or float(img.devicePixelRatio()) != dpr:
+            return False
+        if size is not None and (img.width() != round(size.width() * dpr)
+                                 or img.height() != round(size.height() * dpr)):
+            return False
+        x, y = pos.x() * dpr, pos.y() * dpr
+        return x == round(x) and y == round(y)
+
+    def _blit_cropped(self, c, pos, img, box):
+        """Draw `img` with its top-left at `pos`, copying only `box` (image
+        pixels; None: nothing in it to draw) when the blit is 1:1."""
+        if not self._blit_is_1to1(pos, img):
+            c.drawImage(pos, img)
+            return
+        if box is None:
+            return
+        dpr = float(img.devicePixelRatio())
+        c.drawImage(QPointF(pos.x() + box.x() / dpr, pos.y() + box.y() / dpr),
+                    img, QRectF(box))
+
+    def _opaque_box(self, img):
+        """helpers.opaque_rect of a cache image, kept by its cacheKey()."""
+        cache = getattr(self, "_opaque_box_cache", None)
+        if cache is None:
+            cache = self._opaque_box_cache = {}
+        key = img.cacheKey()
+        if key not in cache:
+            if len(cache) >= 8:
+                cache.clear()
+            cache[key] = helpers.opaque_rect(img)
+        return cache[key]
+
+    def _rose_reach_box(self, dpr):
+        """The square (image pixels at `dpr`) that holds every pixel of the
+        rotated rose at any heading: the bake's farthest drawn pixel from the
+        card centre, plus two pixels for the rotation's bilinear footprint.
+        Rotation keeps distances from the centre, so one box serves every
+        heading. Measured from the bake, so the shadow, ring and ticks need
+        no constants here; cached with it."""
+        base = self._rose_image()
+        key = (base.cacheKey(), dpr, self.width(), self.height())
+        cached = getattr(self, "_rose_reach_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        ss = base.width() / float(max(1, self.width()))
+        reach = None
+        for y, x0, x1 in helpers.opaque_rows(base):
+            for x in (x0, x1 + 1):
+                for yy in (y, y + 1):
+                    d = math.hypot(x / ss - self.cx, yy / ss - self.cy)
+                    reach = d if reach is None else max(reach, d)
+        box = None
+        if reach is not None:
+            reach += 2.0
+            left = max(0, int(math.floor((self.cx - reach) * dpr)))
+            top = max(0, int(math.floor((self.cy - reach) * dpr)))
+            right = min(int(round(self.width() * dpr)),
+                        int(math.ceil((self.cx + reach) * dpr)))
+            bottom = min(int(round(self.height() * dpr)),
+                         int(math.ceil((self.cy + reach) * dpr)))
+            box = QRect(left, top, right - left, bottom - top)
+        self._rose_reach_cache = (key, box)
+        return box
+
     def paintEvent(self, event):
         # The rose is static art on a rotating card: blit a cached
         # pre-rotated bake instead of having QGraphicsView re-render
@@ -1171,7 +1307,10 @@ class HSI(QGraphicsView):
         c.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         # 1:1 blit of the pre-rotated rose (#126); the rotation filter cost
         # lives in _rotated_rose_image and is paid only on step crossings.
-        c.drawImage(self.rect(), self._rotated_rose_image())
+        # Only the square the rose can reach is copied (HSIPAINT1).
+        rose = self._rotated_rose_image()
+        self._blit_cropped(c, QPointF(0, 0), rose,
+                           self._rose_reach_box(rose.devicePixelRatio()))
         c.save()
         c.translate(self.cx, self.cy)
         c.rotate(-self._heading)
@@ -1198,8 +1337,13 @@ class HSI(QGraphicsView):
         if self._turn_trend_shown():
             self._draw_turn_trend_rose(c)
 
-        # Put the static overlay image on the view
-        c.drawImage(self.rect(), self.overlay)
+        # Put the static overlay image on the view: its drawn part only
+        # (HSIPAINT1), or the whole image where it is not a 1:1 blit.
+        if self._blit_is_1to1(QPointF(0, 0), self.overlay, self.rect().size()):
+            self._blit_cropped(c, QPointF(0, 0), self.overlay,
+                               self._opaque_box(self.overlay))
+        else:
+            c.drawImage(self.rect(), self.overlay)
 
         # Compass numerals/letters drawn screen-upright at their (count - heading)
         # positions so they stay HORIZONTAL as the card rotates (Bill 2026-08-02),
@@ -1284,7 +1428,7 @@ class HSI(QGraphicsView):
                         pts = [(0.0, -(rr - length)), (s, -rr), (-s, -rr)]
                     c.drawPolygon(QPolygonF([_p(lx, ly) for lx, ly in pts]))
 
-            if self.gsi_enabled and (self._gsv is None or self._gsv >= 0.5):
+            if self._gs_expected():
                 # Glideslope/glidepath: a vertical deviation scale on the RIGHT of
                 # the rose (HSI convention) with a source-coloured diamond pointer.
                 # Centre = on path; two dots each side. Hidden when there is no
@@ -1322,7 +1466,7 @@ class HSI(QGraphicsView):
                 lf.setPixelSize(int(self.fontSize))
                 c.setFont(lf)
                 fm = c.fontMetrics()
-                lx = qRound(self.width() * 0.03)
+                lx = self._source_label_x(fm.horizontalAdvance(label))
                 ly = self._source_label_baseline(fm)
                 c.drawText(lx, ly, label)
                 pad = int(self.fontSize * 0.5)
@@ -1331,6 +1475,8 @@ class HSI(QGraphicsView):
                                            fm.height() + 2*pad)
                 self._draw_supplemental_mark(c, lx, ly + fm.descent(),
                                              fm.horizontalAdvance(label))
+                self._draw_approach_level(c, lx, ly + fm.descent(),
+                                          fm.horizontalAdvance(label))
 
         # Per-pointer bearing-source labels (P5b.2), mirroring the tappable
         # nav-source annunciation: pointer 1 bottom-left, pointer 2 bottom-right,
@@ -1353,7 +1499,13 @@ class HSI(QGraphicsView):
         # the top centre the readout panels, drawn later, painted over it.
         self._showHdgFlag = self._hdg_flag_shown()
         if self._showHdgFlag:
-            self._draw_flag(c, "HDG", self.cx + self.r * 0.42, self.cy - self.r * 0.5)
+            if getattr(self, "readout_layout", "top_panel") == "inside":
+                # The CRS box owns the upper right; the flag sits under it.
+                self._draw_flag(c, "HDG", self.cx + self.r * INSIDE_BOX_X,
+                                self.cy - self.r * 0.12)
+            else:
+                self._draw_flag(c, "HDG", self.cx + self.r * 0.42,
+                                self.cy - self.r * 0.5)
         # NAV (lateral) flag: every reason the CDI bar is removed (see
         # _nav_flag_shown); the flag positively annunciates the loss.
         self._showNavFlag = self._nav_flag_shown()
@@ -1415,10 +1567,10 @@ class HSI(QGraphicsView):
         if baked is None:
             return
         img, pad = baked
-        c.drawImage(QPointF(-pad, -pad), img)
+        self._blit_cropped(c, QPointF(-pad, -pad), img, self._opaque_box(img))
 
     def _draw_readout_box(self, c, ax, ay, anchor, label, value, color,
-                          value_color=None):
+                          value_color=None, fill_alpha=0.55):
         """One boxed readout (small label + degree value) anchored at (ax, ay).
         anchor = 2-char h/v code: h in l/c/r, v in t/m/b. Screen-fixed; a
         translucent black fill keeps it legible over the map/terrain.
@@ -1438,7 +1590,7 @@ class HSI(QGraphicsView):
         helpers.draw_readout_panel(
             c, box, self.fontSize * 0.3, col,
             pen_width=self.fontSize * helpers.READOUT_PEN_RATIO,
-            fill_alpha=0.55, border_alpha=1.0,
+            fill_alpha=fill_alpha, border_alpha=1.0,
         )
         f = QFont(self.font_family)
         if label:
@@ -1466,15 +1618,10 @@ class HSI(QGraphicsView):
         vendor-style presets (Bill 2026-08-02)."""
         layout = getattr(self, "readout_layout", "garmin")
         self._edit_rects = {}
+        self._heading_window_rect = None
         self._brg_tab_rect = None
         if layout == "none":
             return
-
-        def _deg(v):
-            try:
-                return "%03d°" % (int(round(float(v))) % 360)
-            except Exception:
-                return "---°"
 
         hdg = _deg(self._heading)                                  # actual
         crs = _deg(self._crs_display())                            # selected course
@@ -1485,7 +1632,7 @@ class HSI(QGraphicsView):
         # for the tapes), blank under an amber label on a suspect one.
         magcol = white
         magval = None
-        if self._HeadFail or self._HeadOld:
+        if self._HeadFail or self._HeadOld or "HEAD" in self._nonfinite:
             hdg, magcol, magval = "XXX", QColor(255, 0, 0), QColor(255, 0, 0)
         elif self._HeadBad:
             hdg, magcol = "", QColor(255, 150, 0)
@@ -1493,7 +1640,8 @@ class HSI(QGraphicsView):
         # The selected heading reads like its bug (HSI-FAIL-001): dashes on a
         # failed or absent HEADBUG, grey on an old or bad one.
         if getattr(self, "_HdgBugFail", False) \
-                or getattr(self, "hdgbugdb", None) is None:
+                or getattr(self, "hdgbugdb", None) is None \
+                or "HEADBUG" in self._nonfinite:
             sel = "---°"
         elif getattr(self, "_HdgBugOld", False) or getattr(self, "_HdgBugBad", False):
             cyan = QColor(_DEGRADED_GREY)
@@ -1537,6 +1685,24 @@ class HSI(QGraphicsView):
                                    magval)
             cbox = self._draw_readout_box(c, m, H - m, "lb", "CRS", crs, crscol)
             hbox = self._draw_readout_box(c, W - m, H - m, "rb", "HDG", sel, cyan)
+            self._set_box_edit_rects(hbox, cbox)
+        elif layout == "inside":
+            # Every readout inside the rose, for a round face whose corners
+            # are behind the bezel (RND1a, Bill 2026-12-22). The actual-heading
+            # window sits on the lubber line over the top of the card; the
+            # selected heading and the course take the upper quadrants, clear
+            # of the course pointer when on course (it runs straight up).
+            # Near-opaque: it sits over the numeral ring, which must not show
+            # through the digits.
+            self._heading_window_rect = self._draw_readout_box(
+                c, self.cx, self.cy - self.r * INSIDE_MAG_Y, "ct", "", hdg,
+                magcol, magval, fill_alpha=INSIDE_MAG_FILL_ALPHA)
+            hbox = self._draw_readout_box(
+                c, self.cx - self.r * INSIDE_BOX_X,
+                self.cy - self.r * INSIDE_BOX_Y, "cm", "HDG", sel, cyan)
+            cbox = self._draw_readout_box(
+                c, self.cx + self.r * INSIDE_BOX_X,
+                self.cy - self.r * INSIDE_BOX_Y, "cm", "CRS", crs, crscol)
             self._set_box_edit_rects(hbox, cbox)
         self._draw_edit_marks(c)
 
@@ -1696,6 +1862,7 @@ class HSI(QGraphicsView):
                    int(Qt.AlignmentFlag.AlignCenter), label)
         self._source_label_rect = (left, top, tab_w, th)
         self._draw_supplemental_mark(c, left, py + ph, tab_w)
+        self._draw_approach_level(c, left, py + ph, tab_w)
 
     #: The BRG tab's states in tap order (HSIBRG4, Bill 2026-11-16): the
     #: label each shows and the pointers it turns on. _bearing_states() drops
@@ -1780,6 +1947,13 @@ class HSI(QGraphicsView):
         in from the top or bottom edge: its margin plus its height."""
         return self.fontSize * 0.5 + self.fontSize * 2.4
 
+    def _source_label_x(self, text_width):
+        """Left edge of the plain nav-source label: the top-left corner, or
+        in ``inside`` centred in the rose's lower-left quadrant."""
+        if getattr(self, "readout_layout", "top_panel") == "inside":
+            return qRound(self.cx - self.r * INSIDE_BOX_X - text_width / 2.0)
+        return qRound(self.width() * 0.03)
+
     def _source_label_baseline(self, fm):
         """Baseline of the plain nav-source label (top-left). In ``corners``
         the HDG box owns the top-left corner, and the label used to sit under
@@ -1789,6 +1963,8 @@ class HSI(QGraphicsView):
             pad = int(self.fontSize * 0.5)
             return qRound(self._readout_box_reach() + self.fontSize * 0.15
                           + pad + fm.ascent())
+        if getattr(self, "readout_layout", "top_panel") == "inside":
+            return qRound(self.cy + self.r * INSIDE_BOX_Y + fm.ascent() / 2.0)
         return qRound(self.fontSize * 1.2)
 
     def _bearing_label_baseline(self, fm):
@@ -1799,6 +1975,8 @@ class HSI(QGraphicsView):
             pad = int(self.fontSize * 0.5)
             return qRound(self.height() - self._readout_box_reach()
                           - self.fontSize * 0.15 - pad - fm.descent())
+        if getattr(self, "readout_layout", "top_panel") == "inside":
+            return qRound(self.cy + self.r * INSIDE_BOX_Y + fm.ascent() / 2.0)
         return qRound(self.height() - self.fontSize * 0.5)
 
     def _draw_flag(self, c, text, x, y):
@@ -1821,10 +1999,35 @@ class HSI(QGraphicsView):
         c.setPen(QPen(red))
         c.drawText(box, int(Qt.AlignmentFlag.AlignCenter), text)
 
+    def _finite(self, key, value, default=None):
+        """``value``, or ``default`` with ``key`` marked as holding NaN or
+        inf (NANDISP1). A finite value clears the mark."""
+        if non_finite(value):
+            self._nonfinite.add(key)
+            return default
+        self._nonfinite.discard(key)
+        return value
+
+    def _finite_changed(self, key, value, also=None):
+        """For a value slot: mark ``key``, and repaint (calling ``also``
+        first) when it goes non-finite or comes back. True when the value is
+        non-finite, so the slot stores nothing."""
+        was = key in self._nonfinite
+        self._finite(key, value)
+        now = key in self._nonfinite
+        if now != was:
+            if also is not None:
+                also()
+            if self.isVisible():
+                self.update()
+        return now
+
     def getHeading(self):
         return self._heading
 
     def setHeading(self, heading):
+        if self._finite_changed("HEAD", heading, self.changeFail):
+            return
         if heading != self._heading:
             now = time.time()
             newheading = common.bounds(0, 360, heading)
@@ -1871,6 +2074,7 @@ class HSI(QGraphicsView):
     def isFail(self):
         return self._GsiFail\
             or self._CdiFail\
+            or "GSI" in self._nonfinite or "CDI" in self._nonfinite\
             or not self._heading_valid()\
             or self._CourseBad
 
@@ -1886,6 +2090,8 @@ class HSI(QGraphicsView):
         return self._courseSelect
 
     def setCoursePointer(self, course):
+        if self._finite_changed("COURSE", course, self.changeFail):
+            return
         if course != self._courseSelect:
             self._courseSelect = common.bounds(0, 360, course)
             if self.course_pointer is not None:
@@ -1915,6 +2121,8 @@ class HSI(QGraphicsView):
         return self._source_color() or QColor(self.course_color)
 
     def setNavsrc(self, value):
+        # NaN or inf reads as unknown, as an absent key does (NANDISP1).
+        value = self._finite("NAVSRC", value, None)
         if value != self._navsrc:
             self._navsrc = value
             # A bearing pointer on the CDI's new source would repeat it.
@@ -1933,6 +2141,8 @@ class HSI(QGraphicsView):
                 self.update()
 
     def setFplstate(self, value):
+        # NaN or inf reads as unknown, as an absent key does (NANDISP1).
+        value = self._finite("FPLSTATE", value, None)
         if value != self._fplstate:
             self._fplstate = value
             self._end_obs_edit_if_gone()
@@ -1940,6 +2150,8 @@ class HSI(QGraphicsView):
                 self.update()
 
     def setGpssrc(self, value):
+        # NaN or inf reads as unknown, as an absent key does (NANDISP1).
+        value = self._finite("GPSSRC", value, None)
         if value != self._gpssrc:
             self._gpssrc = value
             self._end_obs_edit_if_gone()
@@ -1954,24 +2166,32 @@ class HSI(QGraphicsView):
             self._release_edit_focus()
 
     def setNavtype(self, value):
+        # NaN or inf reads as unknown, as an absent key does (NANDISP1).
+        value = self._finite("NAVTYPE", value, None)
         if value != self._navtype:
             self._navtype = value
             if self.isVisible():
                 self.update()
 
     def setNavsupp(self, value):
+        # NaN or inf reads as unknown, as an absent key does (NANDISP1).
+        value = self._finite("NAVSUPP", value, None)
         if value != self._navsupp:
             self._navsupp = value
             if self.isVisible():
                 self.update()
 
     def setGsv(self, value):
+        if self._finite_changed("GSV", value):
+            return
         if value != self._gsv:
             self._gsv = value
             if self.isVisible():
                 self.update()
 
     def setCdiv(self, value):
+        if self._finite_changed("CDIV", value):
+            return
         if value != self._cdiv:
             self._cdiv = value
             if self.isVisible():
@@ -1981,7 +2201,8 @@ class HSI(QGraphicsView):
         # A bad or failed COURSE has no direction to draw: the course pointer,
         # the deviation scale rotated to it and the CRS readout all go, rather
         # than showing the failed value (000) as a selected course (G66).
-        return not (self._CourseBad or self._CourseFail)
+        return not (self._CourseBad or self._CourseFail
+                    or "COURSE" in self._nonfinite)
 
     def _cdi_shown(self):
         # The deviation bar draws only on a usable lateral signal against a
@@ -1989,7 +2210,8 @@ class HSI(QGraphicsView):
         # on fail, and the bar is gone whenever NAV shows, so a fail-only CDI
         # can no longer leave a centred "on course" bar under the flag (G66).
         return self.cdi_enabled and self._course_valid() \
-            and not (self._CdiOld or self._CdiBad or self._CdiFail) \
+            and not (self._CdiOld or self._CdiBad or self._CdiFail
+                     or "CDI" in self._nonfinite) \
             and not self._no_lateral_signal()
 
     # Failure flags (Bill, 2026-11-08): the HSI never tells the pilot about a
@@ -1999,7 +2221,8 @@ class HSI(QGraphicsView):
         # Old counts as failed (CERT1e, after CERT1b for the tapes): a heading
         # source that stopped while fix-gateway runs leaves HEAD old, not
         # failed, and the frozen card must not read as live.
-        return not (self._HeadOld or self._HeadBad or self._HeadFail)
+        return not (self._HeadOld or self._HeadBad or self._HeadFail
+                    or "HEAD" in self._nonfinite)
 
     def _hdg_flag_shown(self):
         return not self._heading_valid()
@@ -2009,21 +2232,127 @@ class HSI(QGraphicsView):
         # no lateral signal (CDIV = 0), or no valid COURSE to draw it against.
         return self.cdi_enabled and (
             self._CdiOld or self._CdiBad or self._CdiFail
+            or "CDI" in self._nonfinite
             or self._no_lateral_signal() or not self._course_valid())
 
     def _gs_expected(self):
-        # GSV absent (an older gateway) leaves the GS on its own quality.
-        return self.gsi_enabled and (self._gsv is None or self._gsv >= 0.5)
+        # GSV absent (an older gateway) leaves the GS on its own quality. A
+        # NaN or inf GSV is a failed validity: the GS is expected, and
+        # flagged (NANDISP1). The internal plan's vertical flag keeps it
+        # expected too (VNAV3).
+        return self.gsi_enabled and (self._gsv is None or self._gsv >= 0.5
+                                     or "GSV" in self._nonfinite
+                                     or self._plan_vertical_flag())
 
     def _gs_flag_shown(self):
         return self._gs_expected() \
-            and (self._GsiOld or self._GsiBad or self._GsiFail)
+            and (self._GsiOld or self._GsiBad or self._GsiFail
+                 or "GSI" in self._nonfinite or "GSV" in self._nonfinite
+                 or self._plan_vertical_flag())
+
+    def _plan_vertical_flag(self):
+        """True when the GS shows the internal plan's glidepath and the
+        engine has flagged it (VNAV3): the CDI is on GPS (NAVSRC 2), GPS
+        guidance is the internal plan (GPSSRC 0, or no GPSSRC), the
+        engine's vertical path is the glidepath (FPLVMODE ``GP``) and
+        FPLVFLGC names a cause. The gateway's NAVSRC/GPSSRC selects route
+        FPLGSI/FPLGSV to GSI/GSV on exactly that source, so the flag follows
+        the same selection the needle does. A VPATH flag never reaches the
+        GS (FPLVMODE is then ``VPATH``)."""
+        if self._navsrc_index() != 2:
+            return False
+        if self._gpssrc is not None:
+            try:
+                if int(round(self._gpssrc)) != 0:
+                    return False
+            except (TypeError, ValueError):
+                return False
+        mode = self._fplvmode.strip() if isinstance(self._fplvmode, str) else ""
+        if mode != "GP":
+            return False
+        try:
+            return self._fplvflgc is not None and int(self._fplvflgc) != 0
+        except (TypeError, ValueError):
+            return False
+
+    def _level_changed(self, *_):
+        if self.isVisible():
+            self.update()
+
+    def _approach_level(self):
+        """``(text, QColor)`` for the approach service level under the source
+        annunciation, or None. Only while the CDI shows the internal plan
+        (NAVSRC 2, GPSSRC 0 or absent): the level is that navigator's.
+        White armed, green active, amber (state.caution) under a vertical
+        flag, grey when stale, a red ``XXX`` when FPLAPRLVL has failed
+        (helpers.approach_level)."""
+        if self._navsrc_index() != 2:
+            return None
+        if self._gpssrc is not None:
+            try:
+                if int(round(self._gpssrc)) != 0:
+                    return None
+            except (TypeError, ValueError):
+                return None
+
+        def reading(key):
+            item = self._level_bindings[key].item
+            if item is None:
+                return None
+            return (item.value, item.old, item.bad,
+                    item.fail or non_finite(item.value))
+
+        state = approach_level.level_state(reading("FPLAPRLVL"),
+                                           reading("FPLAPR"),
+                                           reading("FPLVFLGC"))
+        if state is None:
+            return None
+        text, kind, _ = state
+        if kind == approach_level.FAIL:
+            text = "XXX"
+        return text, approach_level.color(kind)
+
+    def _draw_approach_level(self, c, left, top, width):
+        """The approach service level centred under the source annunciation,
+        `width` wide, its top at `top`: the place the SUPP mark takes for a
+        NAV source (the two never show together, a GPS is never
+        supplemental). Drawn with the source annunciation
+        (source_label_enabled)."""
+        level = self._approach_level()
+        if level is None:
+            return
+        text, color = level
+        lf = QFont(self.font_family)
+        lf.setPixelSize(int(self.fontSize))
+        c.setFont(lf)
+        fm = c.fontMetrics()
+        c.setPen(QPen(color))
+        c.drawText(QRectF(left - width, top, width * 3.0, fm.height()),
+                   int(Qt.AlignmentFlag.AlignCenter), text)
+        self._approach_level_drawn = (text, color.name())
+
+    def setFplvflgc(self, value):
+        value = self._finite("FPLVFLGC", value, None)
+        if value != self._fplvflgc:
+            self._fplvflgc = value
+            if self.isVisible():
+                self.update()
+
+    def setFplvmode(self, value):
+        if value != self._fplvmode:
+            self._fplvmode = value
+            if self.isVisible():
+                self.update()
 
     def _no_lateral_signal(self):
         # CDIV published and 0: the selected radio receives no lateral guidance.
-        return self._cdiv is not None and self._cdiv < 0.5
+        # A NaN or inf CDIV is a failed validity: no signal (NANDISP1).
+        return "CDIV" in self._nonfinite or (
+            self._cdiv is not None and self._cdiv < 0.5)
 
     def setTofrom(self, value):
+        # NaN or inf reads as unknown, as an absent key does (NANDISP1).
+        value = self._finite("TOFROM", value, 0)
         if value != self._tofrom:
             self._tofrom = value
             if self.isVisible():
@@ -2031,6 +2360,8 @@ class HSI(QGraphicsView):
 
     # -- Bearing pointers (P5b.2) ------------------------------------------
     def _setBrg(self, n, value):
+        if self._finite_changed("BRG%d" % n, value):
+            return
         v = common.bounds(0, 360, value)
         if v != self._brg[n]:
             self._brg[n] = v
@@ -2053,6 +2384,7 @@ class HSI(QGraphicsView):
             self.update()
 
     def _setBrgSrc(self, n, value):
+        value = self._finite("BRG%dSRC" % n, value)
         if value != self._brgSrc[n]:
             self._brgSrc[n] = value
             self._drop_unavailable_bearings()
@@ -2223,7 +2555,7 @@ class HSI(QGraphicsView):
         key is absent or failed: then the pointer follows ADF1BRG's flags
         alone."""
         it = self.adfmodedb
-        if it is None or it.fail:
+        if it is None or it.fail or non_finite(it.value):
             return None
         try:
             return int(round(it.value))
@@ -2233,7 +2565,7 @@ class HSI(QGraphicsView):
     def _adf_freq_khz(self):
         """ADF1FREQ in kHz, or None when absent, bad or failed."""
         it = self.adffreqdb
-        if it is None or it.bad or it.fail:
+        if it is None or it.bad or it.fail or non_finite(it.value):
             return None
         try:
             return float(it.value)
@@ -2355,7 +2687,13 @@ class HSI(QGraphicsView):
         th = fm.height()
         _bc = QColor(255, 150, 0) if invalid else self._bearing_color(n)
         ly = self._bearing_label_baseline(fm)
-        if n == 1:
+        if getattr(self, "readout_layout", "top_panel") == "inside":
+            # Lower-right quadrant: pointer 1 then pointer 2 under it (the
+            # source label owns the lower left).
+            lx = qRound(self.cx + self.r * INSIDE_BOX_X - tw / 2.0)
+            # Stacked by the padded tap target, so the two never overlap.
+            ly += (n - 1) * (th + 2 * int(self.fontSize * 0.5))
+        elif n == 1:
             lx = qRound(self.width() * 0.03)
         else:
             lx = qRound(self.width() * 0.97 - tw)
@@ -2640,6 +2978,9 @@ class HSI(QGraphicsView):
         item = self._edit_item
         if self._edit_field is None or item is None:
             return False
+        if non_finite(item.value):
+            # A step from an unavailable value writes nothing (NANDISP1).
+            return True
         # Step from the whole degree the readout shows, wrapping through 360.
         try:
             cur = int(round(float(item.value or 0.0)))
@@ -2736,7 +3077,8 @@ class HSI(QGraphicsView):
         """Bearing TO the active waypoint (GPSBRG), or None when there is
         none valid to sync to."""
         item = self._fix_item(OBS_CENTRE_KEY)
-        if item is None or item.old or item.bad or item.fail:
+        if (item is None or item.old or item.bad or item.fail
+                or non_finite(item.value)):
             return None
         try:
             return float(item.value)
@@ -2751,7 +3093,8 @@ class HSI(QGraphicsView):
         if nt in (2, 3):
             return None
         item = self._fix_item(CRS_CENTRE_KEYS.get(self._navsrc_index()))
-        if item is None or item.old or item.bad or item.fail:
+        if (item is None or item.old or item.bad or item.fail
+                or non_finite(item.value)):
             return None
         try:
             return float(item.value)
@@ -2829,6 +3172,8 @@ class HSI(QGraphicsView):
         return self._courseDeviation
 
     def setCdi(self, cdi):
+        if self._finite_changed("CDI", cdi, self.changeFail):
+            return
         if cdi != self._courseDeviation:
             self._courseDeviation = cdi
             if self.isVisible(): 
@@ -2861,6 +3206,8 @@ class HSI(QGraphicsView):
         return self._glideSlopeIndicator
 
     def setGsi(self, gsi):
+        if self._finite_changed("GSI", gsi, self.changeFail):
+            return
         if gsi != self._glideSlopeIndicator:
             self._glideSlopeIndicator = gsi
             if self.isVisible(): self.update()
@@ -2917,6 +3264,10 @@ class HeadingDisplay(QWidget):
         self._Old = True
         self._Bad = True
         self._Fail = True
+        # NaN or inf (NANDISP1): the XXX, the value never stored; the next
+        # finite value clears it.
+        self._nonfinite = False
+        self._heading = 0.0
 
         self.item = bugs.item_or_failed("HEAD")
         self.item.valueChanged[float].connect(self.setHeading)
@@ -2927,7 +3278,7 @@ class HeadingDisplay(QWidget):
         self.setBad(self.item.bad)
         self.setFail(self.item.fail)
 
-        self._heading = self.item.value
+        self.setHeading(self.item.value)
 
         self.font = QFont(self.font_family)
         self.font.setBold(True)
@@ -2958,15 +3309,13 @@ class HeadingDisplay(QWidget):
         c.setFont(self.font)
         tr = QRectF(0, 0, self.width()-1, self.height()-1)
         c.drawRect(tr)
-        if self._Fail:
+        # Old is removed as fail is: the source stopped, so the number is
+        # frozen (IFLAG7, HDG-ANN-001).
+        if self._Fail or self._Old or self._nonfinite:
             heading_text = "XXX"
             c.setBrush(QBrush(QColor(Qt.GlobalColor.red)))
             c.setPen(QPen(QColor(Qt.GlobalColor.red)))
         elif self._Bad:
-            heading_text = ""
-            c.setBrush(QBrush(QColor(255, 150, 0)))
-            c.setPen(QPen(QColor(255, 150, 0)))
-        elif self._Old:
             heading_text = ""
             c.setBrush(QBrush(QColor(255, 150, 0)))
             c.setPen(QPen(QColor(255, 150, 0)))
@@ -2977,16 +3326,19 @@ class HeadingDisplay(QWidget):
 
     @staticmethod
     def _fmt_heading(value):
-        """Heading as three zero-padded digits with a trailing degree sign:
-        3 -> "003°", 30 -> "030°", 360/0 -> "000°"."""
-        return f"{int(value) % 360:03d}°"
+        """Heading as three zero-padded digits with a trailing degree sign,
+        rounded: 3 -> "003°", 30 -> "030°", 0.2/359.6 -> "360°"."""
+        return heading_text(value)
 
     def getHeading(self):
         return self._heading
 
     def setHeading(self, heading):
-        if heading != self._heading:
-            self._heading = common.bounds(0, 360, heading)
+        nonfinite = non_finite(heading)
+        if nonfinite or self._nonfinite or heading != self._heading:
+            self._nonfinite = nonfinite
+            if not nonfinite:
+                self._heading = common.bounds(0, 360, heading)
             if self.isVisible(): self.update()
 
     heading = property(getHeading, setHeading)
@@ -3024,7 +3376,10 @@ class DG_Tape(QGraphicsView):
 
         self.item = fix.db.get_item("HEAD", True)
         self.item.valueChanged[float].connect(self.setHeading)
-        self._heading = self.item.value
+        # NaN or inf (NANDISP1): the XXX, the tape never scrolled to it; the
+        # next finite value clears it. The seed takes the same guard.
+        self._nonfinite = non_finite(self.item.value)
+        self._heading = 0.0 if self._nonfinite else self.item.value
 
         # Heading-invalid annunciation (AC 23.1311-1C sec 8.6.a): a lost/stale
         # heading must be flagged, not scrolled as a frozen tape (loss of
@@ -3104,7 +3459,11 @@ class DG_Tape(QGraphicsView):
         return self._heading
 
     def setHeading(self, heading):
-        if heading != self._heading:
+        nonfinite = non_finite(heading)
+        if nonfinite != self._nonfinite:
+            self._nonfinite = nonfinite
+            self.viewport().update()
+        if not nonfinite and heading != self._heading:
             self._heading = heading
             self.redraw()
 
@@ -3124,27 +3483,29 @@ class DG_Tape(QGraphicsView):
 
     def paintEvent(self, event):
         super(DG_Tape, self).paintEvent(event)
-        # Annunciate an invalid heading over the centre read window. fail -> red
-        # XXX masking the reading (a frozen tape must not read as valid); old/bad
-        # -> grey wash + amber HDG flag (degraded). Same convention as the boxed
+        # Annunciate an invalid heading over the centre read window. fail or
+        # old -> red XXX masking the reading (a frozen tape must not read as
+        # valid; old is a source that stopped, IFLAG7); bad -> grey wash +
+        # amber HDG flag (degraded). Same convention as the boxed
         # HeadingDisplay and the other tapes.
-        if not (self._fail or self._old or self._bad):
+        failed = self._fail or self._old or self._nonfinite
+        if not (failed or self._bad):
             return
         w = self.width()
         h = self.height()
         p = QPainter(self.viewport())
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if self._fail:
+        if failed:
             color = QColor(Qt.GlobalColor.red)
             text = "XXX"
-        else:                                   # old / bad -> degraded
+        else:                                   # bad -> degraded
             p.fillRect(self.viewport().rect(), QColor(128, 128, 128, 120))
             color = QColor(255, 150, 0)
             text = "HDG"
         bw = w * 0.34
         bh = h * 0.72
         rect = QRectF(w / 2 - bw / 2, h / 2 - bh / 2, bw, bh)
-        if self._fail:
+        if failed:
             p.fillRect(rect, QColor(Qt.GlobalColor.black))
         pen = QPen(color)
         pen.setWidth(max(2, qRound(h * 0.03)))

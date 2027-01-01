@@ -5,12 +5,13 @@ One view-projection matrix, built once per frame on the CPU, consumed
 by every GL shader (terrain, overlays, text). Replaces the six separate
 projection implementations of the lat/lon era.
 
-Coordinate frame: ENU metres relative to the heightmap patch origin
-(its SW corner). East = (lon - origin_lon) * M_PER_DEG_LAT * cos(ac_lat),
-north = (lat - origin_lat) * M_PER_DEG_LAT, up = MSL metres. The
-longitude scale uses the aircraft's latitude cosine — the same factor
-every projection used historically — so terrain sampling and overlay
-placement agree exactly.
+Coordinate frame: ENU metres. East = dlon * M_PER_DEG_LAT * cos(ac_lat),
+north = dlat * M_PER_DEG_LAT, up = MSL metres. The longitude scale uses
+the aircraft's latitude cosine — the same factor every projection used
+historically. The terrain measures from the heightmap patch origin (its
+SW corner) and passes the aircraft's position there; the overlays hand
+positions already relative to the aircraft and pass (0, 0), which keeps
+their numbers small enough for float32 (svs_gl.py, OVERLAY FRAME).
 
 Screen scale preserves the AI's pixels-per-degree semantics: a point at
 a small angle off the nose lands at angle_deg * ppd pixels from centre,

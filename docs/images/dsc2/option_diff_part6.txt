@@ -1,0 +1,250 @@
+Option descriptor diff, part 6 (annunciator, autopilot panel): origin/dev (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+options changed: 27 (annunciator 14, autopilot_panel 13)
+fields changed, options per field: doc 3, group 27, help 18, tier 27, unit 6
+fields that reach the widget or the save (kind, default, enum, apply, binding, token, step, minimum, maximum), and labels, changed: 0
+no option gained a range
+
+annunciator.advisory_color.group
+  - ''
+  + 'colour'
+annunciator.advisory_color.help
+  - 'level advisory'
+  + 'text and outline colour of a lit lamp at level advisory, the default level'
+annunciator.advisory_color.tier
+  - ''
+  + 'advanced'
+annunciator.bg_color.group
+  - ''
+  + 'colour'
+annunciator.bg_color.help
+  - "the block's fill"
+  + 'fill colour of the block behind the lamps, at the background opacity'
+annunciator.bg_color.tier
+  - ''
+  + 'advanced'
+annunciator.bg_opacity.group
+  - ''
+  + 'colour'
+annunciator.bg_opacity.help
+  - "0 = transparent (show what's behind), 100 = solid"
+  + 'how solid the block behind the lamps is: 100 is solid, 0 is clear, so the view behind shows between the lamps'
+annunciator.bg_opacity.tier
+  - ''
+  + 'advanced'
+annunciator.bg_opacity.unit
+  - ''
+  + '%'
+annunciator.border_width.group
+  - ''
+  + 'display'
+annunciator.border_width.tier
+  - ''
+  + 'advanced'
+annunciator.border_width.unit
+  - ''
+  + 'px'
+annunciator.caution_color.group
+  - ''
+  + 'colour'
+annunciator.caution_color.help
+  - 'level caution (flag: annunciate only)'
+  + "colour of a lit lamp at level caution; only a lamp lit by the key's annunciate flag can use it"
+annunciator.caution_color.tier
+  - ''
+  + 'advanced'
+annunciator.cols.group
+  - ''
+  + 'display'
+annunciator.cols.tier
+  - ''
+  + 'basic'
+annunciator.cols.unit
+  - ''
+  + 'none'
+annunciator.corner_radius.group
+  - ''
+  + 'display'
+annunciator.corner_radius.help
+  - 'tile corner rounding; 0 = square'
+  + "how rounded each lamp's corners are; 0 draws square lamps"
+annunciator.corner_radius.tier
+  - ''
+  + 'advanced'
+annunciator.corner_radius.unit
+  - ''
+  + 'px'
+annunciator.gap_px.group
+  - ''
+  + 'display'
+annunciator.gap_px.help
+  - 'space between and around tiles'
+  + 'space between the lamps and around the block; 0 butts them together'
+annunciator.gap_px.tier
+  - ''
+  + 'advanced'
+annunciator.gap_px.unit
+  - ''
+  + 'px'
+annunciator.info_color.group
+  - ''
+  + 'colour'
+annunciator.info_color.help
+  - 'level info'
+  + 'text and outline colour of a lit lamp at level info'
+annunciator.info_color.tier
+  - ''
+  + 'advanced'
+annunciator.off_color.group
+  - ''
+  + 'colour'
+annunciator.off_color.help
+  - 'a tile that is off'
+  + 'colour of a lamp that is off, drawn dim with its off text'
+annunciator.off_color.tier
+  - ''
+  + 'advanced'
+annunciator.rows.group
+  - ''
+  + 'display'
+annunciator.rows.help
+  - 'rows of tiles'
+  + 'how many rows the lamps are laid out in; the column count follows from the number of lamps unless set'
+annunciator.rows.tier
+  - ''
+  + 'basic'
+annunciator.rows.unit
+  - ''
+  + 'none'
+annunciator.status_color.group
+  - ''
+  + 'colour'
+annunciator.status_color.help
+  - 'level status: on, normal'
+  + 'text and outline colour of a lit lamp at level status, for something on or normal'
+annunciator.status_color.tier
+  - ''
+  + 'advanced'
+annunciator.tiles.doc
+  - ''
+  + 'Widgets-Text-and-Interactive#annunciator'
+annunciator.tiles.group
+  - ''
+  + 'data'
+annunciator.tiles.help
+  - 'list of lamps: label, key, and at most one of when (a Button-grammar condition), flag (annunciate, old, bad, fail) or enum (value -> text); plus on_text, off_text, level and flash_on_change seconds. Red/amber levels only with flag: annunciate'
+  + "the lamps, in order. Each watches one FIX key and lights on a condition, on one of the key's quality flags, or shows a text per value; it has a label, on and off text, a colour level and how long a change flashes. Warning and caution levels light only from the key's own annunciate flag, set by fix-gateway's limits"
+annunciator.tiles.tier
+  - ''
+  + 'basic'
+annunciator.warning_color.group
+  - ''
+  + 'colour'
+annunciator.warning_color.help
+  - 'level warning (flag: annunciate only)'
+  + "colour of a lit lamp at level warning; only a lamp lit by the key's annunciate flag can use it"
+annunciator.warning_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.active_color.group
+  - ''
+  + 'colour'
+autopilot_panel.active_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.armed_color.group
+  - ''
+  + 'colour'
+autopilot_panel.armed_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.bg_color.group
+  - ''
+  + 'colour'
+autopilot_panel.bg_color.help
+  - 'panel ground behind the keys and boxes'
+  + 'colour of the ground behind the keys and boxes; black matches the rest of the panel'
+autopilot_panel.bg_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.buttons.group
+  - ''
+  + 'display'
+autopilot_panel.buttons.tier
+  - ''
+  + 'basic'
+autopilot_panel.caution_color.group
+  - ''
+  + 'colour'
+autopilot_panel.caution_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.key_color.group
+  - ''
+  + 'colour'
+autopilot_panel.key_color.help
+  - 'key face'
+  + 'face colour of every mode key except LVL'
+autopilot_panel.key_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.layout.doc
+  - ''
+  + 'Autopilot#layout'
+autopilot_panel.layout.group
+  - ''
+  + 'display'
+autopilot_panel.layout.tier
+  - ''
+  + 'basic'
+autopilot_panel.level_color.group
+  - ''
+  + 'colour'
+autopilot_panel.level_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.line_color.group
+  - ''
+  + 'colour'
+autopilot_panel.line_color.help
+  - 'key and box borders'
+  + 'colour of the borders round the mode keys and the value boxes'
+autopilot_panel.line_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.muted_color.group
+  - ''
+  + 'colour'
+autopilot_panel.muted_color.help
+  - 'greyed keys and the box labels'
+  + 'colour of greyed keys the autopilot cannot fly, and of the value box labels'
+autopilot_panel.muted_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.target_color.group
+  - ''
+  + 'colour'
+autopilot_panel.target_color.help
+  - 'the selected values in the boxes'
+  + 'colour of the selected values in the boxes: heading, vertical speed, airspeed and altitude'
+autopilot_panel.target_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.text_color.group
+  - ''
+  + 'colour'
+autopilot_panel.text_color.help
+  - 'key labels and the autopilot message'
+  + "colour of the key labels and the autopilot's message line"
+autopilot_panel.text_color.tier
+  - ''
+  + 'advanced'
+autopilot_panel.touch_edit.doc
+  - ''
+  + 'Autopilot#the-target-boxes'
+autopilot_panel.touch_edit.group
+  - ''
+  + 'controls'
+autopilot_panel.touch_edit.tier
+  - ''
+  + 'advanced'

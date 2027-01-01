@@ -6,17 +6,20 @@
 
 import itertools
 import math
+import re
 import time
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter,
                          QPainterPath, QPainterPathStroker, QPen,
-                         QPolygonF)
+                         QPolygonF, QRegion)
 from PyQt6.QtWidgets import QPinchGesture, QWidget
 
 import pyavtools.fix as fix
 
 from pyefis import display_metrics
+from pyefis.common import non_finite
+from pyefis.common.heading import heading_text
 from pyefis import hmi
 from pyefis import kiosk
 from pyefis.flightplan import fixbridge as fp_fixbridge
@@ -180,6 +183,9 @@ class MapTransform:
         # WXD6: [(ident, upper-right anchor, symbol radius)] for each airport
         # the airports layer drew this frame (layers.mark_airport).
         self.drawn_airports = []
+        # GLIDE5: the reachable idents the glide layer published this frame,
+        # which the airports layer (one z above it) marks.
+        self.glide_airports = frozenset()
         # WXD6: the top of the lowest bottom-right legend drawn so far this
         # frame (the radar's), so the next one stacks above it. paintEvent
         # resets it before the overlays.
@@ -258,12 +264,15 @@ class MovingMap(LiveBindingMixin, QWidget):
         # G12 (#135): "standard" (terrain map) or "nav_only" -- terrain
         # relief off whatever layer_terrain says, nav layers repainted for
         # a plain black background, water drawn flat under layer_water.
+        # CHARTSTYLE1: "vfr" is the standard map with the VFR chart on;
+        # a map with no chart to draw takes standard instead.
         self.map_style = "standard"
         # MAPCTL2: map_style_key names a FIX key (MAPSTYLE) holding the
         # style's index in map_layers.MAP_STYLES; a write restyles the map
         # on the next frame (_sync_style), with no screen reload.
         self.map_style_key = ""
         self._style_applied = None             # the style the layers hold
+        self._plain_style = "standard"         # the chart row's way back
         self.layer_water = True                # nav_only only (see above)
         self.layer_range_rings = True
         # Range-ring options (G13, #136); defaults = the original half/full
@@ -301,6 +310,13 @@ class MovingMap(LiveBindingMixin, QWidget):
         # 2026-09-06; if it reads coarse on the touchscreen the A/B is a
         # step of this item, not a reopened decision.
         self.water_polygon_max_nm = 20.0
+        # FAA VFR raster charts (SECT7, CAP-206): off unless a screen turns
+        # it on. charts_path is the installed charts pack (map/chart_tiles.py
+        # lists the forms it takes).
+        self.layer_charts = False
+        self.charts_path = ""
+        self.charts_max_nm = 40.0
+        self.charts_cache_mb = 32.0
         self.layer_roads = True
         self.highway_db_path = ""              # highways.sqlite (SVS pack)
         self.road_color = "#c0c0c0"
@@ -317,6 +333,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.layer_fixes = False
         self.layer_airways = False
         self.navaid_db_path = ""               # navaids.sqlite (Phase D)
+        self.procedures_db_path = ""           # CIFP airways (BRF26)
         self.layer_flight_plan = True          # route/active-leg/direct-to (FP6)
         # Range gates (DCLTR5, CAP-217): each layer reads its own in
         # configure(); the defaults are the constants they replaced.
@@ -337,6 +354,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.roads_max_nm = 80.0
         self.rivers_max_nm = 60.0
         self.layer_traffic = True              # ADS-B TFC block (P3b, #53)
+        # The engine-out glide ring (GLIDE5, CAP-505): off unless a screen,
+        # the layer panel or MAPGLIDE turns it on (MAPGLIDE's initial).
+        self.layer_glide = False
         # FIS-B NEXRAD radar (WXD4, #656): off unless a screen turns it on;
         # nexrad_control puts the pilot's RADAR toggle on the map.
         self.layer_nexrad = False
@@ -471,6 +491,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._old = {}
         self._bad = {}
         self._fail = {}
+        # Keys holding NaN or inf (NANDISP1): stale by _stale(), the value
+        # never stored, cleared by the key's next finite value.
+        self._nonfinite = set()
 
         # --- map pointer + banner (FP10, billmallard/pyEfis#186) -------------
         # _pointer is None, or {"lat", "lon", "objects": [Waypoint],
@@ -520,6 +543,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         self._layer_x = None
         self._layer_own = None
         self._layer_key = None
+        self._partial_paint = False
+        self._halo_cache = None                 # (s, ownship halo path)
         self._frame_timer = QTimer(self)
         self._frame_timer.timeout.connect(self._frame_tick)
         self._frame_timer.start(int(round(1000.0 / self._frame_rate)))
@@ -532,6 +557,7 @@ class MovingMap(LiveBindingMixin, QWidget):
         self.perf = MapPerfStats()
         self._map_perf_log = False
         self._map_perf_overlay = False
+        self._perf_chip_rect = None             # where the chip was drawn
         self._perf_last_gesture_ns = None
         self._perf_settle_pending = False
 
@@ -542,17 +568,17 @@ class MovingMap(LiveBindingMixin, QWidget):
                 item = fix.db.get_item(key)
                 if key in ("TRACK", "TRACKM"):
                     item.valueChanged[float].connect(
-                        lambda v, a=attr: self._set_track(a, v))
+                        lambda v, k=key, a=attr: self._set_track(a, v, k))
                 else:
                     item.valueChanged[float].connect(
-                        lambda v, a=attr: setattr(self, a, v))
+                        lambda v, k=key, a=attr: self._set_value(k, a, v))
                 for flag, table in (("old", self._old), ("bad", self._bad),
                                     ("fail", self._fail)):
                     getattr(item, flag + "Changed")[bool].connect(
                         lambda s, k=key, t=table: (t.__setitem__(k, s),
                                                    self.update()))
                     table[key] = getattr(item, flag)
-                setattr(self, attr, item.value)
+                self._set_value(key, attr, item.value)
             except KeyError:
                 # Graceful missing-key pattern: run with what exists. A
                 # gateway without TRACK turns the map by TRACKM instead, and
@@ -567,8 +593,28 @@ class MovingMap(LiveBindingMixin, QWidget):
         return (self._gs is not None and not self._stale("GS")
                 and self._gs < _TRACK_LATCH_GS_KT)
 
-    def _set_track(self, attr, value):
-        """A TRACK or TRACKM update: stored unless the track is latched."""
+    def _mark_nonfinite(self, key, value):
+        """Mark *key* stale while it holds NaN or inf, and repaint when that
+        changes (NANDISP1). True when the value is non-finite."""
+        was = key in self._nonfinite
+        if non_finite(value):
+            self._nonfinite.add(key)
+        else:
+            self._nonfinite.discard(key)
+        if was != (key in self._nonfinite):
+            self.update()
+        return key in self._nonfinite
+
+    def _set_value(self, key, attr, value):
+        """A key's update: stored unless it is NaN or inf."""
+        if not self._mark_nonfinite(key, value):
+            setattr(self, attr, value)
+
+    def _set_track(self, attr, value, key=None):
+        """A TRACK or TRACKM update: stored unless the track is latched,
+        or the value is NaN or inf."""
+        if key is not None and self._mark_nonfinite(key, value):
+            return
         if not self.track_latched():
             setattr(self, attr, value)
 
@@ -576,13 +622,22 @@ class MovingMap(LiveBindingMixin, QWidget):
         """True when *key* is old, bad or failed, or the gateway lacks it:
         the map's fail/old/bad rule, one predicate (INS5, AER-6588)."""
         return (self._old.get(key, True) or self._bad.get(key, False)
-                or self._fail.get(key, False))
+                or self._fail.get(key, False) or key in self._nonfinite)
 
     def _track_stale(self):
         """The ground track is not current: TRACKM, or TRACK when the
         gateway has it (the map turns by TRACK, see view_track)."""
         return self._stale("TRACKM") or (
             self._track_true is not None and self._stale("TRACK"))
+
+    def _trk_box_stale(self):
+        """The ND's TRK box greys: the track is stale, or a GS the gateway
+        has is old, bad or failed. The track comes from the same GPS fix,
+        so this follows the HSI, which drops its track diamond on such a
+        GS (NDTRK1, #715). A gateway without GS greys nothing. The
+        lubber and the ownship keep ``_track_stale``."""
+        return self._track_stale() or ("GS" in self._old
+                                       and self._stale("GS"))
 
     def terrain_caution_wanted(self):
         """Caution mode is configured and would be drawn: the terrain layer
@@ -765,29 +820,71 @@ class MovingMap(LiveBindingMixin, QWidget):
         still call update() directly.
 
         What only the overlay draws -- the ND data blocks and scales
-        (``nd.signature``) and the magnetic track in the TRK box -- repaints
-        without redrawing the layers (MAPPAINT1): see _paint_layers."""
+        (``nd.signature``), the magnetic track in the TRK box and, north up,
+        the ownship arrow's heading -- repaints without redrawing the layers
+        (MAPPAINT1, MAPPAINT2): see _paint_layers."""
         if not self.isVisible():
             return
         pose = self._clock_pose()
-        overlay = (round(self._track * 4.0),
+        overlay = (round(self._track * 4.0), round(self.view_track() * 4.0),
                    map_nd.signature(self, self._nd_read)
                    if self.nd_active() else None)
         if pose != self._frame_last_pose or self._frame_dirty:
             self._frame_last_pose = pose
-            self._frame_last_overlay = overlay
             self._frame_dirty = False
-            self.update()
-        elif overlay != self._frame_last_overlay:
+            if self._layer_key is None \
+                    or self._layer_image_key() != self._layer_key:
+                self._frame_last_overlay = overlay
+                self.update()
+                return
+            # A whole repaint since the last tick (an ND or overlay repaint
+            # that found the pose moved) has drawn the layers here already;
+            # another would reuse that image and draw what is on screen
+            # (MAPPAINT2). The overlay is checked as on any other tick.
+        if overlay != self._frame_last_overlay:
             self._frame_last_overlay = overlay
-            # Not self.update(): the layer image stays valid.
-            QWidget.update(self)
+            # Not self.update(): the layer image stays valid. Without the ND
+            # the overlay key is the track alone, which only ownship's arrow
+            # reads, so only its square (and the perf chip's numbers) is
+            # repainted (MAPPAINT2).
+            region = None if self.nd_active() else self._ownship_dirty_region()
+            if region is None:
+                QWidget.update(self)
+            else:
+                QWidget.update(self, region)
+
+    def _ownship_dirty_region(self):
+        """The part of the widget an ownship turn repaints, or None for the
+        whole widget: the square the arrow and its radar halo can reach at
+        any angle, about where the layer image has it (the next paint reuses
+        that image), and while the perf chip is drawn the box its numbers can
+        fill at their widest. None until a layer image exists, and while the
+        view is offset: the CTR chip's countdown is redrawn by whatever
+        repaints the map."""
+        if self._layer_img is None or self._layer_x is None or self.is_offset:
+            return None
+        s = max(8.0, self.width() * 0.025)
+        # The arrow's points lie within s of its centre; the halo ring
+        # reaches max(2, 0.15 s) past them, the outline half a px, and
+        # antialiasing one more.
+        r = s + max(2.0, 0.15 * s) + 3.0
+        c = self._layer_x.to_screen(*self._layer_own)
+        region = QRegion(QRectF(c.x() - r, c.y() - r, 2.0 * r, 2.0 * r)
+                         .toAlignedRect().adjusted(-1, -1, 1, 1))
+        if self._map_perf_overlay:
+            if self._perf_chip_rect is None:
+                return None
+            region += QRegion(self._perf_chip_rect.toAlignedRect()
+                              .adjusted(-1, -1, 1, 1))
+        return region
 
     def _clock_pose(self):
         """The view, quantized to what moves pixels: position to half a
         screen px, track to 0.25 deg, altitude to 100 ft. The frame clock
         repaints the layers when it changes; between changes they stay
-        where they were drawn."""
+        where they were drawn. The track is the one the rotation is built
+        from, so north up a turn moves only ownship (MAPPAINT2): no layer
+        reads the track but through the transform's rotation."""
         # Metres per screen px as the transform draws them: range_nm spans
         # range_px (the compass radius in ND mode, about 280 px on a
         # 650x1000 portrait panel), not half the height, which made the
@@ -796,12 +893,12 @@ class MovingMap(LiveBindingMixin, QWidget):
             1.0, self._range_px(self.height()))
         q = max(1e-7, (0.5 * m_per_px) / M_PER_DEG_LAT)  # deg per half-px
         return (round(self._lat / q), round(self._lon / q),
-                round(self.view_track() * 4.0),
+                round(self.view_rotation_track() * 4.0),
                 round(self._alt_ft / 100.0),
                 self.view_orientation(), float(self.range_nm),
                 round(self._pan_e), round(self._pan_n),
                 round(self._rot_offset * 4.0),
-                map_nd.normalize_mode(self.nd_mode), self._declutter,
+                self.view_nd_mode(), self._declutter,
                 map_layers.map_style(self),
                 tuple(layer.enabled for layer in self._layers))
 
@@ -809,8 +906,10 @@ class MovingMap(LiveBindingMixin, QWidget):
     def _build_layers(self):
         from pyefis.instruments.map.layers import airports  # noqa: F401
         from pyefis.instruments.map.layers import airspace  # noqa: F401
+        from pyefis.instruments.map.layers import charts  # noqa: F401
         from pyefis.instruments.map.layers import flight_category  # noqa: F401
         from pyefis.instruments.map.layers import flight_plan  # noqa: F401
+        from pyefis.instruments.map.layers import glide  # noqa: F401
         from pyefis.instruments.map.layers import navaids  # noqa: F401
         from pyefis.instruments.map.layers import nexrad  # noqa: F401
         from pyefis.instruments.map.layers import rivers  # noqa: F401
@@ -824,7 +923,16 @@ class MovingMap(LiveBindingMixin, QWidget):
             layer.enabled = self.layer_enabled(lid, cls.default_on)
             layer.configure(self)
             self._layers.append(layer)
+        # CHARTSTYLE1: a configured VFR style with no chart to draw is the
+        # standard map; the chart layer is on exactly in its style.
+        if not self.style_available(map_layers.map_style(self)):
+            self.map_style = "standard"
+        for layer in self._layers:
+            if layer.style is not None:
+                layer.enabled = self.layer_enabled(layer.id)
         self._style_applied = map_layers.map_style(self)
+        if self.style_layer(self._style_applied) is None:
+            self._plain_style = self._style_applied
         # MAPWORK1: the layer workers sleep on an Event; end them with the
         # widget. The slot holds the list, not the widget it outlives.
         layers = list(self._layers)
@@ -835,11 +943,43 @@ class MovingMap(LiveBindingMixin, QWidget):
         """Whether layer *layer_id* starts enabled: its ``layer_<id>``
         option, except under ``map_style: nav_only``, where the terrain
         layer draws water only and so follows ``layer_water`` instead of
-        ``layer_terrain`` (G12). Every other layer keeps its own key."""
+        ``layer_terrain`` (G12), and a layer a style is the whole of (the
+        VFR chart, CHARTSTYLE1), which is on exactly in that style, if its
+        ``layer_<id>`` allows it. Every other layer keeps its own key."""
         if (layer_id == "terrain"
                 and map_layers.map_style(self) == "nav_only"):
             return bool(self.layer_water)
-        return bool(getattr(self, "layer_" + layer_id, default_on))
+        own = bool(getattr(self, "layer_" + layer_id, default_on))
+        cls = map_layers.LAYER_REGISTRY.get(layer_id)
+        if cls is not None and cls.style is not None:
+            return own and map_layers.map_style(self) == cls.style
+        return own
+
+    def style_layer(self, style):
+        """The built layer *style* is the whole of (``MapLayer.style``), or
+        None: the chart layer for ``vfr``, none for standard or nav only."""
+        for layer in self._layers:
+            if layer.style is not None and layer.style == style:
+                return layer
+        return None
+
+    def style_available(self, style):
+        """Whether this map can draw *style* (CHARTSTYLE1). A style that is
+        the whole of a layer needs that layer allowed by its ``layer_<id>``
+        (``layer_charts``) and able to draw (a chart pack opened); every
+        other style always can. Before the layers are built, every style
+        can: the build settles it."""
+        if not self._layers:
+            return True
+        layer = self.style_layer(style)
+        if layer is None:
+            return True
+        return (bool(getattr(self, "layer_" + layer.id, False))
+                and layer.can_draw())
+
+    def available_styles(self):
+        """The styles this map can draw, in MAPSTYLE order."""
+        return [s for s in map_layers.MAP_STYLES if self.style_available(s)]
 
     def _sync_style(self):
         """Restyle the built layers when ``map_style`` has changed since
@@ -850,18 +990,71 @@ class MovingMap(LiveBindingMixin, QWidget):
         style = map_layers.map_style(self)
         if not self._layers_built or style == self._style_applied:
             return
+        if not self.style_available(style):
+            self.map_style = style = "standard"     # CHARTSTYLE1
+            if style == self._style_applied:
+                return
         self._style_applied = style
+        if self.style_layer(style) is None:
+            self._plain_style = style
         for layer in self._layers:
             layer.restyle(self)
-            if layer.id == "terrain":
-                layer.enabled = self.layer_enabled("terrain")
+            if layer.id == "terrain" or layer.style is not None:
+                layer.enabled = self.layer_enabled(layer.id)
+
+    def _apply_style_key(self, style):
+        """A ``map_style_key`` write. Runs on the FIX thread: the plain
+        attribute only, which the frame clock's pose carries, and paint
+        applies (_sync_style). A style this map cannot draw (VFR with no
+        chart, CHARTSTYLE1) steps on to standard, the next in the STYLE
+        cycle, and the key is written back, so the STYLE key never reads
+        VFR over a map that changed nothing."""
+        if not self.style_available(style):
+            style = "standard"
+            _b, item = self._live_bind_and_item("map_style")
+            if item is None and self.map_style_key:
+                # A restored VFR applies in the start-up seed, before the
+                # bind is listed (live_binding._seed).
+                try:
+                    item = fix.db.get_item(str(self.map_style_key))
+                except Exception:              # noqa: BLE001
+                    item = None
+            if item is not None:
+                self._live_writeback("map_style", item,
+                                     map_layers.MAP_STYLES.index(style))
+        self.map_style = style
+
+    def set_style(self, style):
+        """Set the map style from the glass (the LAYERS panel's chart row)
+        and publish it to a bound ``map_style_key``, as range_nm does to
+        range_key. GUI thread. False for a style this map cannot draw."""
+        if style not in map_layers.MAP_STYLES or not self.style_available(
+                style):
+            return False
+        self.map_style = style
+        _b, item = self._live_bind_and_item("map_style")
+        if item is not None:
+            self._live_writeback("map_style", item,
+                                 map_layers.MAP_STYLES.index(style))
+        self._sync_style()
+        self.update()
+        return True
 
     def set_layer(self, layer_id, on=None):
         """HMI hook: toggle (or set) a layer at runtime. A layer with a bound
         key publishes its new state there, as range_nm does to range_key:
         a pilot-toggle layer to ``<layer_keys><ID>``, the radar to
-        ``nexrad_key`` (its RADAR key on the map comes here, MAPCTL2)."""
+        ``nexrad_key`` (its RADAR key on the map comes here, MAPCTL2). A
+        layer a style is the whole of (the VFR chart) switches the style
+        instead: on is that style, off the style the map had before it
+        (CHARTSTYLE1), so the panel and the STYLE key always agree."""
         for layer in self._layers:
+            if layer.id == layer_id and layer.style is not None:
+                on = (not layer.enabled) if on is None else bool(on)
+                if on == bool(layer.enabled):
+                    return True
+                return self.set_style(layer.style if on
+                                      else self._plain_style)
             if layer.id == layer_id:
                 layer.on_toggle((not layer.enabled) if on is None else on)
                 _b, item = self._live_bind_and_item("layer_" + layer_id)
@@ -871,7 +1064,7 @@ class MovingMap(LiveBindingMixin, QWidget):
                     # write is declared for the writer scan (DCLTR8).
                     with self._live_writeback_echo("layer_" + layer_id):
                         item.value = bool(layer.enabled)
-                        item.output_value()  # writes: MAPAIRPORTS, MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS, MAPTRAFFIC, MAPRADAR, MAPMETAR
+                        item.output_value()  # writes: MAPAIRPORTS, MAPAIRSPACE, MAPFIXES, MAPNAVAIDS, MAPAIRWAYS, MAPROADS, MAPRIVERS, MAPTRAFFIC, MAPGLIDE, MAPRADAR, MAPMETAR
                 self.update()
                 return True
         return False
@@ -879,17 +1072,23 @@ class MovingMap(LiveBindingMixin, QWidget):
     # --- layer toggles (DCLTR4, CAP-217) -----------------------------------
     #: The panel's order, ForeFlight's quick-filter order on our layer ids;
     #: a pilot-toggle layer not listed (a later one) follows these.
-    #: Traffic (MAPCTL3) goes last, apart from the chart layers.
+    #: The glide ring (GLIDE5) goes before traffic; traffic (MAPCTL3) goes
+    #: last, apart from the chart layers.
     PILOT_TOGGLE_ORDER = ("airports", "airspace", "fixes", "navaids",
-                          "airways", "roads", "rivers", "traffic")
+                          "airways", "roads", "rivers", "glide", "traffic")
 
     def pilot_toggle_layers(self):
         """The layers the panel offers, in panel order: each layer that
         declares ``pilot_toggle``. Of the essential layers only traffic
         declares it (MAP-DCL-001 as rewritten by MAPCTL3): declutter still
-        never hides it, but the pilot may turn it off."""
+        never hides it, but the pilot may turn it off. A layer a style is
+        the whole of is offered only where the map can draw that style:
+        the VFR chart row needs ``layer_charts`` and a chart pack
+        (CHARTSTYLE1)."""
         order = {lid: i for i, lid in enumerate(self.PILOT_TOGGLE_ORDER)}
-        found = [layer for layer in self._layers if layer.pilot_toggle]
+        found = [layer for layer in self._layers if layer.pilot_toggle
+                 and (layer.style is None
+                      or self.style_available(layer.style))]
         return sorted(found, key=lambda la: order.get(la.id, len(order)))
 
     def layer_hidden_by_declutter(self, layer):
@@ -901,7 +1100,8 @@ class MovingMap(LiveBindingMixin, QWidget):
         the plain ``enabled`` attribute only, no Qt call and no on_toggle;
         the frame clock's pose carries the layer set and repaints."""
         for layer in self._layers:
-            if layer.id == layer_id and layer.pilot_toggle:
+            if (layer.id == layer_id and layer.pilot_toggle
+                    and layer.style is None):
                 layer.enabled = bool(on)
                 return
 
@@ -1122,9 +1322,16 @@ class MovingMap(LiveBindingMixin, QWidget):
         return [
             LiveBind("range_nm", "scalar", "range_key",
                      apply=lambda w, nm: w._apply_range_key(nm)),
+            # MAPORIENT1: MAPORIENT's initial is 0, track up (fix-gateway
+            # database/map.yaml), so a map that binds after a head set north
+            # up adopts it rather than seeding its own default over it.
             LiveBind("orientation", "enum", "orientation_key",
-                     enum=("track_up", "north_up")),
-            LiveBind("nd_mode", "enum", "nd_mode_key", enum=map_nd.ND_MODES),
+                     enum=("track_up", "north_up"), initial=0),
+            # TESSND1: MAPNDMODE's initial is 0, off (fix-gateway
+            # database/map.yaml), so a map that binds after a head set an ND
+            # mode adopts it rather than seeding its own default over it.
+            LiveBind("nd_mode", "enum", "nd_mode_key", enum=map_nd.ND_MODES,
+                     initial=0),
             # BRF3: MAPDCLTR's initial is 0, show all (fix-gateway
             # database/map.yaml); state_persist restores it, so a key
             # holding anything else was restored and wins.
@@ -1134,8 +1341,11 @@ class MovingMap(LiveBindingMixin, QWidget):
             # MAPCTL2 (fix-gateway MAPCTL1): MAPSTYLE's initial is 0,
             # standard; MAPRADAR's and MAPMETAR's are off, each layer's
             # default_on. A key holding anything else was restored and wins.
+            # CHARTSTYLE1: MAPSTYLE 2 is VFR; a map with no chart to draw
+            # steps on to standard and writes the key back.
             LiveBind("map_style", "enum", "map_style_key",
-                     enum=map_layers.MAP_STYLES, initial=0),
+                     enum=map_layers.MAP_STYLES, initial=0,
+                     apply=lambda w, style: w._apply_style_key(style)),
             LiveBind("layer_nexrad", "bool", "nexrad_key", initial=False,
                      apply=lambda w, on:
                          w._apply_worker_layer_key("nexrad", on)),
@@ -1145,21 +1355,37 @@ class MovingMap(LiveBindingMixin, QWidget):
                          w._apply_worker_layer_key("flight_category", on)),
         ] + [
             # One option binds every pilot-toggle layer (DCLTR4): layer_keys
-            # MAP -> MAPAIRPORTS ... MAPRIVERS, and MAPTRAFFIC (MAPCTL3,
-            # initial on). The key's initial is the
+            # MAP -> MAPAIRPORTS ... MAPRIVERS, MAPGLIDE (GLIDE5, initial
+            # off) and MAPTRAFFIC (MAPCTL3, initial on). The key's initial is the
             # layer's default_on (fix-gateway DCLTR8), so a key holding
-            # anything else was restored or set elsewhere and wins.
+            # anything else was restored or set elsewhere and wins. The VFR
+            # chart has no key of its own: MAPSTYLE carries it (CHARTSTYLE1).
             LiveBind("layer_" + layer.id, "bool", "layer_keys",
                      key_suffix=layer.id.upper(), initial=layer.default_on,
                      apply=lambda w, on, lid=layer.id:
                          w._apply_layer_key(lid, on))
-            for layer in self.pilot_toggle_layers()
+            for layer in self.pilot_toggle_layers() if layer.style is None
         ]
 
     # --- ND mode (G11a, billmallard/pyEfis#134) ------------------------------
     def nd_active(self):
         """True while an ND mode (EXPANDED or CTR) is drawn."""
         return map_nd.normalize_mode(self.nd_mode) != "off"
+
+    def nd_north_up(self):
+        """True while the ND is drawn north up (MAPORIENT2): an ND mode is
+        on, ``orientation_key`` is bound and it says north up. A map with no
+        key keeps the ND track up whatever ``orientation`` says, as before."""
+        return (self.nd_active() and bool(self.orientation_key)
+                and self.orientation == "north_up")
+
+    def view_nd_mode(self):
+        """The ND mode as drawn: ``nd_mode``, except that EXPANDED draws the
+        CTR rose while the ND is north up (MAPORIENT2, Bill's ruling on
+        AER-8141). ``nd_mode`` itself, the configured mode and the value of
+        ``nd_mode_key``, is never rewritten, so track up restores it."""
+        mode = map_nd.normalize_mode(self.nd_mode)
+        return "ctr" if mode == "expanded" and self.nd_north_up() else mode
 
     def view_track(self):
         """The ground track the map turns by, true: ``TRACK``, or ``TRACKM``
@@ -1172,8 +1398,10 @@ class MovingMap(LiveBindingMixin, QWidget):
         """Degrees to add to the true bearing at the top of the screen for
         the ND rose to read magnetic: ``MAGVAR`` (MAG = TRUE + VAR) while the
         map turns by ``TRACK``; 0 when it turns by ``TRACKM`` (already
-        magnetic) or the gateway publishes no ``MAGVAR``."""
-        if self._track_true is None:
+        magnetic) or the gateway publishes no ``MAGVAR``. A north-up ND
+        (MAPORIENT2) turns by neither: its top is true north, so ``MAGVAR``
+        applies whichever track key the gateway has."""
+        if self._track_true is None and not self.nd_north_up():
             return 0.0
         return self._magvar() or 0.0
 
@@ -1184,24 +1412,34 @@ class MovingMap(LiveBindingMixin, QWidget):
         minus the screen rotation)."""
         return self.view_track() - math.degrees(x.rot)
 
+    def view_rotation_track(self):
+        """The track the map's rotation is built from: ``view_track`` while
+        the view is track up, 0 while it is north up (the manual rotation
+        offset comes on top of either)."""
+        return self.view_track() if self.view_orientation() == "track_up" \
+            else 0.0
+
     def view_orientation(self):
         """The orientation on screen: the ND is track-up whatever
-        ``orientation`` says, which is kept for when the ND is switched off."""
-        return "track_up" if self.nd_active() else self.orientation
+        ``orientation`` says, which is kept for when the ND is switched off,
+        unless ``orientation_key`` turns it north up (``nd_north_up``)."""
+        if self.nd_active() and not self.nd_north_up():
+            return "track_up"
+        return self.orientation
 
     def _anchor_frac(self):
         """Ownship anchor, fraction up from the bottom: ``ownship_position``,
         the HSI arc's ``own_y = h * 0.82`` in ND EXPANDED, or the centre in
         ND CTR."""
         if self.nd_active():
-            return 1.0 - map_nd.own_y_frac(self.nd_mode)
+            return 1.0 - map_nd.own_y_frac(self.view_nd_mode())
         return max(0.0, min(100.0, float(self.ownship_position))) / 100.0
 
     def _range_px(self, h):
         """Screen px that ``range_nm`` spans from ownship: to the top edge,
         or to the compass arc / rose in ND mode."""
         if self.nd_active():
-            return map_nd.geometry(self.nd_mode, float(self.width()),
+            return map_nd.geometry(self.view_nd_mode(), float(self.width()),
                                    float(h), self.font_family)["r"]
         return h * (1.0 - self._anchor_frac())
 
@@ -1418,9 +1656,7 @@ class MovingMap(LiveBindingMixin, QWidget):
             return (self._pan_e, self._pan_n)
         px = (max(1.0, self._range_px(self.height() or 1))
               / max(1.0, float(self.range_nm) * NM_M))      # screen px / metre
-        track = self.view_track() if self.view_orientation() == "track_up" \
-            else 0.0
-        rot = math.radians(track + self._rot_offset)
+        rot = math.radians(self.view_rotation_track() + self._rot_offset)
         c, s = math.cos(rot), math.sin(rot)
         # View centre moves opposite the finger drag, un-rotated to world ENU.
         self._pan_e += (-dx * c + dy * s) / px
@@ -1921,9 +2157,7 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     # --- painting ----------------------------------------------------------
     def _transform(self):
-        track = self.view_track() if self.view_orientation() == "track_up" \
-            else 0.0
-        rot = track + self._rot_offset
+        rot = self.view_rotation_track() + self._rot_offset
         anchor = self._anchor_frac()
         # View centre = ownship + the manual pan offset (east/north metres).
         # Feeding the OFFSET centre as the transform origin keeps every layer
@@ -1977,6 +2211,9 @@ class MovingMap(LiveBindingMixin, QWidget):
             QTimer.singleShot(0, self._init_live_bindings_once)
         self._sync_style()
         self._ui_targets = []
+        # Less than the whole widget: an ownship turn (_frame_tick), or an
+        # expose; the screen outside the region keeps the last frame.
+        self._partial_paint = event.region().boundingRect() != self.rect()
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         x = self._paint_layers(p)
@@ -2003,7 +2240,11 @@ class MovingMap(LiveBindingMixin, QWidget):
         if self._radar_drawn():
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QBrush(self._OWNSHIP_RADAR_HALO))
-            p.drawPath(self.ownship_halo_ring(arrow, s))
+            # The ring depends on s alone; the stroke and the two boolean
+            # path operations are made once per size (MAPPAINT2).
+            if self._halo_cache is None or self._halo_cache[0] != s:
+                self._halo_cache = (s, self.ownship_halo_ring(arrow, s))
+            p.drawPath(self._halo_cache[1])
         p.setPen(QPen(QColor(Qt.GlobalColor.black), 1))
         p.setBrush(QBrush(col))
         p.drawPolygon(arrow)
@@ -2109,6 +2350,18 @@ class MovingMap(LiveBindingMixin, QWidget):
         copy."""
         key = self._layer_image_key()
         img, x = self._layer_img, self._layer_x
+        if (img is not None and self._partial_paint and not self.nd_active()
+                and key[0] == self._layer_key[0]
+                and key[3:] == self._layer_key[3:]):
+            # A partial repaint goes over the frame on screen, so it is drawn
+            # from the image that frame was: a pose or a layer publish since
+            # (key[2], key[1]) is the next tick's whole-widget repaint, as it
+            # would be without this one. Redrawing the layers here would
+            # leave the screen outside the region a step behind them.
+            # update() repaints the whole widget (key[0]).
+            p.drawImage(QPointF(0.0, 0.0), img)
+            self.perf.layer_reuses += 1
+            return x
         if img is not None and key == self._layer_key:
             keep = map_nd.keep_out(self, x, self._layer_own) \
                 if self.nd_active() else ()
@@ -2126,11 +2379,22 @@ class MovingMap(LiveBindingMixin, QWidget):
         img.setDevicePixelRatio(dpr)
         lp = QPainter(img)
         lp.setRenderHint(QPainter.RenderHint.Antialiasing)
-        lp.fillRect(self.rect(), map_layers.qcolor(x.palette["background"]))
+        # A layer opaque over the whole view (the VFR chart) hides the
+        # background and every layer under it: those skip their blits
+        # (CHARTSMOOTH1), and only keep their windows current.
+        cover = max((layer.z for layer in self._layers
+                     if self.layer_visible(layer) and layer.covers(x)),
+                    default=None)
+        if cover is None:
+            lp.fillRect(self.rect(),
+                        map_layers.qcolor(x.palette["background"]))
         for layer in self._layers:
             if self.layer_visible(layer):
                 lp.save()
-                layer.paint(lp, x)
+                if cover is not None and layer.z < cover:
+                    layer.paint_hidden(lp, x)
+                else:
+                    layer.paint(lp, x)
                 lp.restore()
             elif not layer.enabled:
                 # Off by the pilot: a layer may still owe the frame
@@ -2369,11 +2633,12 @@ class MovingMap(LiveBindingMixin, QWidget):
 
     def _magvar(self):
         """``MAGVAR`` (positive west, MAG = TRUE + VAR), or None if the
-        gateway does not publish it."""
+        gateway does not publish it, or it holds NaN or inf (NANDISP1)."""
         try:
-            return float(fix.db.get_item("MAGVAR").value or 0.0)
+            var = float(fix.db.get_item("MAGVAR").value or 0.0)
         except (KeyError, TypeError, ValueError):
             return None
+        return None if non_finite(var) else var
 
     @staticmethod
     def _fmt_dm(lat, lon):
@@ -2398,9 +2663,9 @@ class MovingMap(LiveBindingMixin, QWidget):
         brg = fp_geo.initial_bearing(self._lat, self._lon, wp.lat, wp.lon)
         var = self._magvar()
         if var is None:
-            brg_txt = "%03d°T" % (int(round(brg)) % 360 or 360)
+            brg_txt = heading_text(brg, "°T")
         else:
-            brg_txt = "%03d°" % (int(round(brg + var)) % 360 or 360)
+            brg_txt = heading_text(brg + var)
         dist = fp_geo.distance_nm(self._lat, self._lon, wp.lat, wp.lon)
         info = "%s  %s NM" % (brg_txt, ("%.1f" % dist) if dist < 100 else "%d" % round(dist))
         elev = self._pointer.get("elev_ft") if self._pointer else None
@@ -2569,6 +2834,15 @@ class MovingMap(LiveBindingMixin, QWidget):
             + 2 * pad
         bh = lh * len(lines) + 2 * pad
         box = QRectF(6.0, self.height() - bh - 6.0, bw, bh)
+        # The most these lines can fill, every number at 8 digits and the
+        # settle line shown: what an ownship-only repaint must cover of the
+        # chip (_ownship_dirty_region).
+        widest = max(p.fontMetrics().horizontalAdvance(
+            re.sub(r"[0-9.]+", "8888888.8", s))
+            for s in lines + ["settle 0 ms"]) + 2 * pad
+        tallest = lh * 3 + 2 * pad
+        self._perf_chip_rect = QRectF(box.x(), self.height() - tallest - 6.0,
+                                      max(bw, widest), max(bh, tallest))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(20, 20, 20, 170)))
         p.drawRoundedRect(box, 4.0, 4.0)

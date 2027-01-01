@@ -20,6 +20,10 @@ Scenes (all at the same pose: 9 NM west of KSBA, tracking 072 toward it):
 - ``approach``: plan active to KSBA, glidepath valid, GSI +0.4;
 - ``gsflag``:   as approach, GSI bad (red GS flag, no pointer);
 - ``noglide``:  no plan (FPLSTATE 0), GSV 0 (no scale, no waypoint block);
+- ``hdgold``:   as approach, HEADBUG old (the bug grey, NDHB1);
+- ``hdgfail``:  as approach, HEADBUG failed (no bug);
+- ``hdgaft``:   as approach, HEADBUG 160, 88 deg right of the track (off
+  the EXPANDED arc, so no bug there; on the CTR rose);
 - ``off``:      ``nd_mode`` off -- the plain map, for the dev comparison.
 
 ``--mode`` picks the ND mode the other scenes draw: ``expanded`` (default)
@@ -70,6 +74,8 @@ def _scene(name, nd_mode="expanded"):
         "WPNAME": ("str", "KSBA", {}), "WPDIS": ("float", dis, {}),
         "WPETE": ("int", int(dis / GS_KT * 3600.0), {}),
         "GSI": ("float", 0.4, {}), "GSV": ("float", 1.0, {}),
+        # Selected heading 13 deg right of the track (NDHB1).
+        "HEADBUG": ("float", 85.0, {}),
     }
     mode = nd_mode
     if name == "gsflag":
@@ -78,6 +84,12 @@ def _scene(name, nd_mode="expanded"):
         keys.update(FPLSTATE=("int", 0, {}), WPNAME=("str", "", {}),
                     WPDIS=("float", 0.0, {}), WPETE=("int", 0, {}),
                     GSV=("float", 0.0, {}))
+    elif name == "hdgold":
+        keys["HEADBUG"] = ("float", 85.0, {"old": True})
+    elif name == "hdgfail":
+        keys["HEADBUG"] = ("float", 85.0, {"fail": True})
+    elif name == "hdgaft":
+        keys["HEADBUG"] = ("float", 160.0, {})
     elif name == "off":
         mode = "off"
     return mode, keys

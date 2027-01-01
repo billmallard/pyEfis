@@ -46,14 +46,25 @@ aircraft is, then the ``HM`` on it, inbound on the present track. Both go
 in front of the active leg's TO fix, so exiting the hold flies on to the
 fix the aircraft was going to (:func:`ppos_insert_index`).
 
+Expect further clearance (BRF22, pyEfis #803). The editor takes an
+optional EFC time, UTC, as ATC gives it ("expect further clearance at
+1530"). It is a timer for the pilot only: the engine does nothing with it
+and no FIX key carries it. :func:`parse_efc` reads the four digits,
+:func:`efc_datetime` puts them on the nearest day (an EFC typed a little
+late is past, not tomorrow), and :func:`efc_remaining_text` is the
+countdown the FPL page shows while the hold is flown.
+
 Qt-free: nothing here may import PyQt6.
 """
 
 from __future__ import annotations
 
+import datetime as _dt
 import logging
 import sqlite3
 from dataclasses import dataclass
+
+from pyefis.common.heading import heading_text
 
 from . import geo
 from . import model
@@ -85,6 +96,11 @@ HOLD_PTS = vocab.HOLD_PTS
 #: FPLfFLAGS "from a coded procedure".
 FLAG_FROM_PROCEDURE = vocab.FLAG_FROM_PROCEDURE
 
+
+#: An EFC time is put on the day that brings it within this many hours of
+#: now, so 0010 typed at 2350 is 20 minutes ahead and 2350 typed at 0010 is
+#: 20 minutes past.
+EFC_HALF_DAY_H = 12
 
 #: The ident of the user waypoint a hold at present position is built on.
 PPOS_IDENT = "PPOS"
@@ -173,7 +189,7 @@ def norm_course(deg: float) -> float:
 
 def course_text(deg: float) -> str:
     """``310°``; north reads ``360°``, as a course is spoken."""
-    return "%03d°" % (int(round(norm_course(deg))) % 360 or 360)
+    return heading_text(deg)
 
 
 def angle_between(a: float, b: float) -> float:
@@ -309,6 +325,59 @@ def is_pilot_hold(wp: model.Waypoint) -> bool:
     return wp.pt in HOLD_PTS and not wp.flags & FLAG_FROM_PROCEDURE
 
 
+#: A procedure's course reversal (NOPT1, pyEfis #1055). AIM 5-4-9 a: required
+#: where charted "unless cleared by ATC for a straight-in approach".
+COURSE_REVERSAL_PTS = vocab.COURSE_REVERSAL_PTS
+
+
+def is_course_reversal(wp: model.Waypoint) -> bool:
+    """A course reversal that came with a procedure: the pilot may be
+    cleared straight in past it."""
+    return wp.pt in COURSE_REVERSAL_PTS and bool(wp.flags & FLAG_FROM_PROCEDURE)
+
+
+def straight_in(plan: model.FlightPlan, i: int) -> model.Waypoint:
+    """Cleared straight in at flat waypoint *i*, a course reversal: the
+    slot becomes the plain fix, in place. The transition's IF was merged
+    into it when the procedure loaded (proc_load), so it is the only slot
+    at the fix and is not removed. Course, leg length and turn go; the role
+    and the flags stay. Returns the new waypoint."""
+    if not (0 <= i < plan.count):
+        raise model.FlightPlanError(f"index {i} out of range")
+    k, j = plan.locate(i)
+    legs = plan.segments[k].legs
+    wp = legs[j]
+    if not is_course_reversal(wp):
+        raise model.FlightPlanError(f"NO COURSE REVERSAL AT {wp.id}")
+    legs[j] = wp.copy(pt="TF", crs=None, dst=0.0, turn="")
+    return legs[j]
+
+
+def is_straight_in_of(wp: model.Waypoint, coded: model.Waypoint) -> bool:
+    """*wp* is what straight_in made of the course reversal *coded*: the
+    plain fix at the same place, still from its procedure."""
+    return (wp.pt == "TF" and bool(wp.flags & FLAG_FROM_PROCEDURE)
+            and is_course_reversal(coded) and model.same_fix(wp, coded))
+
+
+def fly_course_reversal(plan: model.FlightPlan, i: int,
+                        coded: model.Waypoint) -> model.Waypoint:
+    """Fly the course reversal after all (NOPT2, pyEfis #1092): undo
+    straight_in at flat waypoint *i*, the plain fix it left. *coded* is the
+    slot as it was before; its course, leg length and turn come back, so
+    the hold or procedure turn is the one the procedure loaded. Returns the
+    new waypoint."""
+    if not (0 <= i < plan.count):
+        raise model.FlightPlanError(f"index {i} out of range")
+    k, j = plan.locate(i)
+    legs = plan.segments[k].legs
+    wp = legs[j]
+    if not is_straight_in_of(wp, coded):
+        raise model.FlightPlanError(f"NO COURSE REVERSAL AT {wp.id}")
+    legs[j] = wp.copy(pt=coded.pt, crs=coded.crs, dst=coded.dst, turn=coded.turn)
+    return legs[j]
+
+
 def present_position_waypoint(lat: float, lon: float) -> model.Waypoint:
     """The user waypoint a hold at present position holds at: ``PPOS``
     at *lat*, *lon*. It lives in the plan only; the pilot's user waypoint
@@ -341,3 +410,51 @@ def is_ppos_pair(plan: model.FlightPlan, i: int, fix: model.Waypoint) -> bool:
     return (a.id == fix.id and a.pt not in HOLD_PTS and h.pt in HOLD_PTS
             and abs(a.lat - fix.lat) < PPOS_MATCH_DEG and abs(a.lon - fix.lon) < PPOS_MATCH_DEG
             and model.same_fix(a, h))
+
+
+def parse_efc(text) -> int:
+    """An EFC as typed, ``HHMM`` UTC (a colon or a trailing ``Z`` is
+    allowed), as minutes after midnight. Three digits read as ``HMM``.
+    :class:`HoldError` ``BAD EFC`` for anything else."""
+    digits = str(text or "").strip().upper().rstrip("Z").replace(":", "")
+    if len(digits) not in (3, 4) or not digits.isdigit():
+        raise HoldError("BAD EFC")
+    hh, mm = int(digits[:-2]), int(digits[-2:])
+    if hh > 23 or mm > 59:
+        raise HoldError("BAD EFC")
+    return hh * 60 + mm
+
+
+def efc_text(minutes: int) -> str:
+    """``1530Z`` for an EFC *minutes* after midnight UTC."""
+    return f"{minutes // 60:02d}{minutes % 60:02d}Z"
+
+
+def efc_datetime(minutes: int, now: _dt.datetime) -> _dt.datetime:
+    """The EFC *minutes* after midnight UTC as a time, on whichever day
+    puts it within :data:`EFC_HALF_DAY_H` of *now* (aware, UTC)."""
+    now = now.astimezone(_dt.timezone.utc)
+    at = now.replace(hour=minutes // 60, minute=minutes % 60, second=0, microsecond=0)
+    half = _dt.timedelta(hours=EFC_HALF_DAY_H)
+    if at - now > half:
+        at -= _dt.timedelta(days=1)
+    elif now - at >= half:
+        at += _dt.timedelta(days=1)
+    return at
+
+
+def _clock_text(seconds: int) -> str:
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+def efc_remaining_text(at: _dt.datetime, now: _dt.datetime) -> str:
+    """The time to the EFC *at* from *now*: ``12:34 LEFT``, or once it has
+    gone by, ``PASSED 2:10``. Whole seconds, rounded toward the EFC, so
+    the count reads ``0:00 LEFT`` at the minute and never shows a time
+    left after it."""
+    left = (at - now).total_seconds()
+    if left >= 0:
+        return f"{_clock_text(int(left))} LEFT"
+    return f"PASSED {_clock_text(int(-left))}"

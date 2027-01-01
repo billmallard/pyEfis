@@ -1,0 +1,6 @@
+beelink-br-nosvs-engine-50hz-r1 flush/s 26.1 svs/s 0.0 gap_p95 29.56 max 49.58 {'VerticalBar': 236.7, 'ArcGauge': 127.2, 'Screen': 26.1, 'CASMarker': 8.0, 'Button': 0.0, 'QPushButton': 0.0}
+beelink-br-nosvs-engine-50hz-r2 flush/s 37.0 svs/s 0.0 gap_p95 30.65 max 45.42 {'VerticalBar': 381.2, 'ArcGauge': 205.4, 'Screen': 37.0, 'CASMarker': 8.0, 'Button': 0.0, 'QPushButton': 0.0}
+beelink-dev-nosvs-engine-50hz-r1 flush/s 90.9 svs/s 0.0 gap_p95 19.43 max 66.66 {'VerticalBar': 598.1, 'ArcGauge': 326.7, 'Screen': 90.9, 'CASMarker': 8.0, 'Button': 0.0, 'QPushButton': 0.0}
+beelink-br-nosvs-engine-50hz-r1 slowest instance /s: {'Screen': 26.06, 'VerticalBar': 18.18, 'ArcGauge': 18.17, 'CASMarker': 8.0}
+beelink-br-nosvs-engine-50hz-r2 slowest instance /s: {'Screen': 37.01, 'VerticalBar': 29.28, 'ArcGauge': 29.33, 'CASMarker': 8.0}
+beelink-dev-nosvs-engine-50hz-r1 slowest instance /s: {'Screen': 90.87, 'ArcGauge': 45.72, 'VerticalBar': 45.38, 'CASMarker': 8.0}

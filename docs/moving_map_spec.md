@@ -56,7 +56,10 @@ pyAvMap's tile logic can be mined if wanted.
   "Stale" is any of old, bad or fail (`_stale`, INS5): `LAT`/`LONG`
   grey the ownship and add `NO POS` to the chip; `TRACKM`, or `TRACK`
   where the gateway has it, greys the TRK box and the ownship (it points
-  along the track); `TALT`, or a gateway without it, drops caution
+  along the track); `GS` greys the TRK box alone, as the HSI drops its
+  track diamond on it (the track comes from the same GPS fix; NDTRK1,
+  #715), and a gateway without `GS` greys nothing; `TALT`, or a gateway
+  without it, drops caution
   mode's bands to relief and adds `TERR UNAVAIL` to the chip.
 - **Projection**: local azimuthal-equidistant about the screen
   center — x = (lon-lon0)·M·cos(lat0), y = (lat-lat0)·M, the same
@@ -189,6 +192,17 @@ airways off)
   airways as light blue lines with ident boxes at midpoints.
 - CIFP remains GPL-deferred; NASR covers all three feature classes
   for US. (Procedure geometry = future layer, not v1.)
+- Airways source (BRF26, pyEfis #807): with `procedures_db_path` set
+  to a usable procedures pack, the airways layer draws the CIFP
+  `airway_legs` consecutive-leg pairs (`AirwayGraph.segments()`), the
+  same rows routing expands, read once into arrays on the first
+  collect (the pack has no spatial index) and cut to segments whose
+  bounding box meets the query box. Otherwise it draws NASR
+  `awy_segments` as before. NASR's segments skip some airway points
+  (no point at the Wichita VORTAC, ICT, so V77 draws TEROY to FLOSS
+  straight past it; LAX is missing from the start of V210), which
+  CIFP restores. The published `procedures-conus` pack has no Alaska,
+  Hawaii or oceanic airways.
 
 ### 5.4 Flight plan (z=45, default on, FP6, billmallard/pyEfis#184)
 
@@ -320,7 +334,8 @@ background, the substrate for the Navigation Display mode (#134):
   device check is the glass.
 - **On a key (MAPCTL2, #755).** `map_style_key` (default empty) binds the
   style to a FIX key holding its index in `map_layers.MAP_STYLES`, normally
-  `MAPSTYLE` (0 standard, 1 nav only; fix-gateway MAPCTL1, persisted). A
+  `MAPSTYLE` (0 standard, 1 nav only, 2 VFR, 5.15; fix-gateway MAPCTL1,
+  persisted). A
   write sets `map_style` on the FIX thread, a plain attribute; the style
   is part of the frame clock's pose, and the next paint restyles the built
   layers (`MapLayer.restyle`: the terrain layer's relief or flat water,
@@ -340,7 +355,8 @@ half; until it lands the configurator draws the plain map for an ND
 screen.
 
 - **Geometry.** Track-up whatever `orientation` says (the setting is
-  kept for when the ND is switched off). Ownship at `h * 0.82`, the HSI
+  kept for when the ND is switched off), unless `orientation_key` is bound
+  and says north up (MAPORIENT2, MAP-CTL-005). Ownship at `h * 0.82`, the HSI
   arc's `own_y`, overriding `ownship_position`. The selected range ends
   on a compass arc centred on ownship (`MapTransform.range_px`), not at
   the top edge, so a feature on the arc is exactly `range_nm` away. On a
@@ -351,6 +367,16 @@ screen.
   of the deviation scale. 5 deg ticks, numerals every 30 deg in tens. A
   TRK box (`TRACKM`, MAG) sits over the arc apex with the lubber
   triangle under it.
+- **Selected-heading bug** (NDHB1, billmallard/pyEfis#711). A notched
+  bug outside the arc or rose at `HEADBUG`, measured from the magnetic
+  bearing at the top of the rose (so `HEADBUG` minus the magnetic track,
+  track up). On the EXPANDED arc it is drawn only while it lies inside
+  the arc's sector, as the HSI's arc view drew it before HSIO1 removed
+  that view; the CTR rose always has it. Quality as the HSI's bug
+  (HSI-FAIL-001, INS5): cyan (the HSI's `heading_bug_color` default),
+  grey on `old` or `bad`, removed on `fail`, on a NaN or inf value, or
+  with no `HEADBUG` key. Pinned in `tests/instruments/test_map_nd.py`
+  (`test_heading_bug_*`).
 - **Data blocks**, only fields the 737 material lists and the bus
   carries. Top left: `GS`, `TAS`, wind `WINDDIR`/`WINDSPD` and a wind
   arrow, below the range chip. Top right: the active waypoint per the
@@ -410,11 +436,25 @@ fills from GDL90 (`layers/traffic.py`). The contract is
   above the symbol, `-12` below), `--` when `TFCkALT` is `bad` or `PALT` is
   absent / `old` / `bad` / `fail`. A trend arrow at +-500 fpm; none when
   `TFCkVS` is `bad`.
-- `TFC FAIL` chip, bottom left, when `TFCCOUNT` is `fail` (receiver failed)
+- `TFC FAIL` chip, bottom left (beside the LAYERS key when the map draws
+  one, drawn over every layer), when `TFCCOUNT` is `fail` (receiver failed)
   or `old` (writer stopped) after it has been seen live. Never live since
   pyEfis started = no receiver fitted, no chip (the gateway's default
   database carries the block either way); a receiver that never comes up
   at all is therefore silent.
+- Internet traffic (TFCNET3, billmallard/pyEfis#966): while `TFCSRC` is 2
+  (fix-gateway's `tfcnet` plugin writes the block) a legend box at the
+  bottom right, stacked above the METAR and RADAR legends (`legend_floor`)
+  and in their style, says `TFC (NET)`; once the source has failed it adds
+  `NO NET TFC` above that line, in the radar's alert colour, in place of
+  the `TFC FAIL` chip (Bill, 2026-12-23: "more like the RADAR and METAR
+  label boxes in the bottom right corner of the map"). The tag comes from
+  `pyefis.weather_client.SOURCE_TAGS`, as `METAR (NET)` and `RADAR (NET)`
+  do. `TFCSRC` absent (an older gateway), 0 or 1 = no legend. With traffic
+  off the box shows only a failure (MAP-DCL-007). The status chip never
+  names the source. Internet targets are drawn exactly as a receiver's:
+  nothing is hidden or limited
+  (`tests/instruments/test_traffic_source_label.py`).
 - No geometric ownship filter (Bill's F6 ruling): a target on top of ownship
   is drawn.
 - Not yet: absolute-altitude mode, air/ground and emitter-category symbols,
@@ -493,10 +533,10 @@ table is cumulative. Airways and fixes are separate steps, airways first
 | Level | Hides | Layers |
 |---|---|---|
 | 0 | nothing: the map as configured | -- |
-| 1 | land data | `roads`, `rivers` |
+| 1 | land data | `roads`, `rivers`, `charts` (5.15) |
 | 2 | + airways | `airways` |
 | 3 | + fixes | `fixes` |
-| 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports), `airspace` (5.14) |
+| 4 | + everything but the route and threats | `navaids`, `airports`, `flight_category` (the dots go with their airports), `airspace` (5.14), `glide` (5.16, with the airports it marks) |
 | never | -- | `flight_plan`, `traffic`, `terrain` (relief, water, caution), `nexrad`, `range_rings` |
 
 Never hidden by a level is not never off. The pilot may turn traffic off
@@ -517,8 +557,9 @@ toggle.
   `declutter` is not 0, is overwritten by the screen.
 - The glass control (DCLTR3, billmallard/pyEfis#690):
   `buttons/map-declutter.yaml` (`TSBTN{id}50`) runs `change value wrap:
-  MAPDCLTR, 1, 5`, 0 to 4 and back to 0; the span is explicit because the
-  key's own range (max - min = 4) would never reach 4. The stock data
+  MAPDCLTR, 1, 5`, 0 to 4 and back to 0; the span is explicit, so the
+  cycle does not follow a later max (before BRF38 the default span, max -
+  min = 4, would never have reached 4). The stock data
   binding runs the same command on that key on every screen, so the Tessera
   map page's DECLUTTER key, which pulses `TSBTN150`, steps it too. On a
   fix-gateway without slot 50 the binding is skipped. `MAP_CTL_TEST`
@@ -541,7 +582,7 @@ toggle.
 
 | ID | Requirement | Verified by |
 |---|---|---|
-| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). The pilot may turn traffic off with its own toggle (MAPCTL3); the route and terrain have none. | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden`, `tests/instruments/test_map_traffic_toggle.py::test_declutter_still_never_hides_traffic`, `::test_a_maptraffic_write_turns_traffic_off_and_on`, `::test_a_tap_on_the_traffic_toggle_publishes_maptraffic`, `tests/instruments/test_map_layer_toggles.py::test_panel_offers_the_eight_layers_and_no_route_or_terrain` |
+| **MAP-DCL-001** | The route (`flight_plan`), `traffic` and `terrain` (relief, water and the terrain caution) are never hidden by declutter, at any level, and a `declutter_levels` override cannot move them (`declutter_essential`). The pilot may turn traffic off with its own toggle (MAPCTL3); the route and terrain have none. | `tests/instruments/test_map_declutter.py::test_map_dcl_001_route_traffic_terrain_never_hidden`, `tests/instruments/test_map_traffic_toggle.py::test_declutter_still_never_hides_traffic`, `::test_a_maptraffic_write_turns_traffic_off_and_on`, `::test_a_tap_on_the_traffic_toggle_publishes_maptraffic`, `tests/instruments/test_map_layer_toggles.py::test_panel_offers_the_nine_layers_and_no_route_or_terrain` |
 | **MAP-DCL-002** | Declutter never enables a layer: a layer that is off stays off at every level, and declutter never writes `layer.enabled`. | `tests/instruments/test_map_declutter.py::test_map_dcl_002_declutter_never_enables_a_layer` |
 | **MAP-DCL-003** | While the declutter level is not 0, the status chip shows `DCLTR -n` (n the level), whether the level came from the screen, the glass button or another head on the key; at level 0 it shows nothing. | `tests/instruments/test_map_declutter.py::test_map_dcl_003_a_nonzero_level_is_on_the_chip`, `::test_map_dcl_003_chip_follows_the_key` |
 | **MAP-DCL-006** | While traffic is off, the status chip shows `TFC OFF`, whether it was turned off by the layer panel, the TRAFFIC button, another head or a restore on `MAPTRAFFIC`, or the screen's `layer_traffic`; with traffic on it shows nothing. `TFC OFF` goes before `DCLTR -n`. | `tests/instruments/test_map_traffic_toggle.py::test_map_dcl_006_tfc_off_on_the_chip_while_traffic_is_off`, `::test_map_dcl_006_a_screen_with_traffic_off_says_so`, `::test_map_dcl_006_tfc_off_goes_before_dcltr`, `::test_map_dcl_006_the_chip_is_painted` |
@@ -600,8 +641,10 @@ minimum 0 (0 = that part never draws), compared with the selected range
 One-tap toggles beside the declutter levels, ForeFlight's quick-filter
 pattern. A layer class that sets `pilot_toggle` gets one: `airports`,
 `airspace` (AIRSP4, second in the panel, 5.14), `fixes` (shown as
-WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`, and `traffic`
-(MAPCTL3, last in the panel).
+WAYPOINTS), `navaids`, `airways`, `roads`, `rivers`, `glide` (GLIDE5,
+5.16), and `traffic` (MAPCTL3), then `charts` (CHARTSTYLE1, 5.15) last,
+where the map can draw a chart. The chart's key is the VFR style: it has no
+layer key of its own.
 The route and terrain never get a toggle (MAP-DCL-001), and the radar keeps
 its own RADAR key (5.9). Traffic is the one essential layer with a toggle:
 a level never hides it, its toggle can, and then `TFC OFF` and its alerts
@@ -619,7 +662,8 @@ still show (5.8, MAP-DCL-006, MAP-DCL-007).
 - `layer_keys` (default empty) names a FIX key prefix: `MAP` binds each
   toggle layer to `MAP` + its id in capitals (`MAPAIRPORTS` ... `MAPRIVERS`,
   fix-gateway DCLTR8; `MAPTRAFFIC`, MAPCTL1, initial on; `MAPAIRSPACE`,
-  AIRSP4, initial on), the bool keys the gateway persists. A toggle
+  AIRSP4, initial on; `MAPGLIDE`, GLIDE2, initial off), the bool keys the
+  gateway persists. A toggle
   publishes there, as `range_nm` does to `range_key`. A key write sets
   `layer.enabled` on the FIX thread, a plain attribute with no Qt call and
   no `on_toggle`; the enabled set is part of the frame clock's pose, so the
@@ -647,13 +691,20 @@ MAP-DCL-002 is also verified through the panel by
 
 One stock button file per map toggle, so a control head reaches every
 toggle the glass has. A head pulses the button's `TSBTN{id}NN` slot; the
-stock data binding on that slot (`databindings/stock.yaml`) runs the
-button's command on any screen, so pyEfis stays the one writer of the map
-keys. Each button writes only its key, never a layer, and shows the key's
-state (green on, grey off; STYLE shows STD or NAV). A map follows a key
-only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
-`nexrad_key`, `flight_category_key`); the shipped map screens
-(`FLIGHTPLAN`, `MAP_CTL_TEST`) bind all four.
+panel's data binding on that slot runs the button's command on any screen,
+so pyEfis stays the one writer of the map keys. Until BINDPANEL1 that
+binding was stock (`databindings/stock.yaml`); it now rides with the panel:
+config-pull writes it into the panel layer (`databindings/managed.yaml`)
+for each key the panel's maps follow, so a panel without a map carries
+none. A hand-made panel copies the entries listed in the wiki's "The map
+page's keys" into `databindings/default.yaml`; without them the button
+still acts while it shows. Each button writes only its key, never a layer, and shows the key's
+state (green on, grey off; STYLE shows STD, NAV or VFR, ORIENT TRK UP or N UP,
+ND the mode set: ND OFF, ND ARC or ND CTR).
+A map follows a key only if its screen binds it (`layer_keys: MAP`,
+`map_style_key`, `nexrad_key`, `flight_category_key`, `orientation_key`,
+`nd_mode_key`); the shipped map screens (`FLIGHTPLAN`, `MAP_CTL_TEST`) bind
+all six.
 
 | Slot | Button file | Key | Command |
 |---|---|---|---|
@@ -663,21 +714,32 @@ only if its screen binds it (`layer_keys: MAP`, `map_style_key`,
 | 56 | `map-airways.yaml` | `MAPAIRWAYS` | toggle |
 | 57 | `map-roads.yaml` | `MAPROADS` | toggle |
 | 58 | `map-rivers.yaml` | `MAPRIVERS` | toggle |
-| 59 | `map-style.yaml` | `MAPSTYLE` | cycle STD, NAV |
+| 59 | `map-style.yaml` | `MAPSTYLE` | cycle STD, NAV, VFR (CHARTSTYLE1); a map with no chart steps over VFR |
 | 60 | `map-radar.yaml` | `MAPRADAR` | toggle |
 | 61 | `map-metar.yaml` | `MAPMETAR` | toggle |
 | 62 | `map-traffic.yaml` (MAPCTL3) | `MAPTRAFFIC` | toggle |
 | 63 | `map-airspace.yaml` (AIRSP5) | `MAPAIRSPACE` | toggle |
+| 66 | `map-orientation.yaml` (MAPORIENT1) | `MAPORIENT` | cycle TRK UP, N UP |
+| 67 | `map-nd.yaml` (TESSND1, NDNUP1) | `MAPNDMODE` | cycle off, arc (`expanded`), centred (`ctr`); off, centred while `MAPORIENT` is 1 (north up) |
+| 68 | `map-glide.yaml` (GLIDE5) | `MAPGLIDE` | toggle |
 
-The slots need a fix-gateway with 63 touchscreen buttons a node; on an
-older one each binding on a missing slot is skipped with a log line, and
-the rest load.
+The slots need a fix-gateway with 63 touchscreen buttons a node (66 for
+the orientation, 67 for the ND, 68 for GLIDE); on an older one each binding on a missing
+slot is skipped with a log line, and the rest load. A map that binds
+`MAPORIENT` or `MAPNDMODE` after a head set it adopts the key; one that
+binds while the key is still at its initial (0: track up, ND off) seeds it
+from its own `orientation` or `nd_mode`. 64 and 65 are the NAV standby
+focus keys.
 
 | ID | Requirement | Verified by |
 |---|---|---|
 | **MAP-CTL-001** | A write to a bound `MAPSTYLE`, `MAPRADAR` or `MAPMETAR` drives the map's style or layer, with no Qt call on the FIX thread and no screen reload; a value restored before the map binds wins over the screen. | `tests/instruments/test_map_control_keys.py::test_a_style_write_restyles_the_map_without_a_reload`, `::test_a_style_write_off_the_gui_thread_makes_no_qt_call`, `::test_a_weather_key_drives_its_layer_and_wakes_its_worker`, `::test_a_restored_style_wins_over_the_screen` |
 | **MAP-CTL-002** | The RADAR key on the map writes `MAPRADAR`, so the glass and a head agree. | `tests/instruments/test_map_control_keys.py::test_the_radar_key_on_the_map_writes_mapradar` |
 | **MAP-CTL-003** | Each map button, pressed on the glass or pulsed by a head, writes only its own key. | `tests/hmi/test_panel_bindings.py::test_each_map_pulse_toggles_only_its_key`, `::test_each_map_button_file_writes_only_its_key` |
+| **MAP-CTL-004** | A head's ORIENT press steps `MAPORIENT` track up, north up, track up on any screen, and a map that binds the key after it was set takes the key's orientation rather than seeding its own over it. | `tests/hmi/test_panel_bindings.py::test_orientation_pulse_steps_track_up_and_north_up`, `tests/instruments/test_live_binding.py::test_a_map_binding_late_adopts_north_up_set_by_a_head` |
+| **MAP-CTL-005** | On a map whose `orientation_key` is bound, north up over an EXPANDED ND draws the CTR rose and the map north up, and track up restores EXPANDED; a CTR ND turns north up the same way, and with the ND off north up is the plain map. The rose's lubber moves round to the track. The configured mode (`nd_mode`, `nd_mode_key`'s value) is never rewritten, and a map with no `orientation_key` keeps the ND track up (MAPORIENT2). | `tests/instruments/test_map_nd.py::test_north_up_over_expanded_draws_the_ctr_rose_north_up`, `::test_north_up_over_ctr_turns_the_rose_north_up`, `::test_north_up_with_the_nd_off_is_the_plain_map`, `::test_unbound_map_keeps_the_nd_track_up`, `::test_north_up_rose_numerals_and_lubber` |
+| **MAP-CTL-006** | A head's ND press steps `MAPNDMODE` off, arc, centred, off on any screen; the glass ND button reads the mode the key holds; and a map that binds the key after it was set takes the key's mode rather than seeding its own over it. | `tests/hmi/test_panel_bindings.py::test_nd_pulse_steps_off_arc_and_centred`, `::test_nd_button_names_the_mode_set`, `tests/instruments/test_live_binding.py::test_a_map_binding_late_adopts_an_nd_mode_set_by_a_head` |
+| **MAP-CTL-007** | While `MAPORIENT` is 1 (north up), a head's ND press or a touch on the glass ND button steps `MAPNDMODE` off, centred, off, skipping the arc, which a north-up map draws as the centred rose (MAP-CTL-005); from a held arc it goes to centred. An arc held across a flip either way is never rewritten. The glass button reads ND ARC in grey (`#6e7681`) while the arc is held in north up, and in its own cyan otherwise (NDNUP1). | `tests/hmi/test_panel_bindings.py::test_nd_pulse_skips_the_arc_in_north_up`, `::test_nd_pulse_keeps_a_held_arc_across_an_orientation_flip`, `::test_nd_button_touch_cycles_by_orientation`, `::test_nd_button_greys_a_held_arc_in_north_up`, `tests/hmi/test_functions.py::test_changeValueWrap_skip_while` |
 
 ### 5.14 Airspace (`airspace`, z=15, default on, AIRSP4, CAP-204, billmallard/pyEfis#757)
 
@@ -755,6 +817,143 @@ altitude.
 | **MAP-ASP-006** | The palette tables carry the airspace keys in both styles, and each nav-only airspace colour is at least 3:1 against black and the water fill. | `tests/instruments/test_map_nav_only.py::test_palette_tables_have_the_same_keys`, `tests/instruments/test_map_airspace_layer.py::test_nav_only_colours_clear_3_to_1_on_black_and_water`, `::test_each_standard_outline_clears_6_to_1_on_its_casing` |
 | **MAP-ASP-007** | With the published pack, the worker render at 160 NM is within 600 ms and the paint p95 with labels at 40 NM within 15 ms (section 9), at Los Angeles, Washington and the Nellis ranges; label text is drawn once per label and blitted after that. | `tests/perf/test_map_airspace_budget.py` (the timed rows need `PYEFIS_AIRSPACE_PACK`; without it they skip) |
 
+### 5.15 VFR charts (`charts`, z=1, default off, SECT7, CAP-206, billmallard/pyEfis#819)
+
+The FAA Sectional and TAC rasters from makerplane-data's charts pack (SECT4,
+makerplane-data `docs/charts.md`), drawn over the terrain relief and under every
+other layer, with ownship on top: Bill reopened guardrail 5 for the FAA VFR
+raster charts on 2026-12-10 (AER-7676), because they carry the FAA's own
+georeferencing. The layer has no projection code: its window is the terrain's
+(`layers.window_grid`) and it is blitted the terrain's way
+(`paint_window_images`). The tiles are already on the map's lat/lon grid, so the
+worker's job is a nearest gather.
+
+- **Reader** (`map/chart_tiles.py`): a `.pack` zip, a directory of them, an
+  extracted pack, or `<pack id>/current/`; only `current` is read. Tiles are
+  640 px spanning 2^-k degrees, Sectional k=0-2, TAC k=3.
+- **Level:** the one whose pitch (174, 87, 43.5, 21.7 m) is nearest the window's
+  metres per pixel, the way terrain picks a mip. At k=3 the Sectional's k=2 is
+  drawn first and the TAC over it, so the Sectional shows where no TAC covers or
+  a TAC masks an inset.
+- **Cache:** palette indices (0.4 MB a tile), LRU under `charts_cache_mb`. An
+  RGBA seam tile is reduced to its own colours on decode. PNGs decode with Qt.
+- Props `layer_charts` (default **off**), `charts_path`, `charts_max_nm`
+  (default 40: a chart read at k=0 is a picture, SECT1 brief 2.2),
+  `charts_cache_mb` (default 32). The chart is the VFR map style
+  (CHARTSTYLE1, below): `layer_charts` allows the style, the style turns the
+  chart on. Declutter level 1 hides it with the other land data (5.10).
+- **Data Status:** the chart packs collapse to one "VFR Charts" row, as terrain's
+  regions do, with the FAA caution from the charts' metadata under it.
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-CHT-001** | A tile pixel is drawn at its own latitude and longitude (row 0 north, nearest by floor, the builder's pixel-centre sampling), and adjacent tiles meet without a gap. | `tests/instruments/test_map_chart_tiles.py::test_a_pixel_is_drawn_at_its_own_latitude_and_longitude`, `::test_adjacent_tiles_meet_without_a_gap`, `::test_member_names_match_the_builder_layout` |
+| **MAP-CHT-002** | The level is the nearest pitch; at k=3 the TAC draws over the Sectional and its transparent pixels show the Sectional; coarse levels are read at their own level. | `tests/instruments/test_map_chart_tiles.py::test_level_is_the_nearest_pitch`, `::test_tac_draws_over_the_sectional_and_shows_it_through_masks`, `::test_coarse_levels_are_read_at_their_own_level`, `tests/instruments/test_map_charts_layer.py::test_window_level_follows_range` |
+| **MAP-CHT-003** | The cache holds palette indices under its byte cap, least recently used out first; PNG-8 and RGBA tiles both decode to indices; a tile that does not decode is skipped and not read again. | `tests/instruments/test_map_chart_tiles.py::test_cache_holds_indices_under_its_byte_cap`, `::test_png8_decodes_to_its_indices_and_palette`, `::test_rgba_tile_reduces_to_its_own_colours`, `::test_a_tile_that_does_not_decode_is_skipped_and_remembered` |
+| **MAP-CHT-004** | Every install form is read, only `current`; a missing, broken or wrong-kind pack is refused without raising and the layer draws nothing. | `tests/instruments/test_map_chart_tiles.py::test_every_install_form_is_read`, `::test_only_current_is_read`, `::test_missing_or_wrong_kind_is_not_ready`, `tests/instruments/test_map_charts_layer.py::test_layer_without_a_pack_draws_nothing` |
+| **MAP-CHT-005** | The layer is off by default, sits between terrain and rivers, takes its screen options, and draws nothing above `charts_max_nm`. | `tests/instruments/test_map_charts_layer.py::test_layer_is_registered_off_by_default_between_terrain_and_rivers`, `::test_screen_options_reach_the_layer`, `::test_layer_hides_above_its_range_gate`, `::test_layer_renders_the_window_from_the_tiles` |
+| **MAP-CHT-006** | Chart packs show as one "VFR Charts" row with the FAA caution painted whole under it. | `tests/instruments/test_data_status.py::test_one_charts_pack_is_the_vfr_charts_row_with_the_caution`, `::test_charts_regions_collapse_like_terrain`, `::test_the_caution_is_painted_whole_under_the_row` |
+
+Bench evidence (Pi 5, GuiProbe A/B beside the SVS, airport symbols against the
+chart at 2 to 40 NM): `docs/images/aer-8474/`.
+
+#### The VFR style (CHARTSTYLE1, billmallard/pyEfis#1101)
+
+A third `map_style`, `vfr`, `MAPSTYLE` 2 (fix-gateway CHARTSTYLE1): the
+standard map with the chart on. The STYLE key steps STD, NAV, VFR, STD, on the
+glass and from a head, and reads VFR (5.13). The chart is a row in the LAYERS
+panel, last (5.12). Settled here, with the reasons:
+
+- **The chart is on exactly in VFR; STD and NAV never draw it.** One fact,
+  one key: the row switches the style (on is VFR, off is the style the map
+  had before VFR, standard if none), so the panel shows what STYLE set and
+  STYLE never says VFR with the chart off. A `MAPCHARTS` layer key beside
+  `MAPSTYLE` would hold the same fact twice, with two writers to keep in step.
+  STD is the relief the opaque chart covers, and NAV is a plain black
+  background the chart contradicts.
+- **In VFR every one of our layers keeps its own switch;** the style turns
+  none off. The chart prints airports, navaids and airspace, but ours are what
+  a tap selects (the map pointer, 7.1, and the flight plan) and what carries
+  live state (the METAR dots, the route, traffic, the glide ring); the print
+  is a picture. A pilot drops a duplicate with its own key or DCLTR. A style
+  that turned layers off would write their keys too, and move head lamps that
+  nobody pressed.
+- **Above `charts_max_nm` (40 NM) VFR is the standard map:** the chart draws
+  nothing there, so the relief under it shows with every layer as set, and
+  STYLE still reads VFR. Zooming back in brings the chart back without a
+  press. A chart at k=0 is a picture (SECT1 brief 2.2), and a blank map would
+  be worse than the standard one. The range is not the pilot's style choice.
+- **A map that cannot draw a chart skips VFR:** `layer_charts` off, or no
+  chart pack opened. It offers no row, a configured `map_style: vfr` builds
+  as standard, and a `MAPSTYLE` write of 2 lands on standard and is written
+  back, so STYLE reads STD (on the head too, after one key update).
+- Declutter is unchanged: level 1 hides the chart in VFR too, and the row
+  then reads on but hidden (`DCLTR`).
+- Known wrong cases: two maps on one `MAPSTYLE`, one without a chart: that one
+  steps the key off VFR for both. A map binds its keys on its first paint, so
+  one never shown does not step over VFR until it is.
+- Known residual: in terrain `caution` mode the opaque chart covers the
+  caution bands, as it did under `layer_charts` before this style.
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-CHT-007** | `MAP_STYLES` is standard, nav only, VFR, and VFR takes the standard palette; the chart draws exactly in VFR, written on the key from any thread with no Qt call; a restored VFR wins over the screen. | `tests/instruments/test_map_vfr_style.py::test_vfr_is_the_third_style_on_the_standard_palette`, `::test_the_chart_draws_exactly_in_the_vfr_style`, `::test_a_style_write_off_the_gui_thread_makes_no_qt_call`, `::test_a_restored_vfr_wins_over_the_screen` |
+| **MAP-CHT-008** | A map with no chart pack, or with `layer_charts` off, steps over VFR: a write of 2 lands on standard and writes 0 back, a configured or restored VFR is standard, and the STYLE press steps STD, NAV, STD; with a pack it keeps VFR. | `tests/instruments/test_map_vfr_style.py::test_a_map_with_no_chart_pack_steps_over_vfr`, `::test_a_map_with_layer_charts_off_steps_over_vfr`, `::test_the_style_button_skips_vfr_on_a_map_with_no_chart`, `::test_a_configured_vfr_style_with_no_chart_is_standard`, `::test_a_restored_vfr_on_a_map_with_no_chart_is_written_back`, `::test_a_map_with_a_chart_pack_offers_vfr` |
+| **MAP-CHT-009** | The chart is the last LAYERS row, with no key of its own; a tap switches the style to VFR and back to the style before it and publishes `MAPSTYLE`, with or without a style key; the row reads what the style set. | `tests/instruments/test_map_vfr_style.py::test_the_chart_row_is_last_and_has_no_key_of_its_own`, `::test_the_chart_row_switches_the_style_and_publishes_it`, `::test_the_chart_row_works_with_no_style_key`, `::test_the_chart_row_reads_what_the_style_set` |
+| **MAP-CHT-010** | The STYLE button steps `MAPSTYLE` 0, 1, 2, 0 and reads STD, NAV, VFR. | `tests/hmi/test_panel_bindings.py::test_style_pulse_cycles_standard_nav_only_and_vfr`, `::test_style_button_names_the_style_set` |
+
+### 5.16 Glide ring (`glide`, z=28, default off, GLIDE5, CAP-505)
+
+The engine-out glide reach from fix-gateway's `glide` plugin (GLIDE3,
+GLIDE-WIND), drawn on the map. The design is `docs/glide_guidance.md`
+sections 4, 5 and 10; the keys are fix-gateway `database/glide.yaml`
+(`doc/glide_keys.md`). The hazard rows are GLD-1 and GLD-2
+(`docs/safety/fha_avionics_stack.md`).
+
+- **Keys only.** The layer never computes a reach (roadmap section 9,
+  governing rule). `GLDRNG<i>` is drawn at its published distance along true
+  bearing `(i - 1) * 10` deg from ownship, as the plugin's great circle
+  (`flightplan.geo.destination_point`) projected by the map, and the 36
+  points are one closed outline. It is around ownship, not the view centre,
+  so a pan moves the view and not the ring.
+- **No ring without a valid status and fresh keys.** A ring bit of `GLDSTAT`
+  (`0x01` NO PERF to `0x20` NO TERRAIN) set: no ring, and the label is
+  `GLIDE` and the bit's name, the first in that order with `+n` for the rest.
+  Any `GLD*` key the layer reads `old` (the plugin stopped: they all go old
+  within their 3 s `tol`), `GLDSTAT` bad or failed, a radial bad or failed
+  under a valid status, or no `GLD*` keys on the bus: no ring, and the label
+  is `GLIDE NO DATA`. Never a partial ring, never the last one held over.
+- **The label.** Drawn whenever the layer is on and not decluttered, bottom
+  left, one box above where the traffic layer's `TFC FAIL` goes, in the
+  screen-space overlay over every layer, so no ident or route text covers it. With a ring
+  it reads `GLIDE EST`: the ring is never labelled as anything but an
+  estimate. `WIND HELD` follows while `GLDSTAT` `0x80` is set, and
+  `NO AIRPORTS` while `0x40` is (the ring stands; no airport is marked, and
+  the label says why).
+- **Reachable airports.** `GLDAPT1` to `GLDAPT<GLDAPTCNT>` (fresh rows only)
+  are published on the frame's transform; the airports layer, one z above,
+  marks each airport it draws under that ident (the gateway's idents are the
+  pack's canonical ones). An airport the airports layer does not draw (range
+  gate, declutter, off) gets no mark; the list is GLIDE6.
+- **Toggle and declutter.** `pilot_toggle`, before traffic in the layer
+  panel, bound through `layer_keys` to `MAPGLIDE` (fix-gateway GLIDE2: bool,
+  initial off), and the GLIDE button on slot 68 (5.13). Declutter level 4
+  hides it, with the airports it marks.
+- **The look is a placeholder.** The colour (`glide_ring`, `glide_casing` in
+  both palettes), the solid outline, the label wording and the airport mark (a
+  ring around the symbol) wait on Bill's look on the glass. No alert,
+  annunciation level or threshold belongs to this layer (GLIDE-ALRT).
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| **MAP-GLD-001** | With a valid status and fresh keys, the layer draws one closed outline through the 36 `GLDRNG<i>` points, each at its published distance on true bearing `(i - 1) * 10` deg from ownship, north up and track up; it draws under the airports, the route and traffic, and repaints through the frame clock on a key change. | `tests/instruments/test_map_glide.py::test_map_gld_001_drawn_points_are_the_planted_ring`, `::test_map_gld_001_ring_is_centred_on_ownship_not_the_view`, `::test_map_gld_001_a_new_ring_is_drawn_as_written`, `::test_map_gld_001_a_key_change_asks_for_a_frame`, `::test_map_gld_001_glide_draws_under_airports_route_and_traffic`, `::test_ring_points_follow_the_plugins_great_circle` |
+| **MAP-GLD-002** | Each ring bit of `GLDSTAT` (`0x01` to `0x20`) leaves no ring and names the bit; any `GLD*` key old, a flagged status, a flagged radial under a valid status, a radial or status that is not a finite number in its contract range, an ownship position that is not finite, or no keys on the bus leaves no ring and reads `NO DATA`; the ring returns when the status clears; the layer reads at most 99 `GLDAPT<j>` rows from any database. | `tests/instruments/test_map_glide.py::test_map_gld_002_each_ring_bit_removes_the_ring_and_says_why`, `::test_map_gld_002_the_status_alone_removes_the_ring`, `::test_map_gld_002_several_bits_name_the_first_and_count_the_rest`, `::test_map_gld_002_the_plugin_stopped`, `::test_map_gld_002_any_one_key_old_removes_the_ring`, `::test_map_gld_002_a_flagged_status_removes_the_ring`, `::test_map_gld_002_a_flagged_radial_under_a_valid_status`, `::test_map_gld_002_no_glide_keys_on_the_bus`, `::test_map_gld_002_a_radial_that_is_not_a_reach_is_never_drawn`, `::test_map_gld_002_a_status_or_count_that_is_not_a_number`, `::test_map_gld_002_no_ring_at_a_position_that_is_not_a_number`, `::test_configure_reads_a_bounded_airport_list_from_any_database`, `tests/safety/test_nan_sweep.py` (`moving_map`), `::test_map_gld_002_the_ring_comes_back_when_the_status_clears` |
+| **MAP-GLD-003** | Whenever the ring is drawn, the label calls it an estimate; the label is drawn over every layer, and only while the layer is. | `tests/instruments/test_map_glide.py::test_map_gld_003_a_valid_ring_is_labelled_an_estimate`, `::test_map_gld_003_the_label_is_drawn_over_every_layer`, `::test_map_gld_007_declutter_level_4_hides_the_ring` |
+| **MAP-GLD-004** | `GLDSTAT` `0x80` keeps the ring and the marked airports and puts `WIND HELD` on the label, with the ring on or off screen; clearing the bit clears it; on an invalid ring the reason is shown instead. | `tests/instruments/test_map_glide.py::test_map_gld_004_wind_held_is_marked_and_clears`, `::test_map_gld_004_wind_held_with_the_ring_off_screen`, `::test_map_gld_004_wind_held_is_ignored_on_an_invalid_ring` |
+| **MAP-GLD-005** | Each `GLDAPT<j>` up to `GLDAPTCNT` is marked on the airport the airports layer drew under that ident, and no other; an ident not in the pack, an invalid ring, `0x40` NO AIRPORTS (which keeps the ring and says so) or the glide layer not painted marks none. | `tests/instruments/test_map_glide.py::test_map_gld_005_listed_airports_are_marked_by_ident`, `::test_map_gld_005_rows_past_the_count_are_not_marked`, `::test_map_gld_005_an_ident_not_in_the_pack_marks_nothing`, `::test_map_gld_005_no_airports_keeps_the_ring_and_marks_none`, `::test_map_gld_005_an_invalid_ring_marks_no_airport`, `::test_map_gld_005_glide_off_marks_no_airport` |
+| **MAP-GLD-006** | The layer starts off (`MAPGLIDE`'s initial) unless the screen turns it on; `layer_keys` binds it to `MAPGLIDE`, a write turns it on and off, a tap on its toggle publishes the new state, and the ring reaches the glass. | `tests/instruments/test_map_glide.py::test_map_gld_006_off_by_default_and_on_by_the_screen`, `::test_map_gld_006_layer_keys_binds_mapglide`, `::test_map_gld_006_the_ring_and_label_reach_the_glass`, `tests/hmi/test_panel_bindings.py::test_each_map_pulse_toggles_only_its_key`, `::test_each_map_button_file_writes_only_its_key` |
+| **MAP-GLD-007** | Declutter level 4 hides the layer, lower levels do not, and declutter never changes `enabled`. | `tests/instruments/test_map_glide.py::test_map_gld_007_declutter_level_4_hides_the_ring`, `tests/instruments/test_map_declutter.py::test_each_level_hides_exactly_its_table_rows` |
+
 ## 6. Future layers (design targets for the provider seam)
 
 Named now so the interfaces stay honest: `traffic` (shipped as
@@ -762,7 +961,7 @@ section 5.8, over FIX keys), `nexrad` (shipped as section 5.9), `flight_category
 section 5.9a), `lightning`,
 `airspace` (shipped as section 5.14, from FAA CIFP rather than NASR),
 `obstacles` (DOF, already on-device), `sectional_raster` (FAA VFR
-chart tiles; mine pyAvMap), and graphical editing on the map (FP10:
+chart tiles; shipped as section 5.15, `charts`), and graphical editing on the map (FP10:
 hit-test a waypoint -> Direct To / Insert). Each is "a provider +
 maybe a pack"; none require core changes if sections 4's contract
 holds.

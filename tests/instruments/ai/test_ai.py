@@ -281,6 +281,9 @@ def test_ai_quality_flag_helpers_before_and_after_resize(fix, qtbot):
     widget.redraw = mock.Mock()
 
     widget.setAIFailRoll(False)
+    # PITCH is still old: the attitude stays removed (IFLAG7).
+    assert QGraphicsView.scene(widget) == widget.fail_scene
+    widget.setAIOldPitch(False)
     assert QGraphicsView.scene(widget) == widget.scene
 
     widget.setAIFailPitch(True)
@@ -316,13 +319,26 @@ def test_ai_quality_flag_helpers_before_and_after_resize(fix, qtbot):
 
 
 def test_ai_failure_recovery_keeps_gray_when_old_or_bad_remain(fix, qtbot):
-    _reset_ai_items(fix, old=True)
+    _reset_ai_items(fix, bad=True)
     widget = ai.AI()
     _show_ai(qtbot, widget)
 
     widget.setAIFailRoll(True)
     widget.setAIFailRoll(False)
     assert QGraphicsView.scene(widget) == widget.scene
+    assert widget.sky_rect.brush() == widget.gray_sky
+
+
+def test_ai_failure_recovery_while_old_remains_keeps_the_attitude_removed(
+        fix, qtbot):
+    """IFLAG7: clearing a fail with a key still old leaves the fail scene."""
+    _reset_ai_items(fix, old=True)
+    widget = ai.AI()
+    _show_ai(qtbot, widget)
+
+    widget.setAIFailRoll(True)
+    widget.setAIFailRoll(False)
+    assert QGraphicsView.scene(widget) == widget.fail_scene
 
 
 def test_ai_failure_recovery_restores_color_when_quality_is_good(fix, qtbot):
@@ -542,8 +558,8 @@ def test_fpm_bad_vpath_falls_back(fix, qtbot):
 
 def test_ai_cat_attitude_fail_shows_fail_scene(fix, qtbot):
     """AI-TC-001 | AI-ANN-001 | On PITCH/ROLL fail the AI removes the attitude and shows
-    the fail display (XXX / fail_scene). Table 4-1 p.27 -- loss of attitude is
-    Catastrophic."""
+    the fail display (XXX / fail_scene). AC 25-11B Table 4-1 p.27 -- loss of all
+    attitude displays, including the standby, is Catastrophic."""
     _reset_ai_items(fix)
     widget = ai.AI()
     _show_ai(qtbot, widget)
@@ -554,14 +570,26 @@ def test_ai_cat_attitude_fail_shows_fail_scene(fix, qtbot):
 
 
 def test_ai_cat_degraded_attitude_stays_greyed(fix, qtbot):
-    """AI-TC-002 | AI-FAIL-001 | Stale/invalid (old/bad) attitude greys the display but
-    keeps showing it -- degraded, not removed (that is the fail case)."""
-    _reset_ai_items(fix, old=True, bad=True)
+    """AI-TC-002 | AI-FAIL-001 | A bad (suspect) attitude greys the display but
+    keeps showing it -- degraded, not removed (that is the fail and old case)."""
+    _reset_ai_items(fix, bad=True)
     widget = ai.AI()
     _show_ai(qtbot, widget)
-    assert widget.getAIOld() is True and widget.getAIBad() is True
-    assert widget.getAIFail() is False
+    assert widget.getAIBad() is True
+    assert widget.getAIRemoved() is False
     assert QGraphicsView.scene(widget) == widget.scene        # greyed, still shown
+    assert widget.sky_rect.brush() == widget.gray_sky
+
+
+def test_ai_cat_old_attitude_is_removed(fix, qtbot):
+    """AI-TC-006 | AI-FAIL-001 | An old (stale) attitude is removed as a failed one is:
+    the source stopped, so the attitude is frozen (IFLAG7, FHA A8)."""
+    _reset_ai_items(fix, old=True)
+    widget = ai.AI()
+    _show_ai(qtbot, widget)
+    assert widget.getAIOld() is True and widget.getAIFail() is False
+    assert widget.getAIRemoved() is True
+    assert QGraphicsView.scene(widget) == widget.fail_scene   # XXX
 
 
 def test_ai_cat_slip_ball_tracks_lateral_accel(fix, qtbot):
@@ -875,8 +903,8 @@ def test_pitch_slot_stores_only_frame_path_applies_items(fix, qtbot):
 
 @pytest.mark.parametrize("key", ["PITCH", "ROLL"])
 def test_ai_fail_set_before_build_shows_fail_scene(fix, qtbot, key):
-    """A source that boots failed (or the watchdog's mark_all_fail) must show
-    the XXX scene, not a live-looking attitude frozen at the initial pose."""
+    """AI-ANN-001 | A source that boots failed (or the watchdog's mark_all_fail) must
+    show the XXX scene, not a live-looking attitude frozen at the initial pose."""
     _reset_ai_items(fix)
     fix.db.get_item(key).fail = True
     widget = ai.AI()
@@ -890,7 +918,7 @@ def test_ai_fail_set_before_build_shows_fail_scene(fix, qtbot, key):
 
 
 def test_ai_resize_while_failed_keeps_fail_scene(fix, qtbot):
-    """A resize rebuilds both scenes; a fail set in flight must survive it."""
+    """AI-ANN-001 | A resize rebuilds both scenes; a fail set in flight must survive it."""
     _reset_ai_items(fix)
     widget = ai.AI()
     _show_ai(qtbot, widget)
@@ -902,7 +930,7 @@ def test_ai_resize_while_failed_keeps_fail_scene(fix, qtbot):
 
 
 def test_ai_fail_scene_not_tilted_by_a_later_frame(fix, qtbot):
-    """The XXX scene stays level when another input (TAS here) dirties a
+    """AI-ANN-001 | The XXX scene stays level when another input (TAS here) dirties a
     frame while the attitude is failed at a bank."""
     _reset_ai_items(fix)
     widget = ai.AI()

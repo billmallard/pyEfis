@@ -37,6 +37,9 @@ Callers may add their own names (the Button adds ``SCREEN``, ``CLICKED``,
 ``DBKEY`` and ``PREVIOUS_CONDITION``).
 """
 
+import functools
+import re
+
 import pycond as pc
 
 #: The signals a subscriber follows, by the name the state dict uses.
@@ -56,15 +59,24 @@ def item_fields(item):
 
 def refresh_field(data, item, signal):
     """Copy the part of *item* that *signal* (``value``, a flag, or ``aux``)
-    names into *data*. An unknown signal changes nothing."""
+    names into *data*. An unknown signal changes nothing.
+
+    Returns the set of state-dict names whose value actually changed."""
     key = item.key
     if signal == "value":
-        data[key] = item.value
+        fresh = {key: item.value}
     elif signal in FLAGS:
-        data[f"{key}.{signal}"] = getattr(item, signal)
+        fresh = {f"{key}.{signal}": getattr(item, signal)}
     elif signal == "aux":
-        for aux in item.aux:
-            data[f"{key}.aux.{aux}"] = item.aux[aux]
+        fresh = {f"{key}.aux.{aux}": item.aux[aux] for aux in item.aux}
+    else:
+        return set()
+    changed = set()
+    for name, value in fresh.items():
+        if name not in data or data[name] != value:
+            changed.add(name)
+        data[name] = value
+    return changed
 
 
 def connect_item(item, callback):
@@ -80,10 +92,20 @@ def connect_item(item, callback):
     item.auxChanged.connect(lambda _v, key=key: callback(key, "aux"))
 
 
+@functools.lru_cache(maxsize=None)
 def compile_when(when):
     """The callable ``fn(state=dict) -> bool`` for one ``when`` string.
-    Raises on a malformed expression."""
+    Raises on a malformed expression. Compiled once per distinct string:
+    a Button evaluates its conditions on every change of a watched key,
+    and recompiling each time was most of that cost (BTNPERF1)."""
     return pc.pycond(pc.to_struct(pc.tokenize(when, sep=" ", brkts="[]")))
+
+
+def names_read(when):
+    """Every token of the ``when`` string *when*: a superset of the
+    state-dict names it reads. Operators and literals are included too;
+    they never collide with a state-dict name a caller needs to watch."""
+    return set(re.sub(r"[\[\]]", " ", when).split())
 
 
 def evaluate(when, state):

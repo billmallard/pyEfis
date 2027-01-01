@@ -1,0 +1,133 @@
+Option descriptor diff, part 9 (autopilot mode annunciator, button): origin/dev (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+options changed: 16 (ap_annunciator 8, button 8)
+fields changed, options per field: group 16, help 8, tier 16, unit 2
+fields that reach the widget or the save (kind, default, enum, apply, binding, token, step, minimum, maximum), and labels, changed: 0
+no option gained a range (see the PR for the two that stay without one)
+
+ap_annunciator.active_color.group
+  - ''
+  + 'colour'
+ap_annunciator.active_color.tier
+  - ''
+  + 'advanced'
+ap_annunciator.ap_position.group
+  - ''
+  + 'display'
+ap_annunciator.ap_position.tier
+  - ''
+  + 'basic'
+ap_annunciator.armed_color.group
+  - ''
+  + 'colour'
+ap_annunciator.armed_color.help
+  - 'armed modes'
+  + 'colour of the armed modes, the ones waiting to become active'
+ap_annunciator.armed_color.tier
+  - ''
+  + 'advanced'
+ap_annunciator.background_color.group
+  - ''
+  + 'colour'
+ap_annunciator.background_color.help
+  - "the strip's fill"
+  + 'fill colour of the strip behind the modes, at the background opacity'
+ap_annunciator.background_color.tier
+  - ''
+  + 'advanced'
+ap_annunciator.background_opacity.group
+  - ''
+  + 'colour'
+ap_annunciator.background_opacity.help
+  - '0 (clear) to 1 (opaque)'
+  + "how solid the strip's fill is, from 0 (clear, the attitude display shows through) to 1 (solid); a value outside that is held at the nearer end"
+ap_annunciator.background_opacity.tier
+  - ''
+  + 'advanced'
+ap_annunciator.background_opacity.unit
+  - ''
+  + 'none'
+ap_annunciator.mode_flash_s.group
+  - ''
+  + 'behaviour'
+ap_annunciator.mode_flash_s.help
+  - 'how long a new active mode is boxed and flashes'
+  + 'how long a newly active mode is boxed and flashes, in seconds; 0 or less turns the flash off'
+ap_annunciator.mode_flash_s.tier
+  - ''
+  + 'advanced'
+ap_annunciator.mode_flash_s.unit
+  - ''
+  + 's'
+ap_annunciator.touch_ack.group
+  - ''
+  + 'controls'
+ap_annunciator.touch_ack.tier
+  - ''
+  + 'advanced'
+ap_annunciator.warning_color.group
+  - ''
+  + 'colour'
+ap_annunciator.warning_color.tier
+  - ''
+  + 'advanced'
+button.bg_color.group
+  - ''
+  + 'colour'
+button.bg_color.help
+  - 'button fill colour'
+  + 'fill colour of the button face, unless the background is transparent'
+button.bg_color.tier
+  - ''
+  + 'advanced'
+button.config.group
+  - ''
+  + 'data'
+button.config.help
+  - 'path to an external button YAML; blank = use the fields above'
+  + 'legacy: the name of a separate button file from a hand-written panel; leave it empty to use the fields above'
+button.config.tier
+  - ''
+  + 'advanced'
+button.dbkey.group
+  - ''
+  + 'data'
+button.dbkey.tier
+  - ''
+  + 'advanced'
+button.fg_color.group
+  - ''
+  + 'colour'
+button.fg_color.help
+  - 'button label colour'
+  + 'colour of the words on the button, on its face or over what is behind it'
+button.fg_color.tier
+  - ''
+  + 'advanced'
+button.hover_show.group
+  - ''
+  + 'display'
+button.hover_show.tier
+  - ''
+  + 'advanced'
+button.text.group
+  - ''
+  + 'text'
+button.text.help
+  - 'button label (use \\n for two lines)'
+  + 'the words on the button; type \\n where a second line should start'
+button.text.tier
+  - ''
+  + 'basic'
+button.transparent.group
+  - ''
+  + 'colour'
+button.transparent.tier
+  - ''
+  + 'advanced'
+button.type.group
+  - ''
+  + 'behaviour'
+button.type.tier
+  - ''
+  + 'basic'

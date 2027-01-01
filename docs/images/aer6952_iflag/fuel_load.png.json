@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "a56668ad-dirty",
+ "run": "local: tools/render_flag_states.py --out /tmp/paperclip-run-aer-8179-63a6ca91-b8e-6S9O2M/iflag --types fuel_load --sheets /tmp/paperclip-run-aer-8179-63a6ca91-b8e-6S9O2M/iflag/sheets",
+ "device": "Qt offscreen platform, render_instrument mock FIX db",
+ "sha256": "00a79f7a98dd4bb92cfdb27f860afe9f4acda8b3e586314781fd3aa6cbb1c14a",
+ "created_utc": "2026-12-15T16:28:48Z"
+}

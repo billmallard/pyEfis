@@ -30,12 +30,15 @@ Live workstream state lives outside the repo in the workspace ledger
 | [requirements.md](requirements.md) | pyEfis display requirements (upstream-origin) |
 | [wiki/Headless-Linux-Appliance.md](wiki/Headless-Linux-Appliance.md) | x86-64 headless Linux source install + boot-to-EFIS kiosk notes/gotchas (eglfs-vs-wheel, X/xcb, systemd) — published to the wiki |
 | [svs_rendering.md](svs_rendering.md) | SVS terrain rendering: the GL clipmap mesh, heightmap patch, HFOV, range and config keys |
+| [svs_sun_lighting.md](svs_sun_lighting.md) | SVSSUN1 spike: lighting the terrain from the real sun (`sun_lighting`, off by default), renders and recommendation |
 | [svs_data_refresh.md](svs_data_refresh.md) | Manual FAA data refresh workflow (NASR/CIFP/DOF) |
 | [water_database.md](water_database.md) | Water DB build + format |
 | [terrain_mip_pyramid.md](terrain_mip_pyramid.md) | Terrain mip pyramid (now built by the makerplane-data cloud pipeline) |
 | [canaerospace_background.md](canaerospace_background.md) | CANaerospace protocol background |
 | [wiki-publishing.md](wiki-publishing.md) | How the docs/wiki pages publish to the GitHub wiki |
 | [project_template.md](project_template.md) | Transferable new-project playbook |
+| [hardware/display_box_10in.md](hardware/display_box_10in.md) | 10-inch display box (BOX2): a requirement and candidate parts for each piece of the box; a paper study |
+| [svs_hardware_options.md](svs_hardware_options.md) | Which computer: an Intel N150 is the reference computer for the main PFD; Pi 5 for smaller or secondary displays |
 
 ## Upstream landing package (live)
 
@@ -54,7 +57,8 @@ specs with requirement IDs: [ai](ai_widget_spec.md) ·
 [autopilot annunciation](ap_annunciator_widget_spec.md) ·
 [annunciator lamps](annunciator_widget_spec.md) ·
 [crew alerting (CAS)](cas_widget_spec.md) ·
-[FIS-B weather page](weather_page_spec.md)
+[FIS-B weather page](weather_page_spec.md) ·
+[FIX link watchdog and reconnect](fix_link_spec.md)
 
 ## Plans & specs (open — not yet implemented)
 
@@ -64,6 +68,7 @@ specs with requirement IDs: [ai](ai_widget_spec.md) ·
 | [map_layers_roadmap.md](map_layers_roadmap.md) | PLAN 2026-07-10 — roads/rivers LOD + FAA raster charts |
 | [map_wide_range_perf_plan.md](map_wide_range_perf_plan.md) | PLAN 2026-07-10 — largely executed by the mosaic/mip work; reconcile before acting |
 | [anr_intercom_study.md](anr_intercom_study.md) | STUDY 2026-12-04 -- ANR1 (#743): active noise reduction from the intercom; recommends the boom-mic open-loop option on the bench first, with the cup error-mic retrofit provisioned in ICOM1 |
+| [terrain_alerting.md](terrain_alerting.md) | PROPOSAL 2026-12-22 -- TAWS1 (#951): terrain and obstacle alerting with spoken callouts; FAA requirements basis (`TERR-*` IDs), a fix-gateway `terrain_alert` engine, proposed `TERR*` keys, FHA rows, build rows and decisions for Bill. Nothing built |
 | [gcu_design.md](gcu_design.md) | DRAFT — open GCU control head (parked) |
 | [instrument_bugs_design.md](instrument_bugs_design.md) | DRAFT — selected-value bug markers (companion to GCU) |
 | [fix_dynamic_list_spec.md](fix_dynamic_list_spec.md) | SPEC 2026-10-31 -- dynamic lists over FIX (closes #52): indexed key blocks, block vs slot commit; route restated, ADS-B traffic (`TFCk*`, GDL90 0x14) defined. Writer and #53 layer not yet built |
@@ -81,7 +86,6 @@ specs with requirement IDs: [ai](ai_widget_spec.md) ·
 | [svs_opengl_plan.md](svs_opengl_plan.md) | GL terrain renderer plan — COMPLETE |
 | [svs_overlays_to_gpu_plan.md](svs_overlays_to_gpu_plan.md) | Overlays-to-GPU plan — COMPLETE |
 | [svs_planning.md](svs_planning.md) | Original SVS/VirtualVfr rationale (Issue #28) — shipped |
-| [svs_hardware_options.md](svs_hardware_options.md) | Hardware trade study — Pi 5 chosen and flying |
 | [perf_baseline_gpu_required.md](perf_baseline_gpu_required.md) | P0 perf baseline artifact (2026-06-10) |
 | [data_manager_strategy.md](data_manager_strategy.md) | Superseded — canonical copy lives in makerplane-data |
 | [data_manager_implementation.md](data_manager_implementation.md) | Superseded — canonical copy lives in makerplane-data |

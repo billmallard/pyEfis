@@ -1,8 +1,8 @@
 {
  "schema": "evidence-sidecar/1",
- "commit": "cae445f3",
- "run": "local: tools/render_flag_states.py --out <scratch>, then --sheets (AER-6952)",
+ "commit": "3bd42d04",
+ "run": "local: tools/render_flag_states.py --out /tmp/paperclip-run-aer-8926-65436f03-eda-tX9A9M/iflag2 --sheets /tmp/paperclip-run-aer-8926-65436f03-eda-tX9A9M/iflag2/sheets --types nav_status flight_plan",
  "device": "Qt offscreen platform, render_instrument mock FIX db",
- "sha256": "4cbf2ede3b72f8d493367fd0cadb3d197ad8d0133a8bef652e67711648128b4e",
- "created_utc": "2026-11-29T22:05:21Z"
+ "sha256": "bac4bf2d17e5f4ccb1686e61ac1ea7964040f43e9c9e60dbda6472dc15359f78",
+ "created_utc": "2026-12-25T16:36:21Z"
 }

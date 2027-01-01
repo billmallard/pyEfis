@@ -1,0 +1,8 @@
+{
+ "schema": "evidence-sidecar/1",
+ "commit": "290ccb4b",
+ "run": "local: tools/render_flag_states.py --one atitude_indicator fail --keys PITCH",
+ "device": "Linux container, Qt offscreen, DejaVu Sans fonts",
+ "sha256": "a48eb9f2ca664340ff8852d956ee0d02a5ee1b53a916e065df6225786b89c750",
+ "created_utc": "2026-12-31T21:58:19Z"
+}
