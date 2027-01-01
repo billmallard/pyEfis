@@ -782,7 +782,7 @@ def test_the_front_page_stays_small_however_many_tests_run(record, tmp_path):
 def test_old_links_into_the_single_page_still_land(record, tmp_path):
     rc, site = _site(tmp_path, _safety_dir(tmp_path))
     page = site["index.html"]
-    script = re.search(r"<script>(.*?)</script>", page, re.S).group(1)
+    script = page.split("<script>", 1)[1].split("</script>", 1)[0]
     for old, new in vr._OLD_ANCHORS.items():
         assert f'"{old}": "{new}"' in script
         assert new.split("#")[0] in site
