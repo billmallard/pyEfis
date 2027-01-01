@@ -101,13 +101,25 @@ def climb_rate(cmd, ias, target):
     return cmd
 
 
+def _local_addr_toward(host, port):
+    """The local interface address that routes to host, so the reply socket
+    listens there and not on every interface. Connecting a UDP socket sends
+    nothing; it only picks the route."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect((host, port))
+        return probe.getsockname()[0]
+    finally:
+        probe.close()
+
+
 class Sim:
     """This script's own RREF subscription and DREF/CMND writes."""
 
     def __init__(self, host, out, port=49000):
         self.addr = (host, port)
         self.s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.s.bind(("0.0.0.0", 0))
+        self.s.bind((_local_addr_toward(host, port), 0))
         self.s.settimeout(0.5)
         self.v, self.t, self._logged = {}, 0.0, 0.0
         self.out = open(out, "a")

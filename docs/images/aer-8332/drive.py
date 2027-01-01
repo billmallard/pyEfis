@@ -169,10 +169,22 @@ def dref(path, value):
                 (a.xp, a.xp_port))
 
 
+def _local_addr_toward(host, port):
+    """The local interface address that routes to host, so the reply socket
+    listens there and not on every interface. Connecting a UDP socket sends
+    nothing; it only picks the route."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect((host, port))
+        return probe.getsockname()[0]
+    finally:
+        probe.close()
+
+
 def read_dref(path, timeout=5.0):
     """One dataref's value over RREF on a socket of our own, or None."""
     r = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    r.bind(("0.0.0.0", 0))
+    r.bind((_local_addr_toward(a.xp, a.xp_port), 0))
     r.settimeout(0.5)
     req = lambda hz: r.sendto(struct.pack("<4sxii400s", b"RREF", hz, 7, path.encode()),
                               (a.xp, a.xp_port))
