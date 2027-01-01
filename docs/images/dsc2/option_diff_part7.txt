@@ -1,0 +1,214 @@
+Option descriptor diff, part 7 (value text, transponder): origin/dev (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+options changed: 26 (value_text 13, xpdr 13)
+fields changed, options per field: group 26, help 13, tier 26, unit 4
+fields that reach the widget or the save (kind, default, enum, apply, binding, token, step, minimum, maximum), and labels, changed: 0
+no option gained a range
+
+value_text.bg_color.group
+  - ''
+  + 'colour'
+value_text.bg_color.help
+  - 'box background fill colour'
+  + 'fill colour of the box behind the text, at the background opacity'
+value_text.bg_color.tier
+  - ''
+  + 'advanced'
+value_text.bg_opacity.group
+  - ''
+  + 'colour'
+value_text.bg_opacity.tier
+  - ''
+  + 'advanced'
+value_text.bg_opacity.unit
+  - ''
+  + '%'
+value_text.border_color.group
+  - ''
+  + 'colour'
+value_text.border_color.help
+  - 'colour of the box border'
+  + 'colour of the box border; the box shows only with a border width or a background opacity above 0'
+value_text.border_color.tier
+  - ''
+  + 'advanced'
+value_text.border_opacity.group
+  - ''
+  + 'colour'
+value_text.border_opacity.help
+  - 'box border opacity'
+  + 'how solid the box border is: 100 is solid, 0 hides it'
+value_text.border_opacity.tier
+  - ''
+  + 'advanced'
+value_text.border_opacity.unit
+  - ''
+  + '%'
+value_text.border_width.group
+  - ''
+  + 'display'
+value_text.border_width.tier
+  - ''
+  + 'advanced'
+value_text.border_width.unit
+  - ''
+  + 'px'
+value_text.dbkey.group
+  - ''
+  + 'data'
+value_text.dbkey.help
+  - 'FIX-database key whose value is displayed'
+  + 'the FIX key whose value the text shows; it shows xxx while the key is old or failed'
+value_text.dbkey.tier
+  - ''
+  + 'basic'
+value_text.font_mask.group
+  - ''
+  + 'text'
+value_text.font_mask.help
+  - 'widest string the text reserves space for (sizing)'
+  + 'the widest value you expect, as sample characters (000 for three digits): the text is sized to fit it. Empty: the text fills most of the box height'
+value_text.font_mask.tier
+  - ''
+  + 'advanced'
+value_text.number_format.group
+  - ''
+  + 'text'
+value_text.number_format.help
+  - 'Digit mask: blank = as-is; 000 = 089 (rounded, zero-padded); 000.0 = 089.0 (with decimals)'
+  + 'how the value is written: empty shows it as it comes; 000 rounds and pads it to 089; 000.0 adds one decimal, 089.0'
+value_text.number_format.tier
+  - ''
+  + 'basic'
+value_text.prefix_color.group
+  - ''
+  + 'colour'
+value_text.prefix_color.help
+  - 'colour of the prefix label'
+  + 'colour of the prefix label in front of the value'
+value_text.prefix_color.tier
+  - ''
+  + 'advanced'
+value_text.prefix_font_family.group
+  - ''
+  + 'text'
+value_text.prefix_font_family.help
+  - 'font family for the prefix label'
+  + "the typeface of the prefix label; the value keeps the panel's font"
+value_text.prefix_font_family.tier
+  - ''
+  + 'advanced'
+value_text.prefix_font_percent.group
+  - ''
+  + 'text'
+value_text.prefix_font_percent.tier
+  - ''
+  + 'advanced'
+value_text.prefix_font_percent.unit
+  - ''
+  + '%'
+value_text.prefix_text.group
+  - ''
+  + 'text'
+value_text.prefix_text.tier
+  - ''
+  + 'basic'
+value_text.value_color.group
+  - ''
+  + 'colour'
+value_text.value_color.help
+  - 'colour of the data value (good/normal state)'
+  + 'colour of the value while its key is good; a bad value still turns amber and an annunciated one red'
+value_text.value_color.tier
+  - ''
+  + 'advanced'
+xpdr.active_color.group
+  - ''
+  + 'colour'
+xpdr.active_color.help
+  - 'the reported code and mode'
+  + 'colour of the squawk code and mode the transponder reports'
+xpdr.active_color.tier
+  - ''
+  + 'advanced'
+xpdr.bg_color.group
+  - ''
+  + 'colour'
+xpdr.bg_color.help
+  - 'ground behind the transponder'
+  + 'colour of the ground behind the whole transponder; black matches the rest of the panel'
+xpdr.bg_color.tier
+  - ''
+  + 'advanced'
+xpdr.caution_color.group
+  - ''
+  + 'colour'
+xpdr.caution_color.tier
+  - ''
+  + 'advanced'
+xpdr.edit_color.group
+  - ''
+  + 'colour'
+xpdr.edit_color.tier
+  - ''
+  + 'advanced'
+xpdr.key_color.group
+  - ''
+  + 'colour'
+xpdr.key_color.help
+  - 'the key faces'
+  + 'face colour of the mode, IDENT and VFR keys'
+xpdr.key_color.tier
+  - ''
+  + 'advanced'
+xpdr.label_color.group
+  - ''
+  + 'colour'
+xpdr.label_color.tier
+  - ''
+  + 'advanced'
+xpdr.lamp_color.group
+  - ''
+  + 'colour'
+xpdr.lamp_color.tier
+  - ''
+  + 'advanced'
+xpdr.line_color.group
+  - ''
+  + 'colour'
+xpdr.line_color.help
+  - 'the key and code box borders'
+  + 'colour of the key borders and the code box border'
+xpdr.line_color.tier
+  - ''
+  + 'advanced'
+xpdr.show_adsb.group
+  - ''
+  + 'display'
+xpdr.show_adsb.tier
+  - ''
+  + 'basic'
+xpdr.show_altitude.group
+  - ''
+  + 'display'
+xpdr.show_altitude.tier
+  - ''
+  + 'basic'
+xpdr.show_flight_id.group
+  - ''
+  + 'display'
+xpdr.show_flight_id.tier
+  - ''
+  + 'basic'
+xpdr.touch_edit.group
+  - ''
+  + 'controls'
+xpdr.touch_edit.tier
+  - ''
+  + 'advanced'
+xpdr.warning_color.group
+  - ''
+  + 'colour'
+xpdr.warning_color.tier
+  - ''
+  + 'advanced'

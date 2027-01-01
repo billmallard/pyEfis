@@ -9,8 +9,9 @@ specified separately (`svs_rendering.md`, `svs_structural_plan.md`).
 
 ## 1. Purpose
 
-The AI is primary flight information — AC 25-11B ranks *loss of attitude* as
-**Catastrophic** (Table 4-1, p.27). Beyond showing pitch/roll, a modern AI must
+The AI is primary flight information — AC 25-11B ranks *loss of all attitude
+displays, including the standby,* as **Catastrophic**, and loss of the primary
+displays alone as Major to Hazardous (Table 4-1, p.27). Beyond showing pitch/roll, a modern AI must
 actively support **recovery from unusual attitudes** (recognize + initiate recovery
 within one second — AC 25-11B §A.2.2) and give **envelope-awareness** cues (stall
 margin, excessive bank/sideslip). This spec holds it to that bar and tracks the gaps.
@@ -34,7 +35,8 @@ ladder). Already present:
 - **Slip/skid ball** — from `ALAT` (lateral acceleration).
 - **Aircraft symbol** + **Flight Path Marker** (FPM, gated below `_FPM_MIN_GS_KT`, #70).
 - **Failure annunciation** — `setFail(fail, item)` swaps to a `fail_scene` that shows
-  **"XXX"** (attitude removed); `old`/`bad` grey the sky/land; **SVS UNAVAIL**
+  **"XXX"** (attitude removed), on `fail` and on `old` alike (IFLAG7); `bad` greys the
+  sky/land; **SVS UNAVAIL**
   annunciates when GL is absent, or when `LAT`/`LONG` is old, bad or failed (the
   terrain is removed, AER-4243).
 - **P4 frame clock** — setters store state + mark `_frame_dirty`; `_frame_tick`
@@ -54,7 +56,8 @@ ladder). Already present:
 | `MAGVAR` | true heading for the SVS and the FPM drift (`HEAD - MAGVAR`); missing = 0; bad/fail gates the terrain (AI-SVS-003) | GPS / sim |
 
 Quality is tracked per key in `_AIOld`/`_AIBad`/`_AIFail` (`PITCH`/`ROLL`/`ALAT`/`TAS`);
-`getAIFail()`/`getAIOld()`/`getAIBad()` aggregate. `AOA` quality is tracked separately
+`getAIFail()`/`getAIOld()`/`getAIBad()` aggregate; `getAIRemoved()` (fail or old) picks
+the fail scene. `AOA` quality is tracked separately
 (`_aoa_flags`) and gates only the pitch-limit marker. The FPM keys carry their own
 (`_fpm_fail`/`_fpm_bad`/`_fpm_old`, AI-FAIL-002), and `MAGVAR` its bad/fail
 (`_magvar_flags`, AI-SVS-003).
@@ -62,8 +65,14 @@ Quality is tracked per key in `_AIOld`/`_AIBad`/`_AIFail` (`PITCH`/`ROLL`/`ALAT`
 ## 4. Flags, alerts, and recovery annunciation (requirements)
 
 Standards basis: AC 25-11B **Appendix A** §A.2.2–A.2.6 (p.70), **Table 4-1** (p.27),
-the unusual-attitude **de-clutter** guidance (p.47), and **§25.1301** (continued
-function in unusual attitudes / rapid maneuvers); `avionics_reference.md` §2.
+the unusual-attitude **de-clutter** guidance (p.47), §4.6.4–4.6.5 (detecting and indicating
+lost or erroneous primary flight information, p.25), §6.2.1.7 (failure flags, p.51), and
+**§25.1301** as AC 25-11B §A.3 applies it (continued function in unusual attitudes /
+rapid maneuvers; the current rule, revised in 2024, has no paragraph on continued
+function, and its (a) reads "of a kind and design appropriate to its intended function";
+the current §25.1309(a)(1) requires that equipment "perform as intended under the airplane
+operating and environmental conditions");
+`avionics_reference.md` §2.
 
 **Governing rule.** Primary attitude must never present misleading information and must
 *actively aid recovery* — the pilot should recognize an unusual attitude and initiate
@@ -72,8 +81,8 @@ test catalog (§5). **Status** is the widget as of this writing.
 
 | ID | Requirement | Trigger | Required response | Cite | Status |
 |----|-------------|---------|-------------------|------|--------|
-| **AI-ANN-001** | Attitude-fail annunciation | `PITCH`/`ROLL` fail | Remove attitude; show a clear fail display ("XXX"), level and centred, including a fail already set when the screen is built | Table 4-1 p.27; §25.1301 | **DONE** — `fail_scene`; at boot, IFLAG6 (pyEfis #705) |
-| **AI-FAIL-001** | Degraded (stale/invalid) attitude greyed | `PITCH`/`ROLL`/`ALAT`/`TAS` old or bad | Grey sky/land while any key is old or bad | widget convention; AC 25-11B §4.2 | **DONE** |
+| **AI-ANN-001** | Attitude-fail annunciation | `PITCH`/`ROLL` fail | Remove attitude; show a clear fail display ("XXX"), level and centred, including a fail already set when the screen is built | §4.6.4 p.25; Table 4-1 p.27; §6.2.1.7 p.51 | **DONE** — `fail_scene`; at boot, IFLAG6 (pyEfis #705) |
+| **AI-FAIL-001** | A stale attitude removed, a suspect one greyed | `PITCH`/`ROLL`/`ALAT`/`TAS` old or bad | Old (expired TOL, or never written): the fail scene, red **XXX**, as AI-ANN-001, since a source that stopped leaves the attitude frozen. Bad: grey sky/land, attitude still drawn | FHA A8; Bill's ruling on pyEfis #706 (IFLAG7, 2026-12-25: old is removed, no exception); AC 25-11B §4.2 | **DONE** — `getAIRemoved()` |
 | **AI-SVS-001** | No synthetic terrain without a valid position | `LAT`/`LONG`/`TALT` old, bad, fail or undefined | Remove the terrain, brown attitude ground, amber **SVS UNAVAIL**; restore when all three are valid | widget convention (same state as a GL failure); `svs_rendering.md` failure policy | **DONE** — `_svs_position_valid` |
 | **AI-SVS-002** | SVS camera height is geometric, not indicated | always | The camera height is `TALT`; `ALT` and the baro setting never move the terrain, and there is no `ALT` fallback (an install with no `TALT` writer gets AI-SVS-001's **SVS UNAVAIL**) | Bill's ruling SVSALT1 (AER-6409); a baro setting 1 inHg off moves indicated altitude about 900 ft | **DONE** — `_positionValueChanged` |
 | **AI-SLIP-001** | Sideslip shown (slip/skid ball) | `ALAT` | Ball deflects with lateral accel | App A §A.2.6 p.70 | **DONE** |
@@ -136,10 +145,11 @@ removal. No `xfail` remains: `AI-LIM-001` left it with AER-5086.
 | AI-TC | Requirement | Test (`test_ai_cat_…`) | Status |
 |-------|-------------|------------------------|--------|
 | 001 | AI-ANN-001 | `attitude_fail_shows_fail_scene`; `test_ai_fail_set_before_build_shows_fail_scene`, `_resize_while_failed_keeps_fail_scene`, `_fail_scene_not_tilted_by_a_later_frame` | pass |
-| 002 | AI-FAIL-001 | `degraded_attitude_stays_greyed`; `test_ai_sky_stays_grey_while_other_flag_held` | pass |
+| 002 | AI-FAIL-001 | `degraded_attitude_stays_greyed` (bad); `test_ai_sky_stays_grey_while_other_flag_held` | pass |
 | 003 | AI-SLIP-001 | `slip_ball_tracks_lateral_accel` | pass |
 | 004 | AI-SVS-001 | `test_svs_position_quality.py` (drives LAT/LONG/TALT old/bad/fail through the fix item; TALT undefined) | pass |
 | 005 | AI-SVS-002 | `test_svs_position_quality.py::test_svs_camera_height_is_talt_not_alt` (TALT and ALT 900 ft apart; a baro-driven ALT change leaves the pose alone) | pass |
+| 006 | AI-FAIL-001 | `old_attitude_is_removed`; `tests/safety/test_old_removed_primary.py` (old in flight and never written pixel-identical to the fail scene) | pass |
 | 101 | **AI-CHEV-001** | `recovery_chevrons_at_extreme_pitch`, `recovery_chevrons_at_horizon_off_scale` | pass |
 | 102 | **AI-BANK-001** | `excessive_bank_annunciation` | pass |
 | 103 | **AI-DCL-001** | `declutter_at_unusual_attitude` | pass |

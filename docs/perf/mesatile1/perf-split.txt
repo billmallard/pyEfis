@@ -1,0 +1,24 @@
+stock: 34482 on-CPU samples; compose 4896 (14.2%)
+  upload    2608  53.3% of the compose
+  tiling    2592  52.9% of the compose
+  copy      1937  39.6% of the compose
+  swap       128   2.6% of the compose
+    leaf  2364  v3d_move_pixels_general_percpp.isra.0 [libgallium-25.0.7-2+rpt4.so]
+    leaf   211  v3d_get_uif_no_xor_pixel_offset [libgallium-25.0.7-2+rpt4.so]
+    leaf    17  [[kernel.kallsyms]]
+ctl: 35093 on-CPU samples; compose 5016 (14.3%)
+  upload    2659  53.0% of the compose
+  tiling    2644  52.7% of the compose
+  copy      2027  40.4% of the compose
+  swap       134   2.7% of the compose
+    leaf  2402  v3d_move_pixels_general_percpp.isra.0 [libgallium-25.0.7-2+rpt4.so]
+    leaf   236  v3d_get_uif_no_xor_pixel_offset [libgallium-25.0.7-2+rpt4.so]
+    leaf     6  [libc.so.6]
+tile: 35358 on-CPU samples; compose 4702 (13.3%)
+  upload    2508  53.3% of the compose
+  tiling    2495  53.1% of the compose
+  copy      1852  39.4% of the compose
+  swap       136   2.9% of the compose
+    leaf  2492  v3d_store_tiled_image [libgallium-25.0.7-2+rpt4.so]
+    leaf    10  [[kernel.kallsyms]]
+    leaf     3  drm_mode_create_lease_ioctl [drm.ko.xz]

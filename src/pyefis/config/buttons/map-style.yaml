@@ -3,24 +3,30 @@ text: "STD"
 dbkey: TSBTN{id}59
 bg_color: "#101418"
 fg_color: "#00ffff"
-# Cycles the moving map's style, standard and nav only (MAPCTL2, CAP-217).
-# MAPSTYLE is the style's index in map_layers.MAP_STYLES: 0 standard (the
-# terrain map), 1 nav only (relief off, the nav layers on black). A map
-# follows it only if its map_style_key names MAPSTYLE, and repaints at once.
-# The label shows the style: STD or NAV. The span 2 is explicit, as on the
-# DCLTR button: MAPSTYLE runs 0 to 1, and the default span (max - min = 1)
-# would never leave 0.
+# Cycles the moving map's style, standard, nav only and VFR (MAPCTL2,
+# CAP-217; CHARTSTYLE1, CAP-206). MAPSTYLE is the style's index in
+# map_layers.MAP_STYLES: 0 standard (the terrain map), 1 nav only (relief
+# off, the nav layers on black), 2 VFR (the standard map with the VFR
+# chart). A map follows it only if its map_style_key names MAPSTYLE, and
+# repaints at once; a map with no chart to draw steps over VFR to standard
+# and writes the key back. The label shows the style: STD, NAV or VFR. The
+# span 3 is explicit, as on the DCLTR button: MAPSTYLE runs 0 to 2, and a
+# style added to the key later does not join the cycle.
 condition_keys:
   - MAPSTYLE
 conditions:
   - when: "CLICKED eq true"
     actions:
-      - change value wrap: "MAPSTYLE, 1, 2"
+      - change value wrap: "MAPSTYLE, 1, 3"
   - when: "MAPSTYLE eq 1"
     actions:
       - set text: "NAV"
     continue: true
-  - when: "MAPSTYLE ne 1"
+  - when: "MAPSTYLE eq 2"
+    actions:
+      - set text: "VFR"
+    continue: true
+  - when: "MAPSTYLE ne 1 and MAPSTYLE ne 2"
     actions:
       - set text: "STD"
     continue: true

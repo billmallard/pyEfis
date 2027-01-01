@@ -36,15 +36,15 @@ W, H = 320, 240
 #: spec section 4, cumulative: the layer ids each level hides.
 HIDDEN = {
     0: set(),
-    1: {"roads", "rivers"},
-    2: {"roads", "rivers", "airways"},
-    3: {"roads", "rivers", "airways", "fixes"},
-    4: {"roads", "rivers", "fixes", "airways", "navaids", "airports",
-        "flight_category", "airspace"},
+    1: {"roads", "rivers", "charts"},
+    2: {"roads", "rivers", "charts", "airways"},
+    3: {"roads", "rivers", "charts", "airways", "fixes"},
+    4: {"roads", "rivers", "charts", "fixes", "airways", "navaids", "airports",
+        "flight_category", "airspace", "glide"},
 }
-ALL_IDS = {"terrain", "rivers", "roads", "nexrad", "range_rings", "airways",
+ALL_IDS = {"terrain", "charts", "rivers", "roads", "nexrad", "range_rings", "airways",
            "airports", "flight_category", "fixes", "navaids", "flight_plan",
-           "traffic", "airspace"}
+           "traffic", "airspace", "glide"}
 NEVER = {"flight_plan", "traffic", "terrain", "nexrad", "range_rings"}
 
 
@@ -62,9 +62,21 @@ def _new_map(qtbot, **opts):
     m.layer_airways = True
     m.layer_nexrad = True         # off by default too
     m.layer_flight_category = True
+    m.layer_charts = True
+    m.layer_glide = True          # GLIDE5: off by default too
     for k, v in opts.items():
         setattr(m, k, v)
     m._build_layers()
+    # CHARTSTYLE1: the chart is on only in the VFR style, and only on a map
+    # with a chart pack. No pack here: the chart is made drawable (its paint
+    # is stubbed or draws nothing without tiles) and the map put in VFR, so
+    # every row is tested. A test that names map_style keeps its own.
+    for layer in m._layers:
+        if layer.id == "charts":
+            layer.can_draw = lambda: True
+    if "map_style" not in opts:
+        m.map_style = "vfr"
+        m._sync_style()
     # The two FIS-B layers ask the gateway on worker threads; here there is
     # none, and when the refusal lands varies from paint to paint, so their
     # legends would differ between two renders. They never ask: each legend

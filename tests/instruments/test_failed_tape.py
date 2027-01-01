@@ -106,6 +106,9 @@ def _x_region(w, img):
     if isinstance(w, vsi.Alt_Trend_Tape):
         return (0, int(w.top_margin) + 1,
                 img.width() - w.RIGHT_MARGIN, img.height())
+    if isinstance(w, vsi.VSI_PFD):
+        # The scale, below the VSSEL box (APTGT2).
+        return (0, int(w.scale_top()), img.width(), img.height())
     return (0, 0, img.width(), img.height())
 
 

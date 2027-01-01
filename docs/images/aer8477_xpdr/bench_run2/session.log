@@ -1,0 +1,5 @@
+2026-12-20T01:52:34Z start: bench-deploy --ref dev rc=0 (303fb756)
+2026-12-20T01:53:08Z start: xpdr block in (1), fixgw active, RADIO screen swapped, binding in, pyEfis active
+2026-12-20T01:53:10Z start: xpdr3.py pid 1473336
+2026-12-20T02:08:03Z stop: xplane.yaml, radio.yaml and bindings restored, fixgw active
+2026-12-20T02:08:48Z stop: bench-deploy --restore rc=0 (303fb756); 10 PASS, 0 FAIL

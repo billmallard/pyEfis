@@ -38,6 +38,12 @@ from pyefis.instruments import helpers
 from pyefis.instruments import conditions
 from pyefis.instruments.helpers import bugs
 
+# A toggle whose key is old or failed draws in these, its state removed
+# (IFLAG10).
+FLAGGED_BG = "#505050"
+FLAGGED_FG = "#a0a0a0"
+
+
 class Button(QWidget):
     def __init__(self, parent=None, config_file=None, config=None, font_family="DejaVu Sans Condensed",
                  font_percent=None):
@@ -112,24 +118,55 @@ class Button(QWidget):
             self._button.setAutoRepeatDelay(self.config.get('repeat_delay', 300))
         else:
             raise SyntaxError(f"Unknown button type '{btype}'")
-        self._button.setEnabled(not self._missing)
+        self._button.setEnabled(not (self._missing or self._flagged()))
         #self._dbkey = fix.db.get_item(self.config['dbkey'])
         #self._dbkey.valueChanged[bool].connect(self.dbkeyChanged)
 
         self._db = dict() #All the fix db items
         self._db_data = dict() #All the fix db data for use in pycond
         self.condition_keys = self.config.get('condition_keys', [])
+        # The style last handed to Qt; setStyle re-applies only on a change
+        # (BTNPERF1).
+        self._applied_sheet = None
+        self._applied_font = None
+        self._in_conditions = False
+        self._reads = self._names_read()
         self.initDB()
         self.setStyle('set text', self.config['text'])
         # On startup set button back to proper state
-        self._button.setChecked(self._dbkey.value)
+        self._button.setChecked(bool(self._dbkey.value) and not self._flagged())
         self._dbkey.valueChanged[bool].connect(self.dbkeyChanged)
+        # Through the shared subscription (ARCHG4): only old and fail act.
+        conditions.connect_item(self._dbkey, self._dbkeySignal)
         self.processConditions()
 
     def enterEvent(self, QEvent):
         if self._buttonhide:
             # Show menu if hover over it
             fix.db.set_value('HIDEBUTTON', False)
+
+    def _flagged(self):
+        # A toggle shows its key's state; once the key's writer stopped (old)
+        # or failed, that may not be the gateway's state now (IFLAG10). A
+        # missing key's stand-in is failed, so it is flagged too. A simple or
+        # repeat button shows no state, and its press is often local (a
+        # screen change), so a lost gateway leaves it working.
+        return self._toggle and bool(self._dbkey.old or self._dbkey.fail)
+
+    def _dbkeySignal(self, key, signal):
+        if signal in ("old", "fail"):
+            self.dbkeyFlagChanged()
+
+    def dbkeyFlagChanged(self, state=None):
+        # Flagged, the button cannot act and shows no state; cleared, it
+        # takes up its key's value again.
+        flagged = self._flagged()
+        self._button.setEnabled(not (self._missing or flagged))
+        if self._toggle:
+            with QSignalBlocker(self._button):
+                self._button.setChecked(bool(self._dbkey.value) and not flagged)
+        self._db_data[self._dbkey.key] = self._dbkey.value
+        self.processConditions()
 
     def isEnabled(self):
         return self._button.isEnabled()
@@ -145,10 +182,30 @@ class Button(QWidget):
         self._db_data[self._dbkey.key] = self._dbkey.value
         time.sleep(0.01)
 
+    def _names_read(self):
+        # Every state-dict name the conditions can read: the `when` strings
+        # and the {KEY} fields of a `set text`.
+        names = set()
+        for cond in self._conditions:
+            if isinstance(cond, dict) and isinstance(cond.get('when'), str):
+                names |= conditions.names_read(cond['when'])
+            for act in (cond.get('actions') or []) if isinstance(cond, dict) else []:
+                if isinstance(act, dict) and 'set text' in act:
+                    names |= set(re.findall(r"{([^{}]+)}", str(act['set text'])))
+        return names
+
     def dataChanged(self,key=None,signal=None):
         logger.debug(f"dataChanged key={key} signal={signal}")
         if key in self._db:
-            conditions.refresh_field(self._db_data, self._db[key], signal)
+            changed = conditions.refresh_field(self._db_data, self._db[key], signal)
+            # A change no condition reads (a CHT value, when the conditions
+            # read only CHT.annunciate) leaves every result as it was, so the
+            # conditions are not re-run. A live engine source moves those
+            # values several times a second (BTNPERF1).
+            if (not (changed & self._reads)
+                    and self._db_data.get('SCREEN') == self.parent.screenName
+                    and self._db_data.get('DBKEY') == self._dbkey.value):
+                return
         self.processConditions()
 
     def resizeEvent(self,event):
@@ -172,7 +229,7 @@ class Button(QWidget):
         # Button can be toggled by _dbkey or by clicking the button
         # Make sure they stay in sync
         logger.debug(f"{self._button.text()}:buttonToggled:self._button.isChecked({self._button.isChecked()})")
-        if not self.isVisible() or self._missing: return
+        if not self.isVisible() or self._missing or self._flagged(): return
 
         # Toggle button toggled
         if self._toggle and self._button.isChecked() != self._dbkey.value:
@@ -188,7 +245,7 @@ class Button(QWidget):
 
 
     def dbkeyChanged(self,data):
-        if self._dbkey.bad:
+        if self._dbkey.bad or self._flagged():
             return
         # The same button configuration might be used on multiple screens
         # Only buttons on the active screen should be changing.
@@ -241,9 +298,19 @@ class Button(QWidget):
         self.processConditions()
         # Do we need to only do this for toggle buttons?
         if self._toggle: 
-            self._button.setChecked(self._dbkey.value)
+            self._button.setChecked(bool(self._dbkey.value) and not self._flagged())
 
     def processConditions(self,clicked=False):
+        # The actions of one pass can restyle the button several times (grey,
+        # then red on an annunciation); only the style it ends on is applied.
+        self._in_conditions = True
+        try:
+            self._processConditions(clicked)
+        finally:
+            self._in_conditions = False
+        self._applyStyle()
+
+    def _processConditions(self,clicked):
         self._db_data['SCREEN'] = self.parent.screenName
         self._db_data['CLICKED'] = clicked
         self._db_data['DBKEY'] = self._dbkey.value 
@@ -303,7 +370,7 @@ class Button(QWidget):
             if args.lower() == 'disable':
               self._button.setEnabled(False)
             elif args.lower() == 'enable':
-              self._button.setEnabled(not self._missing)
+              self._button.setEnabled(not (self._missing or self._flagged()))
             elif args.lower() == 'checked' and not self._button.isChecked():
                 self._button.blockSignals(True)
                 self._button.setChecked(True)
@@ -318,6 +385,10 @@ class Button(QWidget):
                 self._dbkey.output_value()
                 self._button.blockSignals(False)
 
+        if not self._in_conditions:
+            self._applyStyle()
+
+    def _applyStyle(self):
         self._style['border_size'] = qRound(self._button.height() * 6/100)
         self.font = QFont(self.font_family)
         # Font size multiplies whichever size applies. With a font_mask the
@@ -330,13 +401,24 @@ class Button(QWidget):
             self.font.setPointSizeF(self.font_size * min(1.0, scale))
         else:
             self.font.setPixelSize(max(1, qRound(self.height() * 38/100 * scale)))
-        bg_color = self._style.get('bg_override', None) or self._style['bg']
+        flagged = self._flagged()
+        bg_color = (self._style.get('bg_override', None)
+                    or (QColor(FLAGGED_BG) if flagged else self._style['bg']))
+        fg_color = QColor(FLAGGED_FG) if flagged else self._style['fg']
         if self._style['transparent']:
-            self._button.setStyleSheet(f"QPushButton {{border: 1px solid {bg_color.name()}; background: transparent;border-radius: 6px}}")# border-style: outset; border-width: {self._style['border_size']}px;color:{self._style['fg'].name()}}} QPushButton:pressed {{background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {self._style['bg'].name()}, stop: 1 {self._style['bg'].lighter(110).name()});border-style:inset}} QPushButton:checked {{background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {self._style['bg'].name()}, stop: 1 {self._style['bg'].lighter(110).name()});border-style:inset}}")
+            sheet = f"QPushButton {{border: 1px solid {bg_color.name()}; background: transparent;border-radius: 6px}}"# border-style: outset; border-width: {self._style['border_size']}px;color:{self._style['fg'].name()}}} QPushButton:pressed {{background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {self._style['bg'].name()}, stop: 1 {self._style['bg'].lighter(110).name()});border-style:inset}} QPushButton:checked {{background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {self._style['bg'].name()}, stop: 1 {self._style['bg'].lighter(110).name()});border-style:inset}}")
         else:
-            self._button.setStyleSheet(f"QPushButton {{border: 2px solid {bg_color.darker(150).name()};border-radius: 10%; background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {bg_color.lighter(130).name()}, stop: 1 {bg_color.name()});border-style: outset; border-width: {self._style['border_size']}px;color:{self._style['fg'].name()}}} QPushButton:pressed {{background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {bg_color.name()}, stop: 1 {bg_color.lighter(190).name()});border-style:inset}} QPushButton:checked {{background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {bg_color.name()}, stop: 1 {bg_color.lighter(190).name()});border-style:inset}}")
-
-        self._button.setFont(self.font)
+            sheet = f"QPushButton {{border: 2px solid {bg_color.darker(150).name()};border-radius: 10%; background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {bg_color.lighter(130).name()}, stop: 1 {bg_color.name()});border-style: outset; border-width: {self._style['border_size']}px;color:{fg_color.name()}}} QPushButton:pressed {{background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {bg_color.name()}, stop: 1 {bg_color.lighter(190).name()});border-style:inset}} QPushButton:checked {{background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {bg_color.name()}, stop: 1 {bg_color.lighter(190).name()});border-style:inset}}"
+        # Re-applying a stylesheet re-polishes the widget, which is costly; a
+        # watched key changing many times a second froze the display when
+        # every change re-applied an unchanged one (BTNPERF1).
+        if sheet != self._applied_sheet:
+            self._applied_sheet = sheet
+            self._button.setStyleSheet(sheet)
+        font_key = self.font.key()
+        if font_key != self._applied_font:
+            self._applied_font = font_key
+            self._button.setFont(self.font)
 
     # This instrument is selectable
     def enc_selectable(self):
@@ -355,6 +437,8 @@ class Button(QWidget):
 
     # Trigger a press of this button
     def enc_select(self):
+        if self._flagged():
+            return False
         if self._toggle:
             self._button.setChecked(not self._button.isChecked())
         else:

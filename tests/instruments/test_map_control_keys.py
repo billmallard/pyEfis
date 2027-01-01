@@ -46,7 +46,7 @@ BOUND = {"map_style_key": "MAPSTYLE", "nexrad_key": "MAPRADAR",
 def _define_keys(fix, **values):
     for key, (typ, initial) in KEYS.items():
         if typ == "int":
-            fix.db.define_item(key, key, "int", 0, 1, "index", 50000, "")
+            fix.db.define_item(key, key, "int", 0, 2, "index", 50000, "")
         else:
             fix.db.define_item(key, key, "bool", 0, 1, "", 50000, "")
         fix.db.set_value(key, values.get(key, initial))
@@ -63,6 +63,7 @@ def _bound(qtbot, fix, values=None, **opts):
     """A map bound to the three keys, at their initials or at *values*. The
     weather layers start off, as on a stock screen."""
     _define_keys(fix, **(values or {}))
+    opts.setdefault("map_style", "standard")
     m = _new_map(qtbot, layer_nexrad=False, layer_flight_category=False,
                  **dict(BOUND, **opts))
     m.init_live_bindings(m._live_binding_specs())
@@ -261,19 +262,22 @@ def test_moving_map_module_exposes_the_options(fix, qtbot):
         "", "", "")
 
 
-def test_a_head_pulse_reaches_the_map_through_the_stock_bindings(fix, qtbot):
+def test_a_head_pulse_reaches_the_map_through_the_panel_bindings(fix, qtbot):
     """End to end: a head pulses the STYLE and RADAR slots (what
-    fix-gateway's ``{pulse: KEY}`` writes); the stock data bindings toggle
-    the keys, and the bound map follows both."""
+    fix-gateway's ``{pulse: KEY}`` writes); the panel's data bindings (the
+    map page's entries, BINDPANEL1) toggle the keys over the stock layer,
+    and the bound map follows both."""
     import yaml
     import pyefis.hmi as hmi
+    from tests.hmi.test_panel_bindings import _map_page_bindings
     m = _bound(qtbot, fix)
     for slot in (59, 60):
         key = "TSBTN1%d" % slot
         fix.db.define_item(key, "Touch Button", "bool", None, None, "", 0, "")
         fix.db.set_value(key, False)
     with open("src/pyefis/config/databindings/stock.yaml") as f:
-        bindings = yaml.safe_load(f)["items"]
+        bindings = [dict(b, layer="stock") for b in yaml.safe_load(f)["items"]]
+    bindings += [dict(b, layer="panel") for b in _map_page_bindings()]
     hmi.initialize({"databindings": bindings, "main": {"nodeID": 1}})
     for key in ("TSBTN159", "TSBTN160"):
         fix.db.set_value(key, True)

@@ -1,0 +1,820 @@
+Dec 19 10:21:50 pyefis python[765615]: INFO:20261219-10:21:50:pyefis.gui - boot: aircraft moving; leaving data status for MAP_CTL_TEST
+Dec 19 10:21:50 pyefis python[765615]: INFO:20261219-10:21:50:OpenGL.acceleratesupport - No OpenGL_accelerate module loaded: No module named 'OpenGL_accelerate'
+Dec 19 10:21:50 pyefis python[765615]: INFO:20261219-10:21:50:pyefis.instruments.ai.svs_gl - SVSGLRenderer initialised (direct-to-viewport, P5)
+Dec 19 10:21:50 pyefis python[765615]: INFO:20261219-10:21:50:pyefis.instruments.ai.svs_gl - SVS GL surface MSAA samples: 4
+Dec 19 10:21:50 pyefis python[765615]: INFO:20261219-10:21:50:pyefis.instruments.ai.svs_gl - SVSGLRenderer clipmap template: 4225 vertices, 24576 indices (64 cells, 7 levels)
+Dec 19 10:21:50 pyefis python[765615]: INFO:20261219-10:21:50:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap decimated x2 to 3601px (cap 4096)
+Dec 19 10:21:50 pyefis python[765615]: INFO:20261219-10:21:50:pyefis.instruments.ai.svs_gl - SVSGLRenderer heightmap built: 2x2 patch from (39, -106), shape 3601x3601
+Dec 19 10:21:51 pyefis python[765615]: INFO:20261219-10:21:51:pyefis.instruments.ai.water_db - WaterDB: using R-Tree spatial index
+Dec 19 10:21:51 pyefis python[765615]: INFO:20261219-10:21:51:pyefis.instruments.ai.highway_db - HighwayDB: 3007141 polylines from highways.sqlite
+Dec 19 10:21:51 pyefis python[765615]: INFO:20261219-10:21:51:pyefis.frame_monitor - frame monitor: GUI thread stalled 1.25 s (longest so far)
+Dec 19 10:21:53 pyefis python[765615]: INFO:20261219-10:21:53:pyefis.instruments.map.perf - Map perf: 10 frames (layers 10 drawn, 0 reused), paint ms p50=10.4 p95=11.9 max=124.2 (n=10)
+Dec 19 10:21:53 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:21:53 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:21:53 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:21:53 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:21:53 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.5
+Dec 19 10:21:53 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:21:53 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:21:53 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:21:53 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:21:53 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:21:53 pyefis python[765615]:   gui gap p50=10.1 p95=57.9 max=1238.6 n=256 >50ms=22
+Dec 19 10:21:55 pyefis python[765615]: INFO:20261219-10:21:55:pyefis.instruments.map.perf - Map perf: 16 frames (layers 16 drawn, 0 reused), paint ms p50=10.4 p95=12.5 max=124.2 (n=16)
+Dec 19 10:21:55 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:21:55 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:21:55 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:21:55 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:21:55 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.5 max=0.5
+Dec 19 10:21:55 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:21:55 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:21:55 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:21:55 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:21:55 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:21:55 pyefis python[765615]:   gui gap p50=10.2 p95=58.8 max=1238.6 n=256 >50ms=38
+Dec 19 10:21:57 pyefis python[765615]: INFO:20261219-10:21:57:pyefis.instruments.map.perf - Map perf: 22 frames (layers 22 drawn, 0 reused), paint ms p50=10.4 p95=12.5 max=124.2 (n=22)
+Dec 19 10:21:57 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:21:57 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:21:57 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:21:57 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:21:57 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.5
+Dec 19 10:21:57 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:21:57 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:21:57 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:21:57 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:21:57 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:21:57 pyefis python[765615]:   gui gap p50=10.2 p95=61.9 max=1238.6 n=256 >50ms=60
+Dec 19 10:22:00 pyefis python[765615]: INFO:20261219-10:22:00:pyefis.instruments.map.perf - Map perf: 29 frames (layers 29 drawn, 0 reused), paint ms p50=10.4 p95=12.5 max=124.2 (n=29)
+Dec 19 10:22:00 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:00 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:00 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:00 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:00 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.5
+Dec 19 10:22:00 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:00 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:00 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:00 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:00 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:00 pyefis python[765615]:   gui gap p50=46.4 p95=61.9 max=1238.6 n=256 >50ms=78
+Dec 19 10:22:02 pyefis python[765615]: INFO:20261219-10:22:02:pyefis.instruments.map.perf - Map perf: 36 frames (layers 36 drawn, 0 reused), paint ms p50=10.4 p95=13.1 max=124.2 (n=36)
+Dec 19 10:22:02 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:02 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:02 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:02 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:02 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.5 max=0.5
+Dec 19 10:22:02 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:02 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:02 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:02 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:02 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:02 pyefis python[765615]:   gui gap p50=47.5 p95=61.9 max=1238.6 n=256 >50ms=97
+Dec 19 10:22:04 pyefis python[765615]: INFO:20261219-10:22:04:pyefis.instruments.map.perf - Map perf: 42 frames (layers 42 drawn, 0 reused), paint ms p50=10.4 p95=13.5 max=124.2 (n=42)
+Dec 19 10:22:04 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:04 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:04 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:04 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:04 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.5
+Dec 19 10:22:04 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:04 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:04 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:04 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:04 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:04 pyefis python[765615]:   gui gap p50=48.7 p95=61.9 max=1238.6 n=256 >50ms=119
+Dec 19 10:22:06 pyefis python[765615]: INFO:20261219-10:22:06:pyefis.instruments.map.perf - Map perf: 48 frames (layers 48 drawn, 0 reused), paint ms p50=10.4 p95=13.5 max=124.2 (n=48)
+Dec 19 10:22:06 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:06 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:06 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:06 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:06 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.5
+Dec 19 10:22:06 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:06 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:06 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:06 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:06 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:06 pyefis python[765615]:   gui gap p50=48.4 p95=59.7 max=71.7 n=256 >50ms=134
+Dec 19 10:22:08 pyefis python[765615]: INFO:20261219-10:22:08:pyefis.instruments.map.perf - Map perf: 54 frames (layers 54 drawn, 0 reused), paint ms p50=10.4 p95=13.6 max=124.2 (n=54)
+Dec 19 10:22:08 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:08 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:08 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:08 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:08 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.5 max=0.5
+Dec 19 10:22:08 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:08 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:08 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:08 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:08 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:08 pyefis python[765615]:   gui gap p50=48.7 p95=59.6 max=71.7 n=256 >50ms=154
+Dec 19 10:22:10 pyefis python[765615]: INFO:20261219-10:22:10:pyefis.instruments.map.perf - Map perf: 60 frames (layers 60 drawn, 0 reused), paint ms p50=10.5 p95=13.6 max=124.2 (n=60)
+Dec 19 10:22:10 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:10 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:10 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:10 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:10 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.5
+Dec 19 10:22:10 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:10 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:10 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:10 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:10 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:10 pyefis python[765615]:   gui gap p50=48.2 p95=59.4 max=70.9 n=256 >50ms=168
+Dec 19 10:22:13 pyefis python[765615]: INFO:20261219-10:22:13:pyefis.instruments.map.perf - Map perf: 66 frames (layers 66 drawn, 0 reused), paint ms p50=10.5 p95=13.5 max=124.2 (n=66)
+Dec 19 10:22:13 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:13 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:13 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:13 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:13 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.5
+Dec 19 10:22:13 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:13 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:13 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:13 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:13 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:13 pyefis python[765615]:   gui gap p50=48.4 p95=59.5 max=70.9 n=256 >50ms=188
+Dec 19 10:22:15 pyefis python[765615]: INFO:20261219-10:22:15:pyefis.instruments.map.perf - Map perf: 73 frames (layers 73 drawn, 0 reused), paint ms p50=10.5 p95=13.5 max=124.2 (n=73)
+Dec 19 10:22:15 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:15 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:15 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:15 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:15 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.5
+Dec 19 10:22:15 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:15 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:15 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:15 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:15 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:15 pyefis python[765615]:   gui gap p50=48.5 p95=59.4 max=70.9 n=256 >50ms=208
+Dec 19 10:22:17 pyefis python[765615]: INFO:20261219-10:22:17:pyefis.instruments.map.perf - Map perf: 78 frames (layers 78 drawn, 0 reused), paint ms p50=10.5 p95=13.5 max=124.2 (n=78)
+Dec 19 10:22:17 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:17 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:17 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:17 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:17 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.5
+Dec 19 10:22:17 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:17 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:17 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:17 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:17 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:17 pyefis python[765615]:   gui gap p50=48.0 p95=59.3 max=70.9 n=256 >50ms=223
+Dec 19 10:22:19 pyefis python[765615]: INFO:20261219-10:22:19:pyefis.instruments.map.perf - Map perf: 86 frames (layers 86 drawn, 0 reused), paint ms p50=10.5 p95=13.3 max=124.2 (n=86)
+Dec 19 10:22:19 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:19 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:19 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:19 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:19 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.5
+Dec 19 10:22:19 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:19 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:19 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:19 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:19 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:19 pyefis python[765615]:   gui gap p50=47.8 p95=59.0 max=70.3 n=256 >50ms=240
+Dec 19 10:22:21 pyefis python[765615]: INFO:20261219-10:22:21:pyefis.instruments.cas - CAS: CASMarker shows nothing
+Dec 19 10:22:21 pyefis python[765615]: INFO:20261219-10:22:21:pyefis.instruments.cas - CAS: CASMarker shows nothing
+Dec 19 10:22:21 pyefis python[765615]: INFO:20261219-10:22:21:pyefis.instruments.cas - CAS: CASMarker shows nothing
+Dec 19 10:22:21 pyefis python[765615]: INFO:20261219-10:22:21:pyefis.instruments.cas - CAS: CASMarker shows nothing
+Dec 19 10:22:21 pyefis python[765615]: INFO:20261219-10:22:21:pyefis.instruments.cas - CAS: CASMarker shows nothing
+Dec 19 10:22:21 pyefis python[765615]: INFO:20261219-10:22:21:pyefis.instruments.cas - CAS: CASMarker shows nothing
+Dec 19 10:22:21 pyefis python[765615]: INFO:20261219-10:22:21:pyefis.instruments.map.perf - Map perf: 93 frames (layers 93 drawn, 0 reused), paint ms p50=10.5 p95=13.6 max=124.2 (n=93)
+Dec 19 10:22:21 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:21 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:21 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:21 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:21 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:21 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:21 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:21 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:21 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:21 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:21 pyefis python[765615]:   gui gap p50=48.2 p95=58.9 max=70.3 n=256 >50ms=260
+Dec 19 10:22:23 pyefis python[765615]: INFO:20261219-10:22:23:pyefis.instruments.map.perf - Map perf: 99 frames (layers 99 drawn, 0 reused), paint ms p50=10.6 p95=13.6 max=124.2 (n=99)
+Dec 19 10:22:23 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:23 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:23 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:23 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:23 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:23 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:23 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:23 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:23 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:23 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:23 pyefis python[765615]:   gui gap p50=47.7 p95=58.8 max=70.3 n=256 >50ms=275
+Dec 19 10:22:25 pyefis python[765615]: INFO:20261219-10:22:25:pyefis.instruments.map.perf - Map perf: 105 frames (layers 105 drawn, 0 reused), paint ms p50=10.6 p95=13.6 max=124.2 (n=105)
+Dec 19 10:22:25 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:25 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:25 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:25 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:25 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.5 max=0.6
+Dec 19 10:22:25 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:25 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:25 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:25 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:25 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:25 pyefis python[765615]:   gui gap p50=47.5 p95=58.8 max=70.3 n=256 >50ms=290
+Dec 19 10:22:28 pyefis python[765615]: INFO:20261219-10:22:28:pyefis.instruments.map.perf - Map perf: 112 frames (layers 112 drawn, 0 reused), paint ms p50=10.6 p95=13.7 max=124.2 (n=112)
+Dec 19 10:22:28 pyefis python[765615]:   airports   req=1 start=1 pub=1 superseded=0 render ms last=79.4 max=79.4
+Dec 19 10:22:28 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:28 pyefis python[765615]:   airways    req=1 start=1 pub=1 superseded=0 render ms last=26.2 max=26.2
+Dec 19 10:22:28 pyefis python[765615]:   fixes      req=1 start=1 pub=1 superseded=0 render ms last=57.7 max=57.7
+Dec 19 10:22:28 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:28 pyefis python[765615]:   navaids    req=1 start=1 pub=1 superseded=0 render ms last=0.7 max=0.7
+Dec 19 10:22:28 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:28 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:28 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:28 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:28 pyefis python[765615]:   gui gap p50=47.5 p95=58.8 max=63.5 n=256 >50ms=306
+Dec 19 10:22:30 pyefis python[765615]: INFO:20261219-10:22:30:pyefis.instruments.map.perf - Map perf: 119 frames (layers 119 drawn, 0 reused), paint ms p50=10.6 p95=13.7 max=124.2 (n=119)
+Dec 19 10:22:30 pyefis python[765615]:   airports   req=2 start=2 pub=2 superseded=0 render ms last=5.9 max=79.4
+Dec 19 10:22:30 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:30 pyefis python[765615]:   airways    req=2 start=2 pub=2 superseded=0 render ms last=6.9 max=26.2
+Dec 19 10:22:30 pyefis python[765615]:   fixes      req=2 start=2 pub=2 superseded=0 render ms last=10.6 max=57.7
+Dec 19 10:22:30 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:30 pyefis python[765615]:   navaids    req=2 start=2 pub=2 superseded=0 render ms last=2.2 max=2.2
+Dec 19 10:22:30 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:30 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:30 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:30 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:30 pyefis python[765615]:   gui gap p50=47.4 p95=58.8 max=63.5 n=256 >50ms=323
+Dec 19 10:22:32 pyefis python[765615]: INFO:20261219-10:22:32:pyefis.instruments.map.perf - Map perf: 124 frames (layers 124 drawn, 0 reused), paint ms p50=10.6 p95=13.7 max=124.2 (n=124)
+Dec 19 10:22:32 pyefis python[765615]:   airports   req=2 start=2 pub=2 superseded=0 render ms last=5.9 max=79.4
+Dec 19 10:22:32 pyefis python[765615]:   airspace   req=1 start=1 pub=1 superseded=0 render ms last=769.9 max=769.9
+Dec 19 10:22:32 pyefis python[765615]:   airways    req=2 start=2 pub=2 superseded=0 render ms last=6.9 max=26.2
+Dec 19 10:22:32 pyefis python[765615]:   fixes      req=2 start=2 pub=2 superseded=0 render ms last=10.6 max=57.7
+Dec 19 10:22:32 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:32 pyefis python[765615]:   navaids    req=2 start=2 pub=2 superseded=0 render ms last=2.2 max=2.2
+Dec 19 10:22:32 pyefis python[765615]:   roads      req=1 start=1 pub=1 superseded=0 render ms last=956.7 max=956.7
+Dec 19 10:22:32 pyefis python[765615]:   terrain    req=1 start=1 pub=1 superseded=0 render ms last=360.8 max=360.8
+Dec 19 10:22:32 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:32 pyefis python[765615]:   water polys 107->107 verts 1961->1666 qpointf=0
+Dec 19 10:22:32 pyefis python[765615]:   gui gap p50=48.3 p95=59.7 max=65.7 n=256 >50ms=348
+Dec 19 10:22:34 pyefis python[765615]: INFO:20261219-10:22:34:pyefis.instruments.map.perf - Map perf: 133 frames (layers 133 drawn, 0 reused), paint ms p50=10.6 p95=13.7 max=124.2 (n=133)
+Dec 19 10:22:34 pyefis python[765615]:   airports   req=2 start=2 pub=2 superseded=0 render ms last=5.9 max=79.4
+Dec 19 10:22:34 pyefis python[765615]:   airspace   req=2 start=2 pub=2 superseded=0 render ms last=22.8 max=769.9
+Dec 19 10:22:34 pyefis python[765615]:   airways    req=2 start=2 pub=2 superseded=0 render ms last=6.9 max=26.2
+Dec 19 10:22:34 pyefis python[765615]:   fixes      req=2 start=2 pub=2 superseded=0 render ms last=10.6 max=57.7
+Dec 19 10:22:34 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:34 pyefis python[765615]:   navaids    req=2 start=2 pub=2 superseded=0 render ms last=2.2 max=2.2
+Dec 19 10:22:34 pyefis python[765615]:   roads      req=2 start=2 pub=2 superseded=0 render ms last=302.3 max=956.7
+Dec 19 10:22:34 pyefis python[765615]:   terrain    req=2 start=2 pub=2 superseded=0 render ms last=236.7 max=360.8
+Dec 19 10:22:34 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:34 pyefis python[765615]:   water polys 117->117 verts 2149->1786 qpointf=0
+Dec 19 10:22:34 pyefis python[765615]:   gui gap p50=47.6 p95=61.0 max=100.7 n=256 >50ms=369
+Dec 19 10:22:36 pyefis python[765615]: INFO:20261219-10:22:36:pyefis.instruments.map.perf - Map perf: 139 frames (layers 139 drawn, 0 reused), paint ms p50=10.7 p95=13.7 max=124.2 (n=139)
+Dec 19 10:22:36 pyefis python[765615]:   airports   req=2 start=2 pub=2 superseded=0 render ms last=5.9 max=79.4
+Dec 19 10:22:36 pyefis python[765615]:   airspace   req=2 start=2 pub=2 superseded=0 render ms last=22.8 max=769.9
+Dec 19 10:22:36 pyefis python[765615]:   airways    req=2 start=2 pub=2 superseded=0 render ms last=6.9 max=26.2
+Dec 19 10:22:36 pyefis python[765615]:   fixes      req=2 start=2 pub=2 superseded=0 render ms last=10.6 max=57.7
+Dec 19 10:22:36 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:36 pyefis python[765615]:   navaids    req=2 start=2 pub=2 superseded=0 render ms last=2.2 max=2.2
+Dec 19 10:22:36 pyefis python[765615]:   roads      req=2 start=2 pub=2 superseded=0 render ms last=302.3 max=956.7
+Dec 19 10:22:36 pyefis python[765615]:   terrain    req=2 start=2 pub=2 superseded=0 render ms last=236.7 max=360.8
+Dec 19 10:22:36 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:36 pyefis python[765615]:   water polys 117->117 verts 2149->1786 qpointf=0
+Dec 19 10:22:36 pyefis python[765615]:   gui gap p50=47.8 p95=59.7 max=100.7 n=256 >50ms=386
+Dec 19 10:22:38 pyefis python[765615]: INFO:20261219-10:22:38:pyefis.instruments.map.perf - Map perf: 144 frames (layers 144 drawn, 0 reused), paint ms p50=10.7 p95=13.7 max=124.2 (n=144)
+Dec 19 10:22:38 pyefis python[765615]:   airports   req=2 start=2 pub=2 superseded=0 render ms last=5.9 max=79.4
+Dec 19 10:22:38 pyefis python[765615]:   airspace   req=2 start=2 pub=2 superseded=0 render ms last=22.8 max=769.9
+Dec 19 10:22:38 pyefis python[765615]:   airways    req=2 start=2 pub=2 superseded=0 render ms last=6.9 max=26.2
+Dec 19 10:22:38 pyefis python[765615]:   fixes      req=2 start=2 pub=2 superseded=0 render ms last=10.6 max=57.7
+Dec 19 10:22:38 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:38 pyefis python[765615]:   navaids    req=2 start=2 pub=2 superseded=0 render ms last=2.2 max=2.2
+Dec 19 10:22:38 pyefis python[765615]:   roads      req=2 start=2 pub=2 superseded=0 render ms last=302.3 max=956.7
+Dec 19 10:22:38 pyefis python[765615]:   terrain    req=2 start=2 pub=2 superseded=0 render ms last=236.7 max=360.8
+Dec 19 10:22:38 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:38 pyefis python[765615]:   water polys 117->117 verts 2149->1786 qpointf=0
+Dec 19 10:22:38 pyefis python[765615]:   gui gap p50=48.3 p95=61.0 max=100.7 n=256 >50ms=403
+Dec 19 10:22:41 pyefis python[765615]: INFO:20261219-10:22:41:pyefis.instruments.map.perf - Map perf: 152 frames (layers 152 drawn, 0 reused), paint ms p50=10.7 p95=13.7 max=124.2 (n=152)
+Dec 19 10:22:41 pyefis python[765615]:   airports   req=3 start=3 pub=3 superseded=0 render ms last=9.1 max=79.4
+Dec 19 10:22:41 pyefis python[765615]:   airspace   req=2 start=2 pub=2 superseded=0 render ms last=22.8 max=769.9
+Dec 19 10:22:41 pyefis python[765615]:   airways    req=3 start=3 pub=3 superseded=0 render ms last=7.9 max=26.2
+Dec 19 10:22:41 pyefis python[765615]:   fixes      req=3 start=3 pub=3 superseded=0 render ms last=7.7 max=57.7
+Dec 19 10:22:41 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:41 pyefis python[765615]:   navaids    req=3 start=3 pub=3 superseded=0 render ms last=5.1 max=5.1
+Dec 19 10:22:41 pyefis python[765615]:   roads      req=2 start=2 pub=2 superseded=0 render ms last=302.3 max=956.7
+Dec 19 10:22:41 pyefis python[765615]:   terrain    req=2 start=2 pub=2 superseded=0 render ms last=236.7 max=360.8
+Dec 19 10:22:41 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:41 pyefis python[765615]:   water polys 117->117 verts 2149->1786 qpointf=0
+Dec 19 10:22:41 pyefis python[765615]:   gui gap p50=47.8 p95=60.9 max=100.7 n=256 >50ms=420
+Dec 19 10:22:43 pyefis python[765615]: INFO:20261219-10:22:43:pyefis.instruments.map.perf - Map perf: 158 frames (layers 158 drawn, 0 reused), paint ms p50=10.7 p95=14.0 max=124.2 (n=158)
+Dec 19 10:22:43 pyefis python[765615]:   airports   req=3 start=3 pub=3 superseded=0 render ms last=9.1 max=79.4
+Dec 19 10:22:43 pyefis python[765615]:   airspace   req=2 start=2 pub=2 superseded=0 render ms last=22.8 max=769.9
+Dec 19 10:22:43 pyefis python[765615]:   airways    req=3 start=3 pub=3 superseded=0 render ms last=7.9 max=26.2
+Dec 19 10:22:43 pyefis python[765615]:   fixes      req=3 start=3 pub=3 superseded=0 render ms last=7.7 max=57.7
+Dec 19 10:22:43 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.6 max=0.6
+Dec 19 10:22:43 pyefis python[765615]:   navaids    req=3 start=3 pub=3 superseded=0 render ms last=5.1 max=5.1
+Dec 19 10:22:43 pyefis python[765615]:   roads      req=2 start=2 pub=2 superseded=0 render ms last=302.3 max=956.7
+Dec 19 10:22:43 pyefis python[765615]:   terrain    req=2 start=2 pub=2 superseded=0 render ms last=236.7 max=360.8
+Dec 19 10:22:43 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:43 pyefis python[765615]:   water polys 117->117 verts 2149->1786 qpointf=0
+Dec 19 10:22:43 pyefis python[765615]:   gui gap p50=47.8 p95=60.9 max=100.7 n=256 >50ms=436
+Dec 19 10:22:45 pyefis python[765615]: INFO:20261219-10:22:45:pyefis.instruments.map.perf - Map perf: 165 frames (layers 165 drawn, 0 reused), paint ms p50=10.8 p95=13.7 max=124.2 (n=165)
+Dec 19 10:22:45 pyefis python[765615]:   airports   req=3 start=3 pub=3 superseded=0 render ms last=9.1 max=79.4
+Dec 19 10:22:45 pyefis python[765615]:   airspace   req=2 start=2 pub=2 superseded=0 render ms last=22.8 max=769.9
+Dec 19 10:22:45 pyefis python[765615]:   airways    req=3 start=3 pub=3 superseded=0 render ms last=7.9 max=26.2
+Dec 19 10:22:45 pyefis python[765615]:   fixes      req=3 start=3 pub=3 superseded=0 render ms last=7.7 max=57.7
+Dec 19 10:22:45 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:45 pyefis python[765615]:   navaids    req=3 start=3 pub=3 superseded=0 render ms last=5.1 max=5.1
+Dec 19 10:22:45 pyefis python[765615]:   roads      req=2 start=2 pub=2 superseded=0 render ms last=302.3 max=956.7
+Dec 19 10:22:45 pyefis python[765615]:   terrain    req=2 start=2 pub=2 superseded=0 render ms last=236.7 max=360.8
+Dec 19 10:22:45 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:45 pyefis python[765615]:   water polys 117->117 verts 2149->1786 qpointf=0
+Dec 19 10:22:45 pyefis python[765615]:   gui gap p50=47.8 p95=59.6 max=100.7 n=256 >50ms=455
+Dec 19 10:22:47 pyefis python[765615]: INFO:20261219-10:22:47:pyefis.instruments.map.perf - Map perf: 172 frames (layers 172 drawn, 0 reused), paint ms p50=10.8 p95=13.7 max=124.2 (n=172)
+Dec 19 10:22:47 pyefis python[765615]:   airports   req=3 start=3 pub=3 superseded=0 render ms last=9.1 max=79.4
+Dec 19 10:22:47 pyefis python[765615]:   airspace   req=2 start=2 pub=2 superseded=0 render ms last=22.8 max=769.9
+Dec 19 10:22:47 pyefis python[765615]:   airways    req=3 start=3 pub=3 superseded=0 render ms last=7.9 max=26.2
+Dec 19 10:22:47 pyefis python[765615]:   fixes      req=3 start=3 pub=3 superseded=0 render ms last=7.7 max=57.7
+Dec 19 10:22:47 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:47 pyefis python[765615]:   navaids    req=3 start=3 pub=3 superseded=0 render ms last=5.1 max=5.1
+Dec 19 10:22:47 pyefis python[765615]:   roads      req=2 start=2 pub=2 superseded=0 render ms last=302.3 max=956.7
+Dec 19 10:22:47 pyefis python[765615]:   terrain    req=2 start=2 pub=2 superseded=0 render ms last=236.7 max=360.8
+Dec 19 10:22:47 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:47 pyefis python[765615]:   water polys 117->117 verts 2149->1786 qpointf=0
+Dec 19 10:22:47 pyefis python[765615]:   gui gap p50=47.7 p95=59.0 max=62.4 n=256 >50ms=474
+Dec 19 10:22:49 pyefis python[765615]: INFO:20261219-10:22:49:pyefis.instruments.map.perf - Map perf: 178 frames (layers 178 drawn, 0 reused), paint ms p50=10.8 p95=14.0 max=124.2 (n=178)
+Dec 19 10:22:49 pyefis python[765615]:   airports   req=3 start=3 pub=3 superseded=0 render ms last=9.1 max=79.4
+Dec 19 10:22:49 pyefis python[765615]:   airspace   req=2 start=2 pub=2 superseded=0 render ms last=22.8 max=769.9
+Dec 19 10:22:49 pyefis python[765615]:   airways    req=3 start=3 pub=3 superseded=0 render ms last=7.9 max=26.2
+Dec 19 10:22:49 pyefis python[765615]:   fixes      req=3 start=3 pub=3 superseded=0 render ms last=7.7 max=57.7
+Dec 19 10:22:49 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:49 pyefis python[765615]:   navaids    req=3 start=3 pub=3 superseded=0 render ms last=5.1 max=5.1
+Dec 19 10:22:49 pyefis python[765615]:   roads      req=2 start=2 pub=2 superseded=0 render ms last=302.3 max=956.7
+Dec 19 10:22:49 pyefis python[765615]:   terrain    req=2 start=2 pub=2 superseded=0 render ms last=236.7 max=360.8
+Dec 19 10:22:49 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:49 pyefis python[765615]:   water polys 117->117 verts 2149->1786 qpointf=0
+Dec 19 10:22:49 pyefis python[765615]:   gui gap p50=47.9 p95=59.0 max=62.4 n=256 >50ms=493
+Dec 19 10:22:52 pyefis python[765615]: INFO:20261219-10:22:52:pyefis.instruments.map.perf - Map perf: 186 frames (layers 186 drawn, 0 reused), paint ms p50=10.9 p95=15.1 max=124.2 (n=186)
+Dec 19 10:22:52 pyefis python[765615]:   airports   req=4 start=4 pub=4 superseded=0 render ms last=65.2 max=79.4
+Dec 19 10:22:52 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:22:52 pyefis python[765615]:   airways    req=4 start=4 pub=4 superseded=0 render ms last=70.5 max=70.5
+Dec 19 10:22:52 pyefis python[765615]:   fixes      req=4 start=4 pub=4 superseded=0 render ms last=57.4 max=57.7
+Dec 19 10:22:52 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:52 pyefis python[765615]:   navaids    req=4 start=4 pub=4 superseded=0 render ms last=5.4 max=5.4
+Dec 19 10:22:52 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:22:52 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:22:52 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:52 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:22:52 pyefis python[765615]:   gui gap p50=48.1 p95=59.5 max=98.1 n=256 >50ms=515
+Dec 19 10:22:54 pyefis python[765615]: INFO:20261219-10:22:54:pyefis.instruments.map.perf - Map perf: 190 frames (layers 190 drawn, 0 reused), paint ms p50=10.9 p95=22.4 max=124.2 (n=190)
+Dec 19 10:22:54 pyefis python[765615]:   airports   req=4 start=4 pub=4 superseded=0 render ms last=65.2 max=79.4
+Dec 19 10:22:54 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:22:54 pyefis python[765615]:   airways    req=4 start=4 pub=4 superseded=0 render ms last=70.5 max=70.5
+Dec 19 10:22:54 pyefis python[765615]:   fixes      req=4 start=4 pub=4 superseded=0 render ms last=57.4 max=57.7
+Dec 19 10:22:54 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.5 max=0.6
+Dec 19 10:22:54 pyefis python[765615]:   navaids    req=4 start=4 pub=4 superseded=0 render ms last=5.4 max=5.4
+Dec 19 10:22:54 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:22:54 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:22:54 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:54 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:22:54 pyefis python[765615]:   gui gap p50=48.2 p95=59.4 max=98.1 n=256 >50ms=530
+Dec 19 10:22:56 pyefis python[765615]: INFO:20261219-10:22:56:pyefis.instruments.map.perf - Map perf: 193 frames (layers 193 drawn, 0 reused), paint ms p50=11.0 p95=22.5 max=124.2 (n=193)
+Dec 19 10:22:56 pyefis python[765615]:   airports   req=4 start=4 pub=4 superseded=0 render ms last=65.2 max=79.4
+Dec 19 10:22:56 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:22:56 pyefis python[765615]:   airways    req=4 start=4 pub=4 superseded=0 render ms last=70.5 max=70.5
+Dec 19 10:22:56 pyefis python[765615]:   fixes      req=4 start=4 pub=4 superseded=0 render ms last=57.4 max=57.7
+Dec 19 10:22:56 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:56 pyefis python[765615]:   navaids    req=4 start=4 pub=4 superseded=0 render ms last=5.4 max=5.4
+Dec 19 10:22:56 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:22:56 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:22:56 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:56 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:22:56 pyefis python[765615]:   gui gap p50=48.2 p95=59.5 max=98.1 n=256 >50ms=544
+Dec 19 10:22:59 pyefis python[765615]: INFO:20261219-10:22:59:pyefis.instruments.map.perf - Map perf: 196 frames (layers 196 drawn, 0 reused), paint ms p50=11.0 p95=22.7 max=124.2 (n=196)
+Dec 19 10:22:59 pyefis python[765615]:   airports   req=4 start=4 pub=4 superseded=0 render ms last=65.2 max=79.4
+Dec 19 10:22:59 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:22:59 pyefis python[765615]:   airways    req=4 start=4 pub=4 superseded=0 render ms last=70.5 max=70.5
+Dec 19 10:22:59 pyefis python[765615]:   fixes      req=4 start=4 pub=4 superseded=0 render ms last=57.4 max=57.7
+Dec 19 10:22:59 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:22:59 pyefis python[765615]:   navaids    req=4 start=4 pub=4 superseded=0 render ms last=5.4 max=5.4
+Dec 19 10:22:59 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:22:59 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:22:59 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:22:59 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:22:59 pyefis python[765615]:   gui gap p50=48.2 p95=59.7 max=98.1 n=256 >50ms=568
+Dec 19 10:23:01 pyefis python[765615]: INFO:20261219-10:23:01:pyefis.instruments.map.perf - Map perf: 200 frames (layers 200 drawn, 0 reused), paint ms p50=11.0 p95=23.1 max=124.2 (n=200)
+Dec 19 10:23:01 pyefis python[765615]:   airports   req=4 start=4 pub=4 superseded=0 render ms last=65.2 max=79.4
+Dec 19 10:23:01 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:23:01 pyefis python[765615]:   airways    req=4 start=4 pub=4 superseded=0 render ms last=70.5 max=70.5
+Dec 19 10:23:01 pyefis python[765615]:   fixes      req=4 start=4 pub=4 superseded=0 render ms last=57.4 max=57.7
+Dec 19 10:23:01 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.5 max=0.6
+Dec 19 10:23:01 pyefis python[765615]:   navaids    req=4 start=4 pub=4 superseded=0 render ms last=5.4 max=5.4
+Dec 19 10:23:01 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:23:01 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:23:01 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:01 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:23:01 pyefis python[765615]:   gui gap p50=48.3 p95=60.2 max=98.1 n=256 >50ms=583
+Dec 19 10:23:03 pyefis python[765615]: INFO:20261219-10:23:03:pyefis.instruments.map.perf - Map perf: 203 frames (layers 203 drawn, 0 reused), paint ms p50=11.0 p95=23.1 max=124.2 (n=203)
+Dec 19 10:23:03 pyefis python[765615]:   airports   req=4 start=4 pub=4 superseded=0 render ms last=65.2 max=79.4
+Dec 19 10:23:03 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:23:03 pyefis python[765615]:   airways    req=4 start=4 pub=4 superseded=0 render ms last=70.5 max=70.5
+Dec 19 10:23:03 pyefis python[765615]:   fixes      req=4 start=4 pub=4 superseded=0 render ms last=57.4 max=57.7
+Dec 19 10:23:03 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:23:03 pyefis python[765615]:   navaids    req=4 start=4 pub=4 superseded=0 render ms last=5.4 max=5.4
+Dec 19 10:23:03 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:23:03 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:23:03 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:03 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:23:03 pyefis python[765615]:   gui gap p50=48.2 p95=62.4 max=98.1 n=256 >50ms=598
+Dec 19 10:23:05 pyefis python[765615]: INFO:20261219-10:23:05:pyefis.instruments.map.perf - Map perf: 207 frames (layers 207 drawn, 0 reused), paint ms p50=11.0 p95=23.4 max=124.2 (n=207)
+Dec 19 10:23:05 pyefis python[765615]:   airports   req=4 start=4 pub=4 superseded=0 render ms last=65.2 max=79.4
+Dec 19 10:23:05 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:23:05 pyefis python[765615]:   airways    req=4 start=4 pub=4 superseded=0 render ms last=70.5 max=70.5
+Dec 19 10:23:05 pyefis python[765615]:   fixes      req=4 start=4 pub=4 superseded=0 render ms last=57.4 max=57.7
+Dec 19 10:23:05 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:23:05 pyefis python[765615]:   navaids    req=4 start=4 pub=4 superseded=0 render ms last=5.4 max=5.4
+Dec 19 10:23:05 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:23:05 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:23:05 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:05 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:23:05 pyefis python[765615]:   gui gap p50=48.0 p95=59.9 max=76.9 n=256 >50ms=613
+Dec 19 10:23:07 pyefis python[765615]: INFO:20261219-10:23:07:pyefis.instruments.map.perf - Map perf: 211 frames (layers 211 drawn, 0 reused), paint ms p50=11.0 p95=23.4 max=124.2 (n=211)
+Dec 19 10:23:07 pyefis python[765615]:   airports   req=5 start=5 pub=5 superseded=0 render ms last=33.8 max=79.4
+Dec 19 10:23:07 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:23:07 pyefis python[765615]:   airways    req=5 start=5 pub=5 superseded=0 render ms last=20.7 max=70.5
+Dec 19 10:23:07 pyefis python[765615]:   fixes      req=5 start=5 pub=5 superseded=0 render ms last=22.2 max=57.7
+Dec 19 10:23:07 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:23:07 pyefis python[765615]:   navaids    req=5 start=5 pub=5 superseded=0 render ms last=0.4 max=5.4
+Dec 19 10:23:07 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:23:07 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:23:07 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:07 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:23:07 pyefis python[765615]:   gui gap p50=48.2 p95=60.3 max=76.9 n=256 >50ms=635
+Dec 19 10:23:10 pyefis python[765615]: INFO:20261219-10:23:10:pyefis.instruments.map.perf - Map perf: 215 frames (layers 215 drawn, 0 reused), paint ms p50=11.0 p95=23.4 max=124.2 (n=215)
+Dec 19 10:23:10 pyefis python[765615]:   airports   req=5 start=5 pub=5 superseded=0 render ms last=33.8 max=79.4
+Dec 19 10:23:10 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:23:10 pyefis python[765615]:   airways    req=5 start=5 pub=5 superseded=0 render ms last=20.7 max=70.5
+Dec 19 10:23:10 pyefis python[765615]:   fixes      req=5 start=5 pub=5 superseded=0 render ms last=22.2 max=57.7
+Dec 19 10:23:10 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:23:10 pyefis python[765615]:   navaids    req=5 start=5 pub=5 superseded=0 render ms last=0.4 max=5.4
+Dec 19 10:23:10 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:23:10 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:23:10 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:10 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:23:10 pyefis python[765615]:   gui gap p50=48.1 p95=60.3 max=76.9 n=256 >50ms=651
+Dec 19 10:23:12 pyefis python[765615]: INFO:20261219-10:23:12:pyefis.instruments.map.perf - Map perf: 218 frames (layers 218 drawn, 0 reused), paint ms p50=11.0 p95=23.4 max=124.2 (n=218)
+Dec 19 10:23:12 pyefis python[765615]:   airports   req=5 start=5 pub=5 superseded=0 render ms last=33.8 max=79.4
+Dec 19 10:23:12 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:23:12 pyefis python[765615]:   airways    req=5 start=5 pub=5 superseded=0 render ms last=20.7 max=70.5
+Dec 19 10:23:12 pyefis python[765615]:   fixes      req=5 start=5 pub=5 superseded=0 render ms last=22.2 max=57.7
+Dec 19 10:23:12 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:23:12 pyefis python[765615]:   navaids    req=5 start=5 pub=5 superseded=0 render ms last=0.4 max=5.4
+Dec 19 10:23:12 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:23:12 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:23:12 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:12 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:23:12 pyefis python[765615]:   gui gap p50=47.8 p95=59.9 max=76.9 n=256 >50ms=667
+Dec 19 10:23:14 pyefis python[765615]: INFO:20261219-10:23:14:pyefis.instruments.map.perf - Map perf: 221 frames (layers 221 drawn, 0 reused), paint ms p50=11.0 p95=23.4 max=124.2 (n=221)
+Dec 19 10:23:14 pyefis python[765615]:   airports   req=5 start=5 pub=5 superseded=0 render ms last=33.8 max=79.4
+Dec 19 10:23:14 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:23:14 pyefis python[765615]:   airways    req=5 start=5 pub=5 superseded=0 render ms last=20.7 max=70.5
+Dec 19 10:23:14 pyefis python[765615]:   fixes      req=5 start=5 pub=5 superseded=0 render ms last=22.2 max=57.7
+Dec 19 10:23:14 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.6 max=0.6
+Dec 19 10:23:14 pyefis python[765615]:   navaids    req=5 start=5 pub=5 superseded=0 render ms last=0.4 max=5.4
+Dec 19 10:23:14 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:23:14 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:23:14 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:14 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:23:14 pyefis python[765615]:   gui gap p50=47.5 p95=59.5 max=72.1 n=256 >50ms=684
+Dec 19 10:23:16 pyefis python[765615]: INFO:20261219-10:23:16:pyefis.instruments.map.perf - Map perf: 224 frames (layers 224 drawn, 0 reused), paint ms p50=11.0 p95=23.4 max=124.2 (n=224)
+Dec 19 10:23:16 pyefis python[765615]:   airports   req=5 start=5 pub=5 superseded=0 render ms last=33.8 max=79.4
+Dec 19 10:23:16 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:23:16 pyefis python[765615]:   airways    req=5 start=5 pub=5 superseded=0 render ms last=20.7 max=70.5
+Dec 19 10:23:16 pyefis python[765615]:   fixes      req=5 start=5 pub=5 superseded=0 render ms last=22.2 max=57.7
+Dec 19 10:23:16 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:23:16 pyefis python[765615]:   navaids    req=5 start=5 pub=5 superseded=0 render ms last=0.4 max=5.4
+Dec 19 10:23:16 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:23:16 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:23:16 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:16 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:23:16 pyefis python[765615]:   gui gap p50=47.3 p95=58.9 max=72.1 n=256 >50ms=697
+Dec 19 10:23:18 pyefis python[765615]: INFO:20261219-10:23:18:pyefis.instruments.map.perf - Map perf: 228 frames (layers 228 drawn, 0 reused), paint ms p50=11.0 p95=23.6 max=124.2 (n=228)
+Dec 19 10:23:18 pyefis python[765615]:   airports   req=5 start=5 pub=5 superseded=0 render ms last=33.8 max=79.4
+Dec 19 10:23:18 pyefis python[765615]:   airspace   req=3 start=3 pub=3 superseded=0 render ms last=54.8 max=769.9
+Dec 19 10:23:18 pyefis python[765615]:   airways    req=5 start=5 pub=5 superseded=0 render ms last=20.7 max=70.5
+Dec 19 10:23:18 pyefis python[765615]:   fixes      req=5 start=5 pub=5 superseded=0 render ms last=22.2 max=57.7
+Dec 19 10:23:18 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.5 max=0.6
+Dec 19 10:23:18 pyefis python[765615]:   navaids    req=5 start=5 pub=5 superseded=0 render ms last=0.4 max=5.4
+Dec 19 10:23:18 pyefis python[765615]:   roads      req=3 start=3 pub=3 superseded=0 render ms last=637.6 max=956.7
+Dec 19 10:23:18 pyefis python[765615]:   terrain    req=3 start=3 pub=3 superseded=0 render ms last=458.1 max=458.1
+Dec 19 10:23:18 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:18 pyefis python[765615]:   water polys 421->421 verts 8813->5650 qpointf=0
+Dec 19 10:23:18 pyefis python[765615]:   gui gap p50=47.5 p95=58.9 max=72.1 n=256 >50ms=716
+Dec 19 10:23:21 pyefis python[765615]: INFO:20261219-10:23:21:pyefis.instruments.map.perf - Map perf: 237 frames (layers 237 drawn, 0 reused), paint ms p50=11.0 p95=23.6 max=124.2 (n=237)
+Dec 19 10:23:21 pyefis python[765615]:   airports   req=6 start=6 pub=6 superseded=0 render ms last=16.2 max=79.4
+Dec 19 10:23:21 pyefis python[765615]:   airspace   req=4 start=4 pub=4 superseded=0 render ms last=13.4 max=769.9
+Dec 19 10:23:21 pyefis python[765615]:   airways    req=6 start=6 pub=6 superseded=0 render ms last=11.5 max=70.5
+Dec 19 10:23:21 pyefis python[765615]:   fixes      req=6 start=6 pub=6 superseded=0 render ms last=10.5 max=57.7
+Dec 19 10:23:21 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.6
+Dec 19 10:23:21 pyefis python[765615]:   navaids    req=6 start=6 pub=6 superseded=0 render ms last=0.2 max=5.4
+Dec 19 10:23:21 pyefis python[765615]:   roads      req=4 start=4 pub=4 superseded=0 render ms last=69.5 max=956.7
+Dec 19 10:23:21 pyefis python[765615]:   terrain    req=4 start=4 pub=4 superseded=0 render ms last=181.8 max=458.1
+Dec 19 10:23:21 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:21 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:21 pyefis python[765615]:   gui gap p50=47.3 p95=59.3 max=79.4 n=256 >50ms=734
+Dec 19 10:23:23 pyefis python[765615]: INFO:20261219-10:23:23:pyefis.instruments.map.perf - Map perf: 256 frames (layers 256 drawn, 0 reused), paint ms p50=11.0 p95=23.4 max=124.2 (n=256)
+Dec 19 10:23:23 pyefis python[765615]:   airports   req=6 start=6 pub=6 superseded=0 render ms last=16.2 max=79.4
+Dec 19 10:23:23 pyefis python[765615]:   airspace   req=4 start=4 pub=4 superseded=0 render ms last=13.4 max=769.9
+Dec 19 10:23:23 pyefis python[765615]:   airways    req=6 start=6 pub=6 superseded=0 render ms last=11.5 max=70.5
+Dec 19 10:23:23 pyefis python[765615]:   fixes      req=6 start=6 pub=6 superseded=0 render ms last=10.5 max=57.7
+Dec 19 10:23:23 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.7
+Dec 19 10:23:23 pyefis python[765615]:   navaids    req=6 start=6 pub=6 superseded=0 render ms last=0.2 max=5.4
+Dec 19 10:23:23 pyefis python[765615]:   roads      req=4 start=4 pub=4 superseded=0 render ms last=69.5 max=956.7
+Dec 19 10:23:23 pyefis python[765615]:   terrain    req=4 start=4 pub=4 superseded=0 render ms last=181.8 max=458.1
+Dec 19 10:23:23 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.0
+Dec 19 10:23:23 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:23 pyefis python[765615]:   gui gap p50=47.5 p95=59.5 max=79.4 n=256 >50ms=758
+Dec 19 10:23:25 pyefis python[765615]: INFO:20261219-10:23:25:pyefis.instruments.map.perf - Map perf: 276 frames (layers 276 drawn, 0 reused), paint ms p50=11.0 p95=23.4 max=31.2 (n=256)
+Dec 19 10:23:25 pyefis python[765615]:   airports   req=6 start=6 pub=6 superseded=0 render ms last=16.2 max=79.4
+Dec 19 10:23:25 pyefis python[765615]:   airspace   req=4 start=4 pub=4 superseded=0 render ms last=13.4 max=769.9
+Dec 19 10:23:25 pyefis python[765615]:   airways    req=6 start=6 pub=6 superseded=0 render ms last=11.5 max=70.5
+Dec 19 10:23:25 pyefis python[765615]:   fixes      req=6 start=6 pub=6 superseded=0 render ms last=10.5 max=57.7
+Dec 19 10:23:25 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.7
+Dec 19 10:23:25 pyefis python[765615]:   navaids    req=6 start=6 pub=6 superseded=0 render ms last=0.2 max=5.4
+Dec 19 10:23:25 pyefis python[765615]:   roads      req=4 start=4 pub=4 superseded=0 render ms last=69.5 max=956.7
+Dec 19 10:23:25 pyefis python[765615]:   terrain    req=4 start=4 pub=4 superseded=0 render ms last=181.8 max=458.1
+Dec 19 10:23:25 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:25 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:25 pyefis python[765615]:   gui gap p50=48.1 p95=59.5 max=79.4 n=256 >50ms=781
+Dec 19 10:23:27 pyefis python[765615]: INFO:20261219-10:23:27:pyefis.instruments.map.perf - Map perf: 295 frames (layers 295 drawn, 0 reused), paint ms p50=10.9 p95=23.4 max=31.2 (n=256)
+Dec 19 10:23:27 pyefis python[765615]:   airports   req=6 start=6 pub=6 superseded=0 render ms last=16.2 max=79.4
+Dec 19 10:23:27 pyefis python[765615]:   airspace   req=5 start=5 pub=5 superseded=0 render ms last=9.2 max=769.9
+Dec 19 10:23:27 pyefis python[765615]:   airways    req=6 start=6 pub=6 superseded=0 render ms last=11.5 max=70.5
+Dec 19 10:23:27 pyefis python[765615]:   fixes      req=6 start=6 pub=6 superseded=0 render ms last=10.5 max=57.7
+Dec 19 10:23:27 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:27 pyefis python[765615]:   navaids    req=6 start=6 pub=6 superseded=0 render ms last=0.2 max=5.4
+Dec 19 10:23:27 pyefis python[765615]:   roads      req=5 start=5 pub=5 superseded=0 render ms last=54.4 max=956.7
+Dec 19 10:23:27 pyefis python[765615]:   terrain    req=5 start=5 pub=5 superseded=0 render ms last=199.1 max=458.1
+Dec 19 10:23:27 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:27 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:27 pyefis python[765615]:   gui gap p50=53.4 p95=61.3 max=88.9 n=256 >50ms=811
+Dec 19 10:23:29 pyefis python[765615]: INFO:20261219-10:23:29:pyefis.instruments.map.perf - Map perf: 314 frames (layers 314 drawn, 0 reused), paint ms p50=10.8 p95=23.4 max=31.2 (n=256)
+Dec 19 10:23:29 pyefis python[765615]:   airports   req=7 start=7 pub=7 superseded=0 render ms last=2.5 max=79.4
+Dec 19 10:23:29 pyefis python[765615]:   airspace   req=5 start=5 pub=5 superseded=0 render ms last=9.2 max=769.9
+Dec 19 10:23:29 pyefis python[765615]:   airways    req=7 start=7 pub=7 superseded=0 render ms last=3.2 max=70.5
+Dec 19 10:23:29 pyefis python[765615]:   fixes      req=7 start=7 pub=7 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:29 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:29 pyefis python[765615]:   navaids    req=7 start=7 pub=7 superseded=0 render ms last=0.1 max=5.4
+Dec 19 10:23:29 pyefis python[765615]:   roads      req=5 start=5 pub=5 superseded=0 render ms last=54.4 max=956.7
+Dec 19 10:23:29 pyefis python[765615]:   terrain    req=5 start=5 pub=5 superseded=0 render ms last=199.1 max=458.1
+Dec 19 10:23:29 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:29 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:29 pyefis python[765615]:   gui gap p50=56.4 p95=61.3 max=88.9 n=256 >50ms=836
+Dec 19 10:23:31 pyefis python[765615]: INFO:20261219-10:23:31:pyefis.instruments.map.perf - Map perf: 333 frames (layers 333 drawn, 0 reused), paint ms p50=10.8 p95=23.4 max=31.2 (n=256)
+Dec 19 10:23:31 pyefis python[765615]:   airports   req=7 start=7 pub=7 superseded=0 render ms last=2.5 max=79.4
+Dec 19 10:23:31 pyefis python[765615]:   airspace   req=5 start=5 pub=5 superseded=0 render ms last=9.2 max=769.9
+Dec 19 10:23:31 pyefis python[765615]:   airways    req=7 start=7 pub=7 superseded=0 render ms last=3.2 max=70.5
+Dec 19 10:23:31 pyefis python[765615]:   fixes      req=7 start=7 pub=7 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:31 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:31 pyefis python[765615]:   navaids    req=7 start=7 pub=7 superseded=0 render ms last=0.1 max=5.4
+Dec 19 10:23:31 pyefis python[765615]:   roads      req=5 start=5 pub=5 superseded=0 render ms last=54.4 max=956.7
+Dec 19 10:23:31 pyefis python[765615]:   terrain    req=5 start=5 pub=5 superseded=0 render ms last=199.1 max=458.1
+Dec 19 10:23:31 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:31 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:31 pyefis python[765615]:   gui gap p50=56.6 p95=61.3 max=88.9 n=256 >50ms=859
+Dec 19 10:23:33 pyefis python[765615]: INFO:20261219-10:23:33:pyefis.instruments.map.perf - Map perf: 352 frames (layers 352 drawn, 0 reused), paint ms p50=10.7 p95=23.4 max=31.2 (n=256)
+Dec 19 10:23:33 pyefis python[765615]:   airports   req=7 start=7 pub=7 superseded=0 render ms last=2.5 max=79.4
+Dec 19 10:23:33 pyefis python[765615]:   airspace   req=5 start=5 pub=5 superseded=0 render ms last=9.2 max=769.9
+Dec 19 10:23:33 pyefis python[765615]:   airways    req=7 start=7 pub=7 superseded=0 render ms last=3.2 max=70.5
+Dec 19 10:23:33 pyefis python[765615]:   fixes      req=7 start=7 pub=7 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:33 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:33 pyefis python[765615]:   navaids    req=7 start=7 pub=7 superseded=0 render ms last=0.1 max=5.4
+Dec 19 10:23:33 pyefis python[765615]:   roads      req=5 start=5 pub=5 superseded=0 render ms last=54.4 max=956.7
+Dec 19 10:23:33 pyefis python[765615]:   terrain    req=5 start=5 pub=5 superseded=0 render ms last=199.1 max=458.1
+Dec 19 10:23:33 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:33 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:33 pyefis python[765615]:   gui gap p50=56.7 p95=60.7 max=88.9 n=256 >50ms=883
+Dec 19 10:23:35 pyefis python[765615]: INFO:20261219-10:23:35:pyefis.instruments.map.perf - Map perf: 371 frames (layers 371 drawn, 0 reused), paint ms p50=7.5 p95=23.4 max=31.2 (n=256)
+Dec 19 10:23:35 pyefis python[765615]:   airports   req=7 start=7 pub=7 superseded=0 render ms last=2.5 max=79.4
+Dec 19 10:23:35 pyefis python[765615]:   airspace   req=5 start=5 pub=5 superseded=0 render ms last=9.2 max=769.9
+Dec 19 10:23:35 pyefis python[765615]:   airways    req=7 start=7 pub=7 superseded=0 render ms last=3.2 max=70.5
+Dec 19 10:23:35 pyefis python[765615]:   fixes      req=7 start=7 pub=7 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:35 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.5 max=0.8
+Dec 19 10:23:35 pyefis python[765615]:   navaids    req=7 start=7 pub=7 superseded=0 render ms last=0.1 max=5.4
+Dec 19 10:23:35 pyefis python[765615]:   roads      req=5 start=5 pub=5 superseded=0 render ms last=54.4 max=956.7
+Dec 19 10:23:35 pyefis python[765615]:   terrain    req=5 start=5 pub=5 superseded=0 render ms last=199.1 max=458.1
+Dec 19 10:23:35 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:35 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:35 pyefis python[765615]:   gui gap p50=56.8 p95=60.5 max=88.9 n=256 >50ms=906
+Dec 19 10:23:37 pyefis python[765615]: INFO:20261219-10:23:37:pyefis.instruments.map.perf - Map perf: 390 frames (layers 390 drawn, 0 reused), paint ms p50=6.7 p95=23.4 max=31.2 (n=256)
+Dec 19 10:23:37 pyefis python[765615]:   airports   req=8 start=8 pub=8 superseded=0 render ms last=0.4 max=79.4
+Dec 19 10:23:37 pyefis python[765615]:   airspace   req=5 start=5 pub=5 superseded=0 render ms last=9.2 max=769.9
+Dec 19 10:23:37 pyefis python[765615]:   airways    req=8 start=8 pub=8 superseded=0 render ms last=3.3 max=70.5
+Dec 19 10:23:37 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:37 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:37 pyefis python[765615]:   navaids    req=8 start=8 pub=8 superseded=0 render ms last=2.2 max=5.4
+Dec 19 10:23:37 pyefis python[765615]:   roads      req=5 start=5 pub=5 superseded=0 render ms last=54.4 max=956.7
+Dec 19 10:23:37 pyefis python[765615]:   terrain    req=5 start=5 pub=5 superseded=0 render ms last=199.1 max=458.1
+Dec 19 10:23:37 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:37 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:37 pyefis python[765615]:   gui gap p50=56.8 p95=60.6 max=88.9 n=256 >50ms=933
+Dec 19 10:23:39 pyefis python[765615]: INFO:20261219-10:23:39:pyefis.instruments.map.perf - Map perf: 406 frames (layers 406 drawn, 0 reused), paint ms p50=6.6 p95=23.4 max=31.2 (n=256)
+Dec 19 10:23:39 pyefis python[765615]:   airports   req=8 start=8 pub=8 superseded=0 render ms last=0.4 max=79.4
+Dec 19 10:23:39 pyefis python[765615]:   airspace   req=5 start=5 pub=5 superseded=0 render ms last=9.2 max=769.9
+Dec 19 10:23:39 pyefis python[765615]:   airways    req=8 start=8 pub=8 superseded=0 render ms last=3.3 max=70.5
+Dec 19 10:23:39 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:39 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:39 pyefis python[765615]:   navaids    req=8 start=8 pub=8 superseded=0 render ms last=2.2 max=5.4
+Dec 19 10:23:39 pyefis python[765615]:   roads      req=5 start=5 pub=5 superseded=0 render ms last=54.4 max=956.7
+Dec 19 10:23:39 pyefis python[765615]:   terrain    req=5 start=5 pub=5 superseded=0 render ms last=199.1 max=458.1
+Dec 19 10:23:39 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:39 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:39 pyefis python[765615]:   gui gap p50=56.8 p95=59.9 max=88.9 n=256 >50ms=954
+Dec 19 10:23:41 pyefis python[765615]: INFO:20261219-10:23:41:pyefis.instruments.map.perf - Map perf: 425 frames (layers 425 drawn, 0 reused), paint ms p50=6.5 p95=23.4 max=31.2 (n=256)
+Dec 19 10:23:41 pyefis python[765615]:   airports   req=8 start=8 pub=8 superseded=0 render ms last=0.4 max=79.4
+Dec 19 10:23:41 pyefis python[765615]:   airspace   req=5 start=5 pub=5 superseded=0 render ms last=9.2 max=769.9
+Dec 19 10:23:41 pyefis python[765615]:   airways    req=8 start=8 pub=8 superseded=0 render ms last=3.3 max=70.5
+Dec 19 10:23:41 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:41 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:41 pyefis python[765615]:   navaids    req=8 start=8 pub=8 superseded=0 render ms last=2.2 max=5.4
+Dec 19 10:23:41 pyefis python[765615]:   roads      req=5 start=5 pub=5 superseded=0 render ms last=54.4 max=956.7
+Dec 19 10:23:41 pyefis python[765615]:   terrain    req=5 start=5 pub=5 superseded=0 render ms last=199.1 max=458.1
+Dec 19 10:23:41 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:41 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:41 pyefis python[765615]:   gui gap p50=56.4 p95=59.5 max=61.8 n=256 >50ms=977
+Dec 19 10:23:43 pyefis python[765615]: INFO:20261219-10:23:43:pyefis.instruments.map.perf - Map perf: 443 frames (layers 443 drawn, 0 reused), paint ms p50=6.5 p95=23.2 max=31.2 (n=256)
+Dec 19 10:23:43 pyefis python[765615]:   airports   req=8 start=8 pub=8 superseded=0 render ms last=0.4 max=79.4
+Dec 19 10:23:43 pyefis python[765615]:   airspace   req=6 start=6 pub=5 superseded=0 render ms last=9.2 max=769.9
+Dec 19 10:23:43 pyefis python[765615]:   airways    req=8 start=8 pub=8 superseded=0 render ms last=3.3 max=70.5
+Dec 19 10:23:43 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:43 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.7 max=0.8
+Dec 19 10:23:43 pyefis python[765615]:   navaids    req=8 start=8 pub=8 superseded=0 render ms last=2.2 max=5.4
+Dec 19 10:23:43 pyefis python[765615]:   roads      req=6 start=6 pub=5 superseded=0 render ms last=54.4 max=956.7
+Dec 19 10:23:43 pyefis python[765615]:   terrain    req=6 start=6 pub=5 superseded=0 render ms last=199.1 max=458.1
+Dec 19 10:23:43 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:43 pyefis python[765615]:   water polys 3->3 verts 53->53 qpointf=0
+Dec 19 10:23:43 pyefis python[765615]:   gui gap p50=56.3 p95=59.7 max=74.9 n=256 >50ms=1002
+Dec 19 10:23:45 pyefis python[765615]: INFO:20261219-10:23:45:pyefis.instruments.map.perf - Map perf: 463 frames (layers 463 drawn, 0 reused), paint ms p50=6.5 p95=22.8 max=27.7 (n=256)
+Dec 19 10:23:45 pyefis python[765615]:   airports   req=8 start=8 pub=8 superseded=0 render ms last=0.4 max=79.4
+Dec 19 10:23:45 pyefis python[765615]:   airspace   req=7 start=7 pub=7 superseded=0 render ms last=9.8 max=769.9
+Dec 19 10:23:45 pyefis python[765615]:   airways    req=8 start=8 pub=8 superseded=0 render ms last=3.3 max=70.5
+Dec 19 10:23:45 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:45 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:45 pyefis python[765615]:   navaids    req=8 start=8 pub=8 superseded=0 render ms last=2.2 max=5.4
+Dec 19 10:23:45 pyefis python[765615]:   roads      req=7 start=7 pub=7 superseded=0 render ms last=57.2 max=956.7
+Dec 19 10:23:45 pyefis python[765615]:   terrain    req=7 start=7 pub=7 superseded=0 render ms last=182.7 max=458.1
+Dec 19 10:23:45 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:45 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:23:45 pyefis python[765615]:   gui gap p50=56.4 p95=61.8 max=92.0 n=256 >50ms=1028
+Dec 19 10:23:47 pyefis python[765615]: INFO:20261219-10:23:47:pyefis.instruments.map.perf - Map perf: 482 frames (layers 482 drawn, 0 reused), paint ms p50=6.5 p95=8.0 max=27.7 (n=256)
+Dec 19 10:23:47 pyefis python[765615]:   airports   req=8 start=8 pub=8 superseded=0 render ms last=0.4 max=79.4
+Dec 19 10:23:47 pyefis python[765615]:   airspace   req=7 start=7 pub=7 superseded=0 render ms last=9.8 max=769.9
+Dec 19 10:23:47 pyefis python[765615]:   airways    req=8 start=8 pub=8 superseded=0 render ms last=3.3 max=70.5
+Dec 19 10:23:47 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:47 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:47 pyefis python[765615]:   navaids    req=8 start=8 pub=8 superseded=0 render ms last=2.2 max=5.4
+Dec 19 10:23:47 pyefis python[765615]:   roads      req=7 start=7 pub=7 superseded=0 render ms last=57.2 max=956.7
+Dec 19 10:23:47 pyefis python[765615]:   terrain    req=7 start=7 pub=7 superseded=0 render ms last=182.7 max=458.1
+Dec 19 10:23:47 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:47 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:23:47 pyefis python[765615]:   gui gap p50=56.3 p95=61.8 max=92.0 n=256 >50ms=1049
+Dec 19 10:23:50 pyefis python[765615]: INFO:20261219-10:23:50:pyefis.instruments.map.perf - Map perf: 499 frames (layers 499 drawn, 0 reused), paint ms p50=6.5 p95=7.8 max=8.7 (n=256)
+Dec 19 10:23:50 pyefis python[765615]:   airports   req=8 start=8 pub=8 superseded=0 render ms last=0.4 max=79.4
+Dec 19 10:23:50 pyefis python[765615]:   airspace   req=7 start=7 pub=7 superseded=0 render ms last=9.8 max=769.9
+Dec 19 10:23:50 pyefis python[765615]:   airways    req=8 start=8 pub=8 superseded=0 render ms last=3.3 max=70.5
+Dec 19 10:23:50 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:50 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:50 pyefis python[765615]:   navaids    req=8 start=8 pub=8 superseded=0 render ms last=2.2 max=5.4
+Dec 19 10:23:50 pyefis python[765615]:   roads      req=7 start=7 pub=7 superseded=0 render ms last=57.2 max=956.7
+Dec 19 10:23:50 pyefis python[765615]:   terrain    req=7 start=7 pub=7 superseded=0 render ms last=182.7 max=458.1
+Dec 19 10:23:50 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:50 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:23:50 pyefis python[765615]:   gui gap p50=56.3 p95=61.3 max=92.0 n=256 >50ms=1071
+Dec 19 10:23:53 pyefis python[765615]: INFO:20261219-10:23:53:pyefis.instruments.map.perf - Map perf: 508 frames (layers 508 drawn, 0 reused), paint ms p50=6.5 p95=8.0 max=22.6 (n=256)
+Dec 19 10:23:53 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:23:53 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:23:53 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:23:53 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:53 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:53 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:23:53 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:23:53 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:23:53 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:53 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:23:53 pyefis python[765615]:   gui gap p50=56.0 p95=62.7 max=102.9 n=256 >50ms=1102
+Dec 19 10:23:56 pyefis python[765615]: INFO:20261219-10:23:56:pyefis.instruments.map.perf - Map perf: 510 frames (layers 510 drawn, 0 reused), paint ms p50=6.5 p95=8.2 max=22.6 (n=256)
+Dec 19 10:23:56 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:23:56 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:23:56 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:23:56 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:56 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:23:56 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:23:56 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:23:56 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:23:56 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:56 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:23:56 pyefis python[765615]:   gui gap p50=55.3 p95=62.9 max=102.9 n=256 >50ms=1122
+Dec 19 10:23:58 pyefis python[765615]: INFO:20261219-10:23:58:pyefis.instruments.map.perf - Map perf: 512 frames (layers 512 drawn, 0 reused), paint ms p50=6.5 p95=8.2 max=22.9 (n=256)
+Dec 19 10:23:58 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:23:58 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:23:58 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:23:58 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:23:58 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.6 max=0.8
+Dec 19 10:23:58 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:23:58 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:23:58 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:23:58 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:23:58 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:23:58 pyefis python[765615]:   gui gap p50=48.4 p95=59.7 max=102.9 n=256 >50ms=1137
+Dec 19 10:24:00 pyefis python[765615]: INFO:20261219-10:24:00:pyefis.instruments.map.perf - Map perf: 514 frames (layers 514 drawn, 0 reused), paint ms p50=6.5 p95=8.2 max=22.9 (n=256)
+Dec 19 10:24:00 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:24:00 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:24:00 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:24:00 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:24:00 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:24:00 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:24:00 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:24:00 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:24:00 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:24:00 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:24:00 pyefis python[765615]:   gui gap p50=48.1 p95=59.5 max=102.9 n=256 >50ms=1152
+Dec 19 10:24:02 pyefis python[765615]: INFO:20261219-10:24:02:pyefis.instruments.map.perf - Map perf: 516 frames (layers 516 drawn, 0 reused), paint ms p50=6.5 p95=8.3 max=22.9 (n=256)
+Dec 19 10:24:02 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:24:02 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:24:02 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:24:02 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:24:02 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.5 max=0.8
+Dec 19 10:24:02 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:24:02 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:24:02 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:24:02 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:24:02 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:24:02 pyefis python[765615]:   gui gap p50=47.8 p95=59.2 max=102.9 n=256 >50ms=1167
+Dec 19 10:24:05 pyefis python[765615]: INFO:20261219-10:24:05:pyefis.instruments.map.perf - Map perf: 518 frames (layers 518 drawn, 0 reused), paint ms p50=6.5 p95=16.1 max=22.9 (n=256)
+Dec 19 10:24:05 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:24:05 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:24:05 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:24:05 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:24:05 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:24:05 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:24:05 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:24:05 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:24:05 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:24:05 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:24:05 pyefis python[765615]:   gui gap p50=47.7 p95=59.5 max=80.5 n=256 >50ms=1187
+Dec 19 10:24:07 pyefis python[765615]: INFO:20261219-10:24:07:pyefis.instruments.map.perf - Map perf: 519 frames (layers 519 drawn, 0 reused), paint ms p50=6.5 p95=16.3 max=22.9 (n=256)
+Dec 19 10:24:07 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:24:07 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:24:07 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:24:07 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:24:07 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:24:07 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:24:07 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:24:07 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:24:07 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:24:07 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:24:07 pyefis python[765615]:   gui gap p50=47.4 p95=58.6 max=68.8 n=256 >50ms=1200
+Dec 19 10:24:09 pyefis python[765615]: INFO:20261219-10:24:09:pyefis.instruments.map.perf - Map perf: 521 frames (layers 521 drawn, 0 reused), paint ms p50=6.5 p95=16.4 max=22.9 (n=256)
+Dec 19 10:24:09 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:24:09 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:24:09 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:24:09 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:24:09 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:24:09 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:24:09 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:24:09 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:24:09 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:24:09 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:24:09 pyefis python[765615]:   gui gap p50=47.5 p95=58.5 max=68.8 n=256 >50ms=1214
+Dec 19 10:24:11 pyefis python[765615]: INFO:20261219-10:24:11:pyefis.instruments.map.perf - Map perf: 523 frames (layers 523 drawn, 0 reused), paint ms p50=6.5 p95=16.5 max=22.9 (n=256)
+Dec 19 10:24:11 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:24:11 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:24:11 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:24:11 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:24:11 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:24:11 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:24:11 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:24:11 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:24:11 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:24:11 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:24:11 pyefis python[765615]:   gui gap p50=47.7 p95=58.6 max=65.5 n=256 >50ms=1233
+Dec 19 10:24:13 pyefis python[765615]: INFO:20261219-10:24:13:pyefis.instruments.map.perf - Map perf: 525 frames (layers 525 drawn, 0 reused), paint ms p50=6.5 p95=16.5 max=22.9 (n=256)
+Dec 19 10:24:13 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:24:13 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:24:13 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:24:13 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:24:13 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:24:13 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:24:13 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:24:13 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:24:13 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:24:13 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:24:13 pyefis python[765615]:   gui gap p50=47.4 p95=58.6 max=65.5 n=256 >50ms=1248
+Dec 19 10:24:16 pyefis python[765615]: INFO:20261219-10:24:16:pyefis.instruments.map.perf - Map perf: 526 frames (layers 526 drawn, 0 reused), paint ms p50=6.5 p95=16.5 max=22.9 (n=256)
+Dec 19 10:24:16 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:24:16 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:24:16 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:24:16 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:24:16 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.5 max=0.8
+Dec 19 10:24:16 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:24:16 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:24:16 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:24:16 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:24:16 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:24:16 pyefis python[765615]:   gui gap p50=47.5 p95=58.7 max=65.5 n=256 >50ms=1261
+Dec 19 10:24:18 pyefis python[765615]: INFO:20261219-10:24:18:pyefis.instruments.map.perf - Map perf: 528 frames (layers 528 drawn, 0 reused), paint ms p50=6.5 p95=16.5 max=22.9 (n=256)
+Dec 19 10:24:18 pyefis python[765615]:   airports   req=9 start=9 pub=9 superseded=0 render ms last=87.7 max=87.7
+Dec 19 10:24:18 pyefis python[765615]:   airspace   req=8 start=8 pub=8 superseded=0 render ms last=40.6 max=769.9
+Dec 19 10:24:18 pyefis python[765615]:   airways    req=9 start=9 pub=9 superseded=0 render ms last=62.1 max=70.5
+Dec 19 10:24:18 pyefis python[765615]:   fixes      req=8 start=8 pub=8 superseded=0 render ms last=2.4 max=57.7
+Dec 19 10:24:18 pyefis python[765615]:   flight_plan req=0 start=0 pub=0 superseded=0 render ms last=0.4 max=0.8
+Dec 19 10:24:18 pyefis python[765615]:   navaids    req=9 start=9 pub=9 superseded=0 render ms last=42.1 max=42.1
+Dec 19 10:24:18 pyefis python[765615]:   roads      req=8 start=8 pub=8 superseded=0 render ms last=336.4 max=956.7
+Dec 19 10:24:18 pyefis python[765615]:   terrain    req=8 start=8 pub=8 superseded=0 render ms last=292.1 max=458.1
+Dec 19 10:24:18 pyefis python[765615]:   traffic    req=0 start=0 pub=0 superseded=0 render ms last=0.0 max=0.1
+Dec 19 10:24:18 pyefis python[765615]:   water polys 3->3 verts 60->59 qpointf=0
+Dec 19 10:24:18 pyefis python[765615]:   gui gap p50=47.4 p95=58.6 max=85.2 n=256 >50ms=1282

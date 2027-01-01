@@ -1,0 +1,407 @@
+Option descriptor diff, part 4 (altimeter tape, flight plan): origin/dev (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+options changed: 36 (altimeter_tape 20, flight_plan 16)
+fields changed, options per field: depends_on 3, doc 9, group 36, help 27, maximum 6, minimum 6, tier 36, unit 8
+fields that reach the widget (kind, default, enum, apply, binding, token, step), and labels, changed: 0
+
+Options that gained a range (the configurator refuses a save outside it). Every value in pyEfis and makerplane-data configs and tests fits:
+  altimeter_tape.font_scale: 0.5 to 3.0 none
+  altimeter_tape.majorDiv: 1 to 100000 ft
+  altimeter_tape.maxalt: 100 to 100000 ft
+  altimeter_tape.minorDiv: 1 to 10000 ft
+  altimeter_tape.round_to: 0 to 10000 ft
+  altimeter_tape.total_decimals: 2 to 9 none
+
+altimeter_tape.alt_bug_alert_color.group
+  - ''
+  + 'colour'
+altimeter_tape.alt_bug_alert_color.tier
+  - ''
+  + 'advanced'
+altimeter_tape.alt_bug_color.group
+  - ''
+  + 'colour'
+altimeter_tape.alt_bug_color.tier
+  - ''
+  + 'advanced'
+altimeter_tape.alt_bug_dbkey.group
+  - ''
+  + 'data'
+altimeter_tape.alt_bug_dbkey.help
+  - 'FIX key holding the selected altitude (default ALTSEL)'
+  + 'the FIX key holding the selected altitude that the box sets and the bug shows; ALTSEL unless your autopilot uses another'
+altimeter_tape.alt_bug_dbkey.tier
+  - ''
+  + 'advanced'
+altimeter_tape.alt_bug_enabled.group
+  - ''
+  + 'display'
+altimeter_tape.alt_bug_enabled.help
+  - 'draw the selected-altitude bug on the scale (follows the box unless set)'
+  + 'draws the selected-altitude bug on the scale at the value in the selected-altitude key'
+altimeter_tape.alt_bug_enabled.tier
+  - ''
+  + 'advanced'
+altimeter_tape.altsel_box.group
+  - ''
+  + 'display'
+altimeter_tape.altsel_box.tier
+  - ''
+  + 'basic'
+altimeter_tape.altsel_capture_color.depends_on
+  - ''
+  + 'altsel_box'
+altimeter_tape.altsel_capture_color.group
+  - ''
+  + 'colour'
+altimeter_tape.altsel_capture_color.tier
+  - ''
+  + 'advanced'
+altimeter_tape.dbkey.group
+  - ''
+  + 'data'
+altimeter_tape.dbkey.help
+  - 'FIX key driving the tape (default ALT)'
+  + 'the FIX key the tape shows: ALT for an altimeter, or VS to make it a vertical-speed tape. A VS tape turns the baro and selected-altitude boxes off and the VSSEL bug on unless you set them'
+altimeter_tape.dbkey.tier
+  - ''
+  + 'basic'
+altimeter_tape.edge_fade.group
+  - ''
+  + 'display'
+altimeter_tape.edge_fade.help
+  - 'alpha-fade the top and bottom of the scrolling scale into the background (SVS shows through)'
+  + 'fades the top and bottom of the scrolling scale into the background, so synthetic vision behind the tape shows through at the ends'
+altimeter_tape.edge_fade.tier
+  - ''
+  + 'advanced'
+altimeter_tape.font_mask.group
+  - ''
+  + 'text'
+altimeter_tape.font_mask.help
+  - 'widest string the readout reserves space for (sizing)'
+  + 'the widest scale number you expect, as sample digits (00000 for five): the scale numbers are sized so it fits'
+altimeter_tape.font_mask.tier
+  - ''
+  + 'advanced'
+altimeter_tape.font_scale.group
+  - ''
+  + 'text'
+altimeter_tape.font_scale.help
+  - 'multiplier on the tape scale-number font size'
+  + 'makes the numbers on the scale larger or smaller (1 = the size the font mask gives)'
+altimeter_tape.font_scale.maximum
+  - None
+  + 3.0
+altimeter_tape.font_scale.minimum
+  - None
+  + 0.5
+altimeter_tape.font_scale.tier
+  - ''
+  + 'advanced'
+altimeter_tape.font_scale.unit
+  - ''
+  + 'none'
+altimeter_tape.majorDiv.group
+  - ''
+  + 'scale'
+altimeter_tape.majorDiv.help
+  - 'altitude between labelled tape ticks (ft)'
+  + "the step between numbered ticks, in the key's units; every 1000 is numbered as well. 500 suits a VS tape"
+altimeter_tape.majorDiv.maximum
+  - None
+  + 100000
+altimeter_tape.majorDiv.minimum
+  - None
+  + 1
+altimeter_tape.majorDiv.tier
+  - ''
+  + 'basic'
+altimeter_tape.majorDiv.unit
+  - ''
+  + 'ft'
+altimeter_tape.maxalt.group
+  - ''
+  + 'scale'
+altimeter_tape.maxalt.help
+  - "top of the tape's altitude range (ft)"
+  + "the scale runs from minus this to plus this, in the key's units (fpm on a VS tape); 50000 covers any altitude, 4000 suits a VS tape"
+altimeter_tape.maxalt.maximum
+  - None
+  + 100000
+altimeter_tape.maxalt.minimum
+  - None
+  + 100
+altimeter_tape.maxalt.tier
+  - ''
+  + 'advanced'
+altimeter_tape.maxalt.unit
+  - ''
+  + 'ft'
+altimeter_tape.minorDiv.group
+  - ''
+  + 'scale'
+altimeter_tape.minorDiv.help
+  - 'altitude between the small tape ticks (ft)'
+  + "the step between the small ticks, in the key's units; the scale draws a tick at every step, so a small step on a wide scale makes a dense tape"
+altimeter_tape.minorDiv.maximum
+  - None
+  + 10000
+altimeter_tape.minorDiv.minimum
+  - None
+  + 1
+altimeter_tape.minorDiv.tier
+  - ''
+  + 'basic'
+altimeter_tape.minorDiv.unit
+  - ''
+  + 'ft'
+altimeter_tape.numeric_box.group
+  - ''
+  + 'display'
+altimeter_tape.numeric_box.help
+  - 'show the boxed numeric altitude over the tape'
+  + 'the boxed readout of the current value across the middle of the tape; off leaves only the scale and its pointer'
+altimeter_tape.numeric_box.tier
+  - ''
+  + 'advanced'
+altimeter_tape.round_to.group
+  - ''
+  + 'text'
+altimeter_tape.round_to.help
+  - 'round the readout to this increment (0 = none)'
+  + "rounds the number in the readout box to this step, in the key's units, so a jittery value snaps instead of rolling (50 suits a VS tape); 0 does not round. The scale still moves smoothly"
+altimeter_tape.round_to.maximum
+  - None
+  + 10000
+altimeter_tape.round_to.minimum
+  - None
+  + 0
+altimeter_tape.round_to.tier
+  - ''
+  + 'advanced'
+altimeter_tape.round_to.unit
+  - ''
+  + 'ft'
+altimeter_tape.show_baro.group
+  - ''
+  + 'display'
+altimeter_tape.show_baro.tier
+  - ''
+  + 'basic'
+altimeter_tape.total_decimals.group
+  - ''
+  + 'text'
+altimeter_tape.total_decimals.help
+  - 'number of digits in the altitude readout'
+  + 'how many digits the readout box shows, the last two rolling like a drum; 5 shows up to 99999'
+altimeter_tape.total_decimals.maximum
+  - None
+  + 9
+altimeter_tape.total_decimals.minimum
+  - None
+  + 2
+altimeter_tape.total_decimals.tier
+  - ''
+  + 'advanced'
+altimeter_tape.total_decimals.unit
+  - ''
+  + 'none'
+altimeter_tape.vs_bug.group
+  - ''
+  + 'display'
+altimeter_tape.vs_bug.tier
+  - ''
+  + 'advanced'
+altimeter_tape.vs_bug_color.depends_on
+  - ''
+  + 'vs_bug'
+altimeter_tape.vs_bug_color.group
+  - ''
+  + 'colour'
+altimeter_tape.vs_bug_color.help
+  - 'colour of the VSSEL bug'
+  + "colour of the autopilot's selected vertical-speed bug on a VS tape"
+altimeter_tape.vs_bug_color.tier
+  - ''
+  + 'advanced'
+altimeter_tape.vs_bug_dbkey.depends_on
+  - ''
+  + 'vs_bug'
+altimeter_tape.vs_bug_dbkey.group
+  - ''
+  + 'data'
+altimeter_tape.vs_bug_dbkey.help
+  - 'FIX key holding the selected vertical speed (default VSSEL)'
+  + "the FIX key holding the autopilot's selected vertical speed for the bug; VSSEL unless your autopilot uses another"
+altimeter_tape.vs_bug_dbkey.tier
+  - ''
+  + 'advanced'
+flight_plan.active_color.group
+  - ''
+  + 'colour'
+flight_plan.active_color.help
+  - "colour of the active (TO) leg's row"
+  + "text colour of the active (TO) leg's row in the list"
+flight_plan.active_color.tier
+  - ''
+  + 'advanced'
+flight_plan.columns.group
+  - ''
+  + 'display'
+flight_plan.columns.help
+  - 'comma-separated FPL page data columns, in order; choices DTK, DIS, CUM, ETE, ETA'
+  + 'comma-separated FPL page data columns, in order; choices DTK, DIS, CUM, ETE, ETA. ETE fills on the active leg only, and ETA is accepted but left blank today'
+flight_plan.columns.tier
+  - ''
+  + 'advanced'
+flight_plan.default_page.group
+  - ''
+  + 'behaviour'
+flight_plan.default_page.help
+  - 'page shown when the instrument first paints'
+  + 'the page shown when the screen opens: fpl, the flight plan list, or entry, the waypoint entry page'
+flight_plan.default_page.tier
+  - ''
+  + 'advanced'
+flight_plan.flightplan_dir.doc
+  - ''
+  + 'Flight-Plan#in-yaml'
+flight_plan.flightplan_dir.group
+  - ''
+  + 'data'
+flight_plan.flightplan_dir.help
+  - "directory for stored routes/user waypoints/recent list (<dir>/routes/*.json, user_waypoints.json, recent.json); blank disables catalog Store and FastFind's Recent/User tabs"
+  + 'the folder on the device where stored routes, user waypoints and the recent list are kept. Empty: routes cannot be stored, and the Recent and User tabs are empty'
+flight_plan.flightplan_dir.tier
+  - ''
+  + 'basic'
+flight_plan.future_color.group
+  - ''
+  + 'colour'
+flight_plan.future_color.help
+  - 'colour of upcoming (not yet flown) legs'
+  + 'text colour of the legs still to fly after the active one'
+flight_plan.future_color.tier
+  - ''
+  + 'advanced'
+flight_plan.hmi_group.doc
+  - ''
+  + 'Flight-Plan#in-yaml'
+flight_plan.hmi_group.group
+  - ''
+  + 'controls'
+flight_plan.hmi_group.help
+  - "optional name so 'flightplan page'/'flightplan direct to' HMI actions can target this instrument; blank = every flight_plan instrument on the screen"
+  + 'a name screen buttons use to open this page or start a Direct-To on it, when a screen has more than one flight plan; blank answers every button'
+flight_plan.hmi_group.tier
+  - ''
+  + 'advanced'
+flight_plan.hold_speed_kt.doc
+  - ''
+  + 'Flight-Plan#building-a-hold'
+flight_plan.hold_speed_kt.group
+  - ''
+  + 'behaviour'
+flight_plan.hold_speed_kt.tier
+  - ''
+  + 'advanced'
+flight_plan.hold_speed_kt.unit
+  - ''
+  + 'kt'
+flight_plan.keyboard.doc
+  - ''
+  + 'Flight-Plan#the-knob-and-a-keyboard'
+flight_plan.keyboard.group
+  - ''
+  + 'controls'
+flight_plan.keyboard.tier
+  - ''
+  + 'advanced'
+flight_plan.keypad.group
+  - ''
+  + 'controls'
+flight_plan.keypad.tier
+  - ''
+  + 'basic'
+flight_plan.nasr_db_path.doc
+  - ''
+  + 'Flight-Plan#in-yaml'
+flight_plan.nasr_db_path.group
+  - ''
+  + 'data'
+flight_plan.nasr_db_path.help
+  - "NASR airports.sqlite for FastFind/nearest airport lookup (same path as the moving map's nasr_db_path)"
+  + 'the airport database from the navdata pack on the device, for airport idents, Nearest and NRST APT; the same file the moving map uses'
+flight_plan.nasr_db_path.tier
+  - ''
+  + 'basic'
+flight_plan.navaid_db_path.doc
+  - ''
+  + 'Flight-Plan#in-yaml'
+flight_plan.navaid_db_path.group
+  - ''
+  + 'data'
+flight_plan.navaid_db_path.help
+  - "navaids.sqlite for FastFind/nearest navaid and fix lookup (same path as the moving map's navaid_db_path)"
+  + 'the navaid database from the navaids pack on the device, for navaid and fix idents and airways; the same file the moving map uses'
+flight_plan.navaid_db_path.tier
+  - ''
+  + 'basic'
+flight_plan.past_color.group
+  - ''
+  + 'colour'
+flight_plan.past_color.help
+  - 'colour of already-flown legs'
+  + 'text colour of the legs already flown, above the active one'
+flight_plan.past_color.tier
+  - ''
+  + 'advanced'
+flight_plan.plates_path.doc
+  - ''
+  + 'Flight-Plan#charts'
+flight_plan.plates_path.group
+  - ''
+  + 'data'
+flight_plan.plates_path.help
+  - "FAA d-TPP plates pack, or a directory holding one or more regional plates packs, for the Charts page (PA12). Blank hides the FPL page's CHARTS key"
+  + "FAA d-TPP plates pack, or a directory holding one or more regional plates packs, for the Charts page. Blank hides the FPL page's CHARTS key"
+flight_plan.plates_path.tier
+  - ''
+  + 'advanced'
+flight_plan.procedures_db_path.doc
+  - ''
+  + 'Flight-Plan#in-yaml'
+flight_plan.procedures_db_path.group
+  - ''
+  + 'data'
+flight_plan.procedures_db_path.help
+  - 'procedures-conus.pack for SID/STAR/approach lookup (PA5; on the Pi /data/makerplane-data/procedures/current/procedures.sqlite)'
+  + 'the procedures database from the procedures pack on the device, for departures, arrivals and approaches on the PROC page. Empty: no procedures to load'
+flight_plan.procedures_db_path.tier
+  - ''
+  + 'advanced'
+flight_plan.row_height_mm.group
+  - ''
+  + 'display'
+flight_plan.row_height_mm.help
+  - 'physical height of one flight-plan row on the glass. Geometry, not text size: it sets the row pitch, the type icon and the row font. A taller pane shows MORE legs at this height rather than fewer, larger ones. Needs screenDiagonalInches to be correct for the device.'
+  + "physical height of one flight-plan row on the glass. Geometry, not text size: it sets the row pitch, the type icon and the row font. A taller pane shows MORE legs at this height rather than fewer, larger ones. Needs the screen size in the display's main settings to be right"
+flight_plan.row_height_mm.tier
+  - ''
+  + 'advanced'
+flight_plan.row_height_mm.unit
+  - ''
+  + 'mm'
+flight_plan.xplane_import.doc
+  - ''
+  + 'Flight-Plan#in-the-configurator'
+flight_plan.xplane_import.group
+  - ''
+  + 'behaviour'
+flight_plan.xplane_import.help
+  - "take an edit made in X-Plane's flight plan into the route (fix-gateway crossfill with XFILL 2, FPLX6): rebuilt from this page's navdata and committed, or refused by name. Turn it on for one display only"
+  + "takes an edit made in X-Plane's flight plan into the route, when fix-gateway crossfills both ways (XFILL 2): rebuilt from this display's navdata, or refused naming what is missing. Turn it on for one display only"
+flight_plan.xplane_import.tier
+  - ''
+  + 'advanced'

@@ -213,9 +213,9 @@ class Screen(QWidget):
                         elif isinstance(gi_disabled, str):
                             check_not = gi_disabled.split(" ")
                             if check_not[0].lower() == "not":
-                                if self.parent.preferences["enabled"][check_not[1]]:
+                                if self.parent.preferences["enabled"].get(check_not[1], False):
                                     hidden = True
-                            elif not self.parent.preferences["enabled"][gi_disabled]:
+                            elif not self.parent.preferences["enabled"].get(gi_disabled, False):
                                 hidden = True
                         else:
                             if state:

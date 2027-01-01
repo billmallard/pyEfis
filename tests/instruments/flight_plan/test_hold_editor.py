@@ -11,11 +11,13 @@ the checkout CI fetches (``FIXGW_FLIGHTPLAN_ENGINE``; locally
 Route: AAA (34N 120W), BBB (a VOR 50 nm east), CCC. The hold is at BBB.
 """
 
+import time
 from types import SimpleNamespace
 
 import pytest
+from PyQt6.QtCore import QPoint, Qt
 
-from pyefis.flightplan import fixbridge, geo, hold
+from pyefis.flightplan import fixbridge, geo, hold, vocab
 from pyefis.flightplan import model as fp_model
 from pyefis.instruments import flight_plan
 from tests.instruments.test_map_hold_entry import engine_mod  # noqa: F401 (fixture)
@@ -384,6 +386,576 @@ def test_show_fixes_sheet_and_fix_menu_name_the_hold(page):
         assert hold_wp in seen
     finally:
         del page._fix_label
+
+
+def _ktys_r23l():
+    """The KTYS RNAV (GPS) RWY 23L via GOODL as it loads: an approach whose
+    first slot is the course reversal at GOODL (the transition's IF merged
+    into its HF), and the missed approach to the hold at GROSS. Nothing is
+    ahead of the approach in the plan."""
+    proc = hold.FLAG_FROM_PROCEDURE
+    goodl = fp_model.Waypoint(id="GOODL", type="fix", lat=35.98209444, lon=-83.781375,
+                              pt="HF", crs=233.0, turn="L", dst=4.0, role="iaf", flags=proc)
+    rkytp = fp_model.Waypoint(id="RKYTP", type="fix", lat=35.883225, lon=-83.90248333,
+                              role="faf", flags=proc)
+    rw23l = fp_model.Waypoint(id="RW23L", type="fix", lat=35.81683056, lon=-83.98356389,
+                              role="map", flags=proc)
+    gross = fp_model.Waypoint(id="GROSS", type="fix", lat=35.5779, lon=-84.33622778,
+                              pt="DF", flags=proc)
+    gross_hold = gross.copy(pt="HM", crs=50.9, turn="R", dst=6.0, role="mahp")
+    plan = fp_model.FlightPlan(name="T", segments=[
+        fp_model.Segment(kind="approach", ident="R23L", legs=[goodl, rkytp, rw23l]),
+        fp_model.Segment(kind="missed", ident="R23L", legs=[gross, gross_hold])])
+    return plan, goodl, rkytp, gross, gross_hold
+
+
+def test_a_coded_hold_in_a_procedure_reads_as_a_hold(page):
+    # Bill, KTYS RNAV (GPS) RWY 23L via GOODL, X-Plane, 2026-12-27: the
+    # course reversal at GOODL listed as a plain "GOODL". Reaching it started
+    # the hold, which read as the plan refusing to sequence to RKYTP, twice.
+    page._plan, goodl, rkytp, gross, gross_hold = _ktys_r23l()
+    page._commit()
+    assert not hold.is_pilot_hold(goodl)
+    assert page._fix_label(goodl) == "GOODL IAF HOLD"
+    assert page._fix_label(rkytp) == "RKYTP FAF"
+    # The missed approach hold no longer reads as GROSS listed twice.
+    assert page._fix_label(gross) == "GROSS"
+    assert page._fix_label(gross_hold) == "GROSS MAHP HOLD"
+    seen = []
+    real = page._fix_label
+    page._fix_label = lambda wp: seen.append(wp) or real(wp)
+    try:
+        _flying(page, "", 1)             # the approach's working rows
+        page.grab()
+        assert goodl in seen
+        seen.clear()
+        page._seg_fixes = 0              # Show Fixes
+        page.grab()
+        assert goodl in seen
+        page._seg_fixes = None
+        seen.clear()
+        page._open_dto_page()            # Direct-To, FPL tab: what the pilot picks
+        page._select_dto_tab("FPL")
+        page.grab()
+        assert goodl in seen and gross_hold in seen
+    finally:
+        del page._fix_label
+    # A coded hold still goes with its procedure: no Remove Hold on it.
+    assert not page._menu_item_offered("_seg_fix_remove_hold", 0)
+
+
+def test_the_plans_first_slot_has_no_from_row(page):
+    # Same flight: with the approach first in the plan and GOODL active, the
+    # FROM row was slot -1, the plan's last fix: "GROSS MAHP  (from)" above
+    # GOODL. The first slot is flown from the aircraft.
+    page._plan, goodl, *_ = _ktys_r23l()
+    page._commit()
+    assert page._display_rows(0) == [("seg", 0), ("fix", 0, "to"), ("fix", 1, "next"),
+                                     ("fold", 0, 1), ("seg", 1)]
+    # A slot later the hold is the FROM fix, as before.
+    assert page._display_rows(1) == [("seg", 0), ("fix", 0, "from"), ("fix", 1, "to"),
+                                     ("fix", 2, "next"), ("seg", 1)]
+    _flying(page, "HOLD", 1)
+    page.grab()                          # paints, and follows the active row
+
+
+# -- Fly the Course Reversal, or Cleared Straight In (NOPT1, pyEfis #1055) ------
+
+def _at(page, state, act, phase=""):
+    """The engine flying slot *act* (1-based) in FPLSTATE *state*."""
+    _set(page.fixdb, "FPLSTATE", state)
+    _flying(page, phase, act)
+
+
+def _ktys_loaded(page):
+    # A clock _later moves on, for the strip's hold-off (NOPT2).
+    page._t_offset = 0.0
+    page._clock = lambda: time.monotonic() + page._t_offset
+    page._plan, goodl, rkytp, gross, gross_hold = _ktys_r23l()
+    page._commit()
+    return goodl, rkytp, gross, gross_hold
+
+
+def _asked(page):
+    return "COURSE REVERSAL AT GOODL" in _texts(page)
+
+
+def _banner_targets(page):
+    return {getattr(t[4], "__name__", ""): t for t, k in zip(page._tap_targets, page._tap_kinds)
+            if k == "soft" and getattr(t[4], "__name__", "") in (
+                "_fly_course_reversal", "_cleared_straight_in_active")}
+
+
+def test_the_pilot_is_asked_with_goodl_active_and_not_before_or_after(page):
+    _ktys_loaded(page)
+    assert not _asked(page)                      # nothing active yet
+    _at(page, 2, 1)                              # Direct-To GOODL
+    assert _asked(page)
+    _at(page, 1, 1)                              # or the leg to it
+    assert _asked(page)
+    _at(page, 1, 1, "HOLD")                      # the circuit has begun
+    assert not _asked(page)
+    _at(page, 1, 2)                              # on to RKYTP
+    assert not _asked(page)
+    _at(page, 3, 1)                              # a pilot suspend
+    assert not _asked(page)
+
+
+def test_both_answers_sit_above_the_soft_keys_and_take_a_tap(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page.grab()
+    targets = _banner_targets(page)
+    assert set(targets) == {"_fly_course_reversal", "_cleared_straight_in_active"}
+    footer_top = page.height() - int(page._chrome_h(page.height(), 1.3, 0.18))
+    for x, y, bw, bh, _cb in targets.values():
+        assert y + bh <= footer_top
+    assert page._list_view["bottom"] <= min(t[1] for t in targets.values())
+    texts = _texts(page)
+    assert "Fly the Course Reversal" in texts and "Cleared Straight In" in texts
+    page._menu_open = True                       # under an overlay: not tappable
+    page.grab()
+    assert _banner_targets(page) == {}
+
+
+def test_the_encoder_reaches_both_answers(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page.enc_highlight(True)
+    assert page.enc_select() is True
+    ring = page._enc_prepare()
+    names = [getattr(cb, "__name__", "") for _k, _r, cb in ring]
+    assert "_fly_course_reversal" in names and "_cleared_straight_in_active" in names
+    while page._enc_focus is None or names[page._enc_focus] != "_cleared_straight_in_active":
+        page.enc_changed(1)
+    page.enc_clicked()
+    assert page._plan.waypoints[0].pt == "TF"
+
+
+def test_cleared_straight_in_leaves_goodl_a_plain_iaf_with_rkytp_next(page):
+    goodl, rkytp, *_ = _ktys_loaded(page)
+    _at(page, 2, 1)
+    seq = page.fixdb.db.get_item("FPLSEQ").value
+    page._cleared_straight_in_active()
+    fix = page.fixdb
+    assert fix.db.get_item("FPLSEQ").value != seq          # committed
+    assert fix.db.get_item("FPLCOUNT").value == 5          # nothing removed
+    assert [_slot(fix, n, "ID") for n in (1, 2)] == ["GOODL", "RKYTP"]
+    assert (_slot(fix, 1, "PT"), _slot(fix, 1, "TURN"), _slot(fix, 1, "DST")) == ("TF", "", 0.0)
+    assert _slot(fix, 1, "FLAGS") == vocab.FLAG_IAF | vocab.FLAG_FROM_PROCEDURE
+    plain = page._plan.waypoints[0]
+    assert (plain.role, plain.flags, plain.crs) == ("iaf", hold.FLAG_FROM_PROCEDURE, None)
+    assert page._fix_label(plain) == "GOODL IAF"
+    assert page.sent == []                                 # no command: the engine keeps the leg
+    assert not _asked(page)
+
+
+def test_fly_the_course_reversal_leaves_the_hf_and_clears_the_question(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    seq = page.fixdb.db.get_item("FPLSEQ").value
+    page._fly_course_reversal()
+    assert not _asked(page)
+    assert page.fixdb.db.get_item("FPLSEQ").value == seq   # the bus is untouched
+    assert _slot(page.fixdb, 1, "PT") == "HF" and page.sent == []
+    # Cleared straight in after all: the fix's menu still says so.
+    assert page._menu_item_offered("_seg_fix_straight_in", 0)
+    page._open_seg_fix_menu(0)
+    assert "Cleared Straight In" in _menu_labels(page)
+    page._seg_fix_straight_in()
+    assert _slot(page.fixdb, 1, "PT") == "TF"
+
+
+def test_the_menu_offers_straight_in_until_the_circuit_begins(page):
+    goodl, rkytp, gross, gross_hold = _ktys_loaded(page)
+    offered = page._menu_item_offered
+    assert offered("_seg_fix_straight_in", 0)              # ahead, nothing active
+    assert not offered("_seg_fix_straight_in", 1)          # RKYTP: a plain fix
+    assert not offered("_seg_fix_straight_in", 4)          # the missed approach HM
+    _at(page, 1, 1, "HOLD")
+    assert not offered("_seg_fix_straight_in", 0)
+    _at(page, 1, 2)
+    assert not offered("_seg_fix_straight_in", 0)          # behind the aircraft
+
+
+def test_a_procedure_turn_is_asked_the_same_way(page):
+    goodl, *_ = _ktys_loaded(page)
+    page._plan.segments[0].legs[0] = goodl.copy(pt="PI", crs=53.0, dst=10.0)
+    page._commit()
+    _at(page, 2, 1)
+    assert _asked(page)
+    _at(page, 2, 1, "PTURN")
+    assert not _asked(page)
+    _at(page, 2, 1)
+    page._cleared_straight_in_active()
+    assert (_slot(page.fixdb, 1, "PT"), _slot(page.fixdb, 1, "DST")) == ("TF", 0.0)
+
+
+def test_the_missed_approach_hold_is_not_asked_about(page):
+    _ktys_loaded(page)
+    _at(page, 1, 5)                                        # flying to the GROSS hold
+    assert not any(t.startswith("COURSE REVERSAL") for t in _texts(page))
+    assert page._course_reversal_prompt() is None
+
+
+def test_a_pilot_hold_is_not_a_course_reversal(page):
+    page._plan.insert_hold(1, hold.hold_waypoint(B, 270.0, "R", 1.5).copy(pt="HF"))
+    page._commit()
+    _at(page, 1, 3)
+    assert page._course_reversal_prompt() is None
+    assert not page._menu_item_offered("_seg_fix_straight_in", 2)
+
+
+def test_the_answer_is_forgotten_once_the_plan_flies_on(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page._fly_course_reversal()
+    assert page._course_reversal_prompt() is None
+    _at(page, 1, 2)                                        # past it
+    assert page._course_reversal_prompt() is None
+    _at(page, 2, 1)                                        # the approach again
+    assert page._course_reversal_prompt() == 0
+
+
+# The engine flies it: arriving at GOODL from the northeast on the transition.
+_NE = (36.10, -83.62)
+
+
+def _fly_to_goodl_and_on(engine_mod, e, page, goodl, rkytp, straight_in=None):
+    crs = geo.initial_bearing(*_NE, goodl.lat, goodl.lon)
+    total = geo.distance_nm(*_NE, goodl.lat, goodl.lon)
+    on = geo.initial_bearing(goodl.lat, goodl.lon, rkytp.lat, rkytp.lon)
+    out, t = {}, 1000.0
+    for step in range(1, 80):
+        d = step * 0.5
+        if d <= total:
+            lat, lon = geo.destination_point(*_NE, crs, d)
+        else:
+            lat, lon = geo.destination_point(goodl.lat, goodl.lon, on, d - total)
+        out = e.update(lat, lon, 120.0, -6.0, True, None, None, t)
+        t += 15.0
+        if straight_in is not None and step == 4:
+            straight_in(lat, lon)
+        if out.get("phase") == "HOLD" or out.get("act_leg", 0) >= 2:
+            break
+    return out
+
+
+def test_the_straight_in_plan_sequences_goodl_to_rkytp_on_the_engine(page, engine_mod):
+    goodl, rkytp, *_ = _ktys_loaded(page)
+    wps, segs = _engine_route(engine_mod, page.fixdb)
+    e = engine_mod.Engine()
+    e.load_route(wps, "T", 1, segs)
+    assert e.handle_command("1 DTO 1", (*_NE, True))[0] == 1
+
+    def straight_in(lat, lon):
+        _at(page, 2, 1)
+        page._cleared_straight_in_active()
+        wps, segs = _engine_route(engine_mod, page.fixdb)
+        assert e.load_route(wps, "T", 2, segs) is None      # the direct-to is kept
+        assert (e.mode, e.act_leg) == ("DIRECT", 1)
+
+    out = _fly_to_goodl_and_on(engine_mod, e, page, goodl, rkytp, straight_in)
+    assert out.get("phase") != "HOLD"
+    assert (out["act_leg"], out["wp_name"]) == (2, "RKYTP")
+
+
+def test_the_untouched_plan_enters_the_hold_on_the_engine(page, engine_mod):
+    goodl, rkytp, *_ = _ktys_loaded(page)
+    wps, segs = _engine_route(engine_mod, page.fixdb)
+    e = engine_mod.Engine()
+    e.load_route(wps, "T", 1, segs)
+    assert e.handle_command("1 DTO 1", (*_NE, True))[0] == 1
+    out = _fly_to_goodl_and_on(engine_mod, e, page, goodl, rkytp)
+    assert (out.get("phase"), out["act_leg"]) == ("HOLD", 1)
+
+
+# -- change the answer until the fix is reached (NOPT2, pyEfis #1092) ----------
+
+def _later(page):
+    """Past the strip's hold-off after the answer changed."""
+    page._t_offset += flight_plan._REVERSAL_HOLDOFF_S + 0.1
+
+
+def _coded(fix, n=1):
+    return tuple(_slot(fix, n, name) for name in ("ID", "PT", "CRS", "DST", "TURN", "FLAGS"))
+
+
+def _strip(page):
+    """The strip's words and the answers it offers by touch."""
+    texts = _texts(page)
+    said = [t for t in texts if t.endswith(" AT GOODL")]
+    return said, set(_banner_targets(page))
+
+
+def test_after_straight_in_the_strip_stays_up_with_fly_the_course_reversal(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page._cleared_straight_in_active()
+    _at(page, 2, 1)
+    assert _strip(page) == (["STRAIGHT IN AT GOODL"], {"_fly_course_reversal"})
+    assert "Cleared Straight In" not in _texts(page)
+
+
+def test_after_fly_the_strip_stays_up_with_cleared_straight_in(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page._fly_course_reversal()
+    assert _strip(page) == (["HOLD AT GOODL"], {"_cleared_straight_in_active"})
+    _later(page)
+    page._cleared_straight_in_active()
+    assert _slot(page.fixdb, 1, "PT") == "TF"
+    _at(page, 2, 1)
+    assert _strip(page) == (["STRAIGHT IN AT GOODL"], {"_fly_course_reversal"})
+
+
+def test_fly_after_straight_in_puts_the_slot_back_as_loaded(page):
+    goodl, *_ = _ktys_loaded(page)
+    loaded = _coded(page.fixdb)
+    assert loaded == ("GOODL", "HF", 233.0, 4.0, "L", vocab.FLAG_IAF | vocab.FLAG_FROM_PROCEDURE)
+    _at(page, 2, 1)
+    page._cleared_straight_in_active()
+    assert _coded(page.fixdb)[1:5] == ("TF", 0.0, 0.0, "")
+    _at(page, 2, 1)
+    _later(page)
+    seq = page.fixdb.db.get_item("FPLSEQ").value
+    page._fly_course_reversal()
+    assert page.fixdb.db.get_item("FPLSEQ").value != seq          # committed
+    assert _coded(page.fixdb) == loaded
+    assert page.fixdb.db.get_item("FPLCOUNT").value == 5
+    wp = page._plan.waypoints[0]
+    assert (wp.pt, wp.crs, wp.dst, wp.turn, wp.role, wp.flags) == (
+        goodl.pt, goodl.crs, goodl.dst, goodl.turn, goodl.role, goodl.flags)
+    assert page.sent == []                                         # no command
+    _at(page, 2, 1)
+    assert _strip(page) == (["HOLD AT GOODL"], {"_cleared_straight_in_active"})
+
+
+def test_the_answer_changes_back_and_forth_and_ends_as_loaded(page):
+    _ktys_loaded(page)
+    loaded = _coded(page.fixdb)
+    for _ in range(3):
+        _at(page, 1, 1)
+        page._cleared_straight_in_active()
+        _at(page, 1, 1)
+        _later(page)
+        page._fly_course_reversal()
+        _later(page)
+    assert _coded(page.fixdb) == loaded
+    assert page.sent == []
+
+
+def test_the_strip_goes_once_the_fix_is_behind_and_fly_is_not_offered_again(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page._cleared_straight_in_active()
+    _at(page, 1, 2)                                        # GOODL passed, on to RKYTP
+    assert _strip(page) == ([], set())
+    assert page._straight_in_coded is None
+    assert not page._menu_item_offered("_seg_fix_fly_reversal", 0)
+    _at(page, 2, 1)                                        # Direct-To GOODL again
+    assert _strip(page) == ([], set())
+    page._fly_course_reversal()
+    assert _slot(page.fixdb, 1, "PT") == "TF"              # out of scope: stays plain
+
+
+def test_the_strip_goes_once_the_circuit_begins(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page._fly_course_reversal()
+    _at(page, 2, 1, "HOLD")
+    assert _strip(page) == ([], set())
+    page._cleared_straight_in_active()
+    assert _slot(page.fixdb, 1, "PT") == "HF"              # a hold begun is not left
+
+
+def test_a_procedure_turn_changes_back_the_same_way(page):
+    goodl, *_ = _ktys_loaded(page)
+    page._plan.segments[0].legs[0] = goodl.copy(pt="PI", crs=53.0, dst=10.0)
+    page._commit()
+    loaded = _coded(page.fixdb)
+    assert loaded[1:5] == ("PI", 53.0, 10.0, "L")
+    _at(page, 2, 1)
+    page._fly_course_reversal()
+    assert _strip(page) == (["PROCEDURE TURN AT GOODL"], {"_cleared_straight_in_active"})
+    _later(page)
+    page._cleared_straight_in_active()
+    _at(page, 2, 1)
+    assert _strip(page) == (["STRAIGHT IN AT GOODL"], {"_fly_course_reversal"})
+    _later(page)
+    page._fly_course_reversal()
+    assert _coded(page.fixdb) == loaded
+    _at(page, 2, 1, "PTURN")
+    assert _strip(page) == ([], set())
+
+
+def test_the_fix_menu_offers_fly_after_straight_in_ahead_of_the_fix(page):
+    _ktys_loaded(page)
+    loaded = _coded(page.fixdb)
+    page._open_seg_fix_menu(0)
+    labels = _menu_labels(page)
+    assert "Cleared Straight In" in labels and "Fly the Course Reversal" not in labels
+    page._seg_fix_straight_in()
+    page._open_seg_fix_menu(0)
+    labels = _menu_labels(page)
+    assert "Fly the Course Reversal" in labels and "Cleared Straight In" not in labels
+    page._seg_fix_menu = page._seg_fixes = None            # the menu closed
+    _at(page, 2, 1)                                        # then Direct-To GOODL
+    assert _strip(page) == (["STRAIGHT IN AT GOODL"], {"_fly_course_reversal"})
+    page._open_seg_fix_menu(0)
+    page._seg_fix_fly_reversal()
+    assert _coded(page.fixdb) == loaded
+
+
+def test_the_encoder_reaches_the_other_answer(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page._cleared_straight_in_active()
+    _at(page, 2, 1)
+    _later(page)
+    page.enc_highlight(True)
+    assert page.enc_select() is True
+    ring = page._enc_prepare()
+    names = [getattr(cb, "__name__", "") for _k, _r, cb in ring]
+    assert "_fly_course_reversal" in names and "_cleared_straight_in_active" not in names
+    while page._enc_focus is None or names[page._enc_focus] != "_fly_course_reversal":
+        page.enc_changed(1)
+    page.enc_clicked()
+    assert _slot(page.fixdb, 1, "PT") == "HF"
+
+
+def test_a_plain_fix_of_another_procedure_is_not_put_back(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page._cleared_straight_in_active()
+    page._plan.segments[0].trn = "OTHER"                  # another transition loaded
+    assert page._straight_in_slot() is None
+    assert page._straight_in_coded is None
+
+
+@pytest.mark.parametrize("first, second", [
+    ("_cleared_straight_in_active", "_fly_course_reversal"),
+    ("_fly_course_reversal", "_cleared_straight_in_active")])
+def test_a_double_press_keeps_the_first_answer(page, first, second):
+    # Design, pyEfis#1138: each answer puts its undo under the finger.
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    getattr(page, first)()
+    _at(page, 2, 1)
+    after_first = _coded(page.fixdb), _strip(page)
+    getattr(page, second)()                                # 0 s later: a bounce
+    _at(page, 2, 1)
+    assert (_coded(page.fixdb), _strip(page)) == after_first
+    page._t_offset += flight_plan._REVERSAL_HOLDOFF_S - 0.2  # still inside it
+    getattr(page, second)()
+    _at(page, 2, 1)
+    assert (_coded(page.fixdb), _strip(page)) == after_first
+    _later(page)                                           # a deliberate press
+    getattr(page, second)()
+    _at(page, 2, 1)
+    assert (_coded(page.fixdb), _strip(page)) != after_first
+
+
+def test_a_double_tap_on_the_glass_keeps_cleared_straight_in(page, qtbot):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page.grab()
+    x, y, bw, bh, _cb = _banner_targets(page)["_cleared_straight_in_active"]
+    centre = QPoint(int(x + bw / 2), int(y + bh / 2))
+    for _ in range(2):
+        qtbot.mouseClick(page, Qt.MouseButton.LeftButton, pos=centre)
+        _at(page, 2, 1)
+        page.grab()
+    assert _slot(page.fixdb, 1, "PT") == "TF"
+    assert _strip(page) == (["STRAIGHT IN AT GOODL"], {"_fly_course_reversal"})
+
+
+def test_the_encoder_push_is_held_off_too(page):
+    _ktys_loaded(page)
+    _at(page, 2, 1)
+    page._cleared_straight_in_active()
+    _at(page, 2, 1)
+    page.enc_highlight(True)
+    assert page.enc_select() is True
+    ring = page._enc_prepare()
+    names = [getattr(cb, "__name__", "") for _k, _r, cb in ring]
+    while page._enc_focus is None or names[page._enc_focus] != "_fly_course_reversal":
+        page.enc_changed(1)
+    page.enc_clicked()
+    assert _slot(page.fixdb, 1, "PT") == "TF"
+
+
+def test_the_fix_menu_is_not_held_off(page):
+    # The menu is a deliberate second step, not under the finger.
+    _ktys_loaded(page)
+    loaded = _coded(page.fixdb)
+    _at(page, 2, 1)
+    page._cleared_straight_in_active()
+    _at(page, 2, 1)
+    page._open_seg_fix_menu(0)
+    page._seg_fix_fly_reversal()
+    assert _coded(page.fixdb) == loaded
+
+
+def _change_answer(e, page, engine_mod, *answers):
+    """At step 4, give each answer in turn on the strip and reload the
+    engine as the bus would; the direct-to into GOODL is kept each time."""
+    def answer(lat, lon):
+        for press in answers:
+            _at(page, 2, 1)
+            _later(page)
+            press()
+            wps, segs = _engine_route(engine_mod, page.fixdb)
+            assert e.load_route(wps, "T", int(page.fixdb.db.get_item("FPLSEQ").value), segs) is None
+            assert (e.mode, e.act_leg) == ("DIRECT", 1)
+    return answer
+
+
+def test_straight_in_then_fly_enters_the_hold_on_the_engine(page, engine_mod):
+    goodl, rkytp, *_ = _ktys_loaded(page)
+    wps, segs = _engine_route(engine_mod, page.fixdb)
+    e = engine_mod.Engine()
+    e.load_route(wps, "T", 1, segs)
+    assert e.handle_command("1 DTO 1", (*_NE, True))[0] == 1
+    out = _fly_to_goodl_and_on(engine_mod, e, page, goodl, rkytp, _change_answer(
+        e, page, engine_mod, page._cleared_straight_in_active, page._fly_course_reversal))
+    assert (out.get("phase"), out["act_leg"]) == ("HOLD", 1)
+
+
+def test_fly_then_straight_in_sequences_to_rkytp_on_the_engine(page, engine_mod):
+    goodl, rkytp, *_ = _ktys_loaded(page)
+    wps, segs = _engine_route(engine_mod, page.fixdb)
+    e = engine_mod.Engine()
+    e.load_route(wps, "T", 1, segs)
+    assert e.handle_command("1 DTO 1", (*_NE, True))[0] == 1
+    out = _fly_to_goodl_and_on(engine_mod, e, page, goodl, rkytp, _change_answer(
+        e, page, engine_mod, page._fly_course_reversal, page._cleared_straight_in_active))
+    assert out.get("phase") != "HOLD"
+    assert (out["act_leg"], out["wp_name"]) == (2, "RKYTP")
+
+
+def test_a_procedure_turn_straight_in_then_fly_is_flown_on_the_engine(page, engine_mod):
+    goodl, rkytp, *_ = _ktys_loaded(page)
+    page._plan.segments[0].legs[0] = goodl.copy(pt="PI", crs=53.0, dst=10.0)
+    page._commit()
+    wps, segs = _engine_route(engine_mod, page.fixdb)
+    e = engine_mod.Engine()
+    e.load_route(wps, "T", 1, segs)
+    assert e.handle_command("1 DTO 1", (*_NE, True))[0] == 1
+    answer = _change_answer(e, page, engine_mod,
+                            page._cleared_straight_in_active, page._fly_course_reversal)
+    crs = geo.initial_bearing(*_NE, goodl.lat, goodl.lon)
+    total = geo.distance_nm(*_NE, goodl.lat, goodl.lon)
+    out, t = {}, 1000.0
+    for step in range(1, 80):
+        lat, lon = geo.destination_point(*_NE, crs, min(step * 0.5, total + 1.0))
+        out = e.update(lat, lon, 120.0, -6.0, True, None, None, t)
+        t += 15.0
+        if step == 4:
+            answer(lat, lon)
+        if out.get("phase") == "PTURN" or out.get("act_leg", 0) >= 2:
+            break
+    assert (out.get("phase"), out["act_leg"]) == ("PTURN", 1)
 
 
 # -- as published (HOLDFIX3, AER-6328) -------------------------------------------

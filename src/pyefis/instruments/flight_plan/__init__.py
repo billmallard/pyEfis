@@ -54,15 +54,19 @@ started on. Every other tap target still fires on press.
 """
 
 import copy
+import datetime
 import logging
 import math
 import time
 
 from pyefis import display_metrics
+from pyefis.common import non_finite
+from pyefis.common.heading import heading_text
 import os
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QGuiApplication, QImage,
+from PyQt6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QFontMetricsF,
+                         QGuiApplication, QImage,
                          QKeySequence, QPainter, QPen, QPolygonF)
 from PyQt6.QtWidgets import QWidget
 
@@ -75,6 +79,7 @@ from pyefis.flightplan import catalog as fp_catalog
 from pyefis.flightplan import fixbridge as fp_fixbridge
 from pyefis.flightplan import geo as fp_geo
 from pyefis.flightplan import hold as fp_hold
+from pyefis.flightplan import missed_altsel as fp_missed_altsel
 from pyefis.flightplan import model as fp_model
 from pyefis.flightplan import plates as fp_plates
 from pyefis.flightplan import proc_load as fp_proc
@@ -86,6 +91,8 @@ from pyefis.flightplan import vocab as fp_vocab
 from pyefis.flightplan import waypoints as fp_waypoints
 from pyefis.flightplan import xp_import as fp_xp_import
 from pyefis.instruments.flight_plan import plate_render
+from pyefis.instruments.helpers.bugs import BugBinding
+from pyefis.screens import color_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -109,10 +116,25 @@ KEYPAD_ROUTE_ROWS = KEYPAD_ROWS + (" .",)
 ROUTE_MAX_LEN = 200
 
 _STATE_BADGES = {0: "", 1: "LEG", 2: "DIRECT", 3: "SUSP", 4: "OBS"}
+# The badge while suspended at the MAP (GOMISS2): the MAP's suspend is not
+# the pilot's, and "SUSP" there said nothing about what the airplane does.
+_MAP_BADGE = "MAP"
+# The MAP strip's second line: what Fly the missed does first (GOMISS2).
+_MISSED_TURN_WORDS = {"R": "right turn to", "L": "left turn to"}
+# Missed legs that end at no fix the strip could name: at an altitude, or
+# on the pilot's or ATC's action.
+_NO_NAMED_FIX_PTS = fp_vocab.NO_FIX_PTS | fp_vocab.VECTOR_PTS | fp_vocab.ALT_TERM_PTS
 _STATE_SUSP = 3
 # GPS OBS (fix-gateway OBS2, pyEfis OBS3): a pilot course through the TO
 # waypoint, set by FPLCMD OBS <deg> and left by FPLCMD OBS OFF.
 _STATE_OBS = 4
+# FPLPHASE once a course reversal's circuit has begun (fix-gateway PA13).
+_REVERSAL_PHASES = frozenset({"HOLD", "PTURN"})
+# After the course reversal answer changes, the strip's button is ignored
+# this long (NOPT2, Design review on pyEfis#1138): each answer puts the
+# button that undoes it under the finger that just pressed, and a tap fires
+# on press, so a double tap or a bounced touch would take the answer back.
+_REVERSAL_HOLDOFF_S = 1.0
 _APR_TEXT = {0: "", 1: "APR ARM", 2: "LNAV", 3: "MISSED"}
 # Expired procedure data (PA9): the data-status screen's expired amber.
 _EXPIRED_COLOR = "#ffb000"
@@ -123,6 +145,21 @@ _CYCLE_COLOR = "#9a9a9a"
 _XF_INFO_COLOR = "#00ffff"
 # XFSTAT: 0 no link, 1 in step, 2 syncing, 3 partial, 4 differ.
 _XF_CAUTION_STATES = (0, 3, 4)
+# IFLAG8 (billmallard/pyEfis#707): an engine output this page draws shows its
+# own flags -- grey on old or bad, a red XXX on fail (``--:--`` for an ETE
+# that is bad: the engine's "too slow to say"). The engine state is on the
+# bus; the page never infers it.
+_DEGRADED_COLOR = "#808080"
+_FAIL_COLOR = "#ff0000"
+_FAIL_TEXT = "XXX"
+_BAD_ETE = "--:--"
+_REM_COLOR = "#00ffff"
+_BADGE_COLOR = "#ffaa00"
+# The engine outputs drawn with their flags. The bridge hears writes only, so
+# a key going old (the engine stopped) or failing between two writes would
+# not repaint the page: each is also subscribed for its flags.
+_FLAGGED_ENGINE_KEYS = ("FPLSTATE", "WPNAME", "WPETE", "FPLREMDIS",
+                        "FPLREMETE", "FPLCRS")
 _CDI_SCALE_CHOICES = ("0.3", "1.0", "2.0", "AUTO")
 _INSTRUMENT_PAGES = ("fpl", "entry", "dto", "catalog", "proc", "charts")
 # PROC page (PA7): its tabs, in the guide's order, and the fields each kind
@@ -280,11 +317,17 @@ _SEG_FIX_MENU_ITEMS = (
     ("Direct To", "_seg_fix_direct_to"),
     ("Activate Leg", "_seg_fix_activate_leg"),
     ("Hold...", "_seg_fix_hold"),
+    ("Cleared Straight In", "_seg_fix_straight_in"),
+    ("Fly the Course Reversal", "_seg_fix_fly_reversal"),
     ("WPT Info", "_seg_fix_wpt_info"),
     ("Remove Hold", "_seg_fix_remove_hold"),
 )
 # Menu items offered only where a hold can be built, or removed (HOLDFIX1).
 _HOLD_MENU_ATTRS = frozenset({"_row_menu_hold", "_seg_fix_hold"})
+# Offered on a procedure's course reversal until its circuit begins (NOPT1).
+# A coded reversal is always inside its procedure, so only the segment-fix
+# menu carries it.
+_STRAIGHT_IN_MENU_ATTRS = frozenset({"_seg_fix_straight_in"})
 
 # Every text size below is a fraction of some *height* (header/footer/row/box),
 # while the rects the text sits in are fractions of the *width*. In a pane
@@ -298,6 +341,11 @@ _FONT_FIT_ASPECT = 1.0
 class FlightPlan(QWidget):
     """The `flight_plan` instrument widget."""
 
+    # TOUCHADJ1: the page is a touch surface already (list scroll, taps,
+    # plate drag), so a finger drag on it is never a knob turn, and no
+    # - / + pads are shown over it.
+    touch_adjust = False
+
     # The bridge calls back on whichever thread wrote the key (the FIX
     # client thread on a live bus); a QTimer may only be started from the
     # thread it lives in, so the commit timer is armed through this signal.
@@ -305,6 +353,8 @@ class FlightPlan(QWidget):
     # An OBS command's refusal text, re-emitted onto the GUI thread: the
     # FPLCMDACK callback runs on the gateway client's thread.
     _obs_refused = pyqtSignal(str)
+    # Fly the missed's RESUME answered (GOMISS5): ok, and the ALT SEL decision.
+    _missed_answered = pyqtSignal(bool, object)
     # Hold at present position (HOLDFIX2): the ACT for the hold slot, sent
     # from the GUI thread once the engine has loaded the route (the engine's
     # answer arrives on the gateway client's thread), and its refusal text.
@@ -463,6 +513,27 @@ class FlightPlan(QWidget):
         # ACT once the engine loads the commit that carries it, or None.
         # See _take_pending_hold_act.
         self._pending_hold_act = None
+        # A course reversal the pilot answered "Fly the Course Reversal" for
+        # (NOPT1, pyEfis #1055): the slot's key (_reversal_key), or None.
+        # Page state only, so another display asks for itself.
+        self._reversal_flown = None
+        # A course reversal the pilot was cleared straight in past (NOPT2,
+        # pyEfis #1092): the slot as it was before, so Fly the Course
+        # Reversal can put it back until the fix is reached, or None. Page
+        # state too: the plain fix on the bus no longer says a hold was there.
+        self._straight_in_coded = None
+        # When the answer last changed (self._clock), for _REVERSAL_HOLDOFF_S.
+        self._reversal_changed_at = None
+        # Expect further clearance (BRF22, pyEfis #803): ``(hold slot,
+        # time)`` for each pilot hold given an EFC in the editor. Page
+        # state only: the engine is not told and no FIX key carries it.
+        # The FPL page shows the one for the hold being flown
+        # (_hold_efc_shown). _utc_now is the clock it counts down on.
+        self._hold_efcs = []
+        self._utc_now = lambda: datetime.datetime.now(datetime.timezone.utc)
+        self._efc_timer = QTimer(self)
+        self._efc_timer.setInterval(1000)
+        self._efc_timer.timeout.connect(self.update)
 
         self._waypoint_index = None
         self._waypoint_index_key = None
@@ -563,6 +634,7 @@ class FlightPlan(QWidget):
         self._commit_timer.timeout.connect(self._on_commit_timeout)
         self._arm_commit_timer.connect(self._start_commit_timer)
         self._obs_refused.connect(self._show_obs_refusal)
+        self._missed_answered.connect(self._on_missed_answered)
         self._send_hold_act.connect(self._act_hold_slot)
         self._hold_act_refused.connect(self._show_hold_act_refusal)
         self._act_refused.connect(self._show_act_refusal)
@@ -572,6 +644,11 @@ class FlightPlan(QWidget):
             self._sync_plan_from_bridge()
             self._sync_engine_from_bridge()
             self._bridge.add_listener(self._on_bridge_change, keyed=True)
+            self._flag_bindings = []
+            for key in _FLAGGED_ENGINE_KEYS:
+                binding = BugBinding(key, self, warn=False)
+                binding.qualityChanged.connect(self._on_engine_flag)
+                self._flag_bindings.append(binding)
             self._sync_staged_from_bridge()
             msg_item = self._bridge._get("FPLMSG")
             msg_item.valueWrite[msg_item.dtype].connect(self._on_fplmsg)
@@ -620,7 +697,7 @@ class FlightPlan(QWidget):
         parts = str(arg or "").split()
         page = parts[0].lower() if parts else ""
         group = parts[1] if len(parts) > 1 else ""
-        if not self._targeted(group):
+        if not self._targeted(group) or not self._on_current_screen():
             return
         if kiosk.locked() and page != "fpl":
             # DEMO4: every other page edits the plan or the catalog.
@@ -658,7 +735,25 @@ class FlightPlan(QWidget):
             self._open_charts_page()
         else:
             return
+        # FPLTAB1: a panel's Flight Plan tab comes forward, as for Direct-To,
+        # so the page opens where the pilot can see it and takes the knob.
+        self._reveal()
         self._take_knob()
+
+    def _on_current_screen(self):
+        """True unless this instrument sits on a screen that is not showing.
+        With a flight plan in a panel tab and another on the stock FLIGHTPLAN
+        screen, a launcher key works only the one on the showing screen
+        (FPLTAB1). An instrument under no window has no screen to compare,
+        and counts as showing."""
+        w = self
+        p = w.parentWidget()
+        while p is not None:
+            if p.parentWidget() is None:
+                # w is the screen, a child of the top-level window.
+                return w.isVisibleTo(p)
+            w, p = p, p.parentWidget()
+        return True
 
     def _take_knob(self):
         """Take the screen's knob, as a touch on this instrument would, so a
@@ -931,6 +1026,12 @@ class FlightPlan(QWidget):
             self._sync_staged_from_bridge()
         if key == fp_fixbridge.XFSEQ:
             self._take_xplane_plan()
+        self._sync_engine_from_bridge()
+        self.update()
+
+    def _on_engine_flag(self):
+        """An engine output went old, bad or failed, or came back: no write
+        came with it, so the bridge did not hear it."""
         self._sync_engine_from_bridge()
         self.update()
 
@@ -1241,6 +1342,63 @@ class FlightPlan(QWidget):
         item = self._engine.get(key)
         return item.value if item is not None else default
 
+    def _engine_quality(self, key):
+        """``"fail"``, ``"degraded"`` (old or bad), ``"ok"``, or None for a
+        key the gateway does not publish. NaN or inf is failed (NANDISP1)."""
+        self._engine_value(key)
+        item = self._engine.get(key)
+        if item is None:
+            return None
+        if item.fail or non_finite(item.value):
+            return "fail"
+        if item.old or item.bad:
+            return "degraded"
+        return "ok"
+
+    def _ete_look(self, key):
+        """``(text, colour)`` for an engine ETE: red XXX on fail, grey
+        ``--:--`` on bad (the engine's ground speed under 30 kt), grey on
+        old, else the time and None (the caller's own colour)."""
+        quality = self._engine_quality(key)
+        if quality == "fail":
+            return _FAIL_TEXT, _FAIL_COLOR
+        if quality is None:
+            return "", None
+        if self._engine[key].bad:
+            return _BAD_ETE, _DEGRADED_COLOR
+        text = self._fmt_ete(self._engine[key].value)
+        return text, _DEGRADED_COLOR if quality == "degraded" else None
+
+    def _remaining_runs(self):
+        """The header's remaining readout as ``[(text, colour)]``: the
+        distance to go and its ETE, each in its own key's look; empty on a
+        gateway without ``FPLREMDIS``."""
+        quality = self._engine_quality("FPLREMDIS")
+        if quality is None:
+            return []
+        if quality == "fail":
+            runs = [(_FAIL_TEXT, _FAIL_COLOR), (" NM", _FAIL_COLOR)]
+        else:
+            color = _DEGRADED_COLOR if quality == "degraded" else _REM_COLOR
+            runs = [(f"{self._engine_value('FPLREMDIS'):.0f} NM", color)]
+        ete, color = self._ete_look("FPLREMETE")
+        runs.append(("  " + ete, color or _REM_COLOR))
+        return runs
+
+    def _badge_color(self):
+        """The header badge's colour: red when ``FPLSTATE`` has failed, grey
+        when it is old or bad -- or, for ``DIRECT <ident>``, when ``WPNAME``
+        is not current -- else amber."""
+        state = self._engine_quality("FPLSTATE")
+        if state == "fail":
+            return _FAIL_COLOR
+        if state == "degraded":
+            return _DEGRADED_COLOR
+        if (self._state_badge() == "DIRECT"
+                and self._engine_quality("WPNAME") in ("fail", "degraded")):
+            return _DEGRADED_COLOR
+        return _BADGE_COLOR
+
     def _crossfill_text(self):
         """``(text, colour)`` for the X-Plane crossfill line, or None.
 
@@ -1259,6 +1417,11 @@ class FlightPlan(QWidget):
         return text, _EXPIRED_COLOR if caution else _XF_INFO_COLOR
 
     def _state_badge(self):
+        # A failed FPLSTATE is no state: its value says nothing (IFLAG8).
+        if self._engine_quality("FPLSTATE") == "fail":
+            return _FAIL_TEXT
+        if self._suspended_at_map():
+            return _MAP_BADGE
         return _STATE_BADGES.get(int(self._engine_value("FPLSTATE", 0) or 0), "")
 
     def _badge_text(self):
@@ -1271,6 +1434,8 @@ class FlightPlan(QWidget):
         badge = self._state_badge()
         if badge != "DIRECT":
             return badge
+        if self._engine_quality("WPNAME") == "fail":
+            return f"DIRECT {_FAIL_TEXT}"
         ident = str(self._engine_value("WPNAME", "") or "").strip()
         if not ident:
             try:
@@ -1313,6 +1478,95 @@ class FlightPlan(QWidget):
         still reads 1, and the banner must not flash a "Suspend" button."""
         return (int(self._engine_value("FPLSTATE", 0) or 0) == _STATE_SUSP
                 and int(self._engine_value("FPLSUSPMAP", 0) or 0) == 1)
+
+    def _map_strip_lines(self):
+        """The MAP strip's words (GOMISS2, docs/going_missed_spike.md section
+        5): ``MAP: STRAIGHT AHEAD 096°``, what the airplane does now, over
+        ``Fly the missed: right turn to BOYVA``, what the button does first.
+
+        The course is ``FPLCRS``, the final course the engine flies past the
+        MAP; without a current one the line names no course. The second line is plan data on the bus: the first missed leg
+        that ends at a fix, and the first turn coded up to it. It is None
+        when the flown plan has no missed approach to name."""
+        crs = None
+        self._engine_value("FPLCRS")
+        item = self._engine.get("FPLCRS")
+        if item is not None and not (item.old or item.bad or item.fail):
+            try:
+                crs = float(item.value)
+            except (TypeError, ValueError):
+                crs = None
+        head = "MAP: STRAIGHT AHEAD"
+        if crs is not None and math.isfinite(crs):
+            head = f"{head} {fp_hold.course_text(crs)}"
+        turn, fix_id = None, None
+        found = ""
+        for wp in self._missed_legs():
+            found = found or wp.turn
+            if wp.pt not in _NO_NAMED_FIX_PTS and wp.id:
+                turn, fix_id = found, wp.id
+                break
+        decision, target, _altsel = self._missed_altsel_decision()
+        if decision == fp_missed_altsel.FILL:
+            # Option 2's words: the turn, and what the press sets.
+            return head, fp_missed_altsel.strip_words(turn, target)
+        if fix_id is None:
+            return head, None
+        words = _MISSED_TURN_WORDS.get(turn, "straight to")
+        return head, f"Fly the missed: {words} {fix_id}"
+
+    def _missed_legs(self):
+        """The flown plan's missed approach legs: its ``missed`` segments, or
+        on a flat plan every leg after the MAP."""
+        plan = self._flown_plan if self._flown_plan is not None else self._plan
+        missed = [wp for seg in plan.segments if seg.kind == "missed" for wp in seg.legs]
+        if not missed:
+            wps = list(plan.waypoints)
+            map_i = next((i for i, wp in enumerate(wps) if wp.role == "map"), None)
+            if map_i is not None:
+                missed = wps[map_i + 1:]
+        return missed
+
+    @staticmethod
+    def _bus_number(key, measured=True):
+        """*key*'s value as a finite float, or None when the key is missing,
+        failed or bad, or (for a *measured* key, not a setting) old."""
+        try:
+            item = fix.db.get_item(key)
+        except KeyError:
+            return None
+        if item.fail or item.bad or (measured and item.old):
+            return None
+        try:
+            v = float(item.value)
+        except (TypeError, ValueError):
+            return None
+        return v if math.isfinite(v) else None
+
+    def _missed_altsel_decision(self):
+        """``(decision, target, altsel)``: what Fly the missed would do to ALT
+        SEL now (GOMISS5, :mod:`pyefis.flightplan.missed_altsel`). Only at
+        the MAP's suspend; anywhere else, and with no ``ALTSEL`` on the bus,
+        nothing is coded as far as the press is concerned."""
+        none = (fp_missed_altsel.NO_ALTITUDE, None, None)
+        if not self._suspended_at_map():
+            return none
+        target = fp_missed_altsel.missed_approach_altitude(self._missed_legs())
+        try:
+            fix.db.get_item("ALTSEL")
+        except KeyError:
+            return none
+        altsel = self._bus_number("ALTSEL", measured=False)
+        try:
+            item = fix.db.get_item("APVERT")
+            # An autopilot mode that cannot be read is None: see decide().
+            vert = None if (item.fail or item.bad or item.old) else str(item.value or "")
+        except KeyError:
+            vert = ""   # no autopilot on this bus
+        decision = fp_missed_altsel.decide(
+            target, altsel, self._aircraft_altitude(), vert,
+            self._bus_number("VSSEL", measured=False), self._bus_number("VS"))
+        return decision, target, altsel
 
     def _in_hm_hold(self):
         """Flying a hold the pilot ends (HOLDFIX1): the engine reports
@@ -1853,7 +2107,8 @@ class FlightPlan(QWidget):
         ``("seg", k)`` row standing for every leg inside it. When the active
         leg is one of those, the segment opens into nested working rows --
         ``("fix", i, role)`` for the FROM fix, the active TO fix and the next
-        fix -- and the rest ahead fold into ``("fold", k, n)``. Passed fixes
+        fix -- and the rest ahead fold into ``("fold", k, n)``. The plan's
+        first slot has no FROM row. Passed fixes
         before FROM are not repeated: the header still names the entry. A
         procedure (PA7) is the same, except that its first fix is inside the
         block: there is no plain entry row before it."""
@@ -1870,7 +2125,10 @@ class FlightPlan(QWidget):
             rows.append(("seg", k))
             if active_idx is None or not (self._segment_first_leg(k) <= active_idx <= last):
                 continue
-            rows.append(("fix", active_idx - 1, "from"))
+            if active_idx > 0:
+                # The plan's first slot is flown from the aircraft, so it
+                # has no FROM fix. Index -1 named the plan's last fix here.
+                rows.append(("fix", active_idx - 1, "from"))
             rows.append(("fix", active_idx, "to"))
             if active_idx + 1 <= last:
                 rows.append(("fix", active_idx + 1, "next"))
@@ -1980,10 +2238,12 @@ class FlightPlan(QWidget):
         """A bearing for display: magnetic with ``MAGVAR``, the same as the
         HSI and the map (``map.pointer_banner_text``); suffixed ``°T`` and
         left true when the gateway publishes no variation (pyEfis #335)."""
+        if non_finite(brg_true):
+            return "---°"           # no usable position (NANDISP1)
         var = self._bridge.magvar_or_none() if self._bridge.available else None
         if var is None:
-            return "%03d°T" % (int(round(brg_true)) % 360 or 360)
-        return "%03d°" % (int(round(brg_true + var)) % 360 or 360)
+            return heading_text(brg_true, "°T")
+        return heading_text(brg_true + var)
 
     def _leg_in(self, i):
         """``(dtk_magnetic, dist_nm)`` of the leg INTO flat fix *i*, or None
@@ -2136,11 +2396,12 @@ class FlightPlan(QWidget):
         self._seg_fix_menu = None
         self._seg_fixes = None
         try:
-            self._plan.remove_hold(i)
+            removed = self._plan.remove_hold(i)
         except fp_model.FlightPlanError as e:
             self._message = str(e)
             self.update()
             return
+        self._hold_forget_efc(removed)
         self._plan_dirty = True
         self._commit()
 
@@ -2152,7 +2413,173 @@ class FlightPlan(QWidget):
             return fp_hold.can_hold_at(self._plan, i)
         if attr == "_seg_fix_remove_hold":
             return fp_hold.is_pilot_hold(self._plan.waypoints[i])
+        if attr in _STRAIGHT_IN_MENU_ATTRS:
+            return self._straight_in_offered(i)
+        if attr == "_seg_fix_fly_reversal":
+            return self._straight_in_slot() == i
         return True
+
+    # -- FPL page: a course reversal (NOPT1, pyEfis #1055) ----------------------
+    @staticmethod
+    def _reversal_key(wp):
+        return (wp.id, wp.lat, wp.lon, wp.pt, wp.crs, wp.turn)
+
+    def _reversal_begun(self, i):
+        """The circuit of the course reversal at flat waypoint *i* has
+        begun: it is the active slot and the engine flies its pattern."""
+        return (self._active_index() == i
+                and str(self._engine_value("FPLPHASE", "") or "") in _REVERSAL_PHASES)
+
+    def _straight_in_offered(self, i):
+        """Cleared Straight In is offered on a procedure's course reversal
+        that is not behind the aircraft, until its circuit begins."""
+        wps = self._plan.waypoints
+        if not (0 <= i < len(wps)) or not fp_hold.is_course_reversal(wps[i]):
+            return False
+        active = self._active_index()
+        if active is not None and 0 <= active and i < active:
+            return False
+        return not self._reversal_begun(i)
+
+    def _reversal_strip(self):
+        """The course reversal strip, or None: ``(i, answer)`` for the
+        active slot *i*, a procedure's ``HF`` or ``PI`` flown on a leg or a
+        direct-to before its circuit begins, or the plain fix the pilot was
+        cleared straight in at. *answer* is ``"ask"`` until the pilot
+        answers (NOPT1), then ``"fly"`` or ``"straight"``: the strip stays
+        up with the other choice (NOPT2, Bill, 2026-12-28: "I like the strip
+        staying up") until the fix is reached or the circuit begins. No
+        answer means fly it, so nothing is suspended while the question is
+        up. The answer is forgotten once the plan is flying anything else,
+        so the next approach asks again."""
+        if not self._bridge.available:
+            return None
+        state = int(self._engine_value("FPLSTATE", 0) or 0)
+        i = self._active_index()
+        wps = self._plan.waypoints
+        if state not in (1, 2) or i is None or not (0 <= i < len(wps)):
+            return None
+        if self._straight_in_slot() == i:
+            return i, "straight"
+        wp = wps[i]
+        if not fp_hold.is_course_reversal(wp):
+            self._reversal_flown = None
+            return None
+        if self._reversal_begun(i):
+            return None
+        return i, ("fly" if self._reversal_flown == self._reversal_key(wp) else "ask")
+
+    def _course_reversal_prompt(self):
+        """The flat index of the course reversal the pilot is asked about
+        and has not answered for, or None (_reversal_strip)."""
+        strip = self._reversal_strip()
+        return strip[0] if strip is not None and strip[1] == "ask" else None
+
+    def _segment_key(self, i):
+        seg = self._plan.segments[self._plan.locate(i)[0]]
+        return (seg.kind, seg.pid, seg.trn, seg.rwy, seg.cycle)
+
+    def _straight_in_slot(self):
+        """The flat index of the plain fix the pilot was cleared straight in
+        at, in the same procedure, while it is not behind the aircraft; or
+        None. Forgotten once it is behind or gone, so Fly the Course
+        Reversal is offered only until the fix is reached."""
+        if self._straight_in_coded is None:
+            return None
+        coded, seg_key = self._straight_in_coded
+        active = self._active_index()
+        for i, wp in enumerate(self._plan.waypoints):
+            if fp_hold.is_straight_in_of(wp, coded) and self._segment_key(i) == seg_key:
+                if active is not None and 0 <= active and i < active:
+                    break
+                return i
+        self._straight_in_coded = None
+        return None
+
+    def _fly_course_reversal(self):
+        """The strip's Fly the Course Reversal. Unanswered, the coded leg is
+        flown as it is, so the bus is not touched and the strip says so.
+        After Cleared Straight In, the coded slot is put back."""
+        strip = None if self._reversal_holding_off() else self._reversal_strip()
+        if strip is None:
+            self.update()
+        elif strip[1] == "straight":
+            self._restore_course_reversal(strip[0])
+        else:
+            self._reversal_flown = self._reversal_key(self._plan.waypoints[strip[0]])
+            self._reversal_changed_at = self._clock()
+            self.update()
+
+    def _cleared_straight_in_active(self):
+        """The strip's Cleared Straight In: the active slot."""
+        strip = None if self._reversal_holding_off() else self._reversal_strip()
+        if strip is not None and strip[1] in ("ask", "fly"):
+            self._cleared_straight_in(strip[0])
+
+    def _reversal_holding_off(self):
+        """The strip's buttons are ignored for _REVERSAL_HOLDOFF_S after the
+        answer changes. Touch and encoder both come through the strip's
+        handlers; the fix menu, a deliberate second step, does not."""
+        at = self._reversal_changed_at
+        return at is not None and self._clock() - at < _REVERSAL_HOLDOFF_S
+
+    def _seg_fix_straight_in(self):
+        i = self._seg_fix_menu
+        self._seg_fix_menu = None
+        self._seg_fixes = None
+        self._cleared_straight_in(i)
+
+    def _seg_fix_fly_reversal(self):
+        i = self._seg_fix_menu
+        self._seg_fix_menu = None
+        self._seg_fixes = None
+        self._restore_course_reversal(i)
+
+    def _cleared_straight_in(self, i):
+        """The course reversal at flat waypoint *i* becomes the plain fix
+        (fp_hold.straight_in), and the plan is committed as every edit is.
+        The engine keeps the leg or direct-to into the fix across the
+        commit while the circuit has not begun (fix-gateway NOPT1), and
+        sequences on at the fix. The slot as loaded is kept, for Fly the
+        Course Reversal (NOPT2)."""
+        if not self._straight_in_offered(i):
+            self.update()
+            return
+        coded = self._plan.waypoints[i].copy()
+        try:
+            fp_hold.straight_in(self._plan, i)
+        except fp_model.FlightPlanError as e:
+            self._message = str(e)
+            self.update()
+            return
+        self._straight_in_coded = (coded, self._segment_key(i))
+        self._reversal_flown = None
+        self._reversal_changed_at = self._clock()
+        self._plan_dirty = True
+        self._commit()
+
+    def _restore_course_reversal(self, i):
+        """Fly the Course Reversal after Cleared Straight In (NOPT2, pyEfis
+        #1092): the plain fix at flat waypoint *i* gets its coded course,
+        leg length and turn back (fp_hold.fly_course_reversal) and the plan
+        is committed. The engine keeps the leg or direct-to into the fix
+        this way too (fix-gateway NOPT1), and the strip then reads as
+        answered Fly."""
+        if self._straight_in_slot() != i:
+            self.update()
+            return
+        coded = self._straight_in_coded[0]
+        try:
+            wp = fp_hold.fly_course_reversal(self._plan, i, coded)
+        except fp_model.FlightPlanError as e:
+            self._message = str(e)
+            self.update()
+            return
+        self._straight_in_coded = None
+        self._reversal_flown = self._reversal_key(wp)
+        self._reversal_changed_at = self._clock()
+        self._plan_dirty = True
+        self._commit()
 
     # -- FPL page: hold at a fix (HOLDFIX1, AER-6210) ---------------------------
     def _row_menu_hold(self):
@@ -2203,7 +2630,11 @@ class FlightPlan(QWidget):
         True while the pilot picks one of several, ``page`` is the chooser
         page, ``applied`` is the hold the fields were filled from (None
         once the pilot changes one), and ``std_time`` says the leg is the
-        AIM standard time because NASR publishes none."""
+        AIM standard time because NASR publishes none.
+
+        ``efc`` (BRF22, pyEfis #803): the expect-further-clearance time in
+        minutes after midnight UTC, or None. Optional; Insert keeps it
+        with the hold slot (:meth:`_hold_keep_efc`)."""
         if not fp_hold.can_hold_at(self._plan, i):
             self._message = "NO HOLD HERE"
             self.update()
@@ -2225,6 +2656,7 @@ class FlightPlan(QWidget):
             "published": fp_hold.published_holds(self.navaid_db_path,
                                                  self._plan.waypoints[i]),
             "choosing": False, "page": 0, "applied": None, "std_time": False,
+            "efc": None,
         }
         self.update()
 
@@ -2355,6 +2787,56 @@ class FlightPlan(QWidget):
         e["message"] = ""
         self.update()
 
+    def _hold_edit_efc(self):
+        self._modal_open("EFC (UTC HHMM)", "", True, 4, self._hold_efc_entered)
+
+    def _hold_efc_entered(self, value):
+        """The EFC as typed. Nothing typed leaves the hold without one."""
+        e = self._hold_edit
+        if e is None:
+            return
+        if not str(value or "").strip():
+            e["efc"], e["message"] = None, ""
+        else:
+            try:
+                e["efc"], e["message"] = fp_hold.parse_efc(value), ""
+            except fp_hold.HoldError as ex:
+                e["message"] = str(ex)
+        self.update()
+
+    def _hold_clear_efc(self):
+        self._hold_edit["efc"] = None
+        self.update()
+
+    def _hold_forget_efc(self, wp):
+        """Drop the EFC kept for the hold slot *wp*, if any."""
+        self._hold_efcs = [(h, at) for h, at in self._hold_efcs
+                           if not fp_model.same_fix(h, wp)]
+
+    def _hold_keep_efc(self, wp, efc):
+        """Keep the editor's EFC *efc* (minutes UTC, or None) with the hold
+        slot *wp* just inserted. It replaces any kept for a hold there
+        before, so a new clearance without an EFC shows none."""
+        self._hold_forget_efc(wp)
+        if efc is not None:
+            self._hold_efcs.append((copy.deepcopy(wp),
+                                    fp_hold.efc_datetime(efc, self._utc_now())))
+
+    def _hold_efc_shown(self):
+        """``(text, remaining)`` for the strip above the soft keys while a
+        pilot hold given an EFC is flown (``FPLPHASE`` HOLD on its ``HM``
+        slot), or None: no hold, a hold with no EFC, or another hold."""
+        if not (self._hold_efcs and self._bridge.available and self._in_hm_hold()):
+            return None
+        act = int(self._engine_value("FPLACTLEG", 0) or 0)
+        held = self._plan.waypoints[act - 1]
+        for wp, at in self._hold_efcs:
+            if fp_model.same_fix(wp, held):
+                efc = at.hour * 60 + at.minute
+                return (f"EFC {fp_hold.efc_text(efc)}",
+                        fp_hold.efc_remaining_text(at, self._utc_now()))
+        return None
+
     def _hold_resolve(self):
         """``(waypoint, None)`` for the clearance as entered, or
         ``(None, reason)``."""
@@ -2397,6 +2879,7 @@ class FlightPlan(QWidget):
             e["message"] = str(ex)
             self.update()
             return
+        self._hold_keep_efc(wp, e["efc"])
         self._hold_edit = None
         self._message = f"HOLD AT {wp.id}"
         self._plan_dirty = True
@@ -2459,7 +2942,7 @@ class FlightPlan(QWidget):
             "message": "",
             # Present position has no published hold (AER-6328).
             "published": [], "choosing": False, "page": 0, "applied": None,
-            "std_time": False,
+            "std_time": False, "efc": None,
         }
         self.update()
 
@@ -2480,6 +2963,7 @@ class FlightPlan(QWidget):
             self.update()
             return
         self._plan = plan
+        self._hold_keep_efc(wp, e["efc"])
         self._hold_edit = None
         self._message = f"HOLD AT {at.id}"
         self._plan_dirty = True
@@ -2599,8 +3083,35 @@ class FlightPlan(QWidget):
         if self._bridge.available:
             state = int(self._engine_value("FPLSTATE", 0) or 0)
             resume = state == _STATE_SUSP or self._in_hm_hold()
-            self._bridge.command("RESUME" if resume else "SUSP")
+            if resume and self._suspended_at_map():
+                # Fly the missed (GOMISS5): ALT SEL is decided at the press
+                # and set only once the engine takes the RESUME, so a refused
+                # press changes nothing.
+                decided = self._missed_altsel_decision()
+                self._bridge.command("RESUME", on_ack=lambda _seq, ok, _msg:
+                                     self._missed_answered.emit(bool(ok), decided))
+            else:
+                self._bridge.command("RESUME" if resume else "SUSP")
         self._menu_open = False
+        self.update()
+
+    @pyqtSlot(bool, object)
+    def _on_missed_answered(self, ok, decided):
+        """The engine answered Fly the missed's RESUME: on a yes, set ALT SEL
+        to the missed approach altitude if the press decided so, and say what
+        was done with ALT SEL and why (GM-4, GM-5, GM-11)."""
+        if not ok:
+            return
+        decision, target, altsel = decided
+        if decision == fp_missed_altsel.FILL:
+            item = fix.db.get_item("ALTSEL")
+            item.bad = False
+            item.fail = False
+            item.value = target.alt_ft
+            item.output_value()
+        text = fp_missed_altsel.message(decision, target, altsel)
+        if text:
+            self._message = text
         self.update()
 
     def _obs_label(self):
@@ -2619,8 +3130,14 @@ class FlightPlan(QWidget):
             if state == _STATE_OBS:
                 arg = "OFF"
             else:
+                crs = self._engine_value("FPLCRS", 0.0)
+                if non_finite(crs):
+                    # No desired track to hold: send nothing (NANDISP1).
+                    self._menu_open = False
+                    self.update()
+                    return
                 try:
-                    arg = "%d" % (int(round(float(self._engine_value("FPLCRS", 0.0) or 0.0))) % 360)
+                    arg = "%d" % (int(round(float(crs or 0.0))) % 360)
                 except (TypeError, ValueError):
                     arg = "0"
             self._bridge.command("OBS", arg, on_ack=self._on_obs_ack)
@@ -2707,11 +3224,16 @@ class FlightPlan(QWidget):
     # -- PROC page (PA7, billmallard/pyEfis#238) -------------------------------
     def _open_proc_page(self, kind=None):
         """The PROC page for *kind* (``departure``/``arrival``/``approach``),
-        the approach by default, with the airport the guide would offer:
-        the departure airport for a departure, the destination otherwise."""
+        the approach by default. With a procedure of *kind* loaded, its
+        airport, procedure, transition and runway are selected
+        (:meth:`_loaded_selection`, PROCSEL1); otherwise only the airport
+        the guide would offer: the departure airport for a departure, the
+        destination otherwise. Nothing in the plan changes until Load."""
         kind = kind if kind in fp_proc.PAGE_KINDS else "approach"
-        self._proc = {"kind": kind, "airport": self._proc_default_airport(kind),
-                      "proc": None, "transition": None, "runway": None, "message": ""}
+        sel = self._loaded_selection(kind) or {
+            "airport": self._proc_default_airport(kind), "proc": None, "transition": None,
+            "runway": None}
+        self._proc = {"kind": kind, **sel, "message": ""}
         self._proc_picker = None
         self._page = "proc"
         self.update()
@@ -2917,38 +3439,112 @@ class FlightPlan(QWidget):
         return self._plan.segments[ks[0]].ident if ks else ""
 
     # -- Charts page (PA12) ---------------------------------------------------
-    def _loaded_approach(self):
-        """``(airport, procedure, name)`` for the loaded approach: its name as
-        the FPL page shows it (``ILS07``), the airport it serves and its
-        procedures-pack row. ``(None, None, "")`` with no approach loaded;
-        the airport or the row is None when it cannot be found.
+    def _loaded_procedure(self, kind):
+        """``(airport, procedure, name, segment)`` for the plan's loaded
+        procedure of page *kind*: the airport it serves, its procedures-pack
+        row, its name as the FPL page shows it (``ILS07``) and its segment
+        (an approach's, not its missed approach's). ``(None, None, "",
+        None)`` with none loaded; the airport or the row is None when it
+        cannot be found.
 
-        The segment carries no airport, so the airport is the first one the
-        approach's name is found at, trying the airports the plan flies to
-        after it, then every airport in the plan, then the airports nearest
-        the approach's last fix."""
+        The segment carries no airport. With its coded ident (``pid``) the
+        row is that ident wherever the pack codes it; without one (a plan
+        from before FPLX7), the first row of that name at the airports the
+        plan flies to after it (before it, for a departure), then every
+        airport in the plan, then the airports nearest its fix. ``D`` and
+        ``S`` approaches share a name, so the name is the fallback only.
+        Where several rows match (``R25`` at many airports) the one whose
+        legs name most of the segment's fixes wins, the candidate airports
+        breaking a tie; a row naming none of them is not the loaded one --
+        it stays unfound rather than guessed. The airport of an unfound row
+        is the first candidate."""
         segs = self._plan.segments
-        k = next((n for n, seg in enumerate(segs) if seg.kind == "approach"), None)
+        seg_kind = fp_proc.SEGMENT_KINDS[kind][0]
+        k = next((n for n, seg in enumerate(segs) if seg.kind == seg_kind), None)
         if k is None:
-            return None, None, ""
-        name = (segs[k].ident or "").strip().upper().split(".")[0]
+            return None, None, "", None
+        seg = segs[k]
+        name = (seg.ident or "").strip().upper().split(".")[0]
 
         def airports(seq):
             return [s.legs[0].id for s in seq
                     if s.kind == "waypoint" and s.legs[0].type == "airport"]
 
-        candidates = airports(segs[k + 1:]) + airports(segs)
-        fixed = [wp for wp in segs[k].legs if wp.lat is not None and wp.lon is not None]
+        served = segs[:k][::-1] if kind == "departure" else segs[k + 1:]
+        candidates = airports(served) + airports(segs)
+        fixed = [wp for wp in seg.legs if wp.lat is not None and wp.lon is not None]
         if fixed:
+            at = fixed[0] if kind == "departure" else fixed[-1]
             near = self._ensure_waypoint_index().nearest(
-                fixed[-1].lat, fixed[-1].lon, types=frozenset({"airport"}))
+                at.lat, at.lon, types=frozenset({"airport"}))
             candidates += [entry[0].id for entry in near[:5]]
+        candidates = list(dict.fromkeys(candidates))
         index = self._ensure_procedure_index()
-        for apt in dict.fromkeys(candidates):
-            for proc in index.procedures_at(apt, "approach"):
-                if fp_proc.procedure_name(proc) == name:
-                    return apt, proc, name
-        return (candidates[0] if candidates else None), None, name
+        pack_kind = fp_proc.PACK_KIND[kind]
+        if seg.pid:
+            rows = index.fixes_by_ident(pack_kind, seg.pid)
+        else:
+            rows = [(proc, None) for apt in candidates for proc in index.procedures_at(apt, pack_kind)
+                    if fp_proc.procedure_name(proc) == name]
+        seg_fixes = {fp_vocab.norm(wp.id) for wp in seg.legs if wp.id}
+        rank = {apt: n for n, apt in enumerate(candidates)}
+        best = None
+        for n, (proc, fixes) in enumerate(rows):
+            if fixes is None:
+                fixes = self._procedure_fixes(index, proc)
+            score = len(seg_fixes & fixes)
+            if seg_fixes and not score:
+                continue
+            key = (-score, rank.get(proc.airport, len(rank)), n)
+            if best is None or key < best[0]:
+                best = (key, proc)
+        if best is not None:
+            return best[1].airport, best[1], name, seg
+        return (candidates[0] if candidates else None), None, name, seg
+
+    @staticmethod
+    def _procedure_fixes(index, proc):
+        return frozenset(fp_vocab.norm(leg.fix_id) for t in index.transitions_for(proc.id)
+                         for leg in index.legs_for(t.id) if leg.fix_id)
+
+    def _loaded_approach(self):
+        """``(airport, procedure, name)`` for the loaded approach
+        (:meth:`_loaded_procedure`)."""
+        return self._loaded_procedure("approach")[:3]
+
+    def _loaded_selection(self, kind):
+        """The PROC page's starting fields for the plan's loaded procedure of
+        *kind* (PROCSEL1, billmallard/pyEfis#1160): ``{airport, proc,
+        transition, runway}``, or None with none loaded. A field the
+        installed pack cannot match stays None -- a procedure missing from
+        the cycle keeps only its airport, a missing transition or runway
+        keeps the procedure.
+
+        The segment's coded ``trn``/``rwy`` (FPLX7) name the transition and
+        runway. Vectors to final and a SID or STAR with no transition code
+        none, so those come from the segment's name (``ILS07.VECTORS``,
+        ``FLOUT5.RW07``), as does all of it on a plan from before FPLX7."""
+        airport, proc, _name, seg = self._loaded_procedure(kind)
+        if seg is None:
+            return None
+        sel = {"airport": airport or self._proc_default_airport(kind), "proc": proc,
+               "transition": None, "runway": None}
+        if proc is None:
+            return sel
+        index = self._ensure_procedure_index()
+        transitions = fp_proc.transition_choices(index, proc)
+        runways = fp_proc.runway_choices(index, proc)
+        parts = [fp_vocab.norm(p) for p in (seg.ident or "").split(".")[1:]]
+        runway = fp_proc.runway_label(seg.rwy) if seg.rwy and proc.kind != "approach" else ""
+        if not runway:
+            runway = next((p for p in parts if p in runways), "")
+        transition = fp_vocab.norm(seg.trn) or next(
+            (p for p in parts if p in transitions and p != fp_proc.NO_TRANSITION), "")
+        if not transition and proc.kind != "approach" and not [p for p in parts if p != runway]:
+            transition = fp_proc.NO_TRANSITION
+        sel["runway"] = runway if runway in runways else None
+        sel["transition"] = transition if transition in transitions else None
+        return sel
 
     def _open_charts_page(self):
         """The Charts page: the loaded approach's plate when exactly one
@@ -4243,6 +4839,17 @@ class FlightPlan(QWidget):
         legibility floors are kept as they were)."""
         return max(minimum, int(value * self._font_scale()))
 
+    def _fitted_font(self, p, text, width, px):
+        """The page font at nominally *px*, made smaller until *text* fits
+        in *width* on *p*'s device (a narrow page, a long ident)."""
+        f = QFont(self.font_family)
+        size = self._px(int(px), 9)
+        while True:
+            f.setPixelSize(size)
+            if size <= 7 or QFontMetricsF(f, p.device()).horizontalAdvance(text) <= width:
+                return f
+            size -= 1
+
     def paintEvent(self, event):
         try:
             self._paint()
@@ -4310,10 +4917,25 @@ class FlightPlan(QWidget):
         # above the footer, and the list lays out above it so the active leg
         # and the missed approach fixes stay visible.
         banner_h = footer_h if bus and self._suspended_at_map() else 0
+        # A course reversal ahead (NOPT1): the question, then the answer
+        # (NOPT2), takes the same strip. It never shows with the MAP's,
+        # which is a suspend.
+        reversal = None if banner_h else self._reversal_strip()
+        if reversal is not None:
+            banner_h = footer_h
         # A refused commit (G61): its strip sits above that one.
         refusal_h = footer_h if bus and self._plan_refused() else 0
         # A plan offered for acceptance (EFB4b): its strip sits above both.
         offer_h = footer_h if bus and self._offer is not None else 0
+        # The EFC of the hold being flown (BRF22): its strip sits above
+        # them all, and the page repaints each second to count it down.
+        efc = self._hold_efc_shown()
+        efc_h = footer_h if efc is not None else 0
+        if efc is not None and not self._efc_timer.isActive():
+            self._efc_timer.start()
+        elif efc is None and self._efc_timer.isActive():
+            self._efc_timer.stop()
+        strips_h = banner_h + refusal_h + offer_h + efc_h
 
         self._paint_header(p, w, header_h, bus)
         # DTK beside TRK (Bill, 2026-12-10), a line under the header in the
@@ -4323,7 +4945,7 @@ class FlightPlan(QWidget):
         if nav_h:
             self._paint_nav_strip(p, w, header_h, nav_h)
         list_top = header_h + nav_h
-        self._paint_list(p, w, list_top, h - footer_h - banner_h - refusal_h - offer_h,
+        self._paint_list(p, w, list_top, h - footer_h - strips_h,
                          self._row_h_cap(), interactive)
         self._paint_footer(p, w, h - footer_h, footer_h, interactive)
         overlay_open = (self._row_menu_index is not None or self._seg_menu is not None
@@ -4338,7 +4960,11 @@ class FlightPlan(QWidget):
         if overlay_open:
             # The list under an overlay neither scrolls nor takes a press.
             self._list_view = None
-        if banner_h:
+        if banner_h and reversal is not None:
+            self._paint_reversal_banner(p, w, h - footer_h, banner_h,
+                                        self._plan.waypoints[reversal[0]], reversal[1],
+                                        interactive and not overlay_open)
+        elif banner_h:
             # Under an overlay, or read-only, it is drawn but not tappable.
             self._paint_map_susp_banner(p, w, h - footer_h, banner_h,
                                         interactive and not overlay_open)
@@ -4348,6 +4974,8 @@ class FlightPlan(QWidget):
         if offer_h:
             self._paint_offer_banner(p, w, h - footer_h - banner_h - refusal_h, offer_h,
                                      interactive and not overlay_open)
+        if efc_h:
+            self._paint_efc_banner(p, w, h - footer_h - strips_h + efc_h, efc_h, *efc)
 
         if self._row_menu_index is not None:
             self._paint_row_menu(p, w, h)
@@ -4388,7 +5016,7 @@ class FlightPlan(QWidget):
         if self._message:
             # Above the soft keys and any alert strip, never on the header
             # (AER-6156): drawn over the bottom of the list while it is up.
-            self._paint_message_strip(p, w, h - footer_h - banner_h - refusal_h - offer_h,
+            self._paint_message_strip(p, w, h - footer_h - strips_h,
                                       footer_h, self._message)
 
     def _paint_message_strip(self, p, w, bottom, strip_h, text):
@@ -4439,14 +5067,15 @@ class FlightPlan(QWidget):
     def _paint_hold_editor(self, p, w, h):
         """The hold clearance, in the order ATC gives it: the side of the
         fix (a compass rose around it), the radial or inbound course, the
-        turns and the leg. Every field is a tap; the line above Insert says
-        what will be flown. When the fix has published holds, a PUBLISHED
-        row under the title fills the fields from one (AER-6328)."""
+        turns, the leg and the EFC (BRF22). Every field is a tap; the line
+        above Insert says what will be flown. When the fix has published
+        holds, a PUBLISHED row under the title fills the fields from one
+        (AER-6328)."""
         self._paint_overlay_backdrop(p, w, h)
         e = self._hold_edit
         box_w = w * 0.9
         box_x = (w - box_w) / 2
-        rows = 10 if e["published"] else 9
+        rows = 11 if e["published"] else 10
         row_h = max(1.0, min(self._row_h_cap(), h * 0.84 / rows))
         box_h = row_h * rows
         box_y = (h - box_h) / 2
@@ -4548,6 +5177,17 @@ class FlightPlan(QWidget):
                color="#ffffff")
         y += row_h
 
+        # Expect further clearance (BRF22): optional, UTC.
+        label(y, "EFC")
+        if e["efc"] is None:
+            button(box_x + label_w, y, box_w - label_w, "NONE", self._hold_edit_efc,
+                   color="#9a9a9a")
+        else:
+            button(box_x + label_w, y, half, fp_hold.efc_text(e["efc"]), self._hold_edit_efc)
+            button(box_x + label_w + half, y, half, "Clear", self._hold_clear_efc,
+                   color="#ffffff")
+        y += row_h
+
         text, color = self._hold_summary()
         p.setPen(QPen(QColor(color)))
         p.drawText(QRectF(box_x + 6, y, box_w - 12, row_h), Qt.AlignmentFlag.AlignCenter, text)
@@ -4571,22 +5211,92 @@ class FlightPlan(QWidget):
         SUSP badge alone is easy to miss at the moment the pilot has to
         decide, so say it and put the continue action under a finger."""
         top = bottom - banner_h
+        amber = QColor(color_tokens.default_value("state.caution"))
         p.setBrush(QBrush(QColor("#302000")))
-        p.setPen(QPen(QColor("#ffaa00"), 2))
+        p.setPen(QPen(amber, 2))
         p.drawRect(QRectF(1, top, w - 2, banner_h - 1))
+        left = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        text_w = w * 0.5 - 8
+        head, missed = self._map_strip_lines()
+        if missed is None:
+            p.setFont(self._fitted_font(p, head, text_w, banner_h * 0.34))
+            p.drawText(QRectF(8, top, text_w, banner_h), left, head)
+        else:
+            # Design's layout (docs/evidence/gomiss1/strip_real.py): the
+            # state in amber, the button's first move in white under it.
+            p.setFont(self._fitted_font(p, head, text_w, banner_h * 0.28))
+            p.drawText(QRectF(8, top + 4, text_w, banner_h * 0.5), left, head)
+            p.setFont(self._fitted_font(p, missed, text_w, banner_h * 0.22))
+            p.setPen(QPen(QColor(color_tokens.default_value("ink.primary"))))
+            p.drawText(QRectF(8, top + banner_h * 0.5, text_w, banner_h * 0.45), left, missed)
         f = QFont(self.font_family)
         f.setPixelSize(self._px(int(banner_h * 0.34), 9))
         p.setFont(f)
-        p.drawText(QRectF(8, top, w * 0.5 - 8, banner_h),
-                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                   "SUSP AT MAP")
         btn = (w * 0.5, top + banner_h * 0.12, w * 0.5 - 6, banner_h * 0.76)
-        p.setBrush(QBrush(QColor("#ffaa00")))
+        p.setBrush(QBrush(amber))
         p.drawRect(QRectF(*btn))
         p.setPen(QPen(QColor("#000000")))
         p.drawText(QRectF(*btn), Qt.AlignmentFlag.AlignCenter, self._suspend_label())
         if tappable:
             self._tap(*btn, self._menu_suspend_resume, "soft")
+
+    def _paint_reversal_banner(self, p, w, bottom, banner_h, wp, answer, tappable):
+        """The question at a procedure's course reversal (NOPT1, Bill,
+        2026-12-27: "like we do at the missed approach point"), in the MAP
+        banner's colours, with both answers under a finger. AIM 5-4-9 a:
+        the reversal is flown unless ATC clears a straight-in approach.
+        Once answered (NOPT2) it says what the airplane will do, with the
+        other answer as the one button, laid out as the MAP banner is."""
+        top = bottom - banner_h
+        p.setBrush(QBrush(QColor("#302000")))
+        p.setPen(QPen(QColor("#ffaa00"), 2))
+        p.drawRect(QRectF(1, top, w - 2, banner_h - 1))
+        f = QFont(self.font_family)
+        f.setPixelSize(self._px(int(banner_h * 0.30), 9))
+        p.setFont(f)
+        wrap = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
+        fly = ("Fly the Course Reversal", self._fly_course_reversal)
+        straight = ("Cleared Straight In", self._cleared_straight_in_active)
+        if answer == "ask":
+            text, text_w, buttons = f"COURSE REVERSAL AT {wp.id}", w * 0.34, (fly, straight)
+        else:
+            if answer == "straight":
+                text, buttons = f"STRAIGHT IN AT {wp.id}", (fly,)
+            else:
+                what = "HOLD" if wp.pt in fp_hold.HOLD_PTS else "PROCEDURE TURN"
+                text, buttons = f"{what} AT {wp.id}", (straight,)
+            text_w = w * 0.5
+        p.drawText(QRectF(8, top, text_w - 8, banner_h),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                   | Qt.TextFlag.TextWordWrap, text)
+        btn_w = (w - text_w) / len(buttons)
+        for n, (label, action) in enumerate(buttons):
+            btn = (text_w + n * btn_w, top + banner_h * 0.12, btn_w - 6, banner_h * 0.76)
+            p.setBrush(QBrush(QColor("#ffaa00")))
+            p.setPen(QPen(QColor("#ffaa00"), 2))
+            p.drawRect(QRectF(*btn))
+            p.setPen(QPen(QColor("#000000")))
+            p.drawText(QRectF(*btn), wrap, label)
+            if tappable:
+                self._tap(*btn, action, "soft")
+
+    def _paint_efc_banner(self, p, w, bottom, banner_h, text, remaining):
+        """The EFC of the hold being flown and the time to it (BRF22,
+        pyEfis #803), in the page's own white on grey: a timer, not an
+        alert. Nothing changes as the EFC goes by but the words: whether
+        that earns a colour or a chime is Bill's call."""
+        top = bottom - banner_h
+        p.setBrush(QBrush(QColor("#202020")))
+        p.setPen(QPen(QColor("#9a9a9a"), 2))
+        p.drawRect(QRectF(1, top, w - 2, banner_h - 1))
+        f = QFont(self.font_family)
+        f.setPixelSize(self._px(int(banner_h * 0.40), 9))
+        p.setFont(f)
+        p.setPen(QPen(QColor("#ffffff")))
+        p.drawText(QRectF(8, top, w * 0.5 - 8, banner_h),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+        p.drawText(QRectF(w * 0.5, top, w * 0.5 - 8, banner_h),
+                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, remaining)
 
     def _refusal_text(self):
         reason = self._refusal[1] if self._refusal else ""
@@ -4782,13 +5492,27 @@ class FlightPlan(QWidget):
         # as wide as its text -- "DIRECT GSO" outgrew the old 0.2 w box), then
         # the plan name, elided to the room before the badge.
         rem_left = w - 4
-        remdis = self._engine_value("FPLREMDIS")
-        if remdis is not None:
-            rem_text = f"{remdis:.0f} NM  {self._fmt_ete(self._engine_value('FPLREMETE'))}"
-            p.setPen(QPen(QColor("#00ffff")))
+        runs = self._remaining_runs()
+        if len({color for _, color in runs}) == 1:
+            # One look for the whole readout: one string, as before IFLAG8.
+            rem_text = "".join(t for t, _ in runs)
+            p.setPen(QPen(QColor(runs[0][1])))
             p.drawText(QRectF(w * 0.60, 2, w * 0.38, line1_h),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, rem_text)
             rem_left = w * 0.98 - fm.horizontalAdvance(rem_text)
+        elif runs:
+            # Right-aligned at 0.98 w, each run in its own key's look. Placed
+            # by the float metrics the glyphs are drawn with: integer
+            # advances let one run's ink overlap the next by a fraction.
+            fmf = QFontMetricsF(p.font(), p.device())
+            x = w * 0.98 - sum(fmf.horizontalAdvance(t) for t, _ in runs)
+            rem_left = x
+            for text, color in runs:
+                tw = fmf.horizontalAdvance(text)
+                p.setPen(QPen(QColor(color)))
+                p.drawText(QRectF(x, 2, tw, line1_h),
+                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+                x += tw
 
         name_right = w * 0.4
         badge = self._badge_text()
@@ -4801,7 +5525,7 @@ class FlightPlan(QWidget):
                 badge = self._state_badge()
                 bw = fm.horizontalAdvance(badge)
                 bx = max(4.0, min(w * 0.52 - bw / 2, rem_left - gap - bw))
-            p.setPen(QPen(QColor("#ffaa00")))
+            p.setPen(QPen(QColor(self._badge_color())))
             p.drawText(QRectF(bx, 2, bw + 1, line1_h),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, badge)
             name_right = min(name_right, bx - gap)
@@ -4903,11 +5627,11 @@ class FlightPlan(QWidget):
                 leg = self._leg_in(i)
                 if leg is None:
                     return ""
-                return f"{leg[0]:03.0f}°" if col == "DTK" else f"{leg[1]:.0f}"
+                return heading_text(leg[0]) if col == "DTK" else f"{leg[1]:.0f}"
             if col == "CUM":
                 return f"{self._plan.cumulative(i):.0f}"
             if col == "ETE":
-                return self._fmt_ete(self._engine_value("WPETE")) if i == active_idx else ""
+                return self._ete_look("WPETE")[0] if i == active_idx else ""
             if col == "ETA":
                 return ""
         except fp_model.FlightPlanError:
@@ -4923,7 +5647,7 @@ class FlightPlan(QWidget):
             if col == "CUM":
                 return f"{self._plan.cumulative(self._plan.segment_span(k)[1]):.0f}"
             if col == "ETE":
-                return (self._fmt_ete(self._engine_value("WPETE"))
+                return (self._ete_look("WPETE")[0]
                         if self._segment_active(k, active_idx) else "")
         except fp_model.FlightPlanError:
             return ""
@@ -5085,10 +5809,26 @@ class FlightPlan(QWidget):
         p.drawLine(QPointF(icx, mid), QPointF(icx + self._nest_indent(rh) - ir - 4, mid))
         p.restore()
 
+    def _column_pen(self, p, col, text):
+        """Set the pen for column *col*: the ETE (drawn on the active row
+        only) in ``WPETE``'s own look, any other in the row's colour.
+        Returns the pen to restore, or None."""
+        if col != "ETE" or not text:
+            return None
+        color = self._ete_look("WPETE")[1]
+        if color is None:
+            return None
+        pen = p.pen()
+        p.setPen(QPen(QColor(color)))
+        return pen
+
     def _paint_row_columns(self, p, w, y, rh, cols, texts):
-        for (cx, cw), text in zip(self._column_rects(w, cols), texts):
+        for (cx, cw), col, text in zip(self._column_rects(w, cols), cols, texts):
+            pen = self._column_pen(p, col, text)
             p.drawText(QRectF(cx, y, cw, rh),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, text)
+            if pen is not None:
+                p.setPen(pen)
 
     def _paint_one_row(self, p, w, y, rh, i, wp, active_idx, cols, interactive):
         p.setPen(QPen(QColor(self._row_color(i, active_idx))))
@@ -5180,9 +5920,12 @@ class FlightPlan(QWidget):
         p.setPen(QPen(color))
         # Columns share line 1's baseline, so they read with the ident.
         for (cx, cw), c in zip(self._column_rects(w, cols), cols):
+            text = self._segment_column_text(c, k, active_idx)
+            pen = self._column_pen(p, c, text)
             p.drawText(QRectF(cx, y, cw, top_h),
-                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom,
-                       self._segment_column_text(c, k, active_idx))
+                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom, text)
+            if pen is not None:
+                p.setPen(pen)
         if interactive:
             self._tap(0, y, w, rh, (lambda kk=k: self._open_seg_menu(kk)), "row")
 
@@ -5190,13 +5933,18 @@ class FlightPlan(QWidget):
 
     @staticmethod
     def _fix_label(wp):
-        """A fix inside a segment as its rows, sheet and menu title name it:
-        the leg label, the role, and HOLD on a hold the pilot built (HOLDFIX1),
-        so it never reads as the same fix listed twice."""
+        """A fix inside a segment as its rows, sheet, menu title and the
+        Direct-To list name it: the leg label, the role, and HOLD on a hold
+        slot. A hold the pilot built (HOLDFIX1) must not read as the same
+        fix listed twice. A coded one (a course reversal at the IAF, the
+        missed approach hold) is marked too: the engine flies the circuit
+        on reaching the fix, and a row that reads as a plain fix makes
+        that look like a refusal to sequence (Bill, KTYS RNAV 23L via
+        GOODL, 2026-12-27)."""
         label = fp_proc.leg_label(wp)
         if ROLE_ABBREV.get(wp.role):
             label = f"{label} {ROLE_ABBREV[wp.role]}"
-        if fp_hold.is_pilot_hold(wp):
+        if wp.pt in fp_hold.HOLD_PTS:
             label = f"{label} HOLD"
         return label
 
@@ -5208,9 +5956,13 @@ class FlightPlan(QWidget):
         dx = self._nest_indent(rh)
         self._draw_type_icon(p, icx + dx, y + rh / 2, ir * 0.85, wp.type)
         label = self._fix_label(wp)
+        label_right = w * 0.42
         if role == "from":
+            # A FROM row has no columns, so its label may run across them:
+            # "GOODL IAF HOLD  (from)" does not fit the fix column.
             label = f"{label}  (from)"
-        p.drawText(QRectF(lx + dx, y, w * 0.42 - lx - dx, rh),
+            label_right = w - 6
+        p.drawText(QRectF(lx + dx, y, label_right - lx - dx, rh),
                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
         if role != "from":
             self._paint_row_columns(p, w, y, rh, cols,
@@ -5490,7 +6242,7 @@ class FlightPlan(QWidget):
                        self._fix_label(wp))
             leg = self._leg_in(i) if (i > first or procedure) else None
             texts = ("", "", "") if leg is None else (
-                f"{leg[0]:03.0f}°", f"{leg[1]:.0f}", wp.alt if procedure else self._mea_text(wp))
+                heading_text(leg[0]), f"{leg[1]:.0f}", wp.alt if procedure else self._mea_text(wp))
             for x, text in zip(col_x, texts):
                 p.drawText(QRectF(x, y, col_w, row_h),
                            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, text)
@@ -5751,10 +6503,7 @@ class FlightPlan(QWidget):
                 break
             selected = self._dto_target is not None and self._dto_target[:2] == ("fpl", i)
             p.setPen(QPen(QColor("#00ffff" if selected else "#ffffff")))
-            label = fp_proc.leg_label(wp)
-            role = ROLE_ABBREV.get(wp.role, "")
-            if role:
-                label = f"{label} {role}"
+            label = self._fix_label(wp)
             p.drawText(QRectF(6, y, w - 12, rh),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
             self._tap(0, y, w, rh, (lambda idx=i: self._dto_select_fpl(idx)), "row")

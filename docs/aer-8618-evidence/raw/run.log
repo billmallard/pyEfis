@@ -1,0 +1,8 @@
+10:47:23Z start main=1856772 xorg=1856763
+10:49:24Z baseline: main alone
+10:50:24Z round att pid 1881613 at +1440+0
+10:50:24Z round hsi pid 1881616 at +1440+600
+10:50:24Z round eng pid 1881619 at +960+600
+10:51:32Z with rounds
+10:54:10Z after: main alone
+10:55:12Z done

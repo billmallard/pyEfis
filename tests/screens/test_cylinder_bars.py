@@ -199,6 +199,18 @@ def test_a_lost_probe_is_shown_not_dropped(fix, qtbot):
     assert "CHT11" in _visible(gauges2)
 
 
+@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+def test_a_non_finite_cylinder_is_shown_as_failed(fix, qtbot, bad):
+    """NANDISP1: a NaN or inf CHT is a failed value, so it takes a slot
+    like a failed probe; on dev a NaN score stopped the swap loop and the
+    cylinder stayed off screen."""
+    sel, gauges, _ = _selector(fix, [150, 190, 170, 200, 160])
+    item = fix.db.get_item("CHT15")
+    item._value = bad                       # past the client's clamp
+    item.valueChanged[float].emit(bad)
+    assert "CHT15" in _visible(gauges)
+
+
 # -- a whole screen ----------------------------------------------------------
 
 class _Parent(QWidget):

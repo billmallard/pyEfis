@@ -108,7 +108,10 @@ def test_schema_field_carries_source_multi_and_resolves(inst_type):
     entry = json.loads(schema.to_json())["instruments"][inst_type]
     assert entry["options"]["tank"] == {
         "type": "aircraft_ref", "default": None, "label": "Tank",
-        "help": "Bind to a tank from the aircraft page",
+        "help": "binds the gauge to a fuel tank from the aircraft page: it "
+                "then shows that tank's quantity under the tank's name. "
+                "Leave it empty to pick the FIX key yourself",
+        "group": "data", "tier": "basic",
         "source": "aircraft.fuel.tanks", "multi": False,
         "resolves": _TANK_RESOLVES,
     }

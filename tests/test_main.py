@@ -56,8 +56,9 @@ class FakeResource:
 
 
 # BINDMERGE1: main supplies the stock bindings layer's include name when the
-# preferences lack it.
-STOCK_INCLUDE = {"DATABINDING_STOCK": "databindings/stock.yaml"}
+# preferences lack it, and BINDPANEL1 the empty panel layer's.
+STOCK_INCLUDE = {"DATABINDING_STOCK": "databindings/stock.yaml",
+                 "DATABINDING_MANAGED": "databindings/panel_none.yaml"}
 
 
 @pytest.fixture
@@ -767,6 +768,33 @@ def test_create_config_dir_copies_new_changed_and_user_modified_files(
     assert (tmp_path / "out" / "config" / "nested" / "child.yaml").read_text() == "new"
 
 
+def test_create_config_dir_leaves_an_identical_dist_alone(monkeypatch, tmp_path):
+    # PIBOOT2: an edited file's .dist is written once, not at every start.
+    same_src = tmp_path / "same-src.yaml"
+    same_src.write_text("stock v2")
+    newer_src = tmp_path / "newer-src.yaml"
+    newer_src.write_text("stock v3")
+    out = tmp_path / "out" / "config"
+    out.mkdir(parents=True)
+    for name in ("same.yaml", "newer.yaml"):
+        (out / name).write_text("user edited")
+        (out / (name + ".dist")).write_text("stock v2")
+        os.utime(out / (name + ".dist"), (1000000000, 1000000000))
+    root = FakeResource("config", children=[
+        FakeResource("same.yaml", same_src),
+        FakeResource("newer.yaml", newer_src),
+    ])
+    monkeypatch.setattr(importlib.resources, "files", lambda package: root)
+
+    main_module.create_config_dir(str(tmp_path / "out"))
+
+    assert os.path.getmtime(out / "same.yaml.dist") == 1000000000
+    assert (out / "same.yaml.dist").read_text() == "stock v2"
+    assert (out / "newer.yaml.dist").read_text() == "stock v3"
+    assert (out / "same.yaml").read_text() == "user edited"
+    assert (out / "newer.yaml").read_text() == "user edited"
+
+
 BINDINGS_DIR = os.path.join(os.path.dirname(main_module.__file__), "config", "databindings")
 STOCK_BINDINGS = os.path.join(BINDINGS_DIR, "stock.yaml")
 BUILDER_BINDINGS = os.path.join(BINDINGS_DIR, "default.yaml")
@@ -861,6 +889,25 @@ def test_old_bindings_file_keeps_only_what_the_builder_changed(monkeypatch, tmp_
     assert "Removed" not in capsys.readouterr().out
 
 
+def test_a_copy_of_a_key_stock_no_longer_binds_stays(monkeypatch, tmp_path, capsys):
+    # BINDPANEL1: the map page's keys left the stock layer.  An install edited
+    # before the split still holds the old stock copies of them, and they are
+    # now its only bindings on those keys, so the migration keeps them; a
+    # copy of a key stock still binds goes as before.
+    map_copy = STOCK_KEY_HISTORY["TSBTN{id}53"][0]
+    baro_copy = [b for b in stock_items() if b["key"] == "TSBTN{id}2"]
+    assert baro_copy in STOCK_KEY_HISTORY["TSBTN{id}2"]
+    assert "TSBTN{id}53" not in {b["key"] for b in stock_items()}
+    edited = yaml.safe_dump({"items": map_copy + baro_copy}, sort_keys=False)
+
+    folder = run_bindings_seed(monkeypatch, tmp_path, edited)
+
+    assert yaml.safe_load((folder / "default.yaml").read_text())["items"] == map_copy
+    out = capsys.readouterr().out
+    assert "Removed 1 stock binding copies" in out and "TSBTN{id}2" in out
+    assert "TSBTN{id}53" not in out
+
+
 def test_the_migration_runs_once_only(monkeypatch, tmp_path):
     # After the first start, a stock entry the builder copies in on purpose
     # stays: the builder's file is never written again.
@@ -917,7 +964,7 @@ def test_an_edited_half_of_a_launcher_pair_keeps_the_other_half(monkeypatch, tmp
     # half would leave the key with only the edited one.
     edited = old_bindings_file().replace("    args: fpl\n", "    args: dto\n", 1)
     on44 = [b for b in yaml.safe_load(edited)["items"] if b["key"] == "TSBTN{id}44"]
-    assert [b["args"] for b in on44] == ["FLIGHTPLAN", "dto"]
+    assert [b["args"] for b in on44] == ["flight_plan, FLIGHTPLAN", "dto"]
 
     folder = run_bindings_seed(monkeypatch, tmp_path, edited)
 
@@ -976,6 +1023,43 @@ def test_config_without_the_stock_include_still_loads_the_stock_layer(tmp_path):
     other = {"databindings": [own]}
     main_module.add_stock_bindings_layer(other, str(tmp_path / "x"), prefs)
     assert other == {"databindings": [own]}
+    assert main_module.seed_notes == []
+
+
+def test_config_without_the_panel_include_still_loads_the_panel_layer(tmp_path):
+    # A top-level default.yaml edited before the panel layer has only the
+    # stock and builder includes: a panel layer config-pull wrote would never
+    # load.  It goes after stock and before the builder's file.
+    (tmp_path / "databindings").mkdir()
+    panel = {"key": "TSBTN{id}53", "action": "set value", "args": "MAPFIXES,true"}
+    (tmp_path / "databindings" / "managed.yaml").write_text(
+        yaml.safe_dump({"layer": "panel", "items": [panel]}))
+    stock = {"key": "TSBTN{id}53", "action": "toggle bool", "args": "MAPAIRPORTS",
+             "layer": "stock"}
+    own = {"key": "OILP1", "action": "Show Screen", "args": "EMS"}
+    config = {"databindings": [stock, own]}
+    prefs = {"includes": {"DATABINDING_MANAGED": "databindings/managed.yaml"}}
+    main_module.seed_notes.clear()
+
+    main_module.add_panel_bindings_layer(config, str(tmp_path), prefs)
+
+    assert config["databindings"] == [stock, dict(panel, layer="panel"), own]
+    assert "does not load the panel bindings layer" in main_module.seed_notes[0]
+    main_module.seed_notes.clear()
+
+    # A config that loads it, an empty layer, a missing file or no name is
+    # left alone.
+    loaded = list(config["databindings"])
+    main_module.add_panel_bindings_layer(config, str(tmp_path), prefs)
+    assert config["databindings"] == loaded
+    (tmp_path / "databindings" / "panel_none.yaml").write_text(
+        open(os.path.join(BINDINGS_DIR, "panel_none.yaml")).read())
+    for includes in ({"DATABINDING_MANAGED": "databindings/panel_none.yaml"},
+                     {"DATABINDING_MANAGED": "databindings/gone.yaml"}, {}):
+        other = {"databindings": [stock, own]}
+        main_module.add_panel_bindings_layer(other, str(tmp_path),
+                                             {"includes": includes})
+        assert other == {"databindings": [stock, own]}
     assert main_module.seed_notes == []
 
 
@@ -1038,6 +1122,8 @@ def test_import_path_setup_uses_map_env_and_skips_missing_tools_env(monkeypatch)
 def test_main_keeps_running_and_records_a_watchdog_that_failed_to_start(
     monkeypatch, config_files, patched_runtime
 ):
+    """LINK-STR-001: main starts the watchdog from the main section, and a start
+    that raises does not stop the display."""
     # AER-5983 path 1: a malformed FixLinkTimeout raises inside start(); the
     # display still boots, and the reason reaches gui for the cue.
     config_file, _preferences_file = config_files
@@ -1084,3 +1170,75 @@ def test_main_logs_the_three_build_lines_at_startup(
         "Build: fix-gateway 2.3.0, baseline-2026-12-03",
         "Build: pyefis-data 0.9.0, v0.9.0",
     ]
+
+
+# GLFIN1 (pyEfis#1093): name a vendor Qt syncs with glFlush, on the V3D only.
+def _drm(tmp_path, **cards):
+    """A fake /sys/class/drm: one entry per card, its device/driver a symlink
+    to a directory named after the kernel driver."""
+    root = tmp_path / "drm"
+    for card, driver in cards.items():
+        target = tmp_path / "drivers" / driver
+        target.mkdir(parents=True, exist_ok=True)
+        (root / card / "device").mkdir(parents=True)
+        (root / card / "device" / "driver").symlink_to(target)
+    return str(root)
+
+
+def test_v3d_flush_sync_sets_a_vendor_qt_flushes_for(tmp_path):
+    env = {}
+    note = main_module.v3d_flush_sync(
+        env, _drm(tmp_path, card0="v3d", card1="vc4-drm"))
+    assert env == {"force_gl_vendor": main_module.V3D_GL_VENDOR}
+    assert "GLFIN1" in note
+    # Qt's list (qopenglfunctions.cpp, flushShared): a substring match.
+    assert any(v in env["force_gl_vendor"]
+               for v in ("Apple", "ATI", "Intel", "NVIDIA"))
+    assert env["force_gl_vendor"].startswith("Broadcom")
+
+
+def test_v3d_flush_sync_leaves_other_gpus_alone(tmp_path):
+    env = {}
+    assert main_module.v3d_flush_sync(
+        env, _drm(tmp_path, card0="i915", card1="vc4-drm")) is None
+    assert env == {}
+
+
+def test_v3d_flush_sync_keeps_an_existing_force_gl_vendor(tmp_path):
+    env = {"force_gl_vendor": "mine"}
+    assert main_module.v3d_flush_sync(env, _drm(tmp_path, card0="v3d")) is None
+    assert env == {"force_gl_vendor": "mine"}
+
+
+def test_v3d_flush_sync_opt_out_keeps_glfinish(tmp_path):
+    env = {"PYEFIS_GL_FINISH": "1"}
+    assert main_module.v3d_flush_sync(env, _drm(tmp_path, card0="v3d")) is None
+    assert "force_gl_vendor" not in env
+
+
+def test_v3d_flush_sync_without_drm_sysfs(tmp_path):
+    env = {}
+    assert main_module.v3d_flush_sync(env, str(tmp_path / "none")) is None
+    assert env == {}
+
+
+def test_main_sets_the_gl_vendor_before_the_app_and_logs_it(
+    monkeypatch, config_files, patched_runtime, caplog
+):
+    # Mesa reads force_gl_vendor when the first GL display opens, so it must be
+    # in the environment before QApplication exists.
+    config_file, _preferences_file = config_files
+    monkeypatch.setattr(main_module.sys, "argv", ["pyefis", "--config-file", str(config_file)])
+    monkeypatch.setattr(main_module.cfg, "from_yaml", mock.Mock(return_value={"hooks": {}}))
+    order = []
+    monkeypatch.setattr(main_module, "v3d_flush_sync",
+                        lambda: order.append("sync") or "GLFIN1 note")
+    real_init = FakeApp.__init__
+    monkeypatch.setattr(FakeApp, "__init__",
+                        lambda self, argv: (order.append("app"), real_init(self, argv))[1])
+
+    with caplog.at_level(logging.INFO), pytest.raises(SystemExit):
+        main_module.main()
+
+    assert order == ["sync", "app"]
+    assert "GLFIN1 note" in caplog.messages

@@ -73,11 +73,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 1675,
+    "diff_vs_normal": 1772,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 559,
+    "diff_vs_zero": 1574,
     "kind": "render"
    },
    "normal": {
@@ -88,11 +88,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 1216,
+    "diff_vs_normal": 1772,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 1216,
+    "diff_vs_normal": 1772,
     "kind": "render"
    },
    "zero": {
@@ -531,11 +531,11 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 14457,
+    "diff_vs_normal": 14463,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 14457,
+    "diff_vs_normal": 14463,
     "kind": "render"
    },
    "fail": {
@@ -547,11 +547,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 16897,
+    "diff_vs_normal": 17390,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 13875,
+    "diff_vs_zero": 15787,
     "kind": "render"
    },
    "normal": {
@@ -562,11 +562,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 14457,
+    "diff_vs_normal": 17370,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 14457,
+    "diff_vs_normal": 17370,
     "kind": "render"
    },
    "zero": {
@@ -605,7 +605,7 @@
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 100770,
+    "diff_vs_zero": 101168,
     "kind": "render"
    },
    "normal": {
@@ -616,15 +616,82 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 100770,
+    "diff_vs_normal": 101135,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 100770,
+    "diff_vs_normal": 101135,
     "kind": "render"
    },
    "zero": {
     "diff_vs_normal": 101524,
+    "kind": "render"
+   }
+  }
+ },
+ "audio_panel": {
+  "keys": [
+   "AUD1MIC",
+   "AUD1COM1",
+   "AUD1COM2",
+   "AUD1NAV1",
+   "AUD1NAV2",
+   "AUD1ADF1",
+   "AUD1MKR",
+   "AUD1ALRT",
+   "AUD1ISO",
+   "AUD1AUX",
+   "AUD1VOL",
+   "AUD1ALRTV",
+   "AUD1AUXV",
+   "AUDMODE",
+   "AUDSQL",
+   "AUDPATH",
+   "AUDCMD"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 25428,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 25428,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 25428,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 25428,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 25428,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 17092,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 25428,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 25428,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 12205,
     "kind": "render"
    }
   }
@@ -1098,32 +1165,37 @@
    "FPLSTATE",
    "FPLACTLEG",
    "FPLAPR",
-   "FPLINTEG"
+   "FPLINTEG",
+   "WPNAME",
+   "WPETE",
+   "FPLREMDIS",
+   "FPLREMETE",
+   "FPLCRS"
   ],
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 4719,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 4719,
     "kind": "render"
    },
    "fail": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 5915,
     "kind": "render"
    },
    "fail_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 5915,
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 4895,
+    "diff_vs_normal": 20142,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 0,
+    "diff_vs_zero": 1585,
     "kind": "render"
    },
    "normal": {
@@ -1134,15 +1206,69 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 3538,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 3538,
     "kind": "render"
    },
    "zero": {
+    "diff_vs_normal": 13469,
+    "kind": "render"
+   }
+  }
+ },
+ "fuel_load": {
+  "keys": [
+   "FUELCMD",
+   "FUELCMDACK",
+   "FUELMSG",
+   "FUELSTAT"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 17412,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 4896,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
     "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 6662,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 6686,
     "kind": "render"
    }
   }
@@ -1170,11 +1296,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 3536,
+    "diff_vs_normal": 3610,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 2819,
+    "diff_vs_zero": 3800,
     "kind": "render"
    },
    "normal": {
@@ -1185,11 +1311,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 2379,
+    "diff_vs_normal": 3610,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 2379,
+    "diff_vs_normal": 3610,
     "kind": "render"
    },
    "zero": {
@@ -1225,7 +1351,7 @@
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 31998,
+    "diff_vs_zero": 2307,
     "kind": "render"
    },
    "normal": {
@@ -1236,11 +1362,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 32000,
+    "diff_vs_normal": 2433,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 32000,
+    "diff_vs_normal": 2433,
     "kind": "render"
    },
    "zero": {
@@ -1256,11 +1382,11 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 5523,
+    "diff_vs_normal": 5527,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 5523,
+    "diff_vs_normal": 5527,
     "kind": "render"
    },
    "fail": {
@@ -1272,11 +1398,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 5807,
+    "diff_vs_normal": 5818,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 5483,
+    "diff_vs_zero": 5725,
     "kind": "render"
    },
    "normal": {
@@ -1287,11 +1413,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 5523,
+    "diff_vs_normal": 5818,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 5523,
+    "diff_vs_normal": 5818,
     "kind": "render"
    },
    "zero": {
@@ -1354,6 +1480,64 @@
    },
    "zero": {
     "diff_vs_normal": 7073,
+    "kind": "render"
+   }
+  }
+ },
+ "leg_line": {
+  "keys": [
+   "FPLSTATE",
+   "FPLACTLEG",
+   "FPLSUSPMAP",
+   "FPLCRS",
+   "WPNAME",
+   "FPLTURN",
+   "FPLSEQ",
+   "FPLLDSEQ"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 2028,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 2028,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 2307,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 2307,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 2035,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 0,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 2028,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 2028,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 2035,
     "kind": "render"
    }
   }
@@ -1533,27 +1717,27 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2394,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2394,
     "kind": "render"
    },
    "fail": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2724,
     "kind": "render"
    },
    "fail_boot": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2724,
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2322,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 60,
+    "diff_vs_zero": 180,
     "kind": "render"
    },
    "normal": {
@@ -1564,15 +1748,15 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 60,
+    "diff_vs_normal": 2247,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 60,
+    "diff_vs_normal": 2247,
     "kind": "render"
    },
    "zero": {
-    "diff_vs_normal": 0,
+    "diff_vs_normal": 2322,
     "kind": "render"
    }
   }
@@ -1584,11 +1768,11 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 4011,
+    "diff_vs_normal": 4035,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 4011,
+    "diff_vs_normal": 4035,
     "kind": "render"
    },
    "fail": {
@@ -1600,11 +1784,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 7158,
+    "diff_vs_normal": 7280,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 4190,
+    "diff_vs_zero": 7408,
     "kind": "render"
    },
    "normal": {
@@ -1615,11 +1799,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 4011,
+    "diff_vs_normal": 7280,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 4011,
+    "diff_vs_normal": 7280,
     "kind": "render"
    },
    "zero": {
@@ -1750,11 +1934,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 3248,
+    "diff_vs_normal": 3378,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 2332,
+    "diff_vs_zero": 3248,
     "kind": "render"
    },
    "normal": {
@@ -1765,11 +1949,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 2412,
+    "diff_vs_normal": 3378,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 2412,
+    "diff_vs_normal": 3378,
     "kind": "render"
    },
    "zero": {
@@ -1785,11 +1969,11 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 2508,
+    "diff_vs_normal": 2534,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 2508,
+    "diff_vs_normal": 2534,
     "kind": "render"
    },
    "fail": {
@@ -1801,11 +1985,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 3685,
+    "diff_vs_normal": 4076,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 2049,
+    "diff_vs_zero": 3574,
     "kind": "render"
    },
    "normal": {
@@ -1816,11 +2000,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 2508,
+    "diff_vs_normal": 4076,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 2508,
+    "diff_vs_normal": 4076,
     "kind": "render"
    },
    "zero": {
@@ -1836,11 +2020,11 @@
   "offscreen_renderable": true,
   "states": {
    "bad": {
-    "diff_vs_normal": 4788,
+    "diff_vs_normal": 4790,
     "kind": "render"
    },
    "bad_boot": {
-    "diff_vs_normal": 4788,
+    "diff_vs_normal": 4790,
     "kind": "render"
    },
    "fail": {
@@ -1852,11 +2036,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 5087,
+    "diff_vs_normal": 5119,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 4758,
+    "diff_vs_zero": 4951,
     "kind": "render"
    },
    "normal": {
@@ -1867,11 +2051,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 4788,
+    "diff_vs_normal": 5119,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 4788,
+    "diff_vs_normal": 5119,
     "kind": "render"
    },
    "zero": {
@@ -1960,11 +2144,11 @@
     "kind": "render"
    },
    "missing": {
-    "diff_vs_normal": 2127,
+    "diff_vs_normal": 2196,
     "kind": "render"
    },
    "never": {
-    "diff_vs_zero": 928,
+    "diff_vs_zero": 2127,
     "kind": "render"
    },
    "normal": {
@@ -1975,11 +2159,11 @@
     "kind": "render"
    },
    "old": {
-    "diff_vs_normal": 952,
+    "diff_vs_normal": 2196,
     "kind": "render"
    },
    "old_boot": {
-    "diff_vs_normal": 952,
+    "diff_vs_normal": 2196,
     "kind": "render"
    },
    "zero": {
@@ -2190,6 +2374,65 @@
    },
    "zero": {
     "diff_vs_normal": 487,
+    "kind": "render"
+   }
+  }
+ },
+ "xpdr": {
+  "keys": [
+   "XPDRCODE",
+   "XPDRMODE",
+   "XPDRREPLY",
+   "XPDRIDENT",
+   "XPDRALT",
+   "XPDRADSB",
+   "XPDRFLTID",
+   "XPDRSPECIAL",
+   "XPDRCMD"
+  ],
+  "offscreen_renderable": true,
+  "states": {
+   "bad": {
+    "diff_vs_normal": 16429,
+    "kind": "render"
+   },
+   "bad_boot": {
+    "diff_vs_normal": 16429,
+    "kind": "render"
+   },
+   "fail": {
+    "diff_vs_normal": 15540,
+    "kind": "render"
+   },
+   "fail_boot": {
+    "diff_vs_normal": 15540,
+    "kind": "render"
+   },
+   "missing": {
+    "diff_vs_normal": 18858,
+    "kind": "render"
+   },
+   "never": {
+    "diff_vs_zero": 11944,
+    "kind": "render"
+   },
+   "normal": {
+    "kind": "render"
+   },
+   "normal2": {
+    "diff_vs_normal": 0,
+    "kind": "render"
+   },
+   "old": {
+    "diff_vs_normal": 15540,
+    "kind": "render"
+   },
+   "old_boot": {
+    "diff_vs_normal": 15540,
+    "kind": "render"
+   },
+   "zero": {
+    "diff_vs_normal": 13975,
     "kind": "render"
    }
   }

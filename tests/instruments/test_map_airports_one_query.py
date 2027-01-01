@@ -171,9 +171,9 @@ def test_the_snapshot_matches_the_two_query_collect(pack, range_nm):
         assert any(not a["hard"] for a in kept)
         assert any(a["hard"] for a in kept)
     for a in kept:
-        r = ref[a["icao"]]
-        assert a["hard"] is r["hard"], a["icao"]
-        assert a["far_ok"] is r["far_ok"], a["icao"]
-        assert a["longest"] == r["longest"], a["icao"]
-        assert a["rwys"] == r["rwys"], a["icao"]
+        r = ref[a["wp"].id]
+        assert a["hard"] is r["hard"], a["wp"].id
+        assert a["far_ok"] is r["far_ok"], a["wp"].id
+        assert a["longest"] == r["longest"], a["wp"].id
+        assert a["rwys"] == r["rwys"], a["wp"].id
         assert sorted(rw["kind"] for rw in a["runways"]) == r["kinds"]

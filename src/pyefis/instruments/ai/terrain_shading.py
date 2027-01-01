@@ -79,6 +79,68 @@ PALETTES = {
 }
 DEFAULT_PALETTE = "clearance"
 
+# --- scene palettes: the light the SVS scene is drawn in (SVSNIGHT1) ------
+# The day lighting: the SVS terrain's ambient + diffuse sun, and the haze
+# colour far terrain fades into (keyed to the AI's sky at the horizon).
+# Alert terrain (the hazard bands) is always lit and hazed by these, so an
+# alert colour never changes with the scene palette or the panel dimmer.
+DAY_AMBIENT = 0.35
+DAY_DIFFUSE = 0.65
+DAY_HAZE = (0.65, 0.77, 0.90)
+
+# The `scene_palette` option. *gain* scales every non-alert colour of the
+# scene (the hypsometric base, the safe band, water, roads, runways, airport
+# flags): one factor, so the night terrain keeps the day's relative
+# elevation contrast. *ambient* / *diffuse* light the non-alert terrain.
+# *sky* multiplies the AI's sky gradient (and the haze colour, so far
+# terrain still melts into the sky it sits under).
+SCENE_PALETTES = {
+    "day": {"gain": 1.0, "ambient": DAY_AMBIENT, "diffuse": DAY_DIFFUSE,
+            "sky": (1.0, 1.0, 1.0)},
+    "night": {"gain": 0.55, "ambient": 0.28, "diffuse": 0.42,
+              "sky": (0.16, 0.18, 0.28)},
+}
+DEFAULT_SCENE_PALETTE = "day"
+
+# The panel dimmer (FIX key DIM, 0..100) scales the scene's luminance
+# linearly from DIM_FLOOR at DIM 0 to 1.0 at DIM 100. The floor keeps the
+# terrain and the horizon visible with the dimmer at its stop.
+DIM_FLOOR = 0.2
+
+
+def scene_palette(name):
+    """Normalise a `scene_palette` value; anything unknown is day."""
+    s = str(name or "").lower()
+    return s if s in SCENE_PALETTES else DEFAULT_SCENE_PALETTE
+
+
+def dim_gain(dim):
+    """Scene luminance factor for panel dimmer level *dim* (0..100). None
+    (no DIM key, or it is old, bad or failed) is full brightness: the
+    scene as it was before the SVS read the dimmer."""
+    if dim is None:
+        return 1.0
+    d = min(max(float(dim), 0.0), 100.0)
+    return DIM_FLOOR + (1.0 - DIM_FLOOR) * d / 100.0
+
+
+def scene_light(palette, dim):
+    """The scene uniforms for *palette* at dimmer level *dim*: a dict of
+    ``gain`` (non-alert colour factor), ``ambient``, ``diffuse``, ``sky``
+    (sky multiplier, r, g, b) and ``haze`` (haze colour, r, g, b). Day at
+    DIM 100 (or no DIM) is exactly the scene before SVSNIGHT1."""
+    pal = SCENE_PALETTES[scene_palette(palette)]
+    g = dim_gain(dim)
+    sky = tuple(s * g for s in pal["sky"])
+    return {
+        "gain": pal["gain"] * g,
+        "ambient": pal["ambient"],
+        "diffuse": pal["diffuse"],
+        "sky": sky,
+        "haze": tuple(h * s for h, s in zip(DAY_HAZE, sky)),
+    }
+
+
 # `terrain_shading` option values. relief is the default (candidate B);
 # clearance is the all-over clearance colouring from before SVSSHADE2.
 SHADINGS = ("relief", "clearance")
@@ -174,10 +236,19 @@ def collapse_gate_ft(near, field_elev_ft, gate_agl_ft=AIRPORT_GATE_AGL_FT):
     return float(field_elev_ft) + float(gate_agl_ft)
 
 
+def glsl_light_constants():
+    """The day lighting as GLSL constants, for the SVS terrain vertex
+    shader: alert terrain is lit by it whatever the scene palette."""
+    return ("const float DAY_AMBIENT = %r;\n"
+            "const float DAY_DIFFUSE = %r;\n"
+            % (float(DAY_AMBIENT), float(DAY_DIFFUSE)))
+
+
 def glsl_constants():
     """GLSL constant declarations generated from this module, prepended to
     the SVS terrain fragment shader: the band indices, the hazard lighting
-    floor and the hypsometric stops (colours in 0..1)."""
+    floor, the day haze alert terrain keeps (SVSNIGHT1) and the
+    hypsometric stops (colours in 0..1)."""
     rows = ",\n    ".join(
         "vec4(%.1f, %.6f, %.6f, %.6f)" % (e, r / 255.0, g / 255.0, b / 255.0)
         for e, r, g, b in HYPSO_STOPS)
@@ -187,8 +258,9 @@ def glsl_constants():
         "const int BAND_WARNING = %d;\n"
         "const int BAND_CONFLICT = %d;\n"
         "const float HAZARD_LIGHT_FLOOR = %r;\n"
+        "const vec3 DAY_HAZE = vec3(%r, %r, %r);\n"
         "const int HYPSO_N = %d;\n"
         "const vec4 HYPSO[%d] = vec4[%d](\n    %s);\n"
         % (BAND_NONE, BAND_CAUTION, BAND_WARNING, BAND_CONFLICT,
-           float(HAZARD_LIGHT_FLOOR), len(HYPSO_STOPS), len(HYPSO_STOPS),
-           len(HYPSO_STOPS), rows))
+           float(HAZARD_LIGHT_FLOOR), *(float(c) for c in DAY_HAZE),
+           len(HYPSO_STOPS), len(HYPSO_STOPS), len(HYPSO_STOPS), rows))

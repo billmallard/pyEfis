@@ -101,7 +101,7 @@ def test_halo_ring_lies_wholly_outside_the_arrow():
 # --- layer order: the radar is under every symbol ---------------------------
 
 #: The layers the radar sits over: background imagery, not symbols.
-UNDER_RADAR = {"terrain", "rivers", "roads"}
+UNDER_RADAR = {"terrain", "charts", "rivers", "roads"}
 
 
 def _registry():

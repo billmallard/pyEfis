@@ -51,6 +51,7 @@ from pyefis.screens.screenbuilder_factory import (
     INSTRUMENT_FACTORIES,
     REGISTRY,
 )
+from pyefis.screens import instrument_spec as ispec
 from pyefis.screens.screenbuilder_preferences import DEFAULT_FONT_FAMILY
 
 # v3: instruments migrated to screenbuilder_factory.REGISTRY are sourced from
@@ -59,6 +60,9 @@ from pyefis.screens.screenbuilder_preferences import DEFAULT_FONT_FAMILY
 # type is now migrated; the curated metadata in this module is empty.)
 # v4: every instrument entry carries an `encoder` block -- how it takes the
 # screen knob and which knob options it honours (pyEfis #97).
+# Still v4: an option field may carry group/tier/unit/depends_on/doc/token and
+# the schema lists option_groups/option_tiers (DSC1). The keys are additive, so
+# an editor that ignores them reads the schema as before.
 SCHEMA_VERSION = 4
 
 # ---------------------------------------------------------------------------
@@ -119,18 +123,19 @@ _LAYOUT_FIELDS = {
 }
 
 # Options accepted by (almost) every instrument, forwarded by the factory.
-# font_family is an enum of fonts reliably present on a stock Raspberry Pi OS
-# (the DejaVu family -- pyEfis bundles no fonts of its own). Instrument-style
-# segmented fonts (DSEG7/DSEG14) would need a delivered font pack first.
+# font_family is an enum of fonts reliably present on a device: the DejaVu
+# family of a stock Raspberry Pi OS, and B612, which pyEfis bundles
+# (src/pyefis/fonts, FONT1). Instrument-style segmented fonts (DSEG7/DSEG14)
+# would need a delivered font pack first.
 _COMMON_OPTIONS = {
     "font_family": {
         # The screen builder's default, which every instrument draws in when
         # its config names none -- including value_text, whose widget
         # constructor says Open Sans but is always handed this one.
         "type": "enum", "default": DEFAULT_FONT_FAMILY, "label": "Font family",
-        # DejaVu ships on every Pi. The clean sans-serifs (B612 = the Airbus
-        # cockpit font; Inter/Roboto/Open Sans/Noto) are delivered by the font
-        # pack and loaded as web fonts in the editor for live preview.
+        # DejaVu ships on every Pi, and pyEfis bundles B612 (FONT1). The other
+        # sans-serifs (Inter/Roboto/Open Sans/Noto) are delivered by the font
+        # pack. The editor loads them as web fonts for live preview.
         "enum": ["DejaVu Sans Condensed", "DejaVu Sans", "DejaVu Sans Mono",
                  "B612", "Inter", "Roboto", "Open Sans"],
     },
@@ -208,6 +213,14 @@ def _prop_to_field(p):
         field["step"] = p.step
     if p.help:
         field["help"] = p.help
+    # Presentation (DSC1). group and tier are always present, null until the
+    # option is sorted, so the editor can tell "not yet sorted" from a typo;
+    # the rest appear only when the option sets them.
+    field["group"] = p.group or None
+    field["tier"] = p.tier or None
+    for key in ("unit", "depends_on", "doc", "token"):
+        if getattr(p, key):
+            field[key] = getattr(p, key)
     if p.kind == "aircraft_ref":
         # The editor fetches the picker's items from the refs endpoint for
         # `source`; the configurator's resolver writes `resolves` onto the
@@ -344,6 +357,10 @@ _ACTIONS = [
     # --- screen navigation ---
     {"verb": "show screen", "label": "Show screen", "group": "screen",
      "arg": {"kind": "screen"}, "help": "jump to a named screen"},
+    {"verb": "show screen for", "label": "Show screen for instrument",
+     "group": "screen", "arg": {"kind": "string"},
+     "help": "'<instrument type>, <screen>': stay on the showing screen if it "
+             "holds that instrument (in any tab), else jump to the screen"},
     {"verb": "show next screen", "label": "Next screen", "group": "screen",
      "arg": {"kind": "none"}, "help": "cycle to the next screen"},
     {"verb": "show previous screen", "label": "Previous screen", "group": "screen",
@@ -524,6 +541,12 @@ def build_schema():
         },
         "layout_fields": _LAYOUT_FIELDS,
         "common_options": _COMMON_OPTIONS,
+        # The closed lists an option's `group` and `tier` come from, in the
+        # order the properties panel shows them.
+        "option_groups": [
+            {"id": gid, "label": label, "help": hint}
+            for gid, (label, hint) in ispec.PROP_GROUPS.items()],
+        "option_tiers": list(ispec.PROP_TIERS),
         "categories": sorted(categories),
         "instruments": instruments,
         "actions": _ACTIONS,

@@ -128,3 +128,13 @@ def test_the_radio_demo_seeds_each_radios_contract(fix):
     assert fix.db.get_item("NAV1ID").value == "RZS"
     assert fix.db.get_item("NAV1TYPE").value == 1.0
     assert fix.db.get_item("NAVCMD1").value == ""
+
+
+def test_the_xpdr_demo_seeds_the_transponder_contract(fix):
+    """xpdr renders its palette thumbnail from the XPDR1 keys, typed as the
+    gateway types them (XPDR3); the record's preview values."""
+    render_instrument._demo_xpdr("xpdr")
+    assert fix.db.get_item("XPDRCODE").value == 1200
+    assert fix.db.get_item("XPDRMODE").value == 3
+    assert fix.db.get_item("XPDRFLTID").value == "N827MP"
+    assert fix.db.get_item("XPDRCMD").value == ""

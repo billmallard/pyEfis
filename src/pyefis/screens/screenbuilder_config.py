@@ -36,10 +36,12 @@ def is_disabled(config, preferences):
 
     if isinstance(disabled, str):
         check_not = disabled.split(" ")
+        # A flag missing from an older preferences.yaml reads as off, so a
+        # newer include does not break the screen (FUEL_COMPUTER, FUELC9).
         enabled_preferences = preferences["enabled"]
         if check_not[0].lower() == "not":
-            return enabled_preferences[check_not[1]]
-        return not enabled_preferences[disabled]
+            return enabled_preferences.get(check_not[1], False)
+        return not enabled_preferences.get(disabled, False)
 
     return False
 

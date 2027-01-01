@@ -131,6 +131,12 @@ def _build(qtbot, type_, options, size):
         "encoder": None, "encoder_button": None, "encoder_timeout": None,
     })
     qtbot.addWidget(parent)
+    # pytest-qt holds its widgets weakly, and the parent and its Screen refer
+    # to each other, so a closed screen is a garbage cycle the collector frees
+    # at any allocation: once from inside its own gauge's flag slot, which
+    # then drew on a deleted widget (CIFLAKE2, pyEfis #1024). Hold every
+    # screen until the test ends; pytest-qt's teardown deletes them.
+    qtbot.__dict__.setdefault("_held_screens", []).append(parent)
     screen = Screen(parent)
     screen.screenName = "TEST"
     parent.resize(*size)
@@ -157,8 +163,7 @@ def _differing(a, b):
     return sum(a[1][i:i + 4] != b[1][i:i + 4] for i in range(0, len(a[1]), 4))
 
 
-@pytest.mark.parametrize("type_", sorted(CASES))
-def test_a_missing_key_draws_the_fail_look(type_, fix, qtbot, caplog):
+def _a_missing_key_draws_the_fail_look(type_, fix, qtbot, caplog):
     options, keys, size = CASES[type_]
 
     _bare(fix, keys)
@@ -188,6 +193,23 @@ def test_a_missing_key_draws_the_fail_look(type_, fix, qtbot, caplog):
         f"({differing} pixels differ)")
     # A missing key is named in the log, so an install can find it.
     assert any(k in caplog.text for k in keys), caplog.text
+
+
+
+# numeric_display is the PFD's numeric VS readout, so its case cites
+# VSI-ANN-002 and runs apart from the other types.
+VS_READOUT = "numeric_display"
+
+
+@pytest.mark.parametrize("type_", sorted(set(CASES) - {VS_READOUT}))
+def test_a_missing_key_draws_the_fail_look(type_, fix, qtbot, caplog):
+    _a_missing_key_draws_the_fail_look(type_, fix, qtbot, caplog)
+
+
+def test_vs_readout_on_a_missing_key_draws_the_fail_look(fix, qtbot, caplog):
+    """VSI-TC-010 | VSI-ANN-002 | The numeric VS readout built on a key the
+    database does not define shows the fail look, and the log names the key."""
+    _a_missing_key_draws_the_fail_look(VS_READOUT, fix, qtbot, caplog)
 
 
 def test_a_button_on_a_missing_key_builds_and_cannot_act(fix, qtbot, caplog):

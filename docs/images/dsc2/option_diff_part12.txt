@@ -1,0 +1,264 @@
+Option descriptor diff, part 12 (the remaining short lists): origin/dev (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+options changed: 31 (about 1, checklist 7, fuel_load 1, heading_display 2, listbox 1, static_text 3, tab_section 4, vsi_pfd 4, weather_page 4, weston 4)
+fields changed, options per field: depends_on 2, doc 3, group 31, help 15, maximum 1, tier 31, unit 2
+fields that reach the widget (kind, default, enum, apply, binding, token, step), and labels, changed: 0
+
+Options whose range changed (the configurator refuses a save outside it). Every value in pyEfis and makerplane-data configs and tests fits:
+  tab_section.default_tab: 0 to 20 none
+
+about.back_screen.group
+  - ''
+  + 'behaviour'
+about.back_screen.help
+  - 'screen the Back button returns to'
+  + 'the screen the Back key returns to, by its name in the panel; the data status screen unless set'
+about.back_screen.tier
+  - ''
+  + 'basic'
+checklist.checklists.doc
+  - ''
+  + 'Widgets-Text-and-Interactive#checklist'
+checklist.checklists.group
+  - ''
+  + 'data'
+checklist.checklists.help
+  - 'inline checklist set: a list of checklist objects, each {id, title, category, sections|items} (challenge/response items). Phase 1 authors this by hand; later the configurator builds it per-aircraft'
+  + 'the checklists this instrument offers, each with a title, a category and its challenge and response items, optionally in sections'
+checklist.checklists.tier
+  - ''
+  + 'basic'
+checklist.current_color.group
+  - ''
+  + 'colour'
+checklist.current_color.tier
+  - ''
+  + 'advanced'
+checklist.done_color.group
+  - ''
+  + 'colour'
+checklist.done_color.tier
+  - ''
+  + 'advanced'
+checklist.hmi_group.group
+  - ''
+  + 'controls'
+checklist.hmi_group.help
+  - "optional name so a Button's 'checklist ...' actions can target this checklist; blank = every checklist on the screen"
+  + 'a name screen buttons use to work this checklist when a screen has more than one; blank answers every button'
+checklist.hmi_group.tier
+  - ''
+  + 'advanced'
+checklist.response_color.group
+  - ''
+  + 'colour'
+checklist.response_color.tier
+  - ''
+  + 'advanced'
+checklist.section_color.group
+  - ''
+  + 'colour'
+checklist.section_color.tier
+  - ''
+  + 'advanced'
+checklist.text_color.group
+  - ''
+  + 'colour'
+checklist.text_color.tier
+  - ''
+  + 'advanced'
+fuel_load.start_default.group
+  - ''
+  + 'behaviour'
+fuel_load.start_default.tier
+  - ''
+  + 'basic'
+heading_display.bg_color.group
+  - ''
+  + 'colour'
+heading_display.bg_color.help
+  - 'background-box fill colour'
+  + 'fill colour of the box behind the heading, at the background opacity'
+heading_display.bg_color.tier
+  - ''
+  + 'advanced'
+heading_display.fg_color.group
+  - ''
+  + 'colour'
+heading_display.fg_color.help
+  - 'heading-text colour'
+  + 'colour of the heading digits and the degree sign in the box'
+heading_display.fg_color.tier
+  - ''
+  + 'advanced'
+listbox.lists.doc
+  - ''
+  + 'Widgets-Text-and-Interactive#listbox'
+listbox.lists.group
+  - ''
+  + 'data'
+listbox.lists.help
+  - 'selectable lists -- list of {name, file} entries'
+  + "the lists the box offers: each has a name shown to pick it and a list file read from the panel's config folder"
+listbox.lists.tier
+  - ''
+  + 'basic'
+static_text.alignment.group
+  - ''
+  + 'text'
+static_text.alignment.help
+  - 'horizontal text alignment within the widget'
+  + 'where the text sits across the box: AlignLeft, AlignCenter or AlignRight'
+static_text.alignment.tier
+  - ''
+  + 'advanced'
+static_text.font_mask.group
+  - ''
+  + 'text'
+static_text.font_mask.help
+  - 'widest string the text reserves space for (sizing)'
+  + 'the widest text you expect, as sample characters: the text is sized so it fits. Empty: sized to the box height'
+static_text.font_mask.tier
+  - ''
+  + 'advanced'
+static_text.text.group
+  - ''
+  + 'text'
+static_text.text.help
+  - 'the fixed text to display'
+  + 'the words the box shows; they never change while the panel runs'
+static_text.text.tier
+  - ''
+  + 'basic'
+tab_section.bg_color.group
+  - ''
+  + 'colour'
+tab_section.bg_color.tier
+  - ''
+  + 'advanced'
+tab_section.default_tab.group
+  - ''
+  + 'behaviour'
+tab_section.default_tab.help
+  - 'tab index shown on screen load/power-up -- always this fixed tab, never the last one selected (v1, see pyEfis#131 open question 2)'
+  + 'which tab shows when the screen opens, counting from 0 for the first; it always opens there, not on the tab last used. A number past the last tab opens the first'
+tab_section.default_tab.maximum
+  - None
+  + 20
+tab_section.default_tab.tier
+  - ''
+  + 'basic'
+tab_section.default_tab.unit
+  - ''
+  + 'none'
+tab_section.fg_color.group
+  - ''
+  + 'colour'
+tab_section.fg_color.tier
+  - ''
+  + 'advanced'
+tab_section.tab_position.group
+  - ''
+  + 'display'
+tab_section.tab_position.tier
+  - ''
+  + 'advanced'
+vsi_pfd.touch_edit.depends_on
+  - ''
+  + 'vs_box'
+vsi_pfd.touch_edit.group
+  - ''
+  + 'controls'
+vsi_pfd.touch_edit.tier
+  - ''
+  + 'advanced'
+vsi_pfd.vs_box.group
+  - ''
+  + 'display'
+vsi_pfd.vs_box.tier
+  - ''
+  + 'basic'
+vsi_pfd.vs_bug.group
+  - ''
+  + 'display'
+vsi_pfd.vs_bug.tier
+  - ''
+  + 'advanced'
+vsi_pfd.vs_bug_color.depends_on
+  - ''
+  + 'vs_bug'
+vsi_pfd.vs_bug_color.group
+  - ''
+  + 'colour'
+vsi_pfd.vs_bug_color.tier
+  - ''
+  + 'advanced'
+weather_page.nasr_db_path.doc
+  - ''
+  + 'Widgets-Navigation#weather_page'
+weather_page.nasr_db_path.group
+  - ''
+  + 'data'
+weather_page.nasr_db_path.help
+  - "NASR airports.sqlite for the nearest airport (same path as the flight plan's nasr_db_path); blank: NRST shows no station"
+  + 'the airport database from the navdata pack on the device, used to find the nearest airport; the same file the flight plan uses. Empty: NRST shows no station'
+weather_page.nasr_db_path.tier
+  - ''
+  + 'basic'
+weather_page.refresh_s.group
+  - ''
+  + 'behaviour'
+weather_page.refresh_s.tier
+  - ''
+  + 'advanced'
+weather_page.refresh_s.unit
+  - ''
+  + 's'
+weather_page.station.group
+  - ''
+  + 'data'
+weather_page.station.tier
+  - ''
+  + 'basic'
+weather_page.station_source.group
+  - ''
+  + 'data'
+weather_page.station_source.tier
+  - ''
+  + 'basic'
+weston.args.group
+  - ''
+  + 'data'
+weston.args.help
+  - 'arguments passed to the command'
+  + 'the arguments passed to that program, written as one line. Required; leave it empty for none'
+weston.args.tier
+  - ''
+  + 'basic'
+weston.command.group
+  - ''
+  + 'data'
+weston.command.help
+  - 'program to launch inside the compositor'
+  + 'the program the compositor runs inside this panel cell. Required'
+weston.command.tier
+  - ''
+  + 'basic'
+weston.ini.group
+  - ''
+  + 'data'
+weston.ini.help
+  - 'path (under the config dir) to weston.ini'
+  + "the compositor's settings file, named relative to the panel's config folder. Required"
+weston.ini.tier
+  - ''
+  + 'basic'
+weston.socket.group
+  - ''
+  + 'data'
+weston.socket.help
+  - 'weston -S socket name'
+  + 'the name of the socket the embedded compositor opens; the program inside it connects by this name. Required'
+weston.socket.tier
+  - ''
+  + 'basic'

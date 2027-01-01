@@ -35,6 +35,12 @@ class HorizontalBar(AbstractGauge):
         self.segment_gap_percent = 0.01
         self.segment_alpha = 180
         self.bar_divisor = 4.5
+        # The trim look (TRIMIND1, docs/trim_indicator.md), as VerticalBar's:
+        # low_label at the left end, high_label at the right, the pointer
+        # under the scale.
+        self.bar_style = "bar"
+        self.high_label = ""
+        self.low_label = ""
     def getRatio(self):
         # Return X for 1:x specifying the ratio for this instrument
         return 2
@@ -59,6 +65,10 @@ class HorizontalBar(AbstractGauge):
         self.nameTextRect = QRectF(1, 0, self.width(), self.section_size * 2.4)
         self.valueTextRect = QRectF(1, self.section_size * 8,
                                     self.width()-5, self.section_size * 4)
+        self.labelFont = QFont(self.font_family)
+        self.labelFont.setPixelSize(qRound(self.section_size * 2))
+        self.labelRect = QRectF(1, self.section_size * 9.6,
+                                self.width() - 2, self.section_size * 2.4)
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -102,6 +112,9 @@ class HorizontalBar(AbstractGauge):
         #pen.setColor(self.valueColor)
         #p.setPen(pen)
         opt = QTextOption(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
+        if self.bar_style == "trim" and (self.low_label or self.high_label):
+            # The end labels hold the corners.
+            opt = QTextOption(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom)
         if self.show_value: 
             if self.font_ghost_mask:
                 alpha = self.valueColor.alpha()
@@ -113,6 +126,10 @@ class HorizontalBar(AbstractGauge):
             pen.setColor(self.valueColor)
             p.setPen(pen)
             p.drawText(self.valueTextRect, self.valueText, opt)
+
+        if self.bar_style == "trim":
+            self.paintTrim(p)
+            return
 
         # Draws the bar
         p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
@@ -145,6 +162,16 @@ class HorizontalBar(AbstractGauge):
             x = self.interpolate(self.highAlarm, self.width())
             p.drawRect(QRectF(x, self.barTop,
                               self.width() - x, self.barHeight))
+        if self.redDepth > 0:
+            # The red band below the calibrated zero, over any low band.
+            x = self.interpolate(self.lowRange, self.width())
+            p.drawRect(QRectF(0, self.barTop, x, self.barHeight))
+            # The zero mark, past both ends of the pointer, so it shows when
+            # the tank reads empty (Bill, AER-8278).
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(self.penColor)
+            p.drawRect(QRectF(x - 1, self.barTop - 6, 2, self.barHeight + 12))
+            p.setPen(pen)
 
 
         # Draw black bars to create segments
@@ -177,3 +204,53 @@ class HorizontalBar(AbstractGauge):
             p.setBrush(QColor(0, 0, 0, self.segment_alpha))
             p.drawRect(QRectF(x, self.barTop, self.width() - x, self.barHeight))
 
+
+    def valueX(self, value):
+        """The x of ``value`` on the scale, held to the scale's ends."""
+        return min(max(self.interpolate(value, self.width()), 0), self.width())
+
+    def scaleRect(self):
+        return QRectF(0, self.barTop, self.width(), self.barHeight)
+
+    def pointerPolygon(self):
+        """The pointer: a triangle under the scale, its tip on the scale's
+        edge at the value."""
+        x = self.valueX(self._value)
+        bottom = self.barTop + self.barHeight
+        depth = self.section_size * 1.6
+        return QPolygonF([QPointF(x, bottom),
+                          QPointF(x - depth * 0.6, bottom + depth),
+                          QPointF(x + depth * 0.6, bottom + depth)])
+
+    def paintTrim(self, p):
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(helpers.TRIM_SCALE_COLOR)
+        p.drawRect(self.scaleRect())
+        band = self.takeoffBand()
+        if band is not None:
+            x_lo, x_hi = self.valueX(band[0]), self.valueX(band[1])
+            p.setBrush(self.safeColor)
+            p.drawRect(QRectF(x_lo, self.barTop, x_hi - x_lo, self.barHeight))
+        if self.scaleLow < 0 < self.highRange:
+            # Neutral: across the scale and up above it, clear of the
+            # pointer underneath.
+            p.setBrush(self.textColor)
+            top = self.barTop - self.section_size * 0.6
+            p.drawRect(QRectF(self.valueX(0) - 1, top, 2,
+                              self.barTop + self.barHeight - top))
+        p.setPen(self.textColor)
+        p.setFont(self.labelFont)
+        if self.low_label:
+            p.drawText(self.labelRect, self.low_label,
+                       QTextOption(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom))
+        if self.high_label:
+            p.drawText(self.labelRect, self.high_label,
+                       QTextOption(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom))
+        if self.failed:
+            helpers.draw_failed_tape_x(p, self.scaleRect())
+            return
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setPen(QPen(QColor(Qt.GlobalColor.black), 1))
+        p.setBrush(self.penColor)
+        p.drawPolygon(self.pointerPolygon())

@@ -1,0 +1,28 @@
+type: simple
+text: "TRK UP"
+dbkey: TSBTN{id}66
+bg_color: "#101418"
+fg_color: "#00ffff"
+# Switches the moving map between track up and north up (MAPORIENT1,
+# CAP-1104). MAPORIENT is the orientation: 0 track up, 1 north up, shared by
+# every map and head. A map follows it only if its orientation_key names
+# MAPORIENT; the navigation display stays track up whatever it says. The
+# label shows the orientation: TRK UP or N UP. The span 2 is explicit, as on
+# the STYLE button, so the press stays on the two orientations whatever max
+# a gateway gives the key. A control head pulses this slot (the data binding beside
+# it, which the Tessera map page's ORIENT key pulses), so a press acts on
+# every screen.
+condition_keys:
+  - MAPORIENT
+conditions:
+  - when: "CLICKED eq true"
+    actions:
+      - change value wrap: "MAPORIENT, 1, 2"
+  - when: "MAPORIENT eq 1"
+    actions:
+      - set text: "N UP"
+    continue: true
+  - when: "MAPORIENT ne 1"
+    actions:
+      - set text: "TRK UP"
+    continue: true

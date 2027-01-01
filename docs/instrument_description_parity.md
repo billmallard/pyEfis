@@ -32,8 +32,8 @@ While the value is live (`NUMOK` 50.91, `NUMLOWWARN` 18.46, `NUMHIGHALARM` 95.19
 |---|---|---|---|
 | live | caution regions and a value past a warn limit in yellow `#ffff00` | in amber `#ffaa00` | The style contract's `state.caution` is amber (`color_tokens.py`); `AbstractGauge` predates it. Not a ruling: the shipped widget's own colour |
 | live | units text from the key (`°C`) | literal text in the file (`degC`) | A description reads only a key's value, flags and limits (B3). A unit is the builder's literal; the format has no field for a key's units |
-| bad | bar, indicator and every text grey (`#808080`, `#a0a0a4`); last value | bar in full colour; indicator and value amber; name and units white; last value | INS8 ruling (Bill, 2026-11-26, packet AER-6670): the IFLAG reference look, amber on bad |
-| old | as bad: last value, all grey | indicator removed; value replaced by red `XXX`; bands at 40 percent alpha | Ruling: old draws as fail |
+| bad | bar, indicator, name and units grey (`#808080`, `#a0a0a4`); last value in amber `#ffb000` (IFLAG2) | bar in full colour; indicator and value amber; name and units white; last value | INS8 ruling (Bill, 2026-11-26, packet AER-6670): the IFLAG reference look, amber on bad. The widget's number took it in IFLAG2 (Bill, 2026-12-23); its bar and indicator stay grey |
+| old | as fail, since IFLAG2 (Bill, 2026-12-23): indicator parked at 0, grey; value `xxx` grey | indicator removed; value replaced by red `XXX`; bands at 40 percent alpha | Ruling: old draws as fail. The two sides now differ on old only as they do on fail |
 | fail | indicator parked at 0 (x 0), grey; value `xxx` grey | indicator removed; red `XXX`; bands at 40 percent alpha | Ruling: a pointer parked at zero on a dead sender reads as zero (study section 6, AC 23.1311-1C 18.1) |
 | bad, old, fail | name and units grey | name and units stay white | The family dims only value-bound elements and bands; a label is static text |
 | all | overlapping rects: the whole bar green, then warn and alarm painted over it | one region per limit, side by side | Same visible bar; the described list has no hidden overdraw |

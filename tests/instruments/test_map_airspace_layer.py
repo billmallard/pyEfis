@@ -150,6 +150,18 @@ def test_airspace_is_second_in_the_layer_panel(fix, qtbot):
     assert ids[:2] == ["airports", "airspace"]
 
 
+@pytest.mark.parametrize("option,word", [
+    ("declutter", "airspace"),      # hides at level 4 with navaids/airports
+    ("layer_panel", "airspace"),    # second toggle in the panel
+    ("layer_keys", "MAPAIRSPACE"),  # bound with the other layer keys
+])
+def test_moving_map_help_names_airspace(option, word):
+    # The editor and the generated wiki table read these strings (pyEfis#866).
+    from pyefis.screens import screenbuilder_factory as factory
+    props = {p.name: p for p in factory.REGISTRY["moving_map"].properties}
+    assert word in props[option].help
+
+
 def _define_mapairspace(fix, value=True):
     """fix-gateway AIRSP4's key: bool, initial on, persisted."""
     fix.db.define_item("MAPAIRSPACE", "MAPAIRSPACE", "bool", 0, 1, "", 50000,

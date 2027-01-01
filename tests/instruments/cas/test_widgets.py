@@ -9,8 +9,8 @@ real grab; writes are asserted on the bytes queued to fix-gateway.
 import logging
 
 import pytest
-from PyQt6.QtCore import QPointF, QRect, Qt
-from PyQt6.QtGui import QColor, QImage
+from PyQt6.QtCore import QPointF, QRect, QRectF, Qt
+from PyQt6.QtGui import QColor, QFontMetricsF, QImage
 from PyQt6.QtWidgets import QWidget
 
 from pyefis import fix_watchdog
@@ -185,6 +185,139 @@ def test_exactly_full_window_has_no_plus_k(cas_db, qtbot):
     clock = Clock()
     w = _window(qtbot, clock, lines=4)
     assert [kind for _, kind in w.rows()] == ["line"] * 4
+
+
+# -- CASW-WIN-006 --------------------------------------------------------------
+
+#: The Beelink managed screen's CAS tab (``lines: 5``): the pane measured off
+#: the clipped frame in fix-gateway doc/evidence/aer-8623-fgcmon/xplane/xp1/
+#: frames/miscompare.png (a 640 x 122 tile, so rows 133 high).
+PANE_W, PANE_H, PANE_LINES = 662, 665, 5
+
+#: Each FGCMON line, as fix-gateway's connections/cas.yaml raises it.
+FGCMON = ["3|0|APMISCMP|AP MISCOMPARE|HANDS ON THE CONTROLS",
+          "3|0|APLIMIT|AP LIMIT|HANDS ON THE CONTROLS",
+          "2|0|APMISTRK|AP MISTRACK|"]
+
+
+def _painted(monkeypatch):
+    """Record every tile handed to ``paint_tile``, with its pixel size."""
+    calls = []
+    real = tiles.paint_tile
+
+    def spy(p, rect, tile, **kw):
+        calls.append((QRectF(rect), tile, kw))
+        return real(p, rect, tile, **kw)
+
+    monkeypatch.setattr(tiles, "paint_tile", spy)
+    return calls
+
+
+def _clipped(widget, calls):
+    """``[(line, needed, drawn)]`` for each left-aligned line whose text is
+    wider than the space ``paint_tile`` draws it in: the tile less half its
+    border each side (the drawn box) less the caption's inset each side."""
+    out = []
+    for rect, tile, kw in calls:
+        px = kw["px"]
+        fm = QFontMetricsF(tiles.font(widget.font_family, px), widget)
+        drawn = rect.width() - kw["border_px"] - 2 * px * 0.4
+        need = fm.horizontalAdvance(tile.text)
+        if need > drawn:
+            out.append((tile.text, round(need, 1), round(drawn, 1)))
+    return out
+
+
+@pytest.mark.parametrize("slot", FGCMON)
+def test_a_line_and_its_detail_are_drawn_whole(cas_db, qtbot, monkeypatch,
+                                               slot):
+    """CASW-WIN-006 (CASCLIP1): on the managed screen's CAS tab, "AP
+    MISCOMPARE  HANDS ON THE CONTROLS" was cut to "...THE CONTRO": the fit
+    gave up after 60 one-pixel steps on a 133 px row and kept a size that did
+    not fit. Every FGCMON line now fits the width it is drawn in."""
+    cas_db([slot])
+    clock = Clock()
+    w = _window(qtbot, clock, lines=PANE_LINES, w=PANE_W, h=PANE_H)
+    calls = _painted(monkeypatch)
+    _grab(w, ON, clock)
+    assert [t.text for _, t, _ in calls] == [w.rows()[0][0].text]
+    assert _clipped(w, calls) == []
+
+
+def test_all_three_fgcmon_lines_together_are_drawn_whole(cas_db, qtbot,
+                                                         monkeypatch):
+    """CASW-WIN-006: the three at once, one size for the block."""
+    cas_db(FGCMON)
+    clock = Clock()
+    w = _window(qtbot, clock, lines=PANE_LINES, w=PANE_W, h=PANE_H)
+    calls = _painted(monkeypatch)
+    _grab(w, ON, clock)
+    assert len(calls) == 3
+    assert len({kw["px"] for _, _, kw in calls}) == 1
+    assert _clipped(w, calls) == []
+
+
+def test_a_wide_window_keeps_a_line_inside_its_border(cas_db, qtbot,
+                                                      monkeypatch):
+    """CASW-WIN-006: where the row height, not the width, sets the size, the
+    border and the caption's inset must still be counted. The window is made
+    just wide enough for the old measure (the tile less 4 pads) at the
+    height's size, which is wider than the space the line is drawn in."""
+    line = "AP MISCOMPARE  HANDS ON THE CONTROLS"
+    cas_db(["3|0|APMISCMP|AP MISCOMPARE|HANDS ON THE CONTROLS"])
+    clock = Clock()
+    h = 128.0
+    pad = h * 0.08
+    box_h = h - pad
+    w = _window(qtbot, clock, lines=1, w=100, h=int(h))
+    texts = [line, "GATEWAY LINK LOST"]
+    px = tiles.fit_px(w, w.font_family, texts, 1e6, box_h * 0.8, box_h * 0.7)
+    fm = QFontMetricsF(tiles.font(w.font_family, px), w)
+    need = max(fm.horizontalAdvance(t) for t in texts)
+    assert px * 0.8 + box_h * 0.06 > 4 * pad    # the old measure is too wide
+    w.resize(int(need + 1 + 6 * pad) + 1, int(h))
+    calls = _painted(monkeypatch)
+    _grab(w, ON, clock)
+    assert _clipped(w, calls) == []
+
+
+def test_the_full_list_draws_a_line_and_its_detail_whole(cas_db, qtbot,
+                                                         monkeypatch):
+    """CASW-WIN-006: the full list fits its lines the same way."""
+    cas_db(FGCMON)
+    clock = Clock()
+    host = QWidget()
+    qtbot.addWidget(host)
+    host.resize(PANE_W, PANE_H)
+    w = cas.CASWindow(host, model=_model(clock), clock=clock)
+    w.lines = PANE_LINES
+    w.resize(PANE_W, PANE_H)
+    calls = _painted(monkeypatch)
+    lst = w.open_full_list()
+    lst.grab()
+    assert [t.text for _, t, _ in calls][:3] == [
+        "AP MISCOMPARE  HANDS ON THE CONTROLS",
+        "AP LIMIT  HANDS ON THE CONTROLS", "AP MISTRACK"]
+    assert _clipped(w, calls) == []
+
+
+def test_a_window_that_already_fitted_is_drawn_unchanged(cas_db, qtbot,
+                                                         monkeypatch):
+    """CASW-WIN-006: the new limit binds only where a line would run under
+    the border, so a short line in an ordinary window keeps the size the
+    old measure (the tile less 4 pads) gave it."""
+    cas_db(["2|0|NAVFAIL|NAV FAIL|"])
+    clock = Clock()
+    w = _window(qtbot, clock)
+    calls = _painted(monkeypatch)
+    _grab(w, ON, clock)
+    (rect, _, kw), = calls
+    row = w.row_rects()[0]
+    pad = max(1.0, row.height() * 0.08)
+    old = tiles.fit_px(w, w.font_family, ["NAV FAIL", "GATEWAY LINK LOST"],
+                       rect.width() - 4 * pad, rect.height() * 0.8,
+                       rect.height() * 0.7)
+    assert kw["px"] == old
 
 
 # -- CASW-ACK-001 (widget) / CASW-WIN-005 --------------------------------------

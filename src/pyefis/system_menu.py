@@ -62,14 +62,14 @@ import logging
 import math
 import time
 
-from PyQt6.QtCore import QEvent, QObject, QRectF, Qt, QTimer
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QPainter, QWindow
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QLabel, QPushButton,
                              QVBoxLayout, QWidget)
 
 from pyefis import display_metrics
 from pyefis import pitch_offset
-from pyefis.instruments import edit_focus
+from pyefis.instruments import edit_focus, touch_adjust
 from pyefis.screens.instrument_table import instrument
 
 log = logging.getLogger(__name__)
@@ -196,6 +196,16 @@ class SwipeFilter(QObject):
         self.window = window
         self.menu = menu
         self.rec = recogniser
+
+    def in_start_zone(self, global_pos):
+        """Is ``global_pos`` in the swipe's start zone? Registered with
+        ``touch_adjust`` (TOUCHADJ1): a drag never starts there, so a swipe
+        that begins on a focused value in the corner opens the menu without
+        first stepping the value."""
+        local = self.window.mapFromGlobal(QPointF(global_pos))
+        size = self.window.size()
+        self.rec.resize(size.width(), size.height())
+        return self.rec.in_zone(local.x(), local.y())
 
     def _ours(self, obj):
         handle = getattr(self.window, "windowHandle", None)
@@ -743,6 +753,7 @@ def initialize(window, fix, screens):
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(menu.swipe)
+        touch_adjust.add_exclusion(menu.swipe.in_start_zone)
         x0, y1 = rec.zone()
         log.info("system menu: corner swipe on (start x >= %.0f, y <= %.0f px; "
                  "%.1f px/mm)", x0, y1, ppm)

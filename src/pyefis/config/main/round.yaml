@@ -1,0 +1,25 @@
+  # Round gauge process (RND1a, CAP-124): one 480x480 round face, run as a
+  # second pyEfis beside the main display. Loaded by the round_att.yaml,
+  # round_hsi.yaml and round_eng.yaml top-level configs, each of which sets
+  # defaultScreen after this include. See docs/round_gauges.md.
+
+  # The same fix-gateway the main display uses: the gauge is an ordinary FIX
+  # client and writes nothing of its own (no bindings, no outputs).
+  FixServer: 127.0.0.1
+  FixPort: 3490
+
+  # The display's own node, so a touch button key ({id}) can never collide
+  # with the main display's (nodeID 1).
+  nodeID: 2
+
+  # A fixed 480x480 window, not full screen. On X11 the window lands where
+  # -geometry 480x480+X+Y on the command line puts it; see the doc.
+  screenFullSize: False
+  screenWidth: 480
+  screenHeight: 480
+  screenColor: (0,0,0)
+
+  # The main display already plays the crew alert tones; a second player
+  # would double every tone.
+  AuralEnabled: false
+

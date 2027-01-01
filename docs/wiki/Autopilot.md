@@ -13,6 +13,97 @@ pyEFIS gives you two instruments for it:
 Both draw only what the autopilot reports on the FIX keys. A key never lights
 because you pressed it.
 
+## Limitations
+
+When the autopilot is fix-gateway's guidance computer, on an installation with
+one fix-gateway computer (every installation today):
+
+- **Disengage the autopilot below 500 ft AGL on approach, coupled to an
+  altitude or a vertical speed, and below 800 ft AGL in all other
+  operations.** "All other operations" includes the climb after takeoff: do
+  not engage it below 800 ft AGL.
+- **Do not count on `LVL` below 1,500 ft AGL.** If the autopilot itself is at
+  fault, `LVL` pressed from a steep descent may not recover in time below that
+  height. Recover by hand.
+- **Nothing enforces this.** The autopilot does not know your height above the
+  ground. It will not refuse to engage, warn you or disconnect when you go
+  below these heights. Watching them is your job. Use them as a personal
+  minimum; you may hand-fly lower.
+
+**Why these heights.** A certified autopilot publishes the heights below which
+it is not used. They come from how much altitude is lost when it misbehaves,
+counted from when the pilot is warned (FAA AC 23-17C, the section on 23.1329,
+paragraphs 2b and 3b(3)). These are twice the loss, measured on a simulator
+model of an SR22, counted from the autopilot's early caution (`AP MISTRACK`
+when the airplane drifts from what you asked for), in modelled moderate
+turbulence: about one fault in a hundred would lose more than half the figure.
+For comparison, a Garmin GFC 500 in a Cessna 172 is limited to 200 ft AGL on
+approach and 800 ft AGL otherwise (AFMS 190-02291-02 Rev. 9, section 2).
+
+**What they rest on.** They are planning figures from a model, not shown in an
+airplane. They assume the early caution works: it has no self-check yet, and if
+it failed without a word, the loss would be about 900 ft on approach and
+1,300 ft otherwise. `LVL` itself, from a steep descent, can lose about 250 ft
+before it levels even when nothing is wrong. It is not a low-altitude recovery.
+An installation with two fix-gateway computers would earn lower heights (200 ft
+on approach and 500 ft otherwise is the target); none exists yet.
+
+Keep your eyes on the VSI and altimeter while the autopilot flies, most of all
+near the ground. The measured basis and what is left to show are in
+fix-gateway's flight guidance design,
+[section 9.12](https://github.com/billmallard/fix-gateway/blob/dev/doc/flight_guidance.md#912-limitations-the-minimum-use-heights-apmuh1)
+and [section 9.13](https://github.com/billmallard/fix-gateway/blob/dev/doc/flight_guidance.md#913-the-provider-monitoring-contract-and-the-tiers-ilmon1).
+
+### What your servo controller brings
+
+The guidance computer works out the pitch and bank. The servo controller (the
+box that drives the servos) flies them. Every servo controller says what
+protection of its own it brings: limits it holds whatever it is told, an
+attitude sensor of its own, air data of its own, a check of its air data
+against a source no air pressure moves. One that says nothing is treated as
+bringing nothing. The monitors in the guidance computer are the same whatever
+the box brings.
+
+When you press `AP` or `LVL`, the guidance computer checks two things before it
+engages a servo controller that flies pitch and bank:
+
+| If the servo controller... | You see | The autopilot |
+|---|---|---|
+| has no limits of its own | **AP refused: servo controller has no limits of its own** | stays off |
+| has limits, but no attitude sensor of its own | **AP refused: servo controller has no attitude sensor of its own** | stays off |
+
+A press of `LVL` says `LVL refused: ...`. The first case leaves nothing between
+a wrong command and the control surfaces. The second may be flying on the
+display's own attitude, so a failing attitude source could fool the display,
+the flight director and the autopilot together, with only your standby
+instrument to show it. A simulator's servo controller is not refused. A
+servo controller that flies to targets, such as ArduPlane, keeps its own
+limits and attitude, and is not affected.
+
+**Your installation's setting.** You set once, in fix-gateway's guidance
+settings (`monitoring_tier`), what your installation is built for. It is never
+changed in flight. It changes no protection; it sets which of the heights of
+fix-gateway's design section 9.13 apply to you, as a personal minimum.
+
+| Setting | Built for | What it asks of the servo controller |
+|---|---|---|
+| `sim` | a simulator panel | nothing |
+| `soft_ifr` (the default) | one fix-gateway computer, day VFR included | its own limits |
+| `hard_ifr` | two fix-gateway computers, each a backup for the other | its own limits, attitude sensor and air data, and the air data cross-check |
+
+If your installation is short of what its setting asks, the autopilot still
+engages, and the message line says once what is short:
+
+- **AP on, not Hard IFR equipped: no backup computer, ...** names what the
+  installation lacks. No installation has a second computer yet, so a
+  `hard_ifr` installation always says this, and uses the `soft_ifr` heights.
+- **AP on: config says simulator, servo controller is real** means the
+  setting is `sim` on an installation that is not a simulator.
+
+**The heights for each setting.** `sim` has none. `soft_ifr`, and a
+`hard_ifr` installation until a second computer exists, use the heights under
+[Limitations](#limitations).
+
 ## The autopilot panel
 
 ![The autopilot panel, layout full: HDG 271, VS +500 with a green label and border, IAS 110 and ALT SEL 6500 in the boxes; AP, FD, YD, NAV and VS keys with solid green bars, ALT with a white outline bar, and LVL in blue](../images/autopilot/autopilot_panel.png)
@@ -42,14 +133,16 @@ There are four target boxes: **HDG**, **VS**, **IAS** and **ALT SEL**.
 
 ### Pressing a key
 
-A press sends the key's name to the autopilot. pyEFIS writes `APCMD` (for
-example `HDG`) and then adds one to `APCMDSEQ`. The autopilot acts when the
-counter changes.
+A press sends the key's name to the autopilot. pyEFIS writes one `APCMD`
+line, a sequence number and the key's name (for example `42 HDG`). The number
+is one past the line already on the bus, so a press on another head, such as
+the Tessera autopilot page, is never lost or repeated. The autopilot acts on
+each line once.
 
 - A press is never confirmed and never waits on anything. `LVL` is one press.
 - A greyed key still sends its request. The autopilot refuses what it cannot
   fly and says why on the message line.
-- If the gateway has no `APCMD` or `APCMDSEQ`, the press is dropped and logged.
+- If the gateway has no `APCMD`, the press is dropped and logged.
 
 ### What a key shows
 
@@ -130,10 +223,15 @@ On the knob walk the panel is one stop, and it starts on the first box.
   action on `ALTSEL`, `VSSEL` and `IASSEL`, and so do the stock bindings on
   those keys. `buttons/heading-bug-focus.yaml` (`TSBTN{id}32`) does the same
   for `HEADBUG`. See
-  [Actions](Widgets-Text-and-Interactive#actions).
+  [Actions](Widgets-Text-and-Interactive#actions). The first showing value
+  that edits the key takes it: on a screen with no autopilot panel showing,
+  `IASSEL` goes to the airspeed tape's IAS box, `VSSEL` to the VSI's VS box
+  and `ALTSEL` to the altitude tape's box. If no showing value edits the key,
+  the first one on a tab that is not showing brings its tab forward and takes
+  it.
 - `touch_edit: false` turns touch editing off.
 
-These are the same keys the HSI, the airspeed tape and the altitude tape set,
+These are the same keys the HSI, the airspeed tape, the altitude tape and the VSI set,
 so a change on one shows on the others.
 
 ## The mode annunciator
@@ -163,11 +261,26 @@ altitude (`APALTCAP`) the vertical mode reads `ALT CAP`.
 default). This includes armed to active, a reversion and the start of
 altitude capture. The first reading after start-up does not flash.
 
-**A disconnect.** While the autopilot holds `APDISC`, the strip shows a red
-boxed `AP` that blinks. It stays as long as the autopilot holds the flag. With
-`touch_ack` on (the default), a tap on the strip acknowledges it: pyEFIS sends
-`APCMD` `DISC`. The tap works only while `APDISC` is set and `APENG` is false,
-so it cannot disconnect anything.
+**A disconnect.** While the autopilot holds `APDISC`, the strip shows a boxed
+`AP` that blinks, with the disconnect tone. The autopilot also says why it
+disconnected, in `APDISCSRC`, and that sets the colour and how the alert ends:
+
+- **You disconnected it** (`APDISCSRC` `PILOT`: the disconnect switch, or `AP`
+  or `DISC` from the control head). The `AP` is amber. The
+  autopilot drops the alert by itself after about 5 seconds, and the blinking
+  `AP` and the tone stop with it. There is nothing to acknowledge.
+- **It disconnected without you** (`APDISCSRC` `AUTO`: a failure, a mode
+  change from the transmitter, anything else). The `AP` is red
+  (`warning_color`) and the tone repeats until you acknowledge it: press the
+  disconnect switch again. A tap on the strip does the same, as a fallback.
+  If the cause is missing (a fix-gateway older than this alert), empty or not
+  current, pyEFIS shows this red alert: when unsure, the alert that waits.
+
+With `touch_ack` on (the default), a tap on the strip sends `APCMD` `DISC`,
+which acknowledges either alert (it only ends an amber one early). The tap
+works only while `APDISC` is set and `APENG` is false, so it cannot disconnect
+anything. Acknowledging the CAS list never acknowledges an autopilot
+disconnect: the two are separate.
 
 **No data.** The strip draws nothing until it has had one good reading, so an
 aircraft with no autopilot gets no caption. After that, if any of its state
@@ -182,9 +295,10 @@ was engaged at the last good reading, grey if not. The keys it checks are
 
 The tapes and the attitude display carry their own autopilot cues:
 
-- The `IASSEL` bug and box on the airspeed tape, the capture border on the
-  altitude tape's `ALTSEL` box, and the `VSSEL` bug on `vsi_pfd` and on an
-  altitude tape set to `VS`: see
+- The `IASSEL` box (always) and bug (IAS modes) on the airspeed tape, the capture border on the
+  altitude tape's `ALTSEL` box, the `VSSEL` box (always) on
+  `altimeter_trend_tape` and `vsi_pfd`, and the `VSSEL` bug (VS mode) on
+  `vsi_pfd` and on an altitude tape set to `VS`: see
   [Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed).
 - The flight director: see
   [Attitude and Synthetic Vision](Attitude-and-Synthetic-Vision).
@@ -199,7 +313,7 @@ The tapes and the attitude display carry their own autopilot cues:
 
 **Autopilot Panel** · palette category `navigation`
 
-FIX keys it reads by default: `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT`.
+FIX keys it reads by default: `APCMD`, `APENG`, `FDENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APCAPS`, `APMSG`, `HEADBUG`, `VSSEL`, `IASSEL`, `ALTSEL`, `HEAD`, `VS`, `IAS`, `ALT`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
@@ -216,7 +330,7 @@ FIX keys it reads by default: `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `A
 | `line_color` | Line colour | `#ffffff` | colour | key and box borders |
 | `target_color` | Target colour | `#00ffff` | colour | the selected values in the boxes |
 | `bg_color` | Background | `#000000` | colour | panel ground behind the keys and boxes |
-| `encoder_order` | Knob order | unset | step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
+| `encoder_order` | Knob order | unset | 0 to 999, step 1 | place on the screen's knob walk: turning the knob visits instruments in ascending order, and push gives the highlighted one the knob; blank = not on the walk |
 
 <!-- /generated -->
 
@@ -226,16 +340,16 @@ FIX keys it reads by default: `APCMD`, `APCMDSEQ`, `APENG`, `FDENG`, `YDENG`, `A
 
 **Autopilot Mode Annunciator** · palette category `attitude`
 
-FIX keys it reads by default: `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `VSSEL`, `IASSEL`.
+FIX keys it reads by default: `APENG`, `YDENG`, `APLAT`, `APLATARM`, `APVERT`, `APVERTARM`, `APALTCAP`, `APALTREF`, `APDISC`, `APDISCSRC`, `VSSEL`, `IASSEL`.
 
 | Option | Configurator label | Default | Values | What it does |
 |---|---|---|---|---|
 | `ap_position` | AP/YD position | `left` | `left`, `center` | left: AP YD \| lateral \| vertical; center: lateral \| AP YD \| vertical, the control head's order |
 | `mode_flash_s` | Mode change flash (s) | `10` |  | how long a new active mode is boxed and flashes |
-| `touch_ack` | Tap acknowledges disconnect | on | on / off | a tap on the strip sends APCMD DISC while a disconnect alert (APDISC) is shown and the autopilot is disengaged |
+| `touch_ack` | Tap acknowledges disconnect | on | on / off | a tap on the strip sends APCMD DISC while a disconnect alert (APDISC) is shown and the autopilot is disengaged: the fallback to a second press of the disconnect switch. A pilot disconnect clears itself and needs no tap |
 | `active_color` | Active mode colour | `#00ff00` | colour | active modes and AP/YD engaged (AC 25-11B Table 5-1: engaged modes green) |
 | `armed_color` | Armed mode colour | `#ffffff` | colour | armed modes |
-| `warning_color` | Disconnect warning colour | `#ff0000` | colour | the flashing AP of a disconnect alert (APDISC) |
+| `warning_color` | Disconnect warning colour | `#ff0000` | colour | the flashing AP of an automatic disconnect (APDISC with APDISCSRC AUTO, empty or absent), held until acknowledged |
 | `background_color` | Background colour | `#000000` | colour | the strip's fill |
 | `background_opacity` | Background opacity | `0.75` |  | 0 (clear) to 1 (opaque) |
 

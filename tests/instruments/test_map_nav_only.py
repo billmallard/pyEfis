@@ -67,6 +67,8 @@ AIRSPACE_STANDARD = {
     "airspace_sua_magenta": (225, 90, 200, 255),
     "airspace_casing": (0, 0, 0, 150),
     "airspace_label_box": (0, 0, 0, 150),
+    "glide_ring": (90, 220, 255, 255),
+    "glide_casing": (0, 0, 0, 150),
 }
 AIRSPACE_NAV_ONLY = {
     "airspace_b": (110, 165, 255, 255),
@@ -76,6 +78,8 @@ AIRSPACE_NAV_ONLY = {
     "airspace_sua_magenta": (235, 110, 220, 255),
     "airspace_casing": (0, 0, 0, 255),
     "airspace_label_box": (0, 0, 0, 170),
+    "glide_ring": (90, 220, 255, 255),
+    "glide_casing": (0, 0, 0, 255),
 }
 
 
@@ -392,5 +396,5 @@ def test_schema_exports_map_style_and_layer_water():
     from pyefis.editor import schema as sch
     opts = sch.build_schema()["instruments"]["moving_map"]["options"]
     assert opts["map_style"]["default"] == "standard"
-    assert opts["map_style"]["enum"] == ["standard", "nav_only"]
+    assert opts["map_style"]["enum"] == ["standard", "nav_only", "vfr"]
     assert opts["layer_water"]["default"] is True

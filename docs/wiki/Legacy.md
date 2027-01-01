@@ -82,6 +82,8 @@ buttons ([Engine Monitoring](Engine-Monitoring#leaning-egt-modes)).
 
 A full engine page with no attitude: RPM and manifold-pressure arcs, oil bars,
 and rows of power, EGT, CHT and fuel bars, with the EGT mode buttons.
+Under the bars, a fuel computer strip shows fuel used, remaining and endurance,
+with the FUEL LOAD control ([Engine Monitoring](Engine-Monitoring#fuel-computer)).
 
 ![The stock EMS2 with sample data](../images/screen_ems2.png)
 

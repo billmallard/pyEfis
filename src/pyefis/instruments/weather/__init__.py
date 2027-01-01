@@ -538,13 +538,14 @@ def lost_text(state):
 
 
 def _valid_position():
-    """``(lat, lon)``, or None when LAT/LONG is missing, failed or old."""
+    """``(lat, lon)``, or None when LAT/LONG is missing, failed, old or bad:
+    bad is not current either (INS5, IFLAG10)."""
     try:
         import pyavtools.fix as fix
         items = fix.db.get_item("LAT"), fix.db.get_item("LONG")
     except (KeyError, AttributeError):
         return None
-    if any(it.fail or it.old for it in items):
+    if any(it.fail or it.old or it.bad for it in items):
         return None
     return items[0].value, items[1].value
 

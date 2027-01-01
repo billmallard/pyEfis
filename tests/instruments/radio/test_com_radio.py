@@ -453,3 +453,26 @@ def test_a_press_elsewhere_on_the_radio_releases_the_knob(radio, qtbot):
     qtbot.mouseClick(w, Qt.MouseButton.LeftButton, pos=w.rect().topLeft()
                      + w.rect().center() * 0.05)
     assert ctl.focused_instrument() is None
+
+
+# --- TOUCHADJ1: a finger held still is not the push (FHA TCH-1 (c)) ---------
+
+@pytest.mark.parametrize("opted_in", [False, True])
+def test_a_held_finger_never_swaps(radio, qtbot, monkeypatch, opted_in):
+    """A finger resting on the focused standby frequency must not swap it
+    onto the active receiver; the flip-flop button is the touch path for
+    that. The opted-in run is the control."""
+    from pyefis.instruments import touch_adjust
+    if opted_in:
+        monkeypatch.setattr(ComRadio, "touch_hold_push", True, raising=False)
+    host, w, _ = _radio(qtbot)
+    pos = w.standby_rect().center().toPoint()
+    qtbot.mouseClick(w, Qt.MouseButton.LeftButton, pos=pos)
+    assert host.encoder_controller.focused_instrument() is w
+    qtbot.mousePress(w, Qt.MouseButton.LeftButton, pos=pos)
+    qtbot.wait(touch_adjust.HOLD_MS + 250)
+    qtbot.mouseRelease(w, Qt.MouseButton.LeftButton, pos=pos)
+    if opted_in:
+        assert _sent(radio, "COMCMD1") == ["1 SWAP"]
+    else:
+        assert _all_sent_keys(radio) == set()

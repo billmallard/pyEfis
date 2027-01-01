@@ -242,6 +242,28 @@ def _hidden_tile(hidden):
                       flash=any(not m.acked for m in hidden))
 
 
+def _line_border(box):
+    return max(1.0, box.height() * 0.06)
+
+
+def _line_px(device, family, texts, box, pad, font_percent):
+    """One pixel size for a block of left-aligned CAS lines in rows of *box*'s
+    size: the largest at which every one of *texts* fits both the block's
+    usual measure (the box less ``4 * pad``) and the width
+    :func:`tiles.paint_tile` actually draws a left-aligned caption in (the box
+    less its border and the caption's inset each side). The second limit
+    only binds where the first would let the line run under the right border
+    (CASCLIP1), so a layout that fitted before is drawn unchanged."""
+    start = box.height() * 0.7 * font_scale(font_percent)
+    height = box.height() * 0.8
+    return min(
+        tiles.fit_px(device, family, texts, box.width() - 4 * pad, height,
+                     start),
+        tiles.fit_px(device, family, texts,
+                     box.width() - _line_border(box), height, start,
+                     inset=tiles.CAPTION_INSET))
+
+
 class CASWindow(_CASWidget):
     """The CAS window (``cas_window``)."""
 
@@ -272,6 +294,12 @@ class CASWindow(_CASWidget):
         more.text = "+{}".format(total - len(shown))
         return [(self.tile_for(m), "line") for m in shown] + [(more, "more")]
 
+    def line_px(self, device, rows, box, pad):
+        """The one pixel size of every line, fitted to *box* (a row's tile)."""
+        return _line_px(device, self.font_family,
+                        [t.text for t, _ in rows] + ["GATEWAY LINK LOST"],
+                        box, pad, self.font_percent)
+
     def row_rects(self):
         n = max(1, int(self.lines))
         h = self.height() / float(n)
@@ -289,15 +317,12 @@ class CASWindow(_CASWidget):
         self._background(p, used)
         pad = max(1.0, rects[0].height() * 0.08)
         boxes = [r.adjusted(pad, pad / 2.0, -pad, -pad / 2.0) for r in rects]
-        px = tiles.fit_px(p.device(), self.font_family,
-                          [t.text for t, _ in rows] + ["GATEWAY LINK LOST"],
-                          boxes[0].width() - 4 * pad, boxes[0].height() * 0.8,
-                          boxes[0].height() * 0.7 * font_scale(self.font_percent))
+        px = self.line_px(p.device(), rows, boxes[0], pad)
         now = self.clock()
         for (t, kind), box in zip(rows, boxes):
             tiles.paint_tile(p, box, t, colors=self.colors(),
                              family=self.font_family, px=px,
-                             border_px=max(1.0, box.height() * 0.06), now=now,
+                             border_px=_line_border(box), now=now,
                              align=Qt.AlignmentFlag.AlignLeft
                              | Qt.AlignmentFlag.AlignVCenter,
                              flash_blank=False)
@@ -467,15 +492,14 @@ class CASList(_CASWidget):
             rows = [(tiles.Tile("NO MESSAGES", tiles.OFF), "line")]
         boxes = [QRectF(pad, i * h + pad / 2.0, r.width() - 2 * pad,
                         h - pad) for i in range(len(rows))]
-        px = tiles.fit_px(p.device(), self.font_family,
-                          [t.text for t, _ in rows],
-                          boxes[0].width() - 4 * pad, boxes[0].height() * 0.8,
-                          boxes[0].height() * 0.7 * font_scale(self.font_percent))
+        px = _line_px(p.device(), self.font_family,
+                      [t.text for t, _ in rows], boxes[0], pad,
+                      self.font_percent)
         now = self.clock()
         for (t, _), box in zip(rows, boxes):
             tiles.paint_tile(p, box, t, colors=self.colors(),
                              family=self.font_family, px=px,
-                             border_px=max(1.0, box.height() * 0.06), now=now,
+                             border_px=_line_border(box), now=now,
                              align=Qt.AlignmentFlag.AlignLeft
                              | Qt.AlignmentFlag.AlignVCenter,
                              flash_blank=False)

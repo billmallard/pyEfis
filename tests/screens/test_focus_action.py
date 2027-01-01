@@ -675,6 +675,60 @@ def test_a_flight_plan_launcher_key_opens_its_page_and_takes_the_knob(
     assert _sent(keys, "HEADBUG") == []
 
 
+def _tabbed_fpl_screen(keys, qtbot):
+    """Bill's panel (FPLTAB1): the flight plan sits on the second tab of a
+    tab_section, beside the screen's other instruments."""
+    from tests.instruments.flight_plan.test_flight_plan import _define_all_fp1_keys
+    _define_all_fp1_keys(keys)
+    tabs = {"type": "tab_section", "row": 0, "column": 10,
+            "span": {"rows": 10, "columns": 10},
+            "tabs": [{"label": "Map", "layout": {"rows": 1, "columns": 1},
+                      "instruments": []},
+                     {"label": "Flight Plan",
+                      "layout": {"rows": 10, "columns": 10},
+                      "instruments": [dict(FPL_CFG, column=0)]}]}
+    screen = _screen(qtbot, [HSI_CFG, tabs])
+    section = next(i for i in screen.instruments.values()
+                   if type(i).__name__ == "TabSection")
+    fpl = screen.findChildren(FlightPlan)[0]
+    assert section.stack.currentIndex() == 0 and not fpl.isVisible()
+    return screen, section, fpl
+
+
+@pytest.mark.parametrize("pulse, page, menu", [
+    ("TSBTN144", "fpl", False), ("TSBTN145", "dto", False),
+    ("TSBTN146", "proc", False), ("TSBTN147", "catalog", False),
+    ("TSBTN148", "entry", False), ("TSBTN149", "menu", True),
+])
+def test_a_launcher_key_brings_the_flight_plan_tab_forward(
+        keys, qtbot, pulse, page, menu):
+    """FPLTAB1: on a screen whose flight plan is on a tab not showing, the
+    key switches to that tab, opens the page there, and the knob works it."""
+    screen, section, fpl = _tabbed_fpl_screen(keys, qtbot)
+    _pulse(pulse)
+    assert section.stack.currentIndex() == 1
+    assert fpl.isVisible()
+    assert fpl._page == ("fpl" if menu else page)
+    assert fpl._menu_open is menu
+    assert edit_focus.owner() is not None
+    assert edit_focus.owner().focused_instrument() is fpl
+
+
+def test_a_flight_plan_on_a_screen_not_showing_does_not_take_the_page(
+        keys, qtbot):
+    """FPLTAB1: with the panel's Flight Plan tab and the stock FLIGHTPLAN
+    screen both built, only the one on the showing screen answers."""
+    screen, section, fpl = _tabbed_fpl_screen(keys, qtbot)
+    hidden = _screen(qtbot, [FPL_CFG])
+    other = _of(hidden, FlightPlan)
+    hidden.hide()
+    other._page = "fpl"
+    _pulse("TSBTN145")
+    assert fpl._page == "dto" and section.stack.currentIndex() == 1
+    assert other._page == "fpl"
+    assert edit_focus.owner().focused_instrument() is fpl
+
+
 @pytest.mark.parametrize("name, dbkey, page", [
     ("fpl-launch-fpl.yaml", "TSBTN{id}44", "fpl"),
     ("fpl-launch-dto.yaml", "TSBTN{id}45", "dto"),
@@ -688,12 +742,13 @@ def test_the_launcher_button_file_runs_the_same_actions(name, dbkey, page):
         cfg = yaml.safe_load(f)
     assert cfg["dbkey"] == dbkey
     (cond,) = cfg["conditions"]
-    assert cond["actions"] == [{"show screen": "FLIGHTPLAN"},
+    assert cond["actions"] == [{"show screen for": "flight_plan, FLIGHTPLAN"},
                                {"flightplan page": page}]
     with open(BINDINGS) as f:
         bound = [(b["action"], b["args"]) for b in yaml.safe_load(f)["items"]
                  if b["key"] == dbkey]
-    assert bound == [("show screen", "FLIGHTPLAN"), ("flightplan page", page)]
+    assert bound == [("show screen for", "flight_plan, FLIGHTPLAN"),
+                     ("flightplan page", page)]
 
 
 def test_the_release_button_file_runs_the_same_action():
@@ -719,3 +774,141 @@ def test_the_button_file_runs_the_same_action(name, dbkey, key):
     assert cfg["dbkey"] == dbkey
     (cond,) = cfg["conditions"]
     assert cond["actions"] == [{"focus": key}]
+
+
+# ---- a value on a tab not showing (FOCUS1, AER-8360) ----------------------
+# On the Tessera bench VS SEL did nothing unless the PFD's autopilot tab was
+# showing: the autopilot panel is the only value that edits VSSEL, and focus
+# passed over it on a hidden tab.
+
+
+@pytest.fixture
+def targets(keys):
+    for key, dtype, lo, hi, val in (("VSSEL", "int", -30000, 30000, 0),
+                                    ("IASSEL", "float", 0.0, 999.9, 100.0),
+                                    ("ALTSEL", "int", -1000, 60000, 5000)):
+        keys.db.define_item(key, key, dtype, lo, hi, "", 0, "")
+        keys.db.set_value(key, val)
+        it = keys.db.get_item(key)
+        it.old = it.bad = it.fail = False
+    return keys
+
+
+def _tabs(*pages, row=0, column=10):
+    """A tab_section; each page is (label, [instrument configs])."""
+    return {"type": "tab_section", "row": row, "column": column,
+            "span": {"rows": 10, "columns": 10},
+            "tabs": [{"label": label, "layout": {"rows": 10, "columns": 20},
+                      "instruments": insts} for label, insts in pages]}
+
+
+def _section(screen):
+    return next(i for i in screen.instruments.values()
+                if type(i).__name__ == "TabSection")
+
+
+AP_ON_TAB = dict(AP_CFG, row=0, column=0)
+HSI_ON_TAB = dict(HSI_CFG, row=0, column=0)
+
+
+@pytest.mark.parametrize("pulse, key, box, turned", [
+    ("TSBTN142", "VSSEL", "vs", -100.0), ("TSBTN143", "IASSEL", "ias", 99.0)],
+    ids=["vs-sel", "ias-sel"])
+def test_a_key_only_a_hidden_tab_edits_shows_that_tab_and_takes_the_knob(
+        targets, qtbot, pulse, key, box, turned):
+    screen = _screen(qtbot, [_tabs(("Map", []), ("Autopilot", [AP_ON_TAB]))])
+    section = _section(screen)
+    ap = screen.findChildren(AutopilotPanel)[0]
+    assert section.stack.currentIndex() == 0 and not ap.isVisible()
+    _pulse(pulse)
+    assert section.stack.currentIndex() == 1
+    assert ap.isVisible()
+    assert ap._edit_box == box
+    assert edit_focus.owner().focused_instrument() is ap
+    _turn(targets, -1)
+    assert _sent(targets, key)[-1] == pytest.approx(turned)
+
+
+def test_a_showing_value_wins_and_the_tab_stays(targets, qtbot):
+    # The HSI on the screen edits HEADBUG too: no tab changes.
+    screen = _screen(qtbot, [dict(HSI_CFG, column=0),
+                             _tabs(("Map", []), ("Autopilot", [AP_ON_TAB]))])
+    section = _section(screen)
+    _pulse("TSBTN132")
+    assert section.stack.currentIndex() == 0
+    assert screen.encoder_controller.focused_instrument() is _of(screen, HSI)
+    assert screen.findChildren(AutopilotPanel)[0]._edit_box is None
+
+
+def test_the_showing_tab_beats_a_hidden_tab_earlier_in_the_file(
+        targets, qtbot):
+    screen = _screen(qtbot, [_tabs(("Autopilot", [AP_ON_TAB]),
+                                   ("HSI", [HSI_ON_TAB]))])
+    section = _section(screen)
+    section.show_tab_labelled("HSI")
+    hsi = screen.findChildren(HSI)[0]
+    hsi.paintEvent(QPaintEvent(QRect(hsi.rect())))   # draws its readouts
+    _pulse("TSBTN132")
+    assert section.stack.currentIndex() == 1
+    assert edit_focus.owner().focused_instrument() is hsi
+    assert screen.findChildren(AutopilotPanel)[0]._edit_box is None
+
+
+def test_the_first_hidden_editor_in_the_file_wins(targets, qtbot):
+    screen = _screen(qtbot, [_tabs(("Map", []), ("Autopilot", [AP_ON_TAB]),
+                                   ("Again", [AP_ON_TAB]))])
+    section = _section(screen)
+    first, second = (page.findChildren(AutopilotPanel)[0]
+                     for page in section.pages[1:])
+    _pulse("TSBTN142")
+    assert section.stack.currentIndex() == 1
+    assert edit_focus.owner().focused_instrument() is first
+    assert second._edit_box is None
+
+
+def test_a_showing_tabs_value_is_offered_the_key_once(
+        targets, qtbot, monkeypatch):
+    # The screen holding the section answers for its pages; the page's own
+    # controller does not answer as well, or every press touched it twice.
+    screen = _screen(qtbot, [_tabs(("Autopilot", [AP_ON_TAB]))])
+    offered = []
+    real = AutopilotPanel.edit_focus_key
+
+    def counting(inst, key):
+        offered.append(key)
+        return real(inst, key)
+
+    monkeypatch.setattr(AutopilotPanel, "edit_focus_key", counting)
+    _pulse("TSBTN142")
+    assert offered == ["VSSEL"]
+    assert screen.findChildren(AutopilotPanel)[0]._edit_box == "vs"
+
+
+def test_a_hidden_tab_nested_in_a_hidden_tab_is_shown(targets, qtbot):
+    inner = _tabs(("Empty", []), ("Autopilot", [AP_ON_TAB]), column=0)
+    screen = _screen(qtbot, [_tabs(("Map", []), ("Nested", [inner]))])
+    outer = _section(screen)
+    ap = screen.findChildren(AutopilotPanel)[0]
+    _pulse("TSBTN142")
+    assert outer.stack.currentIndex() == 1
+    assert ap.isVisible() and ap._edit_box == "vs"
+
+
+def test_no_editor_anywhere_logs_and_leaves_the_tabs(targets, qtbot, caplog):
+    caplog.set_level(logging.INFO)
+    screen = _screen(qtbot, [_tabs(("Map", []), ("Autopilot", [AP_ON_TAB]))])
+    section = _section(screen)
+    # The hidden autopilot is offered the key and has no box for it.
+    assert screen.encoder_controller.focus_key("NAV1CRS") is False
+    assert section.stack.currentIndex() == 0
+    assert edit_focus.owner() is None
+    assert "focus NAV1CRS: no value on screen PFD edits it" in caplog.text
+
+
+def test_a_hidden_tab_on_a_screen_not_showing_stays_put(targets, qtbot):
+    # Switching whole screens is out of scope.
+    screen = _screen(qtbot, [_tabs(("Map", []), ("Autopilot", [AP_ON_TAB]))],
+                     show=False)
+    _pulse("TSBTN142")
+    assert _section(screen).stack.currentIndex() == 0
+    assert edit_focus.owner() is None

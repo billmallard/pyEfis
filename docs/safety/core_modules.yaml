@@ -49,17 +49,35 @@ groups:
       - src/pyefis/instruments/helpers/
       - src/pyefis/instruments/NumericalDisplay/
       - src/pyefis/instruments/edit_focus.py
+      # Touch adjust (TOUCHADJ1): a finger drag turns the focused value through the
+      # edit-focus filter, so it is a pilot-set write path. Qt only.
+      - src/pyefis/instruments/touch_adjust.py
       - src/pyefis/instruments/button/
       - src/pyefis/instruments/conditions.py
       - src/pyefis/instruments/autopilot/
+      # The NAV radio sets its radio's course, NAV1CRS or NAV2CRS, as the HSI's
+      # CRS does (NAVCRS1), so it is a pilot-set write path. The module holds
+      # com_radio too, which shares its drawing; xpdr.py beside it is not core.
+      - src/pyefis/instruments/radio/__init__.py
       - src/pyefis/instruments/tab_section/
       - src/pyefis/common/
       - src/pyefis/display_metrics.py
       - src/pyefis/fix_watchdog.py
+      # Each FIX client connection gets a sender of its own, so a dropped link
+      # comes back subscribed (AER-8672). Standard library only.
+      - src/pyefis/fix_reconnect.py
       # The freeze monitor (CERT12d): main.py starts it, and its supervisor process
       # runs from the file beside it, standard library only.
       - src/pyefis/frame_monitor.py
       - src/pyefis/frame_supervisor.py
+      # The main window's flush pacer (FLUSH1): gui.Main holds it and the attitude
+      # widget's frame clock releases it, so every PFD flush passes through it. Qt only.
+      - src/pyefis/flush_pacer.py
+      # FIX value coalescing (FIXCOAL1): main.py installs it on the FIX client's
+      # value setter and the attitude widget's frame clock drains it, so every
+      # float value the PFD shows passes through it. Qt, pyavtools and the
+      # standard library only.
+      - src/pyefis/fix_coalesce.py
       - src/pyefis/main.py
       # The log rate limit (BRF54): main.py puts it on every log handler, so it
       # runs inside every log call the core makes. Standard library only.
@@ -76,6 +94,9 @@ groups:
       - src/pyefis/advisories.py
       # Build identity (BRF15): main.py logs it at start, the About screen shows it.
       - src/pyefis/build_identity.py
+      # The bundled fonts (FONT1): main.py registers them before any widget is
+      # built, so every PFD label can draw in them. Qt and the standard library only.
+      - src/pyefis/bundled_fonts.py
       - src/pyefis/version.py
       - src/pyefis/screens/
   powerplant:
@@ -166,12 +187,15 @@ primary_keys:
       - src/pyefis/hmi/functions.py
       - src/pyefis/instruments/button/
     # The OBS courses: the gateway selects the active one into COURSE by NAVSRC.
+    # The HSI's CRS sets the selected one; each nav_radio sets its own (NAVCRS1).
     NAV1CRS:
       - src/pyefis/instruments/hsi/
+      - src/pyefis/instruments/radio/__init__.py
       - src/pyefis/hmi/functions.py
       - src/pyefis/instruments/button/
     NAV2CRS:
       - src/pyefis/instruments/hsi/
+      - src/pyefis/instruments/radio/__init__.py
       - src/pyefis/hmi/functions.py
       - src/pyefis/instruments/button/
     # Autopilot speed and vertical-speed targets, like ALTSEL and HEADBUG: the control

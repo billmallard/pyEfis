@@ -12,6 +12,7 @@ import pytest
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor, QImage, QPainter
 
+from pyefis.flightplan.waypoints import Waypoint
 from pyefis.instruments.ai.airport_db import NASRAirportDB
 from pyefis.instruments.map import MapTransform
 from pyefis.instruments.map.layers.airports import (AirportsLayer,
@@ -179,7 +180,7 @@ def test_threshold_is_per_airport_symbol_diameter(qapp, layer):
     the symbol diameter -- not at a fixed range."""
     x = _xform(KSBA, 2.0)
     snap = layer._collect((layer._key(x), x.lat0, x.lon0, x.range_nm))
-    a = next(a for a in snap if a["icao"] == "KSBA")
+    a = next(a for a in snap if a["wp"].id == "KSBA")
     r = max(6.0, min(14.0, x.w * 0.018))
     # 200 px from ownship to top edge, so span_px = span_nm * 200 / range:
     # the range where that equals the ring diameter 2r is the switch.
@@ -191,7 +192,8 @@ def test_threshold_is_per_airport_symbol_diameter(qapp, layer):
 def test_airport_without_end_coordinates_keeps_the_symbol(qapp, layer):
     x = _xform(KSBA, 2.0)
     layer._snap = (layer._key(x), [{
-        "icao": "KXYZ", "lat": KSBA[0], "lon": KSBA[1], "longest": 3000.0,
+        "wp": Waypoint(id="KXYZ", type="airport", lat=KSBA[0], lon=KSBA[1]),
+        "longest": 3000.0,
         "hard": True, "rwys": [], "runways": [], "span_nm": 0.0}])
     img = QImage(400, 400, QImage.Format.Format_RGB32)
     p = _Rec(img)

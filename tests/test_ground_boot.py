@@ -350,6 +350,7 @@ def test_watch_ends_once_data_status_is_left(app, fix, fast_wait, qtbot):
 
 def test_initialize_shows_the_link_monitor_cue_over_the_flight_screen(
         app, fix, fast_wait, monkeypatch):
+    """LINK-CUE-001: the cue goes over the boot screen, above every other child."""
     # AER-5983: main started the watchdog and it is off; the cue goes over
     # whichever screen boots, on top of every other child.
     from pyefis import fix_watchdog
@@ -364,6 +365,7 @@ def test_initialize_shows_the_link_monitor_cue_over_the_flight_screen(
 
 
 def test_initialize_with_the_watchdog_running_shows_no_cue(app, fix, fast_wait, monkeypatch):
+    """LINK-CUE-002: with the watchdog running, gui shows no cue."""
     from pyefis import fix_watchdog
     monkeypatch.setattr(fix_watchdog, "off_reason", None)
     _ias(fix, 110.0)

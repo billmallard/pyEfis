@@ -1,0 +1,14 @@
+{
+ "format": "makerplane.display_list/1",
+ "width": 100,
+ "height": 100,
+ "ops": [
+  {
+   "curve": {
+    "d": "M 10 10 l 20 20",
+    "stroke": "#ffffff",
+    "from": "art[0]"
+   }
+  }
+ ]
+}

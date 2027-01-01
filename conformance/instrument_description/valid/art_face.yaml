@@ -1,0 +1,47 @@
+# An instrument face drawn as art (INS13, docs/instrument_art_spec.md section
+# 3): a bezel shaded by a radial gradient under a matrix, a glass highlight by
+# a linear one, curves using every command, bold and normal text, and the
+# live parts drawn on top. Our own work, written for this corpus; the
+# source hash is illustrative (it is recorded, never read back).
+
+format: makerplane.instrument/1
+type: user.art_dial
+label: Art dial
+family: scale_gauge
+
+options:
+  - {name: dbkey, kind: fixkey, default: OILP1}
+  - {name: show_art, label: Show the face art, kind: boolean, default: true}
+
+inputs:
+  value: {option: dbkey}
+
+canvas: {width: 200, height: 200}
+
+scale:
+  input: value
+  range: {from: 0, to: 100}
+  angle: {start: -135, sweep: 270}
+
+art:
+  source: {name: art_dial.svg, sha256: 0f343b0931126a20f133d67c2b018a3b1d5a1e7b6c3a6b4a1c4a3f1f20b1b8e9, converter: makerplane.svg_art/1}
+  visible_if: show_art
+  gradients:
+    bezel: {radial: [0, 0, 1], matrix: [98, 0, 0, 94, 100, 100], stops: [[0, "#3a3a3a"], [0.85, "#202020"], [1, "#7a7a7a"]]}
+    glass: {linear: [100, 16, 100, 184], stops: [[0, "#ffffff30"], [0.5, "#ffffff00"], [0.5, "#00000000"], [1, "#00000020"]]}
+  draw:
+    - circle: {cx: 100, cy: 100, r: 98, fill: gradient.bezel}
+    - circle: {cx: 100, cy: 100, r: 84, fill: "#101010", stroke: "#c0c0c0", width: 1.5}
+    - curve: {d: "M 40.5 150 Q 100 172.25 159.5 150", stroke: "#e0e0e0", width: 2, cap: round}
+    - curve: {d: "M 92 36 L 108 36 L 100 24 Z M 60 64 C 70 54 80 54 90 64", fill: "#ffffff", stroke: "#808080", width: 1, join: round, fill_rule: evenodd}
+    - text: {x: 100, y: 75, text: OIL PSI, size: 14, fill: "#ffffff", anchor: middle, weight: bold}
+    - text: {x: 100, y: 138, text: x10, size: 10, fill: "#c0c0c0", anchor: middle, weight: normal}
+    - polygon: {points: [[96, 186], [104, 186], [100, 194]], fill: "#c0c0c0"}
+    - rect: {x: 16, y: 16, w: 168, h: 168, rx: 84, fill: gradient.glass}
+
+draw:
+  - pointer: {pivot: {x: 100, y: 100}, shape: [[-3, 10], [0, -78], [3, 10]], fill: band}
+  - readout: {x: 100, y: 160, mask: "000", size: 16, fill: band, anchor: middle}
+
+on_fail:
+  - text: {x: 100, y: 118, text: "OFF", size: 14, fill: state.warning, anchor: middle}

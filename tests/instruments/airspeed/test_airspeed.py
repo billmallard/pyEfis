@@ -71,7 +71,9 @@ def test_numerical_airspeed(fix, qtbot):
     qtbot.wait(200)
 
 
-def test_numerical_airspeed_tape(qtbot):
+def test_numerical_airspeed_tape(fix, qtbot):
+    # Its own IAS, not the one the test before it on this worker left.
+    fix.db.set_value("IAS", "20")
     widget = airspeed.Airspeed_Tape(font_percent=0.5)
     qtbot.addWidget(widget)
     widget.redraw()
@@ -342,7 +344,7 @@ def _show_box(qtbot, mode):
 
 
 @pytest.mark.parametrize("mode,key", [(0, "TAS"), (1, "GS"), (2, "IAS")])
-@pytest.mark.parametrize("flag,text", [("fail", "XXX"), ("old", ""), ("bad", "")])
+@pytest.mark.parametrize("flag,text", [("fail", "XXX"), ("old", "XXX"), ("bad", "")])
 def test_airspeed_box_flag_change_with_steady_value(fix, qtbot, mode, key, flag, text):
     """CERT1d: a flag that changes while the value holds steady repaints the
     box at once, and clearing it brings the number back."""

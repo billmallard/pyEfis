@@ -1,0 +1,1043 @@
+Option descriptor diff, part 3 (the gauge family): origin/dev d85ddbac (before) vs this branch (after)
+options compared: 554 (same set of names on both sides: True)
+options changed: 108 (vertical bar 29, horizontal bar 28, arc 25, numeric 24, and the altitude unit switch on the altimeter dial and tape)
+fields changed, options per field: group 108, tier 108, help 39, unit 27, minimum 27, maximum 27
+fields that reach the widget (kind, default, enum, apply, binding, token, step), and labels, changed: 0
+
+Options that gained a range (the configurator refuses a save outside it). Every value in pyEfis and makerplane-data configs and tests fits:
+  arc_gauge.decimal_places: 0 to 6 none
+  arc_gauge.encoder_coarse_multiplier: 0.01 to 1000 none
+  arc_gauge.encoder_multiplier: 0.0001 to 10000 none
+  arc_gauge.encoder_num_blink_time_off: 10 to 10000 ms
+  arc_gauge.encoder_num_blink_time_on: 10 to 10000 ms
+  arc_gauge.encoder_set_scale: 0.001 to 1000000 none
+  arc_gauge.segments: 0 to 200 none
+  horizontal_bar_gauge.decimal_places: 0 to 6 none
+  horizontal_bar_gauge.encoder_coarse_multiplier: 0.01 to 1000 none
+  horizontal_bar_gauge.encoder_multiplier: 0.0001 to 10000 none
+  horizontal_bar_gauge.encoder_num_blink_time_off: 10 to 10000 ms
+  horizontal_bar_gauge.encoder_num_blink_time_on: 10 to 10000 ms
+  horizontal_bar_gauge.encoder_set_scale: 0.001 to 1000000 none
+  horizontal_bar_gauge.segments: 0 to 200 none
+  numeric_display.decimal_places: 0 to 6 none
+  numeric_display.encoder_coarse_multiplier: 0.01 to 1000 none
+  numeric_display.encoder_multiplier: 0.0001 to 10000 none
+  numeric_display.encoder_num_blink_time_off: 10 to 10000 ms
+  numeric_display.encoder_num_blink_time_on: 10 to 10000 ms
+  numeric_display.encoder_set_scale: 0.001 to 1000000 none
+  vertical_bar_gauge.decimal_places: 0 to 6 none
+  vertical_bar_gauge.encoder_coarse_multiplier: 0.01 to 1000 none
+  vertical_bar_gauge.encoder_multiplier: 0.0001 to 10000 none
+  vertical_bar_gauge.encoder_num_blink_time_off: 10 to 10000 ms
+  vertical_bar_gauge.encoder_num_blink_time_on: 10 to 10000 ms
+  vertical_bar_gauge.encoder_set_scale: 0.001 to 1000000 none
+  vertical_bar_gauge.segments: 0 to 200 none
+
+altimeter_dial.altitude.group
+  - ''
+  + 'scale'
+altimeter_dial.altitude.tier
+  - ''
+  + 'advanced'
+altimeter_tape.altitude.group
+  - ''
+  + 'scale'
+altimeter_tape.altitude.tier
+  - ''
+  + 'advanced'
+arc_gauge.dbkey.group
+  - ''
+  + 'data'
+arc_gauge.dbkey.help
+  - 'FIX-database key whose value this gauge displays'
+  + 'the FIX key whose value the gauge shows, such as TACH1 or OILP1; its range and colour bands come from that key in fix-gateway'
+arc_gauge.dbkey.tier
+  - ''
+  + 'basic'
+arc_gauge.decimal_places.group
+  - ''
+  + 'text'
+arc_gauge.decimal_places.help
+  - 'digits after the decimal point in the readout'
+  + 'digits after the decimal point in the readout; 0 for a whole number such as RPM or CHT'
+arc_gauge.decimal_places.maximum
+  - None
+  + 6
+arc_gauge.decimal_places.minimum
+  - None
+  + 0
+arc_gauge.decimal_places.tier
+  - ''
+  + 'basic'
+arc_gauge.decimal_places.unit
+  - ''
+  + 'none'
+arc_gauge.encoder_coarse_multiplier.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_coarse_multiplier.help
+  - 'the outer ring steps the value by knob step x this'
+  + 'the outer ring steps the value by knob step x this, for big moves'
+arc_gauge.encoder_coarse_multiplier.maximum
+  - None
+  + 1000
+arc_gauge.encoder_coarse_multiplier.minimum
+  - None
+  + 0.01
+arc_gauge.encoder_coarse_multiplier.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_coarse_multiplier.unit
+  - ''
+  + 'none'
+arc_gauge.encoder_multiplier.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_multiplier.help
+  - 'value change per inner-knob detent'
+  + "how much one inner-knob detent changes the value, in the key's own units: 0.025 for a 25 kHz radio channel in MHz"
+arc_gauge.encoder_multiplier.maximum
+  - None
+  + 10000
+arc_gauge.encoder_multiplier.minimum
+  - None
+  + 0.0001
+arc_gauge.encoder_multiplier.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_multiplier.unit
+  - ''
+  + 'none'
+arc_gauge.encoder_num_8khz_channels.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_num_8khz_channels.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_num_blink_time_off.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_num_blink_time_off.maximum
+  - None
+  + 10000
+arc_gauge.encoder_num_blink_time_off.minimum
+  - None
+  + 10
+arc_gauge.encoder_num_blink_time_off.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_num_blink_time_off.unit
+  - ''
+  + 'ms'
+arc_gauge.encoder_num_blink_time_on.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_num_blink_time_on.maximum
+  - None
+  + 10000
+arc_gauge.encoder_num_blink_time_on.minimum
+  - None
+  + 10
+arc_gauge.encoder_num_blink_time_on.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_num_blink_time_on.unit
+  - ''
+  + 'ms'
+arc_gauge.encoder_num_enforce_multiplier.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_num_enforce_multiplier.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_num_mask.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_num_mask.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_num_mask_blank_character.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_num_mask_blank_character.help
+  - 'character drawn for the digits not yet set'
+  + 'the character drawn in place of each digit not yet set while entering a value digit by digit'
+arc_gauge.encoder_num_mask_blank_character.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_num_require_confirm.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_num_require_confirm.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_push_command.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_push_command.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_push_verb.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_push_verb.help
+  - 'radio tuning: the command the push sends'
+  + "radio tuning: the command word the knob's push sends to the command key, SWAP to swap active and standby"
+arc_gauge.encoder_push_verb.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_radio_spacing.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_radio_spacing.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_set_key.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_set_key.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_set_real_time.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_set_real_time.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_set_scale.group
+  - ''
+  + 'controls'
+arc_gauge.encoder_set_scale.maximum
+  - None
+  + 1000000
+arc_gauge.encoder_set_scale.minimum
+  - None
+  + 0.001
+arc_gauge.encoder_set_scale.tier
+  - ''
+  + 'advanced'
+arc_gauge.encoder_set_scale.unit
+  - ''
+  + 'none'
+arc_gauge.name.group
+  - ''
+  + 'text'
+arc_gauge.name.tier
+  - ''
+  + 'basic'
+arc_gauge.name_location.group
+  - ''
+  + 'text'
+arc_gauge.name_location.help
+  - 'where the name label sits relative to the gauge'
+  + 'where the name goes: top puts it above the arc, right puts it at the right, above the value; right suits a wide, short cell'
+arc_gauge.name_location.tier
+  - ''
+  + 'advanced'
+arc_gauge.pressure.group
+  - ''
+  + 'scale'
+arc_gauge.pressure.tier
+  - ''
+  + 'advanced'
+arc_gauge.segments.group
+  - ''
+  + 'display'
+arc_gauge.segments.help
+  - '0 = solid band; >0 draws a segmented (LED-style) band'
+  + '0 draws a solid arc; a number splits the arc into that many blocks, LED style'
+arc_gauge.segments.maximum
+  - None
+  + 200
+arc_gauge.segments.minimum
+  - None
+  + 0
+arc_gauge.segments.tier
+  - ''
+  + 'advanced'
+arc_gauge.segments.unit
+  - ''
+  + 'none'
+arc_gauge.show_units.group
+  - ''
+  + 'text'
+arc_gauge.show_units.help
+  - "append the FIX key's engineering units to the readout"
+  + "adds the key's units after the readout, such as psi; useful where the name does not already say it"
+arc_gauge.show_units.tier
+  - ''
+  + 'advanced'
+arc_gauge.tank.group
+  - ''
+  + 'data'
+arc_gauge.tank.help
+  - 'Bind to a tank from the aircraft page'
+  + "binds the gauge to a fuel tank from the aircraft page: it then shows that tank's quantity under the tank's name. Leave it empty to pick the FIX key yourself"
+arc_gauge.tank.tier
+  - ''
+  + 'basic'
+arc_gauge.temperature.group
+  - ''
+  + 'scale'
+arc_gauge.temperature.tier
+  - ''
+  + 'advanced'
+arc_gauge.touch_edit.group
+  - ''
+  + 'controls'
+arc_gauge.touch_edit.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.bar_style.group
+  - ''
+  + 'display'
+horizontal_bar_gauge.bar_style.help
+  - "bar: the gauge as before; trim: a trim indicator, a dark scale with a neutral mark at 0, the takeoff band from the key's takeoffLow and takeoffHigh, a pointer beside the scale and a red X when the trim position is failed or old (TRIMIND1)"
+  + 'bar: an ordinary bar gauge. trim: a trim indicator, a dark scale with a neutral mark at 0, the takeoff band set on the key in fix-gateway, a pointer beside the scale and a red X when the trim position is failed or old'
+horizontal_bar_gauge.bar_style.tier
+  - ''
+  + 'basic'
+horizontal_bar_gauge.dbkey.group
+  - ''
+  + 'data'
+horizontal_bar_gauge.dbkey.help
+  - 'FIX-database key whose value this gauge displays'
+  + 'the FIX key whose value the bar shows, such as OILP1 or CHT11; its range and colour bands come from that key in fix-gateway'
+horizontal_bar_gauge.dbkey.tier
+  - ''
+  + 'basic'
+horizontal_bar_gauge.decimal_places.group
+  - ''
+  + 'text'
+horizontal_bar_gauge.decimal_places.help
+  - 'digits after the decimal point in the readout'
+  + 'digits after the decimal point in the readout; 0 for a whole number such as RPM or CHT'
+horizontal_bar_gauge.decimal_places.maximum
+  - None
+  + 6
+horizontal_bar_gauge.decimal_places.minimum
+  - None
+  + 0
+horizontal_bar_gauge.decimal_places.tier
+  - ''
+  + 'basic'
+horizontal_bar_gauge.decimal_places.unit
+  - ''
+  + 'none'
+horizontal_bar_gauge.encoder_coarse_multiplier.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_coarse_multiplier.help
+  - 'the outer ring steps the value by knob step x this'
+  + 'the outer ring steps the value by knob step x this, for big moves'
+horizontal_bar_gauge.encoder_coarse_multiplier.maximum
+  - None
+  + 1000
+horizontal_bar_gauge.encoder_coarse_multiplier.minimum
+  - None
+  + 0.01
+horizontal_bar_gauge.encoder_coarse_multiplier.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_coarse_multiplier.unit
+  - ''
+  + 'none'
+horizontal_bar_gauge.encoder_multiplier.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_multiplier.help
+  - 'value change per inner-knob detent'
+  + "how much one inner-knob detent changes the value, in the key's own units: 0.025 for a 25 kHz radio channel in MHz"
+horizontal_bar_gauge.encoder_multiplier.maximum
+  - None
+  + 10000
+horizontal_bar_gauge.encoder_multiplier.minimum
+  - None
+  + 0.0001
+horizontal_bar_gauge.encoder_multiplier.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_multiplier.unit
+  - ''
+  + 'none'
+horizontal_bar_gauge.encoder_num_8khz_channels.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_num_8khz_channels.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_num_blink_time_off.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_num_blink_time_off.maximum
+  - None
+  + 10000
+horizontal_bar_gauge.encoder_num_blink_time_off.minimum
+  - None
+  + 10
+horizontal_bar_gauge.encoder_num_blink_time_off.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_num_blink_time_off.unit
+  - ''
+  + 'ms'
+horizontal_bar_gauge.encoder_num_blink_time_on.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_num_blink_time_on.maximum
+  - None
+  + 10000
+horizontal_bar_gauge.encoder_num_blink_time_on.minimum
+  - None
+  + 10
+horizontal_bar_gauge.encoder_num_blink_time_on.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_num_blink_time_on.unit
+  - ''
+  + 'ms'
+horizontal_bar_gauge.encoder_num_enforce_multiplier.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_num_enforce_multiplier.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_num_mask.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_num_mask.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_num_mask_blank_character.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_num_mask_blank_character.help
+  - 'character drawn for the digits not yet set'
+  + 'the character drawn in place of each digit not yet set while entering a value digit by digit'
+horizontal_bar_gauge.encoder_num_mask_blank_character.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_num_require_confirm.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_num_require_confirm.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_push_command.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_push_command.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_push_verb.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_push_verb.help
+  - 'radio tuning: the command the push sends'
+  + "radio tuning: the command word the knob's push sends to the command key, SWAP to swap active and standby"
+horizontal_bar_gauge.encoder_push_verb.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_radio_spacing.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_radio_spacing.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_set_key.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_set_key.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_set_real_time.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_set_real_time.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_set_scale.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.encoder_set_scale.maximum
+  - None
+  + 1000000
+horizontal_bar_gauge.encoder_set_scale.minimum
+  - None
+  + 0.001
+horizontal_bar_gauge.encoder_set_scale.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.encoder_set_scale.unit
+  - ''
+  + 'none'
+horizontal_bar_gauge.high_label.group
+  - ''
+  + 'text'
+horizontal_bar_gauge.high_label.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.low_label.group
+  - ''
+  + 'text'
+horizontal_bar_gauge.low_label.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.name.group
+  - ''
+  + 'text'
+horizontal_bar_gauge.name.tier
+  - ''
+  + 'basic'
+horizontal_bar_gauge.pressure.group
+  - ''
+  + 'scale'
+horizontal_bar_gauge.pressure.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.segments.group
+  - ''
+  + 'display'
+horizontal_bar_gauge.segments.help
+  - '0 = solid bar; >0 draws a segmented (LED-style) bar'
+  + '0 draws a solid bar; a number splits the bar into that many blocks, LED style'
+horizontal_bar_gauge.segments.maximum
+  - None
+  + 200
+horizontal_bar_gauge.segments.minimum
+  - None
+  + 0
+horizontal_bar_gauge.segments.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.segments.unit
+  - ''
+  + 'none'
+horizontal_bar_gauge.show_units.group
+  - ''
+  + 'text'
+horizontal_bar_gauge.show_units.help
+  - "append the FIX key's engineering units to the readout"
+  + "adds the key's units after the readout, such as psi; turn it off where the name already says it"
+horizontal_bar_gauge.show_units.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.tank.group
+  - ''
+  + 'data'
+horizontal_bar_gauge.tank.help
+  - 'Bind to a tank from the aircraft page'
+  + "binds the gauge to a fuel tank from the aircraft page: it then shows that tank's quantity under the tank's name. Leave it empty to pick the FIX key yourself"
+horizontal_bar_gauge.tank.tier
+  - ''
+  + 'basic'
+horizontal_bar_gauge.temperature.group
+  - ''
+  + 'scale'
+horizontal_bar_gauge.temperature.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.temperature_difference.group
+  - ''
+  + 'scale'
+horizontal_bar_gauge.temperature_difference.tier
+  - ''
+  + 'advanced'
+horizontal_bar_gauge.touch_edit.group
+  - ''
+  + 'controls'
+horizontal_bar_gauge.touch_edit.tier
+  - ''
+  + 'advanced'
+numeric_display.altitude.group
+  - ''
+  + 'scale'
+numeric_display.altitude.tier
+  - ''
+  + 'advanced'
+numeric_display.dbkey.group
+  - ''
+  + 'data'
+numeric_display.dbkey.help
+  - 'FIX-database key whose value is displayed'
+  + 'the FIX key whose value the readout shows, such as FUELF1 or ENDUR; its colour bands come from that key in fix-gateway'
+numeric_display.dbkey.tier
+  - ''
+  + 'basic'
+numeric_display.decimal_places.group
+  - ''
+  + 'text'
+numeric_display.decimal_places.help
+  - 'digits after the decimal point in the readout'
+  + 'digits after the decimal point in the readout; 0 for a whole number'
+numeric_display.decimal_places.maximum
+  - None
+  + 6
+numeric_display.decimal_places.minimum
+  - None
+  + 0
+numeric_display.decimal_places.tier
+  - ''
+  + 'basic'
+numeric_display.decimal_places.unit
+  - ''
+  + 'none'
+numeric_display.encoder_coarse_multiplier.group
+  - ''
+  + 'controls'
+numeric_display.encoder_coarse_multiplier.help
+  - 'the outer ring steps the value by knob step x this'
+  + 'the outer ring steps the value by knob step x this, for big moves'
+numeric_display.encoder_coarse_multiplier.maximum
+  - None
+  + 1000
+numeric_display.encoder_coarse_multiplier.minimum
+  - None
+  + 0.01
+numeric_display.encoder_coarse_multiplier.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_coarse_multiplier.unit
+  - ''
+  + 'none'
+numeric_display.encoder_multiplier.group
+  - ''
+  + 'controls'
+numeric_display.encoder_multiplier.help
+  - 'value change per inner-knob detent'
+  + "how much one inner-knob detent changes the value, in the key's own units: 0.025 for a 25 kHz radio channel in MHz"
+numeric_display.encoder_multiplier.maximum
+  - None
+  + 10000
+numeric_display.encoder_multiplier.minimum
+  - None
+  + 0.0001
+numeric_display.encoder_multiplier.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_multiplier.unit
+  - ''
+  + 'none'
+numeric_display.encoder_num_8khz_channels.group
+  - ''
+  + 'controls'
+numeric_display.encoder_num_8khz_channels.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_num_blink_time_off.group
+  - ''
+  + 'controls'
+numeric_display.encoder_num_blink_time_off.maximum
+  - None
+  + 10000
+numeric_display.encoder_num_blink_time_off.minimum
+  - None
+  + 10
+numeric_display.encoder_num_blink_time_off.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_num_blink_time_off.unit
+  - ''
+  + 'ms'
+numeric_display.encoder_num_blink_time_on.group
+  - ''
+  + 'controls'
+numeric_display.encoder_num_blink_time_on.maximum
+  - None
+  + 10000
+numeric_display.encoder_num_blink_time_on.minimum
+  - None
+  + 10
+numeric_display.encoder_num_blink_time_on.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_num_blink_time_on.unit
+  - ''
+  + 'ms'
+numeric_display.encoder_num_enforce_multiplier.group
+  - ''
+  + 'controls'
+numeric_display.encoder_num_enforce_multiplier.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_num_mask.group
+  - ''
+  + 'controls'
+numeric_display.encoder_num_mask.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_num_mask_blank_character.group
+  - ''
+  + 'controls'
+numeric_display.encoder_num_mask_blank_character.help
+  - 'character drawn for the digits not yet set'
+  + 'the character drawn in place of each digit not yet set while entering a value digit by digit'
+numeric_display.encoder_num_mask_blank_character.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_num_require_confirm.group
+  - ''
+  + 'controls'
+numeric_display.encoder_num_require_confirm.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_push_command.group
+  - ''
+  + 'controls'
+numeric_display.encoder_push_command.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_push_verb.group
+  - ''
+  + 'controls'
+numeric_display.encoder_push_verb.help
+  - 'radio tuning: the command the push sends'
+  + "radio tuning: the command word the knob's push sends to the command key, SWAP to swap active and standby"
+numeric_display.encoder_push_verb.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_radio_spacing.group
+  - ''
+  + 'controls'
+numeric_display.encoder_radio_spacing.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_set_key.group
+  - ''
+  + 'controls'
+numeric_display.encoder_set_key.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_set_real_time.group
+  - ''
+  + 'controls'
+numeric_display.encoder_set_real_time.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_set_scale.group
+  - ''
+  + 'controls'
+numeric_display.encoder_set_scale.maximum
+  - None
+  + 1000000
+numeric_display.encoder_set_scale.minimum
+  - None
+  + 0.001
+numeric_display.encoder_set_scale.tier
+  - ''
+  + 'advanced'
+numeric_display.encoder_set_scale.unit
+  - ''
+  + 'none'
+numeric_display.font_mask.group
+  - ''
+  + 'text'
+numeric_display.font_mask.help
+  - 'widest string the readout reserves space for (sizing)'
+  + 'the widest readout you expect, as sample characters (000 for three digits, 0:00 for h:mm): the text is sized to fit it in the box and the value is right-aligned to it'
+numeric_display.font_mask.tier
+  - ''
+  + 'basic'
+numeric_display.pressure.group
+  - ''
+  + 'scale'
+numeric_display.pressure.tier
+  - ''
+  + 'advanced'
+numeric_display.show_units.group
+  - ''
+  + 'text'
+numeric_display.show_units.help
+  - "append the FIX key's engineering units to the readout"
+  + "adds the key's units after the readout, such as gph; useful where a label beside it does not already say it"
+numeric_display.show_units.tier
+  - ''
+  + 'advanced'
+numeric_display.temperature.group
+  - ''
+  + 'scale'
+numeric_display.temperature.tier
+  - ''
+  + 'advanced'
+numeric_display.touch_edit.group
+  - ''
+  + 'controls'
+numeric_display.touch_edit.tier
+  - ''
+  + 'advanced'
+numeric_display.value_format.group
+  - ''
+  + 'text'
+numeric_display.value_format.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.bar_style.group
+  - ''
+  + 'display'
+vertical_bar_gauge.bar_style.help
+  - "bar: the gauge as before; trim: a trim indicator, a dark scale with a neutral mark at 0, the takeoff band from the key's takeoffLow and takeoffHigh, a pointer beside the scale and a red X when the trim position is failed or old (TRIMIND1)"
+  + 'bar: an ordinary bar gauge. trim: a trim indicator, a dark scale with a neutral mark at 0, the takeoff band set on the key in fix-gateway, a pointer beside the scale and a red X when the trim position is failed or old'
+vertical_bar_gauge.bar_style.tier
+  - ''
+  + 'basic'
+vertical_bar_gauge.dbkey.group
+  - ''
+  + 'data'
+vertical_bar_gauge.dbkey.help
+  - 'FIX-database key whose value this gauge displays'
+  + 'the FIX key whose value the bar shows, such as OILP1 or CHT11; its range and colour bands come from that key in fix-gateway'
+vertical_bar_gauge.dbkey.tier
+  - ''
+  + 'basic'
+vertical_bar_gauge.decimal_places.group
+  - ''
+  + 'text'
+vertical_bar_gauge.decimal_places.help
+  - 'digits after the decimal point in the readout'
+  + 'digits after the decimal point in the readout; 0 for a whole number such as RPM or CHT'
+vertical_bar_gauge.decimal_places.maximum
+  - None
+  + 6
+vertical_bar_gauge.decimal_places.minimum
+  - None
+  + 0
+vertical_bar_gauge.decimal_places.tier
+  - ''
+  + 'basic'
+vertical_bar_gauge.decimal_places.unit
+  - ''
+  + 'none'
+vertical_bar_gauge.egt_mode_switching.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.egt_mode_switching.help
+  - 'respond to the EGT mode buttons (Normalize, Peak, Lean)'
+  + "follows the screen's EGT mode buttons: Normalize shows the change since you pressed it, Peak marks the hottest value and reads the drop from it, Lean does both from a fresh peak. Tick it on each EGT bar"
+vertical_bar_gauge.egt_mode_switching.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_coarse_multiplier.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_coarse_multiplier.help
+  - 'the outer ring steps the value by knob step x this'
+  + 'the outer ring steps the value by knob step x this, for big moves'
+vertical_bar_gauge.encoder_coarse_multiplier.maximum
+  - None
+  + 1000
+vertical_bar_gauge.encoder_coarse_multiplier.minimum
+  - None
+  + 0.01
+vertical_bar_gauge.encoder_coarse_multiplier.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_coarse_multiplier.unit
+  - ''
+  + 'none'
+vertical_bar_gauge.encoder_multiplier.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_multiplier.help
+  - 'value change per inner-knob detent'
+  + "how much one inner-knob detent changes the value, in the key's own units: 0.025 for a 25 kHz radio channel in MHz"
+vertical_bar_gauge.encoder_multiplier.maximum
+  - None
+  + 10000
+vertical_bar_gauge.encoder_multiplier.minimum
+  - None
+  + 0.0001
+vertical_bar_gauge.encoder_multiplier.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_multiplier.unit
+  - ''
+  + 'none'
+vertical_bar_gauge.encoder_num_8khz_channels.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_num_8khz_channels.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_num_blink_time_off.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_num_blink_time_off.maximum
+  - None
+  + 10000
+vertical_bar_gauge.encoder_num_blink_time_off.minimum
+  - None
+  + 10
+vertical_bar_gauge.encoder_num_blink_time_off.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_num_blink_time_off.unit
+  - ''
+  + 'ms'
+vertical_bar_gauge.encoder_num_blink_time_on.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_num_blink_time_on.maximum
+  - None
+  + 10000
+vertical_bar_gauge.encoder_num_blink_time_on.minimum
+  - None
+  + 10
+vertical_bar_gauge.encoder_num_blink_time_on.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_num_blink_time_on.unit
+  - ''
+  + 'ms'
+vertical_bar_gauge.encoder_num_enforce_multiplier.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_num_enforce_multiplier.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_num_mask.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_num_mask.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_num_mask_blank_character.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_num_mask_blank_character.help
+  - 'character drawn for the digits not yet set'
+  + 'the character drawn in place of each digit not yet set while entering a value digit by digit'
+vertical_bar_gauge.encoder_num_mask_blank_character.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_num_require_confirm.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_num_require_confirm.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_push_command.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_push_command.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_push_verb.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_push_verb.help
+  - 'radio tuning: the command the push sends'
+  + "radio tuning: the command word the knob's push sends to the command key, SWAP to swap active and standby"
+vertical_bar_gauge.encoder_push_verb.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_radio_spacing.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_radio_spacing.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_set_key.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_set_key.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_set_real_time.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_set_real_time.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_set_scale.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.encoder_set_scale.maximum
+  - None
+  + 1000000
+vertical_bar_gauge.encoder_set_scale.minimum
+  - None
+  + 0.001
+vertical_bar_gauge.encoder_set_scale.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.encoder_set_scale.unit
+  - ''
+  + 'none'
+vertical_bar_gauge.high_label.group
+  - ''
+  + 'text'
+vertical_bar_gauge.high_label.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.low_label.group
+  - ''
+  + 'text'
+vertical_bar_gauge.low_label.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.name.group
+  - ''
+  + 'text'
+vertical_bar_gauge.name.tier
+  - ''
+  + 'basic'
+vertical_bar_gauge.pressure.group
+  - ''
+  + 'scale'
+vertical_bar_gauge.pressure.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.segments.group
+  - ''
+  + 'display'
+vertical_bar_gauge.segments.help
+  - '0 = solid bar; >0 draws a segmented (LED-style) bar'
+  + '0 draws a solid bar; a number splits the bar into that many blocks, LED style'
+vertical_bar_gauge.segments.maximum
+  - None
+  + 200
+vertical_bar_gauge.segments.minimum
+  - None
+  + 0
+vertical_bar_gauge.segments.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.segments.unit
+  - ''
+  + 'none'
+vertical_bar_gauge.show_units.group
+  - ''
+  + 'text'
+vertical_bar_gauge.show_units.help
+  - "append the FIX key's engineering units to the readout"
+  + "adds the key's units after the readout, such as psi; turn it off where the name already says it"
+vertical_bar_gauge.show_units.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.tank.group
+  - ''
+  + 'data'
+vertical_bar_gauge.tank.help
+  - 'Bind to a tank from the aircraft page'
+  + "binds the gauge to a fuel tank from the aircraft page: it then shows that tank's quantity under the tank's name. Leave it empty to pick the FIX key yourself"
+vertical_bar_gauge.tank.tier
+  - ''
+  + 'basic'
+vertical_bar_gauge.temperature.group
+  - ''
+  + 'scale'
+vertical_bar_gauge.temperature.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.temperature_difference.group
+  - ''
+  + 'scale'
+vertical_bar_gauge.temperature_difference.tier
+  - ''
+  + 'advanced'
+vertical_bar_gauge.touch_edit.group
+  - ''
+  + 'controls'
+vertical_bar_gauge.touch_edit.tier
+  - ''
+  + 'advanced'

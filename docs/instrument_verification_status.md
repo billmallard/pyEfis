@@ -55,7 +55,7 @@ data-blocked item, AI-LIM-001, closed with AER-5086 (further below).
 - **Heading** — `DG_Tape` invalid-heading annunciation (§8.6.a; resolved the in-code TODO).
 
 **Fleet consistency thread:** every moving/scrolling display (VSI_PFD, DG_Tape) and every
-slip-skid (AI, TC) now annunciates invalid data (red `XXX`/flag on fail, grey on old/bad)
+slip-skid (AI, TC) now annunciates invalid data (red `XXX`/flag on fail or old, grey on bad; old since IFLAG7)
 and excessive-slip the same way, off the same FIX keys.
 
 ## Selected altitude: gateway and display both done

@@ -199,9 +199,10 @@ def test_aux_flags_colors_and_unit_switching(gauge, fix):
     assert widget.fail is True
     assert widget.value == 0
     widget.failFlag(False)
-    assert widget.value == fix.db.get_item("NUMOK").value
+    assert widget.value == 0           # still old: removed (IFLAG2)
     widget.badFlag(False)
     widget.oldFlag(False)
+    assert widget.value == fix.db.get_item("NUMOK").value
     widget.selectColor = None
     widget.annunciateFlag(True)
     assert widget.textColor == QColor(widget.text_annunciate_color)

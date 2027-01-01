@@ -1,0 +1,16 @@
+{
+  "nasr": {
+    "first_ms": 3.52,
+    "warm_ms": 2.935,
+    "segments": 424,
+    "paint_median_ms": 1.376,
+    "paint_p95_ms": 1.747
+  },
+  "cifp": {
+    "first_ms": 44.21,
+    "warm_ms": 0.073,
+    "segments": 429,
+    "paint_median_ms": 1.377,
+    "paint_p95_ms": 1.792
+  }
+}

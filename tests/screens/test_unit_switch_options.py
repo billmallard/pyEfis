@@ -337,3 +337,30 @@ def test_schema_offers_the_switches_on_the_types_that_honour_them():
                 assert field is not None, (t, option)
                 assert field["type"] == "boolean" and field["default"] is False
                 assert field["label"], (t, option)
+
+
+def test_unit_switch_labels_name_the_units_and_the_button():
+    """UNITLBL1 (pyEfis#876): the label names the units, so an unticked box
+    no longer reads as an optional extra; the help says what unticked means."""
+    instruments = eschema.build_schema()["instruments"]
+    expected = {
+        "temperature": ("Temperature in °F/°C (Units button switches)",
+                        "°C"),
+        "temperature_difference": (
+            "Temperature difference in °F/°C (Units button switches)",
+            "°C"),
+        "pressure": ("Pressure in inHg/hPa (Units button switches)", "inHg"),
+        "altitude": ("Altitude in ft/m (Units button switches)", "feet"),
+    }
+    seen = set()
+    for t in factory.REGISTRY:
+        for option, (label, bus) in expected.items():
+            field = instruments[t]["options"].get(option)
+            if field is None:
+                continue
+            seen.add(option)
+            assert field["label"] == label, (t, option)
+            assert f"unticked: it shows the bus units, {bus}" in \
+                field["help"], (t, option)
+            assert "does not switch" in field["help"], (t, option)
+    assert seen == set(expected)

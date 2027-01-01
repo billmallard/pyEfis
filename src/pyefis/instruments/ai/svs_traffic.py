@@ -35,6 +35,10 @@ flags have one; traffic must not) and no haze.
 
 Display only: no threat logic. The alert colour is the source's own alert
 bit (``TFCkALRT``), exactly as on the map.
+
+Internet traffic (TFCNET3): :meth:`SVSTraffic.label` gives the AI its
+``TFC (NET)`` / ``NO NET TFC`` legend, from ``TFCSRC`` through the shared
+reader. Internet targets are drawn exactly as a receiver's.
 """
 
 import logging
@@ -452,6 +456,18 @@ class SVSTraffic:
 
     def magvar(self):
         return tfc.usable(self._magvar)
+
+    def label(self):
+        """The scene's traffic-source label (TFCNET3) as ``(text,
+        failed)``, or None: ``("TFC (NET)", False)`` while internet traffic
+        is on the bus, ``("NO NET TFC", True)`` once that source has
+        failed. A receiver is not labelled, and its failure is not
+        annunciated in the scene (it never was: ``TFC FAIL`` is the map's)."""
+        if self.block is None or self.block.source_tag() is None:
+            return None
+        if self.block.source_failed():
+            return self.block.fail_label(), True
+        return self.block.source_label(), False
 
     def needs_repaint(self, now=None):
         """True when the drawn picture changed with no bus write: an

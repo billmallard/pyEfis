@@ -1,0 +1,36 @@
+== dev: pyEfis
+INFO:20261215-22:01:59:pyavtools.fix.client - Connected to 127.0.0.1:3591
+INFO:20261215-22:01:59:pyefis.gui - data-status: booting PFD (data status reachable from the annunciation)
+WARNING:20261215-22:01:59:pyefis.instruments.gauges.abstract - FIX key CHT15 not in the database; shown as failed
+WARNING:20261215-22:01:59:pyefis.instruments.gauges.abstract - FIX key CHT16 not in the database; shown as failed
+WARNING:20261215-22:01:59:pyefis.instruments.gauges.abstract - FIX key EGT15 not in the database; shown as failed
+WARNING:20261215-22:01:59:pyefis.instruments.gauges.abstract - FIX key EGT16 not in the database; shown as failed
+ERROR:20261215-22:02:40:pyefis.fix_watchdog - No frame from FIX gateway for 2.5 s: marking all data failed
+INFO:20261215-22:02:42:pyavtools.fix.client - Connected to 127.0.0.1:3591
+WARNING:20261215-22:02:42:pyefis.fix_watchdog - FIX gateway answering again: re-reading 4859 items
+INFO:20261215-22:02:44:pyavtools.fix.client - Connected to 127.0.0.1:3591
+ERROR:20261215-22:03:07:pyefis.fix_watchdog - No frame from FIX gateway for 2.0 s: marking all data failed
+INFO:20261215-22:03:09:pyavtools.fix.client - Connected to 127.0.0.1:3591
+WARNING:20261215-22:03:10:pyefis.fix_watchdog - FIX gateway answering again: re-reading 4859 items
+== dev: fix-gateway
+WARNING:20261215-22:02:42:fixgw.netfix - Dropping client 127.0.0.1 port 37602: it stopped reading and its send queue is full (10000 messages)
+== branch: pyEfis
+INFO:20261215-22:03:36:pyavtools.fix.client - Connected to 127.0.0.1:3591
+INFO:20261215-22:03:37:pyefis.gui - data-status: booting PFD (data status reachable from the annunciation)
+WARNING:20261215-22:03:37:pyefis.instruments.gauges.abstract - FIX key CHT15 not in the database; shown as failed
+WARNING:20261215-22:03:37:pyefis.instruments.gauges.abstract - FIX key CHT16 not in the database; shown as failed
+WARNING:20261215-22:03:37:pyefis.instruments.gauges.abstract - FIX key EGT15 not in the database; shown as failed
+WARNING:20261215-22:03:37:pyefis.instruments.gauges.abstract - FIX key EGT16 not in the database; shown as failed
+ERROR:20261215-22:04:18:pyefis.fix_watchdog - No frame from FIX gateway for 2.4 s: marking all data failed
+INFO:20261215-22:04:19:pyavtools.fix.client - Connected to 127.0.0.1:3591
+INFO:20261215-22:04:20:pyefis.instruments.helpers.late_keys - FIX key CHT15 now defined; bound
+INFO:20261215-22:04:20:pyefis.instruments.helpers.late_keys - FIX key CHT16 now defined; bound
+INFO:20261215-22:04:20:pyefis.instruments.helpers.late_keys - FIX key EGT15 now defined; bound
+INFO:20261215-22:04:20:pyefis.instruments.helpers.late_keys - FIX key EGT16 now defined; bound
+WARNING:20261215-22:04:20:pyefis.fix_watchdog - FIX gateway answering again: re-reading 4859 items
+ERROR:20261215-22:04:46:pyefis.fix_watchdog - No frame from FIX gateway for 2.5 s: marking all data failed
+INFO:20261215-22:04:48:pyavtools.fix.client - Connected to 127.0.0.1:3591
+WARNING:20261215-22:04:48:pyefis.fix_watchdog - FIX gateway answering again: re-reading 4859 items
+INFO:20261215-22:04:50:pyavtools.fix.client - Connected to 127.0.0.1:3591
+== branch: fix-gateway
+WARNING:20261215-22:04:48:fixgw.netfix - Dropping client 127.0.0.1 port 40006: it stopped reading and its send queue is full (10000 messages)

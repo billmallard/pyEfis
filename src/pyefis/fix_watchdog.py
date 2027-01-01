@@ -164,6 +164,15 @@ def choose_ping_key(db, candidates):
 # secondary-fail state, so the fourth flag stays 0, as before.
 # test_upstream_output_value_still_misorders pins the library's defect, so a
 # pyavtools bump that fixes it says this override can go.
+#
+# Bad and fail are not sent either (FAILSTICK1, AER-8142).  They describe a
+# source's data quality, and every write pyEfis makes is a command or UI state
+# it originates, never a relay of a source.  Echoing the local copy's flags
+# made a failed state stick: the watchdog marks every item failed when the
+# gateway goes quiet (and the client does on every reconnect), the map
+# publishes its range and layer keys as it settles, the gateway records them
+# failed, and the recovery re-read hands the fail straight back.  For a key
+# only pyEfis writes (MAPRANGE, MAPROADS, ...) nothing ever clears it.
 
 def _output_value_abfs(self):
     if self.block_output:
@@ -171,13 +180,14 @@ def _output_value_abfs(self):
         self.block_output = False
         return
     flags = "".join("1" if f else "0"
-                    for f in (self.annunciate, self.bad, self.fail, False))
+                    for f in (self.annunciate, False, False, False))
     pyavtools.fix.db.queue_out(
         "{0};{1};{2}\n".format(self.key, self.value, flags).encode())
 
 
 def use_spec_flag_order():
-    """Make every DB_Item write send its flags in the Net-FIX ``abfs`` order.
+    """Make every DB_Item write send its flags in the Net-FIX ``abfs`` order,
+    with bad and fail clear.
     Call before ``fix.initialize``: the interval outputs bind
     ``item.output_value`` when the gateway defines each item."""
     pyavtools.fix.DB_Item.output_value = _output_value_abfs

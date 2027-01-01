@@ -1,0 +1,23 @@
+{
+ "update": {
+  "__init__.py:838:_frame_tick < dual_display_bench.py:1370:notify < main.py:685:main": 158
+ },
+ "request_frame": {
+  "__init__.py:577:_frame < __init__.py:628:_worker_loop < threading.py:1010:run": 22,
+  "__init__.py:577:_frame < __init__.py:696:_worker_loop < threading.py:1010:run": 5
+ },
+ "changed": {
+  "layer_gen + pose:lon": 76,
+  "layer_gen + pose:lat": 73,
+  "pose:lat": 65,
+  "pose:lon": 61,
+  "layer_gen + frame_seq": 6,
+  "frame_seq": 2,
+  "layer_gen + frame_seq + pose:lat + pose:lon + pose:nd + pose:style + pose:enabled + key[5]": 1,
+  "layer_gen + frame_seq + pose:lon": 1
+ },
+ "redraws": 286,
+ "reuses": 963,
+ "t0": 1798647881.0460474,
+ "secs": 130.04755115509033
+}

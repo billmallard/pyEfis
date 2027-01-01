@@ -17,6 +17,7 @@ from PyQt6.QtGui import QImage, QPainter
 
 from pyefis.flightplan import fixbridge
 from pyefis.flightplan import model as fp_model
+from pyefis.flightplan.waypoints import Waypoint
 from pyefis.instruments.map import MapTransform
 from pyefis.instruments.map.layers import find_drawn, mark_drawn
 from pyefis.instruments.map.layers import flight_plan as fp_layer
@@ -74,7 +75,8 @@ def _db_layers(x, airports=True, navaids=True, fixes=True):
         a = AirportsLayer()
         a._owner = None
         a._db_all = _ReadyDB()
-        a._snap = (a._key(x), [{"icao": "KSBA", "lat": KSBA[0], "lon": KSBA[1],
+        a._snap = (a._key(x), [{"wp": Waypoint(id="KSBA", type="airport",
+                                               lat=KSBA[0], lon=KSBA[1]),
                                 "longest": 6052.0, "hard": True, "rwys": [],
                                 "runways": [], "span_nm": 0.0}])
         out.append(a)

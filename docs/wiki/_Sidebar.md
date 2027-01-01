@@ -24,6 +24,7 @@
 **Install & Run**
 - [Headless Linux Appliance](Headless-Linux-Appliance)
 - [Running from Source](Running-from-Source)
+- [Round Gauges](Round-Gauges)
 
 **Instrument Reference**
 - [Index](Widget-Reference)

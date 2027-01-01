@@ -1,0 +1,44 @@
+{
+ "id": "786cd155ffb0",
+ "requester": "AVIONICS",
+ "issue": "AER-9423",
+ "profile": "D:/Users/wpballard/Documents/github/xplane-bench/runs\\inline_profiles\\5145d253-nopt2.yaml",
+ "aircraft": "sr22",
+ "estimate_s": 2280.0,
+ "state": "finished",
+ "controller": {
+  "kind": "external",
+  "data_out": "10.110.10.241:49001",
+  "hold_s": 600.0,
+  "data_out_slot": 42,
+  "data_rate_hz": 50
+ },
+ "guard": null,
+ "phase": "flying",
+ "any_time": false,
+ "submitted": "2026-12-30T10:19:49+00:00",
+ "run_dir": "D:\\Users\\wpballard\\Documents\\github\\xplane-bench\\runs\\20261230T101950Z-nopt2",
+ "result": {
+  "profile": "nopt2",
+  "aircraft": "sr22",
+  "requester": "AVIONICS",
+  "issue": "AER-9423",
+  "run_dir": "D:\\Users\\wpballard\\Documents\\github\\xplane-bench\\runs\\20261230T101950Z-nopt2",
+  "controller": {
+   "kind": "external",
+   "data_out": "10.110.10.241:49001",
+   "hold_s": 600.0,
+   "data_out_slot": 42,
+   "data_rate_hz": 50
+  },
+  "xplane_nav_cycle": "2611",
+  "profile_cifp_cycle": null,
+  "events": {},
+  "sequence": [],
+  "outcome": "cancelled",
+  "reason": "cancelled by the requester",
+  "duration_s": 759.7
+ },
+ "blocked": null,
+ "started": "2026-12-30T10:19:50+00:00"
+}

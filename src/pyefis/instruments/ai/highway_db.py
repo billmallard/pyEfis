@@ -65,15 +65,19 @@ class HighwayDB(PackReader):
         if not self._open_pack(path):
             return
         try:
+            # The highest id, not count(*): a count reads every page of the
+            # table (403 MB for the US pack, 0.6 s cold on a Pi 5, once per
+            # reader at start-up); max(rowid) reads one path (PIBOOT2).
             cur = self._con.execute(
-                "SELECT count(*) FROM highway_lines")
-            n = cur.fetchone()[0]
+                "SELECT max(rowid) FROM highway_lines")
+            n = cur.fetchone()[0] or 0
             cols = {row[1] for row in
                     self._con.execute("PRAGMA table_info(highway_lines)")}
             self._has_flags_ref = "flags" in cols and "ref" in cols
-            log.info("HighwayDB: %d polylines from %s%s", n, Path(path).name,
-                      "" if self._has_flags_ref
-                      else " (no tunnel/bridge/ref columns -- old pack)")
+            log.info("HighwayDB: %s open, polyline ids up to %d%s",
+                     Path(path).name, n,
+                     "" if self._has_flags_ref
+                     else " (no tunnel/bridge/ref columns -- old pack)")
         except Exception as e:
             log.warning("HighwayDB: failed to open %s: %s", path, e)
             self._con = None

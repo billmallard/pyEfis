@@ -1,0 +1,8 @@
+{"t": 1798563803.7, "event": "approach loaded", "slots": [["BOYVA", "HF", "+4600"], ["CODAM", "TF", "+3400"], ["RW09", "TF", "@1559"], ["", "CA", "+2000"], ["BOYVA", "DF", "+4600"], ["BOYVA", "HM", "+4600"]], "message": "", "shot": "170323_loaded.png"}
+{"t": 1798563805.0, "event": "direct-to the FAF sent", "faf": "CODAM"}
+{"t": 1798563805.3, "event": "direct-to active", "shot": "170325_dto_active.png"}
+{"t": 1798564079.5, "event": "page action", "action": "grab", "result": "'170759_decision.png'"}
+{"t": 1798564090.7, "event": "page action", "action": "missed offered?", "result": "False"}
+{"t": 1798564100.0, "event": "page action", "action": "grab", "result": "'170819_after_presses.png'"}
+{"t": 1798564127.0, "event": "page action", "action": "Fly the missed", "result": "('170846_before_fly_missed.png', None)"}
+{"t": 1798564508.0, "event": "page action", "action": "grab", "result": "'171507_hold.png'"}

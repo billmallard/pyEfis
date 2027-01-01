@@ -54,13 +54,15 @@ to show its page. On the bench panel:
 
 Things to know:
 
-- **Only touch changes tabs.** The knob does not step through them. It works
-  the instruments on the page that is showing, and skips the hidden pages.
+- **The knob does not step through tabs.** It works the instruments on the
+  page that is showing, and skips the hidden pages.
 - **The panel opens on the same tab every time:** the section's **Default
   tab**, not the last one you picked.
 - **pyEFIS can change the tab for you.** **Info** or **Create WPT** on the
   map opens its page on the flight plan instrument, so the Flight Plan tab
-  comes up.
+  comes up. The Tessera flight plan keys do the same. A panel key that selects
+  a value (below) brings forward the tab holding it when no showing value
+  takes it.
 
 The tab bar can sit on any edge of the section. See
 [Designing Your Panel](Designing-Your-Panel#tab-sections).
@@ -174,9 +176,12 @@ That means the knob now changes it.
 | HSI **HDG** (heading bug) | 1° | 10° | Bug to current heading |
 | HSI **CRS** (NAV radio only) | 1° | 10° | Course to the station, TO |
 | **Selected altitude** | 100 ft | 1000 ft | Current altitude, rounded to 100 ft |
+| **Selected airspeed** (airspeed tape) | 1 kt | 10 kt | Current airspeed, rounded to 1 kt |
+| **Selected vertical speed** (VSI) | 100 ft/min | 500 ft/min | Current vertical speed, rounded to 100 ft/min |
 | **Altimeter setting** | 0.01 inHg / 1 hPa | 0.10 inHg / 10 hPa | Standard; push again to undo |
 | COM **standby frequency** | One channel (25 or 8.33 kHz) | 1 MHz | Asks the radio to swap active and standby |
 | NAV **standby frequency** | One 50 kHz channel | 1 MHz | Asks the radio to swap active and standby |
+| NAV **CRS** (on the NAV radio) | 1° | 10° | Course to the station, TO |
 
 The details are on [The HSI](The-HSI#setting-heading-and-course),
 [Airspeed, Altitude and Vertical Speed](Airspeed-Altitude-and-Vertical-Speed),
@@ -198,6 +203,41 @@ the selected value:
 
 The wheel only edits the selected value, and only while the pointer is on it.
 Anywhere else the wheel works as usual, so the map still zooms.
+
+**With a finger instead of a knob** (if the knob fails, or the panel has none),
+first touch the value to select it. Then put your finger back on it and drag:
+
+| Finger, starting on the selected value | Same as |
+|---|---|
+| Drag up, 4 mm | Inner knob, one step up |
+| Drag down, 4 mm | Inner knob, one step down |
+| Drag right or left, 4 mm (values with an outer ring) | Outer ring, one step |
+
+- **The first touch only selects.** A drag on a value that is not selected
+  never changes it, so a stray touch or a swipe across the glass changes
+  nothing.
+- The step size is the same on any screen: it is measured in millimetres on
+  the glass, not in pixels. There is no acceleration and no coasting. Drag
+  back the way you came and the value steps back as far.
+- The first few millimetres of travel decide the direction for the whole
+  drag. Up or down turns the inner knob, and right or left the outer ring.
+  To switch, lift and drag again.
+- Your finger may leave the value's box once the drag has started. While it is
+  down, a magnified copy of the value shows above it, so your finger never
+  hides it. The attitude indicator's bank bug moves along its arc instead and
+  gets no copy.
+- Holding your finger still does not push the knob. A push that would set a
+  new value (baro to standard, a heading, altitude or course sync, a radio
+  swap) is never made by touch: drag to the value instead, and use the radio's
+  flip-flop button. The one exception is digit entry on a number box, where
+  holding still for about 0.7 s moves to the next digit and confirms the last.
+- A second finger cancels the drag, so a pinch never turns a value.
+- The timeout, touching elsewhere to clear, the knob and the mouse all work as
+  before. The flight-plan page keeps its list scrolling: a drag there scrolls
+  and never turns the knob. A swipe that starts at the very top-right corner
+  opens the system menu and does not drag a value under it.
+- A panel turns finger dragging off with `touchDrag: false` in its `main:`
+  settings.
 
 ### The knob without touch
 
@@ -224,8 +264,8 @@ Every value carries fix-gateway's quality flags, and each instrument shows them.
 
 | You see | It means |
 |---|---|
-| A grey **sky** on the attitude display | An attitude input (pitch, roll, lateral acceleration or true airspeed) is old or bad. |
-| A dark grey attitude display with a red **XXX** | An attitude input has failed. |
+| A grey **sky** on the attitude display | An attitude input (pitch, roll, lateral acceleration or true airspeed) is bad. |
+| A dark grey attitude display with a red **XXX** | An attitude input has failed or is old (stopped updating). |
 | An amber frame round a tape, its readout blank | The airspeed, altitude or vertical speed is bad: sent, but flagged as suspect. |
 | A red **X** across a tape, its scale gone | The airspeed, altitude or vertical speed has failed or is old (stopped updating). |
 | A red **XXX** in a readout | That value has failed. |

@@ -2,13 +2,15 @@
 #  Moving map navaid / fix / airway layers (spec 5.3, Phase D).
 #
 #  Reads navaids.sqlite (tools/build_navaid_db.py from NASR NAV/FIX/
-#  AWY). Sectional-style symbols: VOR family = compass-rose hexagon
+#  AWY); airways come from the procedures pack's CIFP airway_legs when
+#  one is configured (BRF26), NASR awy_segments otherwise. Sectional-style symbols: VOR family = compass-rose hexagon
 #  with a centre dot (VORTAC/VOR-DME share it v1), NDB = stippled
 #  disc, fixes = open triangles, airways = light blue lines with the
 #  ident at segment midpoints. Same async snapshot contract as the
 #  other layers. Defaults per the spec: navaids on, airways off,
 #  fixes off (70k fixes need range-gating, <=20 NM only).
 
+import logging
 import math
 
 import numpy as np
@@ -16,6 +18,7 @@ from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QFont, QPen, QPolygonF
 
 from pyefis.common.pack_reader import open_pack
+from pyefis.flightplan.airways import AirwayGraph
 from pyefis.flightplan.waypoints import Waypoint
 from pyefis.instruments.map.layers import (STANDARD_PALETTE,
                                            JobWorkerLayer, hit_distance, mark_drawn, qcolor,
@@ -24,6 +27,8 @@ from pyefis.instruments.map.layers import (STANDARD_PALETTE,
 
 BLUE = qcolor(STANDARD_PALETTE["navaid"])
 DARKBLUE = qcolor(STANDARD_PALETTE["fix"])
+
+log = logging.getLogger(__name__)
 
 
 class _DbLayer(JobWorkerLayer):
@@ -241,22 +246,26 @@ class FixesLayer(_DbLayer):
         p.setBrush(Qt.BrushStyle.NoBrush)
         pal = getattr(x, "palette", STANDARD_PALETTE)
         fix_pen = QPen(qcolor(pal["fix"]), pal["fix_width"])
+        label_pen = QPen(QColor(200, 210, 235, 220))
         lat, lon = self._columns(rows, 1, 2)
         sx, sy = x.to_screen_xy(lat, lon)
         on = np.flatnonzero((sx > 0) & (sx < x.w) & (sy > 0) & (sy < x.h))
+        # Everything a fix's loop pass does not need fresh is made once
+        # (MAPPAINT2); the per-fix arithmetic is the expressions it was, so
+        # every coordinate rounds as before.
+        dx, dy = s * 0.87, s * 0.5
+        px = f.pixelSize()
+        lh = px + 4
+        centre = Qt.AlignmentFlag.AlignHCenter
+        set_pen, draw_polygon, draw_text = p.setPen, p.drawPolygon, p.drawText
         for i, cx, cy in zip(on.tolist(), sx[on].tolist(), sy[on].tolist()):
             fid = rows[i][0]
-            c = QPointF(cx, cy)
-            p.setPen(fix_pen)
-            p.drawPolygon(QPolygonF([
-                QPointF(c.x(), c.y() - s),
-                QPointF(c.x() + s * 0.87, c.y() + s * 0.5),
-                QPointF(c.x() - s * 0.87, c.y() + s * 0.5)]))
-            p.setPen(QPen(QColor(200, 210, 235, 220)))
-            p.drawText(QRectF(c.x() - 50, c.y() + s + 1, 100,
-                              f.pixelSize() + 4),
-                       Qt.AlignmentFlag.AlignHCenter, fid)
-            mark_drawn(x, fid, c, c.y() + s + 1 + f.pixelSize() + 4, True)
+            set_pen(fix_pen)
+            draw_polygon(QPolygonF([QPointF(cx, cy - s), QPointF(cx + dx, cy + dy),
+                                    QPointF(cx - dx, cy + dy)]))
+            set_pen(label_pen)
+            draw_text(QRectF(cx - 50, cy + s + 1, 100, lh), centre, fid)
+            mark_drawn(x, fid, QPointF(cx, cy), cy + s + 1 + px + 4, True)
 
 
 @register_layer
@@ -279,14 +288,51 @@ class AirwaysLayer(_DbLayer):
         super(AirwaysLayer, self).configure(owner)
         self._label_max_nm = range_gate(owner, "airways_label_max_nm",
                                         self._LABEL_RANGE)
+        # BRF26 (AER-8967): with a usable procedures pack the layer draws
+        # the CIFP airway legs routing flies (AirwayGraph, the same
+        # airway_legs rows), not NASR awy_segments. No pack configured, or
+        # one AirwayGraph refuses: NASR, exactly as before.
+        self._graph = None
+        self._cifp = None
+        path = str(getattr(owner, "procedures_db_path", "") or "")
+        if path:
+            graph = AirwayGraph(path)
+            if graph.ready:
+                self._graph = graph
+                # _DbLayer gates on _path and _con; the worker hands _con
+                # back to _query, which reads the graph instead.
+                if self._con is not None:
+                    self._con.close()
+                self._path, self._con = path, graph
+            else:
+                log.warning("map airways: procedures pack %s unusable -- "
+                            "drawing NASR airways", path)
 
     def _query(self, con, lat0, lon0, range_nm):
         a, b, c, d = self._bbox(lat0, lon0, range_nm)
+        if self._graph is not None:
+            return self._cifp_query(a, b, c, d)
         return con.execute(
             "SELECT awy_id, lat1, lon1, lat2, lon2 FROM awy_segments "
             "WHERE (lat1 BETWEEN ? AND ? AND lon1 BETWEEN ? AND ?) "
             "   OR (lat2 BETWEEN ? AND ? AND lon2 BETWEEN ? AND ?)",
             (a, b, c, d, a, b, c, d)).fetchall()
+
+    def _cifp_query(self, a, b, c, d):
+        """The CIFP segments whose bounding box meets the query box, in
+        ``AirwayGraph.segments()`` order. They are read once, on the first
+        query (the worker thread), and held as arrays: the pack has no
+        spatial index on ``airway_legs``. Unlike the NASR query, a segment
+        with both ends outside the box but crossing it is kept."""
+        if self._cifp is None:
+            rows = self._graph.segments()
+            la1, lo1, la2, lo2 = np.array([r[1:] for r in rows],
+                                          dtype=float).reshape(-1, 4).T
+            self._cifp = (rows, np.minimum(la1, la2), np.maximum(la1, la2),
+                          np.minimum(lo1, lo2), np.maximum(lo1, lo2))
+        rows, lat_lo, lat_hi, lon_lo, lon_hi = self._cifp
+        hit = (lat_hi >= a) & (lat_lo <= b) & (lon_hi >= c) & (lon_lo <= d)
+        return [rows[i] for i in np.flatnonzero(hit).tolist()]
 
     def paint(self, p, x):
         rows = self._snapshot(x, self._max_range)

@@ -1,0 +1,3 @@
+{"t": 1798560356.0, "event": "approach loaded", "slots": [["BOYVA", "HF", "+4600"], ["CODAM", "TF", "+3400"], ["RW09", "TF", "@1559"], ["", "CA", "+2000"], ["BOYVA", "DF", "+4600"], ["BOYVA", "HM", "+4600"]], "message": "", "shot": "160555_loaded.png"}
+{"t": 1798560357.0, "event": "direct-to the FAF sent", "faf": "CODAM"}
+{"t": 1798560357.3, "event": "direct-to active", "shot": "160557_dto_active.png"}

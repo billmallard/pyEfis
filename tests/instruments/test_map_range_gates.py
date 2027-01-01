@@ -29,6 +29,7 @@ import numpy as np
 import pytest
 from PyQt6.QtGui import QImage, QPainter
 
+from pyefis.flightplan.waypoints import Waypoint
 from pyefis.instruments import map as moving_map
 from pyefis.instruments.map import layers as map_layers
 from pyefis.instruments.map.layers import airports as airports_layer
@@ -112,8 +113,9 @@ def _airports(opts, x, strip):
     lay = airports_layer.AirportsLayer()
     lay.configure(_Owner(**opts))
     lay._db_all = _Ready()
-    rows = [{"icao": "" if strip == "airports_ident_max_nm" else "KABC",
-             "lat": LAT0, "lon": LON0, "longest": 3000.0, "hard": False,
+    rows = [{"wp": Waypoint(id="" if strip == "airports_ident_max_nm" else "KABC",
+                            type="airport", lat=LAT0, lon=LON0),
+             "longest": 3000.0, "hard": False,
              "rwys": [], "runways": [], "span_nm": 0.0}]
     lay._snap = (lay._key(x), [] if strip == "airports_max_nm" else rows)
     return lay

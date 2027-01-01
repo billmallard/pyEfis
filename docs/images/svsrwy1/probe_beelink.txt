@@ -1,0 +1,186 @@
+d72c446 svs_gl: runway planes on rings 0 and 1 only (SVSRWY1)
+
+ASE (39.22188, -106.86823): patch from (38, -108), heightmap 3601 px, level-0 cell 61.7 m; 1 runway plane(s)
+ runway 15/33: ends 7680.3 / 7837.9 ft, 100 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min     2.5  median     6.5  max     9.8   |max|    9.8
+  L0 before      min     2.0  median     6.7  max    10.0   |max|   10.0
+  L0 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 128 vertices moved: raised up to 13.8 ft, lowered up to 2.8 ft
+  L1 before      min     1.5  median     6.5  max     9.7   |max|    9.7
+  L1 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 61 vertices moved: raised up to 14.9 ft, lowered up to 27.2 ft
+  L1>2 before    min    -4.1  median     5.9  max     8.8   |max|    8.8
+  L1>2 after     min    -4.1  median     5.9  max     8.8   |max|    8.8
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min    -4.1  median     5.9  max     8.8   |max|    8.8
+  L2 after       min    -4.1  median     5.9  max     8.8   |max|    8.8
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+
+TEX (37.95381, -107.90875): patch from (37, -109), heightmap 3601 px, level-0 cell 61.7 m; 1 runway plane(s)
+ runway 09/27: ends 9038.1 / 9069.7 ft, 100 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min     5.4  median    14.5  max    25.0   |max|   25.0
+  L0 before      min     5.2  median    14.3  max    25.3   |max|   25.3
+  L0 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 108 vertices moved: raised up to 39.3 ft, lowered up to 0.0 ft
+  L1 before      min     5.1  median    15.0  max    27.1   |max|   27.1
+  L1 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 50 vertices moved: raised up to 138.9 ft, lowered up to 22.3 ft
+  L1>2 before    min    -7.9  median    16.9  max    67.8   |max|   67.8
+  L1>2 after     min    -7.9  median    16.9  max    67.8   |max|   67.8
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min    -7.9  median    16.9  max    67.8   |max|   67.8
+  L2 after       min    -7.9  median    16.9  max    67.8   |max|   67.8
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+
+EGE (39.64275, -106.91594): patch from (39, -108), heightmap 3601 px, level-0 cell 61.7 m; 1 runway plane(s)
+ runway 07/25: ends 6460.9 / 6547.4 ft, 150 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min     1.3  median     6.3  max    15.9   |max|   15.9
+  L0 before      min     1.2  median     6.2  max    15.4   |max|   15.4
+  L0 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 138 vertices moved: raised up to 18.7 ft, lowered up to 0.0 ft
+  L1 before      min     1.4  median     8.6  max    17.6   |max|   17.6
+  L1 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 66 vertices moved: raised up to 63.2 ft, lowered up to 0.0 ft
+  L1>2 before    min     4.0  median    12.3  max    19.4   |max|   19.4
+  L1>2 after     min     4.0  median    12.3  max    19.4   |max|   19.4
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min     4.0  median    12.3  max    19.4   |max|   19.4
+  L2 after       min     4.0  median    12.3  max    19.4   |max|   19.4
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+
+HKY (35.74115, -81.38955): patch from (35, -82), heightmap 3601 px, level-0 cell 61.7 m; 1 runway plane(s)
+ runway 06/24: ends 1136.3 / 1189.6 ft, 150 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min     1.8  median     7.8  max    14.9   |max|   14.9
+  L0 before      min     3.5  median     9.1  max    15.4   |max|   15.4
+  L0 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 118 vertices moved: raised up to 18.9 ft, lowered up to 0.0 ft
+  L1 before      min     4.1  median     9.9  max    17.3   |max|   17.3
+  L1 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 54 vertices moved: raised up to 33.0 ft, lowered up to 14.4 ft
+  L1>2 before    min     0.6  median    13.1  max    21.2   |max|   21.2
+  L1>2 after     min     0.6  median    13.1  max    21.2   |max|   21.2
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min     0.6  median    13.1  max    21.2   |max|   21.2
+  L2 after       min     0.6  median    13.1  max    21.2   |max|   21.2
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+
+MRN (35.82022, -81.61142): patch from (35, -83), heightmap 3601 px, level-0 cell 61.7 m; 1 runway plane(s)
+ runway 03/21: ends 1230.2 / 1269.7 ft, 75 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min     2.4  median     5.6  max    10.1   |max|   10.1
+  L0 before      min     3.7  median     7.2  max    25.9   |max|   25.9
+  L0 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 86 vertices moved: raised up to 67.8 ft, lowered up to 0.6 ft
+  L1 before      min     0.7  median     7.0  max    44.5   |max|   44.5
+  L1 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 42 vertices moved: raised up to 89.1 ft, lowered up to 8.6 ft
+  L1>2 before    min    -0.7  median     9.4  max    44.9   |max|   44.9
+  L1>2 after     min    -0.7  median     9.4  max    44.9   |max|   44.9
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min    -0.7  median     9.4  max    44.9   |max|   44.9
+  L2 after       min    -0.7  median     9.4  max    44.9   |max|   44.9
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+
+GCY (36.19573, -82.81137): patch from (35, -84), heightmap 3601 px, level-0 cell 61.7 m; 1 runway plane(s)
+ runway 05/23: ends 1599.1 / 1602.5 ft, 100 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min    -4.0  median     2.4  max    17.7   |max|   17.7
+  L0 before      min    -3.6  median     4.2  max    25.2   |max|   25.2
+  L0 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 111 vertices moved: raised up to 36.1 ft, lowered up to 4.0 ft
+  L1 before      min    -3.2  median     6.2  max    29.8   |max|   29.8
+  L1 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 54 vertices moved: raised up to 84.4 ft, lowered up to 3.7 ft
+  L1>2 before    min    -3.0  median    12.1  max    55.3   |max|   55.3
+  L1>2 after     min    -3.0  median    12.1  max    55.3   |max|   55.3
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min    -3.0  median    12.1  max    55.3   |max|   55.3
+  L2 after       min    -3.0  median    12.1  max    55.3   |max|   55.3
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+
+GPM (32.69878, -97.04692): patch from (32, -98), heightmap 3601 px, level-0 cell 61.7 m; 1 runway plane(s)
+ runway 18/36: ends 581.5 / 572.8 ft, 75 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min    -7.9  median    -3.3  max     5.2   |max|    7.9
+  L0 before      min    -8.4  median    -1.1  max     6.1   |max|    8.4
+  L0 after       min     0.0  median     0.0  max     0.0   |max|    0.0
+                 50 vertices moved: raised up to 7.9 ft, lowered up to 9.7 ft
+  L1 before      min    -7.8  median    -2.9  max     7.1   |max|    7.8
+  L1 after       min     0.0  median     0.0  max     0.0   |max|    0.0
+                 24 vertices moved: raised up to 7.9 ft, lowered up to 8.4 ft
+  L1>2 before    min    -7.5  median    -3.3  max     3.2   |max|    7.5
+  L1>2 after     min    -7.5  median    -3.3  max     3.2   |max|    7.5
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min    -7.5  median    -3.3  max     3.2   |max|    7.5
+  L2 after       min    -7.5  median    -3.3  max     3.2   |max|    7.5
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+
+TVL (38.89389, -119.99533): patch from (38, -121), heightmap 3601 px, level-0 cell 61.7 m; 1 runway plane(s)
+ runway 18/36: ends 6254.6 / 6268.3 ft, 100 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min     2.3  median     4.5  max     6.6   |max|    6.6
+  L0 before      min     3.1  median     5.2  max     6.7   |max|    6.7
+  L0 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 127 vertices moved: raised up to 9.1 ft, lowered up to 0.0 ft
+  L1 before      min     2.6  median     5.6  max     7.9   |max|    7.9
+  L1 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 59 vertices moved: raised up to 10.5 ft, lowered up to 7.6 ft
+  L1>2 before    min    -3.7  median     3.3  max     7.2   |max|    7.2
+  L1>2 after     min    -3.7  median     3.3  max     7.2   |max|    7.2
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min    -3.7  median     3.3  max     7.2   |max|    7.2
+  L2 after       min    -3.7  median     3.3  max     7.2   |max|    7.2
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+
+SBA (34.42619, -119.84149): patch from (33, -121), heightmap 3601 px, level-0 cell 61.7 m; 3 runway plane(s)
+ runway 07/25: ends 11.4 / 12.0 ft, 150 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min     1.7  median     4.3  max     5.4   |max|    5.4
+  L0 before      min     1.6  median     4.6  max     5.4   |max|    5.4
+  L0 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 110 vertices moved: raised up to 5.5 ft, lowered up to 0.0 ft
+  L1 before      min     2.0  median     4.7  max     5.4   |max|    5.4
+  L1 after       min    -0.0  median    -0.0  max    -0.0   |max|    0.0
+                 61 vertices moved: raised up to 5.5 ft, lowered up to 5.1 ft
+  L1>2 before    min     1.9  median     2.9  max     4.7   |max|    4.7
+  L1>2 after     min     1.9  median     2.9  max     4.7   |max|    4.7
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min     1.9  median     2.9  max     4.7   |max|    4.7
+  L2 after       min     1.9  median     2.9  max     4.7   |max|    4.7
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+ runway 15L/33R: ends 11.1 / 11.3 ft, 75 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min     1.3  median     2.3  max     4.7   |max|    4.7
+  L0 before      min     1.3  median     2.9  max     4.7   |max|    4.7
+  L0 after       min    -0.7  median     0.0  max     0.0   |max|    0.7
+                 125 vertices moved: raised up to 6.6 ft, lowered up to 0.0 ft
+  L1 before      min     1.3  median     2.8  max     4.7   |max|    4.7
+  L1 after       min    -0.7  median     0.0  max     0.0   |max|    0.7
+                 54 vertices moved: raised up to 7.2 ft, lowered up to 5.1 ft
+  L1>2 before    min    -1.1  median     1.4  max     3.4   |max|    3.4
+  L1>2 after     min    -1.1  median     1.4  max     3.4   |max|    3.4
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min    -1.1  median     1.4  max     3.4   |max|    3.4
+  L2 after       min    -1.1  median     1.4  max     3.4   |max|    3.4
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+ runway 15R/33L: ends 11.1 / 11.0 ft, 100 ft wide; drawn runway minus drawn terrain, ft (+ = floats)
+  dem            min     1.2  median     2.0  max     4.5   |max|    4.5
+  L0 before      min     1.2  median     1.9  max     4.2   |max|    4.2
+  L0 after       min    -0.7  median    -0.0  max    -0.0   |max|    0.7
+                 128 vertices moved: raised up to 6.6 ft, lowered up to 0.0 ft
+  L1 before      min     1.2  median     1.9  max     5.2   |max|    5.2
+  L1 after       min    -0.8  median    -0.2  max    -0.0   |max|    0.8
+                 57 vertices moved: raised up to 7.2 ft, lowered up to 5.1 ft
+  L1>2 before    min     1.2  median     1.4  max     6.6   |max|    6.6
+  L1>2 after     min     1.2  median     1.4  max     6.6   |max|    6.6
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+  L2 before      min     1.2  median     1.4  max     6.6   |max|    6.6
+  L2 after       min     1.2  median     1.4  max     6.6   |max|    6.6
+                 0 vertices moved: raised up to 0.0 ft, lowered up to 0.0 ft
+
+worst |runway - drawn terrain| with the planes, rings 0 and 1:
+  ASE   15/33     0.00 ft  ok
+  TEX   09/27     0.00 ft  ok
+  EGE   07/25     0.00 ft  ok
+  HKY   06/24     0.00 ft  ok
+  MRN   03/21     0.00 ft  ok
+  GCY   05/23     0.00 ft  ok
+  GPM   18/36     0.00 ft  ok
+  TVL   18/36     0.00 ft  ok
+  SBA   07/25     0.00 ft  ok
+  SBA   15L/33R   0.71 ft  ok
+  SBA   15R/33L   0.76 ft  ok

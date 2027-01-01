@@ -3,6 +3,8 @@
 direction and radial to inbound course, leg time to distance, the ``HM``
 slot, and where it goes in the plan."""
 
+import datetime as _dt
+
 import pytest
 
 from pyefis.flightplan import geo
@@ -240,3 +242,48 @@ def test_arrival_course_looks_past_the_junction_slot():
     # A coded course on the departure's leg into VTU is used as coded.
     plan.segments[0].legs[1] = vtu.copy(pt="CF", crs=86.5, flags=0x20)
     assert hold.arrival_course(plan, 2, magvar=12.0) == 86.5
+
+
+# -- expect further clearance (BRF22, pyEfis #803) ------------------------------
+
+_UTC = _dt.timezone.utc
+
+
+@pytest.mark.parametrize("text, minutes", [
+    ("1530", 930), ("0005", 5), ("930", 570), ("15:30", 930), ("1530z", 930),
+    (" 2359 ", 1439)])
+def test_parse_efc(text, minutes):
+    assert hold.parse_efc(text) == minutes
+
+
+@pytest.mark.parametrize("text", ["", "12", "12345", "2400", "1560", "ab30", "-130", None])
+def test_parse_efc_refuses(text):
+    with pytest.raises(hold.HoldError, match="BAD EFC"):
+        hold.parse_efc(text)
+
+
+def test_efc_text():
+    assert hold.efc_text(930) == "1530Z"
+    assert hold.efc_text(5) == "0005Z"
+
+
+@pytest.mark.parametrize("now, minutes, expect", [
+    # Same day, ahead and a little behind.
+    ((2026, 12, 25, 15, 0), 930, (2026, 12, 25, 15, 30)),
+    ((2026, 12, 25, 15, 40), 930, (2026, 12, 25, 15, 30)),
+    # Across midnight both ways: the nearest day, not always today.
+    ((2026, 12, 25, 23, 50), 10, (2026, 12, 26, 0, 10)),
+    ((2026, 12, 26, 0, 10), 1430, (2026, 12, 25, 23, 50)),
+])
+def test_efc_datetime_is_the_nearest_day(now, minutes, expect):
+    got = hold.efc_datetime(minutes, _dt.datetime(*now, tzinfo=_UTC))
+    assert got == _dt.datetime(*expect, tzinfo=_UTC)
+
+
+def test_efc_remaining_text():
+    at = _dt.datetime(2026, 12, 25, 15, 30, tzinfo=_UTC)
+    s = _dt.timedelta(seconds=1)
+    assert hold.efc_remaining_text(at, at - 754 * s) == "12:34 LEFT"
+    assert hold.efc_remaining_text(at, at - 3723 * s) == "1:02:03 LEFT"
+    assert hold.efc_remaining_text(at, at) == "0:00 LEFT"
+    assert hold.efc_remaining_text(at, at + 130 * s) == "PASSED 2:10"

@@ -229,6 +229,12 @@ PAIRS = {
         ("text_color", "#000000", TEXT_FLOOR),
         ("active_color", "#000000", TEXT_FLOOR),
     ],
+    # leg_line fills its own face #000000 (leg_line/__init__.py) and draws
+    # both colour props as text on it.
+    "leg_line": [
+        ("text_color", "#000000", TEXT_FLOOR),
+        ("active_color", "#000000", TEXT_FLOOR),
+    ],
     # autopilot_panel (AFC3): key labels on the key face (LVL on its own
     # face), the indicator bars on the face, the target values on the boxes'
     # black fill, the message line and borders on the panel ground.
@@ -268,6 +274,39 @@ PAIRS = {
         ("warning_color", "bg_color", TEXT_FLOOR),
         ("label_color", "bg_color", TEXT_FLOOR),
         ("tag_color", "bg_color", TEXT_FLOOR),
+        ("line_color", "bg_color", GRAPHIC_FLOOR),
+        ("line_color", "key_color", GRAPHIC_FLOOR),
+    ],
+    # xpdr (XPDR3): the code box is filled with the ground (#000000, as the
+    # standby box); the key labels sit on the key face, a lit key's label on
+    # the lamp colour; the lamps as com_radio's.
+    "xpdr": [
+        ("active_color", "#000000", TEXT_FLOOR),
+        ("edit_color", "#000000", TEXT_FLOOR),
+        ("caution_color", "#000000", TEXT_FLOOR),
+        ("warning_color", "#000000", TEXT_FLOOR),
+        ("caution_color", "bg_color", TEXT_FLOOR),
+        ("warning_color", "bg_color", TEXT_FLOOR),
+        ("active_color", "bg_color", TEXT_FLOOR),
+        ("label_color", "bg_color", TEXT_FLOOR),
+        ("lamp_color", "bg_color", TEXT_FLOOR),
+        ("bg_color", "lamp_color", TEXT_FLOOR),
+        ("line_color", "key_color", TEXT_FLOOR),
+        ("label_color", "key_color", TEXT_FLOOR),
+        ("line_color", "bg_color", GRAPHIC_FLOOR),
+    ],
+    # audio_panel (AUD4): key names, captions and the mode on the key face;
+    # a lit key's text is the ground colour on the lamp; AUDIO PATH and the
+    # levels on the ground; a key's border on the ground.
+    "audio_panel": [
+        ("text_color", "key_color", TEXT_FLOOR),
+        ("label_color", "key_color", TEXT_FLOOR),
+        ("mode_color", "key_color", TEXT_FLOOR),
+        ("bg_color", "lamp_color", TEXT_FLOOR),
+        ("text_color", "bg_color", TEXT_FLOOR),
+        ("label_color", "bg_color", TEXT_FLOOR),
+        ("caution_color", "bg_color", TEXT_FLOOR),
+        ("lamp_color", "bg_color", GRAPHIC_FLOOR),
         ("line_color", "bg_color", GRAPHIC_FLOOR),
         ("line_color", "key_color", GRAPHIC_FLOOR),
     ],

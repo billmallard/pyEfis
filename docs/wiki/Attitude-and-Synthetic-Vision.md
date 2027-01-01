@@ -150,6 +150,17 @@ over the next 2,500 ft, so rising ground warms before it turns amber.
 The bench panel in these pictures uses the `subdued` palette, so its caution
 band is a dark olive rather than the stock amber.
 
+**At night**, set **Scene palette** (`svs_scene_palette`) to `night`. The sky
+goes dark, and the terrain, water, roads, runways and airport flags are drawn
+darker. The terrain keeps the same elevation colours relative to each other.
+The **panel dimmer** dims the scene further: at 100 the scene is at its full
+level, and at 0 it is at a fifth of that. With no `DIM` key, or `DIM` old,
+bad or failed, the scene stays at its full level. The amber, red and magenta terrain,
+the obstacles and the traffic keep their full colour in either palette and at
+any dimmer setting, so they stand out more as the rest of the scene dims.
+
+![The same scene by day (top) and night (bottom), with the dimmer at 100, 50 and 10 from left to right. The magenta and amber ridge does not change](../images/svsnight1/pi5/sheet.png)
+
 **Near an airport** the bands relax for the runway environment. Within 5 nm of
 an airport, terrain lower than 400 ft above the nearest airport's field
 elevation gets no amber or red band, so a normal approach does not paint the whole pattern
@@ -185,9 +196,11 @@ shows.
   terrain. With no relative altitude the tag reads `--` and the target is
   drawn at your level. Targets behind you are not drawn, and a target whose
   reports have stopped is gone no later than 12 s after its last report. Display only: no
-  advisories. The synthetic vision has no traffic-failure indication: no
+  advisories. The synthetic vision has no receiver-failure indication: no
   traffic drawn does not mean no traffic. Only the moving map shows
-  `TFC FAIL`.
+  `TFC FAIL`. Traffic from the internet (fix-gateway's `tfcnet` plugin)
+  is labelled `TFC (NET)` at the bottom left of the attitude indicator,
+  and `NO NET TFC` in amber once that source has failed.
 
 Distance haze fades far terrain into the horizon. The haze distance grows with
 altitude, from the **Haze distance** (40 nm by default) upwards. Close in, a
@@ -201,8 +214,8 @@ what its data holds, in the arc ahead.
 
 | You see | It means |
 |---|---|
-| A grey sky and dark grey ground | An attitude input (`PITCH`, `ROLL`, `ALAT` or `TAS`) is old or bad. Terrain still draws over the ground. |
-| A dark grey display with a red **XXX** | An attitude input has failed, including one already failed, or not in the database, when the screen is built. The XXX stays level and centred. |
+| A grey sky and dark grey ground | An attitude input (`PITCH`, `ROLL`, `ALAT` or `TAS`) is bad. Terrain still draws over the ground. |
+| A dark grey display with a red **XXX** | An attitude input has failed or is old (stopped updating), including one already failed or old, or not in the database, when the screen is built. The XXX stays level and centred. |
 | An amber **SVS UNAVAIL** and no terrain | Synthetic vision is on, but `LAT`, `LONG` or the GPS altitude `TALT` is old, bad, failed or missing, `MAGVAR` is bad or failed, or the graphics could not start. |
 | An amber **SVS HGT**, terrain still drawn | The GPS altitude put the view more than 30 ft under the terrain or the runway drawn there. The view is lifted to 5 ft above that surface, so the picture's height is not the input's. Check the height source. The message clears once the error is back under 25 ft. Below 30 ft the view is lifted without a message. |
 | No terrain and no message | No terrain tiles were found at the **Terrain tile path**. |
@@ -230,15 +243,15 @@ bench panel's value where it differs.
 | Symbol scale (`symbol_scale`) | 1.0 | 0.6 | 0.3 to 3. |
 | Horizon position (`horizon_position`) | 50 | 68 | Percent up the screen for level flight. Raise it to give the lower part of the screen to other instruments, such as the HSI. |
 | Flight-path marker (`show_fpm`) | on | | |
-| Pitch field of view (`pitchDegreesShown`) | 50 | 40 | Total pitch span shown, in degrees. |
+| Pitch field of view (`pitchDegreesShown`) | 30 with synthetic vision; 50 on the attitude display alone | 40 | Degrees of pitch from the top of the widget to the bottom. Above 30 the terrain is drawn flatter than it is; see [Pitch field of view and the terrain](#pitch-field-of-view-and-the-terrain). |
 | Numbered division (`numberedDiv`) | 10 | 5 | Degrees between numbered ladder lines. |
-| Pitch label range (`visiblePitchAngle`) | 25 | 8 | Ladder lines further than this from your pitch fade out. |
+| Pitch label range (`visiblePitchAngle`) | half the pitch field of view: 15 with synthetic vision, 25 alone | 8 | Ladder lines further than this from your pitch fade out. |
 | Pitch ladder opacity (`pitchOpacity`) | 0.6 | | 0 to 1. |
 | Ladder stops below bank arc (`pitch_ladder_avoid_bank`) | off | on | Keeps the ladder out of the slip indicator. |
 | Flight director style (`fd_style`) | `single_cue` | | `single_cue`, `cross_pointer` or `off`. See [Flight director](#flight-director). |
 | Bank scale position (`bank_position`) | 50 | 63 | Percent up the screen for the bank arc's centre. |
 | Bank scale radius (`bank_radius`) | 33.3 | 25 | Percent of the height. |
-| Standard-rate bank markers (`drawBankMarkers`) | on | | |
+| Standard-rate bank markers (`drawBankMarkers`) | on | | The two standard-rate diamonds; see [Flying training turns](#flying-training-turns). |
 | Max indicated bank (`bankAngleMaximum`) | 25 | | Cap for the standard-rate marks. |
 | Excessive-bank caution (`excessiveBankDeg`) | 60 | | The bank scale turns amber past this. Set it per aircraft, above the steepest turn you fly on purpose. |
 | Bank bug tolerance (`bankBugTolerance`) | 5 | | Half-width of the band around the bank bug. |
@@ -263,6 +276,8 @@ The full list, including the tick sizes and opacities, is on
 | Caution clearance (`svs_clearance_yellow_ft`) | 500 | 1500 | Amber above this; red below. |
 | Terrain palette (`svs_palette`) | `clearance` | | The clearance-band colours: `clearance` (the stock scheme), `subdued` or `high_contrast`. |
 | Terrain shading (`svs_terrain_shading`) | `relief` | | `relief`: the map's elevation colours with amber, red and magenta only where clearance is low. `clearance`: every patch coloured by its clearance. |
+| Scene palette (`svs_scene_palette`) | `day` | `night` after dark | `night`: a dark sky, and darker terrain, water, roads, runways and airport flags. The amber, red and magenta terrain, obstacles and traffic do not change. |
+| Scene follows panel dimmer (`svs_follow_dimmer`) | on | | The panel dimmer (`DIM`) also dims the sky and the scene: full at 100, a fifth at 0. The alert colours stay at full brightness. |
 | Safe-band gradient (`svs_safe_gradient`) | on | | Applies only with `clearance` shading. |
 | Terrain grid (`svs_terrain_grid`) | 0.35 | | 0 turns the grid off. |
 | Terrain texture (`svs_terrain_texture`) | 0.35 | | 0 turns the texture off. |
@@ -281,6 +296,65 @@ The configurator does not offer the airport proximity rule. It is set in
 the screen file's `svs:` block: `airport_proximity_nm` (5, and 0 turns it off)
 and `airport_gate_agl_ft` (400). That block also takes `obstacle_min_agl_ft`
 (200) and `detail_distance_nm` (3, the runway-marking range).
+
+### Pitch field of view and the terrain
+
+**Pitch field of view** (`pitchDegreesShown`) is how many degrees of pitch fit
+in the widget's height, top to bottom. The synthetic-vision view
+(`virtual_vfr`) defaults to 30, where its 10-degree ladder lines are a third
+of the height apart. The attitude display alone (`atitude_indicator`) has no
+terrain and defaults to 50, where they are a fifth apart.
+With the horizon raised by **Horizon position**, the part of that span above
+the horizon shrinks: at a horizon position of 68, 32% of it is above the
+horizon, so 16 degrees at 50 and 9.6 degrees at 30.
+
+The terrain follows the ladder up and down, so it stays on the ladder's degree
+marks. Across the screen it does not: its horizontal scale is fixed at the one
+a setting of 30 gives. So this setting changes how tall the terrain is drawn,
+but not how wide.
+
+| Pitch field of view | Terrain height, against its true shape |
+|---|---|
+| 30 (synthetic-vision default) | 100%: true shape |
+| 40 | 75% |
+| 50 (attitude-display default) | 60% |
+| 60 | 50% |
+
+The rule is 30 divided by the setting. Above 30, hills, ridges and valleys look
+flatter than they are, though their height against the ladder is still right.
+Below 30 they look taller than they are: 120% at 25.
+
+So the choice is between terrain at its true shape and more pitch on the
+screen. A setting of 30 draws the terrain true; 50 keeps the nose on the screen
+through a steeper climb or dive, at the price of flatter terrain.
+
+The setting also decides the pitch at which the horizon line leaves the glass,
+and the unusual-attitude cue comes on there. With synthetic vision on:
+
+| Pitch field of view | Horizon position | Horizon leaves the glass |
+|---|---|---|
+| 30 | 68 | 9.5 degrees nose down, 19.6 nose up |
+| 30 | 50 (centred) | 14.7 degrees either way |
+| 50 | 68 | 15.6 degrees nose down, 30.7 nose up |
+| 50 | 50 (centred) | 23.6 degrees either way |
+
+A raised horizon brings the nose-down figure in; lowering **Horizon position**
+moves it back out.
+
+**How wide the view is** depends only on the widget's width and height, never
+on this setting:
+
+    view width (degrees) = 2 x atan( width / (3.82 x height) )
+
+| Widget, pixels | View width |
+|---|---|
+| 800 x 480 | 47 degrees |
+| 1248 x 1080 | 34 degrees |
+| 1920 x 1080 | 50 degrees |
+
+A rough figure without a calculator: 30 x width / height, which reads a degree
+or so high on these shapes. To widen the view, make the widget wider for its
+height. Terrain outside that width, to the sides or behind, is not drawn.
 
 ### In YAML
 
@@ -315,7 +389,8 @@ Both are also editor options (`svs_nasr_db_path`, `svs_airport_provider_dir`),
 and the moving map has options with the same two names. Each instrument
 reads its own, so set them on both for a pack to draw on both. The
 data paths are where `pyefis-data` installs each pack; see
-[Setting Up a Device](Setting-Up-a-Device#6-install-navigation-data).
+[Setting Up a Device](Setting-Up-a-Device#6-install-navigation-data), and
+[Moving Map](Moving-Map#in-yaml) for every pack's path under the data root.
 
 ### Feeding it
 

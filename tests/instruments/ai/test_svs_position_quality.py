@@ -50,6 +50,17 @@ def _ai_with_svs(fix, qtbot):
     return widget, renderer
 
 
+def _mock_pose():
+    """A stand-in pose source with nothing to sample. The widget is shown,
+    so its frame timer runs: a tick that lands while the stand-in is
+    attached calls sample(), and a bare Mock's answer cannot be unpacked
+    as (lat, lon, alt). That raised in the Qt event loop and failed the
+    test at teardown, now and then (pyEfis #1054's first CI run)."""
+    pose = mock.Mock()
+    pose.sample.return_value = None
+    return pose
+
+
 def _amber_pixels(widget):
     img = QImage(widget.width(), widget.height(), QImage.Format.Format_RGB32)
     img.fill(0)
@@ -125,7 +136,7 @@ def test_svs_camera_height_is_talt_not_alt(fix, qtbot):
     fix.db.set_value("TALT", 5000.0)
     fix.db.set_value("ALT", 4100.0)
     widget, renderer = _ai_with_svs(fix, qtbot)
-    pose = mock.Mock()
+    pose = _mock_pose()
     renderer.make_pose_source.return_value = pose
     widget._attach_pose_source(renderer)
 
@@ -142,6 +153,107 @@ def test_svs_camera_height_is_talt_not_alt(fix, qtbot):
     fix.db.set_value("TALT", 5200.0)
     assert widget.frame_pose().alt_ft == 5200.0
     pose.set_altitude.assert_called_once_with(5200.0)
+
+
+def test_a_fix_reaches_the_pose_source_as_the_pair_the_bus_gave(fix, qtbot):
+    """pyEfis #1049. LAT and LONG arrive one after the other. Each used to
+    be handed over on its own, paired with the other's SAMPLE (the
+    interpolated value last drawn): a position no fix reported. The pose
+    source now gets the raw pair, once, when the frame clock ticks."""
+    fix.db.set_value("LAT", 34.40)
+    fix.db.set_value("LONG", -119.80)
+    widget, renderer = _ai_with_svs(fix, qtbot)
+    pose = _mock_pose()
+    renderer.make_pose_source.return_value = pose
+    widget._attach_pose_source(renderer)
+    pose.set_position.assert_called_once_with(34.40, -119.80)
+
+    # The frame clock has drawn an interpolated position since.
+    widget._svs_lat, widget._svs_lon = 34.4007, -119.7993
+    pose.reset_mock()
+    fix.db.set_value("LAT", 34.41)
+    fix.db.set_value("LONG", -119.79)
+    pose.set_position.assert_not_called()       # not once per key
+    widget._feed_pose()
+    pose.set_position.assert_called_once_with(34.41, -119.79, at=mock.ANY)
+    # One fix, one hand-over: the next frame has nothing new.
+    widget._feed_pose()
+    assert pose.set_position.call_count == 1
+
+    # Only LAT moves (flying due north): it goes with the LONG the bus holds.
+    pose.reset_mock()
+    widget._svs_lon = -119.7893
+    fix.db.set_value("LAT", 34.42)
+    widget._feed_pose()
+    pose.set_position.assert_called_once_with(34.42, -119.79, at=mock.ANY)
+
+
+def test_a_fix_the_frame_clock_delivers_carries_its_arrival_time(
+        fix, qtbot, monkeypatch):
+    from pyefis.instruments.ai import ai_widget
+    widget, renderer = _ai_with_svs(fix, qtbot)
+    pose = _mock_pose()
+    renderer.make_pose_source.return_value = pose
+    widget._attach_pose_source(renderer)
+    pose.reset_mock()
+    monkeypatch.setattr(ai_widget.fix_coalesce, "value_time", lambda: 1234.5)
+    fix.db.set_value("LAT", 34.42)
+    fix.db.set_value("TALT", 5300.0)
+    pose.set_altitude.assert_called_once_with(5300.0, at=1234.5)
+    widget._feed_pose()
+    pose.set_position.assert_called_once_with(
+        34.42, widget._raw_lon, at=1234.5)
+
+
+def test_a_fix_delivered_as_it_arrives_is_dated_then(fix, qtbot):
+    """Coalescing off: the slot runs when the message does, and the time is
+    taken there, not at the frame tick that hands the pair over."""
+    import time
+    widget, renderer = _ai_with_svs(fix, qtbot)
+    pose = _mock_pose()
+    renderer.make_pose_source.return_value = pose
+    widget._attach_pose_source(renderer)
+    pose.reset_mock()
+    t0 = time.monotonic()
+    fix.db.set_value("LONG", -119.75)
+    t1 = time.monotonic()
+    time.sleep(0.02)
+    widget._feed_pose()
+    (_lat, lon), kw = pose.set_position.call_args
+    assert lon == -119.75 and t0 <= kw["at"] <= t1
+
+
+def test_a_frame_tick_on_the_stand_in_pose_does_not_raise(fix, qtbot):
+    """The tick these tests cannot keep from happening, made to happen."""
+    widget, renderer = _ai_with_svs(fix, qtbot)
+    renderer.make_pose_source.return_value = _mock_pose()
+    widget._attach_pose_source(renderer)
+    widget._frame_step()
+    renderer.make_pose_source.return_value = mock.Mock()   # as these tests had it
+    widget._attach_pose_source(renderer)
+    with pytest.raises(TypeError):
+        widget._frame_step()
+    widget._pose = None      # nothing left for a tick during teardown to trip on
+
+
+def test_the_frame_timer_ticks_whenever_qt_processes_events(fix, qtbot):
+    """pyEfis #1057. The late tick was the test's own widget, still shown:
+    pytest-qt processes events after the call and again before closing
+    widgets, and the 30 Hz frame timer fires there. Let the real timer
+    tick: a bare Mock pose raises in the event loop, the stand-in does not."""
+    widget, renderer = _ai_with_svs(fix, qtbot)
+    renderer.make_pose_source.return_value = mock.Mock()   # as the tests had it
+    widget._attach_pose_source(renderer)
+    with qtbot.capture_exceptions() as caught:
+        qtbot.wait(150)
+    assert caught and all(e[0] is TypeError for e in caught)
+
+    renderer.make_pose_source.return_value = _mock_pose()
+    widget._attach_pose_source(renderer)
+    with qtbot.capture_exceptions() as caught:
+        qtbot.wait(150)
+    assert caught == []
+    assert widget._pose.sample.called       # the timer did tick
 
 
 def test_no_talt_key_shows_svs_unavail(fix, qtbot):

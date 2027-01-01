@@ -109,7 +109,9 @@ class NASRAirportDB(PackReader):
     """SVS airport/runway data source backed by ``airports.sqlite`` —
     built once by ``tools/build_airport_db.py`` from the FAA NASR CSVs."""
 
-    TABLES = ("airports",)
+    # Every table a query reads (AIRPKTBL1): a pack short one is refused
+    # at open, not left to raise mid-query and take the merged view with it.
+    TABLES = ("airports", "runways", "runway_ends")
     # The NASR pack ships as kind "navdata"; provider packs as "airports".
     KINDS = ("airports", "navdata")
     # One connection per pack file for the whole process (BRF10): the SVS,

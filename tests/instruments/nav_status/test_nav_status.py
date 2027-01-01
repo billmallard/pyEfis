@@ -166,6 +166,37 @@ def test_a_badge_with_no_colour_still_paints(chip, fix, monkeypatch):
     _paint(chip)
 
 
+@pytest.mark.parametrize("susp_map,badge", [(1, "MAP"), (0, "SUSP"), (None, "SUSP")])
+def test_suspended_at_the_map_reads_map(qtbot, fix, susp_map, badge):
+    """GOMISS2: while the engine says it is suspended at the MAP the badge
+    reads MAP; the pilot's own SUSP, and a gateway without FPLSUSPMAP, keep
+    SUSP."""
+    _define_keys(fix)
+    if susp_map is not None:
+        fix.db.define_item("FPLSUSPMAP", "FPLSUSPMAP", "int", 0, 1, "", 0, "")
+        fix.db.set_value("FPLSUSPMAP", susp_map)
+        item = fix.db.get_item("FPLSUSPMAP")
+        item.old = item.bad = item.fail = False
+    widget = nav_status.NavStatus()
+    qtbot.addWidget(widget)
+    widget.resize(400, 40)
+    _leg(fix, state=3)
+    assert widget.fields()[0] == badge
+    assert badge in nav_status._BADGE_COLORS
+    _paint(widget)
+
+
+def test_map_badge_is_only_for_a_suspend(qtbot, fix):
+    # FPLSUSPMAP still 1 for a moment after RESUME: FPLSTATE already LEG.
+    _define_keys(fix)
+    fix.db.define_item("FPLSUSPMAP", "FPLSUSPMAP", "int", 0, 1, "", 0, "")
+    fix.db.set_value("FPLSUSPMAP", 1)
+    widget = nav_status.NavStatus()
+    qtbot.addWidget(widget)
+    _leg(fix, state=1)
+    assert widget.fields()[0] == "LEG"
+
+
 @pytest.mark.parametrize("state", [0, 5, 9])
 def test_no_obs_badge_from_any_other_state(chip, fix, state):
     """OBS is shown from FPLSTATE = 4 only; nothing else reads as OBS."""
@@ -486,3 +517,148 @@ def test_registry_builds_nav_status(qtbot, fix):
     assert isinstance(widget, nav_status.NavStatus)
     for prop in spec.properties:
         assert getattr(widget, prop.name) == prop.default
+
+
+# -- approach service level (VNAV3, billmallard/pyEfis#619) ---------------------
+GREEN = QColor("#00ff00")
+YELLOW = QColor("#ffff00")
+GREY = QColor("#808080")
+RED = QColor("#ff0000")
+LEVELS = ("LPV", "LP+V", "LP", "LNAV/VNAV", "LNAV+V", "LNAV")
+
+
+def _define_vnav3_keys(fix):
+    for key, dtype in (("FPLAPRLVL", "str"), ("FPLAPR", "int"),
+                       ("FPLVFLGC", "int")):
+        mn, mx = _BOUNDS[dtype] if dtype != "int" else (0, 6)
+        fix.db.define_item(key, key, dtype, mn, mx, "", 0, "")
+        fix.db.set_value(key, _INITIAL[dtype])
+        item = fix.db.get_item(key)
+        item.old = item.bad = item.fail = False
+
+
+@pytest.fixture
+def vnav3_chip(qtbot, fix):
+    _define_keys(fix)
+    _define_pa9_keys(fix)
+    _define_vnav3_keys(fix)
+    widget = nav_status.NavStatus()
+    qtbot.addWidget(widget)
+    widget.resize(800, 40)
+    return widget
+
+
+@pytest.mark.parametrize("level", LEVELS)
+def test_active_level_replaces_the_lnav_phase_in_green(vnav3_chip, fix, level):
+    _leg(fix, FPLPHASE="LNAV")
+    _set(fix, FPLAPR=2, FPLAPRLVL=level)
+    _, _, data, _ = vnav3_chip.fields()
+    assert data[2:] == [(level, GREEN)]
+
+
+@pytest.mark.parametrize("level", LEVELS)
+def test_armed_level_is_white_beside_the_phase(vnav3_chip, fix, level):
+    _leg(fix, FPLPHASE="TERM")
+    _set(fix, FPLAPR=1, FPLAPRLVL=level)
+    _, _, data, _ = vnav3_chip.fields()
+    assert data[2:] == [("TERM", GREEN), (level, WHITE)]
+
+
+@pytest.mark.parametrize("cause", range(1, 7))
+def test_a_vertical_flag_holds_the_level_and_draws_it_yellow(vnav3_chip, fix, cause):
+    # Hold and flag (Bill, 2026-12-15): the level stays; the chip says it is
+    # flagged. Cause 2 drops FPLAPR to 1 (lateral integrity, phase LOI).
+    _leg(fix, FPLPHASE="LNAV")
+    _set(fix, FPLAPR=2, FPLAPRLVL="LPV", FPLVFLGC=cause)
+    _, _, data, _ = vnav3_chip.fields()
+    assert data[2:] == [("LPV", YELLOW)]
+    _set(fix, FPLAPR=1, FPLPHASE="LOI")
+    _, _, data, _ = vnav3_chip.fields()
+    assert data[2:] == [("LOI", YELLOW), ("LPV", YELLOW)]
+
+
+def test_the_level_follows_the_engine_key_and_never_the_procedure(vnav3_chip, fix):
+    # The annunciation is FPLAPRLVL's text: the loaded procedure's type, name
+    # and minima (FPLAPRTYPE, the record) change nothing, and an empty
+    # FPLAPRLVL on an RNAV approach annunciates no level, whatever it publishes.
+    _leg(fix, FPLPHASE="LNAV")
+    _set(fix, FPLAPR=2, FPLAPRTYPE="RNAV", FPLDBCYC="2611", FPLAPRLVL="LNAV+V")
+    _, _, data, _ = vnav3_chip.fields()
+    assert ("LNAV+V", GREEN) in data
+    for aprtype in ("RNAV", "GPS", "LPV", "LNAV/VNAV", "ILS", ""):
+        _set(fix, FPLAPRTYPE=aprtype)
+        _, _, data, _ = vnav3_chip.fields()
+        assert [t for t, _ in data if t in LEVELS + ("LNAV+V",)] == ["LNAV+V"]
+    _set(fix, FPLAPRLVL="", FPLAPRTYPE="RNAV")
+    _, _, data, _ = vnav3_chip.fields()
+    assert ("LNAV", GREEN) in data          # the engine's phase, as before VNAV3
+    assert not any(t in ("LPV", "LNAV/VNAV", "LNAV+V") for t, _ in data)
+
+
+def test_the_chip_reads_no_procedure_record():
+    # The level must come from the bus: nav_status imports none of the
+    # procedure modules that hold the record or its minima.
+    import inspect
+    src = inspect.getsource(nav_status)
+    for module in ("procedures", "proc_load", "procedures_pack", "cifp"):
+        assert "import %s" % module not in src
+        assert ".%s import" % module not in src
+
+
+def test_level_quality(vnav3_chip, fix):
+    _leg(fix, FPLPHASE="LNAV")
+    _set(fix, FPLAPR=2, FPLAPRLVL="LPV")
+    fix.db.get_item("FPLAPRLVL").old = True
+    _, _, data, _ = vnav3_chip.fields()
+    assert data[2:] == [("LPV", GREY)]
+    fix.db.get_item("FPLAPRLVL").old = False
+    fix.db.get_item("FPLAPR").bad = True
+    _, _, data, _ = vnav3_chip.fields()
+    assert data[2:] == [("LPV", GREY)]
+    fix.db.get_item("FPLAPR").bad = False
+    fix.db.get_item("FPLAPRLVL").fail = True
+    _, _, data, _ = vnav3_chip.fields()
+    assert data[2:] == [("LNAV", GREEN), ("XXX", RED)]
+
+
+def test_no_level_without_a_plan_or_with_show_phase_off(vnav3_chip, fix):
+    _leg(fix, FPLPHASE="LNAV", FPLSTATE=0)
+    _set(fix, FPLAPR=2, FPLAPRLVL="LPV")
+    _, _, data, _ = vnav3_chip.fields()
+    assert not any(t == "LPV" for t, _ in data)
+    _set(fix, FPLSTATE=1)
+    vnav3_chip.show_phase = False
+    _, _, data, _ = vnav3_chip.fields()
+    assert not any(t in ("LPV", "LNAV") for t, _ in data)
+
+
+def test_a_gateway_without_the_vnav3_keys_shows_the_phase_as_before(pa9_chip, fix):
+    _leg(fix, FPLPHASE="LNAV")
+    _, _, data, _ = pa9_chip.fields()
+    assert data[2:] == [("LNAV", GREEN)]
+
+
+def test_the_longest_level_fits_the_chip(vnav3_chip, fix, monkeypatch):
+    monkeypatch.setattr(airac, "utc_today", lambda: DURING_2611)
+    _leg(fix, FPLPHASE="TERM")
+    _set(fix, FPLAPR=1, FPLAPRLVL="LNAV/VNAV", FPLAPRTYPE="RNAV",
+         FPLDBCYC="2611", FPLTURN="L")
+    device = QImage(vnav3_chip.size(), QImage.Format.Format_ARGB32)
+    avail = vnav3_chip.width() - 2 * vnav3_chip.height() * 0.15
+    badge, runs, data, _ = vnav3_chip.fields()
+    px = vnav3_chip._fit_px(device, avail, vnav3_chip.height(), badge, runs, data)
+    from PyQt6.QtGui import QFontMetricsF
+    _, right = vnav3_chip._layout(QFontMetricsF(vnav3_chip._font(px), device),
+                                  badge, runs, data)
+    assert right <= avail
+    _paint(vnav3_chip)
+
+
+def test_only_the_engines_active_approach_phase_gives_way_to_the_level(vnav3_chip, fix):
+    # The level replaces the phase only where the engine says LNAV (its label
+    # for an active approach). Any other phase on an active approach -- LOI
+    # under lost lateral integrity -- stays, with the level beside it.
+    _leg(fix, FPLPHASE="LOI")
+    _set(fix, FPLAPR=2, FPLAPRLVL="LNAV/VNAV")
+    _, _, data, _ = vnav3_chip.fields()
+    assert data[2:] == [("LOI", YELLOW), ("LNAV/VNAV", GREEN)]

@@ -1,0 +1,72 @@
+2026-12-24T05:00:14Z start x-plane ('10.110.10.167', 49000)
+2026-12-24T05:01:58Z phase CLIMB {"alt_ft": 1456, "ias": 105}
+2026-12-24T05:01:58Z write xpbench/speed/target_kias 0.0
+2026-12-24T05:01:58Z write sim/cockpit2/engine/actuators/mixture_ratio_all 1.0
+2026-12-24T05:01:58Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:01:58Z write sim/cockpit2/autopilot/altitude_dial_ft 8500.0
+2026-12-24T05:01:58Z cmnd sim/autopilot/alt_vs
+2026-12-24T05:01:59Z write sim/cockpit2/autopilot/vvi_dial_fpm 700.0
+2026-12-24T05:01:59Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:00Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:01Z write sim/cockpit2/autopilot/vvi_dial_fpm 800.0
+2026-12-24T05:02:04Z write sim/cockpit2/autopilot/vvi_dial_fpm 900.0
+2026-12-24T05:02:07Z write sim/cockpit2/autopilot/vvi_dial_fpm 1000.0
+2026-12-24T05:02:09Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:10Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:19Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:22Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:25Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:35Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:43Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:49Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:52Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:02:58Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:03:01Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:03:18Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:04:06Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:04:07Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:04:14Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:04:23Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:04:26Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:04:41Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:04:42Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:05:10Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:05:20Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:05:37Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:05:38Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:05:42Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:05:53Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:05:58Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:06:21Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:06:50Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:06:58Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:07:20Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:07:20Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:07:22Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:07:30Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:07:53Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:07:53Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:07:54Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:07:58Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:08:04Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:08:08Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:08:26Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:08:41Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:08:43Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:08:45Z write sim/cockpit2/engine/actuators/throttle_ratio_all 1.0
+2026-12-24T05:08:52Z phase CRUISE {"alt_ft": 8375}
+2026-12-24T05:08:52Z write xpbench/speed/target_kias 140.0
+2026-12-24T05:10:22Z phase LEAN {"egt": 724, "mix": 1.0}
+2026-12-24T05:10:25Z write sim/cockpit2/engine/actuators/mixture_ratio_all 0.98
+2026-12-24T05:10:28Z write sim/cockpit2/engine/actuators/mixture_ratio_all 0.98
+2026-12-24T05:10:31Z write sim/cockpit2/engine/actuators/mixture_ratio_all 0.98
+2026-12-24T05:10:34Z write sim/cockpit2/engine/actuators/mixture_ratio_all 0.5956862378120422
+2026-12-24T05:10:37Z write sim/cockpit2/engine/actuators/mixture_ratio_all 1.0
+2026-12-24T05:10:37Z phase CRUISE_LEAN {"egt_peak": 719, "mix_peak": 1.0, "mix": 1.0}
+2026-12-24T05:18:48Z phase DESCENT {"alt_ft": 8501}
+2026-12-24T05:18:48Z write sim/cockpit2/autopilot/altitude_dial_ft 2500.0
+2026-12-24T05:18:48Z cmnd sim/autopilot/alt_vs
+2026-12-24T05:18:49Z write sim/cockpit2/autopilot/vvi_dial_fpm -500.0
+2026-12-24T05:30:41Z phase LEVEL {"alt_ft": 2579, "dist_nm": 3.65}
+2026-12-24T05:31:59Z ARRIVED {"lat": 36.97043228149414, "lon": -120.21005249023438, "alt_ft": 2501, "fuel_kg": 105.66697692871094}
+2026-12-24T05:43:57Z end phase LEVEL

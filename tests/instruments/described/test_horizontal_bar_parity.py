@@ -16,6 +16,8 @@ from tests.instruments.described import parity
 
 RED, AMBER, YELLOW, GREEN = "#ff0000", "#ffaa00", "#ffff00", "#00ff00"
 WHITE, GREY = "#ffffff", "#a0a0a4"
+# The widget's bad number (helpers.SUSPECT_TAPE_COLOR, IFLAG2).
+SUSPECT = "#ffb000"
 # The widget's bad/fail/old colours (AbstractGauge *_bad_color).
 DARK_RED, DARK_YELLOW, DARK_GREY = "#800000", "#808000", "#808080"
 DIM = "66"
@@ -51,13 +53,13 @@ EXPECTED = {
     "NUMBAD": (
         {"bar": _bar(DARK_RED, DARK_YELLOW, DARK_GREY),
          "indicator": (97.46, GREY),
-         "texts": [("OIL", GREY), ("°C", GREY), ("48.7", GREY)]},
+         "texts": [("OIL", GREY), ("°C", GREY), ("48.7", SUSPECT)]},
         {"bar": _bar(RED, AMBER, GREEN), "indicator": (97.46, AMBER),
          "texts": [("OIL", WHITE), ("degC", WHITE), ("48.7", AMBER)]}),
     "NUMOLD": (
         {"bar": _bar(DARK_RED, DARK_YELLOW, DARK_GREY),
-         "indicator": (103.64, GREY),
-         "texts": [("OIL", GREY), ("°C", GREY), ("51.8", GREY)]},
+         "indicator": (0.0, GREY),
+         "texts": [("OIL", GREY), ("°C", GREY), ("xxx", GREY)]},
         {"bar": _bar(RED + DIM, AMBER + DIM, GREEN + DIM), "indicator": None,
          "texts": [("OIL", WHITE), ("degC", WHITE), ("XXX", RED)]}),
     "NUMFAIL": (

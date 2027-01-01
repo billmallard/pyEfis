@@ -27,6 +27,8 @@ import pyefis.hmi as hmi
 from pyefis import common
 from pyefis.instruments import edit_focus
 from pyefis.instruments.gauges import radio_tuning
+from pyefis.instruments import helpers
+from pyefis.instruments.helpers import late_keys
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +58,15 @@ class AbstractGauge(QWidget):
         self.lowAlarm = None
         self.highRange = 100.0
         self.lowRange = 0.0
+        # The key's redDepth aux (FUELQt): a red band this deep drawn below
+        # lowRange, the calibrated zero (14 CFR 25.1553, FUELT2). The
+        # configurator applies the rule; the gauge only draws it. 0 = none.
+        self.redDepth = 0.0
+        # The key's takeoffLow and takeoffHigh aux (TRIMIND1): the trim's
+        # takeoff range, from the aircraft profile. None = not set; the trim
+        # look of the bar gauges draws the band only when both are set.
+        self.takeoffLow = None
+        self.takeoffHigh = None
         self._dbkey = None
         self.highlight_key = None
         self._highlightValue = 0.0
@@ -67,12 +78,21 @@ class AbstractGauge(QWidget):
         self.peakValue = 0.0
         self._units = ""
         self.fail = False
+        # True while the key holds NaN or inf (NANDISP1): drawn as failed,
+        # never stored as the value. ORed into the fail tests; the item's
+        # own fail flag is left alone. The next finite value clears it.
+        self._nonfinite = False
         self.bad = False
         self.old = False
         # True when the configurator found nothing for this gauge to bind to
         # (a removed tank): no FIX key, the failed-sensor look and its last
         # label (FUEL1 brief section 5, decision D3). See setUnbound().
         self.unbound = False
+        # True while the gateway does not define this gauge's key: the same
+        # look as unbound, but the gauge binds when the key is defined
+        # (KEYLATE1). See setDbkey().
+        self.key_missing = False
+        self._late = None
         self.annunciate = False
         self.highlight = False
         self.peakMode = False
@@ -168,9 +188,15 @@ class AbstractGauge(QWidget):
         self.unitsOverride = None
         self.conversionFunction = lambda x: x
 
+    @property
+    def scaleLow(self):
+        """The bottom of the drawn scale: lowRange, or below it by the red
+        band's depth."""
+        return self.lowRange - self.redDepth
+
     def interpolate(self, value, range_):
         h = float(range_)
-        l = float(self.lowRange)
+        l = float(self.scaleLow)
         m = float(self.highRange)
         if m != l:
             return ((value - l) / (m - l)) * h
@@ -180,13 +206,28 @@ class AbstractGauge(QWidget):
     def getValue(self):
         return self._value
 
+    @property
+    def failed(self):
+        """Draw the fail look: the key failed, went old (a value never
+        written goes old once its tol runs out), or holds NaN or inf. Old is
+        removed like fail (IFLAG2, Bill 2026-12-23; FHA A8)."""
+        return self.fail or self.old or self._nonfinite
+
     def setValue(self, value):
         self._rawValue = value
-        if self.fail:
+        if self.fail or self.old:
             self._value = 0.0
+        elif common.non_finite(value):
+            # A non-finite value takes the fail path (NANDISP1).
+            if not self._nonfinite:
+                self._nonfinite = True
+                self._value = 0.0
+                self.setColors()
+                self.update()
         else:
             cvalue = self.conversionFunction(value)
-            if cvalue != self._value:
+            if self._nonfinite or cvalue != self._value:
+                self._nonfinite = False
                 if self.clipping:
                     self._value = common.bounds(self.lowRange, self.highRange, cvalue)
                 else:
@@ -199,7 +240,7 @@ class AbstractGauge(QWidget):
     value = property(getValue, setValue)
 
     def getValueText(self):
-        if self.fail:
+        if self.failed:
             if self.font_mask:
                 return ''.join('X' if x != '.' else x for x in self.font_mask)
             else:
@@ -269,15 +310,24 @@ class AbstractGauge(QWidget):
     def setDbkey(self, key):
         if self.unbound:
             return
+        late_keys.cancel(self._late)
+        self._late = None
         try:
             item = fix.db.get_item(key)
         except KeyError:
             # A key the gateway does not define: the unbound look, which is
             # this gauge's fail look, instead of losing the screen (IFLAG5).
+            # Unlike a configured unbound, it binds if the gateway defines
+            # the key later (KEYLATE1).
             log.warning("FIX key %s not in the database; shown as failed", key)
             self._dbkey = key
-            self.setUnbound()
+            self.key_missing = True
+            self.fail = True
+            self._value = 0.0
+            self.setColors()
+            self._late = late_keys.watch(key, self._bindLate)
             return
+        self.key_missing = False
         item.auxChanged.connect(self.setAuxData)
         item.reportReceived.connect(self.setupGauge)
         item.annunciateChanged.connect(self.annunciateFlag)
@@ -291,6 +341,13 @@ class AbstractGauge(QWidget):
         self.encoder_item = fix.db.get_item(self.encoder_set_key)
 
         self.setupGauge()
+
+    def _bindLate(self, item):
+        # The pending-key timer, on the GUI thread: the key is defined now.
+        self._late = None
+        if self.unbound or not self.key_missing:
+            return
+        self.setDbkey(self._dbkey)
 
     dbkey = property(getDbkey, setDbkey)
 
@@ -317,7 +374,7 @@ class AbstractGauge(QWidget):
     # This should get called when the gauge is created and then again
     # anytime a new report of the db item is recieved from the server
     def setupGauge(self):
-        if self.unbound:
+        if self.unbound or self.key_missing:
             return
         item = fix.db.get_item(self.dbkey)
         # min and max should always be set for FIX Gateway data.
@@ -403,10 +460,39 @@ class AbstractGauge(QWidget):
             self.highWarn = self.conversionFunction(auxdata["highWarn"])
         if "highAlarm" in auxdata and auxdata["highAlarm"] != None:
             self.highAlarm = self.conversionFunction(auxdata["highAlarm"])
+        # Absent (an older gateway), unset or 0: no band. Converted like the
+        # other aux, which is right for volume only (no offset), so the aux
+        # stays on FUELQt.
+        depth = auxdata.get("redDepth")
+        if depth is not None and depth > 0:
+            self.redDepth = self.conversionFunction(depth)
+        else:
+            self.redDepth = 0.0
+        # Absent (an older gateway) or unset: no band, never a stale one.
+        self.takeoffLow = self._aux_number(auxdata, "takeoffLow")
+        self.takeoffHigh = self._aux_number(auxdata, "takeoffHigh")
         self.update()
 
+    def _aux_number(self, auxdata, name):
+        value = auxdata.get(name)
+        if value is None or common.non_finite(value):
+            return None
+        return self.conversionFunction(value)
+
+    def takeoffBand(self):
+        """The takeoff range as (low, high) within the scale, or None when
+        either end is unset or they are out of order."""
+        lo, hi = self.takeoffLow, self.takeoffHigh
+        if lo is None or hi is None:
+            return None
+        lo = max(lo, self.scaleLow)
+        hi = min(hi, self.highRange)
+        if lo >= hi:
+            return None
+        return lo, hi
+
     def setColors(self):
-        if self.bad or self.fail or self.old:
+        if self.bad or self.failed or self.old:
             self.bgColor = QColor(self.bg_bad_color)
             self.safeColor = self.selectColor or QColor(self.safe_bad_color)
             self.warnColor = QColor(self.warn_bad_color)
@@ -422,7 +508,7 @@ class AbstractGauge(QWidget):
             self.textColor = self.selectColor or QColor(self.text_good_color)
             self.penColor = QColor(self.pen_good_color)
             self.highlightColor = QColor(self.highlight_good_color)
-        if self.annunciate and not self.fail:
+        if self.annunciate and not self.failed:
             self.textColor = self.selectColor or QColor(self.text_annunciate_color)
 
         self.valueColor = self.textColor
@@ -434,6 +520,10 @@ class AbstractGauge(QWidget):
             self.valueColor = self.alarmColor
         if self.highAlarm != None and self.value > self.highAlarm:
             self.valueColor = self.alarmColor
+        # A bad value is suspect, not removed: its number stays, in the
+        # tapes' amber, never a limit colour (IFLAG2, FHA A8).
+        if self.bad and not self.failed:
+            self.valueColor = QColor(helpers.SUSPECT_TAPE_COLOR)
 
         self.update()
 
@@ -454,7 +544,12 @@ class AbstractGauge(QWidget):
         self.setColors()
 
     def oldFlag(self, flag):
+        # Old removes the value, as fail does (IFLAG2).
         self.old = flag
+        if flag:
+            self.setValue(0.0)
+        else:
+            self.setValue(fix.db.get_item(self.dbkey).value)
         self.setColors()
 
     def resetPeak(self):
@@ -470,7 +565,7 @@ class AbstractGauge(QWidget):
         self.update()
 
     def setUnits(self, args):
-        if self.unbound:
+        if self.unbound or self.key_missing:
             return
         x = args.split(':')
         command = x[1].lower()
@@ -500,8 +595,8 @@ class AbstractGauge(QWidget):
 
     # This instrument is selectable
     def enc_selectable(self):
-        # An unbound gauge has no key to edit.
-        return not self.unbound
+        # An unbound gauge, or one whose key is missing, has no key to edit.
+        return not (self.unbound or self.key_missing)
 
 
     # Highlight this instrument to show it is the current selection
@@ -624,6 +719,15 @@ class AbstractGauge(QWidget):
         return True
 
     @property
+    def touch_hold_push(self):
+        """TOUCHADJ1: a finger held still on the focused gauge is the knob
+        push only during digit entry, where the push moves to the next digit
+        or confirms the number the pilot built and can see. Everywhere else a
+        gauge's push writes a new value, which a resting finger must never
+        reach (FHA TCH-1 (c))."""
+        return bool(self.encoder_num_mask) and not self._radio()
+
+    @property
     def enc_holds_focus(self):
         """A radio's standby knob keeps the knob until focus moves away: the
         encoder controller starts no edit timeout for it."""
@@ -635,6 +739,9 @@ class AbstractGauge(QWidget):
 
     def _radio_detent(self, inner=0, outer=0):
         if not (inner or outer):
+            return True
+        if self._nonfinite:
+            # No frequency to step from (NANDISP1): tune nothing.
             return True
         self._tuner.detent(self._radio_clock(), self.value, inner=inner, outer=outer)
         self._radio_tick()
@@ -668,6 +775,9 @@ class AbstractGauge(QWidget):
     def _encoder_write(self, value):
         """Send `value`, on the gauge's own scale, to the knob's key."""
         item = self.encoder_item
+        if self._nonfinite or common.non_finite(value):
+            # A step from an unavailable value writes nothing (NANDISP1).
+            return
         value = value * self.encoder_set_scale
         if item.dtype is int:
             value = int(round(value))

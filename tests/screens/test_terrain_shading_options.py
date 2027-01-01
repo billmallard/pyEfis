@@ -40,6 +40,27 @@ def test_svs_terrain_shading_round_trip(fix, qtbot, tmp_path, value, want,
     assert SVSGLRenderer(r)._relief_uniform() == relief
 
 
+@pytest.mark.parametrize("value,want", [
+    ("night", "night"), ("day", "day"), (None, "day")])
+def test_svs_scene_palette_round_trip(fix, qtbot, tmp_path, value, want):
+    """SVSNIGHT1: the flat editor option reaches the renderer, and the
+    renderer's frame light is that palette's."""
+    from PyQt6.QtWidgets import QWidget
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    opts = {"svs_enabled": True, "svs_tile_path": str(tmp_path),
+            "svs_follow_dimmer": False}
+    if value is not None:
+        opts["svs_scene_palette"] = value
+    config = {"type": "virtual_vfr", "options": opts}
+    widget = screenbuilder_factory.build_virtual_vfr(parent, config)
+    screenbuilder_options.apply_options(_Screen(widget), 0, config)
+    r = widget._svs_renderer
+    assert r.scene_palette == want
+    assert r.follow_dimmer is False
+    assert r.scene_light() == ts.scene_light(want, None)
+
+
 def test_map_shading_options_round_trip(fix, qtbot):
     from pyefis.instruments import map as moving_map
     w = moving_map.MovingMap()

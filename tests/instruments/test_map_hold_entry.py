@@ -37,11 +37,13 @@ ENTRIES = (fp_legs.HOLD_ENTRY_PARALLEL, fp_legs.HOLD_ENTRY_TEARDROP)
 
 
 # ---------------------------------------------------------------------------
-# The engine, from the fix-gateway checkout. engine.py needs only fixgw.geo
-# and (since BRF40) fixgw.command_line, which need nothing beyond math, so the
-# files load without the rest of the gateway; sys.modules is restored after.
-# command_line is loaded when present: a fix-gateway tier before BRF40 lacks
-# it, and its engine does not import it.
+# The engine, from the fix-gateway checkout. engine.py needs only fixgw.geo,
+# (since BRF40) fixgw.command_line and (since VNAV2b, fix-gateway #790) its
+# own sibling fixgw.plugins.flightplan.vertical. None of them needs anything
+# beyond the standard library, so the files load without the rest of the
+# gateway; sys.modules is restored after. command_line and vertical are loaded
+# when present: a fix-gateway tier from before either lacks the file, and its
+# engine does not import it.
 # ---------------------------------------------------------------------------
 def _engine_path():
     env = os.environ.get("FIXGW_FLIGHTPLAN_ENGINE")
@@ -63,15 +65,32 @@ def engine_mod():
     cl_path = path.parents[2] / "command_line.py"
     if cl_path.is_file():
         deps.append(("command_line", cl_path))
-    saved = {k: sys.modules.get(k) for k in ["fixgw"] + ["fixgw." + n for n, _ in deps]}
+    vert_path = path.parent / "vertical.py"
+    if vert_path.is_file():
+        deps.append(("plugins.flightplan.vertical", vert_path))
+    # Every name put into sys.modules: fixgw, each file, and the bare
+    # packages a dotted one sits in (fixgw.plugins, fixgw.plugins.flightplan).
+    names = {"fixgw"}
+    for name, _ in deps:
+        parts = name.split(".")
+        names.update("fixgw." + ".".join(parts[:i]) for i in range(1, len(parts) + 1))
+    saved = {k: sys.modules.get(k) for k in names}
     try:
-        pkg = types.ModuleType("fixgw")
-        sys.modules["fixgw"] = pkg
+        made = {"fixgw": types.ModuleType("fixgw")}
+        sys.modules["fixgw"] = made["fixgw"]
         for name, dep_path in deps:
+            *packages, leaf = name.split(".")
+            parent = made["fixgw"]
+            for i, part in enumerate(packages):
+                dotted = "fixgw." + ".".join(packages[:i + 1])
+                if dotted not in made:
+                    made[dotted] = sys.modules[dotted] = types.ModuleType(dotted)
+                    setattr(parent, part, made[dotted])
+                parent = made[dotted]
             spec = importlib.util.spec_from_file_location("fixgw." + name, dep_path)
             dep = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(dep)
-            setattr(pkg, name, dep)
+            setattr(parent, leaf, dep)
             sys.modules["fixgw." + name] = dep
         spec = importlib.util.spec_from_file_location("_holdent2_engine", path)
         mod = importlib.util.module_from_spec(spec)

@@ -30,14 +30,32 @@ cycle and its effective dates. The row's colour is the updater's verdict:
 | Amber | Expired, or outside its effective window. |
 
 The words in each row come from the updater as it wrote them; pyEFIS only
-colours them. Two exceptions keep the list on one screen:
+colours them. Three exceptions keep the list on one screen:
 
 - Terrain comes as one pack per region, and two or more of them share one row,
   `Terrain (N regions)`. When every region is current the row reads as they do.
   Otherwise it takes the worst region's colour and status, and the detail names
   each region that is not current.
+- The VFR chart packs share one row, `VFR Charts`, with `(N regions)` when
+  there are two or more, collapsed the same way as terrain. Under it, in
+  smaller grey text, is the FAA's caution that the charts do not show every
+  power line, terrain or obstacle.
 - A detail too long for its column is shortened to the cycle and its expiry,
   such as `2611 to 2026-11-26`, adding `, next 2612 staged` when that fits too.
+
+Under each row, in smaller grey text, is where the pack is installed: the path
+to type into the panel editor to use it (a map layer's db path, the terrain
+tile path, the VFR charts path). It is built from the updater's data root
+(`root:` in `~/.makerplane/pyefis/data.yaml`, else `~/makerplane-data`):
+
+| Pack | Path shown |
+|---|---|
+| Airports, obstacles, water, roads, rivers, navaids, airspace, procedures, GPS almanac, magnetic model | the pack's one file, such as `<root>/navdata/current/airports.sqlite` |
+| Terrain | `<root>/terrain/tiles`, which holds every region |
+| VFR charts, approach plates, extra airport providers | the kind's directory (`<root>/charts`, `<root>/plates`, `<root>/airports`), which covers every installed region |
+
+When the list is taller than the space above the buttons, drag it (or use a
+mouse wheel) to scroll; a thin bar at the right shows where you are.
 
 `Data status unavailable — run an update to populate it.` means the updater has
 not written a status yet.

@@ -117,6 +117,9 @@ enabled:
   CYLINDER_4: true
   DIMMER: false
   BUTTONS: true  # enabled/disable navigation buttons
+  # An external fuel computer (a Shadin FC-10) writes FUELREMX: show its
+  # remaining under the fuel bars (FUELC9).
+  FUEL_COMPUTER: false
 
 # Starting unit for each unit group (Temperature, Pressure, Altitude).
 # Without an entry an instrument starts in its first unit (F, inHg, Ft).
@@ -147,6 +150,10 @@ includes:
   KEYBINDING_CONFIG: keybindings/default.yaml
   # The stock data bindings, replaced at every upgrade (do not edit)
   DATABINDING_STOCK: databindings/stock.yaml
+  # The panel's own bindings, loaded after the stock ones and before yours.
+  # Empty here; config-pull points it at the panel layer it writes
+  # (databindings/managed.yaml) in preferences.yaml.custom
+  DATABINDING_MANAGED: databindings/panel_none.yaml
   # The databinding section of the configuration: your bindings, loaded
   # after the stock ones
   DATABINDING_CONFIG: databindings/default.yaml

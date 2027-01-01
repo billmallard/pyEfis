@@ -235,7 +235,8 @@ segments; Reject drops it. No FIX key is added.
 ### Pages
 
 - **FPL** (default) — header: route name, `FPLREMDIS`/`FPLREMETE`, a state
-  badge (LEG/DIRECT/SUSP from `FPLSTATE`), approach state
+  badge (LEG/DIRECT/SUSP from `FPLSTATE`; MAP for the SUSP while
+  `FPLSUSPMAP` is 1, GOMISS2), approach state
   (APR ARM/LNAV/MISSED from `FPLAPR`) and `LOI` (`FPLINTEG` false). List: type
   a column-header strip (WPT / SEGMENT and the column names), then per row a
   type icon, ident (+ role abbreviation IAF/FAF/MAP/MAHP when set) and the
@@ -272,7 +273,14 @@ segments; Reject drops it. No FIX key is added.
   gets the AIM time for `ALT` and the leg is marked STD TIME in amber until
   the pilot types a time. The fields go through the same checks as a typed
   clearance, so a published hold whose side contradicts its inbound course is
-  refused), WPT Info (full detail, see below), Set Role
+  refused. **EFC** (BRF22, pyEfis #803): an optional expect-further-clearance
+  time, UTC `HHMM` (`hold.parse_efc`), put on the day nearest now
+  (`hold.efc_datetime`) and kept with the inserted slot in page state
+  (`_hold_efcs`); the engine is not told and no FIX key carries it. While
+  `FPLPHASE` is HOLD on that `HM` slot a neutral strip above the soft keys
+  shows `EFC 1530Z` and `12:34 LEFT` / `PASSED 2:10`
+  (`hold.efc_remaining_text`), repainted each second; no alert at the EFC.
+  Remove Hold, or a new hold at the fix without an EFC, drops it), WPT Info (full detail, see below), Set Role
   (None/IAF/FAF/MAP/MAHP — refused with a message on a second FAF/MAP or a
   MAP before the FAF), Remove. Footer: Add Waypoint (Entry page, append),
   Direct To (the DTO page), PROC (the PROC page, PA7), Catalog (the Catalog
@@ -298,10 +306,41 @@ segments; Reject drops it. No FIX key is added.
   as a toast that clears itself after `TOAST_MS` (4 s; each new message
   restarts it) or on the next tap anywhere on the page (pyEfis #323). On the
   FPL page the toast is a yellow strip directly above the soft keys, and
-  above the SUSP AT MAP and EDIT REFUSED strips when they are up. It covers
+  above the MAP and EDIT REFUSED strips when they are up. It covers
   the bottom of the list while it shows and never touches the header. A tap
   on the strip only dismisses it, so the row under it is not selected. Text
   too long for two lines steps down in size to fit (AER-6156).
+  Suspended at the MAP (`FPLSTATE` SUSP and `FPLSUSPMAP` 1, G49), an amber
+  strip above the soft keys carries the Fly the missed button. Its words
+  (GOMISS2, `docs/going_missed_spike.md` section 5) say what the airplane
+  does, `MAP: STRAIGHT AHEAD <FPLCRS>` (no course while `FPLCRS` is not
+  current), over what the button does first, `Fly the missed: right turn
+  to / left turn to / straight to <fix>`: the first missed leg that ends at
+  a named fix, and the first turn coded up to it, read from the flown plan's
+  slots (the `missed` segment, or the slots after the MAP on a gateway
+  without segments). Each line steps down in size to fit its half of the
+  strip.
+  Fly the missed also sets ALT SEL (GOMISS5, option 2 of the study;
+  `pyefis.flightplan.missed_altsel`). The page writes `ALTSEL` to the
+  highest altitude coded in the missed approach (4600 at KTRI RNAV 09, not
+  the 2000 that ends the climb leg) once the engine takes the RESUME, and
+  says so with its source: `ALT SEL 4600: the missed approach altitude at
+  BOYVA`. While the press would set it, the strip's second line reads
+  `Fly the missed: right turn, ALT SEL 4600` (`left turn`, `straight
+  ahead`). It sets nothing, and says why, when:
+  - the vertical mode is a descent (GM-11): `APVERT` VS with `VSSEL` below
+    0, or GS, GP or VNAV; IAS, PIT or an unreadable mode unless `VS` is a
+    climb of 100 fpm or more; no mode at all (hand-flown) below -100 fpm.
+    ALT and LVL never are. `Descending: ALT SEL left at 2120`, or `Not
+    climbing: ...`;
+  - ALT SEL is more than 50 ft above `ALT` (GM-4): the pilot has set the
+    climb. `ALT SEL left at 5000: above the airplane`;
+  - `ALT`, or for a mode judged by the airplane `VS`, cannot be read.
+  Never before the MAP: the pilot's own SUSP offers Resume, which sets
+  nothing. A refused RESUME sets nothing. With no `ALTSEL` on the bus the
+  strip and the press are as before. The FPL page is an `ALTSEL` writer in
+  fix-gateway's `writers.yaml`, with the altimeter. Hazard rows: FHA NAV-12,
+  NAV-13.
 - **Scrolling the list** (PA15, AER-2087) — rows keep their physical height
   (`row_height_mm`) however long the route; a route taller than the pane
   scrolls under a finger instead of shrinking every row. A press on the list
@@ -344,8 +383,9 @@ segments; Reject drops it. No FIX key is added.
   the highest leg minimum). DTK is blank (an airway changes course), DIS is
   the airway's own length and CUM runs to its exit. While the active leg is
   inside the airway, its working rows nest under it, indented one icon
-  column on a grey tree line: the FROM fix (`past_color`, "(from)"), the
-  active TO fix and the next fix; the fixes still ahead fold into
+  column on a grey tree line: the FROM fix (`past_color`, "(from)"; none
+  when the active fix is the plan's first slot, which is flown from the
+  aircraft), the active TO fix and the next fix; the fixes still ahead fold into
   "+ N more ▸", which opens Show Fixes. Fixes already passed before FROM are
   not repeated. Tapping the segment row opens the **segment menu**: Change
   Exit / Change Entry (the airway's other fixes through the same picker as
@@ -357,7 +397,25 @@ segments; Reject drops it. No FIX key is added.
   distance and MEA of the leg into it; tapping a fix (there, or a nested
   working row) offers Direct To, Activate Leg, Hold... and WPT Info for that one fix, and
   Remove Hold on a hold the pilot built (`FlightPlan.remove_hold`, which
-  leaves the segment whole).
+  leaves the segment whole). Every hold slot inside a segment reads
+  `<fix> HOLD` in these rows, the sheet, the menu title and the Direct-To
+  page's FPL tab (`_fix_label`), a coded `HF`/`HM`/`HA` included: a course
+  reversal merged into an approach's first fix is otherwise a plain fix
+  that the engine will not sequence past.
+  **Course reversal** (NOPT1, pyEfis #1055): while the active slot is a
+  procedure's `HF` or `PI` (`FLAG_FROM_PROCEDURE`), flown in LEG or DIRECT
+  and before its circuit begins (`FPLPHASE` `HOLD` / `PTURN`), a banner in
+  the MAP banner's strip and colours reads `COURSE REVERSAL AT <fix>` with
+  **Fly the Course Reversal** and **Cleared Straight In** (both reached by
+  the encoder). No answer flies it, so nothing is suspended. Fly is
+  remembered on the page for that slot (`_reversal_flown`) and touches no
+  key. Straight in (`hold.straight_in`) re-codes the slot as the plain fix
+  (`TF`; course, leg length and turn cleared; role and flags kept) and
+  commits; the engine keeps the leg or direct-to into the fix across that
+  commit while the circuit has not begun (fix-gateway, NOPT1). The
+  segment-fix menu offers Cleared Straight In on such a slot that is not
+  behind the aircraft, until its circuit begins. The missed approach `HM`
+  and a pilot hold are not asked about.
   Renders: `docs/images/rs3_fpl_segments/` (`tools/render_fpl_segments.py`).
 - **Procedure segment rows** (PA7) -- a loaded departure, arrival, approach
   and missed approach are each one segment row, the same two-line row as an
@@ -379,7 +437,16 @@ segments; Reject drops it. No FIX key is added.
   Runway and Transition in the order the issue gives: departure -> runway ->
   transition, arrival -> transition -> runway, approach -> transition
   (including `VECTORS`, the final alone). A single choice is taken without
-  asking. The airport offered is the plan's first waypoint for a departure
+  asking. With a procedure of the tab's kind loaded, the page opens on it
+  (PROCSEL1, billmallard/pyEfis#1160; `_loaded_selection`): the row is the
+  segment's coded `pid` wherever the pack codes it
+  (`ProcedureIndex.fixes_by_ident`), or by display name at the plan's
+  airports when `pid` is empty; several matches go to the row whose legs name
+  most of the segment's fixes, and a row naming none is not taken. The
+  transition and runway are the segment's `trn`/`rwy`, else read from its
+  name (`ILS07.VECTORS`, `FLOUT5.RW25` -> `NONE`); anything the pack cannot
+  match is left blank. `_loaded_approach` (Charts) uses the same match.
+  Otherwise the airport offered is the plan's first waypoint for a departure
   and its last airport for an arrival or approach, else the nearest airport.
   Below the keys: what is loaded of this kind, a refusal or the page's
   message, and a preview of every leg the selection loads (ident, role, path
@@ -583,7 +650,7 @@ screen, the `checklist` broadcast precedent).
 
 | Verb | Payload |
 |------|---------|
-| `flightplan page` | `fpl` returns to the FPL page (closing any open menu/entry); `entry` opens the Entry page to append, as the footer's ADD; `menu` opens the FPL page's menu (a repeat keeps it open); `dto`/`catalog`/`proc`/`charts` open those pages. The instrument then takes the screen's knob, as a touch on it would |
+| `flightplan page` | `fpl` returns to the FPL page (closing any open menu/entry); `entry` opens the Entry page to append, as the footer's ADD; `menu` opens the FPL page's menu (a repeat keeps it open); `dto`/`catalog`/`proc`/`charts` open those pages. Only a flight plan on the showing screen answers; it brings its `tab_section` tab forward, then takes the screen's knob, as a touch on it would |
 | `flightplan direct to` | blank opens the DTO page; an ident stages and activates direct-to that waypoint immediately (the guide's knob shortcut); an ident that names more than one place opens the DTO page on the duplicate chooser (FPA5) |
 
 ### From the moving map (FP10)

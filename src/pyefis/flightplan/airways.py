@@ -237,6 +237,29 @@ class AirwayGraph:
                            fix_region=(r["fix_region"] or None))
                 for r in rows]
 
+    def segments(self) -> list[tuple[str, float, float, float, float]]:
+        """Every airway's consecutive-leg pairs as ``(ident, lat1, lon1,
+        lat2, lon2)``, airway by airway in published (ascending ``seq``)
+        order: the pairs of :meth:`legs` for every ident, in one scan. A
+        pair with an end that has no position is left out. Drives the
+        moving map's airways layer (BRF26, AER-8967), so the map draws the
+        legs routing flies. Empty if not ready."""
+        if not self.ready:
+            return []
+        # Plain tuples: ~17k rows, and sqlite3.Row costs more than the scan.
+        scan = self._con.cursor()
+        scan.row_factory = None
+        rows = scan.execute(
+            "SELECT al.airway_id, a.ident, al.fix_lat, al.fix_lon "
+            "FROM airway_legs al JOIN airways a ON a.id = al.airway_id "
+            "ORDER BY al.airway_id, al.seq").fetchall()
+        out = []
+        for prev, cur in zip(rows, rows[1:]):
+            if prev[0] != cur[0] or None in (prev[2], prev[3], cur[2], cur[3]):
+                continue
+            out.append((cur[1], prev[2], prev[3], cur[2], cur[3]))
+        return out
+
     # ------------------------------------------------------------------
     # Expansion
     # ------------------------------------------------------------------
