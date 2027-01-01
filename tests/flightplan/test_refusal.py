@@ -35,6 +35,8 @@ from pyefis.flightplan import refusal
     ("BADALT CA SLOT3", "CLIMB AT WAYPOINT 3: NO ALTITUDE"),
     ("BADALT HA HOLDA", "HOLD AT HOLDA: NO ALTITUDE"),
     ("BADLEGLEN HF HOLDA", "HOLD AT HOLDA: NO LEG LENGTH"),
+    ("BADVAR CF TAWBA", "LEG AT TAWBA: BAD MAG VARIATION"),
+    ("BADVAR HM BZM", "HOLD AT BZM: BAD MAG VARIATION"),
     # Route loads: the segment table does not describe the slots (RS1).
     ("SEGCNT 7", "ROUTE TABLE ERROR (SEGMENT COUNT)"),
     ("SEGSGI 4 RZS 9", "ROUTE TABLE ERROR AT RZS (NOT IN A SEGMENT)"),

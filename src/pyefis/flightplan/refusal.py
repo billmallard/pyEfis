@@ -42,6 +42,9 @@ _LEG_DATA = {
     "BADCENTER": "NO CENTER",
     "BADALT": "NO ALTITUDE",
     "BADLEGLEN": "NO LEG LENGTH",
+    # CRSVAR2 (fix-gateway#898): FPLfCRSVAR, the variation the leg's course
+    # was charted in, is not a number the engine can read. On any leg type.
+    "BADVAR": "BAD MAG VARIATION",
 }
 
 # Route loads, RS1: the segment table on the bus does not describe the slots.
