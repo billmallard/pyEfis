@@ -6,7 +6,7 @@ route. The procedures are KSBA's, decoded from the golden CIFP fixture
 
 import pytest
 
-from pyefis.flightplan import fixbridge, geo, model
+from pyefis.flightplan import fixbridge, geo, hold, model
 from pyefis.flightplan import proc_load as L
 from pyefis.flightplan.procedures import Procedure, ProcedureIndex, ProcedureLeg
 from tests.flightplan import ksba_procedures
@@ -453,3 +453,64 @@ def test_a_gateway_from_before_fplx7_gets_no_codes(fix, idx):
     bridge.publish(plan)
     assert fix.db.get_item("FPLS2ID").value == "ILS07.GVO"
     assert all(s.pid == "" for s in bridge.read_plan().segments)
+
+
+# ---------------------------------------------------------------------------
+# PTURN2 (pyEfis #1214): after a procedure turn. KHKY ILS RWY 24, FAA CIFP
+# cycle 2613, as the pack holds it.
+# ---------------------------------------------------------------------------
+_TAWBA = dict(fix_id="TAWBA", lat=35.786575, lon=-81.305625)
+_MIRTY = dict(fix_id="MIRTY", lat=35.82449167, lon=-81.238075)
+_BZM = dict(fix_id="BZM", lat=35.86885278, lon=-81.24052778, fix_type="vor")
+_PI = _leg(path_term="PI", course=106.4, dist_nm=10.0, turn_dir="L", alt_desc="+", alt1_ft=3400,
+           flags=L.PACK_IAF, **_TAWBA)
+_KHKY_BZM = [_leg(path_term="IF", **_BZM), _leg(alt_desc="+", alt1_ft=4200, **_TAWBA), _PI]
+_KHKY_FINAL = [_leg(path_term="IF", alt_desc="J", alt1_ft=3400, **_MIRTY),
+               _leg(path_term="CF", course=241.0, alt_desc="H", alt1_ft=2700, flags=L.PACK_FAF, **_TAWBA),
+               _leg(path_term="CF", fix_id="RW24", lat=35.74498333, lon=-81.37956111, course=241.0,
+                    alt1_ft=1243, flags=L.PACK_MAP)]
+
+
+def _assembled(transition, final):
+    return [w for _p, _f, w in L._assemble_legs(
+        [("transition", transition), ("final", final)], None, magvar=7.8,
+        hold_speed_kt=L.HOLD_SPEED_KT, resolve_navaid=None)]
+
+
+def _coding(legs):
+    return [(w.id, w.pt) for w in legs]
+
+
+def test_after_a_procedure_turn_the_plan_joins_the_final_course():
+    legs = _assembled(_KHKY_BZM, _KHKY_FINAL)
+    assert _coding(legs) == [("BZM", "IF"), ("TAWBA", "TF"), ("TAWBA", "PI"), ("TAWBA", "CF"), ("RW24", "CF")]
+    assert legs[3].crs == 241.0
+
+
+def test_a_stepdown_fix_on_the_final_is_kept_after_a_procedure_turn():
+    step = _leg(path_term="CF", fix_id="STEPP", lat=35.81, lon=-81.26, course=241.0, alt_desc="+", alt1_ft=3000)
+    legs = _assembled(_KHKY_BZM, [_KHKY_FINAL[0], step, *_KHKY_FINAL[1:]])
+    assert _coding(legs)[2:5] == [("TAWBA", "PI"), ("STEPP", "CF"), ("TAWBA", "CF")]
+    assert legs[3].alt == "+3000"
+
+
+def test_without_a_procedure_turn_the_finals_first_fix_stays():
+    sanfi = [_leg(path_term="IF", fix_id="SANFI", lat=35.9, lon=-81.1)]
+    assert ("MIRTY", "IF") in _coding(_assembled(sanfi, _KHKY_FINAL))
+    hold = [_leg(path_term="HF", course=241.0, dist_nm=4.0, turn_dir="L", **_TAWBA)]
+    assert ("MIRTY", "IF") in _coding(_assembled(hold, _KHKY_FINAL))
+
+
+def test_a_final_that_does_not_open_on_a_course_keeps_its_first_fix():
+    final = [_KHKY_FINAL[0], _leg(path_term="TF", **_TAWBA)]
+    assert ("MIRTY", "IF") in _coding(_assembled(_KHKY_BZM, final))
+
+
+def test_cleared_straight_in_past_the_procedure_turn_goes_on_to_the_final():
+    plan = model.FlightPlan()
+    plan.segments.append(model.Segment(kind="approach", legs=_assembled(_KHKY_BZM, _KHKY_FINAL), ident="ILS24.BZM"))
+    coded = plan.waypoints[2].copy()
+    hold.straight_in(plan, 2)
+    assert _coding(plan.waypoints)[1:] == [("TAWBA", "TF"), ("TAWBA", "TF"), ("TAWBA", "CF"), ("RW24", "CF")]
+    hold.fly_course_reversal(plan, 2, coded)
+    assert _coding(plan.waypoints)[2] == ("TAWBA", "PI")

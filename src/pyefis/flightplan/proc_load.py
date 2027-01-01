@@ -32,6 +32,12 @@ What this module decides, so a reviewer can see each choice:
 - **The transition's last fix and the final's ``IF`` are one slot**: the
   final starts where the transition ends, and the same fix coded twice
   would be a zero-length leg (see :func:`insert`).
+- **A procedure turn joins the final course, not the final's ``IF``**
+  (PTURN2): the ``IF`` opening the final is where a straight-in arrival
+  starts. After a transition that ends in a ``PI`` and before a ``CF``, one
+  at another fix is left out; the plan would fly from the turn back out to
+  it (MIRTY on the KHKY ILS RWY 24). Every ``CF`` after it is kept, with its
+  altitude.
 - **Flags**: the pack's fly-over bit stays a flag; IAF (transition legs of
   an approach only), FAF, MAP and MAHP (the missed approach's hold fix)
   become the slot's role; ``0x20`` (from a coded procedure) is set on every
@@ -275,14 +281,18 @@ def _waypoint(leg, prev, *, magvar, hold_speed_kt, resolve_navaid):
 def _assemble_legs(parts, origin, *, magvar, hold_speed_kt, resolve_navaid):
     """*parts* is ``[(part_name, [ProcedureLeg])]`` in flying order. Returns
     ``[(part_name, pack_flags, Waypoint)]``; a part's leading ``IF`` at the
-    fix the previous part ended on is merged into that slot. *origin* is the
+    fix the previous part ended on is merged into that slot, and one at
+    another fix is left out after a procedure turn. *origin* is the
     point a first leg without a fix starts from."""
     out = []
     for part, legs in parts:
-        for leg in legs:
+        for n, leg in enumerate(legs):
             prev = next((w for _, _, w in reversed(out)), origin)
             if (_norm(leg.path_term) == "IF" and prev is not None and prev.id
                     and prev.id == _norm(leg.fix_id)):
+                continue
+            if (n == 0 and out and out[-1][2].pt == "PI" and _norm(leg.path_term) == "IF"
+                    and len(legs) > 1 and _norm(legs[1].path_term) == "CF"):
                 continue
             wp = _waypoint(leg, prev, magvar=magvar, hold_speed_kt=hold_speed_kt,
                            resolve_navaid=resolve_navaid)

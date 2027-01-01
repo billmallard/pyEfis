@@ -145,9 +145,14 @@ def _ha(slot, form, turn):
 
 
 def _pi(slot, form, turn):
+    # FPLfCRS is the course flown outbound on the 45 deg leg (the charted 106
+    # of 106/286), and the turn is the 180 after it (PTURN2).
     side = _side(slot.turn, form)
-    lead = "PROC TURN %s" % side if side else "PROC TURN"
-    return "%s, %s TO %s" % (lead, course(slot.crs), _fix(slot))
+    if form == SHORT:
+        words = "PROC TURN %s, %s OUT" % (_fix(slot), course(slot.crs))
+    else:
+        words = "PROC TURN AT %s, %s OUTBOUND" % (_fix(slot), course(slot.crs))
+    return "%s, THEN %s" % (words, side) if side else words
 
 
 WORDING = {
