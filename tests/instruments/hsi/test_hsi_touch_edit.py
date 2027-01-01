@@ -471,3 +471,31 @@ def test_corners_tap_on_the_moved_source_label_still_cycles_navsrc(nav, qtbot):
     _tap(qtbot, w, label.center().toPoint())
     assert nav.db.get_item("NAVSRC").value == 1.0
     assert host.encoder_control is False
+
+
+# --- TOUCHADJ1: a finger held still is not the push (FHA TCH-1 (c)) ---------
+
+@pytest.mark.parametrize("opted_in", [False, True])
+@pytest.mark.parametrize("field, key", [("hdg", "HEADBUG"), ("crs", "NAV1CRS")])
+def test_a_held_finger_never_syncs_hdg_or_crs(nav, qtbot, monkeypatch, field,
+                                               key, opted_in):
+    """A finger resting on the focused HDG or CRS readout must not sync it
+    (HDG to the heading, CRS direct to the station). The opted-in run is the
+    control: the same hold reaches the push when an instrument asks."""
+    from pyefis.instruments import touch_adjust
+    if opted_in:
+        monkeypatch.setattr(hsi.HSI, "touch_hold_push", True, raising=False)
+    nav.db.set_value("NAVSRC", 0.0)
+    host, w = _hsi(qtbot)
+    pos = _centre(w, field)
+    _tap(qtbot, w, pos)
+    assert w._edit_field == field
+    before = nav.db.get_item(key).value
+    qtbot.mousePress(w.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(pos))
+    qtbot.wait(touch_adjust.HOLD_MS + 250)
+    qtbot.mouseRelease(w.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(pos))
+    if opted_in:
+        assert _sent(nav, key) != []
+    else:
+        assert _sent(nav, key) == []
+        assert nav.db.get_item(key).value == before

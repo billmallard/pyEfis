@@ -204,6 +204,41 @@ the selected value:
 The wheel only edits the selected value, and only while the pointer is on it.
 Anywhere else the wheel works as usual, so the map still zooms.
 
+**With a finger instead of a knob** (if the knob fails, or the panel has none),
+first touch the value to select it. Then put your finger back on it and drag:
+
+| Finger, starting on the selected value | Same as |
+|---|---|
+| Drag up, 4 mm | Inner knob, one step up |
+| Drag down, 4 mm | Inner knob, one step down |
+| Drag right or left, 4 mm (values with an outer ring) | Outer ring, one step |
+
+- **The first touch only selects.** A drag on a value that is not selected
+  never changes it, so a stray touch or a swipe across the glass changes
+  nothing.
+- The step size is the same on any screen: it is measured in millimetres on
+  the glass, not in pixels. There is no acceleration and no coasting. Drag
+  back the way you came and the value steps back as far.
+- The first few millimetres of travel decide the direction for the whole
+  drag. Up or down turns the inner knob, and right or left the outer ring.
+  To switch, lift and drag again.
+- Your finger may leave the value's box once the drag has started. While it is
+  down, a magnified copy of the value shows above it, so your finger never
+  hides it. The attitude indicator's bank bug moves along its arc instead and
+  gets no copy.
+- Holding your finger still does not push the knob. A push that would set a
+  new value (baro to standard, a heading, altitude or course sync, a radio
+  swap) is never made by touch: drag to the value instead, and use the radio's
+  flip-flop button. The one exception is digit entry on a number box, where
+  holding still for about 0.7 s moves to the next digit and confirms the last.
+- A second finger cancels the drag, so a pinch never turns a value.
+- The timeout, touching elsewhere to clear, the knob and the mouse all work as
+  before. The flight-plan page keeps its list scrolling: a drag there scrolls
+  and never turns the knob. A swipe that starts at the very top-right corner
+  opens the system menu and does not drag a value under it.
+- A panel turns finger dragging off with `touchDrag: false` in its `main:`
+  settings.
+
 ### The knob without touch
 
 On a panel with an encoder, turning the knob while nothing is selected moves an

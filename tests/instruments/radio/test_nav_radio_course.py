@@ -435,3 +435,27 @@ def test_standby_tuning_is_unchanged_by_the_course(nav, qtbot):
     assert _sent(nav, "NAV1STDFREQSET") == ["110350"]
     assert radios[1].freq_look(STANDBY_FREQ)[0] == "110.35"
     assert _sent(nav, "NAV1CRS") == []
+
+
+# --- TOUCHADJ1: a finger held still is not the push (FHA TCH-1 (c)) ---------
+
+@pytest.mark.parametrize("opted_in", [False, True])
+def test_a_held_finger_never_sets_the_course_direct(nav, qtbot, monkeypatch,
+                                                    opted_in):
+    """A finger resting on the focused NAV CRS box must not set the course
+    direct to the station. The opted-in run is the control."""
+    from pyefis.instruments import touch_adjust
+    if opted_in:
+        monkeypatch.setattr(NavRadio, "touch_hold_push", True, raising=False)
+    host, radios, _ = _screen(qtbot)
+    w = radios[1]
+    pos = w.crs_rect().center().toPoint()
+    _tap_crs(qtbot, w)
+    assert host.encoder_controller.focused_instrument() is w
+    qtbot.mousePress(w, Qt.MouseButton.LeftButton, pos=pos)
+    qtbot.wait(touch_adjust.HOLD_MS + 250)
+    qtbot.mouseRelease(w, Qt.MouseButton.LeftButton, pos=pos)
+    if opted_in:
+        assert _floats(nav, "NAV1CRS") != []
+    else:
+        assert _floats(nav, "NAV1CRS") == []

@@ -501,3 +501,31 @@ def test_missing_key_never_alerts(fix, qtbot):
     b = bugs.BugBinding("NO_SUCH_KEY")
     assert b.alerting is False
     assert _rgb(b.color()) == _rgb(bugs.BUG_COLOR)
+
+
+# --- TOUCHADJ1: a finger held still is not the push (FHA TCH-1 (c)) ---------
+
+@pytest.mark.parametrize("opted_in", [False, True])
+def test_a_held_finger_never_syncs_altsel(alt_db, qtbot, monkeypatch, opted_in):
+    """A finger resting on the focused ALT SEL box must not sync it to the
+    current altitude. The opted-in run is the control."""
+    from pyefis.instruments import altimeter, touch_adjust
+    if opted_in:
+        monkeypatch.setattr(altimeter.Altimeter_Tape, "touch_hold_push", True,
+                            raising=False)
+    fix, _alt, sel = alt_db
+    host = _Host()
+    qtbot.addWidget(host)
+    t = _tape(qtbot, host)
+    host.encoder_controller.configure_inputs(None)
+    box = t.altsel_display
+    qtbot.mouseClick(box, Qt.MouseButton.LeftButton, pos=box.rect().center())
+    assert host.encoder_controller.focused_instrument() is t
+    qtbot.mousePress(box, Qt.MouseButton.LeftButton, pos=box.rect().center())
+    qtbot.wait(touch_adjust.HOLD_MS + 250)
+    qtbot.mouseRelease(box, Qt.MouseButton.LeftButton, pos=box.rect().center())
+    if opted_in:
+        assert sel.value == 4100
+    else:
+        assert sel.value == 4500
+        assert _sent(fix) == []
