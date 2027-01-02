@@ -1,0 +1,23 @@
+name: crsvar3-khky-i24-final
+description: 'CRSVAR3 (pyEfis#1218, AER-9721). An external-controller session: the air start only.
+  The bench gateway flies the SR22 in the attitude position, commanded by crsvar3_flight.py
+  over netfix, on the KHKY ILS RWY 24 final (VECTORS) that the pyEfis FPL page loads from a
+  pack with the charted variation, NAV on GPS, with NAV1 tuned to IHKY 108.70. Air start 6 nm
+  before MIRTY at 3,400 ft on the SANFI-MIRTY course (241.4 M, the localizer course), about
+  14.6 nm from RW24. The route only places the air start.
+
+  '
+departure: KHKY
+destination: KHKY
+aircraft:
+  tas_kt: 120
+start:
+  fix: MIRTY
+  before_nm: 6.0
+  alt_ft: 3400
+  heading: on_course
+route:
+- waypoint: SANFI
+- waypoint: MIRTY
+end:
+  max_s: 1200
