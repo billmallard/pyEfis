@@ -3,7 +3,8 @@
 # the main 1920x1200 EFIS alone on HDMI-A-2 (labwc window rule on its title),
 # the feed at 20 Hz, 30 s warm-up, 90 s measured, then one capture run per
 # configuration (save_screenshot's grab, Qt's screen grab, grim of the
-# output). Every run uses the same runtime: Debian trixie's PyQt 6.9 /
+# output; capns-* with the frame supervisor off: save_screenshot's grab stalls
+# the Pi's GUI thread for about 3 s, its limit). Every run uses the same runtime: Debian trixie's PyQt 6.9 /
 # Qt 6.8.2 plus Debian's Qt Quick packages unpacked (not installed) under
 # $D/root, made importable by the PyQt6 overlay $D/py (docs/perf/quick2).
 #
@@ -74,6 +75,9 @@ cap-con|$one DDB_MAIN_VIEW=container DDB_GRAB=40
 cap-menu-w|$one DDB_PATCH=$REPO/tools/quick2/open_menu.py DDB_GRAB=40
 cap-menu-qwt|$one DDB_MAIN_VIEW=quickwidget-top DDB_PATCH=$REPO/tools/quick2/open_menu.py DDB_GRAB=40
 cap-menu-con|$one DDB_MAIN_VIEW=container DDB_PATCH=$REPO/tools/quick2/open_menu.py DDB_GRAB=40
+capns-w|$one INVOCATION_ID= DDB_GRAB=40
+capns-qw|$one INVOCATION_ID= DDB_MAIN_VIEW=quickwidget DDB_GRAB=40
+capns-con|$one INVOCATION_ID= DDB_MAIN_VIEW=container DDB_GRAB=40
 LIST
 }
 cool() {  # FRAME1's runs heated the Pi into its 83 C soft limit: start each under 70 C
@@ -91,7 +95,7 @@ matrix | grep -E "^($filter)" | while IFS='|' read -r label penv; do
   cool
   echo "$(date -Is) start $label"
   case $label in
-    cap-*)
+    cap*)
       # shellcheck disable=SC2086
       SECS=30 EXTRA_META="{\"bench\": \"pi5\", \"issue\": \"AER-9674\"}" \
         sh $REPO/tools/dual_display_bench.sh "$d" "pi5-${label}" -- $penv &
