@@ -71,6 +71,9 @@ cap-w|$one DDB_GRAB=40
 cap-qw|$one DDB_MAIN_VIEW=quickwidget DDB_GRAB=40
 cap-qwt|$one DDB_MAIN_VIEW=quickwidget-top DDB_GRAB=40
 cap-con|$one DDB_MAIN_VIEW=container DDB_GRAB=40
+cap-menu-w|$one DDB_PATCH=$REPO/tools/quick2/open_menu.py DDB_GRAB=40
+cap-menu-qwt|$one DDB_MAIN_VIEW=quickwidget-top DDB_PATCH=$REPO/tools/quick2/open_menu.py DDB_GRAB=40
+cap-menu-con|$one DDB_MAIN_VIEW=container DDB_PATCH=$REPO/tools/quick2/open_menu.py DDB_GRAB=40
 LIST
 }
 cool() {  # FRAME1's runs heated the Pi into its 83 C soft limit: start each under 70 C

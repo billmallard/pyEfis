@@ -76,8 +76,8 @@ def compare_table(runs, bench):
         if r["meta"].get("bench") == bench and "attrib" not in c and "cap-" not in c:
             groups.setdefault(kind(c), []).append(r)
     out = ["| Main window's HSI | Runs | SVS /s | HSI updates /s | Slowest main air data /s | "
-           "Main window flushes /s | GUI busy | GUI CPU % | GPU render % | Process CPU % | "
-           "Temp C | Throttled samples | System CPU % |", "|" + "---|" * 13]
+           "Main window flushes /s | GUI busy | GUI CPU % | GPU render % | Display server GPU % | "
+           "Process CPU % | Temp C | Throttled samples | System CPU % |", "|" + "---|" * 14]
     for k, rs in groups.items():
         if not rs:
             continue
@@ -86,13 +86,15 @@ def compare_table(runs, bench):
         for s, r in zip(sums, rs):
             hsi.append(s["windows"].get("EFIS", {}).get("paints_per_s", {}).get("HSI"))
         sam = [q1.samples(r["dir"]) for r in rs]
-        out.append("| %s | %d | %s | %s | %s (%s) | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+        out.append("| %s | %d | %s | %s | %s (%s) | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
             NAMES.get(k, k), len(rs), q1.rng([s["svs_fps"] for s in sums]),
             q1.rng(hsi) if k != "hide" else "-",
             q1.rng([s["main_air"] for s in sums]), sums[0].get("main_air_slowest") or "-",
             q1.rng([s["windows"].get("EFIS", {}).get("fps") for s in sums]),
             q1.rng([s["gui_busy"] for s in sums], "%.2f"), q1.rng([s["gui_cpu"] for s in sums], "%.0f"),
-            q1.rng([s["gpu_render"] for s in sums], "%.0f"), q1.rng([s["proc_cpu"] for s in sums], "%.0f"),
+            q1.rng([s["gpu_render"] for s in sums], "%.0f"),
+            q1.rng([q1.mean_key(x, "server_gpu") for x in sam], "%.0f"),
+            q1.rng([s["proc_cpu"] for s in sums], "%.0f"),
             q1.rng([q1.mean_key(x, "temp_c") for x in sam]),
             q1.rng([100.0 * sum(1 for y in x if y.get("throttled")) / len(x) if x else None for x in sam],
                    "%.0f%%"),

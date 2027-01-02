@@ -10,7 +10,8 @@
 #   con   the HSI in a QQuickView in a window container (render thread)
 #   hide  control: the HSI hidden, nothing in its place
 # Then one capture run per configuration: save_screenshot's grab, Qt's
-# screen grab and scrot of the X screen.
+# screen grab and scrot of the X screen; cap-menu-* with the system menu
+# open (tools/quick2/open_menu.py).
 # The runtime is the bench venv's PyQt 6.8.0 / Qt 6.8.1 (PyPI). Waits for an
 # idle sim bench and an empty hold.
 #
@@ -74,6 +75,9 @@ cap-w|$one DDB_GRAB=40
 cap-qw|$one DDB_MAIN_VIEW=quickwidget DDB_GRAB=40
 cap-qwt|$one DDB_MAIN_VIEW=quickwidget-top DDB_GRAB=40
 cap-con|$one DDB_MAIN_VIEW=container DDB_GRAB=40
+cap-menu-w|$one DDB_PATCH=$REPO/tools/quick2/open_menu.py DDB_GRAB=40
+cap-menu-qwt|$one DDB_MAIN_VIEW=quickwidget-top DDB_PATCH=$REPO/tools/quick2/open_menu.py DDB_GRAB=40
+cap-menu-con|$one DDB_MAIN_VIEW=container DDB_PATCH=$REPO/tools/quick2/open_menu.py DDB_GRAB=40
 LIST
 }
 matrix | grep -E "^($filter)" | while IFS='|' read -r label penv; do
