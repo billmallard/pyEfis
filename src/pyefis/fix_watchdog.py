@@ -240,6 +240,16 @@ def _start(db, config):
     return watchdog, None
 
 
+def cue_geometry(w, h, text=OFF_CUE_TEXT, row=0):
+    """(x, y, width, height) of an off cue in a ``w`` x ``h`` window: also
+    used by the freeze monitor's Qt Quick cue (frame_monitor.py)."""
+    top = max(18, int(h * 0.035)) + 4   # kiosk.DemoMarking's height
+    bh = max(22, int(h * 0.05))
+    top += row * (bh + 4)
+    bw = max(int(round(bh * 7 * len(text) / len(OFF_CUE_TEXT))), int(w * 0.2))
+    return int((w - bw) / 2), top, bw, bh
+
+
 class LinkMonitorOffCue(QWidget):
     """The persistent cue that the link watchdog is not running.  Transparent
     to touch, stacked over every screen, refitted when the window resizes.
@@ -271,13 +281,8 @@ class LinkMonitorOffCue(QWidget):
             return
         # size(), not width()/height(): gui.initialize assigns plain ints over
         # mainWindow.width/height in windowed mode.
-        w, h = p.size().width(), p.size().height()
-        top = max(18, int(h * 0.035)) + 4   # kiosk.DemoMarking's height
-        bh = max(22, int(h * 0.05))
-        top += self.row * (bh + 4)
-        bw = max(int(round(bh * 7 * len(self.text) / len(OFF_CUE_TEXT))),
-                 int(w * 0.2))
-        self.setGeometry(int((w - bw) / 2), top, bw, bh)
+        self.setGeometry(*cue_geometry(p.size().width(), p.size().height(),
+                                       self.text, self.row))
 
     def paintEvent(self, event):
         qp = QPainter(self)

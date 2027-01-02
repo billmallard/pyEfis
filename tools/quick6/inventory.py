@@ -84,7 +84,9 @@ CLASS_ROW = {
     "QMouseEvent": "I1", "QWheelEvent": "I2", "QGesture": "M1", "QSignalBlocker": "Y6",
     "QFrame": "P1", "QPalette": "P6", "QAbstractItemView": "P2", "QTableWidgetItem": "P2",
     "QProcessEnvironment": "Y7", "QTextOption": "D1", "QPainterPathStroker": "D3",
-    "QFontMetricsF": "D2", "QGraphicsEffect": "D11",
+    "QFontMetricsF": "D2", "QGraphicsEffect": "D11", "QUrl": "Y6",
+    # QUICK4: the frame monitor's cue on a Qt Quick window
+    "QQmlComponent": "Y4", "QQmlEngine": "Y4",
 }
 
 

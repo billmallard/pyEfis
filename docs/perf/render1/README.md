@@ -278,6 +278,8 @@ All of them ran on both benches.
     - An exception (an SVS `QQuickRhiItem`, a painted item) has to show that PyQt releases the lock on every blocking
       call it makes.
   - **Not tested here:** stall injection, and recovery after a lost GPU context.
+  - QUICK4 (`docs/perf/quick4/README.md`) closed both gaps in the monitor and injected the stall on the Pi, both
+    stacks. Under GPU load Qt Quick trips sooner (about 2 s a frame) than widgets (over 3 s a frame).
 - **The picture.** Every stack drew the same instrument within 3.3% of pixels except wgpu on the Pi (above) and dev's
   real HSI (a different picture by design). Text rendering differs between stacks. Design's verdict would be needed on
   real instruments, not on this spike.

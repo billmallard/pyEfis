@@ -187,7 +187,7 @@ passed on the Beelink (X11) and on the Pi under labwc and eglfs. "Doc" marks a r
 | Y1 | Screen builder places a widget by name (12) | different | a component per name created from Python (`QQmlComponent`), parented and placed after creation. A second placement backend under the same YAML (RENDER1) | probe `builder` |
 | Y2 | Options set on the instance (7) | same | `setProperty`. It returns False for an undeclared name, so a typo is detectable | probe `builder` |
 | Y3 | Screenshots and grabs (2) | same | `QQuickWindow.grabWindow` (it grabbed our GL on all three platforms, eglfs included); `grabToImage` (asynchronous) for `touch_adjust`'s magnifier, or a live `ShaderEffectSource` | probes `gl-*`, `builder`; QUICK2 |
-| Y4 | Frame monitor (4) | different | arms on a widget paint today; Qt Quick needs `frameSwapped` (RENDER1, QUICK4) | doc |
+| Y4 | Frame monitor (4) | different | arms on a widget paint, or on a Qt Quick window's first `frameSwapped`, and asks each watched Qt Quick window to present (QUICK4, `docs/perf/quick4/README.md`) | doc |
 | Y5 | Configurator preview (7) | different | offscreen platform: software back end, no GL, no `MultiEffect`; Mesa llvmpipe: everything. `ci.yml:151` and `editor-assets.yml:62` move to Xvfb with Mesa, a CI change each | probes `offscreen-*`, `llvmpipe-*` |
 | Y6 | Timers, signals, `QObject` (39) | same | unchanged (QtCore) | doc |
 | Y7 | Child processes (2) | same | unchanged (QtCore) | doc |
