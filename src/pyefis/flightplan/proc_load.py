@@ -24,9 +24,16 @@ What this module decides, so a reviewer can see each choice:
   ``doc/plugins/flightplan.md``). It is converted at *hold_speed_kt*. Too
   low a speed makes the racetrack shorter than flown, which keeps it inside
   the protected airspace that was designed for the maximum holding speed.
+- **Every slot carries the variation its course was charted in**
+  (``FPLfCRSVAR``, CRSVAR3): the leg's recommended navaid's station
+  declination where the pack has one, else the airport's variation
+  (makerplane-data ``docs/course_variation.md``; a VOR final follows the
+  VOR's declination). A pack from before CRSVAR1 has neither, and the slot
+  gets ``""``: the engine uses the live ``MAGVAR``, as before.
 - **A leg with no fix** (``CA``, ``VA``, ``VI``, ``VM``) has an empty ident
   and a position ``NO_FIX_POINT_NM`` along its coded course from the fix
-  before it, converted to true with *magvar*. The engine flies a ``CA``
+  before it, converted to true with the leg's charted variation, else
+  *magvar*, the conversion the engine makes. The engine flies a ``CA``
   along its course through that point, so any point on the line gives the
   same leg; ``fixgw/sim/fplroute.py`` makes the same choice.
 - **The transition's last fix and the final's ``IF`` are one slot**: the
@@ -241,17 +248,26 @@ def _point_on_course(lat, lon, course_mag, magvar, dist_nm):
     return geo.destination_point(lat, lon, (course_mag - magvar) % 360.0, dist_nm)
 
 
-def _waypoint(leg, prev, *, magvar, hold_speed_kt, resolve_navaid):
+def _charted_variation(leg, airport_var):
+    """The variation *leg*'s course was charted in, degrees positive west:
+    its recommended navaid's declination, else *airport_var*, else None."""
+    var = getattr(leg, "recd_navaid_variation", None)
+    return airport_var if var is None else var
+
+
+def _waypoint(leg, prev, *, magvar, hold_speed_kt, resolve_navaid, airport_var=None):
     """One leg as a route slot. *prev* is the slot before it that has a
     position, or None."""
     ident = _norm(leg.fix_id)
     pt = _norm(leg.path_term) or "??"
+    var = _charted_variation(leg, airport_var)
     if ident:
         if leg.lat is None or leg.lon is None:
             raise ProcedureLoadError(f"NO POSITION FOR {ident}")
         lat, lon = leg.lat, leg.lon
     elif prev is not None and leg.course is not None:
-        lat, lon = _point_on_course(prev.lat, prev.lon, leg.course, magvar, NO_FIX_POINT_NM)
+        lat, lon = _point_on_course(prev.lat, prev.lon, leg.course,
+                                    magvar if var is None else var, NO_FIX_POINT_NM)
     elif prev is not None:
         lat, lon = prev.lat, prev.lon
     else:
@@ -260,7 +276,8 @@ def _waypoint(leg, prev, *, magvar, hold_speed_kt, resolve_navaid):
         id=ident, type=_FIX_TYPES.get((leg.fix_type or "").lower(), "fix"), lat=lat, lon=lon,
         pt=pt, crs=leg.course, alt=_alt_text(leg),
         spd=int(leg.speed_kt or 0), turn=_norm(leg.turn_dir),
-        flags=FLAG_FROM_PROCEDURE | (FLAG_FLYOVER if leg.flags & PACK_FLYOVER else 0))
+        flags=FLAG_FROM_PROCEDURE | (FLAG_FLYOVER if leg.flags & PACK_FLYOVER else 0),
+        crsvar=model.crsvar_text(var))
     if pt == "RF":
         if leg.centre_lat is not None and leg.centre_lon is not None:
             wp.ctr_lat, wp.ctr_lon = leg.centre_lat, leg.centre_lon
@@ -278,7 +295,7 @@ def _waypoint(leg, prev, *, magvar, hold_speed_kt, resolve_navaid):
     return wp
 
 
-def _assemble_legs(parts, origin, *, magvar, hold_speed_kt, resolve_navaid):
+def _assemble_legs(parts, origin, *, magvar, hold_speed_kt, resolve_navaid, airport_var=None):
     """*parts* is ``[(part_name, [ProcedureLeg])]`` in flying order. Returns
     ``[(part_name, pack_flags, Waypoint)]``; a part's leading ``IF`` at the
     fix the previous part ended on is merged into that slot, and one at
@@ -294,8 +311,8 @@ def _assemble_legs(parts, origin, *, magvar, hold_speed_kt, resolve_navaid):
             if (n == 0 and out and out[-1][2].pt == "PI" and _norm(leg.path_term) == "IF"
                     and len(legs) > 1 and _norm(legs[1].path_term) == "CF"):
                 continue
-            wp = _waypoint(leg, prev, magvar=magvar, hold_speed_kt=hold_speed_kt,
-                           resolve_navaid=resolve_navaid)
+            wp = _waypoint(leg, prev, magvar=magvar, airport_var=airport_var,
+                           hold_speed_kt=hold_speed_kt, resolve_navaid=resolve_navaid)
             out.append((part, leg.flags or 0, wp))
     return out
 
@@ -326,15 +343,19 @@ def assemble(index, proc, transition=None, runway=None, *, magvar=0.0,
 
     *transition* is a transition ident from :func:`transition_choices`
     (``VECTORS`` for the final alone, ``NONE`` or None for no en-route
-    transition). *magvar* is the variation (positive west) a no-fix leg's
-    magnetic course is converted with. *resolve_navaid(ident, lat, lon)*
+    transition). *magvar* is the live variation (positive west) a no-fix
+    leg's magnetic course is converted with when the pack has no charted
+    one for it (an older pack). *resolve_navaid(ident, lat, lon)*
     returns an ``AF`` arc's centre ``(lat, lon)`` or None. *origin* is the
     point a SID's first leg starts from when it has no fix (a ``VA`` off
     the runway): the departure airport, an object with ``lat``/``lon``.
 
     Raises :class:`ProcedureLoadError` when the selection is incomplete or
     the pack cannot describe a leg; never returns part of a procedure."""
-    kw = {"magvar": magvar, "hold_speed_kt": hold_speed_kt, "resolve_navaid": resolve_navaid}
+    airport_var = getattr(index, "airport_variation", None)
+    kw = {"magvar": magvar, "hold_speed_kt": hold_speed_kt, "resolve_navaid": resolve_navaid,
+          "airport_var": (airport_var(getattr(proc, "airport", "") or "")
+                          if airport_var is not None else None)}
     name = procedure_name(proc)
     has_trans = bool(transition) and transition not in (NO_TRANSITION, VECTORS)
     if proc.kind == "approach":
