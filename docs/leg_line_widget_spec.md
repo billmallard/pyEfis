@@ -41,6 +41,8 @@ It reads and never writes. Nothing the engine decides is worked out here
 | The course past the MAP, an OBS course | `FPLCRS` | `STRAIGHT AHEAD 096°`, `OBS 091°` |
 | A direct-to's fix | `WPNAME` | `DIRECT KTRI` |
 | The turn a DF is being opened with | `FPLTURN` | `RIGHT TURN DIRECT BOYVA` on the active leg |
+| A heading leg being flown, and its turn | `FPLPHASE` `HEADING`; `FPLTURN` | `RIGHT TURN HEADING 340°, JOIN 094° TO BZM` (3.1.1) |
+| A heading that will not meet its course | `FPLPHASE` `VECTORS` and `FPLMSG` | `HEADING 340° WILL NOT JOIN 094° TO BZM: INTERCEPT PAST BZM` (3.1.1) |
 | The route the engine loaded | `FPLLDSEQ` against `FPLSEQ` | blank while they differ |
 
 - **The active DF's turn word is the engine's `FPLTURN`**, never the slot's
@@ -98,6 +100,46 @@ TO GVO`, never worded as another leg. A slot with no ident reads `____`.
 `HM` has no `TO <what ends it>`: nothing ends it but the pilot's exit. The
 FPL page's `Exit hold` is that control.
 
+### 3.1.1 A heading to join the next course (MISSHDG2)
+
+In a missed approach segment a `VI` followed by a `CF` is one heading flown
+until the course is met: the fix-gateway engine flies exactly that pair
+(MISSHDG1, fix-gateway `doc/flight_guidance.md` 4.5.1). So the pair is
+worded as one, with the join as what ends it, and the `CF` is not worded
+again after it (in the missed summary, or as what comes next).
+
+| When | Long form | Short form |
+|---|---|---|
+| Ahead, or on the summary: the `VI`'s coded turn | `RIGHT TURN HEADING 340°, JOIN 094° TO BZM` | `R TURN HDG 340°, JOIN 094° TO BZM` |
+| Flown (`FPLPHASE` `HEADING`), the turn to the heading owed the long way (`FPLTURN` `R`) | the same | the same |
+| Flown, no turn owed (`FPLTURN` `""`) | `HEADING 340°, JOIN 094° TO BZM` | `HDG 340°, JOIN 094° TO BZM` |
+| Will not meet the course (`FPLPHASE` `VECTORS`, `FPLMSG` `HDG 340 NO INTERCEPT BZM: <why>`) | `HEADING 340° WILL NOT JOIN 094° TO BZM: <why>` | `HDG 340° NO JOIN 094° TO BZM: <why>` |
+| Any other phase (an older gateway, a pilot SUSP) | `HEADING 340°, JOIN 094° TO BZM` | `HDG 340°, JOIN 094° TO BZM` |
+
+`<why>`, from the engine's reason: `PAST FIX` is `INTERCEPT PAST BZM` (short
+`PAST BZM`), `DIVERGING` is `NOT CLOSING`, `TOO WIDE` is `INTERCEPT TOO
+WIDE` (`TOO WIDE`), `WRONG TURN` is `WRONG WAY` in both forms. A
+reason this display does not know is shown as it came. An `FPLMSG` that
+names another heading or another fix (a message left from an earlier leg) is
+not read. While the heading is flown, what comes next is the leg after the
+`CF`, with the missed approach altitude.
+
+The engine writes `FPLTURN` on a heading leg only while the coded turn is
+owed the long way: more than 150 deg the coded way round from the track
+(fix-gateway `doc/flight_guidance.md` 4.5.1). So KHKY ILS 24's right turn
+from 241 to 340, 99 deg and the short way, reads `RIGHT TURN` while the leg
+is ahead and no turn word once it is flown (MISSHDG1's bench flight logged
+`FPLTURN` `""` throughout), as an active DF names only the engine's turn.
+KHSA ILS 18's left turn from 182 to 010, 172 deg, reads `LEFT TURN` until
+the short way is the coded way.
+
+An active `VA` the engine flies (`FPLPHASE` `HEADING`) takes `FPLTURN`'s
+word the same way: `RIGHT TURN HDG 275° TO 1500 FT`. A `VM`, an `FM`, and a
+`VI` outside a missed segment or before anything but a `CF` keep their rows
+in 3.1: the engine gives them no guidance.
+
+The words are Bill's to change (the backlog item); Design reviews them.
+
 ### 3.2 The line
 
 | When | Leg (left) | What comes next (right) |
@@ -107,6 +149,7 @@ FPL page's `Exit hold` is that control.
 | On the approach, before the MAP | the active slot's words | the missed approach in one line (3.3) |
 | Suspended at the MAP (`FPLSTATE` 3, `FPLSUSPMAP` 1) | `STRAIGHT AHEAD <FPLCRS>` | the missed approach in one line |
 | A pilot SUSP, or vectors (`FPLSTATE` 3 otherwise) | the active slot's words | as on a leg |
+| On a heading to join the next course (3.1.1) | the heading and the join | `then <the leg after the CF's words>, <the missed approach altitude>` |
 | Flying the missed | the active slot's words | `then <the next slot's words>, <the missed approach altitude>` |
 | Direct-To (`FPLSTATE` 2) | `DIRECT <WPNAME>` | as for the target slot on a leg or on the approach; blank for a fix off the plan |
 | GPS OBS (`FPLSTATE` 4) | `OBS <FPLCRS> TO <WPNAME>` | blank |
@@ -154,7 +197,9 @@ engine is not flying.
   slots after it, read off the bus at each commit.
 - **Old or bad greys it.** The line greys when any key or slot field its words
   came from is old or bad: `FPLSTATE`, `FPLACTLEG`, and as used `FPLSUSPMAP`,
-  `FPLCRS`, `WPNAME`, `FPLTURN` (on an active DF), and every field of each slot
+  `FPLCRS`, `WPNAME`, `FPLTURN` (on an active DF, or a heading leg being
+  flown), `FPLPHASE` (on a heading leg), `FPLMSG` (when its verdict is
+  worded), and every field of each slot
   worded. A key it did not read (a slot behind the active one, `FPLCRS` on a
   `CA` leg) does not grey it.
 - **Failed is a red `XXX`**: any of those keys failed, or `FPLCRS` not a finite

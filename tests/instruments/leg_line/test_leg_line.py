@@ -26,7 +26,7 @@ _ENGINE = {
     "WPNEXT": "str", "WPDIS": "float", "WPETE": "int", "FPLREMDIS": "float",
     "FPLREMETE": "int", "FPLALERT": "bool", "GPSSRC": "int",
     "FPLACTSEG": "int", "FPLSEGREM": "float",
-    "FPLSUSPMAP": "int", "FPLLDSEQ": "int", "FPLTURN": "str",
+    "FPLSUSPMAP": "int", "FPLLDSEQ": "int", "FPLTURN": "str", "FPLMSG": "str",
 }
 _BLANK = {"int": 0, "float": 0.0, "bool": False, "str": ""}
 
@@ -200,6 +200,43 @@ def test_a_write_repaints(line, bus, qtbot, monkeypatch):
     calls.clear()
     bus.db.set_value("WPDIS", 3.0)              # a readout it does not show
     assert not calls
+
+
+# KHKY ILS RWY 24's missed (cycle 2613): CA 241 +1700, VI 340 R, CF BZM 094,
+# HM BZM (MISSHDG2, billmallard/pyEfis#1219).
+KHKY24 = [("RW24", "CF", 241.0, "", ""), ("", "CA", 241.4, "+1700", ""),
+          ("", "VI", 340.0, "", "R"), ("BZM", "CF", 94.0, "+4000", "R"),
+          ("BZM", "HM", 183.0, "+4000", "L")]
+KHKY_SEGMENTS = [(vocab.SEGMENT_KINDS.index("approach"), "I24", 1, 1),
+                 (vocab.SEGMENT_KINDS.index("missed"), "I24", 2, 5)]
+
+
+def test_the_heading_leg_is_read_off_the_engines_phase_turn_and_verdict(line, bus):
+    commit(bus, KHKY24, KHKY_SEGMENTS)
+    engine(bus, FPLSTATE=1, FPLACTLEG=3, FPLPHASE="HEADING", FPLCRS=340.0, FPLTURN="")
+    assert said(line) == ("HEADING 340°, JOIN 094° TO BZM",
+                          "then HOLD AT BZM, LEFT TURNS, 4000 FT", "ok")
+    # A turn owed the long way is the engine's word.
+    engine(bus, FPLTURN="R")
+    assert said(line)[0] == "RIGHT TURN HEADING 340°, JOIN 094° TO BZM"
+    # FPLTURN old greys it: the turn word came from it.
+    bus.db.get_item("FPLTURN").old = True
+    assert said(line)[2] == "stale"
+    bus.db.get_item("FPLTURN").old = False
+    # The engine's verdict: it will not meet the course, and the leg is vectors.
+    engine(bus, FPLSTATE=3, FPLPHASE="VECTORS", FPLMSG="HDG 340 NO INTERCEPT BZM: PAST FIX")
+    assert said(line)[0] == "HEADING 340° WILL NOT JOIN 094° TO BZM: INTERCEPT PAST BZM"
+
+
+def test_a_phase_or_verdict_write_repaints_the_line(line, bus, monkeypatch):
+    commit(bus, KHKY24, KHKY_SEGMENTS)
+    calls = []
+    monkeypatch.setattr(line, "update", lambda *a: calls.append(1))
+    bus.db.set_value("FPLMSG", "HDG 340 NO INTERCEPT BZM: PAST FIX")
+    assert calls
+    calls.clear()
+    bus.db.set_value("FPLPHASE", "HEADING")
+    assert calls
 
 
 # -- fit --------------------------------------------------------------------

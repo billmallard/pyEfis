@@ -205,3 +205,155 @@ def test_the_line_names_the_slots_it_was_read_from():
     line = wording.line(ktri09(), eng(act=5, FPLTURN="R"))
     assert set(line.slots) == {4, 5, 6} and "FPLTURN" in line.keys
     assert wording.line(ktri09(), eng(act=3)).slots == (3, 4, 5, 6)
+
+
+# -- a heading to join the next course (MISSHDG2, billmallard/pyEfis#1219) ---
+def khky24():
+    """KHKY ILS RWY 24's missed as cycle 2613 codes it (fix-gateway's encoder,
+    tests/flightplan/fixtures/heading_legs.json): CA 241 +1700, VI 340 turn
+    R, CF BZM 094 turn R +4000, HM BZM 183 left turns +4000."""
+    wps = [slot("CF", "RW24", crs=241.0), slot("CA", crs=241.4, alt="+1700"),
+           slot("VI", crs=340.0, turn="R"), slot("CF", "BZM", crs=94.0, alt="+4000", turn="R"),
+           slot("HM", "BZM", crs=183.0, alt="+4000", turn="L", dst=1.5)]
+    segs = [RouteSegment("approach", "I24", "", "", 1, 1),
+            RouteSegment("missed", "I24", "", "", 2, 5)]
+    return RouteBlock(name="KHKY", seq=3, waypoints=wps, segments=segs)
+
+
+def khsa18():
+    """KHSA ILS RWY 18, the left-turn missed (the same fixture): CA 182 +700,
+    VI 010 turn L, CF STENN 256.7 turn L +2000, HM STENN 182 right turns."""
+    wps = [slot("CF", "RW18", crs=182.0), slot("CA", crs=182.2, alt="+700"),
+           slot("VI", crs=10.0, turn="L"), slot("CF", "STENN", crs=256.7, alt="+2000", turn="L"),
+           slot("HM", "STENN", crs=182.2, alt="+2000", turn="R", dst=1.5)]
+    segs = [RouteSegment("approach", "I18", "", "", 1, 1),
+            RouteSegment("missed", "I18", "", "", 2, 5)]
+    return RouteBlock(name="KHSA", seq=4, waypoints=wps, segments=segs)
+
+
+KHKY_MISSED = ("MISSED: 241° TO 1700 FT > RIGHT TURN HEADING 340°, JOIN 094° TO BZM"
+               " > HOLD, 4000 FT")
+
+
+def test_khky_on_final_the_missed_reads_the_heading_and_the_join():
+    assert tuple(wording.line(khky24(), eng(act=1))) == ("241° TO RW24", KHKY_MISSED)
+    assert wording.line(khky24(), eng(act=1), SHORT).then == (
+        "MISSED: 241° TO 1700 FT > R TURN HDG 340°, JOIN 094° TO BZM > HOLD, 4000 FT")
+
+
+def test_khky_in_the_climb_the_heading_and_join_come_next():
+    line = wording.line(khky24(), eng(act=2))
+    assert tuple(line) == ("241° TO 1700 FT",
+                           "then RIGHT TURN HEADING 340°, JOIN 094° TO BZM, 4000 FT")
+    assert {3, 4} <= set(line.slots)
+
+
+def test_khky_on_the_340_leg_the_turn_word_is_the_engines():
+    # 241 to 340 right is the short way: the engine owes no turn the long way
+    # and writes FPLTURN "" from the start (MISSHDG1's k1 flight logged it so),
+    # so the line names no turn while the airplane turns right to 340.
+    heading = eng(act=3, FPLPHASE="HEADING", FPLTURN="", FPLCRS=340.0)
+    line = wording.line(khky24(), heading)
+    assert tuple(line) == ("HEADING 340°, JOIN 094° TO BZM",
+                           "then HOLD AT BZM, LEFT TURNS, 4000 FT")
+    assert "FPLPHASE" in line.keys and "FPLTURN" in line.keys
+    assert set(line.slots) == {2, 3, 4, 5}
+    assert wording.line(khky24(), heading, SHORT).now == "HDG 340°, JOIN 094° TO BZM"
+    # Were the turn owed the long way, the engine's word would show.
+    heading["FPLTURN"] = "R"
+    assert wording.line(khky24(), heading).now == "RIGHT TURN HEADING 340°, JOIN 094° TO BZM"
+
+
+def test_khky_at_the_join_the_course_leg_is_worded_as_any_cf():
+    assert tuple(wording.line(khky24(), eng(act=4))) == (
+        "094° TO BZM", "then HOLD AT BZM, LEFT TURNS, 4000 FT")
+
+
+def test_khsa_the_left_turn_missed():
+    # 182 to 010 left is 172 deg the coded way, past 150: the engine owes the
+    # turn on FPLTURN until the short way is the coded way.
+    assert wording.line(khsa18(), eng(act=1)).then == (
+        "MISSED: 182° TO 700 FT > LEFT TURN HEADING 010°, JOIN 257° TO STENN"
+        " > HOLD, 2000 FT")
+    line = wording.line(khsa18(), eng(act=3, FPLPHASE="HEADING", FPLTURN="L"))
+    assert tuple(line) == ("LEFT TURN HEADING 010°, JOIN 257° TO STENN",
+                           "then HOLD AT STENN, RIGHT TURNS, 2000 FT")
+    assert wording.line(khsa18(), eng(act=3, FPLPHASE="HEADING", FPLTURN="L"), SHORT).now == (
+        "L TURN HDG 010°, JOIN 257° TO STENN")
+    assert wording.line(khsa18(), eng(act=3, FPLPHASE="HEADING", FPLTURN="")).now == (
+        "HEADING 010°, JOIN 257° TO STENN")
+
+
+@pytest.mark.parametrize("why, long_words, short_words", [
+    ("PAST FIX", "HEADING 010° WILL NOT JOIN 257° TO STENN: INTERCEPT PAST STENN",
+     "HDG 010° NO JOIN 257° TO STENN: PAST STENN"),
+    ("DIVERGING", "HEADING 010° WILL NOT JOIN 257° TO STENN: NOT CLOSING",
+     "HDG 010° NO JOIN 257° TO STENN: NOT CLOSING"),
+    ("TOO WIDE", "HEADING 010° WILL NOT JOIN 257° TO STENN: INTERCEPT TOO WIDE",
+     "HDG 010° NO JOIN 257° TO STENN: TOO WIDE"),
+    ("WRONG TURN", "HEADING 010° WILL NOT JOIN 257° TO STENN: WRONG WAY",
+     "HDG 010° NO JOIN 257° TO STENN: WRONG WAY"),
+    # An engine newer than this display: its reason as it came.
+    ("LOW FUEL", "HEADING 010° WILL NOT JOIN 257° TO STENN: LOW FUEL",
+     "HDG 010° NO JOIN 257° TO STENN: LOW FUEL"),
+])
+def test_the_engines_no_intercept_verdict_in_words(why, long_words, short_words):
+    # KHSA at 80 kt in 25 kt from the east (fix-gateway MISSHDG1's matrix).
+    e = eng(state=3, act=3, FPLPHASE="VECTORS", FPLMSG="HDG 010 NO INTERCEPT STENN: " + why)
+    line = wording.line(khsa18(), e)
+    assert line.now == long_words and "FPLMSG" in line.keys
+    assert wording.line(khsa18(), e, SHORT).now == short_words
+
+
+def test_a_verdict_from_another_leg_is_not_read():
+    for msg in ("HDG 340 NO INTERCEPT BZM: PAST FIX", "HDG 020 NO INTERCEPT STENN: PAST FIX",
+                "SEQ ALT -> SLOT2", ""):
+        e = eng(state=3, act=3, FPLPHASE="VECTORS", FPLMSG=msg)
+        line = wording.line(khsa18(), e)
+        assert line.now == "HEADING 010°, JOIN 257° TO STENN"
+        assert "FPLMSG" not in line.keys
+
+
+def test_an_older_gateway_without_heading_reads_the_join_with_no_turn():
+    # No FPLPHASE HEADING (a gateway before MISSHDG1): the words, no turn word.
+    assert wording.line(khky24(), eng(state=3, act=3, FPLPHASE="VECTORS")).now == (
+        "HEADING 340°, JOIN 094° TO BZM")
+
+
+def test_a_vi_outside_a_missed_or_not_before_a_cf_keeps_its_row():
+    route = khky24()
+    route.segments = [RouteSegment("approach", "I24", "", "", 1, 5)]
+    assert wording.line(route, eng(act=3, FPLPHASE="VECTORS")).now == "HDG 340° TO INTERCEPT"
+    route = khky24()
+    route.waypoints[3] = slot("DF", "BZM", turn="R")
+    assert wording.line(route, eng(act=3)).now == "HDG 340° TO INTERCEPT"
+
+
+def test_vm_and_fm_in_the_missed_read_as_before():
+    wps = [slot("TF", "RW24"), slot("CA", crs=241.0, alt="+1700"),
+           slot("VM", crs=340.0, turn="R"), slot("FM", "BZM", crs=94.0)]
+    route = RouteBlock(name="", seq=1, waypoints=wps,
+                       segments=[RouteSegment("approach", "I24", "", "", 1, 1),
+                                 RouteSegment("missed", "I24", "", "", 2, 4)])
+    assert wording.line(route, eng(act=1)).then == (
+        "MISSED: 241° TO 1700 FT > HDG 340° TO VECTORS > 094° FROM BZM TO VECTORS, 1700 FT")
+    e = eng(state=3, act=3, FPLPHASE="VECTORS", FPLTURN="R")
+    assert tuple(wording.line(route, e)) == ("HDG 340° TO VECTORS",
+                                             "then 094° FROM BZM TO VECTORS, 1700 FT")
+    assert wording.line(route, eng(state=3, act=4, FPLPHASE="VECTORS")).now == (
+        "094° FROM BZM TO VECTORS")
+
+
+def test_an_active_va_flown_as_a_heading_takes_the_engines_turn():
+    wps = [slot("TF", "RW24"), slot("VA", crs=340.0, alt="+1700", turn="R"),
+           slot("CF", "BZM", crs=94.0, alt="+3000")]
+    route = RouteBlock(name="", seq=1, waypoints=wps,
+                       segments=[RouteSegment("approach", "I24", "", "", 1, 1),
+                                 RouteSegment("missed", "I24", "", "", 2, 3)])
+    assert wording.line(route, eng(act=2, FPLPHASE="HEADING", FPLTURN="R")).now == (
+        "RIGHT TURN HDG 340° TO 1700 FT")
+    assert wording.line(route, eng(act=2, FPLPHASE="HEADING", FPLTURN="")).now == (
+        "HDG 340° TO 1700 FT")
+    # VECTORS (not flown): never a turn word.
+    assert wording.line(route, eng(state=3, act=2, FPLPHASE="VECTORS", FPLTURN="R")).now == (
+        "HDG 340° TO 1700 FT")

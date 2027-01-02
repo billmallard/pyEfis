@@ -1465,6 +1465,13 @@ class FlightPlan(QWidget):
         trk = fp_hold.course_text(trk_v) if trk_v is not None else "---"
         return dtk, trk
 
+    def _dtk_label(self):
+        """``HDG `` on a heading leg in the missed (``FPLPHASE`` ``HEADING``,
+        fix-gateway MISSHDG1), where ``FPLCRS`` is the heading flown and not a
+        desired track (MISSHDG2); ``DTK `` otherwise."""
+        phase = self._engine_value("FPLPHASE", "")
+        return "HDG " if isinstance(phase, str) and phase.strip() == "HEADING" else "DTK "
+
     def _suspended_at_map(self):
         """True when the plan is suspended at the MAP auto-suspend (G49,
         pyEfis #330), where RESUME flies the missed approach.
@@ -5606,7 +5613,7 @@ class FlightPlan(QWidget):
         fm = p.fontMetrics()
         dtk, trk = self._nav_readout()
         x = 4.0
-        for label, value, color in (("DTK ", dtk, "#ff00ff"), ("TRK ", trk, "#ffffff")):
+        for label, value, color in ((self._dtk_label(), dtk, "#ff00ff"), ("TRK ", trk, "#ffffff")):
             p.setPen(QPen(QColor("#ffffff")))
             p.drawText(QRectF(x, top, fm.horizontalAdvance(label) + 1, strip_h),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)

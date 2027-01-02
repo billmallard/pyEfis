@@ -95,6 +95,9 @@ CRS_CENTRE_KEYS = {0: "VOR1BRG", 1: "VOR2BRG"}
 #: course key to write, the engine owns the course and publishes it back as
 #: FPLCRS. Outside OBS, CRS stays read-only on GPS (TK2).
 FPLSTATE_OBS = 4
+# FPLPHASE on a heading leg (fix-gateway MISSHDG1), and the word beside the
+# NAV flag there (MISSHDG2).
+HEADING_LEG_TEXT = "HEADING"
 #: Shortest gap between two OBS commands, in milliseconds. A knob spin sends
 #: at most one command per gap, and the last value always goes out when the
 #: gap ends, so the engine ends on the course the readout shows.
@@ -483,8 +486,15 @@ class HSI(QGraphicsView):
         # gateway) -> the GS follows GSV alone, as before.
         self._fplvflgc = None
         self._fplvmode = None
+        # FPLPHASE HEADING (fix-gateway MISSHDG1): a heading leg in the
+        # missed, where the engine flags the needle (no path) and the course
+        # pointer shows the heading. The NAV flag then has HEADING beside it,
+        # so the flag is never the only cue (Safety's condition, MISSHDG2).
+        # Defensive; absent (an older gateway) -> the flag alone, as before.
+        self._fplphase = None
         for key, attr, slot in (("FPLVFLGC", "_fplvflgc", self.setFplvflgc),
-                                ("FPLVMODE", "_fplvmode", self.setFplvmode)):
+                                ("FPLVMODE", "_fplvmode", self.setFplvmode),
+                                ("FPLPHASE", "_fplphase", self.setFplphase)):
             try:
                 item = fix.db.get_item(key)
                 setattr(self, attr, self._finite(key, item.value))
@@ -1509,8 +1519,11 @@ class HSI(QGraphicsView):
         # NAV (lateral) flag: every reason the CDI bar is removed (see
         # _nav_flag_shown); the flag positively annunciates the loss.
         self._showNavFlag = self._nav_flag_shown()
+        self._heading_leg_drawn = False
         if self._showNavFlag:
             self._draw_flag(c, "NAV", self.cx - self.r * 0.4, self.cy)
+            if self._gps_heading_leg():
+                self._draw_heading_leg_label(c, self.cx - self.r * 0.4, self.cy)
         # GS flag: every reason the GS diamond is removed while a glideslope is
         # expected, so the diamond and this flag are mutually exclusive. Distinct
         # from 'no GS present' (GSV<0.5), where the scale is simply absent.
@@ -2337,6 +2350,42 @@ class HSI(QGraphicsView):
             self._fplvflgc = value
             if self.isVisible():
                 self.update()
+
+    def setFplphase(self, value):
+        if value != self._fplphase:
+            self._fplphase = value
+            if self.isVisible():
+                self.update()
+
+    def _gps_heading_leg(self):
+        """True when the CDI shows the internal plan (NAVSRC 2, GPSSRC 0 or
+        absent) and the engine is flying a heading leg (FPLPHASE
+        ``HEADING``): the needle is flagged because there is no path."""
+        if self._navsrc_index() != 2:
+            return False
+        try:
+            if self._gpssrc is not None and int(round(self._gpssrc)) != 0:
+                return False
+        except (TypeError, ValueError):
+            return False
+        phase = self._fplphase.strip() if isinstance(self._fplphase, str) else ""
+        return phase == HEADING_LEG_TEXT
+
+    def _draw_heading_leg_label(self, c, x, y):
+        """``HEADING`` under the NAV flag centred at (x, y), in the course
+        pointer's colour: the needle is flagged by design, and the pointer is
+        the heading being flown."""
+        f = QFont(self.font_family)
+        f.setBold(True)
+        f.setPixelSize(int(self.fontSize))
+        c.setFont(f)
+        fm = c.fontMetrics()
+        top = y + fm.height() / 2.0 + self.fontSize * 0.5
+        c.setPen(QPen(self._course_pointer_color()))
+        width = fm.horizontalAdvance(HEADING_LEG_TEXT) + self.fontSize
+        c.drawText(QRectF(x - width / 2.0, top, width, fm.height()),
+                   int(Qt.AlignmentFlag.AlignCenter), HEADING_LEG_TEXT)
+        self._heading_leg_drawn = True
 
     def setFplvmode(self, value):
         if value != self._fplvmode:

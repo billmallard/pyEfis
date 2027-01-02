@@ -259,6 +259,14 @@ airways off)
   than live groundspeed. The missed approach segment (segment kind
   `missed`) is dashed and vector legs (`VA`/`VM`/`VI`/`FM`) are a dotted
   3 NM "to be vectored" stub; a `CA`/vector point gets no waypoint symbol.
+  A `VI` in the missed segment followed by a `CF` is the heading the engine
+  flies to join that course (MISSHDG2, billmallard/pyEfis#1219): drawn
+  dash-dot, which says it is approximate, from where the leg before it ends
+  to where the heading meets the course in still air, and the `CF` is drawn
+  from there. The wind moves the real join; the engine turns where the
+  track meets the course. Where still air meets it past the fix, or never,
+  it stays the stub, and once the engine says the active heading will not
+  meet its course (`FPLPHASE` `VECTORS`) it is the stub again.
   Altitude constraints of procedure legs (`FPLfALT`, not an airway's MEA)
   label the fix under its ident in chart notation: a bar under the number
   for at-or-above, over it for at-or-below, both for "at", a window as

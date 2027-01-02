@@ -702,6 +702,14 @@ def test_top_right_vectors_blanks_distance_and_eta(fix):
     assert _texts(nd.top_right(_reader(fix), now=NOW)) == [["RZS"]]
 
 
+def test_top_right_heading_leg_blanks_the_failed_distance_and_eta(fix):
+    # MISSHDG1 flags them failed on a heading leg: no path, not lost position.
+    _plan(fix, FPLPHASE="HEADING", WPNAME="")
+    fix.db.get_item("WPDIS").fail = True
+    fix.db.get_item("WPETE").fail = True
+    assert _texts(nd.top_right(_reader(fix), now=NOW)) == [[""]]
+
+
 def test_top_right_position_lost(fix):
     """Engine lost LAT/LONG: blank ident (no flag) + failed distance/time."""
     _plan(fix, WPNAME="")

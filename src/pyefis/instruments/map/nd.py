@@ -330,6 +330,9 @@ def top_right(read, now=None):
 
     - drawn only while ``FPLSTATE`` != 0 (no plan publishes 0 / 0.0 / "");
     - ``FPLPHASE`` VECTORS: ETA and distance blank (the engine writes 0);
+      HEADING (a heading leg, MISSHDG1) as well: the engine flags them
+      failed there because there is no path, not because position is lost
+      (MISSHDG2);
     - ``fail`` on ``WPDIS``/``WPETE``: that field red XXX (position lost);
     - ``bad`` on ``WPDIS``: grey; ``bad`` on ``WPETE``: ETA ``--:--``;
     - ``old`` on ``WPDIS``/``WPETE``, ``old`` or ``bad`` on ``WPNAME``: that
@@ -363,7 +366,7 @@ def top_right(read, now=None):
     ph = read("FPLPHASE")
     phase = (ph[0].strip() if ph is not None and not ph[3]
              and isinstance(ph[0], str) else "")
-    if phase != "VECTORS":
+    if phase not in ("VECTORS", "HEADING"):
         ete = read("WPETE")
         if ete is not None:
             if ete[3]:

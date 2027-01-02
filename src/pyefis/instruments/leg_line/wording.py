@@ -14,8 +14,18 @@ Pure: no Qt and no FIX database. The widget hands in the route the bus
 carries (``fixbridge.RouteSlot``/``RouteSegment``) and the engine's own keys,
 and nothing here works out what the engine is doing: the active slot is
 ``FPLACTLEG``, the turn being flown is ``FPLTURN``, the course past the MAP
-is ``FPLCRS``. The slots are plan data, worded.
+is ``FPLCRS``, a heading leg being flown is ``FPLPHASE`` ``HEADING`` and one
+that will not meet its course is ``FPLMSG``'s verdict. The slots are plan
+data, worded.
+
+A heading to join the next course (MISSHDG2, billmallard/pyEfis#1219): in a
+missed approach a ``VI`` followed by a ``CF`` is one heading flown until the
+course is met, so it is worded as one, ``RIGHT TURN HEADING 340°, JOIN
+094° TO BZM``, and the ``CF`` is not worded again after it. The fix-gateway
+engine flies exactly that pair (``doc/flight_guidance.md`` 4.5.1).
 """
+
+import re
 
 from pyefis.common.heading import heading_text
 from pyefis.flightplan import vocab
@@ -28,6 +38,8 @@ _TURN = {LONG: {"L": "LEFT", "R": "RIGHT"}, SHORT: {"L": "L", "R": "R"}}
 
 THEN = "then"
 MISSED = "MISSED:"
+# FPLPHASE values read here.
+PHASE_HEADING, PHASE_VECTORS = "HEADING", "VECTORS"
 STRAIGHT_AHEAD = "STRAIGHT AHEAD"
 LEG_SEP = " > "
 
@@ -113,6 +125,75 @@ def _vm(slot, form, turn):
 
 def _vi(slot, form, turn):
     return "HDG %s TO INTERCEPT" % course(slot.crs)
+
+
+def _turn_lead(turn, form):
+    side = _side(turn, form)
+    return "%s TURN " % side if side else ""
+
+
+def joins_next(route, slot_no):
+    """True when slot *slot_no* (1-based) is a heading the engine flies to
+    join the next course: a ``VI`` in the missed approach segment followed by
+    a ``CF`` (fix-gateway MISSHDG1's "which legs"; a ``VA`` ends on its
+    altitude, and is worded as its own row)."""
+    if route is None or not 1 <= slot_no < len(route.waypoints):
+        return False
+    here, nxt = route.waypoints[slot_no - 1], route.waypoints[slot_no]
+    return ((here.pt or "").strip().upper() == "VI"
+            and (nxt.pt or "").strip().upper() == "CF"
+            and segment_kind(route, slot_no) == "missed")
+
+
+def join_words(slot, nxt, form=LONG, turn=None) -> str:
+    """A heading to join the next course, in one: ``RIGHT TURN HEADING 340°,
+    JOIN 094° TO BZM`` (short: ``R TURN HDG 340°, JOIN 094° TO BZM``).
+    *turn* is the turn to the heading: the engine's ``FPLTURN`` while it is
+    flown, the slot's coded ``FPLfTURN`` for one still ahead."""
+    if form == SHORT:
+        return "%sHDG %s, JOIN %s TO %s" % (
+            _turn_lead(turn, form), course(slot.crs), course(nxt.crs), _fix(nxt))
+    return "%sHEADING %s, JOIN %s TO %s" % (
+        _turn_lead(turn, form), course(slot.crs), course(nxt.crs), _fix(nxt))
+
+
+# The engine's verdict on a heading that will not meet its course (fix-gateway
+# engine HDG_NO_INTERCEPT_MSG, "HDG 340 NO INTERCEPT BZM: PAST FIX"); the leg
+# is then VECTORS. The reason in the pilot's words, long and short.
+_NO_INTERCEPT = re.compile(r"^HDG (\d{1,3}) NO INTERCEPT (\S+): (.+)$")
+_NO_INTERCEPT_WHY = {
+    "PAST FIX": ("INTERCEPT PAST %s", "PAST %s"),
+    "DIVERGING": ("NOT CLOSING", "NOT CLOSING"),
+    "TOO WIDE": ("INTERCEPT TOO WIDE", "TOO WIDE"),
+    "WRONG TURN": ("WRONG WAY", "WRONG WAY"),
+}
+
+
+def no_intercept(msg, slot, nxt):
+    """The engine's reason, when ``FPLMSG`` *msg* is its no-intercept verdict
+    on this heading and this course's fix (a message left from another leg is
+    not), else None."""
+    m = _NO_INTERCEPT.match(str(msg or "").strip().upper())
+    if m is None or m.group(2) != _fix(nxt):
+        return None
+    try:
+        if abs(((float(m.group(1)) - float(slot.crs)) + 180.0) % 360.0 - 180.0) > 1.0:
+            return None
+    except (TypeError, ValueError):
+        return None
+    return m.group(3).strip()
+
+
+def no_join_words(slot, nxt, why, form=LONG) -> str:
+    """``HEADING 340° WILL NOT JOIN 094° TO BZM: INTERCEPT PAST BZM``: the
+    engine has said the heading will not meet the course, and the leg is
+    vectors. A reason this display does not know is shown as it came."""
+    long_why, short_why = _NO_INTERCEPT_WHY.get(why, (why, why))
+    reason = (short_why if form == SHORT else long_why).replace("%s", _fix(nxt))
+    if form == SHORT:
+        return "HDG %s NO JOIN %s TO %s: %s" % (course(slot.crs), course(nxt.crs), _fix(nxt), reason)
+    return "HEADING %s WILL NOT JOIN %s TO %s: %s" % (
+        course(slot.crs), course(nxt.crs), _fix(nxt), reason)
 
 
 def _fm(slot, form, turn):
@@ -211,11 +292,17 @@ def missed_summary(route, form=LONG) -> str:
     legs = missed_slots(route)
     if not legs:
         return ""
-    parts, said_alt, prev_fix = [], None, None
-    for _n, slot in legs:
+    parts, said_alt, prev_fix, joined = [], None, None, False
+    for n, slot in legs:
         pt = (slot.pt or "").strip().upper()
         fix = (slot.id or "").strip().upper()
-        if pt == "HM" and fix and fix == prev_fix:
+        if joined:
+            # The CF a heading joins: already worded with the heading.
+            joined = False
+        elif joins_next(route, n):
+            parts.append(join_words(slot, route.waypoints[n], form, turn=slot.turn))
+            joined = True
+        elif pt == "HM" and fix and fix == prev_fix:
             parts.append("HOLD")
         else:
             parts.append(leg_words(slot, form, turn=slot.turn))
@@ -227,6 +314,44 @@ def missed_summary(route, form=LONG) -> str:
     if top is not None and top != said_alt:
         text += ", %s" % feet(top)
     return text
+
+
+def _heading_line(route, engine, act, form, keys):
+    """The line on a heading to join the next course (slot *act*, a ``VI``,
+    then the ``CF`` it joins). What comes next is the leg after the ``CF``.
+
+    - ``FPLPHASE`` ``HEADING``: the engine flies it; the turn word is its
+      ``FPLTURN`` (``""`` once the turn to the heading is done).
+    - ``FPLPHASE`` ``VECTORS`` and ``FPLMSG`` its no-intercept verdict on
+      this heading: it will not meet the course, in words.
+    - Otherwise (an older gateway, a pilot SUSP): the heading and the join,
+      with no turn word, since the engine names none."""
+    slot, nxt = route.waypoints[act - 1], route.waypoints[act]
+    keys.append("FPLPHASE")
+    phase = engine.get("FPLPHASE")
+    now = None
+    if phase == PHASE_HEADING:
+        keys.append("FPLTURN")
+        now = join_words(slot, nxt, form, turn=engine.get("FPLTURN"))
+    elif phase == PHASE_VECTORS:
+        why = no_intercept(engine.get("FPLMSG"), slot, nxt)
+        if why is not None:
+            keys.append("FPLMSG")
+            now = no_join_words(slot, nxt, why, form)
+    if now is None:
+        now = join_words(slot, nxt, form)
+    slots = [act, act + 1]
+    count = len(route.waypoints)
+    if act + 1 >= count:
+        return Line(now, "", keys, slots)
+    after = route.waypoints[act + 1]
+    slots.append(act + 2)
+    then = "%s %s" % (THEN, leg_words(after, form, turn=after.turn))
+    top = missed_altitude(route)
+    if top is not None:
+        then += ", %s" % feet(top)
+        slots += [n for n, _ in missed_slots(route) if n not in slots]
+    return Line(now, then, keys, slots)
 
 
 class Line:
@@ -248,8 +373,8 @@ class Line:
 def line(route, engine, form=LONG) -> Line:
     """The leg line, or an empty one when there is nothing to say. *engine*
     maps engine key to value: ``FPLSTATE``, ``FPLACTLEG``, ``FPLSUSPMAP``,
-    ``FPLCRS``, ``WPNAME`` and ``FPLTURN`` (absent keys read as absent: no
-    MAP wording, no turn word).
+    ``FPLCRS``, ``WPNAME``, ``FPLTURN``, ``FPLPHASE`` and ``FPLMSG`` (absent
+    keys read as absent: no MAP wording, no turn word, no heading verdict).
 
     - ``now``: the leg being flown and what ends it.
     - ``then``: what comes next. On the approach, before the MAP, it is the
@@ -287,9 +412,20 @@ def line(route, engine, form=LONG) -> Line:
     elif in_plan:
         slot = route.waypoints[act - 1]
         slots.append(act)
-        if (slot.pt or "").strip().upper() == "DF":
+        if joins_next(route, act):
+            return _heading_line(route, engine, act, form, keys)
+        pt = (slot.pt or "").strip().upper()
+        if pt == "DF":
             keys.append("FPLTURN")
-        now = leg_words(slot, form, turn=engine.get("FPLTURN"))
+        turn = engine.get("FPLTURN")
+        now = leg_words(slot, form, turn=turn)
+        if pt == "VA":
+            # The engine flies a VA in the missed, with its coded turn owed
+            # on FPLTURN while FPLPHASE is HEADING (MISSHDG1).
+            keys.append("FPLPHASE")
+            if engine.get("FPLPHASE") == PHASE_HEADING:
+                keys.append("FPLTURN")
+                now = _turn_lead(turn, form) + now
     else:
         return Line(keys=keys)
 
@@ -303,7 +439,11 @@ def line(route, engine, form=LONG) -> Line:
         return Line(now, "", keys, slots)
     nxt = route.waypoints[act]
     slots.append(act + 1)
-    then = "%s %s" % (THEN, leg_words(nxt, form, turn=nxt.turn))
+    if joins_next(route, act + 1):
+        slots.append(act + 2)
+        then = "%s %s" % (THEN, join_words(nxt, route.waypoints[act + 1], form, turn=nxt.turn))
+    else:
+        then = "%s %s" % (THEN, leg_words(nxt, form, turn=nxt.turn))
     if kind == "missed":
         top = missed_altitude(route)
         if top is not None:

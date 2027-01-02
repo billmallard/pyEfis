@@ -15,9 +15,11 @@ table is ``docs/leg_line_widget_spec.md``.
 
 Reads, never writes: the route on the bus through ``flightplan.fixbridge``
 (the slot block, read again only when ``FixBridge.route_key`` moves), the
-engine's ``FPLSTATE``, ``FPLACTLEG``, ``FPLSUSPMAP``, ``FPLCRS`` and
-``WPNAME``, and ``FPLTURN`` for the turn a DF is being opened with. Nothing
-the engine decides is worked out here (roadmap section 9).
+engine's ``FPLSTATE``, ``FPLACTLEG``, ``FPLSUSPMAP``, ``FPLCRS``,
+``WPNAME`` and ``FPLPHASE``, ``FPLTURN`` for the turn a DF or a heading leg
+is being opened with, and ``FPLMSG`` for the engine's verdict that a heading
+will not meet its course (MISSHDG2). Nothing the engine decides is worked out
+here (roadmap section 9).
 
 Quality (GOMISS1 hazard GM-1): the line greys when any key or slot its words
 came from is old or bad, and reads a red ``XXX`` when one has failed. While
@@ -51,9 +53,13 @@ _GROUND = QColor.fromString(color_tokens.default_value("surface.base"))
 # Engine keys whose writes can change the line. The engine rewrites every
 # output each cycle, so the bridge's listener sees many more.
 _WATCH = frozenset({"FPLSEQ", "FPLLDSEQ", "FPLSTATE", "FPLACTLEG", "FPLSUSPMAP",
-                    "FPLCRS", "WPNAME"})
+                    "FPLCRS", "WPNAME", "FPLPHASE"})
 # Keys whose flags can change the line: a flag change is not a write.
-_FLAG_KEYS = ("FPLSTATE", "FPLACTLEG", "FPLSUSPMAP", "FPLCRS", "WPNAME", "FPLTURN")
+_FLAG_KEYS = ("FPLSTATE", "FPLACTLEG", "FPLSUSPMAP", "FPLCRS", "WPNAME", "FPLTURN",
+              "FPLMSG")
+# Keys the bridge's engine read does not carry: read, and repainted on a
+# value change, through their own bindings.
+_BOUND_KEYS = ("FPLTURN", "FPLMSG")
 
 # The text is sized from the line's height. Live content wider than the box
 # shrinks it, but not below this share of that size: past it, what comes
@@ -97,7 +103,7 @@ class LegLine(QWidget):
             self._items[key] = binding.item
             self._bindings.append(binding)
             binding.qualityChanged.connect(self._changed)
-            if key == "FPLTURN":
+            if key in _BOUND_KEYS:
                 binding.item.valueChanged[binding.item.dtype].connect(self._changed)
 
     @property
@@ -130,10 +136,11 @@ class LegLine(QWidget):
         values = {k: v.value for k, v in engine.items()}
         flags = {k: (v.old, v.bad, v.fail or non_finite(v.value))
                  for k, v in engine.items()}
-        turn = self._items.get("FPLTURN")
-        if turn is not None:
-            values["FPLTURN"] = turn.value
-            flags["FPLTURN"] = (turn.old, turn.bad, turn.fail)
+        for key in _BOUND_KEYS:
+            item = self._items.get(key)
+            if item is not None:
+                values[key] = item.value
+                flags[key] = (item.old, item.bad, item.fail)
         for key in ("FPLSTATE", "FPLACTLEG"):
             if flags.get(key, (False, False, False))[2]:
                 return wording.Line(FAIL_TEXT, "", (key,)), "fail"

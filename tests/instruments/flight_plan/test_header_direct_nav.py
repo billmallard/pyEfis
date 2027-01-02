@@ -114,6 +114,18 @@ def test_north_reads_360(fix, qtbot):
     assert w._nav_readout() == ("360°", "360°")
 
 
+def test_a_heading_leg_labels_the_course_hdg(fix, qtbot):
+    # MISSHDG2: on FPLPHASE HEADING, FPLCRS is the heading flown.
+    w = _direct_to_gso(fix, qtbot)
+    assert w._dtk_label() == "DTK "
+    fix.db.set_value("FPLPHASE", "HEADING")
+    w._sync_engine_from_bridge()
+    assert w._dtk_label() == "HDG " and w._nav_readout()[0] == "073°"
+    fix.db.set_value("FPLPHASE", "TERM")
+    w._sync_engine_from_bridge()
+    assert w._dtk_label() == "DTK "
+
+
 def test_no_dtk_without_an_active_leg(fix, qtbot):
     w = _direct_to_gso(fix, qtbot)
     fix.db.set_value("FPLSTATE", 0)
