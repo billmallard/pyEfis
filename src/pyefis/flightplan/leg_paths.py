@@ -24,9 +24,12 @@ fix-gateway ``doc/flightplan_keys.md``):
   :func:`hold_entry_pattern` adds the parallel or teardrop entry the
   engine flies before it (HOLDENT2): the entry it reports on
   ``FPLHOLDENT``, never one chosen here.
-- ``PI``: the leg into the fix, plus the 45/180 procedure turn shape: the
-  engine's outbound point (reciprocal +-45 deg, ``FPLfDST`` out), the
-  reversal, and the 45 deg intercept back to the inbound course.
+- ``PI``: the leg into the fix, plus the 45/180 procedure turn the engine
+  flies (``_pt_points``): outbound, the 45 deg leg on the coded course, the
+  180 in the coded direction, and the intercept of the inbound course, all
+  inside ``FPLfDST`` (PTURN2). ``FPLfCRS`` is the outbound course of the
+  45 deg leg, not the inbound course. Where the engine joins the next leg
+  at the intercept, that leg is drawn from there.
 - ``VA``/``VM``/``VI``/``FM``: a short stub along the coded heading or
   course, drawn as "to be vectored" (guardrail 4: the box flies no heading,
   so the map draws none past the stub either).
@@ -54,6 +57,7 @@ import math
 from dataclasses import dataclass, field
 
 from . import geo
+from . import model
 from . import vocab
 
 #: the groundspeed the drawn turn and racetrack radii are sized for. A
@@ -64,6 +68,19 @@ TURN_RADIUS_NM = NOMINAL_GS_KT / (60.0 * math.pi)
 #: arc tessellation step. At a 0.64 NM turn radius a 5 deg step leaves a
 #: chord sag of 0.0006 NM, well under a pixel at the closest map range.
 ARC_STEP_DEG = 5.0
+
+#: the engine's procedure turn (fix-gateway engine ``PT_*`` and its 15 deg,
+#: 5 deg/s turn defaults), at :data:`NOMINAL_GS_KT`: 2 min outbound, 1 min on
+#: the 45 deg leg, and 0.5 NM kept inside the coded distance.
+PT_OUTBOUND_NM = NOMINAL_GS_KT / 30.0
+PT_45_LEG_NM = NOMINAL_GS_KT / 60.0
+PT_MARGIN_NM = 0.5
+PT_OFFSET_DEG = 45.0
+PT_INBOUND_TOLERANCE_DEG = 15.0
+PT_CORNER_BANK_DEG = 15.0
+PT_CORNER_RADIUS_NM = (NOMINAL_GS_KT * 0.514444) ** 2 / (
+    9.80665 * math.tan(math.radians(PT_CORNER_BANK_DEG))) / 1852.0
+PT_ROLL_IN_NM = NOMINAL_GS_KT / 3600.0 * PT_CORNER_BANK_DEG / 5.0 / 2.0
 
 #: the synthetic FROM anchor the engine puts on a CF leg's coded course
 #: (fix-gateway engine ``CF_VIRTUAL_FROM_NM``). Only its bearing from the
@@ -282,38 +299,77 @@ def hold_entry_pattern(fix, inbound_true, turn, entry, leg_nm=HOLD_ENTRY_NM,
     return [fix] + turn_to_fix(end, course, back, fix, radius_nm)
 
 
-def procedure_turn_pattern(fix, inbound_true, turn, leg_nm, radius_nm=TURN_RADIUS_NM):
-    """The 45/180 procedure turn at *fix*: out to the engine's outbound
-    point (``_hold_outbound_target``: reciprocal of the inbound course,
-    offset 45 deg toward *turn*, *leg_nm* out), a 180 deg reversal the other
-    way, then 45 deg back to intercept the inbound course and on to the
-    fix. Returns ``[(lat, lon), ...]`` from the fix back to the fix."""
-    loc = _Local(*fix)
-    s = 1.0 if turn == "R" else -1.0
-    out_brg = inbound_true + 180.0 + s * 45.0
-    tx, ty = _unit(out_brg)
-    tx, ty = leg_nm * tx, leg_nm * ty
-    pts = [fix, loc.ll(tx, ty)]
-    # Reversal: opposite to the offset turn, so centred on the far side of
-    # the outbound track from the inbound course.
-    rev_clockwise = turn != "R"
-    ns = 1.0 if rev_clockwise else -1.0
-    ux, uy = _unit(out_brg + ns * 90.0)
-    cx, cy = tx + radius_nm * ux, ty + radius_nm * uy
-    pts += _semicircle(loc, cx, cy, out_brg + ns * 90.0 + 180.0, rev_clockwise, radius_nm)
-    # After the reversal the heading is the inbound course +-45; intercept.
-    bx, by = _unit(out_brg + ns * 90.0)
-    px, py = cx + radius_nm * bx, cy + radius_nm * by
-    hx, hy = _unit(out_brg + 180.0)
-    ix, iy = _unit(inbound_true)
-    # Solve P + t*h = u*i (the inbound course line through the fix).
-    det = hx * (-iy) - hy * (-ix)
-    if abs(det) > 1e-9:
-        t = (px * (-iy) - py * (-ix)) / -det
-        if t > 0:
-            pts.append(loc.ll(px + t * hx, py + t * hy))
-    pts.append(fix)
-    return pts
+def procedure_turn_inbound(slots, i):
+    """The magnetic course the ``PI`` at ``slots[i]`` comes back in on, as
+    the engine picks it (``_pt_inbound_mag``): the ``CF`` to the same fix
+    after it, else the first ``CF`` up to the MAP, else what the coded 45 deg
+    offset gives."""
+    w = slots[i]
+    coded = (w.crs + 180.0 + (PT_OFFSET_DEG if w.turn == "R" else -PT_OFFSET_DEG)) % 360.0
+    first = None
+    for n in slots[i + 1:]:
+        if (n.pt or "").upper() == "CF" and abs(_wrap180(n.crs - coded)) <= PT_INBOUND_TOLERANCE_DEG:
+            if model.same_fix(n, w):
+                return n.crs
+            if first is None:
+                first = n.crs
+        if n.role == "map":
+            break
+    return coded if first is None else first
+
+
+def procedure_turn_next_out(slots, i, outbound_true):
+    """How far out along the outbound course the next slot's fix is, when
+    the engine joins that leg at the intercept (``_pt_next_fix_out_nm``);
+    None when the turn flies back to its own fix first."""
+    w = slots[i]
+    n = slots[i + 1] if i + 1 < len(slots) else None
+    if n is None or (n.pt or "").upper() != "CF":
+        return None
+    if model.same_fix(n, w):
+        return 0.0
+    off = geo.initial_bearing(w.lat, w.lon, n.lat, n.lon) - outbound_true
+    out = geo.distance_nm(w.lat, w.lon, n.lat, n.lon) * math.cos(math.radians(off))
+    return out if out > 0.0 else None
+
+
+def procedure_turn_pattern(fix, coded_true, inbound_true, turn, limit_nm, next_out_nm=None):
+    """The 45/180 procedure turn at *fix* as the engine flies it
+    (``_pt_points``): ``[fix, turn start, 180 start, ..., 180 end,
+    intercept]`` as ``(lat, lon)``, then back to *fix* when *next_out_nm* is
+    None. *coded_true* is the course of the 45 deg leg, flown outbound, and
+    *turn* the direction of the 180. *limit_nm* is the charted "remain
+    within" distance; *next_out_nm* how far out the next leg's fix is.
+
+    In a plane at the fix, x along the outbound course, y to its right."""
+    outbound = (inbound_true + 180.0) % 360.0
+    off = _wrap180(coded_true - outbound)
+    a = math.radians(off)
+    side = 1.0 if turn == "R" else -1.0
+    r = TURN_RADIUS_NM
+    d_ta = PT_CORNER_RADIUS_NM * math.tan(abs(a) / 2.0)
+    lead = d_ta + min(d_ta, PT_ROLL_IN_NM)
+    leg = max(PT_45_LEG_NM, 2.0 * r / math.tan(abs(a)) + 1.5 * lead)
+    ax, ay = math.cos(a), math.sin(a)
+    cx, cy = leg * ax - side * r * ay, leg * ay + side * r * ax
+    arc = []
+    for deg in range(0, 181, int(ARC_STEP_DEG)):
+        t = side * math.radians(deg)
+        dx, dy = leg * ax - cx, leg * ay - cy
+        arc.append((cx + dx * math.cos(t) - dy * math.sin(t), cy + dx * math.sin(t) + dy * math.cos(t)))
+    ex, ey = arc[-1]
+    join = ex - ey * ax / ay
+    limit = limit_nm - PT_MARGIN_NM
+    room = min(math.sqrt(limit * limit - y * y) - x if limit > abs(y) else -math.inf for x, y in arc)
+    past_next = (next_out_nm or 0.0) + PT_MARGIN_NM + lead
+    start = max(lead, min(max(PT_OUTBOUND_NM, past_next - join), room))
+
+    def at(x, y):
+        return geo.destination_point(fix[0], fix[1], (outbound + math.degrees(math.atan2(y, x))) % 360.0,
+                                     math.hypot(x, y))
+
+    pts = [fix, at(start, 0.0)] + [at(start + x, y) for x, y in arc] + [at(start + join, 0.0)]
+    return pts + [fix] if next_out_nm is None else pts
 
 
 def _has_point(slot):
@@ -386,9 +442,10 @@ def build_leg_paths(slots, magvar=0.0):
                 leg.pattern = hold_pattern(fix, inbound, w.turn, w.dst)
                 course = inbound
             elif pt == "PI" and w.turn in ("L", "R") and w.dst > 0:
-                inbound = _true(w.crs, magvar)
-                leg.pattern = procedure_turn_pattern(fix, inbound, w.turn, w.dst)
-                course = inbound
+                inbound = _true(procedure_turn_inbound(slots, i), magvar)
+                out_nm = procedure_turn_next_out(slots, i, (inbound + 180.0) % 360.0)
+                leg.pattern = procedure_turn_pattern(fix, _true(w.crs, magvar), inbound, w.turn, w.dst, out_nm)
+                pos, course = leg.pattern[-1], inbound
         out.append(leg)
     return out
 

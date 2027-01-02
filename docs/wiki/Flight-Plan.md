@@ -184,7 +184,10 @@ hold reads `<fix> HOLD`, whether you built it or it came with a procedure.
 
 A course reversal coded at an approach's first fix is a hold of this kind:
 `GOODL IAF HOLD`. The plan flies one circuit when you reach the fix, then
-sequences by itself. A procedure turn (`PI`) there works the same way.
+sequences by itself. A procedure turn (`PI`) there works the same way: the
+plan flies outbound, the charted 45-degree leg, the turn back, and joins the
+final course. The fix where a straight-in arrival would start is left out of
+the plan, because the turn brings you in past it or inside it.
 
 While you fly toward a course reversal, on its leg or Direct To it, a banner
 above the soft keys asks **COURSE REVERSAL AT GOODL**, with two answers. If

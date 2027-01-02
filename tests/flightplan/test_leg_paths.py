@@ -15,7 +15,9 @@ Data sources, none typed by hand here:
   the file and asserts every one of them.
 """
 
+import json
 import math
+import pathlib
 
 import pytest
 
@@ -196,20 +198,61 @@ def test_hold_racetrack_on_the_coded_side_and_length(profile):
     assert hm.dst <= reach <= hm.dst + L.TURN_RADIUS_NM + 0.02
 
 
-def test_procedure_turn_reaches_the_engines_outbound_point():
-    """09J VOR-A SSI transition: a lone PI at the IAF, inbound 172.1, 10 NM.
-    The drawn shape goes out to the point the engine flies the outbound leg
-    to (reciprocal + 45 deg for a right turn, 10 NM), reverses, and comes
-    back onto the inbound course."""
-    fix = NINEJ_SSI
-    slots = [_slot("A", *geo.destination_point(*fix, 0.0, 15.0)),
-             _slot("SSI", *fix, pt="PI", crs=172.1, dst=10.0, turn="R")]
-    pat = L.build_leg_paths(slots)[0].pattern
-    out_pt = geo.destination_point(*fix, (172.1 + 180.0 + 45.0) % 360.0, 10.0)
-    assert pat[0] == fix and pat[-1] == fix
-    assert geo.distance_nm(*pat[1], *out_pt) < 0.01
-    # The intercept point, just before the fix, sits on the inbound course.
-    assert abs(_xtk(pat[-2], fix, 172.1)) < 0.01
+# PTURN2: the procedure turn the engine flies. TAWBA (KHKY ILS RWY 24) codes
+# 106.4 and a left 180, SSI (09J VOR-A) 172.1 and a right one: the outbound
+# course of the 45 deg leg, charted 106/286 and 172/352.
+TAWBA = (35.786575, -81.305625)
+
+
+def _khky_slots(next_out_nm=None, dst=10.0):
+    nxt = TAWBA if next_out_nm is None else geo.destination_point(*TAWBA, 61.0 - 7.8, next_out_nm)
+    return [_slot("BZM", 35.86885278, -81.24052778, pt="IF"),
+            _slot("TAWBA", *TAWBA, pt="PI", crs=106.4, dst=dst, turn="L"),
+            _slot("TAWBA" if next_out_nm is None else "Y", *nxt, pt="CF", crs=241.0)]
+
+
+def _ninej_slots():
+    return [_slot("A", *geo.destination_point(*NINEJ_SSI, 300.0, 12.0)),
+            _slot("SSI", *NINEJ_SSI, pt="PI", crs=172.1, dst=10.0, turn="R"),
+            _slot("SSI", *NINEJ_SSI, pt="CF", crs=37.1)]
+
+
+@pytest.mark.parametrize("name,slots,magvar", [
+    ("KHKY", _khky_slots(), 7.8), ("09J", _ninej_slots(), 6.0),
+    ("outbound_6p5", _khky_slots(6.5), 7.8), ("KHKY_5nm", _khky_slots(dst=5.0), 7.8)])
+def test_the_drawn_procedure_turn_is_the_one_the_engine_flies(name, slots, magvar):
+    """``procedure_turn_points.json`` is what fix-gateway's
+    ``Engine._pt_points`` returns at 120 kt for these legs (PTURN1,
+    fix-gateway #897)."""
+    want = json.loads((pathlib.Path(__file__).parent / "fixtures" / "procedure_turn_points.json")
+                      .read_text())[name]
+    pat = L.build_leg_paths(slots, magvar)[0].pattern
+    got = {"turn_start": pat[1], "reverse_start": pat[2], "reverse_end": pat[-2], "intercept": pat[-1]}
+    for key, point in got.items():
+        assert geo.distance_nm(*point, *want[key]) < 0.03, key
+
+
+@pytest.mark.parametrize("slots,magvar,outbound,coded,side", [
+    (_khky_slots(), 7.8, 61.0, 106.4, 1.0), (_ninej_slots(), 6.0, 217.1, 172.1, -1.0)])
+def test_the_procedure_turn_is_drawn_as_charted(slots, magvar, outbound, coded, side):
+    fix = (slots[1].lat, slots[1].lon)
+    path, final = L.build_leg_paths(slots, magvar)
+    pat = path.pattern
+    assert geo.initial_bearing(*pat[0], *pat[1]) + magvar == pytest.approx(outbound, abs=0.2)
+    assert geo.initial_bearing(*pat[1], *pat[2]) + magvar == pytest.approx(coded, abs=0.2)
+    assert (geo.initial_bearing(*pat[-2], *pat[-1]) + magvar) % 360.0 == pytest.approx(
+        (coded + 180.0) % 360.0, abs=0.3)
+    # All of the 180 is on the maneuvering side, and inside the coded 10 NM.
+    assert all(_xtk(p, fix, outbound - magvar) * side > 0.3 for p in pat[2:-1])
+    assert max(geo.distance_nm(*fix, *p) for p in pat) < 10.0
+    # The final is drawn from the intercept, in to the fix.
+    assert geo.distance_nm(*final.points[0], *pat[-1]) < 0.06 and final.points[-1] == fix
+
+
+def test_a_procedure_turn_goes_back_to_its_fix_before_a_leg_past_it():
+    slots = _khky_slots()
+    slots[2] = _slot("RW24", 35.74498333, -81.37956111, pt="CF", crs=241.0)
+    assert L.build_leg_paths(slots, 7.8)[0].pattern[-1] == TAWBA
 
 
 # ---------------------------------------------------------------------------

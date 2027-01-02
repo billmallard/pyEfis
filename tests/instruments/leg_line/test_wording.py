@@ -43,7 +43,7 @@ ROWS = {
     "HA": (slot("HA", "BOYVA", crs=276.0, alt="+6000", turn="R"), None,
            "HOLD AT BOYVA TO 6000 FT, RIGHT TURNS", "HOLD AT BOYVA TO 6000 FT, R TURNS"),
     "PI": (slot("PI", "ZUNAK", crs=96.0, turn="L"), None,
-           "PROC TURN LEFT, 096° TO ZUNAK", "PROC TURN L, 096° TO ZUNAK"),
+           "PROC TURN AT ZUNAK, 096° OUTBOUND, THEN LEFT", "PROC TURN ZUNAK, 096° OUT, THEN L"),
 }
 
 

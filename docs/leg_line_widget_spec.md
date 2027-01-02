@@ -90,7 +90,7 @@ here.
 | `HM` | hold, ended by the pilot | `HOLD AT BOYVA, RIGHT TURNS` | `HOLD AT BOYVA, R TURNS` |
 | `HF` | hold, one circuit (in lieu of a procedure turn) | `HOLD ONCE AT ZUNAK, LEFT TURNS` | `HOLD ONCE AT ZUNAK, L TURNS` |
 | `HA` | hold to an altitude | `HOLD AT BOYVA TO 6000 FT, RIGHT TURNS` | `HOLD AT BOYVA TO 6000 FT, R TURNS` |
-| `PI` | procedure turn | `PROC TURN LEFT, 096° TO ZUNAK` | `PROC TURN L, 096° TO ZUNAK` |
+| `PI` | procedure turn | `PROC TURN AT ZUNAK, 096° OUTBOUND, THEN LEFT` | `PROC TURN ZUNAK, 096° OUT, THEN L` |
 
 A path terminator with no row (a newer engine's) is named as coded, `FC LEG
 TO GVO`, never worded as another leg. A slot with no ident reads `____`.
