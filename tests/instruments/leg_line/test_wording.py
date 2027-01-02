@@ -248,17 +248,20 @@ def test_khky_in_the_climb_the_heading_and_join_come_next():
     assert {3, 4} <= set(line.slots)
 
 
-def test_khky_on_the_340_leg_the_turn_is_the_engines():
-    heading = eng(act=3, FPLPHASE="HEADING", FPLTURN="R", FPLCRS=340.0)
+def test_khky_on_the_340_leg_the_turn_word_is_the_engines():
+    # 241 to 340 right is the short way: the engine owes no turn the long way
+    # and writes FPLTURN "" from the start (MISSHDG1's k1 flight logged it so),
+    # so the line names no turn while the airplane turns right to 340.
+    heading = eng(act=3, FPLPHASE="HEADING", FPLTURN="", FPLCRS=340.0)
     line = wording.line(khky24(), heading)
-    assert tuple(line) == ("RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM",
+    assert tuple(line) == ("HEADING 340°, THEN JOIN 094° TO BZM",
                            "then HOLD AT BZM, LEFT TURNS, 4000 FT")
     assert "FPLPHASE" in line.keys and "FPLTURN" in line.keys
     assert set(line.slots) == {2, 3, 4, 5}
-    # The turn to the heading done: the heading alone, and the join.
-    heading["FPLTURN"] = ""
-    assert wording.line(khky24(), heading).now == "HEADING 340°, THEN JOIN 094° TO BZM"
     assert wording.line(khky24(), heading, SHORT).now == "HDG 340°, JOIN 094° TO BZM"
+    # Were the turn owed the long way, the engine's word would show.
+    heading["FPLTURN"] = "R"
+    assert wording.line(khky24(), heading).now == "RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM"
 
 
 def test_khky_at_the_join_the_course_leg_is_worded_as_any_cf():
@@ -267,6 +270,8 @@ def test_khky_at_the_join_the_course_leg_is_worded_as_any_cf():
 
 
 def test_khsa_the_left_turn_missed():
+    # 182 to 010 left is 172 deg the coded way, past 150: the engine owes the
+    # turn on FPLTURN until the short way is the coded way.
     assert wording.line(khsa18(), eng(act=1)).then == (
         "MISSED: 182° TO 700 FT > LEFT TURN HEADING 010°, THEN JOIN 257° TO STENN"
         " > HOLD, 2000 FT")
@@ -275,6 +280,8 @@ def test_khsa_the_left_turn_missed():
                            "then HOLD AT STENN, RIGHT TURNS, 2000 FT")
     assert wording.line(khsa18(), eng(act=3, FPLPHASE="HEADING", FPLTURN="L"), SHORT).now == (
         "L TURN HDG 010°, JOIN 257° TO STENN")
+    assert wording.line(khsa18(), eng(act=3, FPLPHASE="HEADING", FPLTURN="")).now == (
+        "HEADING 010°, THEN JOIN 257° TO STENN")
 
 
 @pytest.mark.parametrize("why, long_words, short_words", [

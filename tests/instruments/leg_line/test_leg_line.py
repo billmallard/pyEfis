@@ -213,12 +213,12 @@ KHKY_SEGMENTS = [(vocab.SEGMENT_KINDS.index("approach"), "I24", 1, 1),
 
 def test_the_heading_leg_is_read_off_the_engines_phase_turn_and_verdict(line, bus):
     commit(bus, KHKY24, KHKY_SEGMENTS)
-    engine(bus, FPLSTATE=1, FPLACTLEG=3, FPLPHASE="HEADING", FPLCRS=340.0, FPLTURN="R")
-    assert said(line) == ("RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM",
+    engine(bus, FPLSTATE=1, FPLACTLEG=3, FPLPHASE="HEADING", FPLCRS=340.0, FPLTURN="")
+    assert said(line) == ("HEADING 340°, THEN JOIN 094° TO BZM",
                           "then HOLD AT BZM, LEFT TURNS, 4000 FT", "ok")
-    # The turn owed is the engine's: done, it goes.
-    engine(bus, FPLTURN="")
-    assert said(line)[0] == "HEADING 340°, THEN JOIN 094° TO BZM"
+    # A turn owed the long way is the engine's word.
+    engine(bus, FPLTURN="R")
+    assert said(line)[0] == "RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM"
     # FPLTURN old greys it: the turn word came from it.
     bus.db.get_item("FPLTURN").old = True
     assert said(line)[2] == "stale"

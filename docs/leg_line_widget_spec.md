@@ -111,8 +111,8 @@ again after it (in the missed summary, or as what comes next).
 | When | Long form | Short form |
 |---|---|---|
 | Ahead, or on the summary: the `VI`'s coded turn | `RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM` | `R TURN HDG 340°, JOIN 094° TO BZM` |
-| Flown (`FPLPHASE` `HEADING`), the turn to the heading owed (`FPLTURN` `R`) | the same | the same |
-| Flown, the turn done (`FPLTURN` `""`) | `HEADING 340°, THEN JOIN 094° TO BZM` | `HDG 340°, JOIN 094° TO BZM` |
+| Flown (`FPLPHASE` `HEADING`), the turn to the heading owed the long way (`FPLTURN` `R`) | the same | the same |
+| Flown, no turn owed (`FPLTURN` `""`) | `HEADING 340°, THEN JOIN 094° TO BZM` | `HDG 340°, JOIN 094° TO BZM` |
 | Will not meet the course (`FPLPHASE` `VECTORS`, `FPLMSG` `HDG 340 NO INTERCEPT BZM: <why>`) | `HEADING 340° WILL NOT JOIN 094° TO BZM: <why>` | `HDG 340° NO JOIN 094° TO BZM: <why>` |
 | Any other phase (an older gateway, a pilot SUSP) | `HEADING 340°, THEN JOIN 094° TO BZM` | `HDG 340°, JOIN 094° TO BZM` |
 
@@ -123,6 +123,15 @@ reason this display does not know is shown as it came. An `FPLMSG` that
 names another heading or another fix (a message left from an earlier leg) is
 not read. While the heading is flown, what comes next is the leg after the
 `CF`, with the missed approach altitude.
+
+The engine writes `FPLTURN` on a heading leg only while the coded turn is
+owed the long way: more than 150 deg the coded way round from the track
+(fix-gateway `doc/flight_guidance.md` 4.5.1). So KHKY ILS 24's right turn
+from 241 to 340, 99 deg and the short way, reads `RIGHT TURN` while the leg
+is ahead and no turn word once it is flown (MISSHDG1's bench flight logged
+`FPLTURN` `""` throughout), as an active DF names only the engine's turn.
+KHSA ILS 18's left turn from 182 to 010, 172 deg, reads `LEFT TURN` until
+the short way is the coded way.
 
 An active `VA` the engine flies (`FPLPHASE` `HEADING`) takes `FPLTURN`'s
 word the same way: `RIGHT TURN HDG 275° TO 1500 FT`. A `VM`, an `FM`, and a
