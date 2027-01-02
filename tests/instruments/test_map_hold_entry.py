@@ -112,7 +112,8 @@ def _engine_entry_line(mod, fix, inbound_mag, turn, entry, magvar):
     eng._hold_entry = entry
     eng._hold_entry_nm = fp_legs.HOLD_ENTRY_NM
     eng._hold_r_nm = fp_legs.TURN_RADIUS_NM
-    wp = types.SimpleNamespace(lat=fix[0], lon=fix[1], id="HOLD", crs=inbound_mag, turn=turn, dst=4.0)
+    wp = types.SimpleNamespace(lat=fix[0], lon=fix[1], id="HOLD", crs=inbound_mag, turn=turn, dst=4.0,
+                               crsvar="")
 
     def at(lat, lon):
         _anchor, atd, xtk, dtk = eng._hold_geometry(wp, lat, lon, magvar)
