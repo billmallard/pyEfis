@@ -1,0 +1,56 @@
+{
+ "pyefis": "/home/pyefis/bench-scratch/AER-9720/pyefis/src/pyefis/__init__.py",
+ "slots": [
+  [
+   "TNTOE",
+   "IF",
+   "none",
+   "@10000"
+  ],
+  [
+   "PLNET",
+   "TF",
+   "none",
+   "+9000"
+  ],
+  [
+   "BILDE",
+   "RF",
+   "none",
+   "+6900"
+  ],
+  [
+   "GERNL",
+   "RF",
+   "faf",
+   "+6500"
+  ],
+  [
+   "RW03",
+   "TF",
+   "map",
+   "@5365"
+  ],
+  [
+   "",
+   "CA",
+   "none",
+   "+6200"
+  ],
+  [
+   "ABQ",
+   "DF",
+   "mahp",
+   "+8000"
+  ],
+  [
+   "ABQ",
+   "HM",
+   "mahp",
+   "+8000"
+  ]
+ ],
+ "message": "",
+ "ok": true,
+ "why": ""
+}
