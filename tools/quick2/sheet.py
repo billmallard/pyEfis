@@ -64,7 +64,12 @@ def main(runs, bench, out):
     x, y, w, h = HSI
     cells, labels = [], []
     for m in ("w", "qw", "qwt", "con"):
-        d = os.path.join(runs, "%s-cap-%s" % (bench, m))
+        # The Pi's frame supervisor killed two cap-* runs just after the
+        # grab (the screen then shows no pyEfis): the capns-* reruns, with it
+        # off, are used where they exist (tools/quick2/pi.sh).
+        d = os.path.join(runs, "%s-capns-%s" % (bench, m))
+        if not os.path.isdir(d):
+            d = os.path.join(runs, "%s-cap-%s" % (bench, m))
         if not os.path.isdir(d):
             continue
         scr = screen_image(d, bench)
