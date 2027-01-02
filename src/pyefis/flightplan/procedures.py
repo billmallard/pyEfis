@@ -9,7 +9,8 @@ pack is built by ``makerplane-data`` PA1 (AER-1600):
 + ``transitions(id, proc_id, role, ident)`` + ``legs(transition_id, seq,
 path_term, fix_id, fix_lat, fix_lon, fix_type, recd_navaid, theta, rho,
 course, dist_nm, time_min, alt_desc, alt1_ft, alt2_ft, speed_kt, turn_dir,
-rnp, flags, centre_fix, centre_lat, centre_lon, arc_radius_nm)`` with
+rnp, flags, centre_fix, centre_lat, centre_lon, arc_radius_nm,
+recd_navaid_variation)`` + ``airport_variation(airport, variation, cycle)`` with
 indexes ``idx_proc_airport(airport, kind)``, ``idx_trans_proc(proc_id)`` and
 ``idx_legs_trans(transition_id, seq)``. Every query here is shaped to hit
 one of those three indexes -- none of them is a table scan.
@@ -32,7 +33,9 @@ rejection on an unsupported leg type -- that is the engine's job, PA4).
 Construction never raises: a missing or unreadable pack just leaves
 ``ready`` False and every query answers as if the procedures table were
 empty -- mirrors ``airways.py`` ``AirwayGraph`` and ``ai/obstacle_db.py``
-``ObstacleDB`` (CLAUDE.md "construct-never-raises database loaders"). An
+``ObstacleDB`` (CLAUDE.md "construct-never-raises database loaders"). A
+pack from before CRSVAR1 (makerplane-data#534) has no ``airport_variation``
+table and no ``legs.recd_navaid_variation``: both read as none. An
 expired pack (see ``data_status``/CAP-116) still opens and answers queries
 normally -- currency is annunciated, never enforced here (brief guardrail 3
 -- pyEfis/CLAUDE.md).
@@ -115,6 +118,9 @@ class ProcedureLeg:
     centre_lat: float | None
     centre_lon: float | None
     arc_radius_nm: float | None
+    # CRSVAR1: the recommended navaid's station declination, degrees
+    # positive west; None with no navaid, an NDB, or an older pack.
+    recd_navaid_variation: float | None = None
 
 
 class ProcedureIndex:
@@ -243,6 +249,24 @@ class ProcedureIndex:
             (proc_id,)).fetchall()
         return any(_norm_runway(r["ident"]) == runway_norm for r in rows)
 
+    def airport_variation(self, airport: str) -> float | None:
+        """The magnetic variation *airport*'s procedures were charted in
+        (CRSVAR1, makerplane-data ``docs/course_variation.md``): degrees,
+        positive west like ``MAGVAR``. ``0.0`` is a value (the agonic line's
+        airports are coded ``E0000``). None when the pack codes none, when
+        it is from before the table, or when not ready."""
+        if not self.ready:
+            return None
+        try:
+            row = self._con.execute(
+                "SELECT variation FROM airport_variation WHERE airport = ?",
+                (_norm(airport),)).fetchone()
+        except sqlite3.Error:
+            return None
+        if row is None or row["variation"] is None:
+            return None
+        return float(row["variation"])
+
     # ------------------------------------------------------------------
     # Transitions
     # ------------------------------------------------------------------
@@ -305,4 +329,6 @@ class ProcedureIndex:
             centre_fix=(row["centre_fix"] if "centre_fix" in keys else None),
             centre_lat=(row["centre_lat"] if "centre_lat" in keys else None),
             centre_lon=(row["centre_lon"] if "centre_lon" in keys else None),
-            arc_radius_nm=(row["arc_radius_nm"] if "arc_radius_nm" in keys else None))
+            arc_radius_nm=(row["arc_radius_nm"] if "arc_radius_nm" in keys else None),
+            recd_navaid_variation=(row["recd_navaid_variation"]
+                                   if "recd_navaid_variation" in keys else None))
