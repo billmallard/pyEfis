@@ -214,7 +214,8 @@ class GLScene:
                         x1, y0, 1, 0, x1, y1, 1, 1, x0, y1, 0, 1]
             verts = np.array(quad(0, 0, w, h)
                              + quad(w * 0.375, h * 0.333, w * 0.625, h * 0.667)
-                             + quad(w * 0.75, h * 0.667, w * 0.95, h * 0.933),
+                             + quad(w * 0.75, h * 0.667, w * 0.95, h * 0.933)
+                             + quad(w * 0.05, h * 0.45, w * 0.15, h * 0.55),
                              dtype=np.float32)
             self.vao.bind()
             self.vbo.bind()
@@ -230,7 +231,7 @@ class GLScene:
             self.p.setUniformValue("mvp", mvp)
             gl.glActiveTexture(gl.GL_TEXTURE0)
             gl.glBindTexture(gl.GL_TEXTURE_2D, self.tex)
-            gl.glUniform1i(self.p.uniformLocation("tex"), 0)
+            self.p.setUniformValue(self.p.uniformLocation("tex"), 0)
             gl.glDisable(gl.GL_BLEND)
             gl.glEnable(gl.GL_DEPTH_TEST)
             gl.glDepthFunc(gl.GL_LESS)
@@ -239,17 +240,21 @@ class GLScene:
                 # the default clear depth (1.0), as svs_gl.py relies on;
                 # PyOpenGL does not resolve glClearDepthf under eglfs
                 gl.glClear(gl.GL_DEPTH_BUFFER_BIT)
+            # uniforms through Qt's program object, as svs_gl.py sets them
             zl = self.p.uniformLocation("z")
             cl = self.p.uniformLocation("col")
             ul = self.p.uniformLocation("use_tex")
             # the field, then the magenta square behind it, then the
             # textured square in front
+            # the same magenta in front, elsewhere: the control that shows
+            # the hidden square's draw call ran
             for first, z, col, use in ((0, 0.0, (0, 1, 0, 1), 0.0),
                                        (6, 0.5, (1, 0, 1, 1), 0.0),
-                                       (12, -0.5, (0, 0, 0, 1), 1.0)):
-                gl.glUniform1f(zl, z)
-                gl.glUniform4f(cl, *col)
-                gl.glUniform1f(ul, use)
+                                       (12, -0.5, (0, 0, 0, 1), 1.0),
+                                       (18, -0.5, (1, 0, 1, 1), 0.0)):
+                self.p.setUniformValue(zl, float(z))
+                self.p.setUniformValue(cl, QColor.fromRgbF(*col))
+                self.p.setUniformValue(ul, float(use))
                 gl.glDrawArrays(gl.GL_TRIANGLES, first, 6)
             gl.glDisable(gl.GL_DEPTH_TEST)
             gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
@@ -411,6 +416,7 @@ def case_gl(mode):
     pts = {
         "field green (GL over the item under it)": ((390, 150), (0, 255, 0)),
         "depth test hides the square behind": ((200, 150), (0, 255, 0)),
+        "control: the same square in front shows": ((40, 150), (255, 0, 255)),
         "texture sampled": ((340, 240), (255, 255, 0)),
         "translucent item over GL blends": ((70, 70), (128, 128, 0)),
         "opaque item over GL covers it": ((70, 230), (255, 255, 255)),
