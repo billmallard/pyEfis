@@ -1,0 +1,44 @@
+{
+ "id": "fc06a55d6cdd",
+ "requester": "AVIONICS",
+ "issue": "AER-9686",
+ "profile": "D:/Users/wpballard/Documents/github/xplane-bench/runs\\inline_profiles\\f59a50cc-pturn2-khky-i24-bzm.yaml",
+ "aircraft": "sr22",
+ "estimate_s": 3060.0,
+ "state": "finished",
+ "controller": {
+  "kind": "external",
+  "data_out": "10.110.10.241:49001",
+  "hold_s": 600.0,
+  "data_out_slot": 42,
+  "data_rate_hz": 50
+ },
+ "guard": null,
+ "phase": "flying",
+ "any_time": false,
+ "submitted": "2027-01-02T02:38:51+00:00",
+ "run_dir": "D:\\Users\\wpballard\\Documents\\github\\xplane-bench\\runs\\20270102T050001Z-pturn2-khky-i24-bzm",
+ "result": {
+  "profile": "pturn2-khky-i24-bzm",
+  "aircraft": "sr22",
+  "requester": "AVIONICS",
+  "issue": "AER-9686",
+  "run_dir": "D:\\Users\\wpballard\\Documents\\github\\xplane-bench\\runs\\20270102T050001Z-pturn2-khky-i24-bzm",
+  "controller": {
+   "kind": "external",
+   "data_out": "10.110.10.241:49001",
+   "hold_s": 600.0,
+   "data_out_slot": 42,
+   "data_rate_hz": 50
+  },
+  "xplane_nav_cycle": "2611",
+  "profile_cifp_cycle": null,
+  "events": {},
+  "sequence": [],
+  "outcome": "cancelled",
+  "reason": "cancelled by the requester",
+  "duration_s": 1029.1
+ },
+ "blocked": null,
+ "started": "2027-01-02T05:00:01+00:00"
+}

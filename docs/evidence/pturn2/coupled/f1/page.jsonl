@@ -1,0 +1,8 @@
+{"t": 1798866127.3, "event": "approach loaded", "slots": [["BZM", "IF", null, ""], ["TAWBA", "TF", null, "+4200"], ["TAWBA", "PI", 106.4, "+3400"], ["TAWBA", "CF", 241.0, "+2700"], ["RW24", "CF", 241.0, "@1243"], ["", "CA", 241.4, "+1700"], ["", "VI", 340.0, ""], ["BZM", "CF", 94.0, "+4000"], ["BZM", "HM", 183.0, "+4000"]], "message": "", "shot": "050207_loaded.png"}
+{"t": 1798866128.3, "event": "direct-to sent", "fix": "BZM"}
+{"t": 1798866128.5, "event": "direct-to active", "shot": "050208_dto_active.png"}
+{"t": 1798866470.3, "event": "page action", "action": "grab", "result": "'050750_pt_active.png'"}
+{"t": 1798866470.5, "event": "page action", "action": "Fly the Course Reversal", "result": "(None, None, None)"}
+{"t": 1798866790.3, "event": "page action", "action": "grab", "result": "'051310_inbound_active.png'"}
+{"t": 1798866945.5, "event": "page action", "action": "grab", "result": "'051545_final_active.png'"}
+{"t": 1798867014.3, "event": "page action", "action": "grab", "result": "'051654_end.png'"}
