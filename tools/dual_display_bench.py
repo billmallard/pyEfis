@@ -39,6 +39,17 @@ DDB_SECOND_ONLY       comma-separated widget classes to keep in the widget
                       second window; every other instrument of the screen is
                       hidden (QUICK1's control: the same instruments drawn
                       by widgets)
+DDB_MAIN_VIEW         QUICK2 (pyEfis#1181): the main screen's instruments of
+                      the classes in DDB_MAIN_MOVE (default HSI) drawn by
+                      Qt Quick inside the main window (tools/quick2):
+                      quickwidget, quickwidget-top (WA_AlwaysStackOnTop),
+                      container (a QQuickView in a window container), or
+                      hide (the control: hidden, nothing in its place). The
+                      controller stays in its place, hidden; each view change
+                      counts as a paint of its class in the main window
+DDB_GRAB              QUICK2: N seconds after start, save the main window as
+                      save_screenshot does (grab-widget.png, beside DDB_OUT)
+                      and the main window's screen pixels (grab-screen.png)
 DDB_MAIN_CAP_FPS      cap the main window's repaints (experiment: every
                       widget change waits for, and shares, one flush)
 DDB_MAIN_SYNC_SVS     1: the main window flushes only after the SVS frame
@@ -1346,6 +1357,9 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
     CAP = float(env("DDB_SECOND_CAP_FPS", "0") or 0)
     SECOND_VIEW = env("DDB_SECOND_VIEW", "")
     SECOND_ONLY = [c for c in env("DDB_SECOND_ONLY", "").split(",") if c]
+    MAIN_VIEW = env("DDB_MAIN_VIEW", "")
+    MAIN_MOVE = tuple(c for c in env("DDB_MAIN_MOVE", "HSI").split(",") if c)
+    GRAB_S = float(env("DDB_GRAB", "0") or 0)
     MAIN_CAP = float(env("DDB_MAIN_CAP_FPS", "0") or 0)
     SYNC_SVS = env("DDB_MAIN_SYNC_SVS", "") == "1"
     TIMING = env("DDB_TIMING", "1") != "0"
@@ -1843,6 +1857,52 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
             _install_svs_sync(mw)
             emit({"ev": "main_synced_to_svs"})
 
+        if MAIN_VIEW:
+            # QUICK2: after the main window has been shown and laid out (the
+            # HSI builds its scene on its first resize), before hook_gl.
+            repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            if repo not in sys.path:
+                sys.path.insert(0, repo)
+            from tools.quick2 import main_view as _q2
+
+            def _build_main_view():
+                mw = next(w for w in app.topLevelWidgets() if isinstance(w, gui.Main))
+                moved = _q2.build(mw, MAIN_VIEW, MAIN_MOVE, st=st,
+                                  section=_section if ATTRIB else None)
+                gui._ddb_main_quick = moved
+                api = None
+                for m in moved:
+                    try:
+                        if m.window is not None:
+                            api = m.window.rendererInterface().graphicsApi().name
+                        elif m.surface is not None:
+                            api = m.surface.quickWindow().rendererInterface().graphicsApi().name
+                    except Exception as e:
+                        api = repr(e)
+                emit({"ev": "main_view", "mode": MAIN_VIEW, "classes": list(MAIN_MOVE),
+                      "moved": [[m.name, m.win, list(m.geom)] for m in moved],
+                      "graphics_api": api, "render_loop": os.environ.get("QSG_RENDER_LOOP")})
+
+                def _hook():
+                    if not _q2.hook_all(moved):
+                        QTimer.singleShot(100, _hook)
+                _hook()
+            QTimer.singleShot(4000, _build_main_view)
+
+        if GRAB_S > 0:
+            def _grab():
+                mw = next(w for w in app.topLevelWidgets() if isinstance(w, gui.Main))
+                d = os.path.dirname(os.path.abspath(OUT))
+                ok_w = main.save_screenshot(mw, os.path.join(d, "grab-widget.png"))
+                scr = mw.screen()
+                g = mw.geometry()
+                pix = scr.grabWindow(0, g.x() - scr.geometry().x(), g.y() - scr.geometry().y(),
+                                     g.width(), g.height())
+                ok_s = pix.save(os.path.join(d, "grab-screen.png"), "PNG")
+                emit({"ev": "grab", "widget_ok": bool(ok_w), "screen_ok": bool(ok_s),
+                      "screen_size": [pix.width(), pix.height()]})
+            QTimer.singleShot(int(GRAB_S * 1000), _grab)
+
         # GL compose+swap timing per window, from every QOpenGLWidget.
         from PyQt6.QtOpenGLWidgets import QOpenGLWidget
         hooked = []
@@ -1988,6 +2048,21 @@ def cmd_probe(_a):  # pragma: no cover - needs a display; exercised on the bench
                                               round(xs[min(len(xs) - 1, int(len(xs) * 0.95))], 1),
                                               round(xs[-1], 1)]
                 snap["quick"] = cur
+            mq = getattr(gui, "_ddb_main_quick", None)
+            if mq:
+                prev = snap.get("main_quick", {})
+                out = {}
+                for m in mq:
+                    cur = (m.syncs, m.changes, m.frames,
+                           getattr(getattr(m, "forwarder", None), "forwarded", 0))
+                    p = prev.get(id(m), (0, 0, 0, 0))
+                    out[m.name] = {"syncs_per_s": round((cur[0] - p[0]) / dt, 2),
+                                   "changes_per_s": round((cur[1] - p[1]) / dt, 2),
+                                   "frames_per_s": round((cur[2] - p[2]) / dt, 2),
+                                   "forwarded": cur[3]}
+                    prev[id(m)] = cur
+                rec["main_quick"] = out
+                snap["main_quick"] = prev
             if ATTRIB:
                 cpu_now = tt()
                 per = lambda c, scale: {k: round(v / scale / dt, 3) for k, v in c.items()}
