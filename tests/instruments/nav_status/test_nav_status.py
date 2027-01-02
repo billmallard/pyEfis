@@ -334,6 +334,15 @@ def test_vectors_leg_shows_no_distance_or_time(chip, fix):
     assert chip.fields()[2] == [("VECTORS", nav_status._PHASE)]
 
 
+def test_heading_leg_shows_no_distance_or_time(chip, fix):
+    # MISSHDG1: on a heading leg the engine flags WPDIS/WPETE failed (no
+    # path); the chip says HEADING, not a red XXX for a lost position.
+    _leg(fix, FPLPHASE="HEADING", WPNAME="", WPNEXT="BZM")
+    fix.db.get_item("WPDIS").fail = True
+    fix.db.get_item("WPETE").fail = True
+    assert chip.fields()[2] == [("HEADING", nav_status._PHASE)]
+
+
 @pytest.mark.parametrize("nm,text", [(0.04, "0.0 NM"), (99.94, "99.9 NM"),
                                      (100.0, "100 NM"), (1234.4, "1234 NM")])
 def test_distance_format(nm, text):

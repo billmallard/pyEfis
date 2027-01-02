@@ -48,6 +48,9 @@ current, so nothing it says is. ``FPLSTATE`` failed is no state at all: the
 badge is a red ``XXX`` and the idents underscores, with no distance or time.
 While ``FPLPHASE`` is ``VECTORS`` the engine publishes no distance or time
 (it writes 0 with no flag), so both fields are blank rather than "0.0 NM".
+On ``HEADING`` (a heading leg in the missed, fix-gateway MISSHDG1) the same:
+there is no waypoint to be a distance from, and the engine flags both
+failed, which here is not a lost position but no path (MISSHDG2).
 """
 
 import logging
@@ -203,7 +206,8 @@ class NavStatus(QWidget):
 
         phase, phase_old, phase_bad, phase_fail = self._read("FPLPHASE")
         phase = phase.strip() if isinstance(phase, str) and not phase_fail else ""
-        vectors = phase == "VECTORS"
+        # No waypoint to measure from: blank, not a failed distance (MISSHDG2).
+        vectors = phase in ("VECTORS", "HEADING")
 
         data = []
         if self.show_distance and flying and not vectors:
