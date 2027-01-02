@@ -236,7 +236,8 @@ class GLScene:
             gl.glDepthFunc(gl.GL_LESS)
             gl.glDepthMask(gl.GL_TRUE)
             if clear_depth:
-                gl.glClearDepthf(1.0)
+                # the default clear depth (1.0), as svs_gl.py relies on;
+                # PyOpenGL does not resolve glClearDepthf under eglfs
                 gl.glClear(gl.GL_DEPTH_BUFFER_BIT)
             zl = self.p.uniformLocation("z")
             cl = self.p.uniformLocation("col")
