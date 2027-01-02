@@ -145,15 +145,6 @@ _PROCEDURE_KINDS = frozenset({"departure", "arrival", "approach", "missed"})
 #: the engine flies FROM -> TO, and that is what is drawn.
 _FROM_TOL_NM = 0.1
 
-#: LEGDRAW1: on a leg flown as a course into its fix (CF, CA, an FA past
-#: its fix) the engine's FROM point is a synthetic anchor
-#: fp_legs.CF_ANCHOR_NM back along the course, there for its cross-track
-#: arithmetic. It is not where the leg starts, so the leg is drawn on its
-#: path. A FROM point this close to that distance from the TO waypoint is
-#: taken as the anchor.
-_COURSE_PTS = frozenset({"CF", "CA", "FA"})
-_ANCHOR_TOL_NM = 0.5
-
 #: FPLPHASE while the engine flies a hold's racetrack or a procedure turn
 #: (fix-gateway ``doc/flightplan_keys.md``). Its FROM point is then a point
 #: of the pattern, and the pattern is the path.
@@ -491,22 +482,22 @@ def _leg_color(to_idx, act_leg, off_route):
     return FUTURE
 
 
-def _active_on_path(route, leg, fr, to):
+def _active_on_path(route, leg, fr):
     """True when the active *leg* is drawn on its path rather than as the
     engine's FROM -> TO line: a heading leg's stub (the box flies no line
-    on it);
-    a course leg whose FROM point is the engine's synthetic course anchor
-    (LEGDRAW1); or any leg whose path starts at the FROM point. A FROM
-    point anywhere else is a direct-to, or a leg joined off its path, and
-    the straight line is what the engine flies."""
-    pt = (route.waypoints[leg.to_slot - 1].pt or "").upper() if leg.to_slot <= len(route.waypoints) else ""
+    on it); a course leg whose FROM point is the engine's synthetic course
+    anchor (:func:`flightplan.leg_paths.is_course_anchor`, LEGDRAW1); or
+    any leg whose path starts at the FROM point. A FROM point anywhere else
+    is a direct-to, or a leg joined off its path, and the straight line is
+    what the engine flies."""
+    slot = route.waypoints[leg.to_slot - 1] if leg.to_slot <= len(route.waypoints) else None
     origin = leg.origin or leg.points[0]
     if leg.vector:
         # A heading leg's slot is only a point on the heading, no fix to
         # draw a line to (on HEADING the engine writes 0/0, failed).
-        return pt in fp_legs.NO_FIX_PTS or fp_geo.distance_nm(fr[0], fr[1], *origin) <= _FROM_TOL_NM
-    if pt in _COURSE_PTS and abs(fp_geo.distance_nm(fr[0], fr[1], to[0], to[1])
-                                 - fp_legs.CF_ANCHOR_NM) <= _ANCHOR_TOL_NM:
+        return (slot is not None and (slot.pt or "").upper() in fp_legs.NO_FIX_PTS) \
+            or fp_geo.distance_nm(fr[0], fr[1], *origin) <= _FROM_TOL_NM
+    if slot is not None and fp_legs.is_course_anchor(slot, fr):
         return True
     return len(leg.points) > 2 and fp_geo.distance_nm(fr[0], fr[1], *origin) <= _FROM_TOL_NM
 
@@ -557,7 +548,7 @@ def build_leg_draws(route, engine, paths, kinds=None, lead=None):
             # the leg into its fix is behind.
             out.append((color, width, style, ("pattern", k)))
             continue
-        if color == ACTIVE and not _active_on_path(route, leg, fr, to):
+        if color == ACTIVE and not _active_on_path(route, leg, fr):
             out.append((color, width, style, ("line", (fr, to))))
         else:
             out.append((color, width, style, ("path", k)))
@@ -1302,4 +1293,13 @@ class FlightPlanLayer(MapLayer):
                 QPointF(c.x(), c.y() - r),
                 QPointF(c.x() + r * 0.87, c.y() + r * 0.5),
                 QPointF(c.x() - r * 0.87, c.y() + r * 0.5)]))
-        elif wty
+        elif wtype == "user":
+            p.setBrush(QBrush(color))
+            p.drawPolygon(QPolygonF([
+                QPointF(c.x(), c.y() - r), QPointF(c.x() + r, c.y()),
+                QPointF(c.x(), c.y() + r), QPointF(c.x() - r, c.y())]))
+        elif wtype == "map":
+            p.setBrush(QBrush(color))
+            p.drawRect(QRectF(c.x() - r * 0.8, c.y() - r * 0.8, r * 1.6, r * 1.6))
+        else:  # airport / unknown
+            p.drawEllipse(c, r, r)
