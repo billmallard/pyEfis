@@ -514,3 +514,180 @@ def test_cleared_straight_in_past_the_procedure_turn_goes_on_to_the_final():
     assert _coding(plan.waypoints)[1:] == [("TAWBA", "TF"), ("TAWBA", "TF"), ("TAWBA", "CF"), ("RW24", "CF")]
     hold.fly_course_reversal(plan, 2, coded)
     assert _coding(plan.waypoints)[2] == ("TAWBA", "PI")
+
+
+# ---------------------------------------------------------------------------
+# FAFIF1 (pyEfis #1217): the final's IF at the fix the transition ends on is
+# the FAF. FAA CIFP cycle 2613, as the pack holds it, up to the MAP.
+# ---------------------------------------------------------------------------
+_KALB_H01Z_MUJIK = [
+    _leg(path_term="IF", fix_id="MUJIK", lat=42.55505833, lon=-73.79638333, fix_type="waypoint"),
+    _leg(fix_id="ZANEG", lat=42.68171389, lon=-73.80185556, fix_type="waypoint", course=11.2, dist_nm=7.6,
+         alt_desc="+", alt1_ft=1400)]
+_KALB_H01Z_FINAL = [
+    _leg(path_term="IF", fix_id="ZANEG", lat=42.68171389, lon=-73.80185556, fix_type="waypoint",
+         alt_desc="+", alt1_ft=1400, flags=L.PACK_FAF),
+    _leg(fix_id="RW01", lat=42.73716667, lon=-73.80425833, fix_type="runway", course=11.2, dist_nm=3.3,
+         alt1_ft=340, flags=L.PACK_MAP | L.PACK_FLYOVER)]
+_KABQ_H03Z_TNTOE = [
+    _leg(path_term="IF", fix_id="TNTOE", lat=34.95433056, lon=-106.55215278, fix_type="waypoint", alt1_ft=10000,
+         speed_kt=210),
+    _leg(fix_id="PLNET", lat=34.91398333, lon=-106.60001667, fix_type="waypoint", alt_desc="+", alt1_ft=9000),
+    _leg(path_term="RF", fix_id="BILDE", lat=34.95680278, lon=-106.69681111, fix_type="waypoint", course=1.2,
+         dist_nm=7.3, alt_desc="+", alt1_ft=6900, turn_dir="R", centre_lat=34.94686667, centre_lon=-106.64092222,
+         arc_radius_nm=2.81431518841313),
+    _leg(path_term="RF", fix_id="GERNL", lat=34.98002222, lon=-106.68151944, fix_type="waypoint", course=33.8,
+         dist_nm=1.6, alt_desc="+", alt1_ft=6500, turn_dir="R", centre_lat=34.94686667, centre_lon=-106.64092222,
+         arc_radius_nm=2.8201081672709676)]
+_KABQ_H03Z_FINAL = [
+    _leg(path_term="IF", fix_id="GERNL", lat=34.98002222, lon=-106.68151944, fix_type="waypoint",
+         alt_desc="+", alt1_ft=6500, flags=L.PACK_FAF),
+    _leg(fix_id="RW03", lat=35.02224722, lon=-106.63060278, fix_type="runway", alt1_ft=5365,
+         flags=L.PACK_MAP | L.PACK_FLYOVER)]
+_AK = dict(fix_id="AK", lat=41.06973333, lon=-81.38736667, fix_type="ndb")
+_1G3_N02_ACO = [
+    _leg(path_term="IF", fix_id="ACO", lat=41.10790278, lon=-81.20151944, fix_type="vor"),
+    _leg(alt_desc="+", alt1_ft=3100, **_AK),
+    _leg(path_term="PI", course=126.1, dist_nm=10.0, alt_desc="+", alt1_ft=3100, turn_dir="R", flags=L.PACK_IAF,
+         **_AK),
+    _leg(path_term="CF", course=351.1, dist_nm=6.0, alt_desc="+", alt1_ft=2800, **_AK)]
+_1G3_N02_FINAL = [
+    _leg(path_term="IF", alt_desc="+", alt1_ft=2800, flags=L.PACK_FAF, **_AK),
+    _leg(path_term="CF", fix_id="RW02", lat=41.14609444, lon=-81.41617222, fix_type="runway", course=351.1,
+         dist_nm=4.8, alt1_ft=1159, flags=L.PACK_MAP | L.PACK_FLYOVER)]
+_GON = dict(fix_id="GON", lat=41.33040278, lon=-72.05198611, fix_type="vor")
+_0B8_VORA_FLIBB = [
+    _leg(path_term="IF", fix_id="FLIBB", lat=41.22703889, lon=-72.422275, fix_type="waypoint"),
+    _leg(alt_desc="+", alt1_ft=5000, flags=L.PACK_FLYOVER, **_GON),
+    _leg(path_term="HF", course=182.9, time_min=1.0, alt_desc="+", alt1_ft=2000, turn_dir="L",
+         flags=L.PACK_IAF | 0x10, **_GON)]
+_0B8_VORA_FINAL = [
+    _leg(path_term="IF", alt_desc="+", alt1_ft=2000, flags=L.PACK_FAF, **_GON),
+    _leg(path_term="CF", fix_id="MAFYA", lat=41.25326667, lon=-72.03189444, fix_type="waypoint", course=182.9,
+         dist_nm=4.7, alt1_ft=7, flags=L.PACK_MAP | L.PACK_FLYOVER)]
+_MSN = dict(fix_id="MSN", lat=43.14483611, lon=-89.33969722, fix_type="vor")
+_C29_S28_MSN = [
+    _leg(path_term="PI", course=28.9, dist_nm=10.0, alt_desc="+", alt1_ft=3500, turn_dir="R", flags=L.PACK_IAF,
+         **_MSN)]
+_C29_S28_FINAL = [
+    _leg(path_term="IF", alt_desc="+", alt1_ft=3500, flags=L.PACK_FAF, **_MSN),
+    _leg(path_term="CF", fix_id="DOBER", lat=43.13131389, lon=-89.41907778, fix_type="waypoint", course=253.9,
+         dist_nm=3.6, alt_desc="+", alt1_ft=2500),
+    _leg(path_term="CF", fix_id="RW28", lat=43.11302778, lon=-89.52588056, fix_type="runway", course=253.9,
+         dist_nm=4.8, alt1_ft=963, flags=L.PACK_MAP | L.PACK_FLYOVER)]
+_SXC = dict(fix_id="SXC", lat=33.37505556, lon=-118.41991111, fix_type="vor")
+_KAVX_VORA_SXC = [
+    _leg(path_term="HF", course=15.0, time_min=1.0, alt_desc="+", alt1_ft=3400, turn_dir="L",
+         flags=L.PACK_IAF | 0x10, **_SXC)]
+_KAVX_VORA_FINAL = [
+    _leg(path_term="IF", alt_desc="+", alt1_ft=3100, flags=L.PACK_FAF, **_SXC),
+    _leg(path_term="CF", fix_id="MAJUZ", lat=33.40157222, lon=-118.41603056, fix_type="waypoint", course=352.0,
+         dist_nm=1.6, alt1_ft=1602, flags=L.PACK_MAP | L.PACK_FLYOVER)]
+
+
+def _approach(transition, final):
+    """The loaded approach as a plan: the slots with their roles."""
+    slots = L._assemble_legs([("transition", transition), ("final", final)], None, magvar=0.0,
+                             hold_speed_kt=L.HOLD_SPEED_KT, resolve_navaid=None)
+    L._set_approach_roles(slots)
+    return model.FlightPlan(segments=[model.Segment(kind="approach", legs=[w for _p, _f, w in slots])])
+
+
+def _roles(plan):
+    return [(w.id, w.pt, w.role) for w in plan.waypoints]
+
+
+def _faf(plan):
+    faf_i, map_i = plan.approach()
+    assert faf_i is not None and map_i is not None
+    return plan.waypoints[faf_i]
+
+
+@pytest.mark.parametrize("transition, final, coded", [
+    # After a TF or an RF, the slot the final's IF merged into is the FAF.
+    (_KALB_H01Z_MUJIK, _KALB_H01Z_FINAL,
+     [("MUJIK", "IF", "none"), ("ZANEG", "TF", "faf"), ("RW01", "TF", "map")]),
+    (_KABQ_H03Z_TNTOE, _KABQ_H03Z_FINAL,
+     [("TNTOE", "IF", "none"), ("PLNET", "TF", "none"), ("BILDE", "RF", "none"), ("GERNL", "RF", "faf"),
+      ("RW03", "TF", "map")]),
+    # A procedure turn the FAA codes with its CF back to the fix: that CF.
+    (_1G3_N02_ACO, _1G3_N02_FINAL,
+     [("ACO", "IF", "none"), ("AK", "TF", "none"), ("AK", "PI", "iaf"), ("AK", "CF", "faf"), ("RW02", "CF", "map")]),
+], ids=["TF", "RF", "PI-then-CF"])
+def test_the_slot_the_faf_merged_into_is_the_faf(transition, final, coded):
+    plan = _approach(transition, final)
+    assert _roles(plan) == coded
+    assert _faf(plan).role == "faf"
+
+
+@pytest.mark.parametrize("transition, final, coded, inbound, alt", [
+    (_0B8_VORA_FLIBB, _0B8_VORA_FINAL,
+     [("FLIBB", "IF", "none"), ("GON", "TF", "none"), ("GON", "HF", "iaf"), ("GON", "CF", "faf"),
+      ("MAFYA", "CF", "map")], 182.9, "+2000"),
+    # The hold's inbound course, not the final's: the final turns 23 deg at SXC.
+    (_KAVX_VORA_SXC, _KAVX_VORA_FINAL,
+     [("SXC", "HF", "iaf"), ("SXC", "CF", "faf"), ("MAJUZ", "CF", "map")], 15.0, "+3100"),
+    # A procedure turn with no CF back to its fix: the final course it joins.
+    (_C29_S28_MSN, _C29_S28_FINAL,
+     [("MSN", "PI", "iaf"), ("MSN", "CF", "faf"), ("DOBER", "CF", "none"), ("RW28", "CF", "map")],
+     253.9, "+3500"),
+], ids=["HF", "HF-turning-FAF", "PI"])
+def test_after_a_course_reversal_at_the_faf_the_faf_is_its_own_slot(transition, final, coded, inbound, alt):
+    # On the reversal slot the FAF would go active outbound and in the hold
+    # (the engine goes active within 2 nm of the FAF on the leg to it).
+    plan = _approach(transition, final)
+    assert _roles(plan) == coded
+    faf = _faf(plan)
+    assert (faf.crs, faf.alt, faf.dst) == (inbound, alt, 0.0)
+    assert faf.flags & L.FLAG_FROM_PROCEDURE
+
+
+def test_the_reversal_keeps_its_own_altitude_and_the_faf_the_finals():
+    plan = _approach(_KAVX_VORA_SXC, _KAVX_VORA_FINAL)
+    assert [w.alt for w in plan.waypoints[:2]] == ["+3400", "+3100"]
+
+
+@pytest.mark.parametrize("transition, final", [
+    (_0B8_VORA_FLIBB, _0B8_VORA_FINAL), (_C29_S28_MSN, _C29_S28_FINAL), (_1G3_N02_ACO, _1G3_N02_FINAL)],
+    ids=["HF", "PI", "PI-then-CF"])
+def test_cleared_straight_in_and_flying_the_reversal_after_all_keep_the_faf(transition, final):
+    plan = _approach(transition, final)
+    i = next(n for n, w in enumerate(plan.waypoints) if hold.is_course_reversal(w))
+    coded, faf = plan.waypoints[i].copy(), _faf(plan)
+    hold.straight_in(plan, i)
+    assert plan.waypoints[i].pt == "TF"
+    assert _faf(plan) is faf
+    hold.fly_course_reversal(plan, i, coded)
+    assert plan.waypoints[i].pt == coded.pt
+    assert _faf(plan) is faf
+
+
+def test_vectors_to_final_keeps_the_faf_on_the_finals_if():
+    slots = L._assemble_legs([("final", _C29_S28_FINAL)], None, magvar=0.0, hold_speed_kt=L.HOLD_SPEED_KT,
+                             resolve_navaid=None)
+    L._set_approach_roles(slots)
+    assert [(w.id, w.pt, w.role) for _p, _f, w in slots][0] == ("MSN", "IF", "faf")
+
+
+def test_a_merged_if_gives_its_slot_what_the_slot_does_not_code():
+    # KGGG ILS 13 via GODHO: the transition's AF ends at GORDE with no
+    # altitude, the final's IF codes +2500. KCLW RNAV A via BAYPO: the IF
+    # at KABZE is the IAF. Where both code an altitude, the transition's is
+    # the one it arrives at the fix with (PAOT RNAV 27 via LIYRE, +2500 and
+    # +2000).
+    slot = _leg(fix_id="GORDE", alt_desc=None, alt1_ft=None)
+    merged = [w for _p, _f, w in L._assemble_legs(
+        [("transition", [slot]), ("final", [_leg(path_term="IF", fix_id="GORDE", alt_desc="+", alt1_ft=2500,
+                                                 speed_kt=180, flags=L.PACK_IAF)])],
+        None, magvar=0.0, hold_speed_kt=L.HOLD_SPEED_KT, resolve_navaid=None)]
+    assert [(w.id, w.alt, w.spd) for w in merged] == [("GORDE", "+2500", 180)]
+    slots = L._assemble_legs([("transition", [slot]), ("final", [_leg(path_term="IF", fix_id="GORDE",
+                                                                      flags=L.PACK_IAF)])],
+                             None, magvar=0.0, hold_speed_kt=L.HOLD_SPEED_KT, resolve_navaid=None)
+    L._set_approach_roles(slots)
+    assert slots[0][2].role == "iaf"
+    both = [w for _p, _f, w in L._assemble_legs(
+        [("transition", [_leg(fix_id="LIYRE", alt_desc="+", alt1_ft=2500, speed_kt=200)]),
+         ("final", [_leg(path_term="IF", fix_id="LIYRE", alt_desc="+", alt1_ft=2000, speed_kt=180)])],
+        None, magvar=0.0, hold_speed_kt=L.HOLD_SPEED_KT, resolve_navaid=None)]
+    assert [(w.alt, w.spd) for w in both] == [("+2500", 200)]
