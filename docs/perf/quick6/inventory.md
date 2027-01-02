@@ -4,9 +4,9 @@ Built by `tools/quick6/inventory.py`. A file counts once per row; the example is
 
 | Row | Capability | Files | Example |
 |---|---|---|---|
-| D1 | Text drawn with QPainter | 43 | `src/pyefis/fix_watchdog.py:293` |
+| D1 | Text drawn with QPainter | 43 | `src/pyefis/fix_watchdog.py:298` |
 | D2 | Font metrics for layout | 28 | `src/pyefis/instruments/ai/ai_widget.py:1325` |
-| D3 | Paths, polygons, arcs, rounded rects | 38 | `src/pyefis/fix_watchdog.py:288` |
+| D3 | Paths, polygons, arcs, rounded rects | 38 | `src/pyefis/fix_watchdog.py:293` |
 | D4 | Clips (rect, path, region) | 4 | `src/pyefis/instruments/data_status/__init__.py:1451` |
 | D5 | Gradients | 4 | `src/pyefis/instruments/ai/ai_widget.py:734` |
 | D6 | Composition modes | 6 | `src/pyefis/instruments/helpers/__init__.py:417` |
@@ -29,16 +29,16 @@ Built by `tools/quick6/inventory.py`. A file counts once per row; the example is
 | I1 | Mouse and touch handlers | 23 | `src/pyefis/instruments/ai/ai_widget.py:2259` |
 | I2 | Wheel (the mouse knob) | 14 | `src/pyefis/instruments/ai/ai_widget.py:2333` |
 | I3 | Key bindings | 12 | `src/pyefis/gui.py:355` |
-| I4 | Event filters | 9 | `src/pyefis/fix_watchdog.py:260` |
+| I4 | Event filters | 9 | `src/pyefis/fix_watchdog.py:270` |
 | I5 | One focus for the panel | 17 | `src/pyefis/gui.py:31` |
-| I6 | Input pass-through | 7 | `src/pyefis/fix_watchdog.py:258` |
+| I6 | Input pass-through | 7 | `src/pyefis/fix_watchdog.py:268` |
 | P1 | Stock widgets (button, label, check box) | 5 | `src/pyefis/hmi/menu.py:71` |
 | P2 | Tables | 1 | `src/pyefis/instruments/listbox/__init__.py:47` |
 | P3 | Scroll areas | 2 | `src/pyefis/instruments/about/__init__.py:55` |
 | P4 | Tabs and stacked pages | 1 | `src/pyefis/instruments/tab_section/__init__.py:51` |
 | P5 | Layouts | 4 | `src/pyefis/instruments/about/__init__.py:55` |
 | P6 | Style sheets | 16 | `src/pyefis/hmi/menu.py:157` |
-| P7 | Overlays over the whole window | 9 | `src/pyefis/fix_watchdog.py:305` |
+| P7 | Overlays over the whole window | 9 | `src/pyefis/fix_watchdog.py:310` |
 | P8 | Custom-painted keypads and modals | 4 | `src/pyefis/instruments/flight_plan/__init__.py:7` |
 | W1 | Main window, full screen | 1 | `src/pyefis/gui.py:19` |
 | W2 | Screens (two displays, metrics) | 1 | `src/pyefis/gui.py:435` |
@@ -47,13 +47,13 @@ Built by `tools/quick6/inventory.py`. A file counts once per row; the example is
 | Y1 | Screen builder: place a widget by name | 12 | `src/pyefis/flightplan/ndb_ident.py:19` |
 | Y2 | Options set on the instance | 7 | `src/pyefis/instruments/annunciator/__init__.py:297` |
 | Y3 | Screenshots and widget grabs | 2 | `src/pyefis/instruments/touch_adjust.py:383` |
-| Y4 | Frame monitor (paint events) | 4 | `src/pyefis/fix_watchdog.py:248` |
+| Y4 | Frame monitor (paint events) | 4 | `src/pyefis/fix_watchdog.py:245` |
 | Y5 | Configurator preview render | 7 | `src/pyefis/editor/__init__.py:20` |
 | Y6 | Timers, signals, QObject | 39 | `src/pyefis/fix_coalesce.py:68` |
 | Y7 | Child processes | 2 | `src/pyefis/instruments/data_status/__init__.py:38` |
 | Y8 | Object lifetime checks | 3 | `src/pyefis/instruments/cas/__init__.py:439` |
 | Y9 | User-described instruments | 6 | `src/pyefis/instruments/described/loader.py:42` |
-| Y11 | Widget lifecycle and geometry | 35 | `src/pyefis/fix_watchdog.py:280` |
+| Y11 | Widget lifecycle and geometry | 35 | `src/pyefis/fix_watchdog.py:284` |
 
 ## Every Qt class named in `src`
 
@@ -129,6 +129,8 @@ Built by `tools/quick6/inventory.py`. A file counts once per row; the example is
 | `QPdfDocument` | 1 | M2 |
 | `QPinchGesture` | 1 | M1 |
 | `QProcessEnvironment` | 1 | Y7 |
+| `QQmlComponent` | 1 | Y4 |
+| `QQmlEngine` | 1 | Y4 |
 | `QRegion` | 1 | M3 |
 | `QRgb` | 1 | D14 |
 | `QSignalBlocker` | 1 | Y6 |
@@ -138,4 +140,5 @@ Built by `tools/quick6/inventory.py`. A file counts once per row; the example is
 | `QTableView` | 1 | P2 |
 | `QTableWidget` | 1 | P2 |
 | `QTableWidgetItem` | 1 | P2 |
+| `QUrl` | 1 | Y6 |
 | `QWheelEvent` | 1 | I2 |
