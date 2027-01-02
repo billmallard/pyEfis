@@ -47,8 +47,9 @@ NAMES = {"w": "today: the HSI a widget",
          "con": "window container (QQuickView, render thread)",
          "hide": "control: HSI hidden, nothing drawn"}
 
-#: Attribution keys that are the HSI's own, under any way.
+
 def hsi_key(k):
+    """Attribution keys that are the HSI's own, under any way."""
     return (k in ("paint:HSI", "event:UpdateRequest", "event:UpdateLater")
             or k.startswith("quick2:") or "QQuickWidget" in k or "QWindowContainer" in k)
 
@@ -150,8 +151,8 @@ def main(dirs):
         print("| Run | Syncs /s | Changes /s | Container frames /s |\n|---|---|---|---|")
         for name, q in mq:
             if q:
-                print("| %s | %.1f | %.1f | %.1f |" % (name, q["syncs_per_s"], q["changes_per_s"],
-                                                      q["frames_per_s"]))
+                print("| %s | %.1f | %.1f | %.1f |"
+                      % (name, q["syncs_per_s"], q["changes_per_s"], q["frames_per_s"]))
         print()
     print("## FRAME1's frame-rate table, every run\n")
     print(f1.rates_table([r for r in runs if "cap-" not in r["config"]]))

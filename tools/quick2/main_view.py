@@ -260,4 +260,3 @@ def hook_all(moved):
     for m in moved:
         m.hook(c)
     return True
-

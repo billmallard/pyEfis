@@ -15,7 +15,7 @@ import json
 import sys
 import tempfile
 
-from PyQt6.QtCore import QTimer, QUrl, Qt, qInstallMessageHandler
+from PyQt6.QtCore import QTimer, QUrl, qInstallMessageHandler
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
 from PyQt6.QtWidgets import QApplication, QWidget
 
