@@ -19,7 +19,7 @@ import tempfile
 import time
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QObject, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QWidget
 
@@ -794,3 +794,201 @@ def test_supervisor_records_the_longest_gaps(tmp_path):
     assert stats["gaps_over_0_5_s"] >= 1
     assert stats["top_gaps"][0][0] == stats["max_gap_s"]
     assert len(stats["top_gaps"]) <= frame_supervisor.TOP_GAPS
+
+
+# ---------------------------------------------------------------------------
+# Qt Quick windows (QUICK4, AER-9718)
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def quick():
+    pytest.importorskip("PyQt6.QtQuick")
+    pytest.importorskip("PyQt6.QtQml")
+
+
+def test_stalled_render_thread_is_killed_within_3_s(quick, tmp_path):
+    """Bill's definition of done for QUICK4: once armed on a Qt Quick main
+    window, block its render thread (Qt Quick's threaded loop, a real render
+    thread).  The GUI thread blocks at the next sync, and the supervisor
+    kills pyEfis within the 3 s."""
+    state = tmp_path / "fm.json"
+    p = victim("quick-render-stall", state, frame_monitor.TIMEOUT_S, FAST_GRACE)
+    (_, mono), _ = read_until(p, "BLOCK")
+    block_at = float(mono)
+    rc = p.wait(timeout=15)
+    elapsed = time.monotonic() - block_at
+    assert rc == -signal.SIGKILL
+    assert elapsed <= frame_monitor.TIMEOUT_S + KILL_SLACK_S, elapsed
+    assert elapsed >= frame_monitor.TIMEOUT_S - frame_monitor.KICK_S - 0.05
+    assert len(json.loads(state.read_text())["kills"]) == 1
+
+
+def test_a_second_windows_stalled_render_thread_kills_pyefis(quick, tmp_path):
+    """The stall is in a second Qt Quick window, not the main one: its sync
+    holds the one GUI thread, so the main window freezes too and the monitor
+    kills pyEfis within the 3 s."""
+    p = victim("quick-second-stall", tmp_path / "fm.json",
+               frame_monitor.TIMEOUT_S, FAST_GRACE)
+    (_, mono), _ = read_until(p, "BLOCK")
+    block_at = float(mono)
+    rc = p.wait(timeout=15)
+    elapsed = time.monotonic() - block_at
+    assert rc == -signal.SIGKILL
+    assert elapsed <= frame_monitor.TIMEOUT_S + KILL_SLACK_S, elapsed
+
+
+def test_a_window_that_presents_nothing_is_killed(quick, tmp_path):
+    """The GUI and render threads run on but no frame is seen: the kick is
+    held back PRESENT_S after a frame goes unpresented, and the supervisor
+    kills 3 s after the last kick.  Before QUICK4 this one ran on."""
+    p = victim("quick-no-present", tmp_path / "fm.json",
+               frame_monitor.TIMEOUT_S, FAST_GRACE)
+    (_, mono), _ = read_until(p, "BLOCK")
+    block_at = float(mono)
+    rc = p.wait(timeout=15)
+    elapsed = time.monotonic() - block_at
+    assert rc == -signal.SIGKILL
+    limit = (frame_monitor.TIMEOUT_S + frame_monitor.PRESENT_S
+             + frame_monitor.KICK_S + KILL_SLACK_S)
+    assert frame_monitor.TIMEOUT_S - 0.05 <= elapsed <= limit, elapsed
+
+
+@pytest.mark.parametrize("mode", ["quick-still", "quick-hidden"])
+def test_a_still_or_hidden_window_is_never_killed(quick, tmp_path, mode):
+    """A window whose picture never changes presents no frame by itself (Qt
+    skips a render with nothing changed); the monitor asks for one, so it is
+    not taken for a stall.  A hidden window is not asked.  Both run three
+    timeouts armed and exit normally, and the frameSwapped receiver ran on
+    the GUI thread only: no Python on a render thread."""
+    p = victim(mode, tmp_path / "fm.json")
+    out = finish(p)
+    assert p.returncode == 0, out
+    assert "STATE armed None" in out
+    threads = [ln.split()[1:] for ln in out.splitlines()
+               if ln.startswith("SLOT_THREADS")]
+    assert threads and all(t in (["MainThread"], []) for t in threads)
+    if mode == "quick-still":
+        assert threads == [["MainThread"]]
+
+
+class FakeQuick(QObject):
+    """A Qt Quick window as the monitor sees it, for the injected clock."""
+    frameSwapped = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        self.exposed = True
+        self.updates = 0
+
+    def contentItem(self):
+        return None
+
+    def isVisible(self):
+        return self.exposed
+
+    def isExposed(self):
+        return self.exposed
+
+    def update(self):
+        self.updates += 1
+
+
+def kicks(proc):
+    return proc.received().count(b"k")
+
+
+def test_a_quick_main_window_arms_on_its_first_presented_frame():
+    w = FakeQuick()
+    mon, procs, clock = make(w)
+    mon.start()
+    assert mon._app is None         # no widget paint filter on a Qt Quick window
+    run_ticks(mon, clock, procs, frame_monitor.GRACE_S + 5)
+    assert not mon.painted and mon.state == frame_monitor.GRACE
+    w.frameSwapped.emit()
+    run_ticks(mon, clock, procs, 0.25)
+    assert mon.painted
+    for _ in range(int(frame_monitor.GRACE_S / 0.25) + 2):
+        w.frameSwapped.emit()
+        run_ticks(mon, clock, procs, 0.25)
+    assert mon.state == frame_monitor.ARMED
+
+
+def test_kick_is_held_back_while_a_frame_goes_unpresented():
+    w = FakeQuick()
+    mon, procs, clock = make(w, grace=1.0)
+    mon.start()
+    for _ in range(12):
+        w.frameSwapped.emit()
+        run_ticks(mon, clock, procs, 0.25)
+    assert mon.state == frame_monitor.ARMED
+    procs[-1].received()
+    run_ticks(mon, clock, procs, 0.25)     # no frame: one is asked for
+    assert w.updates == 1 and kicks(procs[-1]) == 1
+    run_ticks(mon, clock, procs, 0.25)     # 0.25 s unanswered: still kicked
+    assert kicks(procs[-1]) == 1
+    run_ticks(mon, clock, procs, 2.0)      # PRESENT_S and on: no kick
+    assert kicks(procs[-1]) == 0
+    assert w.updates == 1                  # asked once, not every tick
+    w.frameSwapped.emit()                  # it presents again: kicks resume
+    run_ticks(mon, clock, procs, 0.25)
+    assert kicks(procs[-1]) == 1
+    assert mon.max_present_wait >= 2.0
+
+
+def test_a_window_not_exposed_is_not_asked_and_not_held():
+    w = FakeQuick()
+    mon, procs, clock = make(w, grace=1.0)
+    mon.start()
+    for _ in range(12):
+        w.frameSwapped.emit()
+        run_ticks(mon, clock, procs, 0.25)
+    w.exposed = False
+    procs[-1].received()
+    run_ticks(mon, clock, procs, 5.0)
+    assert w.updates == 0
+    assert kicks(procs[-1]) == 20
+
+
+def test_a_watched_second_window_holds_the_kick_too():
+    """A Qt Quick second window's unpresented frame holds the kick: asked
+    for on the first tick, kicked while it is younger than PRESENT_S."""
+    second = FakeQuick()
+    mon, procs, clock = make(None, grace=1.0)
+    mon.watch(second)
+    mon.watch(second)               # once only
+    assert len(mon._watched) == 1
+    mon.start()
+    run_ticks(mon, clock, procs, 2.0)
+    assert kicks(procs[-1]) == 2 and second.updates == 1
+
+
+def test_quick_main_window_shows_the_cue(quick, qtbot, tmp_path):
+    from PyQt6.QtQuick import QQuickWindow
+    w = QQuickWindow()
+    w.resize(800, 480)
+    w.setColor(QColor(0, 0, 0))
+    w.show()
+    qtbot.waitExposed(w)
+    mon = frame_monitor.start(w, {"FrameMonitor": False},
+                              state_path=str(tmp_path / "fm.json"))
+    try:
+        assert isinstance(mon.cue, frame_monitor.QuickOffCue)
+        assert mon.cue.isVisible() and mon.cue.text == frame_monitor.OFF_CUE_TEXT
+        x, y, cw, ch = fix_watchdog.cue_geometry(800, 480, mon.cue.text, 1)
+        assert (mon.cue.item.x(), mon.cue.item.y()) == (x, y)
+        img = w.grabWindow()
+        amber = fix_watchdog.OFF_CUE_COLOR
+        n = 0
+        for yy in range(y + 5, y + ch - 5):
+            for xx in range(x + 5, x + cw - 5):
+                c = img.pixelColor(xx, yy)
+                if (abs(c.red() - amber.red()) < 40
+                        and abs(c.green() - amber.green()) < 40
+                        and c.blue() < 60):
+                    n += 1
+        assert n > 100, n
+        mon.cue.setVisible(False)
+        assert not mon.cue.isVisible()
+    finally:
+        mon.stop()
+        w.close()

@@ -26,7 +26,8 @@
 #
 # Bill's safeguards, all part of the definition of done:
 #   1. Startup grace: the monitor arms only after the first paint of a
-#      widget in the main window and then GRACE_S of kicks with no gap of TIMEOUT_S or
+#      widget in the main window (or, for a Qt Quick main window, its first
+#      presented frame) and then GRACE_S of kicks with no gap of TIMEOUT_S or
 #      more.  A stall during grace restarts the grace clock.
 #   2. Crash-loop guard: the supervisor records every kill in a state file
 #      that survives the restart.  LOOP_LIMIT kills in one boot and the
@@ -50,6 +51,26 @@
 # default) arms only under systemd (INVOCATION_ID set); off it, the monitor
 # is off and shows the cue.  Never raises into boot: a monitor that cannot
 # start costs the monitor, and shows the cue.
+#
+# Qt Quick windows (QUICK4, AER-9718).  A Qt Quick window draws on its own
+# render thread.  A render thread that stalls blocks the GUI thread at the
+# window's next sync, so the kick stops as it would for a widget stall.  That
+# holds for every Qt Quick window, not only the main one: all of them sync
+# from the one GUI thread, so a second display's stalled render thread
+# freezes the main window at its next frame and the monitor kills pyEfis.
+# What the kick cannot see is a render thread that is alive but presents
+# nothing (a frame skipped every time, a lost swap chain): the GUI thread
+# runs on.  So each watched Qt Quick window must present (``frameSwapped``):
+# a tick that finds no frame since the last one asks for one (``update()``,
+# which forces a render pass even when nothing changed, so a still screen
+# presents too), and while that request has gone PRESENT_S unanswered the
+# kick is held back.  The supervisor then kills 3 s after the last kick,
+# so at most PRESENT_S + KICK_S + TIMEOUT_S after the last frame presented.
+# A window that is hidden or not exposed is not asked.  ``frameSwapped`` is
+# received by a GUI-thread object (a queued connection): no Python runs on a
+# render thread.  A Qt Quick main window is watched from the start and opens
+# the arming gate (safeguard 1) with its first presented frame, and its cue
+# is a Qt Quick item.
 
 import logging
 import os
@@ -57,7 +78,8 @@ import subprocess
 import sys
 import time
 
-from PyQt6.QtCore import QCoreApplication, QEvent, QObject, QTimer, pyqtSignal
+from PyQt6.QtCore import (QCoreApplication, QEvent, QObject, QTimer, QUrl,
+                          pyqtSignal, pyqtSlot)
 from PyQt6.QtWidgets import QWidget
 
 from pyefis import fix_watchdog
@@ -70,6 +92,7 @@ GRACE_S = 30.0          # safeguard 1
 LOOP_LIMIT = 2          # safeguard 2: two kills per boot
 KICK_S = 0.25
 DEAD_AFTER_S = 3.0      # supervisor heartbeats missing this long: dead
+PRESENT_S = 0.5         # a Qt Quick frame asked for and not presented: no kick
 
 GRACE = "grace"
 ARMED = "armed"
@@ -116,6 +139,96 @@ def _close_pipes(proc):
             pass
 
 
+def is_quick_window(window):
+    """True for a Qt Quick window (anything with a ``frameSwapped`` signal
+    and a content item), never for a widget."""
+    return (window is not None and not isinstance(window, QWidget)
+            and hasattr(window, "frameSwapped")
+            and hasattr(window, "contentItem"))
+
+
+class _Presented(QObject):
+    """Counts one Qt Quick window's presented frames.  It lives on the GUI
+    thread, so the render thread's ``frameSwapped`` reaches it queued."""
+
+    def __init__(self, window, parent):
+        super().__init__(parent)
+        self.window = window
+        self.swaps = 0
+        self.seen = 0
+        self.asked = None       # when a frame was asked for and not yet seen
+        self.late = False
+        window.frameSwapped.connect(self.swapped)
+
+    @pyqtSlot()
+    def swapped(self):
+        self.swaps += 1
+
+
+_QUICK_CUE_QML = b"""
+import QtQuick
+Rectangle {
+    property alias text: label.text
+    property color amber
+    property string family
+    color: "#dc000000"
+    radius: 3
+    border.width: 2
+    border.color: amber
+    Text {
+        id: label
+        anchors.centerIn: parent
+        color: parent.amber
+        font.family: parent.family
+        font.bold: true
+        font.pixelSize: Math.max(12, Math.floor(parent.height * 0.6))
+    }
+}
+"""
+
+
+class QuickOffCue(QObject):
+    """The FREEZE MONITOR OFF cue on a Qt Quick window: the widget cue's
+    text, colour and place (fix_watchdog.cue_geometry), as a scene item
+    above the window's content.  Drawn by Qt's own render thread."""
+
+    def __init__(self, window, reason, text=OFF_CUE_TEXT, row=1,
+                 font_family="DejaVu Sans Condensed"):
+        super().__init__(window)
+        from PyQt6.QtQml import QQmlComponent, QQmlEngine
+        self.window = window
+        self.reason = reason
+        self.text = text
+        self.row = row
+        self._engine = QQmlEngine(self)
+        self._component = QQmlComponent(self._engine)
+        self._component.setData(_QUICK_CUE_QML, QUrl())
+        item = self._component.create()
+        if item is None:
+            raise RuntimeError(self._component.errorString())
+        self.item = item
+        item.setProperty("text", text)
+        item.setProperty("amber", fix_watchdog.OFF_CUE_COLOR)
+        item.setProperty("family", font_family)
+        item.setParentItem(window.contentItem())
+        item.setZ(1e6)
+        window.widthChanged.connect(self.fit_to_window)
+        window.heightChanged.connect(self.fit_to_window)
+        self.fit_to_window()
+
+    def fit_to_window(self, *_):
+        x, y, w, h = fix_watchdog.cue_geometry(
+            self.window.width(), self.window.height(), self.text, self.row)
+        for name, v in (("x", x), ("y", y), ("width", w), ("height", h)):
+            self.item.setProperty(name, v)
+
+    def setVisible(self, show):
+        self.item.setVisible(bool(show))
+
+    def isVisible(self):
+        return self.item.isVisible()
+
+
 class FrameMonitor(QObject):
     changed = pyqtSignal()
 
@@ -125,7 +238,7 @@ class FrameMonitor(QObject):
                  dead_after=DEAD_AFTER_S, stats_path=None,
                  spawn=spawn_supervisor, clock=time.monotonic,
                  boot_id=frame_supervisor.boot_id, off_reason=None,
-                 parent=None):
+                 present_s=PRESENT_S, parent=None):
         super().__init__(parent)
         self.window = window
         self.state_path = state_path
@@ -138,6 +251,7 @@ class FrameMonitor(QObject):
         self.grace_cue = 2 * self.grace
         self.loop_limit = int(loop_limit)
         self.dead_after = float(dead_after)
+        self.present_s = float(present_s)
         self.spawn = spawn
         self.clock = clock
         self.boot_id = boot_id
@@ -146,7 +260,9 @@ class FrameMonitor(QObject):
         self.off_reason = off_reason
         self.painted = window is None
         self.max_gap = 0.0
+        self.max_present_wait = 0.0
         self.cue = None
+        self._watched = []
         self._first_tick = None
         self._last_tick = None
         self._grace_start = None
@@ -159,11 +275,22 @@ class FrameMonitor(QObject):
         # The first paint is caught by an application-wide filter, removed
         # once it fires: under eglfs the top-level window itself never gets a
         # Paint event (its children cover it), only the widgets inside it do.
+        # A Qt Quick main window paints no widget: its first presented frame
+        # opens the gate instead (tick).
         self._app = None
-        if window is not None and not self.painted:
+        if is_quick_window(window):
+            self.watch(window)
+        elif window is not None and not self.painted:
             self._app = QCoreApplication.instance()
             if self._app is not None:
                 self._app.installEventFilter(self)
+
+    def watch(self, window):
+        """Require ``window``, a Qt Quick window, to present its frames (see
+        the header).  Call it for every Qt Quick window pyEfis shows."""
+        if any(w.window is window for w in self._watched):
+            return
+        self._watched.append(_Presented(window, self))
 
     # --- lifecycle ---
     def start(self):
@@ -220,17 +347,53 @@ class FrameMonitor(QObject):
             if gap > 0.5:
                 log.info("frame monitor: GUI thread stalled %.2f s "
                          "(longest so far)", gap)
+        presenting = self._presenting(now)
         if self.proc is not None:
             self._check_supervisor(now)
-            self._send(b"k")
+            if presenting:
+                self._send(b"k")
         if self.state == GRACE:
-            self._grace_tick(now, gap)
+            self._grace_tick(now, gap >= self.timeout or not presenting)
         self._update_cue()
 
-    def _grace_tick(self, now, gap):
+    def _presenting(self, now):
+        """False while a watched Qt Quick window has left a frame asked for
+        unpresented PRESENT_S or longer.  Never raises."""
+        ok = True
+        for w in list(self._watched):
+            try:
+                if w.swaps != w.seen:
+                    w.seen = w.swaps
+                    w.asked = None
+                    w.late = False
+                    if w.window is self.window:
+                        self.painted = True
+                    continue
+                if not (w.window.isVisible() and w.window.isExposed()):
+                    w.asked = None
+                    continue
+                if w.asked is None:
+                    w.asked = now
+                    w.window.update()
+                    continue
+            except RuntimeError:        # the window was deleted
+                self._watched.remove(w)
+                continue
+            waited = now - w.asked
+            if waited > self.max_present_wait:
+                self.max_present_wait = waited
+            if waited >= self.present_s:
+                ok = False
+                if not w.late:
+                    w.late = True
+                    log.warning("frame monitor: a Qt Quick window has "
+                                "presented no frame for %.2f s", waited)
+        return ok
+
+    def _grace_tick(self, now, stalled):
         if not self.painted or self.proc is None:
             return
-        if self._grace_start is None or gap >= self.timeout:
+        if self._grace_start is None or stalled:
             self._grace_start = now
         if now - self._grace_start >= self.grace:
             self._send(b"a")
@@ -417,7 +580,10 @@ class FrameMonitor(QObject):
             return
         show = self.cue_visible()
         try:
-            if show and self.cue is None:
+            if show and self.cue is None and is_quick_window(self.window):
+                self.cue = QuickOffCue(self.window, self.off_reason,
+                                       text=OFF_CUE_TEXT, row=1)
+            elif show and self.cue is None:
                 self.cue = fix_watchdog.LinkMonitorOffCue(
                     self.window, self.off_reason, text=OFF_CUE_TEXT, row=1)
             if self.cue is not None:
