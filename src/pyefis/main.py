@@ -362,6 +362,108 @@ def save_screenshot(target, path):
             glw.update()
     return ok
 
+
+class PendingGeometry:
+    """Deliver the move and resize events still pending in *window*, a
+    slice at a time, before a screenshot grabs it.
+
+    SHOTSTALL1 (pyEfis#1234): Qt defers a widget's first resize event
+    until it is shown, so the instruments of a screen never shown yet have
+    never laid themselves out. QWidget.grab() delivers every one of them at
+    once, across the whole window (prepareToRender calls
+    window()->sendPendingMoveAndResizeEvents(true, ...), qwidget.cpp in Qt
+    6.8): on the Pi 5 under labwc the first grab took 1.8 s, most of it the
+    altimeter tapes of hidden screens building their text, and later grabs
+    0.05 s. step() delivers them in the order and the way Qt would, updates
+    off, for about *budget_s* per call, so the GUI thread returns to its
+    loop between slices and the grab finds none left."""
+
+    def __init__(self, window):
+        self._todo = [window]
+        self.delivered = 0
+        self.steps = 0
+        self.longest_s = 0.0      # the longest step()
+
+    @staticmethod
+    def _deliver(w):
+        from PyQt6.QtCore import QCoreApplication, QSize
+        A = Qt.WidgetAttribute
+        move = w.testAttribute(A.WA_PendingMoveEvent)
+        resize = w.testAttribute(A.WA_PendingResizeEvent)
+        if not (move or resize):
+            return False
+        quiet = w.updatesEnabled()
+        if quiet:
+            w.setAttribute(A.WA_UpdatesDisabled)
+        try:
+            if move:
+                QCoreApplication.sendEvent(w, QMoveEvent(w.pos(), w.pos()))
+                w.setAttribute(A.WA_PendingMoveEvent, False)
+            if resize:
+                QCoreApplication.sendEvent(w, QResizeEvent(w.size(), QSize()))
+                w.setAttribute(A.WA_PendingResizeEvent, False)
+        finally:
+            if quiet:
+                w.setAttribute(A.WA_UpdatesDisabled, False)
+        return True
+
+    def step(self, budget_s=0.05, clock=time.perf_counter):
+        """Deliver for up to *budget_s* (at least one widget); return True
+        once every widget in the window has been visited."""
+        self.steps += 1
+        start = clock()
+        while self._todo:
+            w = self._todo.pop()
+            try:
+                if self._deliver(w):
+                    self.delivered += 1
+                # A parent's resize can move its children: read them after it.
+                kids = [c for c in w.children() if isinstance(c, QWidget)]
+            except RuntimeError:     # deleted since it was queued
+                continue
+            self._todo.extend(reversed(kids))
+            if clock() - start >= budget_s:
+                break
+        self.longest_s = max(self.longest_s, clock() - start)
+        return not self._todo
+
+
+class ScreenshotJob:
+    """One SIGUSR1 screenshot to *path*, advanced a tick at a time by the
+    handler's timer: first the window's pending geometry (PendingGeometry),
+    then the grab and save in one tick."""
+
+    def __init__(self, path, budget_s=0.05):
+        self.path = path
+        self.budget_s = budget_s
+        self._prep = None
+
+    @property
+    def busy(self):
+        return self._prep is not None
+
+    def cancel(self):
+        self._prep = None
+
+    def tick(self, target, clock=time.perf_counter):
+        """Advance the screenshot of *target* (a window, or a screen before
+        the window exists); return the line to log once the file is
+        written, else None."""
+        prep = None
+        if isinstance(target, QWidget):
+            if self._prep is None:
+                self._prep = PendingGeometry(target)
+            if not self._prep.step(self.budget_s, clock):
+                return None
+            prep, self._prep = self._prep, None
+        t0 = clock()
+        ok = save_screenshot(target, self.path)
+        line = f"screenshot save -> {self.path} ({ok}) in {clock() - t0:.2f} s"
+        if prep is not None:
+            line += (f"; {prep.delivered} pending resizes first, in "
+                     f"{prep.steps} steps, longest {prep.longest_s:.2f} s")
+        return line
+
 # GLFIN1 (pyEfis#1093): the GL_VENDOR the V3D (Pi 5) reports to Qt.
 #
 # Before Qt composes a repainted QOpenGLWidget (the AI's viewport) it syncs
@@ -633,23 +735,27 @@ def main():
         import signal as _signal_mod
         from PyQt6.QtCore import QTimer as _QTimer
         _screenshot_pending = [False]
+        _screenshot = ScreenshotJob("/tmp/pyefis_screenshot.png")
         def _on_sigusr1(_signum, _frame):
             _screenshot_pending[0] = True
         def _maybe_screenshot():
-            if not _screenshot_pending[0]:
-                return
-            _screenshot_pending[0] = False
-            if _is_eglfs:
-                log.warning(
-                    "SIGUSR1 screenshot skipped: eglfs platform (AER-2002 -- "
-                    "grabbing the SVS QOpenGLWidget here can black it out "
-                    "until restart, see pyEfis/CLAUDE.md)")
-                return
+            if not _screenshot.busy:
+                if not _screenshot_pending[0]:
+                    return
+                _screenshot_pending[0] = False
+                if _is_eglfs:
+                    log.warning(
+                        "SIGUSR1 screenshot skipped: eglfs platform (AER-2002 -- "
+                        "grabbing the SVS QOpenGLWidget here can black it out "
+                        "until restart, see pyEfis/CLAUDE.md)")
+                    return
             try:
                 target = gui.mainWindow if gui.mainWindow else app.primaryScreen()
-                ok = save_screenshot(target, "/tmp/pyefis_screenshot.png")
-                log.info(f"screenshot save -> /tmp/pyefis_screenshot.png ({ok})")
+                line = _screenshot.tick(target)
+                if line:
+                    log.info(line)
             except Exception as e:
+                _screenshot.cancel()
                 log.warning(f"screenshot failed: {e}")
         _screenshot_timer = None
         _sigusr1_armed = False

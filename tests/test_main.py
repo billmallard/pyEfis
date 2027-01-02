@@ -387,6 +387,102 @@ def test_save_screenshot_of_a_screen_saves_without_repainting(tmp_path):
     assert path.exists()
 
 
+def _window_with_a_never_shown_page(qtbot):
+    # SHOTSTALL1: a shown window whose second screen has never been shown,
+    # so its instruments' first resize events are still pending.
+    from PyQt6.QtWidgets import QStackedWidget, QWidget
+
+    class Instrument(QWidget):
+        def __init__(self, parent):
+            super().__init__(parent)
+            self.resizes = 0
+
+        def resizeEvent(self, event):
+            self.resizes += 1
+
+    window = QStackedWidget()
+    qtbot.addWidget(window)
+    window.addWidget(QWidget())
+    page = QWidget()
+    window.addWidget(page)
+    gauges = [Instrument(page) for _ in range(3)]
+    for g in gauges:
+        g.resize(40, 30)
+    window.resize(120, 90)
+    window.show()
+    qtbot.waitExposed(window)
+    return window, gauges
+
+
+def test_a_grab_delivers_the_resizes_a_hidden_screen_still_owes(qtbot):
+    # The mechanism SHOTSTALL1 works around: the first grab of the window
+    # lays out every never-shown screen, all inside the grab's one call.
+    window, gauges = _window_with_a_never_shown_page(qtbot)
+    assert [g.resizes for g in gauges] == [0, 0, 0]
+    window.grab()
+    assert [g.resizes for g in gauges] == [1, 1, 1]
+
+
+def test_pending_geometry_delivers_them_a_slice_at_a_time_before_the_grab(qtbot):
+    from PyQt6.QtCore import Qt
+
+    window, gauges = _window_with_a_never_shown_page(qtbot)
+    prep = main_module.PendingGeometry(window)
+    # A zero budget is one widget per step: the loop gets control back
+    # between them.
+    while not prep.step(budget_s=0.0):
+        assert prep.steps < 100
+    assert [g.resizes for g in gauges] == [1, 1, 1]
+    assert prep.delivered >= 3 and prep.steps > 3
+    assert not any(g.testAttribute(Qt.WidgetAttribute.WA_PendingResizeEvent)
+                   for g in gauges)
+    assert all(g.updatesEnabled() for g in gauges)
+    window.grab()
+    assert [g.resizes for g in gauges] == [1, 1, 1]
+
+
+def test_pending_geometry_skips_a_widget_deleted_while_queued(qtbot):
+    from PyQt6 import sip
+
+    _window, gauges = _window_with_a_never_shown_page(qtbot)
+    prep = main_module.PendingGeometry(gauges[0])
+    sip.delete(gauges[0])
+    assert prep.step() is True
+    assert prep.delivered == 0
+
+
+def test_screenshot_job_writes_the_file_once_the_geometry_is_delivered(qtbot, tmp_path):
+    window, gauges = _window_with_a_never_shown_page(qtbot)
+    path = tmp_path / "shot.png"
+    job = main_module.ScreenshotJob(str(path), budget_s=0.0)
+    line = None
+    while line is None:
+        assert not path.exists()
+        line = job.tick(window)
+        assert job.busy == (line is None)
+    assert path.exists()
+    assert [g.resizes for g in gauges] == [1, 1, 1]
+    assert line.startswith(f"screenshot save -> {path} (True) in ")
+    assert "pending resizes first" in line
+
+
+def test_screenshot_job_of_a_screen_saves_in_one_tick(tmp_path):
+    from PyQt6.QtGui import QPixmap
+
+    pix = QPixmap(4, 4)
+    pix.fill()
+    screen = mock.Mock(spec=["grabWindow"])
+    screen.grabWindow.return_value = pix
+    path = tmp_path / "shot.png"
+    job = main_module.ScreenshotJob(str(path))
+
+    line = job.tick(screen)
+
+    assert line.startswith(f"screenshot save -> {path} (True) in ")
+    assert "pending" not in line
+    assert not job.busy
+
+
 def test_main_config_search_checks_multiple_paths_before_match(
     monkeypatch, config_files, patched_runtime, tmp_path
 ):
