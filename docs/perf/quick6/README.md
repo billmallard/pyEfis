@@ -215,7 +215,7 @@ Each probe's own window grab, 1:1, on the three platforms. These are the pixels 
 olive square is the translucent red item over the GL field, the white square the opaque item over it, the magenta
 square the depth check's control, and the yellow square the texture.
 
-![The GL probe drawn three ways, the effects probe and the builder probe, on the Beelink (X11) and the Pi (labwc, eglfs), 1:1](https://raw.githubusercontent.com/billmallard/pyEfis/SHA_PLACEHOLDER/docs/images/aer-9706/probes.png)
+![The GL probe drawn three ways, the effects probe and the builder probe, on the Beelink (X11) and the Pi (labwc, eglfs), 1:1](https://raw.githubusercontent.com/billmallard/pyEfis/202f86a51fa48d75852aa7d1561c693449c3a6e1/docs/images/aer-9706/probes.png)
 
 ## Versions and packages
 
