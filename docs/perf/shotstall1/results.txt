@@ -1,0 +1,163 @@
+# A. Diagnosis (diag.py, dev de31e0a5, live config, supervisor off)
+{"ev": "start", "pid": 760467, "t": 1798905530.737}
+{"ev": "shot", "n": 1, "kids_first": [["FlightPlan", "", [652, 618], 5, 1.978], ["Screen", "", [1920, 1200], 1, 0.033]], "kids_total_s": 2.091, "n_widgets": 25, "grab_s": 0.033, "save_s": 0.217, "update_s": 0.003, "ok": true, "size": [1920, 1200], "dpr": 1.0, "toimage_s": 0.0, "png_q100_s": 0.096, "png_q90_s": 0.096, "png_q50_s": 0.171, "bmp_s": 0.008, "t": 1798905593.331}
+
+# FlightPlan first-grab profile (cProfile, all threads; sys.monitoring)
+         229323 function calls (229255 primitive calls) in 1.846 seconds
+
+   Ordered by: cumulative time
+   List reduced from 471 to 12 due to restriction <12>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+    19/16    0.010    0.001    2.907    0.182 /usr/lib/python3.13/threading.py:641(wait)
+     5320    1.197    0.000    1.317    0.000 {built-in method addText}
+       16    0.031    0.002    1.031    0.064 /usr/lib/python3.13/threading.py:327(wait)
+        7    0.047    0.007    0.834    0.119 /data/bench-scratch/aer9727/pyEfis/src/pyefis/instruments/altimeter/__init__.py:396(resizeEvent)
+    27/21    0.006    0.000    0.347    0.017 {method 'recv' of '_socket.socket' objects}
+    40701    0.045    0.000    0.130    0.000 /data/bench-scratch/aer9727/pyEfis/src/pyefis/system_menu.py:214(eventFilter)
+        5    0.008    0.002    0.104    0.021 /data/bench-scratch/aer9727/pyEfis/src/pyefis/instruments/ai/ai_widget.py:670(resizeEvent)
+    40701    0.038    0.000    0.085    0.000 /data/bench-scratch/aer9727/pyEfis/src/pyefis/system_menu.py:210(_ours)
+        8    0.005    0.001    0.059    0.007 /data/bench-scratch/aer9727/pyEfis/src/pyefis/instruments/NumericalDisplay/__init__.py:70(resizeEvent)
+     5321    0.042    0.000    0.042    0.000 {built-in method setDefaultTextColor}
+        4    0.003    0.001    0.041    0.010 /data/bench-scratch/aer9727/pyEfis/src/pyefis/instruments/airspeed/__init__.py:355(resizeEvent)
+      2/1    0.130    0.065    0.038    0.038 {built-in method grab}
+
+
+   Ordered by: cumulative time
+   List reduced from 471 to 27 due to restriction <'addText|resizeEvent|grab'>
+
+Function                                                                                                 was called by...
+                                                                                                             ncalls  tottime  cumtime
+
+# B. Live config, supervisor armed, fix-gateway link (flight keys failed: no sensor source on the bench)
+== ab-dev-run1/pyEfis-1.log
+INFO:20270102-10:16:15:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+WARNING:20270102-10:16:46:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+INFO:20270102-10:17:24:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+INFO:20270102-10:17:24:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.08 s (longest so far)
+INFO:20270102-10:17:38:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+stats: {"max_gap_s": 2.08, "gaps_over_0_5_s": 1, "top_gaps": [[2.08, 410682.6], [0.344, 410695.8]
+state: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+== ab-dev-run1/pyEfis-2.log
+INFO:20270102-10:18:02:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+WARNING:20270102-10:18:32:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+INFO:20270102-10:19:17:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+INFO:20270102-10:19:17:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.13 s (longest so far)
+INFO:20270102-10:19:31:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+stats: {"max_gap_s": 2.132, "gaps_over_0_5_s": 1, "top_gaps": [[2.132, 410795.6], [0.423, 410808.
+state: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+== ab-dev-run1/pyEfis-3.log
+INFO:20270102-10:19:55:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+WARNING:20270102-10:20:25:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+INFO:20270102-10:21:10:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+INFO:20270102-10:21:10:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.15 s (longest so far)
+INFO:20270102-10:21:24:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+stats: {"max_gap_s": 2.153, "gaps_over_0_5_s": 1, "top_gaps": [[2.153, 410908.7], [0.493, 410922.
+state: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+== ab-fix-run2/pyEfis-fix-1.log
+INFO:20270102-10:31:40:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+WARNING:20270102-10:32:10:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+INFO:20270102-10:32:55:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.31 s; 550 pending resizes first, in 11 steps, longest 0.31 s
+INFO:20270102-10:33:08:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.30 s; 0 pending resizes first, in 1 steps, longest 0.01 s
+INFO:20270102-10:33:08:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.51 s (longest so far)
+stats: {"max_gap_s": 0.51, "gaps_over_0_5_s": 1, "top_gaps": [[0.51, 411626.5], [0.464, 411611.7]
+state: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+== ab-fix-run2/pyEfis-fix-2.log
+INFO:20270102-10:33:35:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+WARNING:20270102-10:34:05:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+INFO:20270102-10:34:48:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.31 s; 550 pending resizes first, in 12 steps, longest 0.32 s
+INFO:20270102-10:35:01:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.29 s; 0 pending resizes first, in 1 steps, longest 0.01 s
+stats: {"max_gap_s": 0.481, "gaps_over_0_5_s": 0, "top_gaps": [[0.481, 411725.5], [0.445, 411724.
+state: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+== ab-fix-run2/pyEfis-fix-3.log
+INFO:20270102-10:35:26:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+WARNING:20270102-10:35:56:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+INFO:20270102-10:36:40:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.64 s (longest so far)
+INFO:20270102-10:36:41:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.31 s; 550 pending resizes first, in 12 steps, longest 0.32 s
+INFO:20270102-10:36:54:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.29 s; 0 pending resizes first, in 1 steps, longest 0.01 s
+stats: {"max_gap_s": 0.636, "gaps_over_0_5_s": 1, "top_gaps": [[0.636, 411838.6], [0.45, 411852.7
+state: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+== ab-fix-run2/pyEfis-fix-4.log
+INFO:20270102-10:37:19:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+WARNING:20270102-10:37:49:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+INFO:20270102-10:38:33:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.54 s (longest so far)
+INFO:20270102-10:38:34:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.33 s; 550 pending resizes first, in 12 steps, longest 0.33 s
+INFO:20270102-10:38:48:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.29 s; 0 pending resizes first, in 1 steps, longest 0.01 s
+stats: {"max_gap_s": 0.543, "gaps_over_0_5_s": 1, "top_gaps": [[0.543, 411951.0], [0.483, 411951.
+state: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+== ab-fix-run2/pyEfis-fix-5.log
+INFO:20270102-10:39:12:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+WARNING:20270102-10:39:42:pyefis.frame_monitor - frame monitor armed: 3.0 s without a frame kills pyEfis for a restart
+INFO:20270102-10:40:27:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.32 s; 550 pending resizes first, in 12 steps, longest 0.33 s
+INFO:20270102-10:40:41:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.27 s; 0 pending resizes first, in 1 steps, longest 0.01 s
+stats: {"max_gap_s": 0.493, "gaps_over_0_5_s": 0, "top_gaps": [[0.493, 412064.0], [0.492, 412065.
+state: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+
+# C. QUICK2 main-q2 (widgets), 20 Hz feed, supervisor armed
+2027-01-02T10:43:14-06:00 lock held
+temp temp=54.9'C throttled throttled=0xe0000
+2027-01-02T10:43:17-06:00 start pyEfis-1 rev de31e0a5 main.py 477cf4bfc1252c827a48b08bf1aafcc812ba12fe
+  10:44:07 SIGUSR1 1 -> 767730
+  10:44:27 SIGUSR1 2 -> 767730
+  RESULT ok
+  INFO:20270102-10:43:22:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+  INFO:20270102-10:44:09:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+  INFO:20270102-10:44:09:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.70 s (longest so far)
+  INFO:20270102-10:44:27:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+  kills: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+temp temp=67.5'C throttled throttled=0xe0000
+2027-01-02T10:45:09-06:00 start pyEfis-fix-1 rev 38728215 main.py b1921ebf1e2283bc1a203bf7c81d47976fa659a1
+  10:45:59 SIGUSR1 1 -> 768459
+  10:46:19 SIGUSR1 2 -> 768459
+  RESULT ok
+  INFO:20270102-10:45:14:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+  INFO:20270102-10:45:59:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.68 s (longest so far)
+  INFO:20270102-10:46:00:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.85 s (longest so far)
+  INFO:20270102-10:46:02:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.33 s; 604 pending resizes first, in 12 steps, longest 0.45 s
+  INFO:20270102-10:46:19:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.27 s; 51 pending resizes first, in 1 steps, longest 0.01 s
+  kills: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+temp temp=69.7'C throttled throttled=0xe0000
+2027-01-02T10:47:21-06:00 start pyEfis-2 rev de31e0a5 main.py 477cf4bfc1252c827a48b08bf1aafcc812ba12fe
+  10:48:11 SIGUSR1 1 -> 769217
+  10:48:31 SIGUSR1 2 -> 769217
+  RESULT ok
+  INFO:20270102-10:47:26:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+  INFO:20270102-10:48:14:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+  INFO:20270102-10:48:14:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.86 s (longest so far)
+  INFO:20270102-10:48:31:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+  kills: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+temp temp=69.2'C throttled throttled=0xe0000
+2027-01-02T10:49:33-06:00 start pyEfis-fix-2 rev 38728215 main.py b1921ebf1e2283bc1a203bf7c81d47976fa659a1
+  10:50:23 SIGUSR1 1 -> 769955
+  10:50:43 SIGUSR1 2 -> 769955
+  RESULT ok
+  INFO:20270102-10:49:38:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+  INFO:20270102-10:50:23:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.66 s (longest so far)
+  INFO:20270102-10:50:24:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.74 s (longest so far)
+  INFO:20270102-10:50:26:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.33 s; 604 pending resizes first, in 12 steps, longest 0.45 s
+  INFO:20270102-10:50:43:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.27 s; 51 pending resizes first, in 1 steps, longest 0.02 s
+  kills: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+temp temp=69.7'C throttled throttled=0xe0000
+2027-01-02T10:51:45-06:00 start pyEfis-3 rev de31e0a5 main.py 477cf4bfc1252c827a48b08bf1aafcc812ba12fe
+  10:52:35 SIGUSR1 1 -> 770702
+  10:52:55 SIGUSR1 2 -> 770702
+  RESULT ok
+  INFO:20270102-10:51:50:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+  INFO:20270102-10:52:37:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+  INFO:20270102-10:52:37:pyefis.frame_monitor - frame monitor: GUI thread stalled 2.88 s (longest so far)
+  INFO:20270102-10:52:55:root - screenshot save -> /tmp/pyefis_screenshot.png (True)
+  kills: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+temp temp=69.7'C throttled throttled=0xe0000
+2027-01-02T10:54:07-06:00 start pyEfis-fix-3 rev 38728215 main.py b1921ebf1e2283bc1a203bf7c81d47976fa659a1
+  10:54:57 SIGUSR1 1 -> 771448
+  10:55:17 SIGUSR1 2 -> 771448
+  RESULT ok
+  INFO:20270102-10:54:12:root - SIGUSR1 -> /tmp/pyefis_screenshot.png handler armed
+  INFO:20270102-10:54:57:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.68 s (longest so far)
+  INFO:20270102-10:54:58:pyefis.frame_monitor - frame monitor: GUI thread stalled 0.82 s (longest so far)
+  INFO:20270102-10:55:00:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.33 s; 604 pending resizes first, in 12 steps, longest 0.45 s
+  INFO:20270102-10:55:17:root - screenshot save -> /tmp/pyefis_screenshot.png (True) in 0.29 s; 51 pending resizes first, in 1 steps, longest 0.01 s
+  kills: {"boot_id": "6b6db008-4401-49ba-b24e-7b3a2d3b8201", "kills": [], "latched": false}
+live pyefis.service active NRestarts=0
+live checkout unchanged ac097aa2db3f4dfc1c26426f2fab39bb700a5937
+2027-01-02T10:56:04-06:00 done rc=0

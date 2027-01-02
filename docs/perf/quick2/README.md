@@ -189,6 +189,8 @@ AER-2002); on the Pi the grab shows it white.
 `save_screenshot` on the Pi under labwc stalls the GUI thread for 2.9-3.0 s, at the frame supervisor's 3 s limit.
 A SIGUSR1 screenshot there can get pyEfis killed for a restart. It happened in four of seven capture runs here,
 and widgets alone stalled 2.98 s. Drafted for the backlog.
+Fixed by SHOTSTALL1 (pyEfis#1234, `docs/perf/shotstall1`): the stall was the first grab laying out every
+never-shown screen at once.
 
 ## Benches: every change, and the restore
 
