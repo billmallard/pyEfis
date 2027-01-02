@@ -6,6 +6,7 @@
 # container (it holds XPBENCH_TOKEN). Not under the any-time pass: it flies in
 # the 23:00-06:00 Central window (sim_bench.md).
 #   KEY=<beelink key> PACK=<procedures.sqlite> DEPLOY=<bench-deploy.sh> sh orchestrate.sh RUN
+#   (BRANCH= ... once the PR has merged: a plain deploy of dev instead)
 # 0. This PR's branch is staged on the bench (bench-deploy.sh --ref), and
 #    push.sh pins it, the kits and PACK. At the end, --restore puts dev back.
 # 1. The session is submitted with data_out to the bench gateway's udp_in
@@ -24,7 +25,7 @@ H="Authorization: Bearer ${XPBENCH_TOKEN:?}"
 K=${KEY:?ssh key path}
 BL="ssh -o BatchMode=yes -i $K pyefis@10.110.10.241"
 R=bench-scratch/AER-9721
-BRANCH=${BRANCH:-aer-9721/crsvar3}
+BRANCH=${BRANCH-aer-9721/crsvar3}   # BRANCH="" once the PR has merged
 S=${DEPLOY:?bench-deploy.sh path}
 OUTD=${OUTD:-$D/$RUN}
 mkdir -p "$OUTD"
@@ -44,11 +45,17 @@ trap restore EXIT
 # 0. a pilot on the bench: stop here. Else stage the branch and pin it.
 HELD=$($BL "cat ~/.bench-session 2>/dev/null")
 [ -z "$HELD" ] || { say "a bench session is live, not flying: $HELD"; exit 1; }
-$BL 'sh -s' < "$S" -- --ref "$BRANCH" --owner AVIONICS --issue AER-9721 > "$OUTD/stage.txt" 2>&1
-RC=$?
+if [ -n "$BRANCH" ]; then
+  $BL 'sh -s' < "$S" -- --ref "$BRANCH" --owner AVIONICS --issue AER-9721 > "$OUTD/stage.txt" 2>&1
+  RC=$?
+  STAGED=1   # a failed --ref may have switched the checkout: restore either way
+else
+  # BRANCH="": the PR has merged, so dev carries it. A plain deploy, no claim.
+  $BL 'sh -s' < "$S" -- --owner AVIONICS --issue AER-9721 > "$OUTD/stage.txt" 2>&1
+  RC=$?
+fi
 tail -5 "$OUTD/stage.txt" | tee -a "$LOG"
-STAGED=1   # a failed --ref may have switched the checkout: restore either way
-[ $RC -eq 0 ] || { say "staging $BRANCH failed: exit $RC"; [ $RC -eq 8 ] || [ $RC -eq 13 ] || [ $RC -eq 7 ] && STAGED=""; exit 1; }
+[ $RC -eq 0 ] || { say "deploying ${BRANCH:-dev} failed: exit $RC"; [ $RC -eq 8 ] || [ $RC -eq 13 ] || [ $RC -eq 7 ] && STAGED=""; exit 1; }
 KEY=$K PACK=${PACK:?procedures pack} sh "$D/push.sh" 2>&1 | tee -a "$LOG"
 $BL "cat $R/pyefis/HEAD_SHA $R/fgw/HEAD_SHA; git -C ~/src/pyEfis rev-parse HEAD; git -C ~/src/fix-gateway rev-parse HEAD; cat ~/.bench-claim" | tee -a "$LOG"
 $BL "test \"\$(git -C ~/src/pyEfis rev-parse HEAD)\" = \"\$(cat $R/pyefis/HEAD_SHA)\"" \
