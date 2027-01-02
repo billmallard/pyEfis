@@ -49,11 +49,14 @@ _ENGINE_DEFAULTS = {"int": 0, "float": 0.0, "bool": False, "str": ""}
 
 def _define_all_fp1_keys(fix):
     """Defines the full PA3 route block (all ``MAX_SLOTS`` slots) with the
-    segment table's coded procedure fields (FPLX7), staging, command and
-    engine-output keys on the fixture's mock FIX database."""
+    segment table's coded procedure fields (FPLX7), each slot's charted
+    variation (CRSVAR2), staging, command and engine-output keys on the
+    fixture's mock FIX database."""
     for key, dtype, blank in fixbridge.route_key_specs():
         _define(fix, key, dtype, blank)
     for key, dtype, blank in fixbridge.segment_code_key_specs():
+        _define(fix, key, dtype, blank)
+    for key, dtype, blank in fixbridge.crsvar_key_specs():
         _define(fix, key, dtype, blank)
     for key, dtype in _ENGINE_DTYPES.items():
         _define(fix, key, dtype, _ENGINE_DEFAULTS[dtype])
@@ -164,6 +167,8 @@ def test_publish_writes_slots_in_order_and_seq_last(fix):
     row = [name for name, _, _ in fixbridge.SEGMENT_FIELDS + fixbridge.SEGMENT_CODE_FIELDS]
     assert slot == ["ID", "LAT", "LON", "TYPE", "PT", "CRS", "DST", "ALT", "SPD", "SGI",
                     "FLAGS", "CTRLAT", "CTRLON", "TURN"]
+    # The charted variation (CRSVAR2) rides each slot, on a gateway that has it.
+    slot.append(fixbridge.CRSVAR_NAME)
     assert order == (
         [f"FPL1{f}" for f in slot] + [f"FPL2{f}" for f in slot]
         + [f"FPLS1{f}" for f in row] + [f"FPLS2{f}" for f in row]

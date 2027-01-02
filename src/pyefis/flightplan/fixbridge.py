@@ -127,6 +127,12 @@ KIND_TO_WIRE = {kind: n for n, kind in enumerate(model.SEGMENT_KINDS)}
 # from before FPLX7 has none of them: the bridge then neither writes nor
 # reads them, and a procedure read back off the bus has none.
 SEGMENT_CODE_FIELDS = (("PID", "str", ""), ("TRN", "str", ""), ("RWY", "str", ""))
+# Each slot's charted variation (CRSVAR2, fix-gateway ``FPLfCRSVAR``): the
+# variation its coded course was charted in, ``""`` for none. Apart from
+# SLOT_FIELDS because a gateway from before CRSVAR2 has none: the bridge
+# then neither writes nor reads it, and the engine uses the live MAGVAR.
+CRSVAR_NAME = "CRSVAR"
+CRSVAR_FIELD = (CRSVAR_NAME, "str", "")
 
 # Staging blocks (EFB4b, AER-6706; PROV0, AER-6749): a plan an outside source
 # has put on the bus beside the route block, waiting for the pilot to accept
@@ -255,6 +261,14 @@ def segment_code_key_specs():
             yield _seg_key(n, name), dtype, blank
 
 
+def crsvar_key_specs():
+    """``(key, dtype, blank)`` for each slot's ``FPLfCRSVAR`` (CRSVAR2),
+    apart from :func:`route_key_specs` because a gateway may not have it."""
+    name, dtype, blank = CRSVAR_FIELD
+    for n in range(1, MAX_SLOTS + 1):
+        yield _slot_key(n, name), dtype, blank
+
+
 def route_text_key_specs():
     """``(key, dtype, blank)`` for the staged route string (RTE2), which a
     gateway from before it does not have."""
@@ -298,6 +312,7 @@ class RouteSlot:
     ctr_lat: float = 0.0
     ctr_lon: float = 0.0
     turn: str = ""
+    crsvar: str = ""   # CRSVAR2; "" from a gateway without the field
 
 
 @dataclass
@@ -394,6 +409,8 @@ class FixBridge:
         self.segment_codes = self.available and self._probe_segment_codes()
         # Whether this gateway has X-Plane's plan for the importer (FPLX6).
         self.xfpl = self.available and self._probe_xfpl()
+        # Whether this gateway has each slot's charted variation (CRSVAR2).
+        self.crsvar = self.available and self._probe_crsvar()
         if self.available:
             self._published_count = int(self._get("FPLCOUNT").value)
             self._published_segcnt = int(self._get("FPLSEGCNT").value)
@@ -424,6 +441,14 @@ class FixBridge:
             for n in (1, MAX_SLOTS):
                 for name, _dtype, _blank in SEGMENT_CODE_FIELDS:
                     self._fix.db.get_item(_seg_key(n, name))
+            return True
+        except KeyError:
+            return False
+
+    def _probe_crsvar(self) -> bool:
+        try:
+            for n in (1, MAX_SLOTS):
+                self._fix.db.get_item(_slot_key(n, CRSVAR_NAME))
             return True
         except KeyError:
             return False
@@ -512,7 +537,10 @@ class FixBridge:
         ``FPLfCRS`` is magnetic. A leg with no coded course (every TF leg
         a pilot builds) gets the great-circle course into its fix,
         converted with the current ``MAGVAR`` -- the conversion the engine
-        applies to ``FPLCRS``. ``FPLfALT`` carries an airway leg's MEA."""
+        applies to ``FPLCRS``. ``FPLfALT`` carries an airway leg's MEA.
+        ``FPLfCRSVAR`` is written on every slot when the gateway has it,
+        ``""`` on a leg with no charted variation and on a blanked slot, so
+        a value never outlives its plan (CRSVAR2 version skew)."""
         if not self.available:
             return
         wps = plan.waypoints
@@ -523,6 +551,8 @@ class FixBridge:
             if i > count:
                 for name, _, blank in SLOT_FIELDS:
                     self._set(_slot_key(i, name), blank)
+                if self.crsvar:
+                    self._set(_slot_key(i, "CRSVAR"), "")
                 continue
             wp = wps[i - 1]
             crs = wp.crs
@@ -541,6 +571,8 @@ class FixBridge:
             }
             for name, _, _ in SLOT_FIELDS:
                 self._set(_slot_key(i, name), values[name])
+            if self.crsvar:
+                self._set(_slot_key(i, "CRSVAR"), wp.crsvar)
         segcnt = len(plan.segments)
         first = 1
         for k in range(1, max(segcnt, self._published_segcnt) + 1):
@@ -708,13 +740,15 @@ class FixBridge:
         for i in range(1, count + 1):
             v = dict(zip(_SLOT_NAMES, [item.value for item in self._row(_slot_keys(i))]))
             flags = int(v["FLAGS"])
+            crsvar = (str(self._get(_slot_key(i, CRSVAR_NAME)).value or "")
+                      if self.crsvar else "")
             slots.append(RouteSlot(
                 id=v["ID"], lat=v["LAT"], lon=v["LON"],
                 type=FPLTYPE_TO_TYPE.get(int(v["TYPE"]), "unknown"),
                 role=_flag_to_role(flags), pt=v["PT"] or "TF", crs=float(v["CRS"]),
                 dst=float(v["DST"]), alt=v["ALT"] or "", spd=int(v["SPD"]),
                 sgi=int(v["SGI"]), flags=flags & ~_ROLE_BITS, ctr_lat=float(v["CTRLAT"]),
-                ctr_lon=float(v["CTRLON"]), turn=v["TURN"] or ""))
+                ctr_lon=float(v["CTRLON"]), turn=v["TURN"] or "", crsvar=crsvar))
         segments = []
         for k in range(1, int(self._get("FPLSEGCNT").value) + 1):
             v = dict(zip(_SEG_NAMES, [item.value for item in self._row(_seg_keys(k))]))
@@ -901,7 +935,7 @@ def _slot_to_waypoint(slot: RouteSlot, coded_crs: bool) -> model.Waypoint:
         id=slot.id, type=wp_type, lat=slot.lat, lon=slot.lon, role=slot.role,
         pt=slot.pt, crs=slot.crs if coded_crs else None, dst=slot.dst, alt=slot.alt,
         spd=slot.spd, flags=slot.flags, ctr_lat=slot.ctr_lat, ctr_lon=slot.ctr_lon,
-        turn=slot.turn)
+        turn=slot.turn, crsvar=slot.crsvar)
 
 
 # Path terminators whose FPLfCRS is a coded course the editor must carry
