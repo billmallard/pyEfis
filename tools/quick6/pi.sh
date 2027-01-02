@@ -9,6 +9,7 @@
 # USB mouse and keyboard nodes (tools/quick6/inject.py wheel-key).
 #
 #   (setsid nohup sh pi.sh > pi.log 2>&1 < /dev/null &)
+#   CASES="gl-node gl-underlay gl-fbo" NOLIVE=1 sh pi.sh    # a subset
 set -u
 D=${D:-/data/bench-scratch/aer9706}
 REPO=$D/pyEfis
@@ -53,12 +54,12 @@ live() {  # label env...
 mkdir -p $D/tmp
 platform() {  # tag env...
   tag=$1; shift
-  for c in gl-node gl-underlay gl-fbo effects text builder windows; do
+  for c in ${CASES:-gl-node gl-underlay gl-fbo effects text builder windows}; do
     CASE=$c run $tag-$c "$@"
   done
   CASE=gl-node run $tag-gl-node-basic "$@" QSG_RENDER_LOOP=basic
   CASE=gl-fbo run $tag-gl-fbo-basic "$@" QSG_RENDER_LOOP=basic
-  live $tag-input-live "$@"
+  [ -n "${NOLIVE:-}" ] || live $tag-input-live "$@"
 }
 platform labwc $WL
 systemctl --user stop labwc.service; sleep 3

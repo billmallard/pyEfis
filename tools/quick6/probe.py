@@ -40,6 +40,13 @@ import sys
 import threading
 import time
 
+import OpenGL
+# svs_gl.py's settings: without STORE_POINTERS=False PyOpenGL looks the
+# current context up through its own platform layer, which under eglfs
+# (no GLX) finds none and refuses glVertexAttribPointer
+OpenGL.STORE_POINTERS = False
+OpenGL.ERROR_ON_COPY = True
+
 from PyQt6.QtCore import (QByteArray, QEvent, QObject, QPointF, QRectF, QSize,
                           Qt, QUrl, PYQT_VERSION_STR, QT_VERSION_STR)
 from PyQt6.QtGui import (QColor, QFont, QFontMetricsF, QGuiApplication, QImage,
