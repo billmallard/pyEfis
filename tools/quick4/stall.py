@@ -17,7 +17,8 @@ Once armed, if the file $QUICK4_FLAG exists, it deletes it and injects:
           a Repeater of Rectangles in the scene)
 
 Every event goes to $QUICK4_LOG as ``<CLOCK_BOOTTIME> <pid> <event>``:
-START, FIRST_FRAME, ARMED, INJECT <kind>, FRAMES <n> once a second.
+START, FIRST_FRAME, ARMED, INJECT <kind>, FRAMES <n> once a second, and
+SWAP for each frame presented under the gpu injection.
 
   QUICK4_STACK=widget|quick QUICK4_INJECT=render|gpu python stall.py
 """
@@ -77,6 +78,8 @@ class State:
 
 def frame():
     State.frames += 1
+    if State.layers:
+        say("SWAP")
     if not State.first:
         State.first = True
         say("FIRST_FRAME")
