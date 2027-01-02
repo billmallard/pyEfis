@@ -40,7 +40,7 @@ What differs from the bench's glass:
 
 | File | Moment (from `FPLPHASE` rising to `HEADING`) | Leg line | HSI | Map |
 |---|---|---|---|---|
-| `pfd_map_heading.png` | t+60 s, on the 340 leg | `HEADING 340°, THEN JOIN 094° TO BZM` | NAV flag, `HEADING` under it, pointer 340 | the heading, magenta dash-dot, from the climb's end to BZM's course |
+| `pfd_map_heading.png` | t+60 s, on the 340 leg | `HEADING 340°, JOIN 094° TO BZM` | NAV flag, `HEADING` under it, pointer 340 | the heading, magenta dash-dot, from the climb's end to BZM's course |
 | `pfd_map_join.png` | t+160 s, the fly-by turn onto 094 (`FPLPHASE` TERM, the `VI` still active) | the same | needle back, no flag, pointer 094 | the same; the engine turns ahead of the drawn point, by the turn's lead |
 | `pfd_map_course.png` | 15 s after `SEQ HDG 340 -> BZM` | `094° TO BZM`, then the hold | needle, pointer 094 | the course to BZM active |
 

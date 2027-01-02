@@ -20,7 +20,7 @@ data, worded.
 
 A heading to join the next course (MISSHDG2, billmallard/pyEfis#1219): in a
 missed approach a ``VI`` followed by a ``CF`` is one heading flown until the
-course is met, so it is worded as one, ``RIGHT TURN HEADING 340°, THEN JOIN
+course is met, so it is worded as one, ``RIGHT TURN HEADING 340°, JOIN
 094° TO BZM``, and the ``CF`` is not worded again after it. The fix-gateway
 engine flies exactly that pair (``doc/flight_guidance.md`` 4.5.1).
 """
@@ -147,13 +147,13 @@ def joins_next(route, slot_no):
 
 def join_words(slot, nxt, form=LONG, turn=None) -> str:
     """A heading to join the next course, in one: ``RIGHT TURN HEADING 340°,
-    THEN JOIN 094° TO BZM`` (short: ``R TURN HDG 340°, JOIN 094° TO BZM``).
+    JOIN 094° TO BZM`` (short: ``R TURN HDG 340°, JOIN 094° TO BZM``).
     *turn* is the turn to the heading: the engine's ``FPLTURN`` while it is
     flown, the slot's coded ``FPLfTURN`` for one still ahead."""
     if form == SHORT:
         return "%sHDG %s, JOIN %s TO %s" % (
             _turn_lead(turn, form), course(slot.crs), course(nxt.crs), _fix(nxt))
-    return "%sHEADING %s, THEN JOIN %s TO %s" % (
+    return "%sHEADING %s, JOIN %s TO %s" % (
         _turn_lead(turn, form), course(slot.crs), course(nxt.crs), _fix(nxt))
 
 
@@ -162,10 +162,10 @@ def join_words(slot, nxt, form=LONG, turn=None) -> str:
 # is then VECTORS. The reason in the pilot's words, long and short.
 _NO_INTERCEPT = re.compile(r"^HDG (\d{1,3}) NO INTERCEPT (\S+): (.+)$")
 _NO_INTERCEPT_WHY = {
-    "PAST FIX": ("MEETS IT PAST %s", "PAST %s"),
+    "PAST FIX": ("INTERCEPT PAST %s", "PAST %s"),
     "DIVERGING": ("NOT CLOSING", "NOT CLOSING"),
     "TOO WIDE": ("INTERCEPT TOO WIDE", "TOO WIDE"),
-    "WRONG TURN": ("WRONG WAY TO JOIN", "WRONG WAY"),
+    "WRONG TURN": ("WRONG WAY", "WRONG WAY"),
 }
 
 
@@ -185,7 +185,7 @@ def no_intercept(msg, slot, nxt):
 
 
 def no_join_words(slot, nxt, why, form=LONG) -> str:
-    """``HEADING 340° WILL NOT JOIN 094° TO BZM: MEETS IT PAST BZM``: the
+    """``HEADING 340° WILL NOT JOIN 094° TO BZM: INTERCEPT PAST BZM``: the
     engine has said the heading will not meet the course, and the leg is
     vectors. A reason this display does not know is shown as it came."""
     long_why, short_why = _NO_INTERCEPT_WHY.get(why, (why, why))

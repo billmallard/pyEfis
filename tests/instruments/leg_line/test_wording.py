@@ -231,7 +231,7 @@ def khsa18():
     return RouteBlock(name="KHSA", seq=4, waypoints=wps, segments=segs)
 
 
-KHKY_MISSED = ("MISSED: 241° TO 1700 FT > RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM"
+KHKY_MISSED = ("MISSED: 241° TO 1700 FT > RIGHT TURN HEADING 340°, JOIN 094° TO BZM"
                " > HOLD, 4000 FT")
 
 
@@ -244,7 +244,7 @@ def test_khky_on_final_the_missed_reads_the_heading_and_the_join():
 def test_khky_in_the_climb_the_heading_and_join_come_next():
     line = wording.line(khky24(), eng(act=2))
     assert tuple(line) == ("241° TO 1700 FT",
-                           "then RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM, 4000 FT")
+                           "then RIGHT TURN HEADING 340°, JOIN 094° TO BZM, 4000 FT")
     assert {3, 4} <= set(line.slots)
 
 
@@ -254,14 +254,14 @@ def test_khky_on_the_340_leg_the_turn_word_is_the_engines():
     # so the line names no turn while the airplane turns right to 340.
     heading = eng(act=3, FPLPHASE="HEADING", FPLTURN="", FPLCRS=340.0)
     line = wording.line(khky24(), heading)
-    assert tuple(line) == ("HEADING 340°, THEN JOIN 094° TO BZM",
+    assert tuple(line) == ("HEADING 340°, JOIN 094° TO BZM",
                            "then HOLD AT BZM, LEFT TURNS, 4000 FT")
     assert "FPLPHASE" in line.keys and "FPLTURN" in line.keys
     assert set(line.slots) == {2, 3, 4, 5}
     assert wording.line(khky24(), heading, SHORT).now == "HDG 340°, JOIN 094° TO BZM"
     # Were the turn owed the long way, the engine's word would show.
     heading["FPLTURN"] = "R"
-    assert wording.line(khky24(), heading).now == "RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM"
+    assert wording.line(khky24(), heading).now == "RIGHT TURN HEADING 340°, JOIN 094° TO BZM"
 
 
 def test_khky_at_the_join_the_course_leg_is_worded_as_any_cf():
@@ -273,25 +273,25 @@ def test_khsa_the_left_turn_missed():
     # 182 to 010 left is 172 deg the coded way, past 150: the engine owes the
     # turn on FPLTURN until the short way is the coded way.
     assert wording.line(khsa18(), eng(act=1)).then == (
-        "MISSED: 182° TO 700 FT > LEFT TURN HEADING 010°, THEN JOIN 257° TO STENN"
+        "MISSED: 182° TO 700 FT > LEFT TURN HEADING 010°, JOIN 257° TO STENN"
         " > HOLD, 2000 FT")
     line = wording.line(khsa18(), eng(act=3, FPLPHASE="HEADING", FPLTURN="L"))
-    assert tuple(line) == ("LEFT TURN HEADING 010°, THEN JOIN 257° TO STENN",
+    assert tuple(line) == ("LEFT TURN HEADING 010°, JOIN 257° TO STENN",
                            "then HOLD AT STENN, RIGHT TURNS, 2000 FT")
     assert wording.line(khsa18(), eng(act=3, FPLPHASE="HEADING", FPLTURN="L"), SHORT).now == (
         "L TURN HDG 010°, JOIN 257° TO STENN")
     assert wording.line(khsa18(), eng(act=3, FPLPHASE="HEADING", FPLTURN="")).now == (
-        "HEADING 010°, THEN JOIN 257° TO STENN")
+        "HEADING 010°, JOIN 257° TO STENN")
 
 
 @pytest.mark.parametrize("why, long_words, short_words", [
-    ("PAST FIX", "HEADING 010° WILL NOT JOIN 257° TO STENN: MEETS IT PAST STENN",
+    ("PAST FIX", "HEADING 010° WILL NOT JOIN 257° TO STENN: INTERCEPT PAST STENN",
      "HDG 010° NO JOIN 257° TO STENN: PAST STENN"),
     ("DIVERGING", "HEADING 010° WILL NOT JOIN 257° TO STENN: NOT CLOSING",
      "HDG 010° NO JOIN 257° TO STENN: NOT CLOSING"),
     ("TOO WIDE", "HEADING 010° WILL NOT JOIN 257° TO STENN: INTERCEPT TOO WIDE",
      "HDG 010° NO JOIN 257° TO STENN: TOO WIDE"),
-    ("WRONG TURN", "HEADING 010° WILL NOT JOIN 257° TO STENN: WRONG WAY TO JOIN",
+    ("WRONG TURN", "HEADING 010° WILL NOT JOIN 257° TO STENN: WRONG WAY",
      "HDG 010° NO JOIN 257° TO STENN: WRONG WAY"),
     # An engine newer than this display: its reason as it came.
     ("LOW FUEL", "HEADING 010° WILL NOT JOIN 257° TO STENN: LOW FUEL",
@@ -310,14 +310,14 @@ def test_a_verdict_from_another_leg_is_not_read():
                 "SEQ ALT -> SLOT2", ""):
         e = eng(state=3, act=3, FPLPHASE="VECTORS", FPLMSG=msg)
         line = wording.line(khsa18(), e)
-        assert line.now == "HEADING 010°, THEN JOIN 257° TO STENN"
+        assert line.now == "HEADING 010°, JOIN 257° TO STENN"
         assert "FPLMSG" not in line.keys
 
 
 def test_an_older_gateway_without_heading_reads_the_join_with_no_turn():
     # No FPLPHASE HEADING (a gateway before MISSHDG1): the words, no turn word.
     assert wording.line(khky24(), eng(state=3, act=3, FPLPHASE="VECTORS")).now == (
-        "HEADING 340°, THEN JOIN 094° TO BZM")
+        "HEADING 340°, JOIN 094° TO BZM")
 
 
 def test_a_vi_outside_a_missed_or_not_before_a_cf_keeps_its_row():

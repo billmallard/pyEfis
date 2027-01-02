@@ -214,18 +214,18 @@ KHKY_SEGMENTS = [(vocab.SEGMENT_KINDS.index("approach"), "I24", 1, 1),
 def test_the_heading_leg_is_read_off_the_engines_phase_turn_and_verdict(line, bus):
     commit(bus, KHKY24, KHKY_SEGMENTS)
     engine(bus, FPLSTATE=1, FPLACTLEG=3, FPLPHASE="HEADING", FPLCRS=340.0, FPLTURN="")
-    assert said(line) == ("HEADING 340°, THEN JOIN 094° TO BZM",
+    assert said(line) == ("HEADING 340°, JOIN 094° TO BZM",
                           "then HOLD AT BZM, LEFT TURNS, 4000 FT", "ok")
     # A turn owed the long way is the engine's word.
     engine(bus, FPLTURN="R")
-    assert said(line)[0] == "RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM"
+    assert said(line)[0] == "RIGHT TURN HEADING 340°, JOIN 094° TO BZM"
     # FPLTURN old greys it: the turn word came from it.
     bus.db.get_item("FPLTURN").old = True
     assert said(line)[2] == "stale"
     bus.db.get_item("FPLTURN").old = False
     # The engine's verdict: it will not meet the course, and the leg is vectors.
     engine(bus, FPLSTATE=3, FPLPHASE="VECTORS", FPLMSG="HDG 340 NO INTERCEPT BZM: PAST FIX")
-    assert said(line)[0] == "HEADING 340° WILL NOT JOIN 094° TO BZM: MEETS IT PAST BZM"
+    assert said(line)[0] == "HEADING 340° WILL NOT JOIN 094° TO BZM: INTERCEPT PAST BZM"
 
 
 def test_a_phase_or_verdict_write_repaints_the_line(line, bus, monkeypatch):

@@ -41,8 +41,8 @@ It reads and never writes. Nothing the engine decides is worked out here
 | The course past the MAP, an OBS course | `FPLCRS` | `STRAIGHT AHEAD 096°`, `OBS 091°` |
 | A direct-to's fix | `WPNAME` | `DIRECT KTRI` |
 | The turn a DF is being opened with | `FPLTURN` | `RIGHT TURN DIRECT BOYVA` on the active leg |
-| A heading leg being flown, and its turn | `FPLPHASE` `HEADING`; `FPLTURN` | `RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM` (3.1.1) |
-| A heading that will not meet its course | `FPLPHASE` `VECTORS` and `FPLMSG` | `HEADING 340° WILL NOT JOIN 094° TO BZM: MEETS IT PAST BZM` (3.1.1) |
+| A heading leg being flown, and its turn | `FPLPHASE` `HEADING`; `FPLTURN` | `RIGHT TURN HEADING 340°, JOIN 094° TO BZM` (3.1.1) |
+| A heading that will not meet its course | `FPLPHASE` `VECTORS` and `FPLMSG` | `HEADING 340° WILL NOT JOIN 094° TO BZM: INTERCEPT PAST BZM` (3.1.1) |
 | The route the engine loaded | `FPLLDSEQ` against `FPLSEQ` | blank while they differ |
 
 - **The active DF's turn word is the engine's `FPLTURN`**, never the slot's
@@ -110,15 +110,15 @@ again after it (in the missed summary, or as what comes next).
 
 | When | Long form | Short form |
 |---|---|---|
-| Ahead, or on the summary: the `VI`'s coded turn | `RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM` | `R TURN HDG 340°, JOIN 094° TO BZM` |
+| Ahead, or on the summary: the `VI`'s coded turn | `RIGHT TURN HEADING 340°, JOIN 094° TO BZM` | `R TURN HDG 340°, JOIN 094° TO BZM` |
 | Flown (`FPLPHASE` `HEADING`), the turn to the heading owed the long way (`FPLTURN` `R`) | the same | the same |
-| Flown, no turn owed (`FPLTURN` `""`) | `HEADING 340°, THEN JOIN 094° TO BZM` | `HDG 340°, JOIN 094° TO BZM` |
+| Flown, no turn owed (`FPLTURN` `""`) | `HEADING 340°, JOIN 094° TO BZM` | `HDG 340°, JOIN 094° TO BZM` |
 | Will not meet the course (`FPLPHASE` `VECTORS`, `FPLMSG` `HDG 340 NO INTERCEPT BZM: <why>`) | `HEADING 340° WILL NOT JOIN 094° TO BZM: <why>` | `HDG 340° NO JOIN 094° TO BZM: <why>` |
-| Any other phase (an older gateway, a pilot SUSP) | `HEADING 340°, THEN JOIN 094° TO BZM` | `HDG 340°, JOIN 094° TO BZM` |
+| Any other phase (an older gateway, a pilot SUSP) | `HEADING 340°, JOIN 094° TO BZM` | `HDG 340°, JOIN 094° TO BZM` |
 
-`<why>`, from the engine's reason: `PAST FIX` is `MEETS IT PAST BZM` (short
+`<why>`, from the engine's reason: `PAST FIX` is `INTERCEPT PAST BZM` (short
 `PAST BZM`), `DIVERGING` is `NOT CLOSING`, `TOO WIDE` is `INTERCEPT TOO
-WIDE` (`TOO WIDE`), `WRONG TURN` is `WRONG WAY TO JOIN` (`WRONG WAY`). A
+WIDE` (`TOO WIDE`), `WRONG TURN` is `WRONG WAY` in both forms. A
 reason this display does not know is shown as it came. An `FPLMSG` that
 names another heading or another fix (a message left from an earlier leg) is
 not read. While the heading is flown, what comes next is the leg after the
