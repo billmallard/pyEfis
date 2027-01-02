@@ -74,6 +74,9 @@ COURSE_REVERSAL_PTS = frozenset({"HF", "PI"})
 ARC_PTS = frozenset({"RF", "AF"})
 #: Held until an altitude: the engine's PT_ALT_TERM.
 ALT_TERM_PTS = frozenset({"CA", "FA"})
+#: Flown as a course into the slot from a synthetic anchor on it: the
+#: engine's ``_leg_from_anchor`` (an FA only once past its fix).
+COURSE_ANCHOR_PTS = ALT_TERM_PTS | {"CF"}
 #: A heading flown to no fix.
 HEADING_PTS = frozenset({"VA", "VM", "VI"})
 #: Vector legs: they end on pilot or ATC action, never on geometry.
