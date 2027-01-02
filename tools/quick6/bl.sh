@@ -51,7 +51,7 @@ done
 rm -f $D/tmp/ready
 (i=0; while [ ! -f $D/tmp/ready ] && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done
  sleep 0.5; python3 $REPO/tools/quick6/inject.py pinch $D/tmp/ready > $R/x11-input-live.inject 2>&1) &
-CASE=input run x11-input-live QUICK6_LIVE_SECS=6 QUICK6_READY=$D/tmp/ready
+CASE=input run x11-input-live QUICK6_LIVE_SECS=6 QUICK6_READY=$D/tmp/ready QUICK6_LIVE_EXPECT=pinch
 wait
 (export DISPLAY=:0
  echo on | sudo -n tee /sys/class/drm/card1-HDMI-A-2/status >/dev/null; sleep 2

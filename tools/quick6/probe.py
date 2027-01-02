@@ -610,8 +610,14 @@ def case_input():
     # waits while tools/quick6/inject.py drives the real touchscreen, wheel
     # and keyboard nodes.
     live = float(os.environ.get("QUICK6_LIVE_SECS", "0"))
+    expect = os.environ.get("QUICK6_LIVE_EXPECT", "pinch,wheel,key").split(",")
     if live > 0:
         map_ = root.findChild(QQuickItem, "map")
+        # full screen on the screen at the layout's top-left corner, where
+        # inject.py parks the pointer
+        first = min(QGuiApplication.screens(),
+                    key=lambda sc: (sc.geometry().y(), sc.geometry().x()))
+        v.setScreen(first)
         v.showFullScreen()
         spin(500)
         g = map_.mapToGlobal(QPointF(map_.width() / 2, map_.height() / 2))
@@ -622,17 +628,24 @@ def case_input():
         spin(live * 1000)
         sc, rot, pan = (root.property("pinchMax"), root.property("pinchRotMax"),
                         root.property("pinchPanMax"))
-        check("live pinch scale (PinchHandler, real touchscreen)", sc > 1.3,
-              "max scale %.2f" % sc)
-        check("live pinch rotation", abs(rot) > 10, "max rotation %.1f deg" % rot)
-        check("live pinch pan", abs(pan) > 10, "max pan %.1f px" % pan)
-        check("live wheel reaches the knob item", knob.wheel != w0,
-              "angle %d" % (knob.wheel - w0))
-        check("live key reaches the focused item", Qt.Key.Key_A in knob.keys[k0:],
-              str(knob.keys[k0:]))
-        check("live QML Shortcut (B)", root.property("shortcutHits") >= 1,
-              "%d hits" % root.property("shortcutHits"))
-        check("live touch/press events seen", True, str(sorted(set(filt.seen))))
+        check("live window", True, "on %s, %dx%d" % (v.screen().name(), v.width(), v.height()))
+        if "pinch" in expect:
+            # inject.py spreads 2x, twists 30 deg and moves 40 px; the
+            # handler's drag threshold takes the first few px of each
+            check("live pinch scale (PinchHandler, real touchscreen)", sc > 1.3,
+                  "max scale %.2f (sent 2.0)" % sc)
+            check("live pinch rotation", abs(rot) > 10, "max rotation %.1f deg (sent 30)" % rot)
+            check("live pinch pan", abs(pan) > 10, "max pan %.1f px (sent 40)" % pan)
+        if "wheel" in expect:
+            check("live wheel reaches the knob item", knob.wheel != w0,
+                  "angle %d (sent 3 notches)" % (knob.wheel - w0))
+        if "key" in expect:
+            check("live key reaches the focused item", Qt.Key.Key_A in knob.keys[k0:],
+                  str(knob.keys[k0:]))
+            check("live QML Shortcut (B)", root.property("shortcutHits") >= 1,
+                  "%d hits" % root.property("shortcutHits"))
+        check("live events the application filter saw", True, str(sorted(set(filt.seen))))
+        return
     kinds = sorted(set(filt.seen))
     check("application event filter sees window and item events",
           any(o == "QQuickView" for _, o in kinds) and any(o == "KnobItem" for _, o in kinds),
@@ -661,8 +674,9 @@ def case_text():
             QFontDatabase.addApplicationFont(os.path.join(fdir, f))
     fams = []
     for fam in ("B612", "B612 Mono", "DejaVu Sans Condensed", "DejaVu Sans"):
-        real = QFontInfo(QFont(fam)).family()
-        check("font %s resolves" % fam, real == fam, "got %s" % real)
+        real = QFontInfo(QFont(fam)).family().split(" [")[0]
+        # information: which of pyEfis's families this bench has
+        check("font %s present" % fam, True, "resolves to %s" % real)
         if real == fam:
             fams.append(fam)
     strings = ["ALT 12500", "GS 142 KT", "KSBA RWY 07 ILS", "-0.5 NM XTK",

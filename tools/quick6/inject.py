@@ -8,9 +8,11 @@ them as the devices do. TOUCHADJ1's method (docs/images/touchadj1/touch.py).
     inject.py pinch READY_FILE    # Beelink: two fingers on the Weida panel at
                                   # the map's centre, spread 2x, twist 30 deg,
                                   # move 40 px right, lift
-    inject.py wheel-key           # Pi 5: the USB mouse to the top-left corner
-                                  # (the knob item), 3 wheel notches, then
-                                  # the USB keyboard's A and B keys
+    inject.py park                # Pi 5: the USB mouse to the layout's
+                                  # top-left corner (before the window opens)
+    inject.py wheel-key           # Pi 5: the mouse about 160 px into the
+                                  # window (the knob item), 3 wheel notches,
+                                  # then the USB keyboard's A and B keys
 
 READY_FILE is what probe.py writes when its window is up: "cx cy w h" in
 screen pixels.
@@ -97,13 +99,19 @@ def pinch(ready):
     print("pinch sent at", cx, cy)
 
 
-def wheel_key():
+def park():
     with open(node("*Mouse*event-mouse"), "wb", buffering=0) as m:
         for _ in range(60):
             ev(m, EV_REL, REL_X, -200)
             ev(m, EV_REL, REL_Y, -200)
             syn(m)
             time.sleep(0.005)
+    print("pointer parked")
+
+
+def wheel_key():
+    park()
+    with open(node("*Mouse*event-mouse"), "wb", buffering=0) as m:
         for _ in range(40):            # into the knob item, about (160,160)
             ev(m, EV_REL, REL_X, 4)
             ev(m, EV_REL, REL_Y, 4)
@@ -123,4 +131,5 @@ def wheel_key():
 
 
 if __name__ == "__main__":
-    {"pinch": lambda: pinch(sys.argv[2]), "wheel-key": wheel_key}[sys.argv[1]]()
+    {"pinch": lambda: pinch(sys.argv[2]), "park": park,
+     "wheel-key": wheel_key}[sys.argv[1]]()

@@ -29,7 +29,11 @@ printf 'AER-9706 QUICK6 (AVIONICS): pyefis.service stopped, and labwc stopped fo
 systemctl --user stop pyefis.service; sleep 3
 BASE="PYTHONPATH=$D/py LD_LIBRARY_PATH=$D/root/usr/lib/aarch64-linux-gnu QML_IMPORT_PATH=$D/root/usr/lib/aarch64-linux-gnu/qt6/qml QUICK6_TMP=$D/tmp QUICK6_FONT_DIR=$HOME/pyEfis/src/pyefis/fonts"
 WL="QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) QT_WAYLAND_DISABLE_WINDOWDECORATION=1"
-EG="QT_QPA_PLATFORM=eglfs"
+# eglfs_kms's default device is card0, the V3D render node's card, which has
+# no display ("no screens available"): name the display card as pyEfis's own
+# ~/eglfs_hdmi.json does, with both HDMI outputs on.
+printf '{ "device": "/dev/dri/by-path/platform-axi:gpu-card", "outputs": [ { "name": "HDMI1" }, { "name": "HDMI2" } ] }\n' > $D/eglfs_two.json
+EG="QT_QPA_PLATFORM=eglfs QT_QPA_EGLFS_KMS_CONFIG=$D/eglfs_two.json"
 run() {  # label env... case
   label=$1; shift
   echo "== $label"
@@ -40,9 +44,10 @@ run() {  # label env... case
 live() {  # label env...
   label=$1; shift
   rm -f $D/tmp/ready
+  python3 $REPO/tools/quick6/inject.py park > $R/$label.park 2>&1
   (sleep 2; i=0; while [ ! -f $D/tmp/ready ] && [ $i -lt 100 ]; do sleep 0.2; i=$((i+1)); done
    sleep 0.5; python3 $REPO/tools/quick6/inject.py wheel-key > $R/$label.inject 2>&1) &
-  CASE=input run $label "$@" QUICK6_LIVE_SECS=8 QUICK6_READY=$D/tmp/ready
+  CASE=input run $label "$@" QUICK6_LIVE_SECS=8 QUICK6_READY=$D/tmp/ready QUICK6_LIVE_EXPECT=wheel,key
   wait
 }
 mkdir -p $D/tmp
@@ -59,7 +64,7 @@ platform labwc $WL
 systemctl --user stop labwc.service; sleep 3
 echo "labwc $(systemctl --user is-active labwc.service)"
 platform eglfs $EG
-CASE=windows run eglfs-windows-pyefis-kms $EG QT_QPA_EGLFS_KMS_CONFIG=$HOME/eglfs_hdmi.json
+CASE=windows run eglfs-windows-pyefis-kms QT_QPA_PLATFORM=eglfs QT_QPA_EGLFS_KMS_CONFIG=$HOME/eglfs_hdmi.json
 systemctl --user start labwc.service; sleep 5
 systemctl --user start pyefis.service; sleep 40
 echo "restored: $(systemctl --user is-active labwc.service pyefis.service | tr '\n' ' ') NRestarts=$(systemctl --user show -p NRestarts --value pyefis.service)"
