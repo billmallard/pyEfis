@@ -41,9 +41,7 @@ import threading
 import time
 
 import OpenGL
-# svs_gl.py's settings: without STORE_POINTERS=False PyOpenGL looks the
-# current context up through its own platform layer, which under eglfs
-# (no GLX) finds none and refuses glVertexAttribPointer
+# svs_gl.py's PyOpenGL settings
 OpenGL.STORE_POINTERS = False
 OpenGL.ERROR_ON_COPY = True
 
@@ -224,9 +222,11 @@ class GLScene:
             self.p.bind()
             self.p.enableAttributeArray(0)
             self.p.enableAttributeArray(1)
-            gl.glVertexAttribPointer(0, 2, gl.GL_FLOAT, gl.GL_FALSE, 16, None)
-            gl.glVertexAttribPointer(1, 2, gl.GL_FLOAT, gl.GL_FALSE, 16,
-                                     gl.GLvoidp(8))
+            # Qt's setAttributeBuffer, as svs_gl.py does: PyOpenGL's
+            # glVertexAttribPointer stores its pointer per context and finds
+            # no context under eglfs
+            self.p.setAttributeBuffer(0, gl.GL_FLOAT, 0, 2, 16)
+            self.p.setAttributeBuffer(1, gl.GL_FLOAT, 8, 2, 16)
             self.p.setUniformValue("mvp", mvp)
             gl.glActiveTexture(gl.GL_TEXTURE0)
             gl.glBindTexture(gl.GL_TEXTURE_2D, self.tex)
