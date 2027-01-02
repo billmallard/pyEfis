@@ -53,6 +53,7 @@ Built by `tools/quick6/inventory.py`. A file counts once per row; the example is
 | Y7 | Child processes | 2 | `src/pyefis/instruments/data_status/__init__.py:38` |
 | Y8 | Object lifetime checks | 3 | `src/pyefis/instruments/cas/__init__.py:439` |
 | Y9 | User-described instruments | 6 | `src/pyefis/instruments/described/loader.py:42` |
+| Y11 | Widget lifecycle and geometry | 35 | `src/pyefis/fix_watchdog.py:280` |
 
 ## Every Qt class named in `src`
 

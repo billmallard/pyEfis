@@ -50,7 +50,9 @@ def test_inventory_covers_every_qt_class_in_src(capsys):
     out = _run_inventory(os.path.join(ROOT, "src"), capsys)
     table = out.split("## Every Qt class", 1)[1]
     uncovered = [line for line in table.splitlines() if line.endswith("| - |")]
-    assert uncovered == []
+    assert uncovered == [], (
+        "Qt classes in src/ with no QUICK6 capability row: add each to CLASS_ROW or ROWS in "
+        "tools/quick6/inventory.py (and a row in docs/perf/quick6/README.md if it is new): %s" % uncovered)
 
 
 def test_make_tables_marks_failures_and_skips_absent_columns(tmp_path, capsys):

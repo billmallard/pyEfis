@@ -415,10 +415,16 @@ def case_gl(mode):
     if SCENE.error:
         check("GL draw raised nothing", False, SCENE.error)
     main = threading.main_thread().native_id
-    check("GL draw thread", True,
-          "%s, %d calls" % ("the GUI thread" if SCENE.threads == {main} else
-                            "thread(s) other than the GUI thread" if main not in SCENE.threads
-                            else "the GUI thread and others", SCENE.calls))
+    where = ("the GUI thread" if SCENE.threads == {main} else
+             "thread(s) other than the GUI thread" if main not in SCENE.threads
+             else "the GUI thread and others")
+    # basic loop: the draw must run on the GUI thread; threaded (the default
+    # on the benches' GL): never on it
+    basic = os.environ.get("QSG_RENDER_LOOP") == "basic"
+    check("GL draw thread is the %s" % ("GUI thread (basic loop)" if basic
+                                       else "render thread, not the GUI thread"),
+          SCENE.threads == {main} if basic else (bool(SCENE.threads) and main not in SCENE.threads),
+          "%s, %d calls" % (where, SCENE.calls))
     if img.isNull():
         return
     pts = {

@@ -69,6 +69,9 @@ ROWS = [
     ("Y7", "Child processes", ["QProcess"]),
     ("Y8", "Object lifetime checks", ["sip.isdeleted"]),
     ("Y9", "User-described instruments", ["described"]),
+    ("Y11", "Widget lifecycle and geometry", ["resizeEvent", "setGeometry(", "showEvent", "hideEvent",
+                                             "setCursor(", "setAutoFillBackground(", "WA_StyledBackground",
+                                             "WA_NoSystemBackground"]),
 ]
 
 CLASS_ROW = {
