@@ -145,6 +145,11 @@ _PROCEDURE_KINDS = frozenset({"departure", "arrival", "approach", "missed"})
 #: the engine flies FROM -> TO, and that is what is drawn.
 _FROM_TOL_NM = 0.1
 
+#: FPLPHASE while the engine flies a hold's racetrack or a procedure turn
+#: (fix-gateway ``doc/flightplan_keys.md``). Its FROM point is then a point
+#: of the pattern, and the pattern is the path.
+_PATTERN_PHASES = frozenset({"HOLD", "PTURN"})
+
 # MAPGC1: a straight leg longer than _GC_SPLIT_NM is drawn through points
 # along its great circle at most _GC_STEP_NM apart. A 20 NM chord of the
 # lon/lat plane misses the great circle by about 0.01 NM at 36 deg latitude.
@@ -477,6 +482,26 @@ def _leg_color(to_idx, act_leg, off_route):
     return FUTURE
 
 
+def _active_on_path(route, leg, fr):
+    """True when the active *leg* is drawn on its path rather than as the
+    engine's FROM -> TO line: a heading leg's stub (the box flies no line
+    on it); a course leg whose FROM point is the engine's synthetic course
+    anchor (:func:`flightplan.leg_paths.is_course_anchor`, LEGDRAW1); or
+    any leg whose path starts at the FROM point. A FROM point anywhere else
+    is a direct-to, or a leg joined off its path, and the straight line is
+    what the engine flies."""
+    slot = route.waypoints[leg.to_slot - 1] if leg.to_slot <= len(route.waypoints) else None
+    origin = leg.origin or leg.points[0]
+    if leg.vector:
+        # A heading leg's slot is only a point on the heading, no fix to
+        # draw a line to (on HEADING the engine writes 0/0, failed).
+        return (slot is not None and (slot.pt or "").upper() in fp_legs.NO_FIX_PTS) \
+            or fp_geo.distance_nm(fr[0], fr[1], *origin) <= _FROM_TOL_NM
+    if slot is not None and fp_legs.is_course_anchor(slot, fr):
+        return True
+    return len(leg.points) > 2 and fp_geo.distance_nm(fr[0], fr[1], *origin) <= _FROM_TOL_NM
+
+
 def build_leg_draws(route, engine, paths, kinds=None, lead=None):
     """What :meth:`FlightPlanLayer.paint` strokes for the route's legs, in
     order: ``[(color, width, style, ref), ...]``. ``style`` is ``solid``,
@@ -489,7 +514,10 @@ def build_leg_draws(route, engine, paths, kinds=None, lead=None):
     Colours follow :func:`build_legs`. The active leg is drawn on its path
     while the engine's FROM point (``FPLFRLAT``/``LON``) is where the path
     starts; after a direct-to into its fix it is the straight FROM -> TO
-    line the engine flies. Legs still ahead in the active segment are wider
+    line the engine flies (:func:`_active_on_path`). A course leg whose
+    FROM is the engine's synthetic anchor is drawn on its path, and a hold
+    or procedure turn being flown (``FPLPHASE`` HOLD/PTURN) as its pattern
+    alone (LEGDRAW1). Legs still ahead in the active segment are wider
     (:func:`build_segment_emphasis`). *lead* is the FROM -> slot 1 path
     when ``FPLACTLEG`` = 1 and slot 1 is a fly-by turn
     (:func:`flightplan.leg_paths.apply_flyby_turns`), drawn as ``("lead",
@@ -500,6 +528,7 @@ def build_leg_draws(route, engine, paths, kinds=None, lead=None):
     to = (_engine_val(engine, "WPLAT", 0.0) or 0.0, _engine_val(engine, "WPLON", 0.0) or 0.0)
     kinds = kinds if kinds is not None else segment_kinds(route)
     wide = set(_emphasis_slots(route, engine))
+    phase = _engine_val(engine, "FPLPHASE", "")
     out = []
     if act_leg == 1 and not off_route:
         out.append((ACTIVE, _ACTIVE_WIDTH, "solid", ("lead", None) if lead is not None else ("line", (fr, to))))
@@ -514,10 +543,12 @@ def build_leg_draws(route, engine, paths, kinds=None, lead=None):
             width = _SEGMENT_WIDTH
         else:
             width = _LEG_WIDTH
-        origin = leg.origin or leg.points[0]
-        on_path = (leg.vector or len(leg.points) > 2) and \
-            fp_geo.distance_nm(fr[0], fr[1], *origin) <= _FROM_TOL_NM
-        if color == ACTIVE and not on_path:
+        if color == ACTIVE and leg.pattern and phase in _PATTERN_PHASES:
+            # The pattern is being flown: it is the whole of the path, and
+            # the leg into its fix is behind.
+            out.append((color, width, style, ("pattern", k)))
+            continue
+        if color == ACTIVE and not _active_on_path(route, leg, fr):
             out.append((color, width, style, ("line", (fr, to))))
         else:
             out.append((color, width, style, ("path", k)))

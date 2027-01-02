@@ -87,6 +87,13 @@ PT_ROLL_IN_NM = NOMINAL_GS_KT / 3600.0 * PT_CORNER_BANK_DEG / 5.0 / 2.0
 #: fix matters here.
 CF_ANCHOR_NM = 50.0
 
+#: legs the engine flies as a course into their slot from that anchor
+#: (``_leg_from_anchor``): CF, CA, and an FA once past its fix. A FROM point
+#: within ANCHOR_TOL_NM of CF_ANCHOR_NM from the slot is taken as the anchor
+#: (LEGDRAW1).
+COURSE_ANCHOR_PTS = vocab.COURSE_ANCHOR_PTS
+ANCHOR_TOL_NM = 0.5
+
 #: length of a vector leg's "to be vectored" stub, and of the course-held
 #: tail of an FA leg past its fix.
 VECTOR_STUB_NM = 3.0
@@ -494,6 +501,16 @@ def _turn_anchor(k, slots, magvar, act_leg, fr):
     return (p.lat, p.lon)
 
 
+def is_course_anchor(slot, fr):
+    """True when *fr* (the engine's ``FPLFRLAT``/``LON``) is the synthetic
+    course anchor of the leg into *slot*, not a point the leg is flown
+    from: the map draws such a leg on its path, never from *fr*
+    (LEGDRAW1)."""
+    if fr is None or (slot.pt or "").upper() not in COURSE_ANCHOR_PTS:
+        return False
+    return abs(geo.distance_nm(fr[0], fr[1], slot.lat, slot.lon) - CF_ANCHOR_NM) <= ANCHOR_TOL_NM
+
+
 def _is_plain(leg):
     return leg is not None and not leg.vector and not leg.pattern
 
@@ -505,7 +522,9 @@ def apply_flyby_turns(paths, slots, ta, magvar=0.0, act_leg=0, fr=None):
     ``FPLfTA`` value per slot (0 = no arc). *act_leg* and *fr* are
     ``FPLACTLEG`` and the engine's FROM point: the active fix turns from
     the leg the engine is flying, which after a direct-to is the straight
-    FROM -> TO line, so that leg is redrawn from *fr* first.
+    FROM -> TO line, so that leg is redrawn from *fr* first -- unless *fr*
+    is a course leg's synthetic anchor (:func:`is_course_anchor`), which is
+    not where the leg starts.
 
     The leg into a turning fix ends at the arc's apex, and the leg out
     starts there: the apex is the bisector, where the engine moves the
@@ -524,7 +543,8 @@ def apply_flyby_turns(paths, slots, ta, magvar=0.0, act_leg=0, fr=None):
     active = by_slot.get(act_leg)
     if active is not None and active is not lead and fr is not None and _is_plain(active) \
             and 0 < act_leg <= len(ta) and ta[act_leg - 1] > 0.0 \
-            and geo.distance_nm(fr[0], fr[1], *active.origin) > 0.1:
+            and geo.distance_nm(fr[0], fr[1], *active.origin) > 0.1 \
+            and not is_course_anchor(slots[act_leg - 1], fr):
         active.points = [fr, (slots[act_leg - 1].lat, slots[act_leg - 1].lon)]
         active.origin = fr
     for k in range(1, min(n, len(ta)) + 1):
