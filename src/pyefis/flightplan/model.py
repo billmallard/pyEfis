@@ -60,7 +60,7 @@ SAME_FIX_NM = 0.5
 # Leg fields (PA3) default to a plain TF leg with no constraints; to_json
 # omits a field at its default so an ordinary route file stays readable.
 _LEG_DEFAULTS = {"pt": "TF", "crs": None, "dst": 0.0, "alt": "", "spd": 0, "flags": 0,
-                 "ctr_lat": 0.0, "ctr_lon": 0.0, "turn": ""}
+                 "ctr_lat": 0.0, "ctr_lon": 0.0, "turn": "", "crsvar": ""}
 _WAYPOINT_KNOWN_FIELDS = frozenset(
     {"id", "type", "lat", "lon", "name", "alt_ft", "comment", "role"} | set(_LEG_DEFAULTS))
 _SEGMENT_KNOWN_FIELDS = frozenset(
@@ -84,7 +84,11 @@ class Waypoint:
     from the great circle into this fix. ``alt`` is the packed altitude
     constraint (``"+7000"``), distinct from ``alt_ft``, the pilot's planned
     altitude note. ``flags`` holds the FPLfFLAGS bits that are not the role
-    (``0x01`` fly-over, ``0x20`` from a coded procedure)."""
+    (``0x01`` fly-over, ``0x20`` from a coded procedure). ``crsvar`` is
+    the variation ``crs`` was charted in, as the bus's ``FPLfCRSVAR``
+    carries it (CRSVAR2): :func:`crsvar_text` of degrees positive west, or
+    ``""`` for none, when the course is in the live ``MAGVAR`` (every
+    course a pilot types or builds)."""
 
     id: str
     type: str
@@ -104,6 +108,7 @@ class Waypoint:
     ctr_lat: float = 0.0
     ctr_lon: float = 0.0
     turn: str = ""
+    crsvar: str = ""
 
     def __post_init__(self):
         if self.type not in WAYPOINT_TYPES:
@@ -146,7 +151,29 @@ class Waypoint:
                     dst=float(d.get("dst") or 0.0), alt=d.get("alt") or "",
                     spd=int(d.get("spd") or 0), flags=int(d.get("flags") or 0),
                     ctr_lat=float(d.get("ctr_lat") or 0.0),
-                    ctr_lon=float(d.get("ctr_lon") or 0.0), turn=d.get("turn") or "")
+                    ctr_lon=float(d.get("ctr_lon") or 0.0), turn=d.get("turn") or "",
+                    crsvar=_crsvar_field(d.get("crsvar")))
+
+
+def crsvar_text(var: float | None) -> str:
+    """``FPLfCRSVAR`` for a variation in degrees, positive west: one decimal
+    (``"6.0"``, ``"-15.0"``, ``"0.0"``; the pack codes tenths), or ``""``
+    for None. ``0.0`` is a value, never none: the agonic line's airports
+    are coded ``E0000``."""
+    if var is None:
+        return ""
+    return f"{float(var) + 0.0:.1f}"
+
+
+def _crsvar_field(value) -> str:
+    """A plan file's ``crsvar`` as the model keeps it: text as written (the
+    engine refuses a bad one as ``BADVAR``, it is not guessed at here), a
+    number as :func:`crsvar_text` spells it, absent as none."""
+    if value is None or value == "":
+        return ""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return crsvar_text(value)
+    return str(value)
 
 
 @dataclass

@@ -125,3 +125,53 @@ def test_changed_fixes_under_the_same_seq_come_from_the_bus(fix, qtbot, tmp_path
     assert w._plan.waypoints[0].id == "ZULUU"
     assert all(wp.name == "" and wp.comment == "" for wp in w._plan.waypoints)
     assert w._plan.comment == ""
+
+
+# ---------------------------------------------------------------------------
+# CRSVAR3 (pyEfis #1218): the variation a coded course was charted in
+# ---------------------------------------------------------------------------
+def _coded_route():
+    """A stored route with a coded final: TAWBA and RW24, CF 241.0 charted
+    at 6.0 W (KHKY ILS RWY 24)."""
+    def cf(ident, lat, lon):
+        return fp_model.Waypoint(id=ident, type="fix", lat=lat, lon=lon, pt="CF", crs=241.0,
+                                 crsvar="6.0", flags=0x20)
+
+    return fp_model.FlightPlan(name="KHKY FINAL", segments=[
+        fp_model.waypoint_segment(fp_model.Waypoint(id="BZM", type="vor", lat=35.8689, lon=-81.2405)),
+        fp_model.Segment(kind="approach", ident="ILS24.VECTORS", cycle="2610",
+                         legs=[cf("TAWBA", 35.786575, -81.305625), cf("RW24", 35.74498333, -81.37956111)])])
+
+
+def _store_coded(fix, qtbot, tmp_path, crsvar_keys):
+    rc._bus(fix)
+    if crsvar_keys:
+        for key, dtype, blank in fixbridge.crsvar_key_specs():
+            base._define(fix, key, dtype, blank)
+    w = rc._widget(qtbot)
+    cat = fp_catalog.Catalog(tmp_path)
+    base._install_catalog(w, cat)
+    slug = cat.save(_coded_route())
+    w._catalog_activate(slug)
+    rc._accept(fix)
+    w._on_bridge_change("FPLLDSEQ")
+    w._menu_store()
+    legs = [leg for seg in _stored(tmp_path, slug)["segments"] for leg in seg["legs"]]
+    return w, [leg.get("crsvar", "") for leg in legs]
+
+
+def test_the_charted_variation_crosses_the_bus_and_is_stored(fix, qtbot, tmp_path):
+    w, stored = _store_coded(fix, qtbot, tmp_path, crsvar_keys=True)
+    assert [fix.db.get_item(f"FPL{i}CRSVAR").value for i in (1, 2, 3)] == ["", "6.0", "6.0"]
+    assert [wp.crsvar for wp in w._plan.waypoints] == ["", "6.0", "6.0"]
+    assert stored == ["", "6.0", "6.0"]
+
+
+def test_on_a_gateway_without_the_key_the_stored_plan_keeps_it(fix, qtbot, tmp_path):
+    # The bus cannot carry it back, so the page's own commit does, as the
+    # other off-bus fields: a plan stored there flies charted on a newer
+    # gateway.
+    w, stored = _store_coded(fix, qtbot, tmp_path, crsvar_keys=False)
+    assert not w._bridge.crsvar
+    assert [wp.crsvar for wp in w._plan.waypoints] == ["", "6.0", "6.0"]
+    assert stored == ["", "6.0", "6.0"]

@@ -254,7 +254,10 @@ airways off)
   the short way when the data says otherwise, so the map and the needle
   agree); `CF`/`CA` along the coded course; holds as the racetrack at the
   fix (coded inbound course, turn direction and leg length); `PI` as the
-  45/180 shape out to the engine's outbound point. Turn and racetrack
+  45/180 shape out to the engine's outbound point. Every coded course is
+  made true with the variation it was charted in, the slot's
+  `FPLfCRSVAR`, else the live `MAGVAR`: the engine's own conversion
+  (CRSVAR3, pyEfis #1218), so the drawn final is the course flown. Turn and racetrack
   radii are a standard-rate turn at 120 kt, a chart-like constant rather
   than live groundspeed. The missed approach segment (segment kind
   `missed`) is dashed and vector legs (`VA`/`VM`/`VI`/`FM`) are a dotted

@@ -596,7 +596,7 @@ def build_hold_entry(route, paths, entry_key, magvar=0.0):
     if leg is None or not leg.pattern:
         return None
     w = route.waypoints[slot - 1]
-    return fp_legs.hold_entry_pattern((w.lat, w.lon), fp_legs._true(w.crs, magvar), w.turn, entry)
+    return fp_legs.hold_entry_pattern((w.lat, w.lon), fp_legs.coded_true(w, magvar), w.turn, entry)
 
 
 def hold_entry_label(entry, fits):

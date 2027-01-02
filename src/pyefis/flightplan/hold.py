@@ -341,7 +341,8 @@ def straight_in(plan: model.FlightPlan, i: int) -> model.Waypoint:
     slot becomes the plain fix, in place. The transition's IF was merged
     into it when the procedure loaded (proc_load), so it is the only slot
     at the fix and is not removed. Course, leg length and turn go; the role
-    and the flags stay. Returns the new waypoint."""
+    and the flags stay, and the variation the course was charted in goes
+    with it. Returns the new waypoint."""
     if not (0 <= i < plan.count):
         raise model.FlightPlanError(f"index {i} out of range")
     k, j = plan.locate(i)
@@ -349,7 +350,7 @@ def straight_in(plan: model.FlightPlan, i: int) -> model.Waypoint:
     wp = legs[j]
     if not is_course_reversal(wp):
         raise model.FlightPlanError(f"NO COURSE REVERSAL AT {wp.id}")
-    legs[j] = wp.copy(pt="TF", crs=None, dst=0.0, turn="")
+    legs[j] = wp.copy(pt="TF", crs=None, dst=0.0, turn="", crsvar="")
     return legs[j]
 
 
@@ -364,7 +365,8 @@ def fly_course_reversal(plan: model.FlightPlan, i: int,
                         coded: model.Waypoint) -> model.Waypoint:
     """Fly the course reversal after all (NOPT2, pyEfis #1092): undo
     straight_in at flat waypoint *i*, the plain fix it left. *coded* is the
-    slot as it was before; its course, leg length and turn come back, so
+    slot as it was before; its course, leg length, turn and charted
+    variation come back, so
     the hold or procedure turn is the one the procedure loaded. Returns the
     new waypoint."""
     if not (0 <= i < plan.count):
@@ -374,7 +376,8 @@ def fly_course_reversal(plan: model.FlightPlan, i: int,
     wp = legs[j]
     if not is_straight_in_of(wp, coded):
         raise model.FlightPlanError(f"NO COURSE REVERSAL AT {wp.id}")
-    legs[j] = wp.copy(pt=coded.pt, crs=coded.crs, dst=coded.dst, turn=coded.turn)
+    legs[j] = wp.copy(pt=coded.pt, crs=coded.crs, dst=coded.dst, turn=coded.turn,
+                      crsvar=coded.crsvar)
     return legs[j]
 
 

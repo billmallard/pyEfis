@@ -34,6 +34,11 @@ fix-gateway ``doc/flightplan_keys.md``):
   course, drawn as "to be vectored" (guardrail 4: the box flies no heading,
   so the map draws none past the stub either).
 
+Every coded course is made true with the variation it was charted in, the
+slot's ``FPLfCRSVAR``, else the live ``MAGVAR`` (:func:`coded_true`), the
+one conversion the engine makes (fix-gateway CRSVAR2). With the live value
+instead, the KHKY ILS RWY 24 final was drawn 2 deg off the course flown.
+
 Fly-by turns (TURN3, AER-5418): :func:`apply_flyby_turns` rounds each
 fix the engine will turn at by anticipation into the arc it flies, sized
 from the engine's own ``FPLfTA`` (fix-gateway ``doc/flightplan_keys.md``).
@@ -146,6 +151,28 @@ def _true(crs_mag, magvar):
     """Magnetic -> true with ``MAGVAR`` positive west (MAG = TRUE + VAR),
     the convention the engine converts ``FPLfCRS`` with."""
     return (crs_mag - magvar) % 360.0
+
+
+def slot_variation(w, magvar):
+    """The variation slot *w*'s coded course was charted in (``FPLfCRSVAR``,
+    degrees positive west), else *magvar*, the live ``MAGVAR``. Text the
+    engine would refuse (``BADVAR``) reads as none: that route is never
+    loaded, so the map does not draw it."""
+    text = getattr(w, "crsvar", "") or ""
+    if not text:
+        return magvar
+    try:
+        var = float(text)
+    except (TypeError, ValueError):
+        return magvar
+    return var if -180.0 <= var <= 180.0 else magvar
+
+
+def coded_true(w, magvar, course=None):
+    """Slot *w*'s coded course, or *course* read off it, made true as the
+    engine does (``course_true``): with *w*'s charted variation, else
+    *magvar*."""
+    return _true(w.crs if course is None else course, slot_variation(w, magvar))
 
 
 class _Local:
@@ -311,18 +338,25 @@ def procedure_turn_inbound(slots, i):
     the engine picks it (``_pt_inbound_mag``): the ``CF`` to the same fix
     after it, else the first ``CF`` up to the MAP, else what the coded 45 deg
     offset gives."""
+    return _procedure_turn_inbound(slots, i)[0]
+
+
+def _procedure_turn_inbound(slots, i):
+    """``(course, slot)``: :func:`procedure_turn_inbound` and the slot it
+    was read from, whose charted variation makes it true (the engine's
+    ``_pt_inbound``): the ``CF``, or the ``PI`` itself for the offset."""
     w = slots[i]
     coded = (w.crs + 180.0 + (PT_OFFSET_DEG if w.turn == "R" else -PT_OFFSET_DEG)) % 360.0
     first = None
     for n in slots[i + 1:]:
         if (n.pt or "").upper() == "CF" and abs(_wrap180(n.crs - coded)) <= PT_INBOUND_TOLERANCE_DEG:
             if model.same_fix(n, w):
-                return n.crs
+                return n.crs, n
             if first is None:
-                first = n.crs
+                first = n
         if n.role == "map":
             break
-    return coded if first is None else first
+    return (coded, w) if first is None else (first.crs, first)
 
 
 def procedure_turn_next_out(slots, i, outbound_true):
@@ -386,7 +420,8 @@ def _has_point(slot):
 def build_leg_paths(slots, magvar=0.0):
     """``[LegPath, ...]`` for every leg of *slots* (``fixbridge.RouteSlot``
     in slot order), one per slot after the first. *magvar* is ``MAGVAR``
-    (positive west), used to turn the coded magnetic courses true."""
+    (positive west), used to turn a coded magnetic course true where its
+    slot carries no charted variation (:func:`coded_true`)."""
     out = []
     if not slots:
         return out
@@ -399,7 +434,7 @@ def build_leg_paths(slots, magvar=0.0):
         leg = LegPath(to_slot=i + 1, origin=pos)
         pt = (w.pt or "TF").upper()
         if pt in NO_FIX_PTS:
-            crs = _true(w.crs, magvar)
+            crs = coded_true(w, magvar)
             if pt == "CA":
                 d = geo.distance_nm(pos[0], pos[1], *fix) if _has_point(w) else 0.0
                 length = min(max(d, 0.5), 10.0) if d else COURSE_STUB_NM
@@ -410,14 +445,14 @@ def build_leg_paths(slots, magvar=0.0):
             leg.points = [pos, end]
             pos, course = end, crs
         elif pt == "FM":
-            crs = _true(w.crs, magvar)
+            crs = coded_true(w, magvar)
             end = geo.destination_point(fix[0], fix[1], crs, VECTOR_STUB_NM)
             leg.points = [pos, fix]
             leg.pattern = [fix, end]
             leg.vector = True
             pos, course = end, crs
         elif pt == "CF":
-            crs = _true(w.crs, magvar)
+            crs = coded_true(w, magvar)
             d = max(geo.distance_nm(pos[0], pos[1], *fix), 0.1)
             start = geo.destination_point(fix[0], fix[1], (crs + 180.0) % 360.0, d)
             leg.points = [start, fix] if geo.distance_nm(*start, *pos) > 0.05 else [pos, fix]
@@ -440,18 +475,20 @@ def build_leg_paths(slots, magvar=0.0):
             course = geo.initial_bearing(pos[0], pos[1], *fix) if pos != fix else course
             pos = fix
             if pt == "FA":
-                crs = _true(w.crs, magvar)
+                crs = coded_true(w, magvar)
                 end = geo.destination_point(fix[0], fix[1], crs, COURSE_STUB_NM)
                 leg.pattern = [fix, end]
                 pos, course = end, crs
             elif pt in HOLD_PTS and w.turn in ("L", "R") and w.dst > 0:
-                inbound = _true(w.crs, magvar)
+                inbound = coded_true(w, magvar)
                 leg.pattern = hold_pattern(fix, inbound, w.turn, w.dst)
                 course = inbound
             elif pt == "PI" and w.turn in ("L", "R") and w.dst > 0:
-                inbound = _true(procedure_turn_inbound(slots, i), magvar)
+                course, src = _procedure_turn_inbound(slots, i)
+                inbound = coded_true(src, magvar, course)
                 out_nm = procedure_turn_next_out(slots, i, (inbound + 180.0) % 360.0)
-                leg.pattern = procedure_turn_pattern(fix, _true(w.crs, magvar), inbound, w.turn, w.dst, out_nm)
+                leg.pattern = procedure_turn_pattern(fix, coded_true(w, magvar), inbound, w.turn, w.dst,
+                                                     out_nm)
                 pos, course = leg.pattern[-1], inbound
         out.append(leg)
     return out
@@ -495,7 +532,7 @@ def _turn_anchor(k, slots, magvar, act_leg, fr):
     if k == act_leg and fr is not None:
         return fr
     if (w.pt or "TF").upper() == "CF":
-        back = (_true(w.crs, magvar) + 180.0) % 360.0
+        back = (coded_true(w, magvar) + 180.0) % 360.0
         return geo.destination_point(w.lat, w.lon, back, CF_ANCHOR_NM)
     p = slots[k - 2]
     return (p.lat, p.lon)

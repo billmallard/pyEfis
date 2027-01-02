@@ -896,9 +896,10 @@ class FlightPlan(QWidget):
     def _with_off_bus_fields(self, plan, seq):
         """*plan*, read off the bus at *seq*, with the fields the bus does
         not carry put back from this page's commit of it (FPA2, AER-6419):
-        each waypoint's name, alt_ft, comment and extra, each segment's
-        cycle and extra (the bus has one FPLDBCYC for the plan), and the
-        plan's comment, created, modified, source and extra. Without them
+        each waypoint's name, alt_ft, comment and extra (and its charted
+        variation on a gateway without ``FPLfCRSVAR``, CRSVAR3), each
+        segment's cycle and extra (the bus has one FPLDBCYC for the plan),
+        and the plan's comment, created, modified, source and extra. Without them
         Store rewrote a stored route bare. Only when *seq* is that commit
         and its fixes and segments are still the ones on the bus; a route
         another writer committed (the map, a second display) is the bus's
@@ -909,12 +910,15 @@ class FlightPlan(QWidget):
         if ([(s.kind, s.ident, [w.id for w in s.legs]) for s in plan.segments]
                 != [(s.kind, s.ident, [w.id for w in s.legs]) for s in mine.segments]):
             return plan
+        keep_crsvar = not getattr(self._bridge, "crsvar", False)
         for seg, own in zip(plan.segments, mine.segments):
             seg.cycle = own.cycle
             seg.extra = dict(own.extra)
             for wp, w in zip(seg.legs, own.legs):
                 wp.name, wp.alt_ft, wp.comment = w.name, w.alt_ft, w.comment
                 wp.extra = dict(w.extra)
+                if keep_crsvar:
+                    wp.crsvar = w.crsvar
         plan.comment, plan.created, plan.modified = mine.comment, mine.created, mine.modified
         plan.source, plan.extra = mine.source, dict(mine.extra)
         return plan
