@@ -1,0 +1,120 @@
+8686e80194bcae479e247c5b1c6091f4f1659177
+d73f142d5aa13d163302d669934675279fbf29ad
+8686e80194bcae479e247c5b1c6091f4f1659177
+d73f142d5aa13d163302d669934675279fbf29ad
+owner=Claude-session-for-Bill
+issue=pyEfis#1214
+repo=pyEfis
+branch=bench/dev-plus-pturn2
+since=2027-01-02T01:50:52Z
+2027-01-02T02:38:51Z sitlbench in attitude
+2027-01-02T02:38:52Z submit: {
+ "id": "fc06a55d6cdd",
+ "position": 1,
+ "blocked_now": "outside the flying window 23:00-06:00 America/Chicago"
+}
+2027-01-02T02:38:52Z session fc06a55d6cdd
+fc06a55d6cdd
+2027-01-02T05:01:40Z holding
+hold asked
+2027-01-02T05:01:52Z bench lock held: 2027-01-02T05:01:42Z lock held
+started
+{"apcaps": "AP,FD,LVL,HDG,NAV,IAS,VS,ALT,DISC", "ilcaps": "HDG,TRK,ALT,VS,IAS,PATT,RATT", "fplstate": "3", "gpssrc": "0", "navsrc": "2.0"}
+2027-01-02T05:02:04Z release: {
+ "id": "fc06a55d6cdd",
+ "phase": "holding",
+ "released": true
+}
+2027-01-02T05:02:05Z GO written
+2027-01-02T05:02:05Z state=flying phase=holding | 2027-01-02T05:02:06Z GO
+2027-01-02T05:02:21Z state=flying phase=flying | 2027-01-02T05:02:08Z page {"t": 1798866128.5, "event": "direct-to active", "shot": "050208_dto_active.png"}
+2027-01-02T05:02:37Z state=flying phase=flying | 2027-01-02T05:02:35Z engine {"t": 1798866155.1, "leg": "1", "phase": "TERM", "wp": "BZM", "state": "2", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "", "fplmsg": "", "wpdis": 4.9424522311111225, "crs": 231.687461550
+2027-01-02T05:02:52Z state=flying phase=flying | 2027-01-02T05:02:50Z throttle 0.606 gs 112.82609095770263
+2027-01-02T05:03:08Z state=flying phase=flying | 2027-01-02T05:03:05Z throttle 0.626 gs 116.54866522499084
+2027-01-02T05:03:24Z state=flying phase=flying | 2027-01-02T05:03:05Z throttle 0.626 gs 116.54866522499084
+2027-01-02T05:03:40Z state=flying phase=flying | 2027-01-02T05:03:05Z throttle 0.626 gs 116.54866522499084
+2027-01-02T05:03:56Z state=flying phase=flying | 2027-01-02T05:03:05Z throttle 0.626 gs 116.54866522499084
+2027-01-02T05:04:12Z state=flying phase=flying | 2027-01-02T05:04:05Z throttle 0.606 gs 131.79049356134033
+2027-01-02T05:04:27Z state=flying phase=flying | 2027-01-02T05:04:20Z throttle 0.586 gs 131.80566501223754
+2027-01-02T05:04:43Z state=flying phase=flying | 2027-01-02T05:04:35Z throttle 0.566 gs 130.25568552145384
+2027-01-02T05:04:59Z state=flying phase=flying | 2027-01-02T05:04:57Z engine {"t": 1798866297.3, "leg": "2", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BZM -> TAWBA", "wpdis": 5.866493502052422, "c
+2027-01-02T05:05:15Z state=flying phase=flying | 2027-01-02T05:04:57Z engine {"t": 1798866297.3, "leg": "2", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BZM -> TAWBA", "wpdis": 5.866493502052422, "c
+2027-01-02T05:05:31Z state=flying phase=flying | 2027-01-02T05:04:57Z engine {"t": 1798866297.3, "leg": "2", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BZM -> TAWBA", "wpdis": 5.866493502052422, "c
+2027-01-02T05:05:47Z state=flying phase=flying | 2027-01-02T05:04:57Z engine {"t": 1798866297.3, "leg": "2", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BZM -> TAWBA", "wpdis": 5.866493502052422, "c
+2027-01-02T05:06:03Z state=flying phase=flying | 2027-01-02T05:04:57Z engine {"t": 1798866297.3, "leg": "2", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BZM -> TAWBA", "wpdis": 5.866493502052422, "c
+2027-01-02T05:06:19Z state=flying phase=flying | 2027-01-02T05:04:57Z engine {"t": 1798866297.3, "leg": "2", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BZM -> TAWBA", "wpdis": 5.866493502052422, "c
+2027-01-02T05:06:34Z state=flying phase=flying | 2027-01-02T05:04:57Z engine {"t": 1798866297.3, "leg": "2", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BZM -> TAWBA", "wpdis": 5.866493502052422, "c
+2027-01-02T05:06:50Z state=flying phase=flying | 2027-01-02T05:04:57Z engine {"t": 1798866297.3, "leg": "2", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BZM -> TAWBA", "wpdis": 5.866493502052422, "c
+2027-01-02T05:07:06Z state=flying phase=flying | 2027-01-02T05:07:05Z throttle 0.586 gs 119.9386762462921
+2027-01-02T05:07:22Z state=flying phase=flying | 2027-01-02T05:07:05Z throttle 0.586 gs 119.9386762462921
+2027-01-02T05:07:38Z state=flying phase=flying | 2027-01-02T05:07:05Z throttle 0.586 gs 119.9386762462921
+2027-01-02T05:07:54Z state=flying phase=flying | 2027-01-02T05:07:51Z engine {"t": 1798866471.7, "leg": "3", "phase": "PTURN", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 0.06134429941671488
+2027-01-02T05:08:10Z state=flying phase=flying | 2027-01-02T05:08:06Z throttle 0.566 gs 131.4898823104248
+2027-01-02T05:08:26Z state=flying phase=flying | 2027-01-02T05:08:21Z throttle 0.546 gs 136.83604652453613
+2027-01-02T05:08:41Z state=flying phase=flying | 2027-01-02T05:08:38Z engine {"t": 1798866518.7, "leg": "3", "phase": "PTURN", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "GPS mistrack: 84 deg off", "fplmsg": "SEQ TAWBA -> TAWBA", "wpd
+2027-01-02T05:08:57Z state=flying phase=flying | 2027-01-02T05:08:51Z throttle 0.506 gs 139.12393987875365
+2027-01-02T05:09:13Z state=flying phase=flying | 2027-01-02T05:09:06Z throttle 0.486 gs 137.6675102533264
+2027-01-02T05:09:29Z state=flying phase=flying | 2027-01-02T05:09:21Z throttle 0.466 gs 135.64064593844603
+2027-01-02T05:09:45Z state=flying phase=flying | 2027-01-02T05:09:33Z engine {"t": 1798866573.6, "leg": "3", "phase": "PTURN", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 1.6902371324127592
+2027-01-02T05:10:01Z state=flying phase=flying | 2027-01-02T05:09:51Z throttle 0.486 gs 117.71914340322876
+2027-01-02T05:10:17Z state=flying phase=flying | 2027-01-02T05:10:06Z throttle 0.506 gs 110.7585692306671
+2027-01-02T05:10:33Z state=flying phase=flying | 2027-01-02T05:10:21Z throttle 0.526 gs 107.25087194485474
+2027-01-02T05:10:48Z state=flying phase=flying | 2027-01-02T05:10:36Z throttle 0.546 gs 106.5261941712799
+2027-01-02T05:11:04Z state=flying phase=flying | 2027-01-02T05:10:51Z throttle 0.566 gs 107.39107810006713
+2027-01-02T05:11:20Z state=flying phase=flying | 2027-01-02T05:11:06Z throttle 0.586 gs 110.55042522935486
+2027-01-02T05:11:36Z state=flying phase=flying | 2027-01-02T05:11:21Z throttle 0.606 gs 115.00873329821776
+2027-01-02T05:11:52Z state=flying phase=flying | 2027-01-02T05:11:21Z throttle 0.606 gs 115.00873329821776
+2027-01-02T05:12:07Z state=flying phase=flying | 2027-01-02T05:11:21Z throttle 0.606 gs 115.00873329821776
+2027-01-02T05:12:24Z state=flying phase=flying | 2027-01-02T05:11:21Z throttle 0.606 gs 115.00873329821776
+2027-01-02T05:12:39Z state=flying phase=flying | 2027-01-02T05:11:21Z throttle 0.606 gs 115.00873329821776
+2027-01-02T05:12:55Z state=flying phase=flying | 2027-01-02T05:11:21Z throttle 0.606 gs 115.00873329821776
+2027-01-02T05:13:11Z state=flying phase=flying | 2027-01-02T05:13:11Z engine {"t": 1798866791.7, "leg": "4", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 5.4925855736094515, 
+2027-01-02T05:13:27Z state=flying phase=flying | 2027-01-02T05:13:22Z throttle 0.566 gs 134.34724638116455
+2027-01-02T05:13:43Z state=flying phase=flying | 2027-01-02T05:13:37Z throttle 0.546 gs 139.56259205337523
+2027-01-02T05:13:59Z state=flying phase=flying | 2027-01-02T05:13:52Z throttle 0.526 gs 141.64355749520874
+2027-01-02T05:14:14Z state=flying phase=flying | 2027-01-02T05:14:07Z throttle 0.506 gs 141.58801782403563
+2027-01-02T05:14:30Z state=flying phase=flying | 2027-01-02T05:14:22Z throttle 0.486 gs 140.04695137527466
+2027-01-02T05:14:46Z state=flying phase=flying | 2027-01-02T05:14:42Z engine {"t": 1798866882.7, "leg": "4", "phase": "LNAV", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 1.9988665341697813,
+2027-01-02T05:15:02Z state=flying phase=flying | 2027-01-02T05:14:42Z engine {"t": 1798866882.7, "leg": "4", "phase": "LNAV", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 1.9988665341697813,
+2027-01-02T05:15:18Z state=flying phase=flying | 2027-01-02T05:15:07Z throttle 0.486 gs 115.34690983273315
+2027-01-02T05:15:34Z state=flying phase=flying | 2027-01-02T05:15:22Z throttle 0.506 gs 109.40997851550293
+2027-01-02T05:15:50Z state=flying phase=flying | 2027-01-02T05:15:47Z engine {"t": 1798866947.0, "leg": "5", "phase": "LNAV", "wp": "RW24", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "", "fplmsg": "SEQ TAWBA -> RW24", "wpdis": 4.330782568248667, "cr
+2027-01-02T05:16:06Z state=flying phase=flying | 2027-01-02T05:15:52Z throttle 0.546 gs 109.33877057661438
+2027-01-02T05:16:21Z state=flying phase=flying | 2027-01-02T05:15:52Z throttle 0.546 gs 109.33877057661438
+2027-01-02T05:16:37Z state=flying phase=flying | 2027-01-02T05:16:37Z throttle 0.526 gs 134.82169902740478
+2027-01-02T05:16:53Z state=flying phase=flying | 2027-01-02T05:16:54Z press DISC
+2027-01-02T05:17:09Z state=flying phase=flying | 2027-01-02T05:16:56Z record {'t': 1798867016.572, 'step': 'disc', 'verb': 'DISC', 'disengaged_after_s': 0.3, 'sim_released_after_s': 0.0, 'air': {'pitch': -2.06, 'roll': 4.08, 'hdg_mag': 242.04, 'ias': 132.94, 'alt': 215
+2027-01-02T05:17:09Z flight done: ending the session
+2027-01-02T05:17:10Z cancel: {
+ "id": "fc06a55d6cdd",
+ "state": "flying"
+}
+2027-01-02T05:17:10Z final: {
+ "id": "fc06a55d6cdd",
+ "requester": "AVIONICS",
+ "issue": "AER-9686",
+ "profile": "D:/Users/wpballard/Documents/github/xplane-bench/runs\inline_profiles\f59a50cc-pturn2-khky-i24-bzm.yaml",
+ "aircraft": "sr22",
+ "estimate_s": 3060.0,
+ "state": "flying",
+ "controller": {
+  "kind": "external",
+  "data_out": "10.110.10.241:49001",
+  "hold_s": 600.0,
+  "data_out_slot": 42,
+  "data_rate_hz": 50
+ },
+ "guard": null,
+ "phase": "flying",
+ "any_time": false,
+ "submitted": "2027-01-02T02:38:51+00:00",
+ "run_dir": "D:\Users\wpballard\Documents\github\xplane-bench\runs\20270102T050001Z-pturn2-khky-i24-bzm",
+ "result": null,
+ "blocked": null,
+ "started": "2027-01-02T05:00:01+00:00"
+}
+flythrough:
+2027-01-02T05:01:42Z lock held
+2027-01-02T05:17:04Z flight ended: actions.jsonl DONE fix.jsonl flight.log flight.out fpl.before.json fpl.before.md5 GO hold.log hold.out kiosk kiosk_before.png legs.jsonl LOCKED page.jsonl READY shots steps.jsonl truth.jsonl 
+2027-01-02T05:17:10Z fixgw up with the bench's own plan: 06b9955c533f177b52a85a56a3becafd  /home/pyefis/makerplane/fixgw/config/flightplan_state.json
+2027-01-02T05:17:36Z collected into /paperclip/instances/default/workspaces/0508322b-8f58-4fd4-8ed3-8cf49de65b52/AER-9686/docs/evidence/pturn2/coupled/f1

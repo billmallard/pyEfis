@@ -1,0 +1,84 @@
+2027-01-02T05:02:06Z GO
+2027-01-02T05:02:06Z record {'t': 1798866126.335, 'step': 'preflight', 'offered_after_s': 0.0, 'inputs': {'ROLL': ['1.7319060564041138', ''], 'PITCH': ['-7.750247478485107', ''], 'TRACK': ['224.06105041503906', ''], 'ALT': ['4187.18994140625', ''], 'VS': ['-947.6062622070312', ''], 'HEAD': ['231.52391052246094', ''], 'TAS': ['113.81410389047241', ''], 'IAS': ['98.5516128540039', ''], 'MAGVAR': ['7.894900321960449', '']}, 'ilcaps': 'HDG,TRK,ALT,VS,IAS,PATT,RATT', 'apcaps': 'AP,FD,LVL,HDG,NAV,IAS,VS,ALT,DISC', 'air': {'pitch': -7.61, 'roll': 2.12, 'hdg_mag': 231.51, 'ias': 98.34, 'alt': 4186.79, 'trim': 0.0, 'servos': 0.0, 'ov_fd': 0.0, 'thr': 1.0}, 'vs': -1571, 'state': {'APENG': 'False', 'APLAT': '', 'APVERT': '', 'APVERTARM': '', 'APALTCAP': 'False', 'APMSG': '', 'ILENG': 'False', 'ILMSG': '', 'APMISTRK': 'False', 'APDISC': 'False', 'APDISCSRC': '', 'APLATARM': '', 'FPLSTATE': '3', 'FPLACTLEG': '7', 'FPLXTK': '0.0', 'FPLAPR': '0'}}
+2027-01-02T05:02:06Z preflight: GPSSRC 0 FPLSTATE 3 NAVSRC 2.0
+2027-01-02T05:02:06Z press LVL
+2027-01-02T05:02:07Z page {"t": 1798866127.3, "event": "approach loaded", "slots": [["BZM", "IF", null, ""], ["TAWBA", "TF", null, "+4200"], ["TAWBA", "PI", 106.4, "+3400"], ["TAWBA", "CF", 241.0, "+2700"], ["RW24", "CF", 241.0, "@1243"], ["", "CA", 241.4, "+1700"], ["", "VI", 340.0, ""], ["BZM", "CF", 94.0, "+4000"], ["BZM", "HM", 183.0, "+4000"]], "message": "", "shot": "050207_loaded.png"}
+2027-01-02T05:02:08Z page {"t": 1798866128.3, "event": "direct-to sent", "fix": "BZM"}
+2027-01-02T05:02:08Z page {"t": 1798866128.5, "event": "direct-to active", "shot": "050208_dto_active.png"}
+2027-01-02T05:02:22Z record {'t': 1798866142.724, 'step': 'lvl', 'engaged_after_s': 0.3, 'level_after_s': 8.0, 'from_pitch': -7.6, 'from_roll': 2.1, 'from_vs': -1571, 'air': {'pitch': 1.26, 'roll': -0.05, 'hdg_mag': 232.75, 'ias': 119.64, 'alt': 4001.03, 'trim': 0.11, 'servos': 1.0, 'ov_fd': 1.0, 'thr': 0.59}, 'vs': 44, 'state': {'APENG': 'True', 'APLAT': 'LVL', 'APVERT': 'LVL', 'APVERTARM': '', 'APALTCAP': 'False', 'APMSG': '', 'ILENG': 'True', 'ILMSG': '', 'APMISTRK': 'False', 'APDISC': 'False', 'APDISCSRC': '', 'APLATARM': '', 'FPLSTATE': '2', 'FPLACTLEG': '1', 'FPLXTK': '0.005516244972613574', 'FPLAPR': '1'}}
+2027-01-02T05:02:22Z press ALT
+2027-01-02T05:02:22Z set ALTSEL 4200
+2027-01-02T05:02:23Z set VSSEL 500
+2027-01-02T05:02:23Z press VS
+2027-01-02T05:02:23Z record {'t': 1798866143.829, 'step': 'altitude', 'to_ft': 4200, 'why': 'start', 'wp': 'BZM', 'air': {'pitch': 1.24, 'roll': -0.04, 'hdg_mag': 232.74, 'ias': 119.63, 'alt': 4001.03, 'trim': 0.11, 'servos': 1.0, 'ov_fd': 1.0, 'thr': 0.9}, 'vs': 37, 'state': {'APENG': 'True', 'APLAT': 'LVL', 'APVERT': 'ALT', 'APVERTARM': '', 'APALTCAP': 'False', 'APMSG': '', 'ILENG': 'True', 'ILMSG': '', 'APMISTRK': 'False', 'APDISC': 'False', 'APDISCSRC': '', 'APLATARM': '', 'FPLSTATE': '2', 'FPLACTLEG': '1', 'FPLXTK': '0.006044277559766006', 'FPLAPR': '1'}}
+2027-01-02T05:02:33Z set HEADBUG 232
+2027-01-02T05:02:34Z press HDG
+2027-01-02T05:02:34Z press NAV
+2027-01-02T05:02:35Z record {'t': 1798866155.14, 'step': 'intercept', 'course': 231.68818036862484, 'xtk_nm': 0.010010336000968657, 'bug': 232, 'armed_after_s': 0.5, 'air': {'pitch': 4.01, 'roll': -0.23, 'hdg_mag': 232.55, 'ias': 114.63, 'alt': 4058.73, 'trim': 0.15, 'servos': 1.0, 'ov_fd': 1.0, 'thr': 0.9}, 'vs': 516, 'state': {'APENG': 'True', 'APLAT': 'GPS', 'APVERT': 'VS', 'APVERTARM': 'ALT', 'APALTCAP': 'False', 'APMSG': '', 'ILENG': 'True', 'ILMSG': '', 'APMISTRK': 'False', 'APDISC': 'False', 'APDISCSRC': '', 'APLATARM': '', 'FPLSTATE': '2', 'FPLACTLEG': '1', 'FPLXTK': '0.010120279610582712', 'FPLAPR': '1'}}
+2027-01-02T05:02:35Z record {'t': 1798866155.14, 'step': 'nav', 'captured_after_s': 0.0, 'xtk': '0.010120279610582712', 'air': {'pitch': 4.01, 'roll': -0.23, 'hdg_mag': 232.55, 'ias': 114.63, 'alt': 4058.73, 'trim': 0.15, 'servos': 1.0, 'ov_fd': 1.0, 'thr': 0.9}, 'vs': 516, 'state': {'APENG': 'True', 'APLAT': 'GPS', 'APVERT': 'VS', 'APVERTARM': 'ALT', 'APALTCAP': 'False', 'APMSG': '', 'ILENG': 'True', 'ILMSG': '', 'APMISTRK': 'False', 'APDISC': 'False', 'APDISCSRC': '', 'APLATARM': '', 'FPLSTATE': '2', 'FPLACTLEG': '1', 'FPLXTK': '0.010120279610582712', 'FPLAPR': '1'}}
+2027-01-02T05:02:35Z engine {"t": 1798866155.1, "leg": "1", "phase": "TERM", "wp": "BZM", "state": "2", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "", "fplmsg": "", "wpdis": 4.9424522311111225, "crs": 231.68746155040728, "xtk": 0.010120279610582712, "alt": 4059, "hdg": 233, "roll": -0.2}
+2027-01-02T05:02:50Z throttle 0.606 gs 112.82609095770263
+2027-01-02T05:02:54Z engine {"t": 1798866174.2, "leg": "1", "phase": "TERM", "wp": "BZM", "state": "2", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "", "wpdis": 4.3293228569152475, "crs": 231.6758993247462, "xtk": 0.007400908607740999, "alt": 4196, "hdg": 231, "roll": 0.2}
+2027-01-02T05:03:05Z throttle 0.626 gs 116.54866522499084
+2027-01-02T05:04:05Z throttle 0.606 gs 131.79049356134033
+2027-01-02T05:04:20Z throttle 0.586 gs 131.80566501223754
+2027-01-02T05:04:35Z throttle 0.566 gs 130.25568552145384
+2027-01-02T05:04:57Z engine {"t": 1798866297.3, "leg": "2", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ BZM -> TAWBA", "wpdis": 5.866493502052422, "crs": 220.53065875593475, "xtk": 0.006140162783906912, "alt": 4199, "hdg": 229, "roll": -8.4}
+2027-01-02T05:07:05Z throttle 0.586 gs 119.9386762462921
+2027-01-02T05:07:50Z engine {"t": 1798866470.1, "leg": "3", "phase": "PTURN", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 0.004256948546854566, "crs": 60.87838603722997, "xtk": -0.001625241723464207, "alt": 4200, "hdg": 221, "roll": -0.1}
+2027-01-02T05:07:50Z page {"t": 1798866470.3, "event": "page action", "action": "grab", "result": "'050750_pt_active.png'"}
+2027-01-02T05:07:50Z page {"t": 1798866470.5, "event": "page action", "action": "Fly the Course Reversal", "result": "(None, None, None)"}
+2027-01-02T05:07:50Z set ALTSEL 3400
+2027-01-02T05:07:50Z set VSSEL -500
+2027-01-02T05:07:51Z press VS
+2027-01-02T05:07:51Z record {'t': 1798866471.489, 'step': 'altitude', 'to_ft': 3400, 'why': 'procedure turn active', 'wp': 'TAWBA', 'air': {'pitch': 1.5, 'roll': -3.9, 'hdg_mag': 220.55, 'ias': 116.01, 'alt': 4200.09, 'trim': 0.13, 'servos': 1.0, 'ov_fd': 1.0, 'thr': 0.59}, 'vs': 11, 'state': {'APENG': 'True', 'APLAT': 'GPS', 'APVERT': 'ALT', 'APVERTARM': '', 'APALTCAP': 'False', 'APMSG': '', 'ILENG': 'True', 'ILMSG': '', 'APMISTRK': 'False', 'APDISC': 'False', 'APDISCSRC': '', 'APLATARM': '', 'FPLSTATE': '1', 'FPLACTLEG': '3', 'FPLXTK': '0.015632664907914255', 'FPLAPR': '1'}}
+2027-01-02T05:07:51Z engine {"t": 1798866471.7, "leg": "3", "phase": "PTURN", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 0.06134429941671488, "crs": 60.877861049424716, "xtk": 0.017856336602752165, "alt": 4200, "hdg": 220, "roll": -4.9}
+2027-01-02T05:08:06Z throttle 0.566 gs 131.4898823104248
+2027-01-02T05:08:21Z throttle 0.546 gs 136.83604652453613
+2027-01-02T05:08:36Z throttle 0.526 gs 139.0625422182312
+2027-01-02T05:08:38Z engine {"t": 1798866518.7, "leg": "3", "phase": "PTURN", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "GPS mistrack: 84 deg off", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 1.464437610589521, "crs": 60.875640172573114, "xtk": 1.4353560150471143, "alt": 3841, "hdg": 100, "roll": -19.2}
+2027-01-02T05:08:48Z engine {"t": 1798866528.9, "leg": "3", "phase": "PTURN", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 1.6072633759829735, "crs": 60.87895208533251, "xtk": 1.6063127063911193, "alt": 3755, "hdg": 74, "roll": -19.3}
+2027-01-02T05:08:51Z throttle 0.506 gs 139.12393987875365
+2027-01-02T05:09:06Z throttle 0.486 gs 137.6675102533264
+2027-01-02T05:09:21Z throttle 0.466 gs 135.64064593844603
+2027-01-02T05:09:33Z engine {"t": 1798866573.6, "leg": "3", "phase": "PTURN", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 1.6902371324127592, "crs": 60.8925475346407, "xtk": 0.8284583238832247, "alt": 3400, "hdg": 17, "roll": -1.1}
+2027-01-02T05:09:51Z throttle 0.486 gs 117.71914340322876
+2027-01-02T05:10:06Z throttle 0.506 gs 110.7585692306671
+2027-01-02T05:10:21Z throttle 0.526 gs 107.25087194485474
+2027-01-02T05:10:36Z throttle 0.546 gs 106.5261941712799
+2027-01-02T05:10:51Z throttle 0.566 gs 107.39107810006713
+2027-01-02T05:11:06Z throttle 0.586 gs 110.55042522935486
+2027-01-02T05:11:21Z throttle 0.606 gs 115.00873329821776
+2027-01-02T05:13:07Z throttle 0.586 gs 130.0313764356079
+2027-01-02T05:13:10Z engine {"t": 1798866790.0, "leg": "4", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 5.546852500214514, "crs": 241.0533677427681, "xtk": 0.0007892355364375416, "alt": 3401, "hdg": 265, "roll": 0.2}
+2027-01-02T05:13:10Z page {"t": 1798866790.3, "event": "page action", "action": "grab", "result": "'051310_inbound_active.png'"}
+2027-01-02T05:13:10Z set ALTSEL 2700
+2027-01-02T05:13:10Z set VSSEL -500
+2027-01-02T05:13:11Z press VS
+2027-01-02T05:13:11Z record {'t': 1798866791.268, 'step': 'altitude', 'to_ft': 2700, 'why': 'CF TAWBA active', 'wp': 'TAWBA', 'air': {'pitch': 0.59, 'roll': -2.39, 'hdg_mag': 265.07, 'ias': 123.68, 'alt': 3400.88, 'trim': 0.08, 'servos': 1.0, 'ov_fd': 1.0, 'thr': 0.59}, 'vs': -52, 'state': {'APENG': 'True', 'APLAT': 'GPS', 'APVERT': 'ALT', 'APVERTARM': '', 'APALTCAP': 'False', 'APMSG': '', 'ILENG': 'True', 'ILMSG': '', 'APMISTRK': 'False', 'APDISC': 'False', 'APDISCSRC': '', 'APLATARM': '', 'FPLSTATE': '1', 'FPLACTLEG': '4', 'FPLXTK': '0.02250118561462229', 'FPLAPR': '1'}}
+2027-01-02T05:13:11Z engine {"t": 1798866791.7, "leg": "4", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 5.4925855736094515, "crs": 241.05284493019138, "xtk": 0.024648578831075813, "alt": 3401, "hdg": 265, "roll": -4.0}
+2027-01-02T05:13:22Z throttle 0.566 gs 134.34724638116455
+2027-01-02T05:13:37Z throttle 0.546 gs 139.56259205337523
+2027-01-02T05:13:52Z throttle 0.526 gs 141.64355749520874
+2027-01-02T05:14:07Z throttle 0.506 gs 141.58801782403563
+2027-01-02T05:14:22Z throttle 0.486 gs 140.04695137527466
+2027-01-02T05:14:37Z throttle 0.466 gs 137.06998050933836
+2027-01-02T05:14:41Z engine {"t": 1798866881.1, "leg": "4", "phase": "TERM", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 2.0604528732022973, "crs": 241.01981762749355, "xtk": 0.006006771136179654, "alt": 2700, "hdg": 242, "roll": -0.2}
+2027-01-02T05:14:42Z engine {"t": 1798866882.7, "leg": "4", "phase": "LNAV", "wp": "TAWBA", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ TAWBA -> TAWBA", "wpdis": 1.9988665341697813, "crs": 241.01922512225457, "xtk": 0.007367853712918121, "alt": 2696, "hdg": 242, "roll": -0.2}
+2027-01-02T05:15:07Z throttle 0.486 gs 115.34690983273315
+2027-01-02T05:15:22Z throttle 0.506 gs 109.40997851550293
+2027-01-02T05:15:37Z throttle 0.526 gs 106.67778262225342
+2027-01-02T05:15:45Z engine {"t": 1798866945.4, "leg": "5", "phase": "LNAV", "wp": "RW24", "state": "1", "lat": "GPS", "latarm": "", "vert": "ALT", "msg": "", "fplmsg": "SEQ TAWBA -> RW24", "wpdis": 4.375968408268776, "crs": 241.0420357496558, "xtk": 0.0016910480865364628, "alt": 2700, "hdg": 241, "roll": 0.2}
+2027-01-02T05:15:45Z page {"t": 1798866945.5, "event": "page action", "action": "grab", "result": "'051545_final_active.png'"}
+2027-01-02T05:15:45Z set ALTSEL 2000
+2027-01-02T05:15:46Z set VSSEL -500
+2027-01-02T05:15:46Z press VS
+2027-01-02T05:15:46Z record {'t': 1798866946.524, 'step': 'altitude', 'to_ft': 2000, 'why': 'RW24 active', 'wp': 'RW24', 'air': {'pitch': 2.81, 'roll': 1.76, 'hdg_mag': 241.2, 'ias': 102.22, 'alt': 2700.12, 'trim': 0.25, 'servos': 1.0, 'ov_fd': 1.0, 'thr': 0.9}, 'vs': -7, 'state': {'APENG': 'True', 'APLAT': 'GPS', 'APVERT': 'ALT', 'APVERTARM': '', 'APALTCAP': 'False', 'APMSG': '', 'ILENG': 'True', 'ILMSG': '', 'APMISTRK': 'False', 'APDISC': 'False', 'APDISCSRC': '', 'APLATARM': '', 'FPLSTATE': '1', 'FPLACTLEG': '5', 'FPLXTK': '-0.15296252197538607', 'FPLAPR': '2'}}
+2027-01-02T05:15:47Z engine {"t": 1798866947.0, "leg": "5", "phase": "LNAV", "wp": "RW24", "state": "1", "lat": "GPS", "latarm": "", "vert": "VS", "msg": "", "fplmsg": "SEQ TAWBA -> RW24", "wpdis": 4.330782568248667, "crs": 241.04160128138554, "xtk": -0.1521090219153189, "alt": 2700, "hdg": 241, "roll": 3.4}
+2027-01-02T05:15:52Z throttle 0.546 gs 109.33877057661438
+2027-01-02T05:16:37Z throttle 0.526 gs 134.82169902740478
+2027-01-02T05:16:52Z throttle 0.506 gs 137.14468099630736
+2027-01-02T05:16:54Z page {"t": 1798867014.3, "event": "page action", "action": "grab", "result": "'051654_end.png'"}
+2027-01-02T05:16:54Z record {'t': 1798867014.268, 'step': 'end', 'result': 'FINISHED', 'why': '2.0 nm from RW24', 'air': {'pitch': -1.96, 'roll': -0.26, 'hdg_mag': 241.52, 'ias': 132.88, 'alt': 2179.01, 'trim': 0.03, 'servos': 1.0, 'ov_fd': 1.0, 'thr': 0.9}, 'vs': -517, 'state': {'APENG': 'True', 'APLAT': 'GPS', 'APVERT': 'VS', 'APVERTARM': 'ALT', 'APALTCAP': 'False', 'APMSG': '', 'ILENG': 'True', 'ILMSG': '', 'APMISTRK': 'False', 'APDISC': 'False', 'APDISCSRC': '', 'APLATARM': '', 'FPLSTATE': '1', 'FPLACTLEG': '5', 'FPLXTK': '0.00862116939539868', 'FPLAPR': '2'}}
+2027-01-02T05:16:54Z press DISC
+2027-01-02T05:16:56Z record {'t': 1798867016.572, 'step': 'disc', 'verb': 'DISC', 'disengaged_after_s': 0.3, 'sim_released_after_s': 0.0, 'air': {'pitch': -2.06, 'roll': 4.08, 'hdg_mag': 242.04, 'ias': 132.94, 'alt': 2159.87, 'trim': 0.03, 'servos': 0.0, 'ov_fd': 0.0, 'thr': 0.9}, 'vs': -528, 'state': {'APENG': 'False', 'APLAT': 'GPS', 'APVERT': 'VS', 'APVERTARM': 'ALT', 'APALTCAP': 'False', 'APMSG': '', 'ILENG': 'False', 'ILMSG': '', 'APMISTRK': 'False', 'APDISC': 'True', 'APDISCSRC': 'PILOT', 'APLATARM': '', 'FPLSTATE': '1', 'FPLACTLEG': '5', 'FPLXTK': '0.00866185078558527', 'FPLAPR': '2'}}

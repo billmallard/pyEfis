@@ -1,0 +1,40 @@
+{"t": 0.8, "msg": "route", "fixes": ["HAPRI", "BZM"], "start_at": "BZM"}
+{"t": 1.4, "msg": "preferences edited for this session: {'_snd_use_ip_42': '1', '_snd_ip_str_42': '10.110.10.241', '_snd_pt_str_42': '49001'}"}
+{"t": 46.5, "msg": "X-Plane flying after 45 s"}
+{"t": 91.3, "msg": "up to speed", "unpause_s": 39.6, "speed_s": 4.2}
+{"t": 92.1, "msg": "upset guard armed", "max_bank_deg": 60.0, "max_pitch_up_deg": 30.0, "max_pitch_down_deg": 25.0, "max_kias": 205.0}
+{"t": 92.1, "msg": "handed over: X-Plane autopilot off, throttle hold off, servo guard off", "data_out": "10.110.10.241:49001", "slot": 42, "data_rate_hz": 50}
+{"t": 92.1, "msg": "holding paused for the external controller", "hold_s": 600.0}
+{"t": 123.2, "msg": "released by the requester", "waited_s": 31.0}
+{"t": 123.7, "msg": "unpaused: the external controller is flying"}
+{"t": 154.1, "msg": "status", "ias": 113, "alt_ft": 4083, "hdg": 232, "trk": 224, "roll": -0.9, "vs_fpm": 476}
+{"t": 184.5, "msg": "status", "ias": 110, "alt_ft": 4203, "hdg": 232, "trk": 224, "roll": 0.3, "vs_fpm": -21}
+{"t": 215.0, "msg": "status", "ias": 119, "alt_ft": 4201, "hdg": 232, "trk": 224, "roll": 0.1, "vs_fpm": -1}
+{"t": 245.5, "msg": "status", "ias": 124, "alt_ft": 4201, "hdg": 232, "trk": 224, "roll": 0.0, "vs_fpm": -4}
+{"t": 276.1, "msg": "status", "ias": 122, "alt_ft": 4200, "hdg": 232, "trk": 224, "roll": -0.0, "vs_fpm": -4}
+{"t": 306.5, "msg": "status", "ias": 117, "alt_ft": 4201, "hdg": 221, "trk": 213, "roll": -1.6, "vs_fpm": -3}
+{"t": 337.2, "msg": "status", "ias": 115, "alt_ft": 4201, "hdg": 220, "trk": 212, "roll": 0.3, "vs_fpm": 0}
+{"t": 367.6, "msg": "status", "ias": 114, "alt_ft": 4201, "hdg": 221, "trk": 213, "roll": 0.1, "vs_fpm": 0}
+{"t": 398.1, "msg": "status", "ias": 113, "alt_ft": 4201, "hdg": 221, "trk": 213, "roll": 0.0, "vs_fpm": 0}
+{"t": 428.6, "msg": "status", "ias": 113, "alt_ft": 4201, "hdg": 221, "trk": 213, "roll": 0.1, "vs_fpm": 5}
+{"t": 459.1, "msg": "status", "ias": 116, "alt_ft": 4201, "hdg": 221, "trk": 213, "roll": 0.0, "vs_fpm": 0}
+{"t": 489.6, "msg": "status", "ias": 126, "alt_ft": 4049, "hdg": 168, "trk": 160, "roll": -18.1, "vs_fpm": -496}
+{"t": 520.2, "msg": "status", "ias": 132, "alt_ft": 3795, "hdg": 89, "trk": 80, "roll": -19.3, "vs_fpm": -502}
+{"t": 550.7, "msg": "status", "ias": 130, "alt_ft": 3542, "hdg": 21, "trk": 13, "roll": -5.0, "vs_fpm": -500}
+{"t": 581.2, "msg": "status", "ias": 118, "alt_ft": 3398, "hdg": 18, "trk": 10, "roll": 2.5, "vs_fpm": 38}
+{"t": 611.6, "msg": "status", "ias": 103, "alt_ft": 3400, "hdg": 47, "trk": 39, "roll": 4.6, "vs_fpm": 4}
+{"t": 642.2, "msg": "status", "ias": 102, "alt_ft": 3400, "hdg": 76, "trk": 68, "roll": 15.4, "vs_fpm": 7}
+{"t": 672.6, "msg": "status", "ias": 107, "alt_ft": 3402, "hdg": 109, "trk": 102, "roll": -0.6, "vs_fpm": 0}
+{"t": 703.1, "msg": "status", "ias": 116, "alt_ft": 3401, "hdg": 106, "trk": 98, "roll": -6.6, "vs_fpm": -8}
+{"t": 733.7, "msg": "status", "ias": 121, "alt_ft": 3401, "hdg": 29, "trk": 21, "roll": -17.7, "vs_fpm": -1}
+{"t": 764.2, "msg": "status", "ias": 123, "alt_ft": 3401, "hdg": 309, "trk": 301, "roll": -17.5, "vs_fpm": 0}
+{"t": 794.6, "msg": "status", "ias": 125, "alt_ft": 3366, "hdg": 252, "trk": 244, "roll": -18.1, "vs_fpm": -434}
+{"t": 825.1, "msg": "status", "ias": 135, "alt_ft": 3120, "hdg": 238, "trk": 229, "roll": 1.2, "vs_fpm": -498}
+{"t": 855.7, "msg": "status", "ias": 135, "alt_ft": 2864, "hdg": 241, "trk": 233, "roll": 0.0, "vs_fpm": -501}
+{"t": 886.1, "msg": "status", "ias": 124, "alt_ft": 2696, "hdg": 242, "trk": 233, "roll": -0.2, "vs_fpm": 35}
+{"t": 916.6, "msg": "status", "ias": 106, "alt_ft": 2700, "hdg": 241, "trk": 233, "roll": 0.1, "vs_fpm": 0}
+{"t": 947.1, "msg": "status", "ias": 103, "alt_ft": 2689, "hdg": 246, "trk": 238, "roll": 9.4, "vs_fpm": -298}
+{"t": 977.7, "msg": "status", "ias": 123, "alt_ft": 2449, "hdg": 245, "trk": 237, "roll": -2.0, "vs_fpm": -491}
+{"t": 1008.3, "msg": "status", "ias": 133, "alt_ft": 2196, "hdg": 242, "trk": 233, "roll": -0.3, "vs_fpm": -497}
+{"t": 1029.1, "msg": "session end", "outcome": "cancelled", "reason": "cancelled by the requester"}
+{"t": 1035.0, "msg": "preferences restored from snapshot"}
