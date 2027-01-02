@@ -1302,13 +1302,4 @@ class FlightPlanLayer(MapLayer):
                 QPointF(c.x(), c.y() - r),
                 QPointF(c.x() + r * 0.87, c.y() + r * 0.5),
                 QPointF(c.x() - r * 0.87, c.y() + r * 0.5)]))
-        elif wtype == "user":
-            p.setBrush(QBrush(color))
-            p.drawPolygon(QPolygonF([
-                QPointF(c.x(), c.y() - r), QPointF(c.x() + r, c.y()),
-                QPointF(c.x(), c.y() + r), QPointF(c.x() - r, c.y())]))
-        elif wtype == "map":
-            p.setBrush(QBrush(color))
-            p.drawRect(QRectF(c.x() - r * 0.8, c.y() - r * 0.8, r * 1.6, r * 1.6))
-        else:  # airport / unknown
-            p.drawEllipse(c, r, r)
+        elif wty

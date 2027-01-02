@@ -69,6 +69,21 @@ def test_active_cf_after_the_turn_is_drawn_from_the_intercept():
     assert geo.distance_nm(*start, *TAWBA) < 10.0
 
 
+def test_active_cf_with_a_turn_at_its_fix_is_still_drawn_from_the_intercept():
+    # On the bench the engine anticipates a small turn at TAWBA onto RW24
+    # (FPLfTA 0.019 NM). The layer rounds it on a copy of the paths
+    # (apply_flyby_turns, as FlightPlanLayer._apply_turns), which redraws
+    # the active leg from the FROM point only after a direct-to.
+    route, paths = _khky()
+    route.waypoints.append(_slot("RW24", 35.74498333, -81.37956111, pt="CF", crs=241.0))
+    paths = fp_legs.build_leg_paths(route.waypoints, MAGVAR)
+    anchor = _cf_anchor(TAWBA, 241.0)
+    lead = fp_legs.apply_flyby_turns(paths, route.waypoints, [0.0, 0.0, 0.019, 0.0], MAGVAR, 3, anchor)
+    draws = fp_layer.build_leg_draws(route, _engine_at(3, anchor, TAWBA, FPLPHASE="TERM"), paths, lead=lead)
+    assert _active(draws) == [("path", 1)]
+    assert geo.distance_nm(*paths[1].points[0], *paths[0].pattern[-1]) < 0.06
+
+
 def test_active_cf_entered_direct_is_drawn_on_its_course():
     # A direct-to a CF's fix is still flown on the CF's course from the
     # engine's anchor, so the map draws the course, not 50 NM of it.
