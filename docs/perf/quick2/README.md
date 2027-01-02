@@ -147,11 +147,11 @@ Each row: the HSI's rectangle on the screen (scrot of the X screen, grim of the 
 rectangle from `save_screenshot`'s grab, 1:1. The grab's SVS is blank. On X11 that is expected (`CLAUDE.md`,
 AER-2002); on the Pi the grab shows it white.
 
-![Beelink: the HSI over the SVS on screen and in save_screenshot, widgets, QQuickWidget, QQuickWidget stack-on-top, window container, 1:1](https://raw.githubusercontent.com/billmallard/pyEfis/SHA/docs/images/aer-9674/beelink/hsi.png)
+![Beelink: the HSI over the SVS on screen and in save_screenshot, widgets, QQuickWidget, QQuickWidget stack-on-top, window container, 1:1](https://raw.githubusercontent.com/billmallard/pyEfis/0550e1ffb7922f9a50cc2ffa3ce7d9a2eaab4fa0/docs/images/aer-9674/beelink/hsi.png)
 
-![Pi 5: the same four ways, 1:1](https://raw.githubusercontent.com/billmallard/pyEfis/SHA/docs/images/aer-9674/pi5/hsi.png)
+![Pi 5: the same four ways, 1:1](https://raw.githubusercontent.com/billmallard/pyEfis/0550e1ffb7922f9a50cc2ffa3ce7d9a2eaab4fa0/docs/images/aer-9674/pi5/hsi.png)
 
-![Beelink: the main window with the system menu open, widgets, stack-on-top and container, half size](https://raw.githubusercontent.com/billmallard/pyEfis/SHA/docs/images/aer-9674/beelink/menu.png)
+![Beelink: the main window with the system menu open, widgets, stack-on-top and container, half size](https://raw.githubusercontent.com/billmallard/pyEfis/0550e1ffb7922f9a50cc2ffa3ce7d9a2eaab4fa0/docs/images/aer-9674/beelink/menu.png)
 
 ## What was built
 
