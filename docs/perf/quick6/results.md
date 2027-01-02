@@ -11,7 +11,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 | grab | pass | pass | pass | pass | pass |
 | GL context | pass | pass | pass | **FAIL** | pass |
 | no GL errors after the draws | pass | pass | pass | pass | pass |
-| GL draw thread | pass | pass | pass | pass | pass |
+| GL draw thread is the render thread, not the GUI thread | pass | pass | pass | **FAIL** | pass |
 | field green (GL over the item under it) | pass | pass | pass | **FAIL** | pass |
 | depth test hides the square behind | pass | pass | pass | **FAIL** | pass |
 | control: the same square in front shows | pass | pass | pass | **FAIL** | pass |
@@ -24,7 +24,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Beelink X11, frames presented: 5 frames
 - Beelink X11, grab: 400x300
 - Beelink X11, GL context: Mesa Intel(R) Graphics (ADL-N) / 4.6 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.2 / ES=False; PyOpenGL platform (its default)
-- Beelink X11, GL draw thread: thread(s) other than the GUI thread, 6 calls
+- Beelink X11, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 6 calls
 - Beelink X11, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink X11, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink X11, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -34,7 +34,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Pi labwc, frames presented: 5 frames
 - Pi labwc, grab: 400x300
 - Pi labwc, GL context: V3D 7.1.10.2 / 3.1 Mesa 25.0.7-2+rpt4 / ES=False; PyOpenGL platform (its default)
-- Pi labwc, GL draw thread: thread(s) other than the GUI thread, 7 calls
+- Pi labwc, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 7 calls
 - Pi labwc, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Pi labwc, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Pi labwc, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -44,7 +44,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Pi eglfs, frames presented: 5 frames
 - Pi eglfs, grab: 1920x1080
 - Pi eglfs, GL context: V3D 7.1.10.2 / OpenGL ES 3.1 Mesa 25.0.7-2+rpt4 / ES=True; PyOpenGL platform (its default)
-- Pi eglfs, GL draw thread: thread(s) other than the GUI thread, 8 calls
+- Pi eglfs, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 8 calls
 - Pi eglfs, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Pi eglfs, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Pi eglfs, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -55,7 +55,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Beelink offscreen, grab: 400x300
 - Beelink offscreen, GL context: Traceback (most recent call last):   File "/home/pyefis/bench-scratch/aer9706/pyEfis/tools/quick6/probe.py", line 212, in draw     self.init()   File "/home/pyefis/bench-scratch/aer9706/pyEfis/tools/quick6/probe.py", line 178, in init     gl.glGetString(gl.GL_RENDERER).decode(),     ^^^^^^^^^^^^^^^^...
 - Beelink offscreen, GL draw raised nothing: Traceback (most recent call last):   File "/home/pyefis/bench-scratch/aer9706/pyEfis/tools/quick6/probe.py", line 212, in draw     self.init()   File "/home/pyefis/bench-scratch/aer9706/pyEfis/tools/quick6/probe.py", line 178, in init     gl.glGetString(gl.GL_RENDERER).decode(),     ^^^^^^^^^^^^^^^^...
-- Beelink offscreen, GL draw thread: the GUI thread, 1 calls
+- Beelink offscreen, GL draw thread is the render thread, not the GUI thread: the GUI thread, 1 calls
 - Beelink offscreen, field green (GL over the item under it): at (390,150) got (0, 0, 255) want (0, 255, 0)
 - Beelink offscreen, depth test hides the square behind: at (200,150) got (0, 0, 255) want (0, 255, 0)
 - Beelink offscreen, control: the same square in front shows: at (40,150) got (0, 0, 255) want (255, 0, 255)
@@ -65,7 +65,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Beelink llvmpipe, frames presented: 5 frames
 - Beelink llvmpipe, grab: 400x300
 - Beelink llvmpipe, GL context: llvmpipe (LLVM 20.1.2, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.2 / ES=False; PyOpenGL platform (its default)
-- Beelink llvmpipe, GL draw thread: thread(s) other than the GUI thread, 6 calls
+- Beelink llvmpipe, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 6 calls
 - Beelink llvmpipe, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink llvmpipe, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink llvmpipe, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -81,7 +81,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 | grab | pass | pass | pass |
 | GL context | pass | pass | pass |
 | no GL errors after the draws | pass | pass | pass |
-| GL draw thread | pass | pass | pass |
+| GL draw thread is the GUI thread (basic loop) | pass | pass | pass |
 | field green (GL over the item under it) | pass | pass | pass |
 | depth test hides the square behind | pass | pass | pass |
 | control: the same square in front shows | pass | pass | pass |
@@ -93,7 +93,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Beelink X11, frames presented: 5 frames
 - Beelink X11, grab: 400x300
 - Beelink X11, GL context: Mesa Intel(R) Graphics (ADL-N) / 4.6 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.2 / ES=False; PyOpenGL platform (its default)
-- Beelink X11, GL draw thread: the GUI thread, 6 calls
+- Beelink X11, GL draw thread is the GUI thread (basic loop): the GUI thread, 6 calls
 - Beelink X11, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink X11, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink X11, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -103,7 +103,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Pi labwc, frames presented: 5 frames
 - Pi labwc, grab: 400x300
 - Pi labwc, GL context: V3D 7.1.10.2 / 3.1 Mesa 25.0.7-2+rpt4 / ES=False; PyOpenGL platform (its default)
-- Pi labwc, GL draw thread: the GUI thread, 6 calls
+- Pi labwc, GL draw thread is the GUI thread (basic loop): the GUI thread, 6 calls
 - Pi labwc, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Pi labwc, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Pi labwc, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -113,7 +113,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Pi eglfs, frames presented: 5 frames
 - Pi eglfs, grab: 1920x1080
 - Pi eglfs, GL context: V3D 7.1.10.2 / OpenGL ES 3.1 Mesa 25.0.7-2+rpt4 / ES=True; PyOpenGL platform (its default)
-- Pi eglfs, GL draw thread: the GUI thread, 7 calls
+- Pi eglfs, GL draw thread is the GUI thread (basic loop): the GUI thread, 7 calls
 - Pi eglfs, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Pi eglfs, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Pi eglfs, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -129,7 +129,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 | grab | pass | pass | pass | pass |
 | GL context | pass | pass | pass | pass |
 | no GL errors after the draws | pass | pass | pass | pass |
-| GL draw thread | pass | pass | pass | pass |
+| GL draw thread is the render thread, not the GUI thread | pass | pass | pass | pass |
 | field green (GL over the item under it) | pass | pass | pass | pass |
 | depth test hides the square behind | pass | pass | pass | pass |
 | control: the same square in front shows | pass | pass | pass | pass |
@@ -141,7 +141,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Beelink X11, frames presented: 5 frames
 - Beelink X11, grab: 400x300
 - Beelink X11, GL context: Mesa Intel(R) Graphics (ADL-N) / 4.6 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.2 / ES=False; PyOpenGL platform (its default)
-- Beelink X11, GL draw thread: thread(s) other than the GUI thread, 6 calls
+- Beelink X11, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 6 calls
 - Beelink X11, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink X11, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink X11, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -151,7 +151,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Pi labwc, frames presented: 5 frames
 - Pi labwc, grab: 400x300
 - Pi labwc, GL context: V3D 7.1.10.2 / 3.1 Mesa 25.0.7-2+rpt4 / ES=False; PyOpenGL platform (its default)
-- Pi labwc, GL draw thread: thread(s) other than the GUI thread, 7 calls
+- Pi labwc, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 7 calls
 - Pi labwc, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Pi labwc, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Pi labwc, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -161,7 +161,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Pi eglfs, frames presented: 5 frames
 - Pi eglfs, grab: 1920x1080
 - Pi eglfs, GL context: V3D 7.1.10.2 / OpenGL ES 3.1 Mesa 25.0.7-2+rpt4 / ES=True; PyOpenGL platform (its default)
-- Pi eglfs, GL draw thread: thread(s) other than the GUI thread, 8 calls
+- Pi eglfs, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 8 calls
 - Pi eglfs, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Pi eglfs, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Pi eglfs, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -171,7 +171,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Beelink llvmpipe, frames presented: 5 frames
 - Beelink llvmpipe, grab: 400x300
 - Beelink llvmpipe, GL context: llvmpipe (LLVM 20.1.2, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.2 / ES=False; PyOpenGL platform (its default)
-- Beelink llvmpipe, GL draw thread: thread(s) other than the GUI thread, 6 calls
+- Beelink llvmpipe, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 6 calls
 - Beelink llvmpipe, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink llvmpipe, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink llvmpipe, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -187,7 +187,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 | grab | pass | pass | pass | pass |
 | GL context | pass | pass | pass | pass |
 | no GL errors after the draws | pass | pass | pass | pass |
-| GL draw thread | pass | pass | pass | pass |
+| GL draw thread is the render thread, not the GUI thread | pass | pass | pass | pass |
 | field green (GL over the item under it) | pass | pass | pass | pass |
 | depth test hides the square behind | pass | pass | pass | pass |
 | control: the same square in front shows | pass | pass | pass | pass |
@@ -196,10 +196,10 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 | opaque item over GL covers it | pass | pass | pass | pass |
 | *runtime* | xcb, PyQt 6.8.0 / Qt 6.8.1, (default), loop (default) | wayland, PyQt 6.9.0 / Qt 6.8.2, (default), loop (default) | eglfs, PyQt 6.9.0 / Qt 6.8.2, (default), loop (default) | xcb, PyQt 6.8.0 / Qt 6.8.1, (default), loop (default) |
 
-- Beelink X11, frames presented: 11 frames
+- Beelink X11, frames presented: 12 frames
 - Beelink X11, grab: 400x300
 - Beelink X11, GL context: Mesa Intel(R) Graphics (ADL-N) / 4.6 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.2 / ES=False; PyOpenGL platform (its default)
-- Beelink X11, GL draw thread: thread(s) other than the GUI thread, 25 calls
+- Beelink X11, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 25 calls
 - Beelink X11, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink X11, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink X11, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -209,7 +209,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Pi labwc, frames presented: 5 frames
 - Pi labwc, grab: 400x300
 - Pi labwc, GL context: V3D 7.1.10.2 / 3.1 Mesa 25.0.7-2+rpt4 / ES=False; PyOpenGL platform (its default)
-- Pi labwc, GL draw thread: thread(s) other than the GUI thread, 9 calls
+- Pi labwc, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 9 calls
 - Pi labwc, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Pi labwc, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Pi labwc, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -219,7 +219,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Pi eglfs, frames presented: 5 frames
 - Pi eglfs, grab: 1920x1080
 - Pi eglfs, GL context: V3D 7.1.10.2 / OpenGL ES 3.1 Mesa 25.0.7-2+rpt4 / ES=True; PyOpenGL platform (its default)
-- Pi eglfs, GL draw thread: thread(s) other than the GUI thread, 17 calls
+- Pi eglfs, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 17 calls
 - Pi eglfs, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Pi eglfs, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Pi eglfs, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -229,7 +229,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Beelink llvmpipe, frames presented: 6 frames
 - Beelink llvmpipe, grab: 400x300
 - Beelink llvmpipe, GL context: llvmpipe (LLVM 20.1.2, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.2 / ES=False; PyOpenGL platform (its default)
-- Beelink llvmpipe, GL draw thread: thread(s) other than the GUI thread, 15 calls
+- Beelink llvmpipe, GL draw thread is the render thread, not the GUI thread: thread(s) other than the GUI thread, 12 calls
 - Beelink llvmpipe, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink llvmpipe, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink llvmpipe, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -245,7 +245,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 | grab | pass | pass | pass |
 | GL context | pass | pass | pass |
 | no GL errors after the draws | pass | pass | pass |
-| GL draw thread | pass | pass | pass |
+| GL draw thread is the GUI thread (basic loop) | pass | pass | pass |
 | field green (GL over the item under it) | pass | pass | pass |
 | depth test hides the square behind | pass | pass | pass |
 | control: the same square in front shows | pass | pass | pass |
@@ -257,7 +257,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Beelink X11, frames presented: 5 frames
 - Beelink X11, grab: 400x300
 - Beelink X11, GL context: Mesa Intel(R) Graphics (ADL-N) / 4.6 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.2 / ES=False; PyOpenGL platform (its default)
-- Beelink X11, GL draw thread: the GUI thread, 6 calls
+- Beelink X11, GL draw thread is the GUI thread (basic loop): the GUI thread, 6 calls
 - Beelink X11, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink X11, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Beelink X11, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -267,7 +267,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Pi labwc, frames presented: 5 frames
 - Pi labwc, grab: 400x300
 - Pi labwc, GL context: V3D 7.1.10.2 / 3.1 Mesa 25.0.7-2+rpt4 / ES=False; PyOpenGL platform (its default)
-- Pi labwc, GL draw thread: the GUI thread, 6 calls
+- Pi labwc, GL draw thread is the GUI thread (basic loop): the GUI thread, 6 calls
 - Pi labwc, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Pi labwc, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Pi labwc, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -277,7 +277,7 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Pi eglfs, frames presented: 5 frames
 - Pi eglfs, grab: 1920x1080
 - Pi eglfs, GL context: V3D 7.1.10.2 / OpenGL ES 3.1 Mesa 25.0.7-2+rpt4 / ES=True; PyOpenGL platform (its default)
-- Pi eglfs, GL draw thread: the GUI thread, 7 calls
+- Pi eglfs, GL draw thread is the GUI thread (basic loop): the GUI thread, 7 calls
 - Pi eglfs, field green (GL over the item under it): at (390,150) got (0, 255, 0) want (0, 255, 0)
 - Pi eglfs, depth test hides the square behind: at (200,150) got (0, 255, 0) want (0, 255, 0)
 - Pi eglfs, control: the same square in front shows: at (40,150) got (255, 0, 255) want (255, 0, 255)
@@ -540,8 +540,8 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 - Beelink X11, screens: HDMI-1 1920x1080
 - Beelink X11, window on HDMI-1 presents: 143 frames, on HDMI-1
 - Pi labwc, screens: HDMI-A-2 1920x1200; HDMI-A-1 1920x1080
-- Pi labwc, window on HDMI-A-2 presents: 177 frames, on HDMI-A-2
-- Pi labwc, window on HDMI-A-1 presents: 177 frames, on HDMI-A-1
+- Pi labwc, window on HDMI-A-2 presents: 178 frames, on HDMI-A-2
+- Pi labwc, window on HDMI-A-1 presents: 178 frames, on HDMI-A-1
 - Pi eglfs, screens: HDMI1 1920x1080; HDMI2 1920x1200
 - Pi eglfs, window on HDMI1 presents: 150 frames, on HDMI1
 - Pi eglfs, window on HDMI2 presents: 149 frames, on HDMI2
@@ -556,8 +556,8 @@ Built by `docs/perf/quick6/make_tables.py` from `raw-beelink.tgz` and `raw-pi5.t
 | *runtime* | xcb, PyQt 6.8.0 / Qt 6.8.1, (default), loop (default) |
 
 - Beelink X11, screens: HDMI-1 1920x1080; HDMI-2 1920x1200
-- Beelink X11, window on HDMI-1 presents: 141 frames, on HDMI-1
-- Beelink X11, window on HDMI-2 presents: 141 frames, on HDMI-2
+- Beelink X11, window on HDMI-1 presents: 140 frames, on HDMI-1
+- Beelink X11, window on HDMI-2 presents: 140 frames, on HDMI-2
 
 ## `windows-pyefis-kms`
 

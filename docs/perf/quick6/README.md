@@ -9,6 +9,10 @@ not ask how fast, or what moving costs (QUICK7).
 
 ## The answer
 
+Architecture reviewed this record (AER-9710, verdict on pyEfis#1239, register Q6-1 to Q6-6). It accepted the answer
+and the eight verdicts, and asked for corrections, which are applied below: D6's live uses, the draw-thread check,
+the Y11 row, the render-thread constraint, the CI cost of Y5, and what W4 does and does not reopen.
+
 **Nothing core is missing.** Every Qt capability pyEfis uses today has a Qt Quick way. Each one that is missing from
 Qt Quick's own items, or that a flight display cannot do without, was run on both benches, on the runtimes they ship.
 All of those probes passed. No capability stops a full move.
@@ -23,17 +27,27 @@ Eight capabilities are done another way, and they set the work:
    not needed: neither bench's PyQt binds it, and the three ways above do the job.
 2. **That GL runs on Qt Quick's render thread, unless the basic render loop is chosen.** Under the default threaded
    loop, the Python draw ran on a thread other than the GUI thread on every platform. With `QSG_RENDER_LOOP=basic` it
-   ran on the GUI thread, and every check still passed. Which loop a flown build uses is a design decision for QUICK7
-   (RENDER1, "No Python on the render thread").
-3. **Composition modes and the blur have no item of their own.** Four of the six files that use composition modes,
-   and the one blur, use them in offscreen `QImage` bakes. `QPainter` on a `QImage` stays available under Qt Quick, on
-   any thread, and the result is shown as a texture (probed). The live equivalents also work: `MultiEffect` blurs,
-   casts a shadow and masks, both normal (`DestinationIn`) and inverted (`DestinationOut`). Two uses are on a live
-   painter. The chart layer sets `Source` only to skip blending an opaque image, which Qt Quick does by itself for an
-   opaque texture. The turn coordinator draws its background with `ColorDodge` over whatever is under it
-   (`tc/__init__.py:150`, when it is not drawn as a dial). Qt Quick has no blend mode on an item; that needs a
-   `ShaderEffect` with our own fragment shader, or Qt5Compat's `Blend`. It is a look, not a function, so it was not
-   probed.
+   ran on the GUI thread, and every check still passed (both asserted). RENDER1's default stands into QUICK7: no
+   Python on the render thread (RND-5). In pyEfis the threaded loop buys less than it would in C++. The render
+   thread's Python shares the one interpreter lock with the SVS's spatial collectors, so a collector burst (#74) stalls
+   a Python `render()` there just as it stalls the GUI thread. The data handoff fits either loop: the AI hands the
+   renderer a frozen `FramePose` (`AI.frame_pose()`, through `background.py`), so `render()` need touch only state
+   copied in `updatePaintNode`. One observation: `grabWindow` under the threaded loop, with a Python render node, did
+   not deadlock in the probes (Y3). That is evidence against RND-5's mechanism for that one call, from short runs. It
+   is not proof that it cannot happen.
+3. **Composition modes and the blur have no item of their own.** Four uses, and the one blur, are offscreen `QImage`
+   bakes: the chart tiles, airspace, roads and the shadow tint (`helpers/__init__.py:417-450`). `QPainter` on a `QImage`
+   stays available under Qt Quick, on any thread, and the result is shown as a texture (probed). The live equivalents
+   also work: `MultiEffect` blurs, casts a shadow and masks, both normal (`DestinationIn`) and inverted
+   (`DestinationOut`). Three uses are live:
+   - the tapes' edge fade (`render_view_edge_faded`, `helpers/__init__.py:508-600`) renders the tape's scene on every
+     paint and fades it with `DestinationIn`. Once the tapes are item trees (item 4) there is no scene to render; the
+     route is a `MultiEffect` gradient mask (probed). Kept as a bake it would upload one texture per tape per frame;
+   - the chart layer sets `Source` only to skip blending an opaque image, which Qt Quick does by itself for an
+     opaque texture;
+   - the turn coordinator draws its background with `ColorDodge` over whatever is under it (`tc/__init__.py:150`,
+     when it is not drawn as a dial). Qt Quick has no blend mode on an item; that needs a `ShaderEffect` with our own
+     fragment shader, or Qt5Compat's `Blend`. It is a look, not a function, so it was not probed.
 4. **`QGraphicsView` scenes become item trees.** The attitude indicator, the tapes, the numerical displays and the
    list box are scenes today. They have to be rewritten as items. `ItemIgnoresTransformations` has no flag in Qt
    Quick; an item that must stay upright counter-rotates.
@@ -45,7 +59,9 @@ Eight capabilities are done another way, and they set the work:
 6. **The configurator's preview and tests without a GPU need Mesa's software GL, not Qt's offscreen platform.** The
    offscreen platform renders Qt Quick with its software back end, which drops our GL and every `MultiEffect` (probed).
    The same probes passed under Mesa's software GL (llvmpipe) on the Beelink, at the benches' Qt version, and in this
-   record's sandbox, which has no GPU. A CI job would run Xvfb with Mesa.
+   record's sandbox, which has no GPU. Two workflows run on the offscreen platform today: `ci.yml:151` and
+   `editor-assets.yml:62` (the configurator preview build). Moving each to Xvfb with Mesa is a CI change that QUICK7
+   should cost. Tests that need neither GL nor effects (the builder probe's test) can stay on offscreen.
 7. **The Pi needs Qt Quick installed.** It has `libqt6quick6` and `libqt6qml6` already. It lacks the Python binding
    and the QML modules (list below), all Debian trixie packages at Qt 6.8.2. The Beelink's PyPI PyQt has everything.
    A new dependency is Bill's call and needs a licence-map row (RENDER1).
@@ -55,7 +71,17 @@ Eight capabilities are done another way, and they set the work:
 
 One gain: **under eglfs, two full-screen Qt Quick windows ran, one on each HDMI output of the Pi.** Today pyEfis builds
 one display under eglfs, because eglfs gives a widget application one output (`gui.py:475`, DSP3a). RENDER1 noted
-this might not hold for Qt Quick. It does not hold: both windows presented frames.
+this might not hold for Qt Quick. It does not: both windows presented frames. What this does and does not change
+(Architecture, Q6-6):
+- DSP3b's model, a window per display (`gui.py:41,246`), is independent of the backend; a `QQuickWindow` per display
+  fits it as it is. The `gui.py:475` guard stays right while any display is a widget window; under a Qt Quick backend
+  it becomes a per-backend check, not a deletion.
+- It confirms `briefs/display_model.md:158` (only OpenGL windows reach a second output under eglfs), rather than
+  overturning it.
+- It reopens why a two-display Pi leaves eglfs for labwc (DSP3h; labwc's cost, `display_model.md:69`). That ruling is
+  Bill's, and it matters only after a full move: an input to QUICK7.
+- With pyEfis's own KMS config (`~/eglfs_hdmi.json`) only HDMI2 came up. Two outputs under eglfs need a KMS config
+  that lists both, a deploy-config change.
 
 ## How "available" was checked
 
@@ -89,7 +115,7 @@ passed on the Beelink (X11) and on the Pi under labwc and eglfs. "Doc" marks a r
 | D3 | Paths, polygons, arcs, rounded rects (38) | same | `Shape`/`ShapePath` (`PathSvg`, `PathPolyline`, arcs), `Rectangle.radius`; `QSGGeometryNode` | probe `effects`: even-odd hole |
 | D4 | Clips: rect, path, region (4) | rect same, path different | `Item.clip` for a rectangle; a path clip through a `MultiEffect` mask or the bake | probe `effects`: clip, mask |
 | D5 | Gradients (4) | same | `LinearGradient`, `RadialGradient`, `ConicalGradient` fills; `Rectangle.gradient` | probe `effects` |
-| D6 | Composition modes (6): in bakes in 4 (`helpers/__init__.py:417-450`, `chart_tiles.py`, `airspace.py`, `roads.py`); live in 2 | different | bakes: keep them, show the image as a texture; live `DestinationIn`/`DestinationOut`: `MultiEffect` mask and inverted mask. `charts.py:153`'s `Source` skips a blend Qt Quick skips anyway for an opaque texture. `tc/__init__.py:150`'s `ColorDodge` over the content below: a `ShaderEffect` with our own shader (shipped compiled, `qsb`), or Qt5Compat `Blend` | probe `builder`: worker image; `effects`: mask. `ColorDodge`: doc, not probed |
+| D6 | Composition modes (6 files): 4 bakes (`helpers/__init__.py:417-450`, `chart_tiles.py`, `airspace.py`, `roads.py`); 3 live uses (`helpers/__init__.py:586-594` edge fade, `charts.py:153`, `tc/__init__.py:150`) | different | bakes: keep them, show the image as a texture. The tapes' edge fade renders a live scene per paint: a `MultiEffect` gradient mask on the tape's items (a bake would upload a texture per tape per frame). `charts.py:153`'s `Source` skips a blend Qt Quick skips anyway for an opaque texture. `tc/__init__.py:150`'s `ColorDodge` over the content below: a `ShaderEffect` with our own shader (shipped compiled, `qsb`), or Qt5Compat `Blend` | probe `builder`: worker image; `effects`: mask. `ColorDodge`: doc, not probed |
 | D7 | Transforms and rotated text (15) | same | `rotation`, `transform` (`Rotation`, `Scale`, `Matrix4x4`) | rose text in `effects` |
 | D8 | Images and pixmaps (14) | same | `Image` with a `QQuickImageProvider`, `QSGImageNode`, `createTextureFromImage` | probe `builder` |
 | D9 | Opacity (4) | same | `opacity` | probe `gl-*`: translucent item |
@@ -108,7 +134,7 @@ passed on the Beelink (X11) and on the Pi under labwc and eglfs. "Doc" marks a r
 | S3 | PyOpenGL (1) | same, with `svs_gl.py`'s rules | texture calls through PyOpenGL; vertex attributes and uniforms through Qt's program object. Under eglfs PyOpenGL's stateful calls find no context, and `glClearDepthf` does not resolve (below) | probe `gl-*` under eglfs |
 | S4 | GL inside a `QPainter` pass, `beginNativePainting` (`svs_gl.py:1024`) | different | the render node's `render()`; GL state restored through `changedStates()` | probe `gl-node` |
 | S5 | Context and surface format (2) | different | `QQuickWindow.setGraphicsApi(OpenGL)` before the first window (the default is Direct3D 11 on Windows); `QSurfaceFormat.setDefaultFormat` for depth and samples | doc; the probes set the GL API |
-| S6 | Which thread draws | different | threaded loop: the render thread; `QSG_RENDER_LOOP=basic`: the GUI thread | probe `gl-*` and `gl-*-basic` |
+| S6 | Which thread draws | different | threaded loop: the render thread; `QSG_RENDER_LOOP=basic`: the GUI thread. RND-5 (no Python on the render thread) stands into QUICK7; the render thread's Python shares the interpreter lock with the collectors (#74) | probe `gl-*` and `gl-*-basic` (asserted) |
 
 ### Moving map
 
@@ -150,7 +176,7 @@ passed on the Beelink (X11) and on the Pi under labwc and eglfs. "Doc" marks a r
 | W1 | Main window, full screen (1) | same | `QQuickWindow.showFullScreen` | probe `windows` |
 | W2 | Two displays | same, and more under eglfs | one `QQuickWindow` per `QScreen`. Presented on both outputs on X11 (HDMI-2 forced on), labwc and eglfs | probe `windows`, `windows-two` |
 | W3 | X11, labwc, eglfs | same | every probe ran on all three | all probes |
-| W4 | eglfs allows one OpenGL window | better | two windows, one per output, under `eglfs_kms` (a config that names the display card and both outputs) | probe `windows` under eglfs |
+| W4 | eglfs allows one OpenGL window | better | two windows, one per output, under `eglfs_kms` (a config that names the display card and both outputs; pyEfis's own config brings up only HDMI2). DSP3b unchanged; an input to DSP3h for QUICK7 | probe `windows` under eglfs |
 | W5 | Windows for development | same (doc; not probed) | PyPI PyQt6 carries Qt Quick (the Beelink's venv is that wheel); set the GL API, since Windows defaults to Direct3D 11 | doc |
 | W6 | Native window handle (2) | same | a `QQuickWindow` is a `QWindow` | doc |
 
@@ -162,15 +188,18 @@ passed on the Beelink (X11) and on the Pi under labwc and eglfs. "Doc" marks a r
 | Y2 | Options set on the instance (7) | same | `setProperty`. It returns False for an undeclared name, so a typo is detectable | probe `builder` |
 | Y3 | Screenshots and grabs (2) | same | `QQuickWindow.grabWindow` (it grabbed our GL on all three platforms, eglfs included); `grabToImage` (asynchronous) for `touch_adjust`'s magnifier, or a live `ShaderEffectSource` | probes `gl-*`, `builder`; QUICK2 |
 | Y4 | Frame monitor (4) | different | arms on a widget paint today; Qt Quick needs `frameSwapped` (RENDER1, QUICK4) | doc |
-| Y5 | Configurator preview (7) | different | offscreen platform: software back end, no GL, no `MultiEffect`; Mesa llvmpipe: everything | probes `offscreen-*`, `llvmpipe-*` |
+| Y5 | Configurator preview (7) | different | offscreen platform: software back end, no GL, no `MultiEffect`; Mesa llvmpipe: everything. `ci.yml:151` and `editor-assets.yml:62` move to Xvfb with Mesa, a CI change each | probes `offscreen-*`, `llvmpipe-*` |
 | Y6 | Timers, signals, `QObject` (39) | same | unchanged (QtCore) | doc |
 | Y7 | Child processes (2) | same | unchanged (QtCore) | doc |
 | Y8 | Object lifetime checks (3) | same | unchanged (`sip`) | doc |
 | Y9 | User-described instruments (6) | same | items built at run time from the description | probe `builder` |
 | Y10 | Tests without a GPU | different | as Y5: Xvfb with Mesa | probes `llvmpipe-*`; the sandbox |
+| Y11 | Widget lifecycle and geometry: `resizeEvent`, `setGeometry`, `showEvent`, `hideEvent`, `setCursor`, background attributes (35) | same | `geometryChange`, `itemChange` for visibility, `x`/`y`/`width`/`height`, `cursorShape`, `Rectangle.color` | doc |
 
 `inventory.md`'s second table lists every Qt class named in `src/` with the row that covers it. No class is left
-uncovered.
+uncovered, and `tests/tools/test_quick6.py` pins that on every later PR, naming `CLASS_ROW` and `ROWS` in
+`tools/quick6/inventory.py` when it fails. The pin is class-level: methods and attributes of a covered class (Y11)
+are rows only when listed.
 
 ## The probes
 
@@ -243,15 +272,15 @@ square the depth check's control, and the yellow square the texture.
 
 - **Pi 5, 2027-01-02 CST, under `/tmp/pyefis-bench.lock`,** `~/.bench-session` written for each hold:
   - holds: 06:26-06:28, 06:30-06:31, 06:32-06:33, 06:34-06:36, 06:37-06:38, 06:39-06:40, a one-minute GL debug at
-    about 06:41, and 06:42-06:44 (the record run, `20270102T064235`). Each was a few minutes; the earlier ones were
+    about 06:41, 06:42-06:44, and 06:57-06:59 (the record run after the review, `20270102T065716`). Each was a few minutes; the earlier ones were
     probe fixes.
   - during each: `pyefis.service` stopped; labwc stopped for the eglfs half.
   - after each: labwc and `pyefis.service` active, `NRestarts=0`, the live checkout unchanged (`ac097aa2`).
   - Debian's Qt Quick packages unpacked under `/data/bench-scratch/aer9706/root`, nothing installed. The mouse and
     keyboard nodes were written (the wheel, A, B). No FIX key was written.
 - **Beelink, 2027-01-02 UTC, the same lock,** with the sim bench's `/health` idle before each hold:
-  - holds: 12:27-12:28, 12:30-12:31, 12:32-12:33, 12:35-12:36, 12:42-12:43, 12:44-12:45 (the record run,
-    `20270102T124432`).
+  - holds: 12:27-12:28, 12:30-12:31, 12:32-12:33, 12:35-12:36, 12:42-12:43, 12:44-12:45, 12:57-12:58 (the record
+    run after the review, `20270102T125718`).
   - during each: `pyefis.service` stopped, a transient X on `:0`, HDMI-2 forced on for the last case; the touchscreen
     node written (the pinch).
   - after each (`docs/perf/frame1/bl-down.sh`): X stopped, HDMI-2 back to `detect`, `pyefis.service` active with 0
@@ -275,5 +304,5 @@ QT_QPA_PLATFORM=offscreen python3 tools/quick6/sheet.py <beelink run> <pi5 run> 
 ```
 
 `raw-*.tgz` hold the record runs (every probe's JSON lines and stderr, the input logs), the runner logs, and no PNGs.
-Probe revision of the record runs: `bbc1cf1d` (Pi) and `65095ac` (Beelink; it adds the llvmpipe cases to `bl.sh`, the
-probe is the same).
+Probe revision of the record runs: `837c6634` on both benches (after Architecture's review: the draw-thread check
+asserted).
