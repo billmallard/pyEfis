@@ -85,6 +85,8 @@ CLASS_ROW = {
     "QFrame": "P1", "QPalette": "P6", "QAbstractItemView": "P2", "QTableWidgetItem": "P2",
     "QProcessEnvironment": "Y7", "QTextOption": "D1", "QPainterPathStroker": "D3",
     "QFontMetricsF": "D2", "QGraphicsEffect": "D11",
+    # SHOTSTALL1: the screenshot delivers pending geometry before its grab.
+    "QMoveEvent": "Y3, Y11", "QResizeEvent": "Y3, Y11",
 }
 
 

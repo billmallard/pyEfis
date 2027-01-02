@@ -81,11 +81,11 @@ Built by `tools/quick6/inventory.py`. A file counts once per row; the example is
 | `QOpenGLWidget` | 7 | S1 |
 | `QTextOption` | 7 | D1 |
 | `QTransform` | 6 | D7 |
+| `QCoreApplication` | 5 | Y6 |
 | `QLineF` | 5 | D3 |
 | `QPixmap` | 5 | D8 |
 | `QPoint` | 5 | Y6 |
 | `QPushButton` | 5 | P1 |
-| `QCoreApplication` | 4 | Y6 |
 | `QRect` | 4 | Y6 |
 | `QLabel` | 3 | P1 |
 | `QLinearGradient` | 3 | D5 |
@@ -99,6 +99,7 @@ Built by `tools/quick6/inventory.py`. A file counts once per row; the example is
 | `QRadialGradient` | 2 | D5 |
 | `QScreen` | 2 | W2 |
 | `QScrollArea` | 2 | P3 |
+| `QSize` | 2 | Y6 |
 | `QSurfaceFormat` | 2 | S5 |
 | `QWindow` | 2 | W4 |
 | `QAbstractItemView` | 1 | P2 |
@@ -118,6 +119,7 @@ Built by `tools/quick6/inventory.py`. A file counts once per row; the example is
 | `QMainWindow` | 1 | W1 |
 | `QMatrix4x4` | 1 | S2 |
 | `QMouseEvent` | 1 | I1 |
+| `QMoveEvent` | 1 | Y3, Y11 |
 | `QOpenGLBuffer` | 1 | S2 |
 | `QOpenGLContext` | 1 | S5 |
 | `QOpenGLExtensions` | 1 | S5 |
@@ -130,9 +132,9 @@ Built by `tools/quick6/inventory.py`. A file counts once per row; the example is
 | `QPinchGesture` | 1 | M1 |
 | `QProcessEnvironment` | 1 | Y7 |
 | `QRegion` | 1 | M3 |
+| `QResizeEvent` | 1 | Y3, Y11 |
 | `QRgb` | 1 | D14 |
 | `QSignalBlocker` | 1 | Y6 |
-| `QSize` | 1 | Y6 |
 | `QStackedWidget` | 1 | P4 |
 | `QTabBar` | 1 | P4 |
 | `QTableView` | 1 | P2 |
