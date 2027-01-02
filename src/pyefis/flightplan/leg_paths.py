@@ -33,6 +33,14 @@ fix-gateway ``doc/flightplan_keys.md``):
 - ``VA``/``VM``/``VI``/``FM``: a short stub along the coded heading or
   course, drawn as "to be vectored" (guardrail 4: the box flies no heading,
   so the map draws none past the stub either).
+- A ``VI`` in the missed approach segment followed by a ``CF`` (MISSHDG2,
+  billmallard/pyEfis#1219): the heading the engine flies to join that
+  course (fix-gateway MISSHDG1), from where the leg before it ends to where
+  the heading, in still air, meets the course before its fix
+  (:func:`heading_intercept`). Marked ``heading``: it is approximate, since
+  the engine turns where the wind-drifted track meets the course, and the
+  ``CF`` is drawn from that point. Where still air meets the course past
+  the fix, or never, it stays the stub.
 
 Fly-by turns (TURN3, AER-5418): :func:`apply_flyby_turns` rounds each
 fix the engine will turn at by anticipation into the arc it flies, sized
@@ -118,7 +126,8 @@ class LegPath:
     """One leg's ground path. ``to_slot`` is the 1-based slot of the leg's
     TO waypoint, the numbering ``FPLACTLEG`` uses. ``points`` run from the
     leg's start to its end. ``vector`` marks a "to be vectored" stub.
-    ``pattern`` holds the racetrack or procedure-turn polyline flown at the
+    ``heading`` marks a heading drawn to where it joins the next course, an
+    approximate path (the wind moves it). ``pattern`` holds the racetrack or procedure-turn polyline flown at the
     fix, drawn in the leg's colour. ``origin`` is the point the leg is
     flown from (the previous fix, or a direct-to's FROM): ``points`` start
     elsewhere when a fly-by turn rounds that fix (:func:`apply_flyby_turns`)
@@ -129,6 +138,7 @@ class LegPath:
     vector: bool = False
     pattern: list = field(default_factory=list)
     origin: tuple | None = None
+    heading: bool = False
 
 
 def _wrap180(deg):
@@ -372,14 +382,51 @@ def procedure_turn_pattern(fix, coded_true, inbound_true, turn, limit_nm, next_o
     return pts + [fix] if next_out_nm is None else pts
 
 
+#: the farthest a heading is drawn to meet its course; past it, the stub.
+HEADING_MAX_NM = 30.0
+
+
+def heading_intercept(start, heading_true, fix, course_true, max_nm=HEADING_MAX_NM):
+    """Where a heading flown from *start* meets the course *course_true*
+    into *fix*, in still air: ``(lat, lon)`` when it meets it ahead, within
+    *max_nm*, and before the fix; None when it meets it past the fix, behind,
+    or never (parallel). The engine's own verdict is from the real track
+    (fix-gateway engine, "Heading legs"); this is the chart-like picture."""
+    loc = _Local(*fix)
+    ax, ay = loc.xy(*start)
+    hx, hy = _unit(heading_true)
+    cx, cy = _unit(course_true)
+    den = hx * cy - hy * cx
+    if abs(den) < 1e-9:
+        return None
+    # start + t * h = s * c, the fix at s = 0 and the course running into it.
+    t = (ay * cx - ax * cy) / den
+    s = (ax * hy - ay * hx) / (cx * hy - cy * hx)
+    if not (0.0 < t <= max_nm) or s >= 0.0:
+        return None
+    return loc.ll(ax + t * hx, ay + t * hy)
+
+
+def joins_next(slots, i, kinds):
+    """True when ``slots[i]`` (0-based) is a heading the engine flies to join
+    the next course: a ``VI`` in the missed segment followed by a ``CF``.
+    *kinds* is each slot's segment kind, in slot order."""
+    return (kinds is not None and i + 1 < len(slots) and i < len(kinds)
+            and kinds[i] == "missed"
+            and (slots[i].pt or "").upper() == "VI"
+            and (slots[i + 1].pt or "").upper() == "CF")
+
+
 def _has_point(slot):
     return not (slot.lat == 0.0 and slot.lon == 0.0)
 
 
-def build_leg_paths(slots, magvar=0.0):
+def build_leg_paths(slots, magvar=0.0, kinds=None):
     """``[LegPath, ...]`` for every leg of *slots* (``fixbridge.RouteSlot``
     in slot order), one per slot after the first. *magvar* is ``MAGVAR``
-    (positive west), used to turn the coded magnetic courses true."""
+    (positive west), used to turn the coded magnetic courses true. *kinds*
+    is each slot's segment kind (the map layer's ``segment_kinds``); without
+    it no heading is drawn to its join."""
     out = []
     if not slots:
         return out
@@ -391,7 +438,16 @@ def build_leg_paths(slots, magvar=0.0):
         fix = (w.lat, w.lon)
         leg = LegPath(to_slot=i + 1, origin=pos)
         pt = (w.pt or "TF").upper()
-        if pt in NO_FIX_PTS:
+        meet = None
+        if joins_next(slots, i, kinds):
+            nxt = slots[i + 1]
+            meet = heading_intercept(pos, _true(w.crs, magvar), (nxt.lat, nxt.lon),
+                                     _true(nxt.crs, magvar))
+        if meet is not None:
+            leg.points = [pos, meet]
+            leg.heading = True
+            pos, course = meet, _true(w.crs, magvar)
+        elif pt in NO_FIX_PTS:
             crs = _true(w.crs, magvar)
             if pt == "CA":
                 d = geo.distance_nm(pos[0], pos[1], *fix) if _has_point(w) else 0.0
@@ -495,7 +551,7 @@ def _turn_anchor(k, slots, magvar, act_leg, fr):
 
 
 def _is_plain(leg):
-    return leg is not None and not leg.vector and not leg.pattern
+    return leg is not None and not leg.vector and not leg.pattern and not leg.heading
 
 
 def apply_flyby_turns(paths, slots, ta, magvar=0.0, act_leg=0, fr=None):

@@ -152,7 +152,8 @@ _GC_SPLIT_NM = 110.0
 _GC_STEP_NM = 20.0
 
 _STYLE_PEN = {"solid": Qt.PenStyle.SolidLine, "missed": Qt.PenStyle.DashLine,
-              "vector": Qt.PenStyle.DotLine, "predicted": Qt.PenStyle.DashLine}
+              "vector": Qt.PenStyle.DotLine, "predicted": Qt.PenStyle.DashLine,
+              "heading": Qt.PenStyle.DashDotLine}
 
 #: the hold entry's label at the fix (HOLDENT2), and the short form used
 #: when the word is wider than _ENTRY_LABEL_MAX_FRAC of the map.
@@ -480,8 +481,9 @@ def _leg_color(to_idx, act_leg, off_route):
 def build_leg_draws(route, engine, paths, kinds=None, lead=None):
     """What :meth:`FlightPlanLayer.paint` strokes for the route's legs, in
     order: ``[(color, width, style, ref), ...]``. ``style`` is ``solid``,
-    ``missed`` (a leg into a slot of the missed approach segment) or
-    ``vector``. ``ref`` is ``("path", k)`` or ``("pattern", k)`` -- leg *k*'s
+    ``missed`` (a leg into a slot of the missed approach segment),
+    ``vector``, or ``heading`` (MISSHDG2: a heading drawn to where it joins
+    the next course, approximate). ``ref`` is ``("path", k)`` or ``("pattern", k)`` -- leg *k*'s
     path or its hold/procedure-turn pattern from *paths*
     (:func:`flightplan.leg_paths.build_leg_paths`) -- or ``("line", (a, b))``
     for a straight line between two ``(lat, lon)`` points.
@@ -493,7 +495,12 @@ def build_leg_draws(route, engine, paths, kinds=None, lead=None):
     (:func:`build_segment_emphasis`). *lead* is the FROM -> slot 1 path
     when ``FPLACTLEG`` = 1 and slot 1 is a fly-by turn
     (:func:`flightplan.leg_paths.apply_flyby_turns`), drawn as ``("lead",
-    None)`` in place of the straight line."""
+    None)`` in place of the straight line.
+
+    A heading leg is drawn on its path whatever the FROM point, which the
+    engine flags failed there (MISSHDG1). Once the engine says the active
+    heading will not meet its course (``FPLPHASE`` ``VECTORS``) it is the
+    "to be vectored" stub again, not a join the engine will not fly."""
     off_route = _off_route_direct(engine)
     act_leg = int(_engine_val(engine, "FPLACTLEG", 0) or 0)
     fr = (_engine_val(engine, "FPLFRLAT", 0.0) or 0.0, _engine_val(engine, "FPLFRLON", 0.0) or 0.0)
@@ -507,7 +514,15 @@ def build_leg_draws(route, engine, paths, kinds=None, lead=None):
         to_idx = leg.to_slot
         color = _leg_color(to_idx, act_leg, off_route)
         missed = 0 < to_idx <= len(kinds) and kinds[to_idx - 1] == "missed"
-        style = "vector" if leg.vector else "missed" if missed else "solid"
+        style = ("vector" if leg.vector else "heading" if leg.heading
+                 else "missed" if missed else "solid")
+        if leg.heading and to_idx == act_leg and not off_route \
+                and _engine_val(engine, "FPLPHASE", "") == "VECTORS":
+            a, b = leg.points[0], leg.points[-1]
+            end = fp_geo.destination_point(a[0], a[1], fp_geo.initial_bearing(a[0], a[1], *b),
+                                           fp_legs.VECTOR_STUB_NM)
+            out.append((color, _ACTIVE_WIDTH, "vector", ("line", (a, end))))
+            continue
         if color == ACTIVE:
             width = _ACTIVE_WIDTH
         elif to_idx in wide:
@@ -515,7 +530,7 @@ def build_leg_draws(route, engine, paths, kinds=None, lead=None):
         else:
             width = _LEG_WIDTH
         origin = leg.origin or leg.points[0]
-        on_path = (leg.vector or len(leg.points) > 2) and \
+        on_path = leg.heading or (leg.vector or len(leg.points) > 2) and \
             fp_geo.distance_nm(fr[0], fr[1], *origin) <= _FROM_TOL_NM
         if color == ACTIVE and not on_path:
             out.append((color, width, style, ("line", (fr, to))))
@@ -909,8 +924,9 @@ class FlightPlanLayer(MapLayer):
             if route is None or engine is None:
                 return
             loaded = route_loaded(route, engine)
-            paths = fp_legs.build_leg_paths(route.waypoints, key[4] or 0.0) if loaded else []
-            snap = self._snapshot = _Snapshot(key, route, loaded, paths, segment_kinds(route))
+            kinds = segment_kinds(route)
+            paths = fp_legs.build_leg_paths(route.waypoints, key[4] or 0.0, kinds) if loaded else []
+            snap = self._snapshot = _Snapshot(key, route, loaded, paths, kinds)
         elif not snap.loaded:
             return
         else:

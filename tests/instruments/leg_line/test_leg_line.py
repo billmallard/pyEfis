@@ -204,9 +204,9 @@ def test_a_write_repaints(line, bus, qtbot, monkeypatch):
 
 # KHKY ILS RWY 24's missed (cycle 2613): CA 241 +1700, VI 340 R, CF BZM 094,
 # HM BZM (MISSHDG2, billmallard/pyEfis#1219).
-KHKY24 = [("RW24", "TF", 0.0, "", ""), ("", "CA", 241.0, "+1700", ""),
-          ("", "VI", 340.0, "", "R"), ("BZM", "CF", 94.0, "+3000", "R"),
-          ("BZM", "HM", 94.0, "", "R")]
+KHKY24 = [("RW24", "CF", 241.0, "", ""), ("", "CA", 241.4, "+1700", ""),
+          ("", "VI", 340.0, "", "R"), ("BZM", "CF", 94.0, "+4000", "R"),
+          ("BZM", "HM", 183.0, "+4000", "L")]
 KHKY_SEGMENTS = [(vocab.SEGMENT_KINDS.index("approach"), "I24", 1, 1),
                  (vocab.SEGMENT_KINDS.index("missed"), "I24", 2, 5)]
 
@@ -215,7 +215,7 @@ def test_the_heading_leg_is_read_off_the_engines_phase_turn_and_verdict(line, bu
     commit(bus, KHKY24, KHKY_SEGMENTS)
     engine(bus, FPLSTATE=1, FPLACTLEG=3, FPLPHASE="HEADING", FPLCRS=340.0, FPLTURN="R")
     assert said(line) == ("RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM",
-                          "then HOLD AT BZM, RIGHT TURNS, 3000 FT", "ok")
+                          "then HOLD AT BZM, LEFT TURNS, 4000 FT", "ok")
     # The turn owed is the engine's: done, it goes.
     engine(bus, FPLTURN="")
     assert said(line)[0] == "HEADING 340°, THEN JOIN 094° TO BZM"

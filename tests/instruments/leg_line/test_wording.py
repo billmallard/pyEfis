@@ -209,41 +209,42 @@ def test_the_line_names_the_slots_it_was_read_from():
 
 # -- a heading to join the next course (MISSHDG2, billmallard/pyEfis#1219) ---
 def khky24():
-    """KHKY ILS RWY 24's missed as cycle 2613 codes it: CA 241 +1700, VI 340
-    turn R, CF BZM 094 turn R +3000, HM BZM."""
-    wps = [slot("TF", "RW24"), slot("CA", crs=241.0, alt="+1700"),
-           slot("VI", crs=340.0, turn="R"), slot("CF", "BZM", crs=94.0, alt="+3000", turn="R"),
-           slot("HM", "BZM", crs=94.0, turn="R", dst=4.0)]
+    """KHKY ILS RWY 24's missed as cycle 2613 codes it (fix-gateway's encoder,
+    tests/flightplan/fixtures/heading_legs.json): CA 241 +1700, VI 340 turn
+    R, CF BZM 094 turn R +4000, HM BZM 183 left turns +4000."""
+    wps = [slot("CF", "RW24", crs=241.0), slot("CA", crs=241.4, alt="+1700"),
+           slot("VI", crs=340.0, turn="R"), slot("CF", "BZM", crs=94.0, alt="+4000", turn="R"),
+           slot("HM", "BZM", crs=183.0, alt="+4000", turn="L", dst=1.5)]
     segs = [RouteSegment("approach", "I24", "", "", 1, 1),
             RouteSegment("missed", "I24", "", "", 2, 5)]
     return RouteBlock(name="KHKY", seq=3, waypoints=wps, segments=segs)
 
 
 def khsa18():
-    """KHSA ILS RWY 18, the left-turn missed: CA 182 +700, VI 010 turn L, CF
-    STENN 257 +2000, HM STENN."""
-    wps = [slot("TF", "RW18"), slot("CA", crs=182.0, alt="+700"),
-           slot("VI", crs=10.0, turn="L"), slot("CF", "STENN", crs=257.0, alt="+2000"),
-           slot("HM", "STENN", crs=257.0, turn="L", dst=4.0)]
+    """KHSA ILS RWY 18, the left-turn missed (the same fixture): CA 182 +700,
+    VI 010 turn L, CF STENN 256.7 turn L +2000, HM STENN 182 right turns."""
+    wps = [slot("CF", "RW18", crs=182.0), slot("CA", crs=182.2, alt="+700"),
+           slot("VI", crs=10.0, turn="L"), slot("CF", "STENN", crs=256.7, alt="+2000", turn="L"),
+           slot("HM", "STENN", crs=182.2, alt="+2000", turn="R", dst=1.5)]
     segs = [RouteSegment("approach", "I18", "", "", 1, 1),
             RouteSegment("missed", "I18", "", "", 2, 5)]
     return RouteBlock(name="KHSA", seq=4, waypoints=wps, segments=segs)
 
 
 KHKY_MISSED = ("MISSED: 241° TO 1700 FT > RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM"
-               " > HOLD, 3000 FT")
+               " > HOLD, 4000 FT")
 
 
 def test_khky_on_final_the_missed_reads_the_heading_and_the_join():
-    assert tuple(wording.line(khky24(), eng(act=1))) == ("TO RW24", KHKY_MISSED)
+    assert tuple(wording.line(khky24(), eng(act=1))) == ("241° TO RW24", KHKY_MISSED)
     assert wording.line(khky24(), eng(act=1), SHORT).then == (
-        "MISSED: 241° TO 1700 FT > R TURN HDG 340°, JOIN 094° TO BZM > HOLD, 3000 FT")
+        "MISSED: 241° TO 1700 FT > R TURN HDG 340°, JOIN 094° TO BZM > HOLD, 4000 FT")
 
 
 def test_khky_in_the_climb_the_heading_and_join_come_next():
     line = wording.line(khky24(), eng(act=2))
     assert tuple(line) == ("241° TO 1700 FT",
-                           "then RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM, 3000 FT")
+                           "then RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM, 4000 FT")
     assert {3, 4} <= set(line.slots)
 
 
@@ -251,7 +252,7 @@ def test_khky_on_the_340_leg_the_turn_is_the_engines():
     heading = eng(act=3, FPLPHASE="HEADING", FPLTURN="R", FPLCRS=340.0)
     line = wording.line(khky24(), heading)
     assert tuple(line) == ("RIGHT TURN HEADING 340°, THEN JOIN 094° TO BZM",
-                           "then HOLD AT BZM, RIGHT TURNS, 3000 FT")
+                           "then HOLD AT BZM, LEFT TURNS, 4000 FT")
     assert "FPLPHASE" in line.keys and "FPLTURN" in line.keys
     assert set(line.slots) == {2, 3, 4, 5}
     # The turn to the heading done: the heading alone, and the join.
@@ -262,7 +263,7 @@ def test_khky_on_the_340_leg_the_turn_is_the_engines():
 
 def test_khky_at_the_join_the_course_leg_is_worded_as_any_cf():
     assert tuple(wording.line(khky24(), eng(act=4))) == (
-        "094° TO BZM", "then HOLD AT BZM, RIGHT TURNS, 3000 FT")
+        "094° TO BZM", "then HOLD AT BZM, LEFT TURNS, 4000 FT")
 
 
 def test_khsa_the_left_turn_missed():
@@ -271,7 +272,7 @@ def test_khsa_the_left_turn_missed():
         " > HOLD, 2000 FT")
     line = wording.line(khsa18(), eng(act=3, FPLPHASE="HEADING", FPLTURN="L"))
     assert tuple(line) == ("LEFT TURN HEADING 010°, THEN JOIN 257° TO STENN",
-                           "then HOLD AT STENN, LEFT TURNS, 2000 FT")
+                           "then HOLD AT STENN, RIGHT TURNS, 2000 FT")
     assert wording.line(khsa18(), eng(act=3, FPLPHASE="HEADING", FPLTURN="L"), SHORT).now == (
         "L TURN HDG 010°, JOIN 257° TO STENN")
 
