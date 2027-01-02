@@ -165,6 +165,7 @@ class GLScene:
         self.calls = 0
         self.error = ""
         self.gl_info = ""
+        self.gl_errors = []
 
     def init(self):
         from OpenGL import GL as gl
@@ -256,6 +257,9 @@ class GLScene:
                 self.p.setUniformValue(cl, QColor.fromRgbF(*col))
                 self.p.setUniformValue(ul, float(use))
                 gl.glDrawArrays(gl.GL_TRIANGLES, first, 6)
+                err = gl.glGetError()
+                if err and len(self.gl_errors) < 8:
+                    self.gl_errors.append("draw %d: 0x%x" % (first // 6, err))
             gl.glDisable(gl.GL_DEPTH_TEST)
             gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
             self.p.release()
@@ -403,7 +407,9 @@ def case_gl(mode):
     check("frames presented", n >= 5, "%d frames" % n)
     img = grab(v, mode)
     check("grab", not img.isNull(), "%dx%d" % (img.width(), img.height()))
-    check("GL context", SCENE.ready, SCENE.gl_info or SCENE.error)
+    check("GL context", SCENE.ready, "%s; PyOpenGL platform %s" % (
+        SCENE.gl_info or SCENE.error, os.environ.get("PYOPENGL_PLATFORM", "(its default)")))
+    check("no GL errors after the draws", not SCENE.gl_errors, "; ".join(SCENE.gl_errors))
     if SCENE.error:
         check("GL draw raised nothing", False, SCENE.error)
     main = threading.main_thread().native_id
