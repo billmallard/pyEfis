@@ -1,0 +1,3 @@
+{'enroute': 22151, 'enroute_codes_faf': 22149, 'vectors': 10165, 'error': 3}
+no-FAF approaches: 0 airports: 0
+Counter()
