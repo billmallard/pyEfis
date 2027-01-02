@@ -93,6 +93,7 @@ what pyEFIS touches.
 | `FPLfPT` / `FPLfCRS` / `FPLfDST` | / deg mag / nm | Leg path terminator (`TF` by default) / course / distance or radius | pyEFIS |
 | `FPLfALT` / `FPLfSPD` | / kt | Altitude constraint (`"+7000"`; an airway leg's MEA) / speed constraint | pyEFIS |
 | `FPLfCTRLAT` / `FPLfCTRLON` / `FPLfTURN` | deg / deg / | Arc centre / turn direction (RF, AF and holds) | pyEFIS |
+| `FPLfCRSVAR` | deg, as text | The variation `FPLfCRS` was charted in, positive west (`"6.0"`, `"-15.0"`); `""` for none, when the live `MAGVAR` is used. Written only when the gateway has it | pyEFIS |
 | `FPLfSGI` | | The segment row this slot belongs to | pyEFIS |
 | `FPLIMPfID` / `FPLIMPfLAT` / `FPLIMPfLON` / `FPLIMPfTYPE`, `FPLIMPCOUNT`, `FPLIMPNAME`, `FPLIMPSEQ` | | A plan uploaded from an EFB, waiting to be accepted; offered while `FPLIMPSEQ` is above 0 and differs from `FPLIMPDONE` | fix-gateway `fpl_exchange` |
 | `FPLIMPDONE` | | The `FPLIMPSEQ` the pilot accepted or rejected | pyEFIS |

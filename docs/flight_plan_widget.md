@@ -115,7 +115,12 @@ themselves). Every DB-backed object is construct-never-raises with
   `FPLSEGCNT`/`FPLCOUNT`/`FPLNAME`/`FPLDBCYC`, then `FPLSEQ` last.
   `FPLfCRS` is magnetic: a leg with no coded course gets the great-circle
   course into its fix plus the current `MAGVAR` (MAG = TRUE + VAR, the
-  engine's own conversion). `FPLDBCYC` carries the airways' AIRAC cycle so a
+  engine's own conversion). A coded course keeps the charted number, and
+  `FPLfCRSVAR` carries the variation it was charted in (CRSVAR3): the
+  loader takes it from the pack, the leg's recommended navaid's
+  declination or else the airport's, and writes `""` on a pilot leg or
+  from an older pack. It is probed: a gateway without it is neither written
+  nor read, and the engine uses the live `MAGVAR` as before. `FPLDBCYC` carries the airways' AIRAC cycle so a
   reader gets it back. `read_plan()` rebuilds a `FlightPlan`, segments and
   all, from the bus alone; a table that does not describe the slots (which
   the engine would reject anyway) reads as plain waypoints with a log line.
@@ -243,7 +248,9 @@ segments; Reject drops it. No FIX key is added.
   `columns` option's data columns. DTK and DIS are the leg **into** the row's
   fix -- the leg you fly to reach it -- and DTK is **magnetic** (great-circle
   course + `MAGVAR`, or the coded course), the same number the bridge
-  publishes as that slot's `FPLfCRS` and the engine flies as `FPLCRS`; the
+  publishes as that slot's `FPLfCRS` and the engine flies as `FPLCRS`
+  (on a coded course charted in another variation, `FPLCRS` reads that
+  course plus the live-minus-charted difference, fix-gateway CRSVAR2); the
   first fix has none. CUM is the distance from the first fix (all from
   `flightplan.geo`; ETE from `WPETE` on the active row only; ETA not yet
   computed). RS3 changed DTK/DIS from the leg leaving the fix, in true. The TO row
