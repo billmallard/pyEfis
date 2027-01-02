@@ -53,18 +53,17 @@ BLANK = {"int": 0, "float": 0.0, "bool": False, "str": ""}
 AMBER = "#ffaa00"      # the shipped MAP strip (state.caution)
 AMBER_BG = "#302000"
 WHITE = "#ffffff"
-GREY = "#9a9a9a"
+MUTED = "#aaaaaa"      # ink.muted
+RAISED = "#101418"     # surface.raised
 CYAN = "#00ffff"       # the page's missed-approach segment colour
-DARK = "#1a1a1a"
-DARK_CYAN = "#002a2a"
 
 # Strip styles. "map" is the shipped one; "final" and "armed" are new.
 STYLES = {
     "map": dict(border=AMBER, bg=AMBER_BG, head=AMBER, line2=WHITE,
                 btn_fill=AMBER, btn_text="#000000", btn_border=None),
-    "final": dict(border=GREY, bg=DARK, head=WHITE, line2=GREY,
+    "final": dict(border=MUTED, bg=RAISED, head=WHITE, line2=MUTED,
                   btn_fill=None, btn_text=WHITE, btn_border=WHITE),
-    "armed": dict(border=CYAN, bg=DARK_CYAN, head=CYAN, line2=WHITE,
+    "armed": dict(border=CYAN, bg=RAISED, head=CYAN, line2=WHITE,
                   btn_fill=None, btn_text=CYAN, btn_border=CYAN),
 }
 
@@ -102,50 +101,62 @@ LINE_MAP = "Fly the missed: right turn, ALT SEL 4000"
 CASES = [
     ("map_loc_ap",
      "At the MAP, needles on LOC1, autopilot on in HDG (or wings level)",
-     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "and needles to GPS, NAV"),
-     "Needles now on GPS; NAV engaged"),
+     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "and needles to GPS, NAV mode"),
+     "Needles now on GPS; NAV mode on"),
     ("map_loc_fd",
      "At the MAP, needles on LOC1, flight director only: the bars follow NAV",
-     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "and needles to GPS, NAV"),
-     "Needles now on GPS; flight director NAV"),
+     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "and needles to GPS, NAV mode"),
+     "Needles now on GPS; NAV mode on"),
+    ("map_loc_armed",
+     "As above, NAV armed rather than engaged (off the path): the message says armed",
+     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "and needles to GPS, NAV mode"),
+     "Needles now on GPS; NAV mode armed"),
     ("map_loc_off",
      "At the MAP, needles on LOC1, autopilot and flight director off: they stay off",
      "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "and needles to GPS"),
      "Needles now on GPS"),
+    ("map_loc_no_ap_data",
+     "At the MAP, needles on LOC1, autopilot state stale: NAV mode not sent",
+     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "and needles to GPS; NAV: no AP data"),
+     "Needles now on GPS; NAV mode not sent: no AP data"),
     ("map_gps_hdg",
      "At the MAP, needles already on GPS, autopilot on in HDG",
-     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "and NAV"),
-     "NAV engaged"),
+     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "and NAV mode"),
+     "NAV mode on"),
     ("map_gps_nav",
      "At the MAP, needles on GPS and NAV coupled (an RNAV approach): as today",
      "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", None),
      None),
     ("map_no_gps",
      "At the MAP, needles on LOC1, no GPS position: the missed is flown, the needles stay",
-     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "needles stay: no GPS"),
+     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "needles stay on LOC1: no GPS"),
      "Needles left on LOC1: no GPS position"),
+    ("map_timeout",
+     "At the MAP, the needle change never reads back within 2 s",
+     "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", "and needles to GPS, NAV mode"),
+     "Needles did not change: NAV mode not sent"),
     ("final_loc_ap",
-     "On final from the FAF, needles on LOC1, autopilot on in HDG: the early press",
+     "On final from the FAF, needles on LOC1, autopilot on: the early press (GM-18: needles wait for the climb)",
      "final", ("final", "FINAL: 241° TO RW24", "Missed: right turn to BZM",
-               "Fly the missed", "arm it, needles to GPS, NAV"),
-     "Needles now on GPS; NAV engaged"),
+               "Fly the missed", "arms it; GPS, NAV mode once climbing"),
+     None),
     ("armed",
-     "Armed before the MAP: guidance keeps flying 241° to RW24, nothing turns before it",
+     "Armed before the MAP (needs a pilot-set minimums value): 241° to RW24, nothing turns before it",
      "final", ("armed", "MISSED ARMED: 241° TO RW24",
-               "Starts at RW24 only if climbing above the DA",
+               "Starts at RW24 if climbing above minimums",
                "Cancel missed", None),
      "Missed cancelled: nothing armed"),
     ("armed_not_started",
-     "Armed, at RW24 descending or below the DA: not started, the strip as today",
+     "Armed, at RW24 not climbing or below minimums: not started, the strip as today",
      "map", ("map", HEAD_MAP, LINE_MAP, "Fly the missed", None),
      None),
 ]
 # What the page says when the armed missed reaches RW24 (no press there):
 AT_MAP_MESSAGES = [
-    ("armed_started", "Armed, at RW24 climbing above the DA: the missed starts",
+    ("armed_started", "Armed, at RW24 climbing above minimums: the missed starts",
      "Missed started at RW24: climbing"),
-    ("armed_not_started", "Armed, at RW24 not climbing above the DA: suspended, as today",
-     "Missed not started at RW24: not climbing above the DA"),
+    ("armed_not_started", "Armed, at RW24 not climbing above minimums: suspended, as today",
+     "Missed not started: not climbing"),
 ]
 
 STATE = {}
@@ -312,3 +323,19 @@ for name, caption, message in AT_MAP_MESSAGES:
     r = w._message_rect
     crop_2x(page, r.top() - 2, r.height() + 4, os.path.join(out, f"{name}_at_map_message_2x.png"))
     w.deleteLater()
+
+# The three strips in the order the pilot meets them (on final, armed, at
+# the MAP), stacked for one look: ladder_2x.png.
+from PyQt6.QtGui import QImage, QPainter  # noqa: E402
+parts = [QImage(os.path.join(out, f"{n}_strip_2x.png"))
+         for n in ("final_loc_ap", "armed", "map_loc_ap")]
+ladder = QImage(max(i.width() for i in parts), sum(i.height() + 8 for i in parts) - 8,
+                QImage.Format.Format_RGB32)
+ladder.fill(QColor("#000000"))
+lp = QPainter(ladder)
+y = 0
+for i in parts:
+    lp.drawImage(0, y, i)
+    y += i.height() + 8
+lp.end()
+ladder.save(os.path.join(out, "ladder_2x.png"))

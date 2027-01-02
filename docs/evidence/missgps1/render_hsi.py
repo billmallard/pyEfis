@@ -27,7 +27,7 @@ from tools import render_instrument as ri  # noqa: E402  (installs the mock FIX 
 
 import pyavtools.fix as fix  # noqa: E402
 from PyQt6.QtCore import QRect, QRectF, Qt  # noqa: E402
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen  # noqa: E402
+from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 HSI_W, HSI_H = 432, 425
@@ -53,7 +53,7 @@ def _seed(navsrc, navtype, course, cdi):
         it.bad = it.fail = it.old = False
 
 
-def render(app, navsrc, navtype, course, cdi, marked):
+def render(app, navsrc, navtype, course, cdi, marked):  # noqa: C901
     from pyefis.instruments.hsi import HSI
 
     _seed(navsrc, navtype, course, cdi)
@@ -75,20 +75,40 @@ def render(app, navsrc, navtype, course, cdi, marked):
     label = h._source_label()
     img = host.grab().toImage()
     rect = h._source_label_rect
+    from pyefis.instruments import helpers
+    # _side_tab_metrics: th = ph - 2 rr, rr = ph * k, tab_r = min(rr, th / 2).
+    k = helpers.READOUT_RADIUS_RATIO
+    h_radius = min(rect[3] / (1 - 2 * k) * k, rect[3] / 2.0)
     host.close()
     if marked:
+        # The tab's own outline (rounded left corners, the radius the tab
+        # uses), offset outward, open on the right where the tab meets the
+        # readout panel and stopped short of it. Pen as the FMA's box,
+        # max(1, h * 0.06) (autopilot/fma.py).
         x, y, w, hh = rect
+        pen = max(1.0, hh * 0.06)
+        off = pen + 2.0
+        gap = 3.0
+        r = h_radius + off
+        left, top, bot = x - off, y - off, y + hh + off
+        right = x + w - gap
+        path = QPainterPath()
+        path.moveTo(right, top)
+        path.lineTo(left + r, top)
+        path.arcTo(left, top, 2 * r, 2 * r, 90, 90)
+        path.lineTo(left, bot - r)
+        path.arcTo(left, bot - 2 * r, 2 * r, 2 * r, 180, 90)
+        path.lineTo(right, bot)
         p = QPainter(img)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(QPen(QColor("#ffffff"), 2))
+        p.setPen(QPen(QColor("#ffffff"), pen))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRect(QRectF(x - 3, y - 3, w + 6, hh + 6))
-        # Two lines under the tab, left of the rose's top, clear of the
-        # lubber line and the heading bug.
+        p.drawPath(path)
+        # The words under the tab, left-aligned to the mark.
         f = QFont("DejaVu Sans Condensed")
         f.setPixelSize(int(round(hh * 0.45)))
         p.setFont(f)
-        p.drawText(QRectF(4, y + hh + 6, x + w, hh * 1.3), int(
+        p.drawText(QRectF(left, bot + 3, HSI_W, hh * 1.3), int(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), WORDS)
         p.end()
     return img, label, rect

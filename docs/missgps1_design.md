@@ -28,7 +28,8 @@ two things to the same press, decided at the press from the bus:
 | Autopilot on, any lateral mode but GPS NAV (HDG, ROL, LVL wings level, VOR NAV) | | NAV sent once the needles read GPS |
 | Autopilot off, flight director on | | NAV sent: the bars follow |
 | Autopilot and flight director off | | nothing: they stay off (Bill) |
-| GPS NAV already active or armed | | nothing: a second NAV would cancel it |
+| Any NAV mode (GPS or VOR) active, or any lateral mode armed, after the source change | | nothing: a NAV press would cancel or disarm it |
+| Autopilot state stale | | not sent; said before and after the press |
 
 "GPS position good" is the engine's own word on it: `FPLXTK` and `FPLCRS`
 current (not old, bad or failed) and `FPLINTEG` not false. Under LOI the
@@ -56,10 +57,16 @@ From fix-gateway `guidance/computer.py` (`_nav_request`, VORNAV1):
    With VOR NAV coupled at the press, the change to GPS drops it to ROL, and
    NAV is sent after that drop, not before it.
 
-So the press writes `NAVSRC` first and sends NAV only once `NAVSRC` reads
-back 2 from the gateway and the lateral mode is not a NAV mode; if that
-has not happened within 2 s, NAV is not sent and the page says "NAV not
-engaged: needles did not change". The sequence runs only once the engine
+So the press writes `NAVSRC` first and sends NAV only once the engine has
+registered the change: `NAVSRC` reads back 2, and `APLAT` and `APLATARM`,
+read fresh after it, show no NAV mode active (`GPS` or `VOR`) and nothing
+armed (Safety and Compliance, F1). If that has not happened within 2 s, NAV
+is not sent and the page names what did not happen (`Needles did not
+change: NAV mode not sent`). The message after the press reports the
+engine's state as read back, never the request: `NAV mode on` only when
+`APLAT` reads `GPS`, `NAV mode armed` when `APLATARM` reads `GPS` (F2;
+GOMISS8's "not closing" cue is not built, so an armed NAV must not be
+called engaged). The sequence runs only once the engine
 has acknowledged the RESUME (as the ALT SEL fill does today), so a refused
 press changes nothing.
 
@@ -77,37 +84,49 @@ gains a second line naming what else the press does:
 
 | State at the MAP | Button's second line | Picture |
 |---|---|---|
-| LOC1, autopilot on (HDG or wings level) | `and needles to GPS, NAV` | `map_loc_ap` |
-| LOC1, flight director only | `and needles to GPS, NAV` | `map_loc_fd` |
+| LOC1, autopilot on (HDG or wings level) | `and needles to GPS, NAV mode` | `map_loc_ap` |
+| LOC1, flight director only | `and needles to GPS, NAV mode` | `map_loc_fd` |
 | LOC1, autopilot and flight director off | `and needles to GPS` | `map_loc_off` |
-| GPS, autopilot on in HDG | `and NAV` | `map_gps_hdg` |
+| LOC1, autopilot state stale | `and needles to GPS; NAV: no AP data` | `map_loc_no_ap_data` |
+| GPS, autopilot on in HDG | `and NAV mode` | `map_gps_hdg` |
 | GPS, NAV coupled (an RNAV approach) | none: today's button | `map_gps_nav` |
-| LOC1, no GPS position | `needles stay: no GPS` | `map_no_gps` |
+| LOC1, no GPS position | `needles stay on LOC1: no GPS` | `map_no_gps` |
 
-Every line fits its space at the page's real width (the script's measured
-ink widths are in `docs/evidence/missgps1/README.md`; the widest, 184 of
-310 px).
+"NAV mode", not "NAV": NAV1 and NAV2 are needle sources on the same screen
+(Design, R1). Every line fits its space at the page's real width (the
+script's measured ink widths are in `docs/evidence/missgps1/README.md`; the
+widest button line 259 of 310 px, the widest strip line 297 of 316 px).
 
 ### 2.2 After the press: said on the page and on the HSI
 
-The FPL page's message strip says what was done (`Needles now on GPS; NAV
-engaged`, or `Needles left on LOC1: no GPS position`). The HSI, where the
-pilot is looking, marks the change: the source tab gets a white frame and
-`NEEDLES NOW ON GPS` shows under it for ten seconds. No caution colour and
-no tone: it is what the press asked for.
+The FPL page's message strip says what was done, as read back (`Needles now
+on GPS; NAV mode on`, `...; NAV mode armed`, `Needles left on LOC1: no GPS
+position`, `Needles did not change: NAV mode not sent`). The HSI, where the
+pilot is looking, marks the change: a white mark on the source tab's own
+rounded outline, open on the right and stopped short of the readout panel,
+in the FMA box's pen weight, with `NEEDLES NOW ON GPS` left-aligned under
+it (Design, R5 and R6). It lasts as long as the FMA's mode box,
+`mode_flash_s` (default 10 s): one number on the glass for how long a
+change is marked. Steady, not flashing; no caution colour and no tone: it
+is what the press asked for. The build places the words from the tab's
+rect in every `readout_layout` and tests that they clear the rose.
 
 ![The HSI before the press (LOC1 tab, green needle), just after (GPS tab, magenta needle, white frame and NEEDLES NOW ON GPS under the tab), and ten seconds later (GPS tab, no mark)](evidence/missgps1/hsi_zoom2x.png)
 
 *Top of the HSI at the Pi 5 panel's size: before, just after, ten seconds
 after. 2x nearest-neighbour.*
 
+![The three strips in the order the pilot meets them: on final (grey, outlined Fly the missed), armed (cyan, Cancel missed), at the MAP (amber, Fly the missed and needles to GPS, NAV mode)](evidence/missgps1/ladder_2x.png)
+
+*On final, armed, at the MAP. Built on the shipped tokens (`ink.muted`,
+`surface.raised`, the page's missed-segment cyan, `state.caution`), no new
+colours (Design, R3). 2x nearest-neighbour.*
+
 The HSI marks any `NAVSRC` change it did not make itself, for ten seconds,
 in the same form. That one rule covers this press, APR's change from GPS to
 the localizer (APRILS1, fix-gateway#900), and a change made from another
 display head, so the two automatic changes read alike, as the item asks.
-It needs no new key: the HSI knows its own taps. The ten seconds is the
-spike's own figure for a boxed mode change (GM-10's `CLIMB`); it is
-proposed, not sourced, and is Design's and Bill's to change.
+It needs no new key: the HSI knows its own taps.
 
 ### 2.3 Back to the radio in one press
 
@@ -129,24 +148,26 @@ own PR.
   the MAP. The strip shows on final in neutral colours, with an outlined
   button (`final_loc_ap`):
   `FINAL: 241° TO RW24` / `Missed: right turn to BZM`, button
-  `Fly the missed` / `arm it, needles to GPS, NAV`.
-- **The press:** needles and NAV exactly as at the MAP (section 1). NAV on
+  `Fly the missed` / `arms it; GPS, NAV mode once climbing`.
+- **The press:** needles and NAV as at the MAP (section 1), but on a radio
+  source only once positive climb is established, otherwise at the MAP
+  (GM-18: an early press on an ILS must not take the localizer and
+  glideslope away from a pilot still descending on them). NAV on
   GPS flies the final approach leg to the MAP, as e1 flew it (spike 3.4).
   The engine arms the missed. Nothing sequences and nothing turns before
   the MAP: the MAP stays the active fix until it is reached (GM-6).
 - **While armed** (`armed`): `MISSED ARMED: 241° TO RW24` /
-  `Starts at RW24 only if climbing above the DA`, button `Cancel missed`.
+  `Starts at RW24 if climbing above minimums`, button `Cancel missed`.
   One press cancels; the page says `Missed cancelled: nothing armed`.
   Cancelling leaves the needles on GPS (the pilot goes back with one tap,
   section 2.3).
-- **At the MAP, climbing above the DA or MDA:** the engine starts the
+- **At the MAP, climbing above the pilot-set minimums:** the engine starts the
   missed by itself; the page says `Missed started at RW24: climbing`
   (`armed_started_at_map`). ALT SEL is decided then, by GOMISS5's rule
   unchanged (never while descending: GM-11).
 - **At the MAP otherwise:** the MAP's suspend as today, with the button
   offered, and the arming cleared; the page says
-  `Missed not started at RW24: not climbing above the DA`
-  (`armed_not_started_at_map`).
+  `Missed not started: not climbing` (`armed_not_started_at_map`).
 
 ### 3.2 What the engine needs, and the gap Safety must see
 
@@ -182,10 +203,34 @@ And what "positive climb" is needs a number too (a sustained `VS` above
 some rate for some time, from the monitor's inputs). Both are Safety and
 Compliance's to set or reject; this record only lists them.
 
-**Recommendation, for Safety and Compliance to accept or reject:** build
-sections 1 and 2 now (they need no engine change and carry no GM-12
-exposure), and hold the early press until the floor is ruled. If option 1
-is chosen, the early press waits on a separate minimums item.
+**Ruled by Safety and Compliance (AER-9730, 2027-01-02):** option 1. The
+criterion is the AIM's: 5-4-21 b (fly to the MAP "at or above the MDA or DH
+before executing a turning maneuver"), 5-4-21 h and 5-4-5 l.2 (below the
+MDA or DA the published missed gives no assured obstacle clearance). An
+automatic start at the MAP has to know the minimums. Option 2 is rejected
+(a fixed height above the coded MAP sits below nearly every MDA and would
+look like a protection it is not); option 3 is rejected as the floor and
+kept as a second condition. An unset, stale or bad minimums value starts
+nothing: the MAP's suspend with the button, as today.
+
+"Positive climb", proposed by Safety and Compliance and Bill's to change:
+the engine's air-data `VS` fresh and valid and at least +300 fpm
+continuously for the last 3 s, evaluated once, at the MAP crossing; a
+missing, stale or bad `VS` is not climbing. 300 fpm is the AIM 5-4-21 b
+minimum missed gradient (200 ft/nm) at 90 kt; the 3 s rejects a flare
+balloon. No FAA source quantifies "positive rate of climb" (searched: AFH
+FAA-H-8083-3C, IFH -15B, IPH -16B, PHAK -25C, AIM 2026-07-09).
+
+So the early press with its automatic start waits on a pilot-set minimums
+value: a new FIX key and a safety cue, so its own item with a 9.1 record
+and Bill's ruling. **One form needs no minimums** (Safety and Compliance
+has no objection to it): the early press arms nothing automatic. It
+changes the needles (under GM-18's condition) and NAV, NAV on GPS flies
+the final leg to the MAP, GOMISS3 flies the suspend straight ahead, and
+the pilot presses Fly the missed again at the MAP, as today. It costs a
+second press under missed-approach workload; that is Bill's call.
+
+Sections 1 and 2 are accepted to build now, with F1 to F3.
 
 ## 4. The needle selector (pyEfis#671)
 
@@ -208,16 +253,21 @@ This is a control-layout call, Bill's.
 
 ## 5. Hazards this adds (for Safety and Compliance)
 
-In the spike's form (section 6). Provisional; nothing credited until its
-test fails without the mitigation.
+In the spike's form (section 6), with Safety and Compliance's severities
+and changes (AER-9730). Provisional; nothing credited until its test fails
+without the mitigation.
 
 | ID | Function | Mode | Mechanism | Mitigation, and its test |
 |---|---|---|---|---|
-| GM-15 | NAV sent by the press | M | NAV sent while GPS NAV is already active or armed toggles it off (the press is a toggle), silently dropping a coupled missed | Sent only when `APLAT` and `APLATARM` are read fresh and neither is `GPS`; not sent on a stale reading, said. Test: GPS NAV coupled at the press, no `APCMD` written |
-| GM-16 | NAV sent by the press | M | NAV sent before the needle change lands is refused on the localizer or re-engages VOR NAV on the radio | NAV only after `NAVSRC` reads back 2 and the lateral mode is not a NAV mode; 2 s timeout, said. Test: `NAVSRC` held at 0 by the gateway, no NAV written, the message shown |
-| GM-17 | The needle change | M | The needles change when the pilot meant to keep the radio (a missed flown on the VOR, a GPS that has just lost integrity) | The button says it before the press; LOI or stale GPS guidance blocks the change and says so; the HSI marks it for ten seconds; one tap back to NAV1. Test: LOI at the press, `NAVSRC` unchanged, the message shown |
-| GM-12 (reopened) | The early press | M | An armed missed left armed through a landing turns the airplane near the ground | Section 3.2: not buildable as written; held until the floor is ruled |
-| GM-6 (reopened) | The early press | M | A turn before the MAP | The engine keeps the MAP active until it is reached. Test: pressed 2 nm early, no leg change and no course change before the MAP |
+| GM-15 | NAV sent by the press | M, **Haz** | NAV sent while a NAV mode is active or armed cancels or disarms it, silently dropping a coupled missed (as GM-0, FHA AP-14) | Sent only when `APLAT` is not `GPS` or `VOR` and `APLATARM` is empty, read fresh after the source change (F1); not sent on a stale reading, said before and after. Tests: GPS NAV coupled, GPS NAV armed, stale `APLAT`: no `APCMD`, the message shown |
+| GM-16 | NAV sent by the press | M, **Haz** | NAV sent before the engine registers the needle change is refused on the localizer, re-engages VOR NAV, or only disarms an armed VOR | NAV after `NAVSRC`, `APLAT` and `APLATARM` read back (F1); the message reports the read-back state, `on` or `armed` (F2); 2 s timeout names what did not happen. Tests: VOR NAV coupled at the press (drop to ROL, then GPS NAV), VOR NAV armed at the press, `NAVSRC` held at 0 (no NAV, the message) |
+| GM-17 | The needle change | M, **Maj** | The needles change when the pilot meant to keep the radio (a missed flown on the VOR, a GPS that has just lost integrity) | The button says it before the press; LOI or stale GPS guidance blocks it and says so; the HSI marks it; one tap back to NAV1. Tests: `FPLINTEG` false, `FPLXTK` old, `FPLCRS` old: `NAVSRC` unchanged, the message. For analysis, not asserted: a radio tuned to another approach than the plan's; the strip naming the runway is the only guard |
+| GM-6 (reopened) | The early press | M, **Cat** | A turn before the MAP: no protection at all (AIM 5-4-21 b, 5-4-5) | The engine keeps the MAP active until it is reached. Tests: pressed 2 nm early, no leg change and no course change before the MAP; also with a turning first missed leg (a DF, a fly-by turn at the MAP); mutation-checked (an engine that sequences on the press fails it) |
+| GM-12 (reopened) | The early press | M, **Haz**, held | An armed missed left armed through a landing, or a balk below minimums, turns the airplane near the ground | Automatic start only with a pilot-set minimums value plus positive climb (3.2). Tests: armed and descending through the MAP, no turn; armed and climbing below minimums, no turn; minimums unset or stale, no turn |
+| GM-18 (new) | The early press on a radio source | M, **Haz** | A pre-emptive or mistaken early press on an ILS takes the localizer and glideslope off the HSI while the pilot is still descending on them | On a radio source the needles change only once positive climb is established, otherwise at the MAP. Test: early press on LOC1 while descending, `NAVSRC` unchanged until the climb |
+
+F3: GM-15 to GM-17 and their tests are part of the definition of done of
+the section 1 and 2 build, not the early press's.
 
 GM-11 is unchanged: ALT SEL is decided by GOMISS5's rule, at the press at
 the MAP, or when an armed missed starts at the MAP.
@@ -229,32 +279,56 @@ pyEfis, against the real widget and a synthetic bus:
 - From NAV1 with the autopilot on (HDG, and LVL wings level): `NAVSRC` 2,
   then `APCMD NAV` after the read-back; with the flight director only: the
   same; with both off: `NAVSRC` 2 and no `APCMD`.
-- GPS NAV already coupled or armed: no `APCMD` (GM-15).
-- No GPS position (LOI, and `FPLXTK` old): `NAVSRC` unchanged, no `APCMD`,
-  the message says why (GM-17).
-- The read-back never comes: no `APCMD`, the message (GM-16).
+- GPS NAV coupled, GPS NAV armed, and a stale `APLAT`: no `APCMD`, the
+  message (GM-15).
+- VOR NAV coupled at the press: dropped to ROL, then GPS NAV; VOR NAV
+  armed at the press; `NAVSRC` held at 0: no NAV, the message (GM-16).
+- The message says `on` only when `APLAT` reads `GPS`, `armed` when
+  `APLATARM` does (F2).
+- No GPS position (`FPLINTEG` false, `FPLXTK` old, `FPLCRS` old):
+  `NAVSRC` unchanged, no `APCMD`, the message says why (GM-17).
 - A refused RESUME: nothing written.
 - Back to NAV1: one tap on the HSI tab from GPS.
 - The HSI mark: shown for an outside change, gone after ten seconds, not
   shown for its own tap.
 - Each button line, rendered and measured at the page's width.
 
-fix-gateway (the early press, if Safety clears it): 2 nm early, no leg
-change and no course change before the MAP; armed and descending through
-the MAP, no turn; armed and climbing above the floor, the missed starts;
-cancelled, nothing armed.
+The early press, when built: GM-6's, GM-12's and GM-18's tests above;
+armed and climbing above minimums, the missed starts; cancelled, nothing
+armed.
 
 Bench: the KHKY ILS 24 missed from the localizer to the BZM hold, the
 presses counted against Bill's 2026-12-31 log.
 
 ## 7. Build order
 
-1. This record: Design and Safety and Compliance review; then the pictures
-   and section 4 to Bill.
+1. This record: reviewed (section 8); the pictures, section 4 and the
+   early press's form to Bill.
 2. pyEfis: sections 1 and 2 (the press at the MAP, the button, the
-   messages, the HSI mark), `Refs #1220`.
-3. fix-gateway: the early press command and its armed state, with its 9.1
-   record and the guidance table's MAP row, once the floor is ruled.
-4. pyEfis: the early press strip, `Fixes #1220`, with the bench flight.
+   messages, the HSI mark), with GM-15 to GM-17, `Refs #1220`.
+3. The early press, in the form Bill picks: with its automatic start
+   after a pilot-set minimums item; or without one (needles and NAV only,
+   a second press at the MAP). The fix-gateway part carries its 9.1 record
+   and the guidance table's MAP row.
+4. The bench flight, with the PR that finishes the item (`Fixes #1220`).
 
 GOMISS7's GO AROUND key calls the same action when it is built.
+
+## 8. Reviews
+
+- **Safety and Compliance, 2027-01-02 (AER-9730), at eb8d82bf:** the
+  recommendation accepted with F1 to F3; option 1 required for the early
+  press's automatic start, options 2 and 3 rejected as its floor; the
+  positive-climb condition; severities GM-15 and GM-16 Haz, GM-17 Maj, GM-6
+  raised to Cat, GM-12 Haz and held; GM-18 added; the no-automatic-start
+  form of the early press. All folded in above.
+- **Design, 2027-01-02 (AER-9731), at eb8d82bf:** the direction approved
+  with six changes, all made: "NAV mode" (R1); the stale autopilot row
+  (R2); the shipped tokens, no new colours (R3); the armed strip's words
+  follow the floor (R4, now "minimums"); the HSI mark on the tab's own
+  outline with a gap to the panel and the FMA's pen (R5); the words
+  aligned to it, placed in every layout (R6); the mark's duration from
+  `mode_flash_s`; the message edits and the timeout message rendered. For
+  Bill: cyan for armed (the page's missed colour) where the autopilot
+  strip uses white for armed modes; the mark steady, with flashing as the
+  alternative.
