@@ -1,0 +1,3 @@
+2027-01-02T16:42:13Z lock held
+2027-01-02T16:42:20Z loaded: { "pyefis": "/home/pyefis/bench-scratch/AER-9720/pyefis/src/pyefis/__init__.py", "slots": [  [   "TNTOE",   "IF",   "none",   "@10000"  ],  [   "PLNET",   "TF",   "none",   "+9000"  ],  [   "BILDE",   "RF",   "none",   "+6900"  ],  [   "GERNL",   "RF",   "faf",   "+6500"  ],  [   "RW03",   "TF",   "
+2027-01-02T16:51:59Z restored: 06b9955c533f177b52a85a56a3becafd  /home/pyefis/makerplane/fixgw/config/flightplan_state.json

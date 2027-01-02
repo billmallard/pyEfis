@@ -108,11 +108,12 @@ def test_an_east_variation_airport_carries_its_east_value(idx):
 
 def test_a_vor_final_carries_the_vors_declination_not_the_airports(idx):
     # KTLH VOR/DME RWY 18 is flown on SEMINOLE, declination 2.0 E; the
-    # airport is 5.0 W. The missed approach climb names no navaid, so it
+    # airport is 5.0 W. The FAF at SZW after the hold is a CF (FAFIF1) on the
+    # hold's inbound course, in the hold's variation. The missed approach climb names no navaid, so it
     # takes the airport's.
     plan = _plan(_approach(idx, "KTLH", "S18", "SZW", 5.0))
     assert _coding(plan) == [
-        ("SZW", "HF", "-2.0"), ("WAPIM", "CF", "-2.0"), ("RW18", "CF", "-2.0"),
+        ("SZW", "HF", "-2.0"), ("SZW", "CF", "-2.0"), ("WAPIM", "CF", "-2.0"), ("RW18", "CF", "-2.0"),
         ("", "CA", "5.0"), ("SZW", "DF", "5.0"), ("SZW", "HM", "5.0")]
 
 
@@ -296,8 +297,8 @@ def test_each_slot_uses_its_own_value(fix, idx):
     paths = LP.build_leg_paths(slots, 0.0)
     # 174.9 true, the line from WAPIM into RW18 to within 0.04 deg; the
     # airport's value would have drawn it 7 deg off, on 167.9.
-    assert _course_into(_leg(paths, 3)) == pytest.approx(172.9 + 2.0, abs=0.1)
-    climb = _leg(paths, 4)
+    assert _course_into(_leg(paths, 4)) == pytest.approx(172.9 + 2.0, abs=0.1)
+    climb = _leg(paths, 5)
     (a_lat, a_lon), (b_lat, b_lon) = climb.points
     assert geo.initial_bearing(a_lat, a_lon, b_lat, b_lon) == pytest.approx(172.9 - 5.0, abs=0.02)
 
@@ -307,3 +308,32 @@ def test_a_value_the_engine_refuses_is_drawn_with_the_live_one(text):
     slot = fixbridge.RouteSlot(id="TAWBA", lat=35.78, lon=-81.30, type="fix", role="none", pt="CF",
                                crs=241.0, crsvar=text)
     assert LP.slot_variation(slot, KHKY_LIVE) == KHKY_LIVE
+
+
+# ---------------------------------------------------------------------------
+# FAFIF1's CF at the FAF after a course reversal takes the variation of the
+# leg its course is read from
+# ---------------------------------------------------------------------------
+def _with_var(legs, *vars_):
+    from dataclasses import replace
+    return [replace(leg, recd_navaid_variation=v) for leg, v in zip(legs, vars_)]
+
+
+def test_the_faf_cf_after_a_procedure_turn_takes_the_final_cfs_variation():
+    from tests.flightplan import test_proc_load as P
+    # The PI at MSN coded 1.0, the FAF's IF 2.0, the CF to DOBER 3.0: the
+    # FAF's course is DOBER's 253.9, so its variation is DOBER's.
+    trans = _with_var(P._C29_S28_MSN, 1.0)
+    final = _with_var(P._C29_S28_FINAL, 2.0, 3.0, 3.0)
+    wps = P._approach(trans, final).waypoints
+    faf = next(w for w in wps if w.role == "faf")
+    assert (faf.pt, faf.crs, faf.crsvar) == ("CF", 253.9, "3.0")
+
+
+def test_the_faf_cf_after_a_hold_takes_the_holds_variation():
+    from tests.flightplan import test_proc_load as P
+    trans = _with_var(P._KAVX_VORA_SXC, -14.0)
+    final = _with_var(P._KAVX_VORA_FINAL, -12.0, -12.0)
+    wps = P._approach(trans, final).waypoints
+    faf = next(w for w in wps if w.role == "faf")
+    assert (faf.pt, faf.crs, faf.crsvar) == ("CF", 15.0, "-14.0")
