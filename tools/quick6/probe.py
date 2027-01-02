@@ -351,7 +351,7 @@ import QtQuick
 import Probe 1.0
 Item {
     width: 400; height: 300
-    Rectangle { anchors.fill: parent; color: "blue" }
+    Rectangle { width: 400; height: 300; color: "blue" }
     %s
     Rectangle { x: 20; y: 20; width: 100; height: 100; color: "red"; opacity: 0.5 }
     Rectangle { x: 20; y: 180; width: 100; height: 100; color: "white" }
@@ -364,14 +364,14 @@ def case_gl(mode):
     from PyQt6.QtQml import qmlRegisterType
     qmlRegisterType(SvsItem, "Probe", 1, 0, "SvsItem")
     qmlRegisterType(SvsFbo, "Probe", 1, 0, "SvsFbo")
-    inner = {"gl-node": "SvsItem { anchors.fill: parent }",
-             "gl-fbo": "SvsFbo { anchors.fill: parent; mirrorVertically: true }",
+    inner = {"gl-node": "SvsItem { width: 400; height: 300 }",
+             "gl-fbo": "SvsFbo { width: 400; height: 300; mirrorVertically: true }",
              "gl-underlay": ""}[mode]
     qml = GL_QML % inner
     if mode == "gl-underlay":
         # no blue field: the underlay is below everything, the window's
         # clear colour included
-        qml = qml.replace('Rectangle { anchors.fill: parent; color: "blue" }', "")
+        qml = qml.replace('Rectangle { width: 400; height: 300; color: "blue" }', "")
     v = view_from_qml(qml) if mode != "gl-underlay" else None
     if mode == "gl-underlay":
         v = QQuickView()
@@ -385,7 +385,9 @@ def case_gl(mode):
             gl.glViewport(0, 0, int(v.width() * dpr), int(v.height() * dpr))
             m = QMatrix4x4()
             m.ortho(0, v.width(), v.height(), 0, -1, 1)
-            SCENE.draw(m, v.width(), v.height())
+            # 400x300 at the top left: eglfs makes the window full screen,
+            # and the checks read the probe's own 400x300 layout
+            SCENE.draw(m, 400, 300)
             # the scene graph's own items depth-test against this buffer
             gl.glClear(gl.GL_DEPTH_BUFFER_BIT)
             v.endExternalCommands()
