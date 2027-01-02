@@ -2,7 +2,8 @@
 # QUICK6 (AER-9706, pyEfis#1235): tools/quick6/probe.py on the Beelink, on
 # the bench venv's runtime (PyPI PyQt 6.8.0 / Qt 6.8.1). Under the bench lock,
 # with the sim bench idle: pyefis.service stopped, a transient X on :0 (FRAME1's
-# bench mode), every case on the panel (HDMI-1), the live input case with a
+# bench mode), every case on the panel (HDMI-1), the offscreen platform and
+# Mesa's software GL for four, the live input case with a
 # real two-finger pinch on the Weida touchscreen (tools/quick6/inject.py
 # pinch); then HDMI-2 forced on for the two-screen case; the kiosk restored
 # (docs/perf/frame1/bl-down.sh).
@@ -47,6 +48,11 @@ CASE=gl-node run x11-gl-node-basic QSG_RENDER_LOOP=basic
 CASE=gl-fbo run x11-gl-fbo-basic QSG_RENDER_LOOP=basic
 for c in gl-node effects builder text; do
   CASE=$c run offscreen-$c QT_QPA_PLATFORM=offscreen
+done
+# Mesa's software GL (llvmpipe) on the same X server: what a CI runner with
+# no GPU runs under Xvfb
+for c in gl-node gl-underlay gl-fbo effects; do
+  CASE=$c run llvmpipe-$c LIBGL_ALWAYS_SOFTWARE=1
 done
 rm -f $D/tmp/ready
 (i=0; while [ ! -f $D/tmp/ready ] && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done

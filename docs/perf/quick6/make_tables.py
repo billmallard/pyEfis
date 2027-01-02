@@ -16,6 +16,7 @@ COLUMNS = [
     ("Pi labwc", "pi5", "labwc-"),
     ("Pi eglfs", "pi5", "eglfs-"),
     ("Beelink offscreen", "beelink", "offscreen-"),
+    ("Beelink llvmpipe", "beelink", "llvmpipe-"),
 ]
 CASES = ["gl-node", "gl-node-basic", "gl-underlay", "gl-fbo", "gl-fbo-basic", "effects",
          "text", "builder", "input", "input-live", "windows", "windows-two",
