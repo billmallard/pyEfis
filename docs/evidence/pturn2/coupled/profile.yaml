@@ -1,0 +1,22 @@
+name: pturn2-khky-i24-bzm
+description: 'PTURN2 (pyEfis#1214, AER-9686). An external-controller session: the air start only.
+  The bench gateway flies the SR22 in the attitude position, commanded by pturn2_flight.py
+  over netfix, on the KHKY ILS RWY 24 via BZM that the pyEfis FPL page loads, with the
+  procedure turn at TAWBA flown (not Cleared Straight In). Air start 6 nm before BZM at
+  4,200 ft on the HAPRI-BZM course (224 M). The route only places the air start.
+
+  '
+departure: KHKY
+destination: KHKY
+aircraft:
+  tas_kt: 120
+start:
+  fix: BZM
+  before_nm: 6.0
+  alt_ft: 4200
+  heading: on_course
+route:
+- waypoint: HAPRI
+- waypoint: BZM
+end:
+  max_s: 2280
