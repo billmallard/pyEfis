@@ -31,7 +31,19 @@ What this module decides, so a reviewer can see each choice:
   same leg; ``fixgw/sim/fplroute.py`` makes the same choice.
 - **The transition's last fix and the final's ``IF`` are one slot**: the
   final starts where the transition ends, and the same fix coded twice
-  would be a zero-length leg (see :func:`insert`).
+  would be a zero-length leg (see :func:`insert`). The slot keeps the
+  ``IF``'s flags, so an ``IF`` that is the FAF makes it the FAF, and the
+  ``IF``'s altitude and speed where the slot codes none (FAFIF1, pyEfis
+  #1217).
+- **After a course reversal at the FAF** (a transition ending in a ``PI`` or
+  a hold at the fix the final's FAF ``IF`` is at), that ``IF`` stays as its
+  own slot, a ``CF`` to the fix on the course the reversal comes back in on,
+  and it is the FAF. The reversal slot stays the IAF: one role per slot,
+  and the engine flies the approach active only from 2 nm before the FAF
+  slot's fix on the leg to it, so the FAF on the reversal itself would go
+  active outbound and in the hold. A ``PI`` joins the ``CF`` at the
+  intercept, the way the FAA codes ``PI`` then ``CF`` at one fix elsewhere;
+  a hold exits onto it at the fix.
 - **A procedure turn joins the final course, not the final's ``IF``**
   (PTURN2): the ``IF`` opening the final is where a straight-in arrival
   starts. After a transition that ends in a ``PI`` and before a ``CF``, one
@@ -278,18 +290,57 @@ def _waypoint(leg, prev, *, magvar, hold_speed_kt, resolve_navaid):
     return wp
 
 
+def _reversal_inbound(slot, nxt):
+    """The course a course reversal at the FAF comes back in on (FAFIF1): a
+    hold's inbound course, or for a procedure turn the final course, the
+    ``CF`` after the FAF, which the engine's turn joins (fix-gateway
+    ``_pt_inbound``). Without that ``CF``, the 180 back from the coded
+    45 deg leg."""
+    if slot.pt in HOLD_PTS:
+        return slot.crs
+    if nxt is not None and _norm(nxt.path_term) == "CF" and nxt.course is not None:
+        return nxt.course
+    return (slot.crs + 180.0 + (45.0 if slot.turn == "R" else -45.0)) % 360.0
+
+
+def _merge_if(slot, leg):
+    """A part's leading ``IF`` merged into *slot*, the ``(part, pack_flags,
+    Waypoint)`` the part before ended on at its fix (FAFIF1). The slot takes
+    the ``IF``'s pack flags, so its FAF or IAF is not lost, and its altitude
+    and speed where the slot codes none. Where both code one, the slot's is
+    the constraint the transition arrives at the fix with."""
+    part, flags, wp = slot
+    alt = _alt_text(leg)
+    if alt and not wp.alt:
+        wp.alt = alt
+    if leg.speed_kt and not wp.spd:
+        wp.spd = int(leg.speed_kt)
+    return part, flags | (leg.flags or 0), wp
+
+
 def _assemble_legs(parts, origin, *, magvar, hold_speed_kt, resolve_navaid):
     """*parts* is ``[(part_name, [ProcedureLeg])]`` in flying order. Returns
     ``[(part_name, pack_flags, Waypoint)]``; a part's leading ``IF`` at the
-    fix the previous part ended on is merged into that slot, and one at
-    another fix is left out after a procedure turn. *origin* is the
-    point a first leg without a fix starts from."""
+    fix the previous part ended on is merged into that slot (unless it is
+    the FAF after a course reversal there, when it is kept as a ``CF``),
+    and one at another fix is left out after a procedure turn. *origin* is
+    the point a first leg without a fix starts from."""
     out = []
     for part, legs in parts:
         for n, leg in enumerate(legs):
             prev = next((w for _, _, w in reversed(out)), origin)
             if (_norm(leg.path_term) == "IF" and prev is not None and prev.id
                     and prev.id == _norm(leg.fix_id)):
+                if not out:
+                    continue
+                if leg.flags & PACK_FAF and (prev.pt in HOLD_PTS or prev.pt == "PI"):
+                    wp = _waypoint(leg, prev, magvar=magvar, hold_speed_kt=hold_speed_kt,
+                                   resolve_navaid=resolve_navaid)
+                    wp.pt = "CF"
+                    wp.crs = _reversal_inbound(prev, legs[n + 1] if n + 1 < len(legs) else None)
+                    out.append((part, leg.flags, wp))
+                else:
+                    out[-1] = _merge_if(out[-1], leg)
                 continue
             if (n == 0 and out and out[-1][2].pt == "PI" and _norm(leg.path_term) == "IF"
                     and len(legs) > 1 and _norm(legs[1].path_term) == "CF"):

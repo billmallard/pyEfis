@@ -1,0 +1,5 @@
+{'had_faf_same': 31250, 'gained_faf': 1064, 'gained_at_CF': 201, 'slot_added': 85, 'gained_at_TF': 403, 'gained_at_RF': 460, 'err_same': 3, 'role_changed_other': 4, 'alt_changed': 2, 'still_none': 2}
+err 3 [('KAVL I17 WEAKS', 'NO POSITION FOR WEAKS', 'NO POSITION FOR WEAKS'), ('KAVL L17 WEAKS', 'NO POSITION FOR WEAKS', 'NO POSITION FOR WEAKS'), ('KDAF R36 CMY', 'NO POSITION FOR CMY', 'NO POSITION FOR CMY')]
+role 4 [('KBDE I30 INL', ['CINGO', 'CF', 'none', '+3000'], ['CINGO', 'CF', 'iaf', '+3000']), ('KBDE L30 INL', ['CINGO', 'CF', 'none', '+3000'], ['CINGO', 'CF', 'iaf', '+3000']), ('KCLW RNV-A BAYPO', ['KABZE', 'TF', 'none', '+2000'], ['KABZE', 'TF', 'iaf', '+2000']), ('KCLW RNV-A DARBS', ['KABZE', 'TF', 'none', '+2000'], ['KABZE', 'TF', 'iaf', '+2000'])]
+alt 2 [('KGGG I13 GODHO', ['GORDE', 'AF', 'none', ''], ['GORDE', 'AF', 'none', '+2500']), ('KGGG L13 GODHO', ['GORDE', 'AF', 'none', ''], ['GORDE', 'AF', 'none', '+2500'])]
+none 2 ['KOQU V34 PVD', 'KOQU V34 SEY']
